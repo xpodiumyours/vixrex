@@ -20,7 +20,7 @@ const EYLEM_ALANI: Record<string, string> = {
   maps: "adres",
 };
 import Link from "next/link";
-import { Suspense, type ReactNode, useEffect, useState } from "react";
+import { Suspense, type ReactNode, useState } from "react";
 import type { VitrinCategoryProfile } from "@/lib/vitrinProfile";
 import { normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import {
@@ -42,6 +42,11 @@ import {
   TrackedDirectionsLink,
   TrackedPhoneLink,
 } from "@/components/TrackedContactLink";
+
+const camStil = {
+  backdropFilter: "blur(18px)",
+  WebkitBackdropFilter: "blur(18px)",
+} as const;
 
 export interface VitrinGalleryItem {
   id?: string;
@@ -247,16 +252,6 @@ export default function VitrinProfileView({
 }: VitrinProfileViewProps) {
   const [copied, setCopied] = useState(false);
 
-  /* Ust cubuktaki magaza kimligi: sayfa basinda gizli, hero gecilince
-     belirir. Hero'da ad zaten 5xl punto yaziyor, cubukta tekrarlanmasi
-     ayni adi iki kez okutuyordu (Casper, 2026-08-29). */
-  const [kimlikGorunur, setKimlikGorunur] = useState(false);
-  useEffect(() => {
-    const kontrol = () => setKimlikGorunur(window.scrollY > 200);
-    kontrol();
-    window.addEventListener("scroll", kontrol, { passive: true });
-    return () => window.removeEventListener("scroll", kontrol);
-  }, []);
   const displayAddress = normalizeAddressDisplay(address);
   // Faz F (Tek Asistan planı): il/ilçe artık şemada zorunlu alan
   // (docs/alan-eslemesi.md) ama sahibin serbest yazdığı heroLocationText
@@ -367,7 +362,7 @@ export default function VitrinProfileView({
     // (galeri başlıkları ekran görüntüsünde kayboldu). Düğme yüksekliği
     // kadar boşluk bırakılır.
     <div
-      className={`vixrex-koyu-yuzey min-h-screen bg-[#0B1120] text-[#F8FAFC] font-sans selection:bg-blue-500 selection:text-white${
+      className={`vixrex-koyu-yuzey min-h-screen bg-[#0B1120] text-[#F8FAFC] font-sans vitrin-ambient-glow selection:bg-blue-500 selection:text-white${
         ownerMode
           ? " pb-28 lg:h-[calc(100vh-var(--owner-bar-h))] lg:overflow-y-auto lg:pb-0 lg:pt-[var(--owner-bar-h)] lg:pr-[var(--owner-rail-w)]"
           : ""
@@ -385,15 +380,11 @@ export default function VitrinProfileView({
       )}
       {/* ===== NAVBAR ===== */}
       <nav
-        inert={!kimlikGorunur}
-        className={`fixed left-0 right-0 z-50 h-[68px] bg-[#0B1120]/92 backdrop-blur-xl border-b border-blue-500/15 px-5 sm:px-8 flex items-center justify-between transition-all duration-300 ${
+        style={{ borderTop: 0, borderLeft: 0, borderRight: 0, ...camStil }}
+        className={`fixed left-0 right-0 z-50 h-[68px] vitrin-glass px-5 sm:px-8 flex items-center justify-between transition-all duration-300 translate-y-0 opacity-100 ${
           ownerMode ? "lg:right-[var(--owner-rail-w)] lg:top-[var(--owner-bar-h)]" : ""
         } ${
           isPreviewMode ? "top-9" : "top-0"
-        } ${
-          kimlikGorunur
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none -translate-y-full opacity-0"
         }`}
       >
         {/* Ust cubuk magazanindir. 2026-08-29 oncesinde burada Vixrex
@@ -448,7 +439,7 @@ export default function VitrinProfileView({
       {/* ===== HERO ===== */}
       <section
         id="ust-bolum"
-        className={`relative w-full min-h-[380px] sm:min-h-[440px] flex items-end overflow-hidden ${isPreviewMode ? "pt-9 lg:pt-0" : ""} lg:min-h-[420px] xl:min-h-[440px]`}
+        className={`relative w-full min-h-[380px] sm:min-h-[440px] flex items-end overflow-hidden ${isPreviewMode ? "pt-[112px] lg:pt-0" : "pt-[76px] lg:pt-0"} lg:min-h-[420px] xl:min-h-[440px]`}
       >
         {/* Kapak yoksa SAHTE FOTOĞRAF BASILMAZ.
             Eskiden burada sabit bir Unsplash adresi vardı: kapak
@@ -461,7 +452,7 @@ export default function VitrinProfileView({
           {...editableProps("kapakGorseli", ownerMode)}
           className={
             heroImage
-              ? "absolute inset-0 bg-cover bg-center blur-[3px] scale-[1.06] lg:blur-none lg:scale-100"
+              ? "absolute inset-0 bg-cover bg-center"
               : "absolute inset-0 bg-gradient-to-br from-[#111C33] via-[#0B1120] to-[#16223D]"
           }
           style={
@@ -473,7 +464,7 @@ export default function VitrinProfileView({
           {/* Yazının okunması için alt tarafta güçlü karartma. Eskiden üst
               kısım neredeyse şeffaftı, başlık fotoğrafın detayına karışıyor
               ve hiçbiri net görünmüyordu (Casper, 28 Ağustos). */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/94 to-[#0B1120]/62 lg:hidden" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120]/95 via-[#0B1120]/70 to-[#0B1120]/35 lg:hidden" />
           {/* Masaüstünde kapak net kalsın diye karartma tam ekrana değil,
               yalnız metnin durduğu sol-alt bölgeye uygulanır. Mobildeki
               28 Ağustos okunurluk koruması yukarıda aynen sürüyor. */}
@@ -485,6 +476,8 @@ export default function VitrinProfileView({
             }}
           />
         </div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-hero-scrim" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-ambient-glow" />
 
         <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-10 grid md:grid-cols-[1fr_auto] gap-6 items-end lg:block lg:px-12 lg:py-7">
           <div className="max-w-2xl lg:w-[min(720px,62vw)] lg:max-w-[720px]">
@@ -516,7 +509,7 @@ export default function VitrinProfileView({
                       className={`w-2 h-2 rounded-full ${
                         isClosed
                           ? "bg-red-500 shadow-[0_0_10px_#EF4444]"
-                          : "bg-green-500 shadow-[0_0_10px_#22C55E]"
+                          : "vitrin-pulse-dot bg-green-500 shadow-[0_0_10px_#22C55E]"
                       }`}
                     />
                     {isClosed ? "Şu an kapalı" : "Şu an açık"}
@@ -605,7 +598,7 @@ export default function VitrinProfileView({
                 detay arkada. Kısa konum yukarı taşındı (kimlik satırına),
                 burada yalnız TAM adres kaldı. */}
             {(displayAddress || displayEmail || workingHoursToday || showRating) && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400/90">
+              <div style={camStil} className="vitrin-glass flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2 text-xs text-slate-400/90 sm:px-4">
                 {displayAddress && (
                   <span {...editableProps("adres", ownerMode)} className="flex items-center gap-1.5">
                     <VitrinIkon ad="konum" className="h-3.5 w-3.5 shrink-0" /> {displayAddress}
@@ -630,45 +623,51 @@ export default function VitrinProfileView({
 
             {heroButonlari.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {heroButonlari.map((buton) => (
-                  <a
-                    key={buton.anahtar}
-                    href={buton.href}
-                    onClick={
-                      buton.anahtar === "whatsapp" &&
-                      !ownerMode &&
-                      !isPreviewMode
-                        ? () =>
-                            trackWhatsAppClick(window.gtag, {
-                              storeSlug,
-                              clickLocation: "storefront_hero",
-                            })
-                        : undefined
-                    }
-                    {...(buton.disKapi
-                      ? { target: "_blank", rel: "noopener noreferrer" }
-                      : {})}
-                    {...editableProps(EYLEM_ALANI[buton.anahtar] ?? "", ownerMode)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/20 px-3 py-1.5 text-[13px] font-semibold text-slate-100 backdrop-blur-md transition hover:border-white/25 hover:bg-white/10"
-                  >
-                    {buton.anahtar === "telefon" && (
-                      <svg className="h-4 w-4 shrink-0 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                      </svg>
-                    )}
-                    {buton.anahtar === "whatsapp" && (
-                      <WhatsAppIcon size={16} className="shrink-0 text-[#25D366]" />
-                    )}
-                    {buton.anahtar === "randevu" && (
-                      <svg className="h-4 w-4 shrink-0 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                        <rect x="3" y="4.5" width="18" height="16" rx="2.5" />
-                        <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
-                      </svg>
-                    )}
-                    {buton.anahtar === "maps" && <MapPinIcon size={16} />}
-                    {buton.etiket}
-                  </a>
-                ))}
+                <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
+                  {heroButonlari.map((buton) => (
+                    <a
+                      key={buton.anahtar}
+                      href={buton.href}
+                      onClick={
+                        buton.anahtar === "whatsapp" &&
+                        !ownerMode &&
+                        !isPreviewMode
+                          ? () =>
+                              trackWhatsAppClick(window.gtag, {
+                                storeSlug,
+                                clickLocation: "storefront_hero",
+                              })
+                          : undefined
+                      }
+                      {...(buton.disKapi
+                        ? { target: "_blank", rel: "noopener noreferrer" }
+                        : {})}
+                      {...editableProps(EYLEM_ALANI[buton.anahtar] ?? "", ownerMode)}
+                      className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition sm:w-auto ${
+                        buton.anahtar === "randevu"
+                          ? "vitrin-btn-primary border border-transparent text-white"
+                          : "border border-white/15 bg-black/20 text-slate-100 backdrop-blur-md hover:border-white/25 hover:bg-white/10"
+                      }`}
+                    >
+                      {buton.anahtar === "telefon" && (
+                        <svg className="h-4 w-4 shrink-0 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                        </svg>
+                      )}
+                      {buton.anahtar === "whatsapp" && (
+                        <WhatsAppIcon size={16} className="shrink-0 text-[#25D366]" />
+                      )}
+                      {buton.anahtar === "randevu" && (
+                        <svg className="h-4 w-4 shrink-0 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <rect x="3" y="4.5" width="18" height="16" rx="2.5" />
+                          <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
+                        </svg>
+                      )}
+                      {buton.anahtar === "maps" && <MapPinIcon size={16} />}
+                      <span className="min-w-0 truncate">{buton.etiket}</span>
+                    </a>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -687,11 +686,11 @@ export default function VitrinProfileView({
               <a href="#urunler" className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition">Tümünü gör →</a>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-4">
+            <div className="vitrin-drag vitrin-no-scrollbar -mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-1 sm:-mx-8 sm:gap-5 sm:px-8 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
               {collections.map((cat) => (
                 <div
                   key={cat.name}
-                  className="group relative h-44 rounded-2xl overflow-hidden cursor-pointer border border-blue-500/15 hover:border-blue-500/30 transition shadow-lg"
+                  className="vitrin-card vitrin-cat-card group relative h-44 w-[74vw] max-w-[280px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl md:w-auto md:max-w-none"
                 >
                   {/* Aynı kural: görseli olmayan kategoriye yabancı bir
                       fotoğraf konmaz. Kendi kapağı varsa o kullanılır,
@@ -701,7 +700,7 @@ export default function VitrinProfileView({
                       src={cat.imageUrl || heroImage}
                       alt={cat.name}
                       fill
-                      className="object-cover transition duration-500 group-hover:scale-105"
+                      className="object-cover"
                     />
                   ) : (
                     <div className="absolute inset-0 bg-gradient-to-br from-[#16223D] to-[#0B1120]" />
@@ -733,7 +732,7 @@ export default function VitrinProfileView({
       {showFeaturedBanner ? (
         <div id="one-cikan" style={{ scrollMarginTop: "88px" }} className="max-w-7xl mx-auto px-6 sm:px-8 mb-12 lg:px-12">
           <div
-            className={`relative overflow-hidden rounded-3xl border border-blue-500/15 bg-gradient-to-r from-blue-500/10 via-cyan-500/5 to-transparent p-8 sm:p-11 ${
+            className={`vitrin-card relative overflow-hidden rounded-3xl p-8 sm:p-11 ${
               featuredImageUrl ? "grid md:grid-cols-2 gap-8 items-center" : ""
             }`}
           >
@@ -858,7 +857,7 @@ export default function VitrinProfileView({
                   {aboutValues.map((value, index) => (
                     <div
                       key={value.id || value.title}
-                      className="rounded-2xl border border-blue-500/15 bg-slate-900/50 p-4"
+                      className="vitrin-card rounded-2xl p-4"
                     >
                       <span className="text-xs font-extrabold text-blue-400">
                         {String(index + 1).padStart(2, "0")}
@@ -918,7 +917,7 @@ export default function VitrinProfileView({
             {visibleGalleryItems.slice(0, 8).map((item, index) => (
               <figure
                 key={item.id || item.imageUrl}
-                className={`relative overflow-hidden rounded-2xl border border-blue-500/15 ${
+                className={`vitrin-card relative overflow-hidden rounded-2xl ${
                   index === 0 ? "md:col-span-2 md:row-span-2" : ""
                 }`}
               >
@@ -965,7 +964,7 @@ export default function VitrinProfileView({
               <Link
                 key={article.id}
                 href={`/v/${storeSlug}/yazilar/${article.slug}`}
-                className="rounded-2xl border border-blue-500/15 bg-slate-900/60 p-5 hover:border-blue-500/30 transition"
+                className="vitrin-card rounded-2xl p-5"
               >
                 <h3 className="text-base font-bold text-white mb-2 line-clamp-2">{article.title}</h3>
                 <p className="text-xs text-slate-400 line-clamp-3">
@@ -1002,7 +1001,7 @@ export default function VitrinProfileView({
                   <details
                     key={item.id || item.question}
                     open={index === 0}
-                    className="rounded-2xl border border-blue-500/15 bg-slate-900/60 px-5 py-4"
+                    className="vitrin-card rounded-2xl px-5 py-4"
                   >
                     <summary className="cursor-pointer list-none text-sm font-bold text-white pr-6 relative after:content-['+'] after:absolute after:right-0 after:top-0 after:text-blue-400">
                       {item.question}
@@ -1024,7 +1023,7 @@ export default function VitrinProfileView({
       <div className="max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-12 lg:px-12" id="iletisim" style={{ scrollMarginTop: "88px" }}>
         <div className="grid md:grid-cols-2 gap-6">
           {/* Left Contact Panel */}
-          <div className="relative overflow-hidden rounded-3xl bg-slate-900/60 border border-blue-500/15 backdrop-blur-xl p-8">
+          <div style={camStil} className="vitrin-glass relative overflow-hidden rounded-3xl p-8">
             <div className="flex items-center gap-3 text-lg font-bold text-white mb-6">
               <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/20 flex items-center justify-center text-lg"><VitrinIkon ad="konum" className="h-5 w-5 text-blue-300" /></div>
               İletişim & Konum
@@ -1226,7 +1225,7 @@ export default function VitrinProfileView({
 
           {/* Right Map Panel */}
           {(mapsEmbedUrl || mapsUrl) && (
-          <div className="relative overflow-hidden rounded-3xl bg-slate-900/60 border border-blue-500/15 backdrop-blur-xl p-8 flex flex-col justify-between">
+          <div style={camStil} className="vitrin-glass relative overflow-hidden rounded-3xl p-8 flex flex-col justify-between">
             <div className="flex items-center gap-3 text-lg font-bold text-white mb-4">
               <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/20 flex items-center justify-center text-lg"><VitrinIkon ad="harita" className="h-5 w-5 text-blue-300" /></div>
               Harita & Navigasyon
@@ -1260,7 +1259,7 @@ export default function VitrinProfileView({
                   target="_blank"
                   rel="noopener noreferrer"
                   {...editableProps("haritaLinki", ownerMode)}
-                  className="flex-1 py-3 px-4 rounded-xl text-xs font-bold text-center bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md hover:shadow-blue-500/30 transition"
+                  className="vitrin-btn-primary flex-1 rounded-xl px-4 py-3 text-center text-xs font-bold text-white transition"
                 >
                   <VitrinIkon ad="harita" className="mr-1 inline h-4 w-4 align-[-3px]" /> Yol Tarifi Al
                 </TrackedDirectionsLink>
@@ -1287,7 +1286,7 @@ export default function VitrinProfileView({
           sonra normal ziyaretçi modunda tekrar görünür. */}
       {!ownerMode && (
       <div id="paylas" style={{ scrollMarginTop: "88px" }} className="max-w-7xl mx-auto px-6 sm:px-8 mb-16 lg:px-12">
-        <div className="relative overflow-hidden rounded-3xl bg-slate-900/60 border border-blue-500/15 backdrop-blur-xl p-8 sm:p-10">
+        <div className="vitrin-card relative overflow-hidden rounded-3xl p-8 sm:p-10">
           <div className="flex items-center gap-3 mb-5 sm:mb-8">
             <div className="w-11 h-11 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 flex items-center justify-center text-white shadow-lg shadow-blue-500/25">
               <VitrinIkon ad="baglanti" className="h-5 w-5 text-blue-300" />
@@ -1392,7 +1391,7 @@ export default function VitrinProfileView({
               ].map((madde) => (
                 <li
                   key={madde}
-                  className="rounded-xl border border-blue-500/15 bg-white/[0.03] px-4 py-3 text-xs leading-relaxed text-slate-300"
+                  className="vitrin-card rounded-xl px-4 py-3 text-xs leading-relaxed text-slate-300"
                 >
                   {madde}
                 </li>
@@ -1400,7 +1399,7 @@ export default function VitrinProfileView({
             </ul>
 
             {/* Fiyat modeli: Pilot dönemde ücretsiz kullanım, tek kaynaktan gelen abonelik bilgisi. */}
-            <div className="mt-8 inline-flex flex-col items-center rounded-2xl border border-blue-500/25 bg-[#0B1120] px-8 py-6">
+            <div className="vitrin-card mt-8 inline-flex flex-col items-center rounded-2xl px-8 py-6">
               <span className="text-3xl font-extrabold tracking-tight text-white">
                 {AYLIK_PREMIUM_BEDEL}
               </span>
@@ -1409,7 +1408,7 @@ export default function VitrinProfileView({
               </span>
               <a
                 href={`/rent-demo?slug=${encodeURIComponent(storeSlug)}`}
-                className="mt-4 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-8 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/25 transition hover:shadow-blue-500/40"
+                className="vitrin-btn-primary mt-4 rounded-xl px-8 py-3 text-sm font-bold text-white transition"
               >
                 Bu vitrini kirala
               </a>

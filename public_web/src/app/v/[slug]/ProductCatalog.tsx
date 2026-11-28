@@ -182,7 +182,7 @@ export function CatalogProductImage(props: {
       fill
       sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
       onError={() => setHasError(true)}
-      className={`${isService ? "object-cover object-top" : "object-contain p-3 max-h-full max-w-full object-center"} transition duration-500 group-hover:scale-[1.03]`}
+      className={`${isService ? "object-cover object-top" : "object-contain max-h-full max-w-full object-center"} transition duration-500 group-hover:scale-[1.03]`}
     />
   );
 }
@@ -311,15 +311,15 @@ export default function ProductCatalog({
   }
 
   return (
-    <section>
+    <section className="@container/katalog">
       {birlesikCipler.length > 1 && (
-        <div className="mb-8 flex items-center gap-2.5 overflow-x-auto pb-2 pr-6 scrollbar-none">
+        <div className="vitrin-drag vitrin-no-scrollbar mb-8 flex items-center gap-2.5 overflow-x-auto pb-2 pr-6 scrollbar-none">
           <a
             href={buildCategoryUrl("")}
-            className={`inline-flex shrink-0 items-center justify-center rounded-xl px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
+            className={`inline-flex shrink-0 items-center justify-center rounded-full px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
               currentCategory === ""
                 ? "border border-blue-400/40 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 font-extrabold text-white shadow-lg shadow-blue-500/25"
-                : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 backdrop-blur-xl hover:border-blue-500/30 hover:text-white"
+                : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 shadow-sm backdrop-blur-xl hover:border-blue-500/30 hover:text-white"
             }`}
           >
             Tümü
@@ -328,10 +328,10 @@ export default function ProductCatalog({
             <a
               key={cat.id}
               href={buildCategoryUrl(cat.id)}
-              className={`inline-flex shrink-0 items-center justify-center rounded-xl px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
+              className={`inline-flex shrink-0 items-center justify-center rounded-full px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
                 currentCategory === cat.id
                   ? "border border-blue-400/40 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 font-extrabold text-white shadow-lg shadow-blue-500/25"
-                  : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 backdrop-blur-xl hover:border-blue-500/30 hover:text-white"
+                  : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 shadow-sm backdrop-blur-xl hover:border-blue-500/30 hover:text-white"
               }`}
             >
               {cat.name}
@@ -341,7 +341,7 @@ export default function ProductCatalog({
       )}
 
       <div
-        className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+        className="grid grid-cols-2 @min-[700px]/katalog:grid-cols-3 @min-[1000px]/katalog:grid-cols-4"
         style={{ gap: "var(--v-card-gap, 0.75rem)" }}
       >
         {paginatedProducts.map((product, index) => {
@@ -456,7 +456,7 @@ export default function ProductCatalog({
           return (
             <article
               key={product.id || `${product.name}-${index}`}
-              className={`group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]`}
+              className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]`}
             >
               <a
                 href={productUrl}
@@ -468,120 +468,124 @@ export default function ProductCatalog({
                 className="block min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                 aria-label={`${product.name} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
               >
-                <div className="bg-[#08132D] p-2">
-                  <div
-                    className={`relative aspect-[4/5] w-full overflow-hidden rounded-xl ring-1 ring-inset ring-[#294D88]/35 ${
-                      image && !(urunTelifBekliyor && !isOwnerSession)
-                        ? isService
-                          ? "bg-[#112448]/70"
-                          : "bg-[#0B1730]"
-                        : "bg-slate-950"
-                    }`}
-                  >
-                    <CatalogProductImage
+                <div className="urun-karti-gorsel relative flex w-full items-center justify-center overflow-hidden rounded-xl bg-[#0B1730] ring-1 ring-inset ring-[#294D88]/35">
+                  {!isService && image && !(urunTelifBekliyor && !isOwnerSession) ? (
+                    <Image
                       src={image}
-                      alt={gorselAlt}
-                      emptyLabel={isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
-                      {...{ [TELIF_ANAHTARI]: urunTelifBekliyor }}
-                      isOwner={isOwnerSession}
-                      isService={isService}
+                      alt=""
+                      aria-hidden="true"
+                      fill
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                      className="scale-110 object-cover opacity-30 blur-xl"
                     />
-                    {rozet ? (
-                      <span className={`absolute left-2 top-2 z-10 max-w-[70%] truncate ${vitrinGorunum.rozet.gorsel} px-2.5 py-1 text-[10px] font-extrabold shadow-md`}>
-                        {rozet}
-                      </span>
-                    ) : null}
-                    {photoCountBadge ? (
-                      <span className="absolute bottom-2 right-2 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                        {photoCountBadge}
-                      </span>
-                    ) : null}
-                  </div>
+                  ) : null}
+                  <CatalogProductImage
+                    src={image}
+                    alt={gorselAlt}
+                    emptyLabel={isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
+                    {...{ [TELIF_ANAHTARI]: urunTelifBekliyor }}
+                    isOwner={isOwnerSession}
+                    isService={isService}
+                  />
+                  {rozet ? (
+                    <span className={`absolute left-2 top-2 z-10 max-w-[70%] truncate ${vitrinGorunum.rozet.gorsel} px-2.5 py-1 text-[10px] font-extrabold shadow-md`}>
+                      {rozet}
+                    </span>
+                  ) : null}
+                  {photoCountBadge ? (
+                    <span className="absolute bottom-2 right-2 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                      {photoCountBadge}
+                    </span>
+                  ) : null}
                 </div>
 
-                <div className="px-3 pt-3 pb-2">
-                  <div className="mb-1 flex h-5 min-h-[20px] items-center">
-                    {ustSatirMetni ? (
-                      <p
-                        className={`truncate text-[9px] font-extrabold uppercase tracking-[0.12em] sm:text-[10px] ${
-                          isService ? "text-[#57B7FF]" : "text-slate-400"
-                        }`}
-                      >
-                        {ustSatirMetni}
+                <div className="urun-karti-info flex flex-col gap-1.5 px-2.5 pb-1 pt-1.5 sm:gap-2.5">
+                  <div className="space-y-1">
+                    <div className="hidden h-5 min-h-[20px] items-center sm:flex">
+                      {ustSatirMetni ? (
+                        <p
+                          className={`truncate text-[9px] font-extrabold uppercase tracking-[0.12em] sm:text-[10px] ${
+                            isService ? "text-[#57B7FF]" : "text-slate-400"
+                          }`}
+                        >
+                          {ustSatirMetni}
+                        </p>
+                      ) : null}
+                    </div>
+                    <h3 className="line-clamp-2 min-h-[2rem] text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-sm">
+                      {product.name}
+                    </h3>
+                    <p className="line-clamp-1 text-[10px] font-semibold leading-tight text-slate-400 sm:text-[11px]">
+                      {kartEtiketleri.length > 0
+                        ? kartEtiketleri.map((ozellik) => ozellik.value).join(" · ")
+                        : null}
+                    </p>
+                  </div>
+                  <div className="space-y-px border-t border-white/5 pt-1.5 sm:space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <div className="flex min-w-0 items-baseline gap-2 tabular-nums">
+                        <p className={`truncate text-xs font-extrabold sm:text-sm ${vitrinGorunum.fiyat.ana}`}>
+                          {fiyatTutar != null ? tutarYazisi(fiyatTutar) : product.price || "Fiyat sorun"}
+                        </p>
+                        {eskiFiyat ? (
+                          <span className={`shrink-0 text-[10px] font-medium sm:text-[11px] ${vitrinGorunum.fiyat.eski}`}>
+                            {eskiFiyat}
+                          </span>
+                        ) : null}
+                      </div>
+                      {!isService ? (
+                        <span className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold sm:text-[11px] ${tone.text}`}>
+                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} />
+                          <span className="truncate">{stockStatus || "Mevcut"}</span>
+                        </span>
+                      ) : null}
+                    </div>
+                    {birimFiyat ? (
+                      <p className="truncate text-[10px] font-semibold text-slate-400 tabular-nums sm:text-[11px]">
+                        {birimFiyat.miktar} · <span className="text-slate-300">{birimFiyat.birimFiyat}</span>
                       </p>
                     ) : null}
-                  </div>
-                  <h3 className="line-clamp-2 min-h-[2.5rem] text-xs font-extrabold leading-snug text-[#F7FBFF] sm:text-sm">
-                    {product.name}
-                  </h3>
-                  <p className="mt-1 min-h-[1.125rem] truncate text-[10px] font-semibold text-slate-400 sm:text-[11px]">
-                    {kartEtiketleri.length > 0
-                      ? kartEtiketleri.map((ozellik) => ozellik.value).join(" · ")
-                      : null}
-                  </p>
-                  <div className="mt-2.5 flex min-w-0 items-baseline gap-2 tabular-nums">
-                    <p className={`truncate text-xs font-extrabold sm:text-sm ${vitrinGorunum.fiyat.ana}`}>
-                      {fiyatTutar != null ? tutarYazisi(fiyatTutar) : product.price || "Fiyat sorun"}
-                    </p>
-                    {eskiFiyat ? (
-                      <span className={`shrink-0 text-[10px] font-medium sm:text-[11px] ${vitrinGorunum.fiyat.eski}`}>
-                        {eskiFiyat}
-                      </span>
+                    {(!isService && variantLabel) || isService || cardFacts.resmiKatalogRozeti ? (
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        {!isService && variantLabel ? (
+                          <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[9px] font-bold text-slate-400 sm:text-[10px]">
+                            {variantLabel}
+                          </span>
+                        ) : null}
+                        {isService ? (
+                          <span className="rounded-md border border-cyan-500/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300 sm:text-[10px]">
+                            Hizmet
+                          </span>
+                        ) : null}
+                        {cardFacts.resmiKatalogRozeti ? (
+                          <span
+                            className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
+                            title={
+                              cardFacts.resmiKaynak
+                                ? `${cardFacts.resmiKatalogRozeti} (${cardFacts.resmiKaynak.alanAdi})`
+                                : cardFacts.resmiKatalogRozeti
+                            }
+                          >
+                            <svg
+                              className="h-3 w-3 shrink-0 text-emerald-400"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
+                            </svg>
+                            <span className="truncate">{cardFacts.resmiKatalogRozeti}</span>
+                          </span>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
-                  {birimFiyat ? (
-                    <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-400 tabular-nums sm:text-[11px]">
-                      {birimFiyat.miktar} · <span className="text-slate-300">{birimFiyat.birimFiyat}</span>
-                    </p>
-                  ) : null}
-                  {(!isService && (stockStatus || variantLabel)) || isService ? (
-                    <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      {!isService && stockStatus ? (
-                        <span className={`inline-flex min-w-0 items-center gap-2 text-[10px] font-bold sm:text-[11px] ${tone.text}`}>
-                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} />
-                          <span className="truncate">{stockStatus}</span>
-                        </span>
-                      ) : null}
-                      {!isService && variantLabel ? (
-                        <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[9px] font-bold text-slate-400 sm:text-[10px]">
-                          {variantLabel}
-                        </span>
-                      ) : null}
-                      {isService ? (
-                        <span className="rounded-md border border-cyan-500/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300 sm:text-[10px]">
-                          Hizmet
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {cardFacts.resmiKatalogRozeti ? (
-                    <div className="mt-2 flex min-w-0 items-center">
-                      <span
-                        className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
-                        title={
-                          cardFacts.resmiKaynak
-                            ? `${cardFacts.resmiKatalogRozeti} (${cardFacts.resmiKaynak.alanAdi})`
-                            : cardFacts.resmiKatalogRozeti
-                        }
-                      >
-                        <svg
-                          className="h-3 w-3 shrink-0 text-emerald-400"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
-                        </svg>
-                        <span className="truncate">{cardFacts.resmiKatalogRozeti}</span>
-                      </span>
-                    </div>
-                  ) : null}
                 </div>
               </a>
 
               <div className="mt-auto">
               {cardFacts.location?.ilceIlMetni ? (
-                <div className="px-3 pb-2">
+                <div className="hidden px-2.5 pb-1 sm:block">
                   {cardFacts.location.mapsUrl ? (
                     <TrackedDirectionsLink
                       href={cardFacts.location.mapsUrl}
@@ -592,7 +596,7 @@ export default function ProductCatalog({
                       productSlug={productSlug}
                       trackingEnabled={trackingEnabled}
                       onClick={(event) => event.stopPropagation()}
-                      className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/25 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                      className="hidden max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/25 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:inline-flex"
                       title="Google Maps ile yol tarifi al"
                     >
                       <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
@@ -601,7 +605,7 @@ export default function ProductCatalog({
                       </span>
                     </TrackedDirectionsLink>
                   ) : (
-                    <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-200">
+                    <span className="hidden max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-200 sm:inline-flex">
                       <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 break-words text-left leading-4">
                         {cardFacts.location.rozetMetni ?? cardFacts.location.ilceIlMetni}
@@ -611,7 +615,7 @@ export default function ProductCatalog({
                 </div>
               ) : null}
 
-              <div className="flex flex-col gap-1.5 px-3 pb-3 pt-1">
+              <div className="flex flex-col gap-1.5 px-2.5 pb-1.5 pt-0.5">
                 {isService ? (
                   <>
                     <button
@@ -621,7 +625,7 @@ export default function ProductCatalog({
                         event.stopPropagation();
                         setQuickView({ product, images: quickImages, productUrl, productSlug });
                       }}
-                      className={`flex h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap ${vitrinGorunum.buton.ikincil}`}
+                      className={`vitrin-btn-primary flex h-9 min-h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap text-white`}
                     >
                       Hizmeti incele →
                     </button>
@@ -637,7 +641,7 @@ export default function ProductCatalog({
                         aria-label="WhatsApp'tan Sor"
                         title="WhatsApp'tan Sor"
                         onClick={(event) => event.stopPropagation()}
-                        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                        className="flex h-9 min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
                       >
                         <WhatsAppIcon size={14} />
                         <span className="truncate">WhatsApp&apos;tan Sor</span>
@@ -649,7 +653,7 @@ export default function ProductCatalog({
                     <button
                       type="button"
                       disabled
-                      className={`flex h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap ${vitrinGorunum.buton.devreDisi}`}
+                      className={`flex h-9 min-h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap ${vitrinGorunum.buton.devreDisi}`}
                     >
                       Tükendi
                     </button>
@@ -665,7 +669,7 @@ export default function ProductCatalog({
                         aria-label="WhatsApp'tan Sor"
                         title="WhatsApp'tan Sor"
                         onClick={(event) => event.stopPropagation()}
-                        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                        className="flex h-9 min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
                       >
                         <WhatsAppIcon size={14} />
                         <span className="truncate">WhatsApp&apos;tan Sor</span>
@@ -681,7 +685,7 @@ export default function ProductCatalog({
                         event.stopPropagation();
                         setQuickView({ product, images: quickImages, productUrl, productSlug });
                       }}
-                      className={`flex h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap ${vitrinGorunum.buton.ana}`}
+                      className={`vitrin-btn-primary flex h-9 min-h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap ${vitrinGorunum.buton.ana}`}
                     >
                       Rafta Ayırt
                     </button>
@@ -730,9 +734,9 @@ export default function ProductCatalog({
                             });
                             setCartItems(next);
                           }}
-                          className={`flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-2 text-[11px] font-bold whitespace-nowrap ${vitrinGorunum.buton.ikincil}`}
+                          className={`flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold whitespace-nowrap sm:gap-1.5 sm:px-2.5 sm:text-xs ${vitrinGorunum.buton.ikincil}`}
                         >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                             <circle cx="9" cy="20" r="1.5" />
                             <circle cx="18" cy="20" r="1.5" />
                             <path d="M2 3h3l2.5 12h11l2-8H6" />
@@ -740,7 +744,7 @@ export default function ProductCatalog({
                           <span className="truncate">Sepete ekle</span>
                         </button>
                       ) : (
-                        <div className="flex h-8 min-w-0 flex-1 items-center justify-between rounded-xl border border-blue-500/40 bg-blue-500/10 px-1.5">
+                        <div className="flex h-9 min-w-0 flex-1 items-center justify-between rounded-xl border border-blue-500/40 bg-blue-500/10 px-0.5">
                           <button
                             type="button"
                             onClick={(event) => {
@@ -762,7 +766,7 @@ export default function ProductCatalog({
                               setCartItems(next);
                             }}
                             aria-label="Adedi azalt"
-                            className="flex h-6 w-6 items-center justify-center rounded-lg text-base font-black text-white transition active:scale-90"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-black text-white transition active:scale-90"
                           >
                             −
                           </button>
@@ -789,7 +793,7 @@ export default function ProductCatalog({
                               setCartItems(next);
                             }}
                             aria-label={stokSinirinda ? "Stok sınırına ulaşıldı" : "Adedi artır"}
-                            className={`flex h-6 w-6 items-center justify-center rounded-lg text-base font-black transition active:scale-90 ${
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-black transition active:scale-90 ${
                               stokSinirinda
                                 ? "cursor-not-allowed text-white/25"
                                 : "text-white hover:bg-white/10"

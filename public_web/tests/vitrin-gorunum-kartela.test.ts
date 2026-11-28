@@ -108,14 +108,42 @@ describe("vitrin görünüm kartelası", () => {
     expect(kart).toContain("if (!trackingEnabled)");
   });
 
-  it("ürün kartı koyu çerçevede 4/5 iç sahne ve kategori başlığında sabit 2 satır yüksekliği kullanır", () => {
+  it("ürün kartı tek çerçeveli akışkan ızgarada kategori başlığında sabit 2 satır yüksekliği kullanır", () => {
     const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
     const profil = kaynak("src/app/v/[slug]/VitrinProfileView.tsx");
     const pencere = kaynak("src/components/ProductQuickViewBase.tsx");
     const detay = kaynak("src/components/ProductDetailExperienceBase.tsx");
 
-    expect(kart).toContain('bg-[#08132D] p-2');
-    expect(kart).toContain('aspect-[4/5]');
+    const oranHtml = renderToStaticMarkup(
+      createElement(ProductCatalog, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        trackingEnabled: false,
+        categoryMap: [],
+        products: [
+          {
+            id: "oran-1",
+            slug: "oran-urunu",
+            name: "Oran Ürünü",
+            priceAmount: 100,
+            imageUrls: ["https://cdn.example/oran.jpg"],
+            metadata: { itemKind: "physical", templateKey: "generic" },
+          },
+        ],
+      }),
+    );
+    expect(oranHtml).toContain("urun-karti");
+    expect(oranHtml).toContain("urun-karti-gorsel");
+    expect(oranHtml).toContain("urun-karti-info");
+    expect(oranHtml).toContain("@container/katalog");
+    expect(oranHtml).toContain("grid-cols-2");
+    expect(oranHtml).toContain("@min-[1000px]/katalog:grid-cols-4");
+    expect(oranHtml).toContain("object-contain");
+    expect(oranHtml).not.toContain("bg-[#08132D] p-2");
+    expect(oranHtml).not.toContain("object-contain p-3");
+    expect(oranHtml).not.toContain("aspect-[4/3]");
+    expect(oranHtml).not.toContain("aspect-[4/5]");
+
     expect(kart).not.toContain('"bg-white"');
     expect(kart).not.toContain("from-[#0B1120]/45");
     expect(profil).toContain('min-h-[2.5em] text-[15px] font-bold leading-tight text-white line-clamp-2');
@@ -228,13 +256,20 @@ describe("vitrin görünüm kartelası", () => {
       }),
     );
 
-    expect(html).toContain("bg-[#08132D] p-2");
-    expect(html).toContain("aspect-[4/5]");
+    expect(html).toContain("urun-karti");
+    expect(html).toContain("urun-karti-gorsel");
+    expect(html).toContain("urun-karti-info");
+    expect(html).toContain("@container/katalog");
+    expect(html).toContain("grid-cols-2");
+    expect(html).toContain("@min-[1000px]/katalog:grid-cols-4");
+    expect(html).toContain("object-contain");
+    expect(html).not.toContain("bg-[#08132D] p-2");
+    expect(html).not.toContain("object-contain p-3");
+    expect(html).not.toContain("aspect-[4/3]");
     expect(html).toContain("bg-[#0B1730]");
     expect(html).not.toContain("bg-[#F4F7FC]");
-    expect(html).toContain("bg-[#112448]/70");
+    expect(html).toContain("bg-[#0E1B2E]");
     expect(html).toContain("object-cover object-top");
-    expect(html).toContain("object-contain p-3");
     expect(html).toContain("1.290,00 ₺");
     expect(html).toContain("1.500,00 ₺");
     expect(html).toContain("54,60 ₺");
