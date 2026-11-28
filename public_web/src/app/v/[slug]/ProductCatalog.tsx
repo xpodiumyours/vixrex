@@ -161,12 +161,16 @@ export function CatalogProductImage(props: {
   // Genel tüketici vitrininde telif onayı bekleyen üretici görseli kalkan arkasına alınır;
   // esnaf önizlemesinde (isOwner === true) ise tam görsel gösterilir.
   if (telifBekliyor && !isOwner) {
-    return <TelifKalkani />;
+    return (
+      <div className="h-full w-full">
+        <TelifKalkani />
+      </div>
+    );
   }
 
   if (!imgSrc || hasError) {
     return (
-      <div className="flex h-full flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 px-4 text-center">
+      <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 px-4 text-center">
         <span className="text-xs font-extrabold text-slate-400">{emptyLabel}</span>
         <span className="mt-1 text-[10px] font-medium text-slate-600">
           Fotoğraf eklendiğinde burada gösterilir
@@ -176,14 +180,27 @@ export function CatalogProductImage(props: {
   }
 
   return (
-    <Image
-      src={imgSrc}
-      alt={alt}
-      fill
-      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-      onError={() => setHasError(true)}
-      className={`${isService ? "object-cover object-top" : "object-contain max-h-full max-w-full object-center"} transition duration-500 group-hover:scale-[1.03]`}
-    />
+    <>
+      {!isService ? (
+        <Image
+          src={imgSrc}
+          alt=""
+          aria-hidden="true"
+          fill
+          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+          onError={() => setHasError(true)}
+          className="scale-110 object-cover opacity-30 blur-xl"
+        />
+      ) : null}
+      <Image
+        src={imgSrc}
+        alt={alt}
+        fill
+        sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+        onError={() => setHasError(true)}
+        className={`${isService ? "object-cover object-top" : "object-contain max-h-full max-w-full object-center"} transition duration-500 group-hover:scale-[1.03]`}
+      />
+    </>
   );
 }
 
@@ -456,7 +473,7 @@ export default function ProductCatalog({
           return (
             <article
               key={product.id || `${product.name}-${index}`}
-              className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]`}
+              className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]`}
             >
               <a
                 href={productUrl}
@@ -468,17 +485,7 @@ export default function ProductCatalog({
                 className="block min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                 aria-label={`${product.name} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
               >
-                <div className="urun-karti-gorsel relative flex w-full items-center justify-center overflow-hidden rounded-xl bg-[#0B1730] ring-1 ring-inset ring-[#294D88]/35">
-                  {!isService && image && !(urunTelifBekliyor && !isOwnerSession) ? (
-                    <Image
-                      src={image}
-                      alt=""
-                      aria-hidden="true"
-                      fill
-                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-                      className="scale-110 object-cover opacity-30 blur-xl"
-                    />
-                  ) : null}
+                <div className="urun-karti-gorsel relative flex w-full items-center justify-center overflow-hidden bg-[#0B1730]">
                   <CatalogProductImage
                     src={image}
                     alt={gorselAlt}
@@ -501,7 +508,7 @@ export default function ProductCatalog({
 
                 <div className="urun-karti-info flex flex-col gap-1.5 px-2.5 pb-1 pt-1.5 sm:gap-2.5">
                   <div className="space-y-1">
-                    <div className="hidden h-5 min-h-[20px] items-center sm:flex">
+                    <div className="flex h-5 min-h-[20px] items-center overflow-hidden">
                       {ustSatirMetni ? (
                         <p
                           className={`truncate text-[9px] font-extrabold uppercase tracking-[0.12em] sm:text-[10px] ${
@@ -585,7 +592,7 @@ export default function ProductCatalog({
 
               <div className="mt-auto">
               {cardFacts.location?.ilceIlMetni ? (
-                <div className="hidden px-2.5 pb-1 sm:block">
+                <div className="px-2.5 pb-1">
                   {cardFacts.location.mapsUrl ? (
                     <TrackedDirectionsLink
                       href={cardFacts.location.mapsUrl}
@@ -596,18 +603,18 @@ export default function ProductCatalog({
                       productSlug={productSlug}
                       trackingEnabled={trackingEnabled}
                       onClick={(event) => event.stopPropagation()}
-                      className="hidden max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/25 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:inline-flex"
+                      className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/25 bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:text-[10px]"
                       title="Google Maps ile yol tarifi al"
                     >
-                      <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 break-words text-left leading-4">
+                      <MapPinIcon className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
+                      <span className="min-w-0 truncate text-left leading-tight">
                         {cardFacts.location.rozetMetni ?? cardFacts.location.ilceIlMetni}
                       </span>
                     </TrackedDirectionsLink>
                   ) : (
-                    <span className="hidden max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-200 sm:inline-flex">
-                      <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 break-words text-left leading-4">
+                    <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-200 sm:text-[10px]">
+                      <MapPinIcon className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
+                      <span className="min-w-0 truncate text-left leading-tight">
                         {cardFacts.location.rozetMetni ?? cardFacts.location.ilceIlMetni}
                       </span>
                     </span>
@@ -615,8 +622,48 @@ export default function ProductCatalog({
                 </div>
               ) : null}
 
-              <div className="flex flex-col gap-1.5 px-2.5 pb-1.5 pt-0.5">
+              <div className="flex items-center gap-1.5 overflow-hidden px-2.5 pb-2 pt-0.5">
                 {isService ? (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setQuickView({ product, images: quickImages, productUrl, productSlug });
+                    }}
+                    className="vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap text-white"
+                  >
+                    <span className="truncate">Hizmeti incele →</span>
+                  </button>
+                ) : tukendi ? (
+                  <button
+                    type="button"
+                    disabled
+                    className={`flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.devreDisi}`}
+                  >
+                    <span className="truncate">Tükendi</span>
+                  </button>
+                ) : hasVariants ? (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setQuickView({ product, images: quickImages, productUrl, productSlug });
+                    }}
+                    aria-label="Seçenekleri gör"
+                    className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.ana}`}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
+                      <circle cx="9" cy="20" r="1.5" />
+                      <circle cx="18" cy="20" r="1.5" />
+                      <path d="M2 3h3l2.5 12h11l2-8H6" />
+                    </svg>
+                    <span className="truncate">
+                      {totalProductCartQty > 0 ? `Sepette (${totalProductCartQty})` : "Rafta Ayırt"}
+                    </span>
+                  </button>
+                ) : totalProductCartQty === 0 ? (
                   <>
                     <button
                       type="button"
@@ -625,204 +672,120 @@ export default function ProductCatalog({
                         event.stopPropagation();
                         setQuickView({ product, images: quickImages, productUrl, productSlug });
                       }}
-                      className={`vitrin-btn-primary flex h-9 min-h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap text-white`}
+                      className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-1.5 text-[11px] font-bold whitespace-nowrap sm:px-2 sm:text-xs ${vitrinGorunum.buton.ana}`}
                     >
-                      Hizmeti incele →
+                      <span className="truncate">Rafta Ayırt</span>
                     </button>
-                    {whatsappAskUrl ? (
-                      <TrackedWhatsAppLink
-                        href={whatsappAskUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        storeSlug={storeSlug}
-                        productSlug={productSlug}
-                        clickLocation="product_card"
-                        trackingEnabled={trackingEnabled}
-                        aria-label="WhatsApp'tan Sor"
-                        title="WhatsApp'tan Sor"
-                        onClick={(event) => event.stopPropagation()}
-                        className="flex h-9 min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-                      >
-                        <WhatsAppIcon size={14} />
-                        <span className="truncate">WhatsApp&apos;tan Sor</span>
-                      </TrackedWhatsAppLink>
-                    ) : null}
-                  </>
-                ) : tukendi ? (
-                  <>
                     <button
                       type="button"
-                      disabled
-                      className={`flex h-9 min-h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap ${vitrinGorunum.buton.devreDisi}`}
+                      aria-label="Sepete ekle"
+                      title="Sepete ekle"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (!trackingEnabled) {
+                          setQuickView({ product, images: quickImages, productUrl, productSlug });
+                          return;
+                        }
+                        const next = addToVitrinCart(storeSlug, {
+                          productSlug,
+                          productName: product.name,
+                          variantKey: "standart",
+                          variantText: "",
+                          priceText,
+                          priceAmount: fiyatTutar,
+                          imageUrl: image,
+                          maxQuantity,
+                          quantity: 1,
+                        });
+                        setCartItems(next);
+                      }}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${vitrinGorunum.buton.ikincil}`}
                     >
-                      Tükendi
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <circle cx="9" cy="20" r="1.5" />
+                        <circle cx="18" cy="20" r="1.5" />
+                        <path d="M2 3h3l2.5 12h11l2-8H6" />
+                      </svg>
                     </button>
-                    {whatsappAskUrl ? (
-                      <TrackedWhatsAppLink
-                        href={whatsappAskUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        storeSlug={storeSlug}
-                        productSlug={productSlug}
-                        clickLocation="product_card"
-                        trackingEnabled={trackingEnabled}
-                        aria-label="WhatsApp'tan Sor"
-                        title="WhatsApp'tan Sor"
-                        onClick={(event) => event.stopPropagation()}
-                        className="flex h-9 min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2 text-[11px] font-extrabold text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-                      >
-                        <WhatsAppIcon size={14} />
-                        <span className="truncate">WhatsApp&apos;tan Sor</span>
-                      </TrackedWhatsAppLink>
-                    ) : null}
                   </>
                 ) : (
-                  <>
+                  <div className="flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-xl border border-[#147DFF]/40 bg-[#147DFF]/10 px-0.5">
                     <button
                       type="button"
                       onClick={(event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        setQuickView({ product, images: quickImages, productUrl, productSlug });
-                      }}
-                      className={`vitrin-btn-primary flex h-9 min-h-9 w-full items-center justify-center rounded-xl px-2 text-[11px] font-extrabold whitespace-nowrap ${vitrinGorunum.buton.ana}`}
-                    >
-                      Rafta Ayırt
-                    </button>
-                    <div className="flex items-center gap-1.5">
-                      {hasVariants ? (
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            setQuickView({ product, images: quickImages, productUrl, productSlug });
-                          }}
-                          aria-label="Seçenekleri gör"
-                          className={`relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[11px] font-bold whitespace-nowrap ${vitrinGorunum.buton.ikincil}`}
-                        >
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                            <circle cx="9" cy="20" r="1.5" />
-                            <circle cx="18" cy="20" r="1.5" />
-                            <path d="M2 3h3l2.5 12h11l2-8H6" />
-                          </svg>
-                          <span className="truncate">
-                            {totalProductCartQty > 0 ? `Sepette (${totalProductCartQty})` : "Seçenekler"}
-                          </span>
-                        </button>
-                      ) : totalProductCartQty === 0 ? (
-                        <button
-                          type="button"
-                          aria-label="Sepete ekle"
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            if (!trackingEnabled) {
-                              setQuickView({ product, images: quickImages, productUrl, productSlug });
-                              return;
-                            }
-                            const next = addToVitrinCart(storeSlug, {
-                              productSlug,
-                              productName: product.name,
-                              variantKey: "standart",
-                              variantText: "",
-                              priceText,
-                              priceAmount: fiyatTutar,
-                              imageUrl: image,
-                              maxQuantity,
-                              quantity: 1,
-                            });
-                            setCartItems(next);
-                          }}
-                          className={`flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold whitespace-nowrap sm:gap-1.5 sm:px-2.5 sm:text-xs ${vitrinGorunum.buton.ikincil}`}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                            <circle cx="9" cy="20" r="1.5" />
-                            <circle cx="18" cy="20" r="1.5" />
-                            <path d="M2 3h3l2.5 12h11l2-8H6" />
-                          </svg>
-                          <span className="truncate">Sepete ekle</span>
-                        </button>
-                      ) : (
-                        <div className="flex h-9 min-w-0 flex-1 items-center justify-between rounded-xl border border-blue-500/40 bg-blue-500/10 px-0.5">
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              if (!trackingEnabled) {
-                                setQuickView({ product, images: quickImages, productUrl, productSlug });
-                                return;
-                              }
-                              const next =
-                                totalProductCartQty <= 1
-                                  ? removeFromVitrinCart(storeSlug, productSlug, variantKey)
-                                  : setVitrinCartQuantity(
-                                      storeSlug,
-                                      productSlug,
-                                      variantKey,
-                                      totalProductCartQty - 1,
-                                    );
-                              setCartItems(next);
-                            }}
-                            aria-label="Adedi azalt"
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-black text-white transition active:scale-90"
-                          >
-                            −
-                          </button>
-                          <span aria-live="polite" className="text-xs font-extrabold text-white">
-                            {totalProductCartQty}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={stokSinirinda}
-                            onClick={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              if (!trackingEnabled) {
-                                setQuickView({ product, images: quickImages, productUrl, productSlug });
-                                return;
-                              }
-                              if (stokSinirinda) return;
-                              const next = setVitrinCartQuantity(
+                        if (!trackingEnabled) {
+                          setQuickView({ product, images: quickImages, productUrl, productSlug });
+                          return;
+                        }
+                        const next =
+                          totalProductCartQty <= 1
+                            ? removeFromVitrinCart(storeSlug, productSlug, variantKey)
+                            : setVitrinCartQuantity(
                                 storeSlug,
                                 productSlug,
                                 variantKey,
-                                totalProductCartQty + 1,
+                                totalProductCartQty - 1,
                               );
-                              setCartItems(next);
-                            }}
-                            aria-label={stokSinirinda ? "Stok sınırına ulaşıldı" : "Adedi artır"}
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-black transition active:scale-90 ${
-                              stokSinirinda
-                                ? "cursor-not-allowed text-white/25"
-                                : "text-white hover:bg-white/10"
-                            }`}
-                          >
-                            +
-                          </button>
-                        </div>
-                      )}
-                      {whatsappAskUrl ? (
-                        <TrackedWhatsAppLink
-                          href={whatsappAskUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          storeSlug={storeSlug}
-                          productSlug={productSlug}
-                          clickLocation="product_card"
-                          trackingEnabled={trackingEnabled}
-                          aria-label="WhatsApp'tan Sor"
-                          title="WhatsApp'tan Sor"
-                          onClick={(event) => event.stopPropagation()}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-                        >
-                          <WhatsAppIcon size={15} />
-                        </TrackedWhatsAppLink>
-                      ) : null}
-                    </div>
-                  </>
+                        setCartItems(next);
+                      }}
+                      aria-label="Adedi azalt"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-black text-white transition active:scale-90"
+                    >
+                      −
+                    </button>
+                    <span aria-live="polite" className="min-w-0 truncate text-xs font-extrabold text-white">
+                      {totalProductCartQty}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={stokSinirinda}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (!trackingEnabled) {
+                          setQuickView({ product, images: quickImages, productUrl, productSlug });
+                          return;
+                        }
+                        if (stokSinirinda) return;
+                        const next = setVitrinCartQuantity(
+                          storeSlug,
+                          productSlug,
+                          variantKey,
+                          totalProductCartQty + 1,
+                        );
+                        setCartItems(next);
+                      }}
+                      aria-label={stokSinirinda ? "Stok sınırına ulaşıldı" : "Adedi artır"}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-black transition active:scale-90 ${
+                        stokSinirinda
+                          ? "cursor-not-allowed text-white/25"
+                          : "text-white hover:bg-white/10"
+                      }`}
+                    >
+                      +
+                    </button>
+                  </div>
                 )}
+                {whatsappAskUrl ? (
+                  <TrackedWhatsAppLink
+                    href={whatsappAskUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    storeSlug={storeSlug}
+                    productSlug={productSlug}
+                    clickLocation="product_card"
+                    trackingEnabled={trackingEnabled}
+                    aria-label="WhatsApp'tan Sor"
+                    title="WhatsApp'tan Sor"
+                    onClick={(event) => event.stopPropagation()}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+                  >
+                    <WhatsAppIcon size={15} />
+                  </TrackedWhatsAppLink>
+                ) : null}
               </div>
               </div>
 
@@ -836,7 +799,7 @@ export default function ProductCatalog({
           {safePage > 1 ? (
             <a
               href={buildPageUrl(safePage - 1)}
-              className="min-h-11 rounded-full border border-white/10 bg-[#15171c] px-5 text-sm font-black text-white/70"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-[#0B1730] px-5 text-sm font-black text-white/80 transition hover:border-white/25 hover:text-white"
             >
               Önceki
             </a>
@@ -849,7 +812,7 @@ export default function ProductCatalog({
           {hasNext ? (
             <a
               href={buildPageUrl(safePage + 1)}
-              className="min-h-11 rounded-full border border-[#E8A87C]/40 bg-[#E8A87C]/10 px-5 text-sm font-black text-[#E8A87C]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#147DFF]/40 bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-[#147DFF]"
             >
               Sonraki
             </a>

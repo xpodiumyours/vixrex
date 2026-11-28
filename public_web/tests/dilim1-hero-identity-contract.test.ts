@@ -40,7 +40,7 @@ describe("Dilim 1 hero kimlik alanları", () => {
   it("masaüstü hero 420/440 standardını ve erken kategori başlangıcını korur", () => {
     expect(viewSource).toContain("lg:min-h-[420px] xl:min-h-[440px]");
     expect(viewSource).not.toContain("lg:min-h-[560px]");
-    expect(viewSource).toContain("lg:px-12 lg:py-10");
+    expect(viewSource).toContain("lg:px-8 lg:py-10");
     expect(viewSource).not.toContain("lg:px-12 lg:py-16");
   });
 
@@ -56,7 +56,7 @@ describe("Dilim 1 hero kimlik alanları", () => {
     expect(viewSource).toContain("text-3xl sm:text-5xl lg:text-[40px]");
     expect(viewSource).toContain("text-sm sm:text-base lg:text-[15px]");
     expect(viewSource).toContain("text-[26px] sm:text-4xl lg:text-[30px]");
-    expect(viewSource).toContain("lg:px-12 lg:py-7");
+    expect(viewSource).toContain("lg:px-8 lg:py-7");
   });
 
   it("uydurma Google Maps ikonu yok; mevcut pin ve gerçek WhatsApp glifi kullanılır", () => {

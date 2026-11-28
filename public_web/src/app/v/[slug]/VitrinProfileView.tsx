@@ -479,7 +479,7 @@ export default function VitrinProfileView({
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-hero-scrim" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-ambient-glow" />
 
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-10 grid md:grid-cols-[1fr_auto] gap-6 items-end lg:block lg:px-12 lg:py-7">
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 grid md:grid-cols-[1fr_auto] gap-6 items-end lg:block lg:px-8 lg:py-7">
           <div className="max-w-2xl lg:w-[min(720px,62vw)] lg:max-w-[720px]">
             {/* Rozet şeridi artık yalnız DURUM taşıyor (açık/kapalı,
                 doğrulanmış). Kategori buradan kimlik satırına taşındı:
@@ -678,7 +678,7 @@ export default function VitrinProfileView({
       {/* ===== CATEGORIES ===== */}
       {showCategories ? (
         <section className="w-full lg:bg-[#111C33]/35" id="kategoriler" style={{ scrollMarginTop: "88px" }}>
-          <div className="max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-12 lg:px-12 lg:py-10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:px-8 lg:py-10">
             <div className="flex flex-wrap items-baseline justify-between mb-5 sm:mb-8">
               <h2 {...editableProps("kategoriBolumBaslik", ownerMode)} className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
                 {categorySectionTitle || "Kategoriler"}
@@ -686,7 +686,7 @@ export default function VitrinProfileView({
               <a href="#urunler" className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition">Tümünü gör →</a>
             </div>
 
-            <div className="vitrin-drag vitrin-no-scrollbar -mx-6 flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-1 sm:-mx-8 sm:gap-5 sm:px-8 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+            <div className="vitrin-drag vitrin-no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:gap-5 sm:px-6 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
               {collections.map((cat) => (
                 <div
                   key={cat.name}
@@ -730,7 +730,7 @@ export default function VitrinProfileView({
 
       {/* ===== FEATURED BANNER ===== */}
       {showFeaturedBanner ? (
-        <div id="one-cikan" style={{ scrollMarginTop: "88px" }} className="max-w-7xl mx-auto px-6 sm:px-8 mb-12 lg:px-12">
+        <div id="one-cikan" style={{ scrollMarginTop: "88px" }} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
           <div
             className={`vitrin-card relative overflow-hidden rounded-3xl p-8 sm:p-11 ${
               featuredImageUrl ? "grid md:grid-cols-2 gap-8 items-center" : ""
@@ -790,7 +790,7 @@ export default function VitrinProfileView({
 
       {/* ===== PRODUCTS ===== */}
       {showProducts ? (
-        <section className="max-w-7xl mx-auto px-6 sm:px-8 py-8 lg:px-12" id="urunler" style={{ scrollMarginTop: "88px" }}>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10" id="urunler" style={{ scrollMarginTop: "88px" }}>
           <div className="flex items-baseline justify-between mb-5 sm:mb-8">
             <h2 {...editableProps("urunBolumBaslik", ownerMode)} className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
               {productSectionTitle || (isServiceStore ? "Tüm Hizmetler" : "Tüm Ürünler")}
@@ -809,7 +809,7 @@ export default function VitrinProfileView({
 
       {/* ===== ABOUT ===== */}
       {showAbout ? (
-        <section className="max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-12 lg:px-12" id="hakkimizda" style={{ scrollMarginTop: "88px" }}>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12" id="hakkimizda" style={{ scrollMarginTop: "88px" }}>
           <div className={`grid gap-10 items-start ${aboutImageUrl ? "md:grid-cols-2" : ""}`}>
             {aboutImageUrl && (
               <div {...editableProps("hakkindaGorsel", ownerMode)} className="relative min-h-[280px] rounded-3xl overflow-hidden border border-blue-500/15">
@@ -878,7 +878,7 @@ export default function VitrinProfileView({
 
       {/* ===== GALLERY ===== */}
       {showGallery ? (
-        <section className="max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-12 lg:px-12" id="galeri" style={{ scrollMarginTop: "88px" }}>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12" id="galeri" style={{ scrollMarginTop: "88px" }}>
           <div className="flex flex-wrap items-baseline justify-between mb-8 gap-4">
             <div>
               {galleryKicker && (
@@ -943,7 +943,7 @@ export default function VitrinProfileView({
 
       {/* ===== ARTICLES ===== */}
       {showArticles ? (
-        <section className="max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-12 lg:px-12" id="blog" style={{ scrollMarginTop: "88px" }}>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12" id="blog" style={{ scrollMarginTop: "88px" }}>
           <div className="flex items-baseline justify-between mb-5 sm:mb-8">
             <div>
               {blogSectionKicker && (
@@ -983,7 +983,7 @@ export default function VitrinProfileView({
       {/* ===== FAQ ===== */}
       {showFaq ? (
         <section className="w-full lg:bg-[#16223D]/25" id="sss" style={{ scrollMarginTop: "88px" }}>
-          <div className="max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-12 lg:px-12 lg:py-20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-20">
             <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 items-start">
               <div>
                 <p {...editableProps("sssUstBaslik", ownerMode)} className="text-xs font-bold uppercase tracking-[0.18em] text-blue-400 mb-3">
@@ -1020,7 +1020,7 @@ export default function VitrinProfileView({
 
       {/* ===== CONTACT & LOCATION ===== */}
       {showContact ? (
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 py-8 sm:py-12 lg:px-12" id="iletisim" style={{ scrollMarginTop: "88px" }}>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12" id="iletisim" style={{ scrollMarginTop: "88px" }}>
         <div className="grid md:grid-cols-2 gap-6">
           {/* Left Contact Panel */}
           <div style={camStil} className="vitrin-glass relative overflow-hidden rounded-3xl p-8">
@@ -1285,7 +1285,7 @@ export default function VitrinProfileView({
           karıştırır (Casper, 2026-08-14 canlı ekran görüntüsü). Yayından
           sonra normal ziyaretçi modunda tekrar görünür. */}
       {!ownerMode && (
-      <div id="paylas" style={{ scrollMarginTop: "88px" }} className="max-w-7xl mx-auto px-6 sm:px-8 mb-16 lg:px-12">
+      <div id="paylas" style={{ scrollMarginTop: "88px" }} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
         <div className="vitrin-card relative overflow-hidden rounded-3xl p-8 sm:p-10">
           <div className="flex items-center gap-3 mb-5 sm:mb-8">
             <div className="w-11 h-11 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 flex items-center justify-center text-white shadow-lg shadow-blue-500/25">

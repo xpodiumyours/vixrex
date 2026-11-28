@@ -25,7 +25,7 @@ vi.mock("next/image", () => ({
     }),
 }));
 
-import ProductCatalog from "../src/app/v/[slug]/ProductCatalog";
+import ProductCatalog, { CatalogProductImage } from "../src/app/v/[slug]/ProductCatalog";
 import { TELIF_ANAHTARI } from "../src/components/ProductDetailExperienceBase";
 
 function kaynak(relative: string) {
@@ -379,5 +379,75 @@ describe("vitrin görünüm kartelası", () => {
     expect(whatsappYokHtml).not.toContain("WhatsApp&#x27;tan Sor");
     expect(whatsappYokHtml).not.toContain("bg-[#F4F7FC]");
     expect(whatsappYokHtml).toContain("h-5 min-h-[20px]");
+  });
+
+  it("tekil üründe Rafta Ayırt ve Sepete ekle aynı satırda basılır, hizmette truncate uygulanır, görsel fallback w-full kaplar", () => {
+    const tekilHtml = renderToStaticMarkup(
+      createElement(ProductCatalog, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        whatsappBaseUrl: "https://wa.me/905551112233",
+        trackingEnabled: false,
+        categoryMap: [],
+        products: [
+          {
+            id: "tekil-1",
+            slug: "tekil-urun",
+            name: "Tekil Ürün",
+            priceAmount: 250,
+            stockQuantity: 3,
+            imageUrls: [],
+            metadata: { itemKind: "physical", templateKey: "generic" },
+          },
+        ],
+      }),
+    );
+
+    expect(tekilHtml).toContain('<span class="truncate">Rafta Ayırt</span>');
+    expect(tekilHtml).toContain('aria-label="Sepete ekle"');
+    expect(tekilHtml).toContain("flex items-center gap-1.5 overflow-hidden");
+    expect(tekilHtml).toContain("flex h-full w-full flex-col items-center justify-center");
+
+    const hizmetHtml = renderToStaticMarkup(
+      createElement(ProductCatalog, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        whatsappBaseUrl: "https://wa.me/905551112233",
+        trackingEnabled: false,
+        categoryMap: [],
+        products: [
+          {
+            id: "hizmet-1",
+            slug: "hizmet-urun",
+            name: "Saç Bakımı",
+            priceAmount: 400,
+            imageUrls: ["https://cdn.example/hizmet.jpg"],
+            metadata: { itemKind: "service", templateKey: "service" },
+          },
+        ],
+      }),
+    );
+
+    expect(hizmetHtml).toContain('<span class="truncate">Hizmeti incele →</span>');
+    expect(hizmetHtml).toContain("overflow-hidden");
+
+    const fallbackHtml = renderToStaticMarkup(
+      createElement(CatalogProductImage, {
+        src: null,
+        alt: "Görselsiz Ürün",
+      }),
+    );
+    expect(fallbackHtml).toContain("flex h-full w-full flex-col");
+
+    const telifHtml = renderToStaticMarkup(
+      createElement(CatalogProductImage, {
+        src: "https://cdn.example/telif.jpg",
+        alt: "Telifli Ürün",
+        [TELIF_ANAHTARI]: true,
+        isOwner: false,
+      }),
+    );
+    expect(telifHtml).toContain('class="h-full w-full"');
+    expect(telifHtml).toContain("Fotoğraf üreticide");
   });
 });
