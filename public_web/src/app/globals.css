@@ -1624,21 +1624,7 @@ html:has(.owner-shell) {
     scrollbar-width: none;
   }
 
-  .urun-karti {
-    container: urun-karti / inline-size;
-  }
 
-  .urun-karti-gorsel {
-    position: relative;
-    height: clamp(125px, 68cqw, 195px);
-  }
-
-  @container urun-karti (min-width: 340px) {
-    .urun-karti-info {
-      padding: 14px;
-      gap: 10px;
-    }
-  }
 }
 
 @keyframes vitrinPulse {
@@ -1664,3 +1650,20 @@ html:has(.owner-shell) {
     animation: none;
   }
 }
+
+.urun-karti {
+  container: urun-karti / inline-size;
+}
+
+.urun-karti-gorsel {
+  position: relative;
+  height: clamp(125px, 68cqw, 195px);
+}
+
+@container urun-karti (min-width: 340px) {
+  .urun-karti-info {
+    padding: 14px;
+    gap: 10px;
+  }
+}
+
