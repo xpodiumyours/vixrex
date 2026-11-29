@@ -58,23 +58,17 @@ export default function VixrexPage() {
         // Hesaba bağlı vitrin yoksa aynı tarayıcıdaki imzalı sahiplik
         // oturumunu sunucuda doğrula. Bu yol landing/misafir vitrini içindir.
         const response = await fetch("/api/owner-workspace/current", { cache: "no-store" });
-        const current = await response.json() as {
-          store?: { slug?: string };
-          sebep?: string;
-        };
-        if (response.ok && current.store?.slug) {
-          if (aktif) router.replace("/v/" + encodeURIComponent(current.store.slug) + "?editor=1");
-          return;
+        if (response.ok) {
+          const current = (await response.json()) as {
+            store?: { slug?: string };
+          };
+          if (current.store?.slug) {
+            if (aktif) router.replace("/v/" + encodeURIComponent(current.store.slug) + "?editor=1");
+            return;
+          }
         }
 
-        if (response.status === 404 && current.sebep === "NO_OWNER_SESSION") {
-          if (aktif) setGorunum("asistan");
-          return;
-        }
-        if (response.status === 401 || response.status === 403) {
-          throw new Error("Sahiplik oturumunun süresi dolmuş veya geçersiz. Mevcut vitrinin yetkili girişinden tekrar aç.");
-        }
-        throw new Error("Vitrin bilgisi doğrulanamadı. Lütfen yeniden dene.");
+        if (aktif) setGorunum("asistan");
       } catch (error) {
         if (!aktif) return;
         setHata(error instanceof Error ? error.message : "Vitrin bilgisi doğrulanamadı.");
