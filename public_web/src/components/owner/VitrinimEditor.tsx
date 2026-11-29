@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { OnayIkonu, StorefrontIkonu } from "@/components/site/icons";
@@ -149,6 +150,7 @@ function filled(value: unknown): boolean {
 }
 
 export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode = false, onCreate }: Props) {
+  const router = useRouter();
   const { refreshShellStatus } = useAppShell();
   useCanliVitrinSenkron(
     store.slug,
@@ -307,6 +309,9 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
       setMessage("Vitrinin yayınlandı.");
       await onRefresh();
       refreshShellStatus();
+      if (!store.is_published && typeof body?.slug === "string" && body.slug) {
+        router.push(`/v/${encodeURIComponent(body.slug)}?editor=1`);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Vitrin yayınlanamadı.");
     } finally {

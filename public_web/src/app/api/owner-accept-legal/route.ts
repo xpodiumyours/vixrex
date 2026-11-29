@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 
 // Sahip oturumundan yasal onay verir (Vixrex Asistan içinden, üyelik
 // paneline gitmeden). owner-publish/route.ts ile birebir aynı oturum
@@ -72,7 +73,16 @@ export async function POST(request: NextRequest) {
   // Oturum YALNIZ çerezden okunur. Gövdeden gelen bir token kabul edilmez.
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
-  const ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
+  let ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
+  let yeniOturumCerez: string | undefined;
+
+  if (!ownerSession) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+    }
+  }
 
   if (!ownerSession) {
     return NextResponse.json(
@@ -81,9 +91,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { error, data } = await supabaseAnon().rpc("accept_store_legal_consent", {
+  let sonuc = await supabaseAnon().rpc("accept_store_legal_consent", {
     p_session_token: ownerSession.sessionToken,
   });
+  if (sonuc.error?.message === "INVALID_SESSION_TOKEN" && !yeniOturumCerez) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+      sonuc = await supabaseAnon().rpc("accept_store_legal_consent", {
+        p_session_token: ownerSession.sessionToken,
+      });
+    }
+  }
+  const { error, data } = sonuc;
 
   if (error) {
     const metin =
@@ -94,9 +115,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: metin }, { status: durum });
   }
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     tamam: true,
     slug,
     kabulEdildi: (data as { accepted?: boolean } | null)?.accepted ?? false,
   });
+  if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
+  return response;
 }

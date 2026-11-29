@@ -13,6 +13,7 @@ interface Store {
   name: string;
   kategori: string | null;
   business_type: string | null;
+  is_published?: boolean;
   products: OwnerProduct[];
   product_categories: OwnerProductCategory[];
 }
@@ -40,7 +41,7 @@ export default function UrunlerPage() {
           if (!slug) throw new Error("Vitrin bilgileri okunamadı. Lütfen tekrar dene.");
           const { data, error } = await supabase
             .from("stores")
-            .select("id, slug, name, kategori, business_type, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
+            .select("id, slug, name, kategori, business_type, is_published, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
             .eq("slug", slug)
             .maybeSingle();
           if (error || !data) throw new Error("Ürünler yüklenemedi. Lütfen tekrar dene.");
@@ -59,6 +60,40 @@ export default function UrunlerPage() {
         throw new Error("Vitrin sahiplik oturumun geçersiz veya süresi dolmuş. Vitrinine yeniden giriş yap.");
       }
       if (response.status === 404 && workspace.sebep === "NO_OWNER_SESSION") {
+        const faturaAkisi =
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("fatura") === "1";
+        if (faturaAkisi) {
+          let activeSession = session;
+          if (!activeSession) {
+            try {
+              const { data: anonData } = await supabase.auth.signInAnonymously();
+              activeSession = anonData?.session ?? null;
+            } catch {
+              activeSession = null;
+            }
+          }
+          const draftHeaders: Record<string, string> = {};
+          if (activeSession?.access_token) {
+            draftHeaders.Authorization = `Bearer ${activeSession.access_token}`;
+          }
+          const draftRes = await fetch("/api/create-draft-store", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: draftHeaders,
+          });
+          if (draftRes.ok) {
+            const retryRes = await fetch("/api/owner-workspace/current", { cache: "no-store" });
+            const retryBody = (await retryRes.json()) as { store?: Store };
+            if (retryRes.ok && retryBody.store?.slug) {
+              setStore(retryBody.store);
+              return;
+            }
+          } else {
+            const draftErr = (await draftRes.json().catch(() => ({}))) as { hata?: string };
+            throw new Error(draftErr.hata || "Taslak vitrin hazırlanamadı. Lütfen tekrar dene.");
+          }
+        }
         if (!session) {
           router.push("/giris");
           return;
@@ -110,7 +145,7 @@ export default function UrunlerPage() {
           <Link href="/app" className="owner-button-secondary">← Pano</Link>
         </div>
         {hata && <p role="alert" className="owner-error text-sm">{hata}</p>}
-        <OwnerProductManager storeSlug={store.slug} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} onRefresh={yukle} />
+        <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} onRefresh={yukle} />
       </div>
     </div>
   );

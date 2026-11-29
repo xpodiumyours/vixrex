@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { validateField } from "@/lib/vitrinFieldValidation";
 import { broadcastTaslakGuncellendi } from "@/lib/workingDraftBroadcast";
@@ -100,7 +101,16 @@ export async function POST(request: NextRequest) {
   // Oturum YALNIZ çerezden okunur. Gövdeden gelen bir token kabul edilmez.
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
-  const ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
+  let ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
+  let yeniOturumCerez: string | undefined;
+
+  if (!ownerSession) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+    }
+  }
 
   if (!ownerSession) {
     return NextResponse.json(
@@ -167,11 +177,24 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const { error, data } = await supabaseAnon().rpc("update_working_draft_field", {
+  let guncelleme = await supabaseAnon().rpc("update_working_draft_field", {
     p_session_token: ownerSession.sessionToken,
     p_key: sonuc.alan.kolon,
     p_value: sonuc.deger,
   });
+  if (guncelleme.error?.message === "INVALID_SESSION_TOKEN" && !yeniOturumCerez) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+      guncelleme = await supabaseAnon().rpc("update_working_draft_field", {
+        p_session_token: ownerSession.sessionToken,
+        p_key: sonuc.alan.kolon,
+        p_value: sonuc.deger,
+      });
+    }
+  }
+  const { error, data } = guncelleme;
 
   if (error) {
     const metin = HATA_METNI[error.message] ?? "Kaydedilemedi. Lütfen tekrar dene.";
@@ -183,11 +206,13 @@ export async function POST(request: NextRequest) {
 
   broadcastTaslakGuncellendi(slug, clientId);
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     tamam: true,
     anahtar: sonuc.alan.anahtar,
     etiket: sonuc.alan.etiket,
     deger: sonuc.deger,
     taslakSurumu: (data as { draft_version?: number } | null)?.draft_version ?? null,
   });
+  if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
+  return response;
 }

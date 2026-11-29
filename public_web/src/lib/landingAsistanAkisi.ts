@@ -68,6 +68,8 @@ export const ASISTAN_SAHNE_METINLERI = {
   hazirVitrinAciklama: "Sektörüne uygun vitrini hemen dene",
   sifirdanAciklama: "Adım adım işletme bilgilerini gir",
   bakiniyorumAciklama: "Keşfet sayfasındaki canlı örnekleri gör",
+  faturaIleBaslik: "Fatura ile Vitrin Oluştur",
+  faturaIleAciklama: "Fatura fotoğrafını yükle, ürün kartların hazır gelsin",
   girdiYerTutucu: "İşletmeni anlat ya da dükkân adını yaz...",
 };
 

@@ -393,6 +393,21 @@ export const LANDING_ESITLIK_ISTISNALARI_WEB: Istisna[] = [
       "Web ana sayfası sinematik telefon mockup'ında 2x2 vitrin kategori bölümü " +
       "başlık satırındaki görsel etiket; Flutter landing eski mockup yapısını korur.",
   },
+  {
+    metin: "Fatura ekranı hazırlanıyor…",
+    neden:
+      "Web karşılama ekranındaki Fatura ile Vitrin Oluştur butonunun taslak vitrin açma sırasındaki yüklenme durumu; web'e özgü akış.",
+  },
+  {
+    metin: "Fatura ekranı şu an açılamadı. Lütfen tekrar dene.",
+    neden:
+      "Web karşılama ekranındaki Fatura ile Vitrin Oluştur taslak başlatma hata mesajı; web'e özgü akış.",
+  },
+  {
+    metin: "Bağlantı kurulamadı. Lütfen tekrar dene.",
+    neden:
+      "Web karşılama ekranındaki Fatura ile Vitrin Oluştur ağ hatası mesajı; web'e özgü akış.",
+  },
 ];
 
 // Blog altbilgi bağlantısı (28 Ağustos) buraya İSTİSNA OLARAK GİRMEDİ ve

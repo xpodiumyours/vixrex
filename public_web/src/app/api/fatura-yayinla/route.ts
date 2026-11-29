@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyStoreEditToken } from "@/lib/instagramServer";
@@ -51,13 +52,24 @@ export async function POST(request: NextRequest) {
   }
 
   const cookieStore = await cookies();
-  const cerezliOturum = verifyOwnerSession(cookieStore.get(OWNER_SESSION_COOKIE)?.value, slug);
+  let cerezliOturum = verifyOwnerSession(cookieStore.get(OWNER_SESSION_COOKIE)?.value, slug);
+  let yeniOturumCerez: string | undefined;
 
   const admin = getSupabaseAdmin();
   let storeId = "";
   let editToken = "";
 
-  if (cerezliOturum && (await ownerSessionStillActive(admin, cerezliOturum))) {
+  let oturumGecerli = Boolean(cerezliOturum && (await ownerSessionStillActive(admin, cerezliOturum)));
+  if (!oturumGecerli && !editTokenGovde) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      cerezliOturum = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+      oturumGecerli = true;
+    }
+  }
+
+  if (cerezliOturum && oturumGecerli) {
     storeId = cerezliOturum.storeId;
     const { data: store } = await admin
       .from("stores")
@@ -157,7 +169,7 @@ export async function POST(request: NextRequest) {
   }
   if (yayinda > 0) vitrinOnbelleginiYenile(slug);
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     tamam: true,
     yayinda,
     hazir,
@@ -165,4 +177,6 @@ export async function POST(request: NextRequest) {
     satirlar: sonuclar,
     ...(dogrulanamayan > 0 ? { tuketiciDogrulamasi: "yapilamadi" } : { tuketiciDogrulamasi: "tamam" }),
   });
+  if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
+  return response;
 }

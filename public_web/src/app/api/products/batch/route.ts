@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import {
@@ -136,10 +137,18 @@ export async function POST(request: NextRequest) {
   const cerezliOturum = verifyOwnerSession(ownerSessionCookie, slug);
   const editTokenGovde = typeof govde.editToken === "string" ? govde.editToken.trim() : "";
   const admin = getSupabaseAdmin();
+  let yeniOturumCerez: string | undefined;
   let ownerSession: { storeId: string } | null =
     cerezliOturum && await ownerSessionStillActive(admin, cerezliOturum)
       ? cerezliOturum
       : null;
+  if (!ownerSession && !editTokenGovde) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+    }
+  }
   if (!ownerSession && editTokenGovde) {
     try {
       const { verifyStoreEditToken } = await import("@/lib/instagramServer");
@@ -539,7 +548,7 @@ export async function POST(request: NextRequest) {
     sonuclar.filter((satir) => (satir.durum === "taslak" || satir.durum === "yayinda" || satir.durum === "hazir") && satir.id)
       .map((satir) => satir.id as string),
   )];
-  return NextResponse.json({
+  const response = NextResponse.json({
     tamam: true,
     kayitBasarili: kayitliUrunIdleri.length > 0,
     kayitliUrunIdleri,
@@ -554,4 +563,6 @@ export async function POST(request: NextRequest) {
       .filter((satir) => satir.durum === "atlandi")
       .map((satir) => ({ index: satir.sira, error: satir.sebep })),
   });
+  if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
+  return response;
 }
