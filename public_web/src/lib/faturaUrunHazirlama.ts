@@ -1,4 +1,3 @@
-import { faturaOrtakSozlesmeAktifMi } from "@/lib/faturaOrtakSozlesme";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DogrulanmisSatir } from "@/lib/faturaUrunBaglantisi";
@@ -810,7 +809,7 @@ export async function kayitliFaturaKatalogunuUygula(args: {
     mevcutKaynakGecerli &&
     !mevcutKaynakPazaryeri &&
     (satir.izinliGorseller?.size ?? 0) > 0;
-  const ortakSozlesmeAktif = faturaOrtakSozlesmeAktifMi();
+  const ortakSozlesmeAktif = process.env.FATURA_ORTAK_SOZLESME_V1?.trim() === "1";
   const groundingGerekli =
     !ortakSozlesmeAktif &&
     !googleSokettenHazir &&
