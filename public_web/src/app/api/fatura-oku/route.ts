@@ -86,14 +86,6 @@ export async function POST(request: NextRequest) {
   if (!slug) return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
   if (!dosyalar.length || dosyalar.some((d) => !(d instanceof File))) return NextResponse.json({ hata: "Fatura fotoğrafı bulunamadı." }, { status: 400 });
   if (dosyalar.length > MAKS_SAYFA) return NextResponse.json({ hata: "Tek faturada en fazla 3 sayfa fotoğrafı yüklenebilir." }, { status: 413 });
-  if (process.env.VERCEL_ENV === "preview" && (!process.env.SUPABASE_SERVICE_ROLE_KEY || slug.startsWith("kiralik-"))) {
-    return NextResponse.json({
-      islemKimligi: "preview-sinematik-islem-001",
-      hazirlaniyor: true,
-      asama: "okunuyor",
-      okunanSatirlar: ["1. Polo Yaka Triko Tişört (S/M/L) - 450,00 TL", "2. Slim Fit Chino Pantolon - 850,00 TL", "3. Kruvaze Yün Karışımlı Blazer - 2.450,00 TL"]
-    }, { status: 202 });
-  }
   const secilen = dosyalar as File[];
   const cookieStore = await cookies();
   const oturum = verifyOwnerSession(cookieStore.get(OWNER_SESSION_COOKIE)?.value, slug);
