@@ -4,6 +4,14 @@ import { yayinSahiplikKarari } from "@/lib/yayinSahiplikKarari";
 import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { sektorelPaketUret, type SektorelVitrinPaketi } from "@/lib/sektorelSablonlar";
+import {
+  GUEST_DEVICE_COOKIE,
+  GUEST_DEVICE_MAX_AGE_SECONDS,
+  OWNER_SESSION_COOKIE,
+  OWNER_SESSION_MAX_AGE_SECONDS,
+  signGuestDeviceBinding,
+  signOwnerSession,
+} from "@/lib/ownerSession";
 
 /**
  * Yeni vitrin oluşturma (sıfırdan).
@@ -575,11 +583,66 @@ export async function POST(request: NextRequest) {
   // esnaf kendi vitrinini dakikalarca göremez.
   kesfetOnbelleginiYenile();
 
-  return NextResponse.json({
+  // Sahip oturumu çerezini ve misafir 14 günlük cihaz bağını doğrudan 200 OK
+  // yanıtına bas; istemcinin kırılgan redirect:manual ara çağrısına güvenme.
+  let dogrudanOturumCerez: string | null = null;
+  let misafirCihazCerez: string | null = null;
+  try {
+    const { data: tuketilen, error: tuketimHatasi } = await supabaseUser.rpc(
+      "consume_owner_session",
+      { p_slug: slug, p_code: kod },
+    );
+    const oturumVeri = tuketilen as {
+      store_id?: string;
+      slug?: string;
+      session_token?: string;
+    } | null;
+    if (
+      !tuketimHatasi &&
+      oturumVeri?.store_id &&
+      oturumVeri?.session_token &&
+      oturumVeri.slug === slug
+    ) {
+      dogrudanOturumCerez = signOwnerSession(
+        oturumVeri.store_id,
+        slug,
+        oturumVeri.session_token,
+      );
+    }
+    if (sahiplikKarari.hesapKorumasiz) {
+      misafirCihazCerez = signGuestDeviceBinding(slug, editToken);
+    }
+  } catch (cerezHatasi) {
+    console.warn("[create-store] doğrudan çerez kurulamadı, yönlendirme yedeği aktif:", cerezHatasi);
+  }
+
+  const response = NextResponse.json({
     tamam: true,
     slug,
     yonlendir,
+    oturumKuruldu: Boolean(dogrudanOturumCerez),
     hesapKorumasiz: sahiplikKarari.hesapKorumasiz,
     message: "Vitrin oluşturuldu.",
   });
+  response.headers.set("cache-control", "no-store");
+
+  if (dogrudanOturumCerez) {
+    response.cookies.set(OWNER_SESSION_COOKIE, dogrudanOturumCerez, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: OWNER_SESSION_MAX_AGE_SECONDS,
+    });
+  }
+  if (misafirCihazCerez) {
+    response.cookies.set(GUEST_DEVICE_COOKIE, misafirCihazCerez, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: GUEST_DEVICE_MAX_AGE_SECONDS,
+    });
+  }
+  return response;
 }
