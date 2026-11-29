@@ -11,7 +11,6 @@ import { FaturaDetayCekmecesi } from "./FaturaDetayCekmecesi";
 import { onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
 import { FaturaAkisBasligi } from "./FaturaAkisBasligi";
 import { FaturaIslemSonucu, type FaturaSonucKarti, type YazmaSonucu } from "./FaturaIslemSonucu";
-import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
 import "./faturaSinematik.css";
 import "./faturaAkis.css";
 import type { ProductAttributeValue } from "@/lib/productRichData";
@@ -1315,50 +1314,9 @@ export default function InvoiceToProducts({
   // ─── 2. Hazırlanıyor ───────────────────────────────────────────
 
   if (adim === "okunuyor") {
-    const belgeOkundu = belge !== null;
-    const faturaTutuyor = kontrol.adetTutuyor === false
-      ? `belgede toplam ${belge?.belgeAdedi} yazıyor, tutmuyor`
-      : kontrol.tutarTutuyor === false
-        ? "belgedeki ara toplamla tutmuyor"
-        : kontrol.adetTutuyor === null && kontrol.tutarTutuyor === null
-          ? "belgede karşılaştırılacak toplam yok"
-          : "belgeyle eşleşiyor";
     const dosyaOzeti = yuklenenBelge
       ? `${yuklenenBelge.sayfa} ${yuklenenBelge.pdf ? "sayfa PDF" : yuklenenBelge.sayfa > 1 ? "sayfa fotoğraf" : "fotoğraf"} · ${(yuklenenBelge.bayt / (1024 * 1024)).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} MB`
       : null;
-    const kanitlar: Array<{ baslik: string; detay: string; durum: "tamam" | "aktif" | "bekliyor" }> = [
-      {
-        baslik: "Fatura görüntüsü alındı",
-        detay: dosyaOzeti ?? "Belge Vixrex'e ulaştı.",
-        durum: yuklenenBelge || belge ? "tamam" : "bekliyor",
-      },
-      {
-        baslik: belgeOkundu ? `${satirlar.length} ürün satırı bulundu` : "Ürün satırları okunuyor",
-        detay: belgeOkundu
-          ? "Barkod, ürün adı, beden ve miktar satır satır çıkarıldı."
-          : "Barkod, ürün adı, miktar ve alış fiyatı satır satır çıkarılıyor.",
-        durum: belgeOkundu ? "tamam" : "aktif",
-      },
-      {
-        baslik: "Miktar ve tutar belgeyle karşılaştırıldı",
-        detay: belgeOkundu
-          ? `${kontrol.miktarOzeti || "miktar okunamadı"} · ${paraYaz(kontrol.tutarToplam)} — ${faturaTutuyor}`
-          : "Uydurma sayı kullanılmaz; belgeyle tutmayan değer işaretlenir.",
-        durum: belgeOkundu ? "tamam" : "bekliyor",
-      },
-      {
-        baslik: "Ürün kaynağı araştırılıyor",
-        detay: belgeOkundu
-          ? "Ürün kaynağı faturadaki ad, model ve barkodla aranır."
-          : "Resmî ürün kaynağı faturadaki ad, model ve barkoda göre aranıyor.",
-        durum: beklemeAsamasi === "kartlaniyor" ? "aktif" : "bekliyor",
-      },
-      {
-        baslik: "Ürün kartları hazırlanıyor",
-        detay: "Alış fiyatı satış fiyatı olarak kullanılmaz. Açıklamalar yalnız faturadaki doğrulanmış bilgiye dayanır.",
-        durum: beklemeAsamasi === "kartlaniyor" ? "aktif" : "bekliyor",
-      },
-    ];
     return (
       <div className="fatura-akis">
         <FaturaAkisBasligi
@@ -1393,48 +1351,6 @@ export default function InvoiceToProducts({
                 setAdim("sec");
               }}
             />
-
-            <div className="fatura-okuma-ring">
-              <span className="fatura-okuma-halka" aria-hidden="true" />
-              <VixrexAvatar size={60} decorative />
-            </div>
-
-            <p className="fatura-bekleme" role="status">
-              <span className="fatura-yukleyici" aria-hidden="true" />
-              {beklemeAsamasi === "kartlaniyor"
-                ? "Ürün bilgileri araştırılıyor ve kartlar hazırlanıyor…"
-                : "Fatura satırları okunuyor…"}
-            </p>
-
-            <dl className="fatura-sayilar">
-              <div>
-                <dt>Satır</dt>
-                <dd>{belgeOkundu ? satirlar.length : "—"}</dd>
-              </div>
-              <div>
-                <dt>Miktar</dt>
-                <dd>{belgeOkundu ? kontrol.miktarOzeti || "okunamadı" : "—"}</dd>
-              </div>
-              <div>
-                <dt>Tutar</dt>
-                <dd>{belgeOkundu ? paraYaz(kontrol.tutarToplam) : "—"}</dd>
-              </div>
-            </dl>
-
-            <ol className="fatura-adim-ray">
-              {kanitlar.map((kanit, sira) => (
-                <li key={kanit.baslik} className={`fatura-adim-satir fatura-adim-satir--${kanit.durum}`}>
-                  <span className="fatura-adim-no" aria-hidden="true">{String(sira + 1).padStart(2, "0")}</span>
-                  <span className="fatura-adim-govde">
-                    <b>{kanit.baslik}</b>
-                    <small>{kanit.detay}</small>
-                  </span>
-                  <span className="fatura-adim-durum">
-                    {kanit.durum === "tamam" ? "tamam" : kanit.durum === "aktif" ? "sürüyor" : "bekliyor"}
-                  </span>
-                </li>
-              ))}
-            </ol>
           </div>
         </div>
       </div>
