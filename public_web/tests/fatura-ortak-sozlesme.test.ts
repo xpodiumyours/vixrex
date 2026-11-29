@@ -5,7 +5,7 @@ import {
   openRouterOrtakFaturaUret,
   ortakSozlesmeYanitiniCoz,
   VARSAYILAN_KURUMSAL_GEMINI_MODELI,
-  VARSAYILAN_KURUMSAL_OPENROUTER_PRESET,
+  VARSAYILAN_KURUMSAL_OPENROUTER_MODEL,
   VIXREX_FATURA_KURUMSAL_ISTEMI,
   VIXREX_FATURA_ORTAK_SEMASI,
 } from "@/lib/faturaOrtakSozlesme";
@@ -324,9 +324,10 @@ describe("faturaOrtakSozlesme — geri dönüşlü kurumsal tek sözleşme", () 
 
     const sonuc = await openRouterOrtakFaturaUret("data:image/jpeg;base64,AA==", mockFetch as unknown as typeof fetch);
     expect(sonuc.saglayici).toBe("openrouter_preset");
-    expect(yakalananGovde.model).toBe(VARSAYILAN_KURUMSAL_OPENROUTER_PRESET);
+    expect(yakalananGovde.model).toBe(VARSAYILAN_KURUMSAL_OPENROUTER_MODEL);
     expect(yakalananGovde.stream).toBe(false);
     expect(yakalananGovde.plugins).toEqual([{ id: "response-healing" }]);
-    expect(yakalananGovde.provider).toEqual({ require_parameters: true, data_collection: "deny" });
+    expect(yakalananGovde.provider).toMatchObject({ require_parameters: true, data_collection: "deny" });
+    expect(Array.isArray(yakalananGovde.tools)).toBe(true);
   });
 });

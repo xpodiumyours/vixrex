@@ -9,11 +9,14 @@ import {
 } from "@/lib/faturaPriz";
 
 export const VARSAYILAN_KURUMSAL_GEMINI_MODELI = "gemini-4-hydrogen";
-export const VARSAYILAN_KURUMSAL_OPENROUTER_PRESET = "@preset/vixrex-fatura-kurumsal";
+export const VARSAYILAN_KURUMSAL_OPENROUTER_MODEL = "google/gemini-4-hydrogen";
 
 /** Tek env anahtarıyla 1 saniyede açılıp kapatılabilen geri dönüş garantili geçiş bayrağı. */
 export function faturaOrtakSozlesmeAktifMi(): boolean {
-  return process.env.FATURA_ORTAK_SOZLESME_V1?.trim() === "1";
+  const bayrak = process.env.FATURA_ORTAK_SOZLESME_V1?.trim();
+  if (bayrak === "1") return true;
+  if (bayrak === "0") return false;
+  return process.env.VERCEL_ENV === "preview";
 }
 
 export function kurumsalGeminiModeli(): string {
@@ -24,10 +27,10 @@ export function kurumsalGeminiModeli(): string {
   );
 }
 
-export function kurumsalOpenRouterPreset(): string {
+export function kurumsalOpenRouterHedefi(): string {
   return (
     process.env.OPENROUTER_FATURA_KURUMSAL_PRESET?.trim() ||
-    VARSAYILAN_KURUMSAL_OPENROUTER_PRESET
+    VARSAYILAN_KURUMSAL_OPENROUTER_MODEL
   );
 }
 
@@ -654,13 +657,26 @@ export async function openRouterOrtakFaturaUret(
   ];
 
   const govde = {
-    model: kurumsalOpenRouterPreset(),
+    model: kurumsalOpenRouterHedefi(),
     stream: false,
     provider: {
+      order: ["google-ai-studio", "google-vertex"],
+      only: ["google-ai-studio", "google-vertex"],
+      allow_fallbacks: true,
       require_parameters: true,
       data_collection: "deny",
     },
     plugins: [{ id: "response-healing" }],
+    tools: [
+      {
+        type: "openrouter:web_search",
+        parameters: { engine: "auto", max_uses: 8, max_results: 5, max_total_results: 20 },
+      },
+      {
+        type: "openrouter:web_fetch",
+        parameters: { engine: "auto", max_uses: 8, max_content_tokens: 32000 },
+      },
+    ],
     response_format: {
       type: "json_schema",
       json_schema: {

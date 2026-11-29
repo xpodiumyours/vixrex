@@ -809,7 +809,7 @@ export async function kayitliFaturaKatalogunuUygula(args: {
     mevcutKaynakGecerli &&
     !mevcutKaynakPazaryeri &&
     (satir.izinliGorseller?.size ?? 0) > 0;
-  const ortakSozlesmeAktif = process.env.FATURA_ORTAK_SOZLESME_V1?.trim() === "1";
+  const ortakSozlesmeAktif = process.env.FATURA_ORTAK_SOZLESME_V1?.trim() === "1" || (process.env.FATURA_ORTAK_SOZLESME_V1?.trim() !== "0" && process.env.VERCEL_ENV === "preview");
   const groundingGerekli =
     !ortakSozlesmeAktif &&
     !googleSokettenHazir &&
