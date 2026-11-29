@@ -39,20 +39,18 @@ export function FaturaCanliAkisPaneli({
     return () => window.clearInterval(id);
   }, []);
 
+  const etkinAdet = okunanSatirlar.length === 0 ? 0 : Math.min(gorunenAdet, okunanSatirlar.length);
+
   // Platformdan gelen gerçek satırları yavaş yavaş birer birer ekrana akıt
   useEffect(() => {
-    if (okunanSatirlar.length === 0) {
-      setGorunenAdet(0);
-      return;
-    }
-    if (gorunenAdet >= okunanSatirlar.length) return;
+    if (okunanSatirlar.length === 0 || etkinAdet >= okunanSatirlar.length) return;
     const t = window.setTimeout(() => {
       setGorunenAdet((n) => Math.min(okunanSatirlar.length, n + 1));
     }, 420);
     return () => window.clearTimeout(t);
-  }, [okunanSatirlar.length, gorunenAdet]);
+  }, [okunanSatirlar.length, etkinAdet]);
 
-  const gosterilenler = okunanSatirlar.slice(0, gorunenAdet);
+  const gosterilenler = okunanSatirlar.slice(0, etkinAdet);
 
   return (
     <div className="fatura-canli-akis">
