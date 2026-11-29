@@ -800,17 +800,20 @@
 .fatura-kart-medya {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: #ECEAE4;
+  background: rgba(15, 23, 42, 0.72);
   overflow: hidden;
   flex-shrink: 0;
 }
-.owner-shell .fatura-kart-gorsel {
+.owner-shell .fatura-kart-gorsel,
+.fatura-akis .fatura-kart-gorsel {
   width: 100%;
   height: 100%;
+  background: transparent;
   object-fit: cover;
   display: block;
 }
-.owner-shell .fatura-kart-gorselsiz {
+.owner-shell .fatura-kart-gorselsiz,
+.fatura-akis .fatura-kart-gorselsiz {
   width: 100%;
   height: 100%;
   display: grid;

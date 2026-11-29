@@ -189,6 +189,18 @@ export function FaturaDetayCekmecesi({
                           : "Üretici onayı bekleniyor"}
                       </strong>
                     </div>
+                    {katalog.gorselAdaylari.length > 0 && (
+                      <div className="fatura-cekmece-satir">
+                        <span>Fotoğraf adayları</span>
+                        <span className="flex flex-wrap gap-2 justify-end">
+                          {katalog.gorselAdaylari.slice(0, 3).map((aday, idx) => (
+                            <a key={aday} href={aday} target="_blank" rel="noreferrer" className="fatura-cekmece-link">
+                              Aday {idx + 1} ↗
+                            </a>
+                          ))}
+                        </span>
+                      </div>
+                    )}
                   </>
                 )}
               </div>

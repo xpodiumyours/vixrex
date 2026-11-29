@@ -51,10 +51,6 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
     }
-  } else if (process.env.VERCEL_ENV === "preview" && (slug === "kiralik-aymira-giyim" || slug.startsWith("kiralik-"))) {
-    const store = await admin.from("stores").select("id").eq("slug", slug).maybeSingle();
-    if (store.data?.id) storeId = store.data.id;
-    else return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
   } else {
     return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
   }

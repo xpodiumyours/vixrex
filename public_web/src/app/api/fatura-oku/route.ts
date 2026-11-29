@@ -94,8 +94,6 @@ export async function POST(request: NextRequest) {
   else if (editToken) {
     try { ownerSlug = (await verifyStoreEditToken(slug, editToken)).slug; }
     catch { return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 }); }
-  } else if (process.env.VERCEL_ENV === "preview" && (slug === "kiralik-aymira-giyim" || slug.startsWith("kiralik-"))) {
-    ownerSlug = slug;
   } else return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
 
   const admin = getSupabaseAdmin();

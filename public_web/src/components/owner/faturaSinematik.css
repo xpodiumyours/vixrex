@@ -1,5 +1,6 @@
 
-    :root {
+    .fatura-akis,
+    .fatura-sinematik-kok {
       --bg: #040A18;
       --surface: rgba(10, 22, 42, 0.72);
       --primary: #25A4FC;
@@ -8,10 +9,6 @@
       --amber: #FBBF24;
       --text: #F8FAFC;
       --muted: #94A3B8;
-    }
-
-    .fatura-akis,
-    .fatura-sinematik-kok {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -20,33 +17,15 @@
 
     .tabular-nums { font-variant-numeric: tabular-nums; }
 
-    /* Fullscreen WebGL 3D Canvas Layer */
-    #bg3d {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-      pointer-events: none;
-    }
-
-    /* Atmospheric Vignette Overlay */
+    /* Atmospheric Vignette Overlay (scoped inside reading/upload stage) */
     .vignette-layer {
-      position: fixed;
+      position: absolute;
       inset: 0;
       z-index: 1;
       pointer-events: none;
       background:
         radial-gradient(ellipse 75% 60% at 50% 42%, transparent 25%, rgba(4, 10, 24, 0.78) 100%),
         linear-gradient(180deg, rgba(4, 10, 24, 0.55) 0%, transparent 22%, rgba(4, 10, 24, 0.82) 100%);
-    }
-
-    .app-shell {
-      position: relative;
-      z-index: 2;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
     }
 
     /* Glass Surfaces (Zero Harsh Borders) */

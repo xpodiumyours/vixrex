@@ -79,17 +79,6 @@ export async function POST(request: NextRequest) {
     if (!storeId) {
       return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
     }
-  } else if (process.env.VERCEL_ENV === "preview" && (slug === "kiralik-aymira-giyim" || slug.startsWith("kiralik-"))) {
-    const { data: store } = await admin
-      .from("stores")
-      .select("id, edit_token")
-      .eq("slug", slug)
-      .maybeSingle();
-    if (!store?.id || !store?.edit_token) {
-      return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
-    }
-    storeId = store.id;
-    editToken = store.edit_token as string;
   } else {
     return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
   }
