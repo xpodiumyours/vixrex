@@ -31,7 +31,7 @@ export default function UrunlerPage() {
     try {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw new Error("Vitrin bilgileri yüklenemedi. Lütfen tekrar dene.");
-      if (session) {
+      if (session && session.user?.is_anonymous !== true) {
         const { data: durum, error: durumHatasi } = await supabase.rpc("bootstrap_owner_state");
         const bootstrap = durum as { has_store?: boolean; slug?: string } | null;
         if (durumHatasi) throw new Error("Vitrin bilgileri yüklenemedi. Lütfen tekrar dene.");

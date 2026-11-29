@@ -116,10 +116,24 @@ export async function GET() {
     });
   }
 
-  const { data: draftData, error: draftError } = await supabase.rpc(
+  let { data: draftData, error: draftError } = await supabase.rpc(
     "get_working_draft_for_session",
     { p_session_token: ownerSession.sessionToken }
   );
+
+  if (draftError?.message === "INVALID_SESSION_TOKEN" && !yenilenenCerez) {
+    const yenilenen = await misafirCihazdanOturumYenile(cookieStore);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yenilenenCerez = yenilenen.yeniCerez;
+      const tekrar = await supabase.rpc(
+        "get_working_draft_for_session",
+        { p_session_token: ownerSession.sessionToken }
+      );
+      draftData = tekrar.data;
+      draftError = tekrar.error;
+    }
+  }
 
   if (draftError || !draftData) {
     if (draftError?.message === "INVALID_SESSION_TOKEN") {
