@@ -1,6 +1,5 @@
 
-    .fatura-akis,
-    .fatura-sinematik-kok {
+    .fatura-akis {
       --bg: #040A18;
       --surface: rgba(10, 22, 42, 0.72);
       --primary: #25A4FC;
@@ -91,14 +90,6 @@
       to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
     }
 
-    .thumb-reveal {
-      animation: thumbClear 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    @keyframes thumbClear {
-      from { opacity: 0; filter: blur(12px); transform: scale(1.12); }
-      to { opacity: 1; filter: blur(0); transform: scale(1); }
-    }
-
     /* Upload Spatial Card */
     .spatial-drop {
       background: radial-gradient(ellipse 80% 70% at 50% 0%, rgba(37, 164, 252, 0.16), rgba(9, 20, 40, 0.72) 72%);
@@ -107,7 +98,7 @@
         0 26px 64px rgba(2, 6, 18, 0.6);
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
     }
-    .spatial-drop:hover, .spatial-drop.dragover {
+    .spatial-drop:hover {
       transform: translateY(-2px);
       box-shadow:
         inset 0 1px 0 rgba(125, 211, 252, 0.42),

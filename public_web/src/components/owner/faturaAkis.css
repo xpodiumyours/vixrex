@@ -545,39 +545,6 @@
 @keyframes fatura-halka-don { to { transform: rotate(360deg); } }
 .owner-shell .fatura-okuma img { position: relative; z-index: 1; filter: drop-shadow(0 0 18px rgba(37, 164, 252, 0.6)); }
 
-.owner-shell .fatura-sayilar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; margin: 0; }
-.owner-shell .fatura-sayilar > div {
-  padding: 0.65rem 0.8rem;
-  border-radius: 14px;
-  background: rgba(13, 28, 54, 0.68);
-  backdrop-filter: blur(14px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-.owner-shell .fatura-sayilar dt { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #94A3B8; }
-.owner-shell .fatura-sayilar dd { margin: 0.2rem 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: clamp(0.78rem, 2.8vw, 0.92rem); font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; color: #F8FAFC; overflow-wrap: anywhere; }
-
-.owner-shell .fatura-adim-ray {
-  margin: 0;
-  padding: 0.35rem 0.95rem;
-  list-style: none;
-  display: grid;
-  border-radius: 18px;
-  background: rgba(10, 23, 44, 0.72);
-  backdrop-filter: blur(16px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-}
-.owner-shell .fatura-adim-satir { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; align-items: start; gap: 0.6rem; padding: 0.62rem 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-.owner-shell .fatura-adim-satir:first-child { border-top: 0; }
-.owner-shell .fatura-adim-no { padding-top: 0.1rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.68rem; font-weight: 700; color: #64748B; }
-.owner-shell .fatura-adim-govde { min-width: 0; }
-.owner-shell .fatura-adim-govde b { display: block; font-size: 0.8rem; font-weight: 800; color: #F8FAFC; }
-.owner-shell .fatura-adim-govde small { display: block; margin-top: 0.15rem; font-size: 0.72rem; line-height: 1.45; color: #94A3B8; overflow-wrap: anywhere; }
-.owner-shell .fatura-adim-durum { padding-top: 0.12rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.6rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; color: #64748B; }
-.owner-shell .fatura-adim-satir--tamam .fatura-adim-durum,
-.owner-shell .fatura-adim-satir--tamam .fatura-adim-no { color: #34D399; }
-.owner-shell .fatura-adim-satir--aktif .fatura-adim-durum,
-.owner-shell .fatura-adim-satir--aktif .fatura-adim-no { color: #38BDF8; }
-.owner-shell .fatura-adim-satir--bekliyor { opacity: 0.48; }
 
 /* ─── SAYFA 3: Ürün Kartları Cam Araç Çubuğu & Eşit Kart Izgarası ─ */
 .fatura-arac-karti {
@@ -847,8 +814,7 @@
   color: #6EE7B7;
   box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.5);
 }
-.fatura-rozet--kontrol,
-.fatura-rozet-suphe {
+.fatura-rozet--kontrol {
   color: #FCD34D;
   box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.48);
 }
