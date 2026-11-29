@@ -1542,3 +1542,128 @@ html:has(.owner-shell) {
     animation: none;
   }
 }
+
+@layer components {
+  .vitrin-ambient-glow {
+    background: radial-gradient(62% 52% at 50% 0%, rgba(20, 125, 255, 0.14) 0%, rgba(8, 19, 45, 0.35) 45%, rgba(5, 11, 26, 0) 100%);
+  }
+
+  .vitrin-hero-scrim {
+    background:
+      linear-gradient(90deg, rgba(5, 11, 26, 0.96) 0%, rgba(8, 19, 45, 0.82) 40%, rgba(11, 23, 48, 0.34) 70%, rgba(5, 11, 26, 0.18) 100%),
+      linear-gradient(180deg, rgba(5, 11, 26, 0.58) 0%, rgba(5, 11, 26, 0.06) 35%, rgba(5, 11, 26, 0.88) 85%, #050B1A 100%);
+  }
+
+  .vitrin-glass {
+    background: rgba(11, 23, 48, 0.78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(41, 77, 136, 0.35);
+  }
+
+  .vitrin-card {
+    background: linear-gradient(180deg, rgba(11, 23, 48, 0.94) 0%, rgba(8, 19, 45, 0.98) 100%);
+    border: 1px solid rgba(41, 77, 136, 0.38);
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.35s ease;
+  }
+
+  .vitrin-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(87, 183, 255, 0.48);
+    box-shadow: 0 20px 48px -18px rgba(20, 125, 255, 0.26), 0 8px 24px -12px rgba(5, 11, 26, 0.6);
+  }
+
+  .vitrin-btn-primary {
+    background-color: #147DFF;
+    background-image: linear-gradient(135deg, #57B7FF 0%, #147DFF 100%);
+    box-shadow: 0 10px 28px -8px rgba(20, 125, 255, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    transition: transform 0.2s ease, box-shadow 0.25s ease, filter 0.2s ease;
+  }
+
+  .vitrin-btn-primary:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 14px 34px -8px rgba(20, 125, 255, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+
+  .vitrin-cat-card img {
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .vitrin-cat-card:hover img {
+    transform: scale(1.07);
+  }
+
+  .vitrin-pulse-dot {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+    animation: vitrinPulse 2s infinite;
+  }
+
+  .vitrin-pulse-dot-red {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7);
+    animation: vitrinPulseRed 2s infinite;
+  }
+
+  .vitrin-drag {
+    cursor: grab;
+    user-select: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .vitrin-drag.is-dragging {
+    cursor: grabbing;
+    scroll-snap-type: none !important;
+  }
+
+  .vitrin-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .vitrin-no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+
+}
+
+@keyframes vitrinPulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+  70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+@keyframes vitrinPulseRed {
+  0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.65); }
+  70% { box-shadow: 0 0 0 7px rgba(244, 63, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vitrin-card,
+  .vitrin-btn-primary,
+  .vitrin-cat-card img,
+  .vitrin-pulse-dot,
+  .vitrin-pulse-dot-red,
+  .urun-karti-gorsel img {
+    transition: none;
+    animation: none;
+  }
+}
+
+.urun-karti {
+  container: urun-karti / inline-size;
+}
+
+.urun-karti-gorsel {
+  position: relative;
+  height: clamp(125px, 68cqw, 195px);
+}
+
+@container urun-karti (min-width: 340px) {
+  .urun-karti-info {
+    padding: 14px;
+    gap: 10px;
+  }
+}
+
