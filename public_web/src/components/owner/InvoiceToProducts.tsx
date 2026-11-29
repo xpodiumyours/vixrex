@@ -472,7 +472,7 @@ export default function InvoiceToProducts({
               alisBirimFiyat: s.birimFiyat,
               satirToplam: Number(((s.adet ?? 1) * (s.birimFiyat ?? 0)).toFixed(2)),
               guven: idx === 1 ? 0.68 : 0.96,
-              sonuc: idx === 1 ? "kontrol" : "hazir",
+              sonuc: idx === 1 ? "eksik" : "kanitli",
               katalog: {
                 firma: "Tutku",
                 kaynakFirma: "Tutku",
