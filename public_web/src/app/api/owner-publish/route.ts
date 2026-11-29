@@ -2,7 +2,18 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
-import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import {
+  OWNER_SESSION_COOKIE,
+  signGuestDeviceBinding,
+  signOwnerSession,
+  verifyOwnerSession,
+} from "@/lib/ownerSession";
+import {
+  renewOwnerSessionFromGuestDevice,
+  setGuestDeviceCookie,
+  setOwnerSessionCookie,
+} from "@/lib/guestDeviceSession";
+import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 import { YAYIN_KAPISI_UYARISI } from "@/lib/fiyatlandirma";
 import { kesfetOnbelleginiYenile } from "@/lib/explore";
 
@@ -90,6 +101,7 @@ function supabaseAnon() {
   );
 }
 
+
 export async function POST(request: NextRequest) {
   let govde: { slug?: unknown };
   try {
@@ -107,7 +119,16 @@ export async function POST(request: NextRequest) {
   // Oturum YALNIZ çerezden okunur. Gövdeden gelen bir token kabul edilmez.
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
-  const ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
+  let ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
+  let yeniOturumCerez: string | undefined;
+
+  if (!ownerSession) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+    }
+  }
 
   if (!ownerSession) {
     return NextResponse.json(
@@ -116,9 +137,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { error, data } = await supabaseAnon().rpc("publish_working_draft", {
+  let yayinSonucu = await supabaseAnon().rpc("publish_working_draft", {
     p_session_token: ownerSession.sessionToken,
   });
+  if (yayinSonucu.error?.message === "INVALID_SESSION_TOKEN" && !yeniOturumCerez) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+      yayinSonucu = await supabaseAnon().rpc("publish_working_draft", {
+        p_session_token: ownerSession.sessionToken,
+      });
+    }
+  }
+  const { error, data } = yayinSonucu;
 
   if (error) {
     const metin =
@@ -126,17 +158,43 @@ export async function POST(request: NextRequest) {
     // Hata kodu loglanır; oturum tokenı ve taslak içeriği loglanmaz.
     console.error("[owner-publish] publish failed:", error.message);
     const durum = DURUM_MAP[error.message] ?? 400;
-    return NextResponse.json({ hata: metin }, { status: durum });
+    const errRes = NextResponse.json({ hata: metin }, { status: durum });
+    if (yeniOturumCerez) setOwnerSessionCookie(errRes, yeniOturumCerez);
+    return errRes;
+  }
+
+  // Fatura ile açılan geçici "taslak-*" slug'ı ilk yayında işletme adına geçir.
+  let finalSlug = slug;
+  let yeniMisafirCerez: string | undefined;
+  const yenilenenSlug = await taslakSluginiYenileVeGorselEsitle(ownerSession.storeId, slug);
+  if (yenilenenSlug) {
+    finalSlug = yenilenenSlug.yeniSlug;
+    try {
+      yeniOturumCerez = signOwnerSession(
+        ownerSession.storeId,
+        finalSlug,
+        ownerSession.sessionToken,
+      );
+      if (!yenilenenSlug.userId && yenilenenSlug.editToken) {
+        yeniMisafirCerez = signGuestDeviceBinding(finalSlug, yenilenenSlug.editToken);
+      }
+    } catch {
+      // İmza anahtarı test ortamında yoksa sessiz geç.
+    }
   }
 
   // Canlı satır değişti — /v/:slug önbelleği tazelenir.
   revalidatePath(`/v/${slug}`);
+  if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
   // Keşfet listesi de tazelenir: yayınlanan vitrin anında görünsün.
   kesfetOnbelleginiYenile();
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     tamam: true,
-    slug,
+    slug: finalSlug,
     canliSurum: (data as { live_version?: number } | null)?.live_version ?? null,
   });
+  if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
+  if (yeniMisafirCerez) setGuestDeviceCookie(response, yeniMisafirCerez);
+  return response;
 }

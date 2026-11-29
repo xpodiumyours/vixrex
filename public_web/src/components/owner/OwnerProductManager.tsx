@@ -66,6 +66,7 @@ interface OwnerProductManagerProps {
   categories: OwnerProductCategory[];
   varsayilanUrunTipi?: string;
   storeName?: string | null;
+  storePublished?: boolean;
   onRefresh: () => Promise<void>;
   onClose?: () => void;
 }
@@ -172,6 +173,7 @@ export function OwnerProductManager({
   categories,
   varsayilanUrunTipi = "generic",
   storeName,
+  storePublished = true,
   onRefresh,
   onClose,
 }: OwnerProductManagerProps) {
@@ -901,6 +903,7 @@ export function OwnerProductManager({
           onClose={() => { setShowInvoice(false); setFaturaIslemKimligi(null); }}
           baslangicIslemKimligi={faturaIslemKimligi ?? undefined}
           okuyucuHazir={faturaOkuyucuHazir}
+          storePublished={storePublished}
         />
       )}
 

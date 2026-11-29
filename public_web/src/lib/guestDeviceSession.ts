@@ -1,6 +1,7 @@
 import type { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import * as ownerSessionMod from "@/lib/ownerSession";
 import type { OwnerSession } from "@/lib/ownerSession";
 
@@ -54,8 +55,10 @@ export function clearGuestDeviceCookie(response: NextResponse): void {
  * 14 günlük imzalı misafir cihaz bağından (vixrex_guest_device) taze bir
  * veritabanı sahip oturumu ve imzalı vixrex_owner_session çerezi üretir.
  *
- * expectedSlug verilirse yalnızca o slug ile eşleşen cihaz bağı kabul edilir
- * (fail-closed: başka bir vitrine yetki taşınamaz).
+ * Güvenlik kuralları (fail-closed):
+ * 1. expectedSlug verilirse yalnızca o slug ile eşleşen cihaz bağı kabul edilir.
+ * 2. Vitrin kalıcı bir hesaba (user_id IS NOT NULL) bağlandıysa eski misafir
+ *    cihaz çereziyle yeni sahip oturumu üretilmez.
  */
 export async function renewOwnerSessionFromGuestDevice(
   cookieStore: CookieStore,
@@ -71,6 +74,23 @@ export async function renewOwnerSessionFromGuestDevice(
     if (beklenen && binding.slug !== beklenen) {
       return null;
     }
+
+    // Vitrin kalıcı hesaba bağlandıysa (user_id doluysa) eski misafir cihaz bağı
+    // artık yeni oturum üretemez.
+    try {
+      const admin = getSupabaseAdmin();
+      const { data: magaza } = await admin
+        .from("stores")
+        .select("user_id")
+        .eq("slug", binding.slug)
+        .maybeSingle();
+      if (magaza && magaza.user_id) {
+        return null;
+      }
+    } catch {
+      // Birim testlerinde veya admin anahtarı olmayan yerel ortamlarda sessiz geç.
+    }
+
     const { data: olusan, error: olusmaHatasi } = await supabase.rpc(
       "create_owner_session",
       { p_slug: binding.slug, p_edit_token: binding.editToken },

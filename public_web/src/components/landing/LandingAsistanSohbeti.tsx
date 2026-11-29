@@ -136,6 +136,36 @@ export function LandingAsistanSohbeti({
   const [ilce, setIlce] = useState("");
   const [adres, setAdres] = useState("");
   const [hata, setHata] = useState("");
+  const [faturaBaslatiyor, setFaturaBaslatiyor] = useState(false);
+
+  async function faturaIleVitrinBaslat() {
+    if (faturaBaslatiyor) return;
+    setFaturaBaslatiyor(true);
+    setHata("");
+    try {
+      await ensureAnonymousSession();
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: Record<string, string> = {};
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+      const res = await fetch("/api/create-draft-store", {
+        method: "POST",
+        credentials: "same-origin",
+        headers,
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({})) as { hata?: string };
+        setHata(body.hata || "Fatura ekranı şu an açılamadı. Lütfen tekrar dene.");
+        return;
+      }
+      router.push("/app/urunler?fatura=1");
+    } catch {
+      setHata("Bağlantı kurulamadı. Lütfen tekrar dene.");
+    } finally {
+      setFaturaBaslatiyor(false);
+    }
+  }
   const [gpsBekleniyor, setGpsBekleniyor] = useState(false);
   const [yayinliyor, setYayinliyor] = useState(false);
   const [yayinTamamlandi, setYayinTamamlandi] = useState(false);
@@ -600,6 +630,22 @@ export function LandingAsistanSohbeti({
                   </p>
                 </div>
                 <span className="shrink-0 text-sm font-bold text-slate-400" aria-hidden="true">→</span>
+              </button>
+              <button
+                type="button"
+                disabled={faturaBaslatiyor}
+                onClick={() => { void faturaIleVitrinBaslat(); }}
+                className="flex w-full items-center justify-between gap-3 rounded-xl border border-emerald-400/35 bg-emerald-500/[0.08] px-3.5 py-3 text-left shadow-sm backdrop-blur-sm transition hover:border-emerald-400/65 hover:bg-emerald-500/[0.14] disabled:opacity-60"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-white">
+                    {faturaBaslatiyor ? "Fatura ekranı hazırlanıyor…" : ASISTAN_SAHNE_METINLERI.faturaIleBaslik}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-300">
+                    {ASISTAN_SAHNE_METINLERI.faturaIleAciklama}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-bold text-emerald-400" aria-hidden="true">→</span>
               </button>
             </div>
           </div>

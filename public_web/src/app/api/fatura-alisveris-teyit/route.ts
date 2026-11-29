@@ -1,9 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cookies } from "next/headers";
-import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
-import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { verifyStoreEditToken } from "@/lib/instagramServer";
+import { oturumCereziniEkle, sahipYetkisi } from "@/lib/faturaYetki";
 
 export const dynamic = "force-dynamic";
 
@@ -37,24 +34,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Cevap belirtilmedi." }, { status: 422 });
   }
 
-  const cookieStore = await cookies();
-  const cerezliOturum = verifyOwnerSession(cookieStore.get(OWNER_SESSION_COOKIE)?.value, slug);
-  const admin = getSupabaseAdmin();
-
-  let storeId = "";
-  if (cerezliOturum && (await ownerSessionStillActive(admin, cerezliOturum))) {
-    storeId = cerezliOturum.storeId;
-  } else if (editTokenGovde) {
-    try {
-      const store = await verifyStoreEditToken(slug, editTokenGovde);
-      storeId = store.id;
-    } catch {
-      return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
-    }
-  } else {
-    return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
+  const yetki = await sahipYetkisi(slug, editTokenGovde);
+  if (!yetki.tamam) {
+    return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
   }
-  if (!storeId) return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
+  const storeId = yetki.storeId;
+  const admin = getSupabaseAdmin();
 
   const { data: isler } = await admin
     .from("invoice_jobs")
@@ -78,5 +63,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Cevabın kaydedilemedi. Tekrar dene." }, { status: 500 });
   }
 
-  return NextResponse.json({ tamam: true, ayni: govde.ayni });
+  return oturumCereziniEkle(NextResponse.json({ tamam: true, ayni: govde.ayni }), yetki.yeniOturumCerez);
 }

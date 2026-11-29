@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cookies } from "next/headers";
 import { inflateSync } from "node:zlib";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
-import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
-import { verifyStoreEditToken } from "@/lib/instagramServer";
+import { oturumCereziniEkle, sahipYetkisi } from "@/lib/faturaYetki";
+import { fingerprintClient, getClientIp } from "@/lib/rentDemoSecurity";
 import { belgeParmakIzi } from "@/lib/faturaIslemKaydi";
 import { faturaPrizAnahtari } from "@/lib/faturaPriz";
 import { faturaTaslakYanitiniHazirla } from "@/lib/faturaOtomatikTaslakKaydi";
@@ -18,6 +16,10 @@ const MAKS_BAYT = 4 * 1024 * 1024;
 const MAKS_SAYFA = 3;
 const MAKS_PDF_AKIS_BAYT = 4 * 1024 * 1024;
 const VITRIN_BASINA_LIMIT = 30;
+const TASLAK_VITRIN_LIMIT_SAAT = 3;
+const TASLAK_IP_LIMIT_SAAT = 3;
+const TASLAK_GENEL_LIMIT_SAAT = 100;
+const TASLAK_MAKS_FARKLI_FATURA = 2;
 const PENCERE_SANIYE = 3600;
 const IZINLI_TURLER = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
@@ -76,6 +78,33 @@ function gercekTur(bayt: Uint8Array): string | null {
   return null;
 }
 
+async function kotaDenetle(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  anahtar: string,
+  maks: number,
+  hataMesaji: (saniye: number) => string,
+): Promise<NextResponse | null> {
+  const limitSonucu = await admin.rpc("consume_assistant_request", {
+    p_client_key: anahtar,
+    p_max_requests: maks,
+    p_window_seconds: PENCERE_SANIYE,
+  });
+  const limit = Array.isArray(limitSonucu.data) ? limitSonucu.data[0] : limitSonucu.data;
+  if (limitSonucu.error || typeof limit?.allowed !== "boolean") {
+    console.error("[fatura-oku] kota sayaci kullanilamiyor", {
+      code: limitSonucu.error?.code ?? "INVALID_RATE_LIMIT_RESPONSE",
+    });
+    return NextResponse.json(
+      { hata: "Fatura okuma geçici olarak kullanılamıyor. Bir dakika sonra tekrar dene." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+  if (!limit.allowed) {
+    return NextResponse.json({ hata: hataMesaji(Number(limit.retry_after_seconds ?? 60)) }, { status: 429 });
+  }
+  return null;
+}
+
 export async function POST(request: NextRequest) {
   let form: FormData;
   try { form = await request.formData(); }
@@ -87,48 +116,50 @@ export async function POST(request: NextRequest) {
   if (!dosyalar.length || dosyalar.some((d) => !(d instanceof File))) return NextResponse.json({ hata: "Fatura fotoğrafı bulunamadı." }, { status: 400 });
   if (dosyalar.length > MAKS_SAYFA) return NextResponse.json({ hata: "Tek faturada en fazla 3 sayfa fotoğrafı yüklenebilir." }, { status: 413 });
   const secilen = dosyalar as File[];
-  const cookieStore = await cookies();
-  const oturum = verifyOwnerSession(cookieStore.get(OWNER_SESSION_COOKIE)?.value, slug);
-  let ownerSlug: string;
-  if (oturum && await ownerSessionStillActive(getSupabaseAdmin(), oturum)) ownerSlug = oturum.slug;
-  else if (editToken) {
-    try { ownerSlug = (await verifyStoreEditToken(slug, editToken)).slug; }
-    catch { return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 }); }
-  } else return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
+
+  const yetki = await sahipYetkisi(slug, editToken);
+  if (!yetki.tamam) {
+    return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
+  }
+  const ownerSlug = yetki.slug;
+  const yeniOturumCerez = yetki.yeniOturumCerez;
 
   const admin = getSupabaseAdmin();
-  const magaza = await admin.from("stores").select("id").eq("slug", ownerSlug).maybeSingle();
+  const magaza = await admin
+    .from("stores")
+    .select("id, is_published, user_id")
+    .eq("slug", ownerSlug)
+    .maybeSingle();
   const storeId = magaza.data?.id;
   if (!storeId) return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
-  const limitSonucu = await admin.rpc("consume_assistant_request", {
-    p_client_key: `fatura_oku:${ownerSlug}`, p_max_requests: VITRIN_BASINA_LIMIT, p_window_seconds: PENCERE_SANIYE,
-  });
-  const limit = Array.isArray(limitSonucu.data) ? limitSonucu.data[0] : limitSonucu.data;
-  // Kota sayacı çalışmıyorsa ücretli dış okuyucuya iş gönderme.
-  if (limitSonucu.error || typeof limit?.allowed !== "boolean") {
-    console.error("[fatura-oku] kota sayaci kullanilamiyor", {
-      code: limitSonucu.error?.code ?? "INVALID_RATE_LIMIT_RESPONSE",
-    });
-    return NextResponse.json(
-      { hata: "Fatura okuma geçici olarak kullanılamıyor. Bir dakika sonra tekrar dene." },
-      { status: 503, headers: { "Retry-After": "60" } },
+
+  // Dosya boyutu, biçimi ve sayfa doğrulaması ücretli kota düşülmeden önce yapılır.
+  if (secilen.reduce((sum, f) => sum + f.size, 0) > MAKS_BAYT) {
+    return oturumCereziniEkle(
+      NextResponse.json({ hata: "Sayfa fotoğraflarının toplamı en fazla 4 MB olabilir." }, { status: 413 }),
+      yeniOturumCerez,
     );
   }
-  if (!limit.allowed) return NextResponse.json({ hata: `Çok fazla fatura okudun. ${limit.retry_after_seconds} sn sonra dene.` }, { status: 429 });
-  if (secilen.reduce((sum, f) => sum + f.size, 0) > MAKS_BAYT) return NextResponse.json({ hata: "Sayfa fotoğraflarının toplamı en fazla 4 MB olabilir." }, { status: 413 });
   const baytlar = await Promise.all(secilen.map(async (f) => new Uint8Array(await f.arrayBuffer())));
   const turler = baytlar.map(gercekTur);
-  if (turler.some((t) => !t || !IZINLI_TURLER.has(t))) return NextResponse.json({ hata: "Fatura yalnız JPG, PNG, WebP veya PDF biçiminde olmalıdır." }, { status: 415 });
+  if (turler.some((t) => !t || !IZINLI_TURLER.has(t))) {
+    return oturumCereziniEkle(
+      NextResponse.json({ hata: "Fatura yalnız JPG, PNG, WebP veya PDF biçiminde olmalıdır." }, { status: 415 }),
+      yeniOturumCerez,
+    );
+  }
   const toplamSayfa = baytlar.reduce(
     (toplam, bayt, i) => toplam + (turler[i] === "application/pdf" ? Math.max(1, pdfSayfaSayisi(bayt)) : 1),
     0,
   );
   if (toplamSayfa > MAKS_SAYFA) {
-    return NextResponse.json(
-      { hata: `Tek faturada en fazla ${MAKS_SAYFA} sayfa yüklenebilir.` },
-      { status: 400 },
+    return oturumCereziniEkle(
+      NextResponse.json({ hata: `Tek faturada en fazla ${MAKS_SAYFA} sayfa yüklenebilir.` }, { status: 400 }),
+      yeniOturumCerez,
     );
   }
+
+  // Aynı belge parmak izi tekrar yüklendiyse mevcut sonuç kota düşmeden döner.
   const ozet = Buffer.concat(baytlar.map((b) => {
     const uzunluk = Buffer.alloc(4); uzunluk.writeUInt32BE(b.length, 0);
     return Buffer.concat([uzunluk, Buffer.from(b)]);
@@ -138,18 +169,93 @@ export async function POST(request: NextRequest) {
   const onceki = eskiId ? await islemiYukle(admin, storeId, eskiId) : null;
   if (onceki?.satirlar.length) {
     const sonuc = await faturaTaslakYanitiniHazirla(admin, storeId, ownerSlug, onceki);
-    return NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } });
+    return oturumCereziniEkle(
+      NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
+      yeniOturumCerez,
+    );
   }
   if (eskiId && await basarisizKartIsiniTekrarDene(admin, storeId, eskiId)) {
-    return NextResponse.json(bekleyenFaturaYaniti(eskiId), { status: 202, headers: { "Cache-Control": "private, no-store" } });
+    return oturumCereziniEkle(
+      NextResponse.json(bekleyenFaturaYaniti(eskiId), { status: 202, headers: { "Cache-Control": "private, no-store" } }),
+      yeniOturumCerez,
+    );
   }
-  if (!faturaPrizAnahtari()) return NextResponse.json({ hata: "Fatura okuyucu hazır değil." }, { status: 503 });
+
+  // Yayınlanmamış misafir taslaklar için sıkı maliyet ve bot koruması:
+  // en fazla 2 farklı fatura + IP kotası + sistem geneli tavan.
+  const yayinlanmamisMisafir = magaza.data?.is_published === false && !magaza.data?.user_id;
+  if (yayinlanmamisMisafir) {
+    const { count: mevcutFaturaSayisi } = await admin
+      .from("invoice_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("store_id", storeId);
+    if ((mevcutFaturaSayisi ?? 0) >= TASLAK_MAKS_FARKLI_FATURA) {
+      return oturumCereziniEkle(
+        NextResponse.json(
+          {
+            hata: `Vitrinini yayınlamadan önce en fazla ${TASLAK_MAKS_FARKLI_FATURA} farklı fatura yükleyebilirsin. Mevcut ürünlerinle vitrinini yayınladıktan sonra devam edebilirsin.`,
+          },
+          { status: 429 },
+        ),
+        yeniOturumCerez,
+      );
+    }
+
+    let ipAnahtari = "";
+    try {
+      ipAnahtari = fingerprintClient(getClientIp(request));
+    } catch {
+      return oturumCereziniEkle(
+        NextResponse.json(
+          { hata: "Fatura okuma geçici olarak kullanılamıyor. Bir dakika sonra tekrar dene." },
+          { status: 503, headers: { "Retry-After": "60" } },
+        ),
+        yeniOturumCerez,
+      );
+    }
+    const ipEngel = await kotaDenetle(
+      admin,
+      `fatura_oku_ip:${ipAnahtari}`,
+      TASLAK_IP_LIMIT_SAAT,
+      (sn) => `Çok fazla deneme yapıldı. ${sn} sn sonra tekrar dene.`,
+    );
+    if (ipEngel) return oturumCereziniEkle(ipEngel, yeniOturumCerez);
+
+    const genelEngel = await kotaDenetle(
+      admin,
+      "fatura_oku_misafir_genel",
+      TASLAK_GENEL_LIMIT_SAAT,
+      (sn) => `Fatura okuyucu şu an yoğun. ${sn} sn sonra tekrar dene.`,
+    );
+    if (genelEngel) return oturumCereziniEkle(genelEngel, yeniOturumCerez);
+  }
+
+  const vitrinEngel = await kotaDenetle(
+    admin,
+    `fatura_oku:${ownerSlug}`,
+    yayinlanmamisMisafir ? TASLAK_VITRIN_LIMIT_SAAT : VITRIN_BASINA_LIMIT,
+    (sn) => `Çok fazla fatura okudun. ${sn} sn sonra dene.`,
+  );
+  if (vitrinEngel) return oturumCereziniEkle(vitrinEngel, yeniOturumCerez);
+
+  if (!faturaPrizAnahtari()) {
+    return oturumCereziniEkle(
+      NextResponse.json({ hata: "Fatura okuyucu hazır değil." }, { status: 503 }),
+      yeniOturumCerez,
+    );
+  }
   const fotograflar = baytlar.map((b, i) => `data:${turler[i]};base64,${Buffer.from(b).toString("base64")}`);
   try {
     const id = await faturayiArkaPlanaGonder(admin, storeId, parmakIzi, fotograflar);
-    return NextResponse.json(bekleyenFaturaYaniti(id), { status: 202, headers: { "Cache-Control": "private, no-store" } });
+    return oturumCereziniEkle(
+      NextResponse.json(bekleyenFaturaYaniti(id), { status: 202, headers: { "Cache-Control": "private, no-store" } }),
+      yeniOturumCerez,
+    );
   } catch (err) {
     const kod = err instanceof Error ? err.message : "OKUYUCU_CEVAP_VERMEDI";
-    return NextResponse.json({ hata: arkaPlanFaturaHatasi(kod) }, { status: 503 });
+    return oturumCereziniEkle(
+      NextResponse.json({ hata: arkaPlanFaturaHatasi(kod) }, { status: 503 }),
+      yeniOturumCerez,
+    );
   }
 }

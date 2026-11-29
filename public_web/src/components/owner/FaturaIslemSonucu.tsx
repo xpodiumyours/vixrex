@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 export interface YazmaSonucu {
   tuketiciDogrulandi?: boolean;
@@ -22,6 +23,7 @@ interface FaturaIslemSonucuProps {
   sonuc: YazmaSonucu;
   kartlar: FaturaSonucKarti[];
   storeSlug: string;
+  storePublished?: boolean;
   hata: string | null;
   yukleniyor: boolean;
   baglantiKopyalandi: boolean;
@@ -32,7 +34,7 @@ interface FaturaIslemSonucuProps {
   onClose?: () => void;
 }
 
-export function FaturaIslemSonucu({ sonuc, kartlar, storeSlug, hata, yukleniyor, baglantiKopyalandi,
+export function FaturaIslemSonucu({ sonuc, kartlar, storeSlug, storePublished = true, hata, yukleniyor, baglantiKopyalandi,
   onYayinla, onPaylas, onKartlaraDon, onYeniFatura, onClose }: FaturaIslemSonucuProps) {
   const yayinlanabilirTaslak = sonuc.satirlar.filter((satir) => satir.durum === "taslak" && satir.id).length;
   return (
@@ -52,16 +54,27 @@ export function FaturaIslemSonucu({ sonuc, kartlar, storeSlug, hata, yukleniyor,
             ))}
           </ul>
           <div className="fatura-araclar">
-            <a className="fatura-birincil" href={`/v/${encodeURIComponent(storeSlug)}`} target="_blank" rel="noreferrer">Vitrini aç</a>
-            <button type="button" onClick={onPaylas} disabled={yukleniyor}>
-              {baglantiKopyalandi ? "Bağlantı kopyalandı" : "Vitrini paylaş"}
-            </button>
+            {storePublished ? (
+              <>
+                <a className="fatura-birincil" href={`/v/${encodeURIComponent(storeSlug)}`} target="_blank" rel="noreferrer">Vitrini aç</a>
+                <button type="button" onClick={onPaylas} disabled={yukleniyor}>
+                  {baglantiKopyalandi ? "Bağlantı kopyalandı" : "Vitrini paylaş"}
+                </button>
+              </>
+            ) : (
+              <Link className="fatura-birincil" href="/app">
+                Vitrini Tamamla ve Yayınla →
+              </Link>
+            )}
           </div>
         </section>
       )}
       <ul className="fatura-ozet" role="status">
-        {sonuc.yayinda > 0 && <li><strong>{sonuc.yayinda}</strong> ürün {sonuc.tuketiciDogrulandi
-          ? "vitrinde görünüyor" : "için yayın kaydı alındı; tüketici görünümü doğrulanamadı"}</li>}
+        {sonuc.yayinda > 0 && <li><strong>{sonuc.yayinda}</strong> ürün {!storePublished
+          ? "hazır — vitrinini yayınladığında müşterilere görünecek"
+          : sonuc.tuketiciDogrulandi
+            ? "vitrinde görünüyor"
+            : "için yayın kaydı alındı; tüketici görünümü doğrulanamadı"}</li>}
         {(sonuc.hazir ?? 0) > 0 && <li><strong>{sonuc.hazir}</strong> ürün hazır — üretici görsel izni
           doğrulanınca vitrinde görünecek; şu an tüketiciye gösterilmiyor</li>}
         {sonuc.taslak > 0 && <li><strong>{sonuc.taslak}</strong> ürün taslak — yayınlamadan görünmez</li>}
@@ -74,9 +87,14 @@ export function FaturaIslemSonucu({ sonuc, kartlar, storeSlug, hata, yukleniyor,
       </ul>
       {hata && <p className="fatura-hata" role="alert">{hata}</p>}
       <div className="fatura-sonuc-islemleri">
+        {!storePublished && (
+          <Link className="fatura-birincil" href="/app">
+            Vitrini Tamamla ve Yayınla →
+          </Link>
+        )}
         {yayinlanabilirTaslak > 0 && (
-          <button type="button" className="fatura-birincil" onClick={onYayinla} disabled={yukleniyor}>
-            {yukleniyor ? "Yayınlanıyor…" : `${yayinlanabilirTaslak} ürünü yayınla`}
+          <button type="button" className={storePublished ? "fatura-birincil" : "fatura-ikincil"} onClick={onYayinla} disabled={yukleniyor}>
+            {yukleniyor ? "Yayınlanıyor…" : storePublished ? `${yayinlanabilirTaslak} ürünü yayınla` : `${yayinlanabilirTaslak} ürünü yayına hazırla`}
           </button>
         )}
         <button type="button" className="fatura-ikincil" onClick={onKartlaraDon} disabled={yukleniyor}>Kartları düzenle</button>

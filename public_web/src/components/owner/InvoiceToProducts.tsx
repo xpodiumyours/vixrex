@@ -157,6 +157,7 @@ interface InvoiceToProductsProps {
   onClose?: () => void;
   baslangicIslemKimligi?: string;
   okuyucuHazir?: boolean;
+  storePublished?: boolean;
 }
 
 /** Bu eşiğin altındaki satır toplu onaya girmez; esnaf ona tek tek bakar. */
@@ -375,6 +376,7 @@ export default function InvoiceToProducts({
   onClose,
   baslangicIslemKimligi,
   okuyucuHazir = true,
+  storePublished = true,
 }: InvoiceToProductsProps) {
   const [adim, setAdim] = useState<"sec" | "okunuyor" | "urunler" | "yaziliyor" | "bitti">(
     "sec",
@@ -1393,7 +1395,7 @@ export default function InvoiceToProducts({
           onAdimSec={ustAdimSec}
           kartHazir={satirlar.length > 0}
         />
-        <FaturaIslemSonucu sonuc={sonuc} kartlar={sonucKartlari} storeSlug={storeSlug} hata={hata}
+        <FaturaIslemSonucu sonuc={sonuc} kartlar={sonucKartlari} storeSlug={storeSlug} storePublished={storePublished} hata={hata}
           yukleniyor={yukleniyor} baglantiKopyalandi={baglantiKopyalandi}
           onYayinla={() => void taslaklariYayinla()} onPaylas={() => void vitriniPaylas()}
           onKartlaraDon={() => setAdim("urunler")} onYeniFatura={bastanBasla}

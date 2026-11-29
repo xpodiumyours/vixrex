@@ -1,12 +1,27 @@
 import { cookies } from "next/headers";
+import type { NextResponse } from "next/server";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
+import {
+  renewOwnerSessionFromGuestDevice,
+  setOwnerSessionCookie,
+} from "@/lib/guestDeviceSession";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyStoreEditToken } from "@/lib/instagramServer";
 
 export type YetkiSonucu =
-  | { tamam: true; storeId: string; slug: string }
+  | { tamam: true; storeId: string; slug: string; yeniOturumCerez?: string }
   | { tamam: false; durum: 401 | 404; hata: string };
+
+export function oturumCereziniEkle(
+  response: NextResponse,
+  yeniOturumCerez?: string,
+): NextResponse {
+  if (yeniOturumCerez) {
+    setOwnerSessionCookie(response, yeniOturumCerez);
+  }
+  return response;
+}
 
 export async function sahipYetkisi(slug: string, editToken: string): Promise<YetkiSonucu> {
   if (!slug) return { tamam: false, durum: 404, hata: "Vitrin belirtilmedi." };
@@ -18,12 +33,21 @@ export async function sahipYetkisi(slug: string, editToken: string): Promise<Yet
   }
 
   if (!editToken) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      return {
+        tamam: true,
+        storeId: yenilenen.session.storeId,
+        slug: yenilenen.session.slug ?? slug,
+        yeniOturumCerez: yenilenen.yeniCerez,
+      };
+    }
     return { tamam: false, durum: 401, hata: "Oturumun geçersiz veya süresi dolmuş." };
   }
   try {
     const store = await verifyStoreEditToken(slug, editToken);
-    if (!store.id) return { tamam: false, durum: 404, hata: "Vitrin bulunamadı." };
-    return { tamam: true, storeId: store.id, slug: store.slug ?? slug };
+    if (!store.id && !store.slug) return { tamam: false, durum: 404, hata: "Vitrin bulunamadı." };
+    return { tamam: true, storeId: store.id ?? "", slug: store.slug ?? slug };
   } catch {
     return { tamam: false, durum: 401, hata: "Oturumun geçersiz veya süresi dolmuş." };
   }
