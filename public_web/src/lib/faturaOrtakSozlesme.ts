@@ -543,7 +543,7 @@ export function ortakSozlesmeYanitiniCoz(
 }
 
 function veriUrlParcala(dataUrl: string): { mimeType: string; data: string } | null {
-  const eslesme = /^data:([^;]+);base64,(.+)$/s.exec(dataUrl.trim());
+  const eslesme = /^data:([^;]+);base64,([\s\S]+)$/.exec(dataUrl.trim());
   if (!eslesme) return null;
   return { mimeType: eslesme[1].trim(), data: eslesme[2].trim() };
 }
