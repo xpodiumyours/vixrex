@@ -5,30 +5,66 @@ interface FaturaAkisBasligiProps {
   baslik: string;
   aciklama: string;
   yayinDogrulandi?: boolean;
+  onAdimSec?: (hedef: "sec" | "okunuyor" | "urunler") => void;
+  okumaAktif?: boolean;
+  kartHazir?: boolean;
 }
 
-const ADIMLAR = ["Fatura", "Hazırlama", "Kontrol", "Yayın"];
+const ADIMLAR: Array<{ anahtar: "sec" | "okunuyor" | "urunler"; etiket: string }> = [
+  { anahtar: "sec", etiket: "1. Yükleme" },
+  { anahtar: "okunuyor", etiket: "2. Canlı Okuma" },
+  { anahtar: "urunler", etiket: "3. Ürün Kartları" },
+];
 
-export function FaturaAkisBasligi({ adim, baslik, aciklama, yayinDogrulandi = false }: FaturaAkisBasligiProps) {
-  const aktif = adim === "sec" ? 0 : adim === "okunuyor" ? 1 : adim === "bitti" ? 3 : 2;
+export function FaturaAkisBasligi({
+  adim,
+  baslik,
+  aciklama,
+  yayinDogrulandi = false,
+  onAdimSec,
+  okumaAktif = false,
+  kartHazir = false,
+}: FaturaAkisBasligiProps) {
+  const aktifIndex = adim === "sec" ? 0 : adim === "okunuyor" ? 1 : 2;
   return (
     <header className="fatura-akis-basligi">
-      <ol className="fatura-ilerleme" aria-label="Faturadan vitrine adımları">
-        {ADIMLAR.map((etiket, index) => (
-          <li key={etiket} className={index < aktif || yayinDogrulandi ? "tamam" : index === aktif ? "aktif" : undefined}
-            aria-current={index === aktif ? "step" : undefined}>
-            <span aria-hidden="true">{index < aktif || yayinDogrulandi ? "✓" : index + 1}</span>
-            {etiket}
-          </li>
-        ))}
-      </ol>
-      <div className="fatura-asistan">
-        <VixrexAvatar size={24} decorative />
-        <div>
-          <span className="fatura-asistan-adi">Vixrex Asistan</span>
-          <h3>{baslik}</h3>
-          <p className="fatura-aciklama">{aciklama}</p>
+      <div className="fatura-ust-serit">
+        <div className="fatura-marka-blok">
+          <VixrexAvatar size={28} decorative />
+          <div>
+            <span className="fatura-asistan-adi">Vixrex</span>
+            <span className="fatura-marka-alt">Faturadan Vitrine</span>
+          </div>
         </div>
+
+        <nav className="fatura-sayfa-sekmeleri" aria-label="Sayfa akışı">
+          {ADIMLAR.map((item, index) => {
+            const aktif = adim === item.anahtar || (item.anahtar === "urunler" && (adim === "yaziliyor" || adim === "bitti"));
+            const tamam = index < aktifIndex || yayinDogrulandi;
+            const tiklanabilir =
+              Boolean(onAdimSec) &&
+              ((item.anahtar === "sec" && adim !== "yaziliyor") ||
+                (item.anahtar === "okunuyor" && okumaAktif) ||
+                (item.anahtar === "urunler" && kartHazir && adim !== "yaziliyor"));
+            return (
+              <button
+                key={item.anahtar}
+                type="button"
+                disabled={!tiklanabilir && !aktif}
+                onClick={() => tiklanabilir && onAdimSec?.(item.anahtar)}
+                className={`fatura-sekme-hap${aktif ? " fatura-sekme-aktif" : tamam ? " fatura-sekme-tamam" : ""}`}
+                aria-current={aktif ? "step" : undefined}
+              >
+                {item.etiket}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="fatura-baslik-metin">
+        <h3>{baslik}</h3>
+        <p className="fatura-aciklama">{aciklama}</p>
       </div>
     </header>
   );
