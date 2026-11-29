@@ -1,8 +1,38 @@
+export type FaturaBeklemeSatir = {
+  ad: string;
+  model: string;
+  adet: number | null;
+  birim: string;
+  birimFiyat: number | null;
+  barkod: string;
+};
+
 export type FaturaBeklemeDurumu = {
   hazirlaniyor?: boolean;
   islemKimligi?: string;
   asama?: string;
+  okunanSatirlar?: FaturaBeklemeSatir[];
 };
+
+function okunanSatirlariCoz(deger: unknown): FaturaBeklemeSatir[] | undefined {
+  if (!Array.isArray(deger) || deger.length === 0) return undefined;
+  const liste: FaturaBeklemeSatir[] = [];
+  for (const item of deger) {
+    if (!kayitMi(item)) continue;
+    const ad = typeof item.ad === "string" ? item.ad.trim() : "";
+    const model = typeof item.model === "string" ? item.model.trim() : "";
+    if (!ad && !model) continue;
+    liste.push({
+      ad: ad || model,
+      model,
+      adet: typeof item.adet === "number" && Number.isFinite(item.adet) ? item.adet : null,
+      birim: typeof item.birim === "string" ? item.birim.trim() : "",
+      birimFiyat: typeof item.birimFiyat === "number" && Number.isFinite(item.birimFiyat) ? item.birimFiyat : null,
+      barkod: typeof item.barkod === "string" ? item.barkod.trim() : "",
+    });
+  }
+  return liste.length ? liste : undefined;
+}
 
 const BEKLEME_ARALIGI_MS = 5_000;
 const YAVASLAMA_SONRASI_DENEME = 12;
@@ -154,10 +184,12 @@ export async function faturaSonucunuBekle<T>(
   if (!bekleyenKimlik) {
     throw new Error("Fatura hazırlama yanıtında işlem kimliği eksik.");
   }
+  const ilkSatirlar = okunanSatirlariCoz(baslangic.okunanSatirlar);
   options.onDurum?.({
     hazirlaniyor: true,
     islemKimligi: bekleyenKimlik,
     asama: typeof baslangic.asama === "string" ? baslangic.asama : undefined,
+    ...(ilkSatirlar ? { okunanSatirlar: ilkSatirlar } : {}),
   });
 
   const signal = options.signal;
@@ -208,10 +240,12 @@ export async function faturaSonucunuBekle<T>(
       if (donenKimlik !== bekleyenKimlik) {
         throw new Error("Fatura hazırlama yanıtı beklenen işlem kimliğiyle eşleşmiyor.");
       }
+      const araSatirlar = okunanSatirlariCoz(govde.okunanSatirlar);
       options.onDurum?.({
         hazirlaniyor: true,
         islemKimligi: donenKimlik,
         asama: typeof govde.asama === "string" ? govde.asama : undefined,
+        ...(araSatirlar ? { okunanSatirlar: araSatirlar } : {}),
       });
       deneme += 1;
       continue;

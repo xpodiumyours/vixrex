@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
-import { faturaSonucunuBekle } from "@/lib/faturaOtomatikBekleme";
+import { faturaSonucunuBekle, type FaturaBeklemeSatir } from "@/lib/faturaOtomatikBekleme";
+import { Fatura3DKristalSahne } from "./Fatura3DKristalSahne";
+import { FaturaCanliAkisPaneli } from "./FaturaCanliAkisPaneli";
 import { onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
 import { FaturaAkisBasligi } from "./FaturaAkisBasligi";
 import { FaturaIslemSonucu, type FaturaSonucKarti, type YazmaSonucu } from "./FaturaIslemSonucu";
@@ -404,6 +406,7 @@ export default function InvoiceToProducts({
   const [izinLinki, setIzinLinki] = useState<string | null>(null);
   const [izinKopyalandi, setIzinKopyalandi] = useState(false);
   const [izinHata, setIzinHata] = useState<string | null>(null);
+  const [okunanOnizlemeSatirlar, setOkunanOnizlemeSatirlar] = useState<FaturaBeklemeSatir[]>([]);
   const aktifFaturaBeklemesi = useRef<Promise<FaturaOkumaSonucu> | null>(null);
   const faturaBeklemeIptali = useRef<AbortController | null>(null);
 
@@ -416,7 +419,12 @@ export default function InvoiceToProducts({
       const istek = faturaSonucunuBekle(ilk, {
         slug: storeSlug,
         signal: controller.signal,
-        onDurum: (durum) => setBeklemeAsamasi(durum.asama === "kartlaniyor" ? "kartlaniyor" : "okunuyor"),
+        onDurum: (durum) => {
+          setBeklemeAsamasi(durum.asama === "kartlaniyor" ? "kartlaniyor" : "okunuyor");
+          if (durum.okunanSatirlar && durum.okunanSatirlar.length > 0) {
+            setOkunanOnizlemeSatirlar(durum.okunanSatirlar);
+          }
+        },
       }).finally(() => {
         if (aktifFaturaBeklemesi.current === istek) aktifFaturaBeklemesi.current = null;
         if (faturaBeklemeIptali.current === controller) faturaBeklemeIptali.current = null;
@@ -591,7 +599,7 @@ export default function InvoiceToProducts({
       }
       const ilk = govde as FaturaOkumaSonucu;
       if (ilk.hazirlaniyor === true) {
-        setBelge(null); setSatirlar([]); setSonuc(null); setBeklemeAsamasi("okunuyor");
+        setBelge(null); setSatirlar([]); setSonuc(null); setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]);
         setAdim("okunuyor");
         if (ilk.islemKimligi) bekleyenIslemKimliginiKaydet(storeSlug, ilk.islemKimligi);
       }
@@ -758,7 +766,7 @@ export default function InvoiceToProducts({
       setBelge(null);
       setSatirlar([]);
       setSonuc(null);
-      setBeklemeAsamasi("okunuyor");
+      setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]);
       setYuklenenBelge({
         sayfa: dosyalar.length,
         bayt: dosyalar.reduce((toplam, dosya) => toplam + dosya.size, 0),
@@ -1110,11 +1118,11 @@ export default function InvoiceToProducts({
 
         {hata && <p className="fatura-hata" role="alert">{hata}</p>}
 
-        {oncekiIslemler.length > 0 && (
+        {oncekiIslemler.some((islem) => islem.satirSayisi > 0) && (
           <div className="fatura-onceki">
             <h4>Devam edebileceğin faturalar</h4>
             <ul>
-              {oncekiIslemler.map((islem) => (
+              {oncekiIslemler.filter((islem) => islem.satirSayisi > 0).map((islem) => (
                 <li key={islem.islemKimligi}>
                   <span>
                     {islem.tedarikci || "Fatura kaydı"} • {islem.satirSayisi} satır •{" "}
@@ -1215,11 +1223,21 @@ export default function InvoiceToProducts({
       <div className="fatura-akis">
         <FaturaAkisBasligi adim={adim} baslik="Faturan hazırlanıyor"
           aciklama="Faturan okunuyor ve ürün kartların hazırlanıyor. Aynı faturayı tekrar yüklemene gerek yok." />
-        <div className="fatura-okuma">
-          <div className="fatura-okuma-ring">
-            <span className="fatura-okuma-halka" aria-hidden="true" />
-            <VixrexAvatar size={64} decorative />
-          </div>
+        <div className="fatura-okuma-sahne">
+          <Fatura3DKristalSahne
+            asama={beklemeAsamasi === "kartlaniyor" ? 2 : 1}
+            darbeSayaci={okunanOnizlemeSatirlar.length}
+          />
+          <div className="fatura-okuma">
+            <FaturaCanliAkisPaneli
+              asama={beklemeAsamasi}
+              okunanSatirlar={okunanOnizlemeSatirlar}
+              onArkaPlanaAl={onClose}
+            />
+            <div className="fatura-okuma-ring">
+              <span className="fatura-okuma-halka" aria-hidden="true" />
+              <VixrexAvatar size={64} decorative />
+            </div>
           <p className="fatura-bekleme" role="status"><span className="fatura-yukleyici" aria-hidden="true" />{beklemeAsamasi === "kartlaniyor" ? "Ürün bilgileri araştırılıyor ve kartlar hazırlanıyor…" : "Fatura satırları okunuyor…"}</p>
           <dl className="fatura-sayilar">
             <div>
@@ -1247,6 +1265,7 @@ export default function InvoiceToProducts({
               </li>
             ))}
           </ol>
+          </div>
         </div>
       </div>
     );
@@ -1310,9 +1329,7 @@ export default function InvoiceToProducts({
             : ""}
           {otomatikTaslakRaporu.atlandi > 0 ? ` ${otomatikTaslakRaporu.atlandi} satır kaydedilemedi.` : ""}
         </p>}
-        {belge?.ozetSatiri && (
-          <p className="fatura-aciklama">{belge.ozetSatiri}</p>
-        )}
+
         {belge && (belge.belgeAdedi !== null || belge.belgeToplami !== null) && (
           <p className="fatura-aciklama">
             {[
@@ -1394,15 +1411,16 @@ export default function InvoiceToProducts({
 
       <p className="fatura-aciklama">
         Faturadaki tutar <strong>alış fiyatıdır</strong>; satış fiyatı yerine geçmez.
-        Stok, faturadaki adettir. Eksik açıklama veya görsel kartta belirtilir.
+        Stok, faturadaki adettir. Eksik açıklama veya görsel kartta belirtilir.{" "}
         <strong>Satış fiyatını</strong> yaz, kartı kontrol et ve onayla.
       </p>
 
       {hata && <p className="fatura-hata" role="alert">{hata}</p>}
 
       <div className="fatura-araclar">
-        <label>
-          Alış fiyatının üzerine
+        <label className="fatura-kar-grup">
+          <span>Alış fiyatının üzerine</span>
+          <span className="fatura-kar-yuzde">+%</span>
           <input
             type="number"
             min={0}
@@ -1411,7 +1429,6 @@ export default function InvoiceToProducts({
             onChange={(e) => setKar(e.target.value)}
             disabled={yaziliyor}
           />
-          %
         </label>
         <button type="button" onClick={karUygula} disabled={yaziliyor}>
           Fiyatlara uygula
@@ -1657,10 +1674,11 @@ export default function InvoiceToProducts({
                 </section>
               )}
               {katalog?.dogrulamaDurumu && (
-                <p className="fatura-durum">Google eşleşmesi: {katalog.dogrulamaDurumu}</p>
+                <p className="fatura-durum">Katalog doğrulaması: {katalog.dogrulamaDurumu}</p>
               )}
               </details>
 
+              <div className="fatura-kart-alt">
               <label className="fatura-fiyat">
                 Satış fiyatı
                 <input
@@ -1692,6 +1710,7 @@ export default function InvoiceToProducts({
                   Bu ürün aynı alışverişin ilk belgesinde zaten var; stok ikinci kez eklenmez.
                 </p>
               )}
+              </div>
             </article>
           );
         })}
