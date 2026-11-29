@@ -16,6 +16,7 @@ import type {
   OwnerProductCategory,
 } from "@/components/owner/OwnerProductManager";
 import { VitrinimEditor } from "@/components/owner/VitrinimEditor";
+import { useAppShell } from "@/components/app/AppShellContext";
 import { PUBLIC_STORE_SELECT } from "@/lib/publicStoreSelect";
 
 interface Store {
@@ -39,6 +40,7 @@ export const dynamic = "force-dynamic";
 
 export default function AppPage() {
   const router = useRouter();
+  const { refreshShellStatus } = useAppShell();
   // Oturum yalnız yönlendirme için okunuyor; ekranda gösterilmiyor.
   const [, setUser] = useState<User | null>(null);
   const [stores, setStores] = useState<Store[]>([]);
@@ -109,103 +111,127 @@ export default function AppPage() {
     if (showLoading) setYukleniyor(true);
     setHata("");
 
-    let { data: durum, error: durumHatasi } = await supabase.rpc(
-      "get_owner_workspace_bootstrap"
-    );
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const kaliciHesap = session != null && session.user?.is_anonymous !== true;
 
-    if (durumHatasi) {
-      console.warn(
-        "[app/bootstrap] birleşik bootstrap kullanılamadı; güvenli yedek yol kullanılıyor.",
-        durumHatasi.code
+    if (kaliciHesap) {
+      let { data: durum, error: durumHatasi } = await supabase.rpc(
+        "get_owner_workspace_bootstrap"
       );
-      // Yeni birleşik RPC canlı şemada geçici olarak bozulursa kullanıcıyı
-      // "vitrinin yok" ekranına düşürme. Kalıcı sahiplik RPC'sinden slug'ı
-      // alıp aynı RLS korumalı tablolardan vitrini doğrudan yükle.
-      const eskiBootstrap = await supabase.rpc("bootstrap_owner_state");
-      if (eskiBootstrap.error) {
-        setHata("Vitrin bilgileri yüklenemedi. Lütfen sayfayı yenileyip tekrar dene.");
-        setStores([]);
+
+      if (durumHatasi) {
+        console.warn(
+          "[app/bootstrap] birleşik bootstrap kullanılamadı; güvenli yedek yol kullanılıyor.",
+          durumHatasi.code
+        );
+        // Yeni birleşik RPC canlı şemada geçici olarak bozulursa kullanıcıyı
+        // "vitrinin yok" ekranına düşürme. Kalıcı sahiplik RPC'sinden slug'ı
+        // alıp aynı RLS korumalı tablolardan vitrini doğrudan yükle.
+        const eskiBootstrap = await supabase.rpc("bootstrap_owner_state");
+        if (eskiBootstrap.error) {
+          setHata("Vitrin bilgileri yüklenemedi. Lütfen sayfayı yenileyip tekrar dene.");
+          setStores([]);
+          if (showLoading) setYukleniyor(false);
+          return;
+        }
+        durum = eskiBootstrap.data;
+        durumHatasi = null;
+      }
+
+      const sonuc = (durum ?? {}) as Record<string, unknown>;
+      // PR3-C12: yeni bootstrap (store + flow_state + conversation) — paralel başlangıç kaldırıldı
+      const yeniStore = (sonuc as { store?: Store | null }).store;
+      const yeniWorkingDraft = (sonuc as { working_draft?: { draft_data?: Record<string, unknown> } | null }).working_draft;
+      // Yeni ve eski bootstrap sonuçlarını tek slug yolunda birleştir.
+      const eskiSonuc = sonuc as BootstrapOwnerState;
+      const slug =
+        yeniStore && typeof yeniStore === "object" && (yeniStore as Store).slug
+          ? (yeniStore as Store).slug.trim()
+          : eskiSonuc.has_store === true
+            ? eskiSonuc.slug?.trim() ?? ""
+            : "";
+
+      if (slug) {
+        let workingDraftOverride = yeniWorkingDraft?.draft_data ?? null;
+        if (!workingDraftOverride) {
+          try {
+            const ownerWorkspaceResponse = await fetch("/api/owner-workspace/current", {
+              method: "GET",
+              cache: "no-store",
+              credentials: "same-origin",
+            });
+            if (ownerWorkspaceResponse.ok) {
+              const ownerWorkspace = (await ownerWorkspaceResponse.json()) as {
+                working_draft?: { draft_data?: Record<string, unknown> } | null;
+              };
+              if (ownerWorkspace?.working_draft?.draft_data) {
+                workingDraftOverride = ownerWorkspace.working_draft.draft_data;
+              }
+            }
+          } catch (ownerWorkspaceError) {
+            console.warn(
+              "[app/bootstrap] yedek yolda working_draft okunamadı",
+              ownerWorkspaceError
+            );
+          }
+        }
+        const tamam = await magazaDetayiniGetir(
+          slug,
+          workingDraftOverride
+        );
+        if (!tamam) {
+          setHata("Vitrin bilgileri yüklenemedi. Lütfen sayfayı yenileyip tekrar dene.");
+          setStores([]);
+        }
         if (showLoading) setYukleniyor(false);
         return;
       }
-      durum = eskiBootstrap.data;
-      durumHatasi = null;
     }
 
-    const sonuc = (durum ?? {}) as Record<string, unknown>;
-    // PR3-C12: yeni bootstrap (store + flow_state + conversation) — paralel başlangıç kaldırıldı
-    const yeniStore = (sonuc as { store?: Store | null }).store;
-    const yeniWorkingDraft = (sonuc as { working_draft?: { draft_data?: Record<string, unknown> } | null }).working_draft;
-    // Yeni ve eski bootstrap sonuçlarını tek slug yolunda birleştir.
-    const eskiSonuc = sonuc as BootstrapOwnerState;
-    const slug =
-      yeniStore && typeof yeniStore === "object" && (yeniStore as Store).slug
-        ? (yeniStore as Store).slug.trim()
-        : eskiSonuc.has_store === true
-          ? eskiSonuc.slug?.trim() ?? ""
-          : "";
-
-    if (slug) {
-      let workingDraftOverride = yeniWorkingDraft?.draft_data ?? null;
-      if (!workingDraftOverride) {
-        try {
-          const ownerWorkspaceResponse = await fetch("/api/owner-workspace/current", {
-            method: "GET",
-            cache: "no-store",
-          });
-          if (ownerWorkspaceResponse.ok) {
-            const ownerWorkspace = (await ownerWorkspaceResponse.json()) as {
-              working_draft?: { draft_data?: Record<string, unknown> } | null;
-            };
-            if (ownerWorkspace?.working_draft?.draft_data) {
-              workingDraftOverride = ownerWorkspace.working_draft.draft_data;
-            }
-          }
-        } catch (ownerWorkspaceError) {
-          console.warn(
-            "[app/bootstrap] yedek yolda working_draft okunamadı",
-            ownerWorkspaceError
-          );
-        }
-      }
-      const tamam = await magazaDetayiniGetir(
-        slug,
-        workingDraftOverride
-      );
-      if (!tamam) {
-        setHata("Vitrin bilgileri yüklenemedi. Lütfen sayfayı yenileyip tekrar dene.");
-        setStores([]);
-      }
-      if (showLoading) setYukleniyor(false);
-      return;
-    }
-
-    // Hesaba bağlı vitrin bulunamadıysa, aynı tarayıcıdaki doğrulanmış
-    // sahiplik oturumunu dene. Kiralık/misafir vitrin /v/[slug] üzerinde
-    // HttpOnly owner cookie ile yönetiliyor olabilir; /app bu durumda yeni
-    // bir kurulum başlatmamalı, aynı working_draft'ı manuel panelde açmalı.
+    // Hesaba bağlı vitrin bulunamadıysa (veya kullanıcı anonim misafirse),
+    // aynı tarayıcıdaki doğrulanmış sahiplik oturumunu / 14 günlük cihaz bağını
+    // dene. Geçici hata veya oturum yenileme aksaklığı sessizce boş kurulum
+    // ekranına düşürülmez.
     try {
       const ownerWorkspaceResponse = await fetch("/api/owner-workspace/current", {
         method: "GET",
         cache: "no-store",
+        credentials: "same-origin",
       });
-      if (ownerWorkspaceResponse.ok) {
-        const ownerWorkspace = (await ownerWorkspaceResponse.json()) as {
-          store?: Store | null;
-          working_draft?: { draft_data?: Record<string, unknown> } | null;
-        };
-        if (ownerWorkspace.store?.slug) {
-          setStores([ownerWorkspace.store]);
-          setWorkingDraft(ownerWorkspace.working_draft?.draft_data ?? {});
-          if (showLoading) setYukleniyor(false);
-          return;
-        }
+      const ownerWorkspace = (await ownerWorkspaceResponse.json().catch(() => ({}))) as {
+        store?: Store | null;
+        working_draft?: { draft_data?: Record<string, unknown> } | null;
+        sebep?: string;
+      };
+      if (ownerWorkspaceResponse.ok && ownerWorkspace.store?.slug) {
+        setStores([ownerWorkspace.store]);
+        setWorkingDraft(ownerWorkspace.working_draft?.draft_data ?? {});
+        if (showLoading) setYukleniyor(false);
+        return;
+      }
+      if (
+        ownerWorkspaceResponse.status !== 404 ||
+        (ownerWorkspace.sebep !== "NO_OWNER_SESSION" &&
+          ownerWorkspace.sebep !== "STORE_NOT_FOUND")
+      ) {
+        setHata(
+          ownerWorkspaceResponse.status === 401
+            ? "Vitrin sahiplik oturumu doğrulanamadı. Sayfayı yenileyip tekrar dene."
+            : "Vitrin bilgilerin geçici olarak okunamadı. Sayfayı yenileyip tekrar dene."
+        );
+        if (showLoading) setYukleniyor(false);
+        return;
       }
     } catch (ownerWorkspaceError) {
       console.warn(
         "[app/bootstrap] sahiplik çerezi çalışma alanı okunamadı",
         ownerWorkspaceError
       );
+      setHata("Vitrin bilgilerin geçici olarak okunamadı. Sayfayı yenileyip tekrar dene.");
+      if (showLoading) setYukleniyor(false);
+      return;
     }
 
     // Gerçekten vitrin yok: Flutter Web /app gibi doğrudan manuel
@@ -261,7 +287,9 @@ export default function AppPage() {
       // yoksa kullanıcı ikinci ziyaretinde ürün ekleyemez/silemez, her
       // çağrı 401 döner. Vitrini olmayan hesapta sessizce başarısız olur,
       // kurulum akışı zaten ayrı.
-      await sahipOturumuAc();
+      if (session.user?.is_anonymous !== true) {
+        await sahipOturumuAc();
+      }
 
       // Düzenleyiciyi ancak sahip çerezi kurulmayı denedikten sonra aç.
       // Böylece ilk alan değişikliği, sayfa daha yeni görünür olmuşken 401
@@ -275,9 +303,11 @@ export default function AppPage() {
       }
     };
     window.addEventListener("pageshow", geriDonusteYenile);
+    window.addEventListener("popstate", geriDonusteYenile);
     document.addEventListener("visibilitychange", geriDonusteYenile);
     return () => {
       window.removeEventListener("pageshow", geriDonusteYenile);
+      window.removeEventListener("popstate", geriDonusteYenile);
       document.removeEventListener("visibilitychange", geriDonusteYenile);
     };
   }, [router, magazalariGetir]);
@@ -348,6 +378,7 @@ export default function AppPage() {
                 }
                 const res = await fetch("/api/create-store", {
                   method: "POST",
+                  credentials: "same-origin",
                   headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
                   body: JSON.stringify(payload),
                 });
@@ -360,11 +391,12 @@ export default function AppPage() {
                 setAsistanTaslagi({});
                 if (sonuc.slug) {
                   if (!sonuc.oturumKuruldu) {
-                    if (sonuc.yonlendir) await fetch(sonuc.yonlendir, { redirect: "manual" });
+                    if (sonuc.yonlendir) await fetch(sonuc.yonlendir, { redirect: "manual", credentials: "same-origin" });
                     else await sahipOturumuAc();
                   }
+                  refreshShellStatus();
                   await magazalariGetir(false);
-                  router.push(`/v/${sonuc.slug}`);
+                  router.push(`/v/${encodeURIComponent(sonuc.slug)}?editor=1`);
                 } else {
                   await magazalariGetir();
                 }

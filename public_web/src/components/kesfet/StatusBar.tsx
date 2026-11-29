@@ -31,7 +31,7 @@ export function StatusBar() {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
 
-        if (session) {
+        if (session && session.user?.is_anonymous !== true) {
           let { data: bootstrap, error } = await supabase.rpc("get_owner_workspace_bootstrap");
           if (error) {
             const eski = await supabase.rpc("bootstrap_owner_state");
@@ -78,8 +78,25 @@ export function StatusBar() {
             void durumuGetir();
           })
         : null;
+    const geriDonusteYenile = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        void durumuGetir();
+      }
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("pageshow", geriDonusteYenile);
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", geriDonusteYenile);
+    }
     return () => {
       aktif = false;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("pageshow", geriDonusteYenile);
+      }
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", geriDonusteYenile);
+      }
       authSubscription?.data?.subscription?.unsubscribe();
     };
   }, [statusVersion, setHasOwnerStore]);

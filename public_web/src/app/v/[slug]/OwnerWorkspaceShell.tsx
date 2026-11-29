@@ -101,6 +101,7 @@ export interface OwnerWorkspaceShellProps {
    * kemeri: müşteri klonları her zaman false doğar, "hesabına bağla"
    * bandı asıl kararı draft.has_account'tan alır (bkz. Faz 0). */
   isDemo?: boolean;
+  guestSessionRenewed?: boolean;
 }
 
 export default function OwnerWorkspaceShell({
@@ -113,6 +114,7 @@ export default function OwnerWorkspaceShell({
   bookingSettings,
   campaignBanner,
   isDemo,
+  guestSessionRenewed = false,
   ...vitrinProps
 }: OwnerWorkspaceShellProps) {
   const [sessionSecondsLeft, setSessionSecondsLeft] = useState<number | null>(null);
@@ -121,6 +123,16 @@ export default function OwnerWorkspaceShell({
   const [effectiveExpiresAt, setEffectiveExpiresAt] = useState<number | null>(
     sessionExpiresAt ?? null
   );
+
+  // Sunucu 14 günlük misafir cihaz bağından oturumu yenilediyse tarayıcıdaki
+  // kısa sahip oturumu çerezini hemen tazele ki düzenleme çağrıları 401 almasın.
+  useEffect(() => {
+    if (!guestSessionRenewed) return;
+    void fetch("/api/owner-workspace/current", {
+      cache: "no-store",
+      credentials: "same-origin",
+    }).catch(() => undefined);
+  }, [guestSessionRenewed]);
 
   // Kiralık vitrin sahip ekranında yalnız bu oturuma ait görünüm cilasını
   // etkinleştirir. Canlı/müşteri vitrini bu body sınıfını hiç almaz.
@@ -157,9 +169,18 @@ export default function OwnerWorkspaceShell({
         const yanit = await fetch("/api/owner-session-extend", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
           body: JSON.stringify({ slug: vitrinProps.storeSlug }),
         });
-        if (cancelled || !yanit.ok) return;
+        if (cancelled) return;
+        if (yanit.status === 401) {
+          await fetch("/api/owner-workspace/current", {
+            cache: "no-store",
+            credentials: "same-origin",
+          });
+          return;
+        }
+        if (!yanit.ok) return;
         const govde = await yanit.json();
         if (typeof govde?.expiresAt === "number") {
           setEffectiveExpiresAt(govde.expiresAt);

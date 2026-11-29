@@ -32,7 +32,7 @@ export default function VixrexPage() {
         const { data: { session }, error: sessionHatasi } = await supabase.auth.getSession();
         if (sessionHatasi) throw new Error("Oturum bilgisi okunamadı. Lütfen yeniden dene.");
 
-        if (session) {
+        if (session && session.user?.is_anonymous !== true) {
           let { data: bootstrap, error } = await supabase.rpc("get_owner_workspace_bootstrap");
           if (error) {
             const eski = await supabase.rpc("bootstrap_owner_state");
@@ -57,7 +57,7 @@ export default function VixrexPage() {
 
         // Hesaba bağlı vitrin yoksa aynı tarayıcıdaki imzalı sahiplik
         // oturumunu sunucuda doğrula. Bu yol landing/misafir vitrini içindir.
-        const response = await fetch("/api/owner-workspace/current", { cache: "no-store" });
+        const response = await fetch("/api/owner-workspace/current", { cache: "no-store", credentials: "same-origin" });
         if (response.ok) {
           const current = (await response.json()) as {
             store?: { slug?: string };

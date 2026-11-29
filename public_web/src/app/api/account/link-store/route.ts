@@ -3,6 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import {
+  clearGuestDeviceCookie,
+  renewOwnerSessionFromGuestDevice,
+  setOwnerSessionCookie,
+} from "@/lib/guestDeviceSession";
 
 export const dynamic = "force-dynamic";
 
@@ -48,10 +53,18 @@ export async function POST(request: NextRequest) {
   }
 
   const cookieStore = await cookies();
-  const ownerSession = verifyOwnerSession(
+  let yenilenenCerez: string | null = null;
+  let ownerSession = verifyOwnerSession(
     cookieStore.get(OWNER_SESSION_COOKIE)?.value,
     slug,
   );
+  if (!ownerSession) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yenilenenCerez = yenilenen.yeniCerez;
+    }
+  }
   if (!ownerSession) {
     return NextResponse.json(
       { hata: "Vitrin sahip oturumu bulunamadı. Vitrini yeniden açıp dene." },
@@ -60,9 +73,21 @@ export async function POST(request: NextRequest) {
   }
 
   // İmzalı çerezin yanında canlı owner_sessions kaydını da doğrula.
-  const { error: oturumHatasi } = await supabaseUser.rpc("extend_owner_session", {
+  // Google yönlendirmesi sırasında kısa oturum düştüyse 14 günlük cihaz bağından yenile.
+  let { error: oturumHatasi } = await supabaseUser.rpc("extend_owner_session", {
     p_session_token: ownerSession.sessionToken,
   });
+  if (oturumHatasi && !yenilenenCerez) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yenilenenCerez = yenilenen.yeniCerez;
+      const tekrar = await supabaseUser.rpc("extend_owner_session", {
+        p_session_token: ownerSession.sessionToken,
+      });
+      oturumHatasi = tekrar.error;
+    }
+  }
   if (oturumHatasi) {
     return NextResponse.json(
       { hata: "Vitrin sahip oturumunun süresi dolmuş." },
@@ -82,7 +107,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
   }
   if (vitrin.user_id === user.id) {
-    return NextResponse.json({ tamam: true, slug });
+    const response = NextResponse.json({ tamam: true, slug });
+    if (yenilenenCerez) setOwnerSessionCookie(response, yenilenenCerez);
+    clearGuestDeviceCookie(response);
+    return response;
   }
   if (vitrin.user_id) {
     return NextResponse.json(
@@ -113,5 +141,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: mesaj }, { status: 409 });
   }
 
-  return NextResponse.json({ tamam: true, slug });
+  const response = NextResponse.json({ tamam: true, slug });
+  if (yenilenenCerez) setOwnerSessionCookie(response, yenilenenCerez);
+  clearGuestDeviceCookie(response);
+  return response;
 }

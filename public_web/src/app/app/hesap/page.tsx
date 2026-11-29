@@ -46,20 +46,49 @@ export default function HesapPage() {
       }
       setEmail(session.user.email ?? "");
 
-      const { data: durum, error: durumHatasi } = await supabase.rpc(
-        "bootstrap_owner_state"
-      );
-      const sonuc = (durum ?? {}) as BootstrapOwnerState;
-      if (durumHatasi) {
-        setHata("Vitrin bilgileri yüklenemedi.");
-      } else if (sonuc.has_store && sonuc.slug) {
-        const { data, error } = await supabase
-          .from("stores")
-          .select("slug, name, is_published")
-          .eq("slug", sonuc.slug)
-          .maybeSingle();
-        if (error) setHata("Vitrin bilgileri yüklenemedi.");
-        else setVitrin(data as VitrinDurumu | null);
+      let bulundu = false;
+      if (session.user?.is_anonymous !== true) {
+        const { data: durum, error: durumHatasi } = await supabase.rpc(
+          "bootstrap_owner_state"
+        );
+        const sonuc = (durum ?? {}) as BootstrapOwnerState;
+        if (durumHatasi) {
+          setHata("Vitrin bilgileri yüklenemedi.");
+        } else if (sonuc.has_store && sonuc.slug) {
+          const { data, error } = await supabase
+            .from("stores")
+            .select("slug, name, is_published")
+            .eq("slug", sonuc.slug)
+            .maybeSingle();
+          if (error) setHata("Vitrin bilgileri yüklenemedi.");
+          else {
+            setVitrin(data as VitrinDurumu | null);
+            bulundu = Boolean(data);
+          }
+        }
+      }
+
+      if (!bulundu) {
+        try {
+          const res = await fetch("/api/owner-workspace/current", {
+            cache: "no-store",
+            credentials: "same-origin",
+          });
+          if (res.ok) {
+            const current = (await res.json()) as {
+              store?: { slug?: string; name?: string; is_published?: boolean };
+            };
+            if (current.store?.slug) {
+              setVitrin({
+                slug: current.store.slug,
+                name: current.store.name ?? "",
+                is_published: current.store.is_published === true,
+              });
+            }
+          }
+        } catch {
+          // Cihaz bağı yoksa sessiz geçilir.
+        }
       }
       setYukleniyor(false);
     }
