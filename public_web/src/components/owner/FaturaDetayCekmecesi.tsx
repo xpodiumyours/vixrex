@@ -56,7 +56,7 @@ export function FaturaDetayCekmecesi({
 
   return (
     <div
-      className="fatura-cekmece-perde"
+      className="fatura-cekmece-perde drawer-active fixed inset-0 z-50 bg-black/70 backdrop-blur-md transition-opacity duration-300"
       role="dialog"
       aria-modal="true"
       aria-label={mod === "kart" ? "Kart detayı ve kod düzeltme" : "Belge kontrol notu"}
@@ -64,13 +64,13 @@ export function FaturaDetayCekmecesi({
         if (e.target === e.currentTarget) onKapat();
       }}
     >
-      <div className="fatura-cekmece">
-        <div className="fatura-cekmece-ust">
+      <div className="fatura-cekmece glass drawer-sheet absolute top-0 right-0 bottom-0 w-full max-w-lg p-6 flex flex-col justify-between overflow-y-auto">
+        <div className="fatura-cekmece-ust flex items-center justify-between pb-5 border-b border-white/10">
           <div>
-            <div className="fatura-cekmece-goz">
+            <div className="fatura-cekmece-goz text-[10px] font-bold uppercase tracking-wider text-sky-400">
               {mod === "kart" ? "Kart Detayı ve Kod Düzeltme" : "Belge Kontrol Notu"}
             </div>
-            <h4>
+            <h4 className="text-base font-extrabold text-white mt-0.5">
               {mod === "kart"
                 ? katalog?.resmiAd || satir?.ad || satir?.model || "Ürün Kartı"
                 : "Miktar ve Tutar Karşılaştırması"}
@@ -78,7 +78,7 @@ export function FaturaDetayCekmecesi({
           </div>
           <button
             type="button"
-            className="fatura-cekmece-kapat"
+            className="fatura-cekmece-kapat w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm transition-colors cursor-pointer"
             onClick={onKapat}
             aria-label="Kapat"
           >

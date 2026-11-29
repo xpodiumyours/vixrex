@@ -63,57 +63,65 @@ export function FaturaCanliAkisPaneli({
     : Math.min(48, 12 + Math.min(34, Math.floor(gecenSaniye * 1.4)));
 
   return (
-    <div className="fatura-canli-akis">
-      <div className="fatura-canli-ust">
-        <span className="fatura-canli-hap">
-          <span className="fatura-enerji-nokta" aria-hidden="true" />
-          {asama === "kartlaniyor"
-            ? "Aşama 2 / 2 · Görseller ve katalog bilgileri eşleştiriliyor"
-            : "Aşama 1 / 2 · Fatura satırları okunuyor"}
-          <span className="fatura-sure-sayac" aria-label="Geçen süre">
+    <div className="fatura-canli-akis w-full max-w-xl mx-auto flex flex-col gap-5">
+      <div className="fatura-canli-ust flex flex-wrap items-center justify-between gap-3">
+        <span className="glass-light fatura-canli-hap inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-xs font-semibold text-slate-200">
+          <span className="energy-dot fatura-enerji-nokta" aria-hidden="true" />
+          <span>
+            {asama === "kartlaniyor"
+              ? "Aşama 2 / 2 · Görseller ve katalog bilgileri eşleştiriliyor"
+              : "Aşama 1 / 2 · Fatura satırları okunuyor"}
+          </span>
+          <span className="text-slate-500">|</span>
+          <span className="fatura-sure-sayac text-sky-400 font-mono tabular-nums" aria-label="Geçen süre">
             {sureBicimle(gecenSaniye)}
           </span>
         </span>
         {onArkaPlanaAl && (
           <button
             type="button"
-            className="fatura-arka-plan-btn"
+            className="btn-ghost fatura-arka-plan-btn px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer"
             onClick={onArkaPlanaAl}
           >
+            <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
             Arka Plana Al · İşine Devam Et
           </button>
         )}
       </div>
 
       {/* Yüklenen belge + sürekli ilerleme çubuğu */}
-      <div className="fatura-belge-serit">
-        <div className="fatura-belge-sol">
-          <div className="fatura-mini-belge" aria-hidden="true">
-            {dosyaOnizleme ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={dosyaOnizleme} alt="" className="fatura-mini-belge-img" />
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 2-1.3V8Z" />
-              </svg>
-            )}
+      <div className="glass rounded-2xl p-4 sm:p-5 text-left w-full fatura-belge-serit-kutu">
+        <div className="fatura-belge-serit flex items-center justify-between mb-3">
+          <div className="fatura-belge-sol flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-sky-400 shrink-0 fatura-mini-belge" aria-hidden="true">
+              {dosyaOnizleme ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={dosyaOnizleme} alt="" className="fatura-mini-belge-img w-full h-full object-cover rounded-xl" />
+              ) : (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              )}
+            </div>
+            <div className="fatura-belge-meta min-w-0">
+              <strong className="text-xs font-bold text-white tracking-tight block truncate">{dosyaAdi || "Yüklenen fatura belgesi"}</strong>
+              <span className="text-[11px] text-slate-400 block truncate">{dosyaOzeti || "Arka planda güvenle işleniyor"}</span>
+            </div>
           </div>
-          <div className="fatura-belge-meta">
-            <strong>{dosyaAdi || "Yüklenen fatura belgesi"}</strong>
-            <span>{dosyaOzeti || "Arka planda güvenle işleniyor"}</span>
-          </div>
+          <span className="fatura-yuzde-deger text-xs font-bold font-mono text-sky-400 bg-sky-500/10 px-2.5 py-1 rounded-lg shrink-0">%{yuzde}</span>
         </div>
-        <span className="fatura-yuzde-deger">%{yuzde}</span>
-      </div>
-      <div className="fatura-ilerleme-iz" aria-hidden="true">
-        <div className="fatura-ilerleme-dolgu" style={{ width: `${yuzde}%` }} />
+        <div className="fatura-ilerleme-iz w-full h-1.5 rounded-full bg-white/5 overflow-hidden" aria-hidden="true">
+          <div className="fatura-ilerleme-dolgu h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full transition-all duration-300" style={{ width: `${yuzde}%` }} />
+        </div>
       </div>
 
       {/* Yavaş yavaş akan gerçek okunan satırlar */}
-      <div className="fatura-akan-liste" aria-live="polite">
-        <div className="fatura-akan-baslik">
+      <div className="fatura-akan-liste w-full text-left" aria-live="polite">
+        <div className="fatura-akan-baslik flex items-center justify-between px-1 mb-2.5 text-xs font-bold text-slate-400 uppercase tracking-wider">
           <span>Okunan Bilgiler</span>
-          <strong>
+          <strong className="text-xs text-sky-400 font-medium normal-case">
             {okunanSatirlar.length > 0
               ? `${gosterilenler.length} / ${okunanSatirlar.length} satır yakalandı`
               : "Satırlar bekleniyor…"}
@@ -121,14 +129,14 @@ export function FaturaCanliAkisPaneli({
         </div>
 
         {gosterilenler.length === 0 ? (
-          <div className="fatura-akan-bekle">
+          <div className="fatura-akan-bekle flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] text-xs text-slate-400">
             <span className="fatura-yukleyici" aria-hidden="true" />
             <span>Belge bağlantısı kuruldu, ürün satırları ve adetler çıkarılıyor…</span>
           </div>
         ) : (
-          <ul>
+          <ul className="flex flex-col gap-2.5">
             {gosterilenler.map((satir, idx) => (
-              <li key={`${satir.model}-${satir.ad}-${idx}`} className="fatura-akan-satir">
+              <li key={`${satir.model}-${satir.ad}-${idx}`} className="stream-row fatura-akan-satir">
                 <div className="fatura-akan-sol">
                   <span className="fatura-akan-ikon" aria-hidden="true">
                     {satir.model ? satir.model.slice(-3) : String(idx + 1).padStart(2, "0")}
