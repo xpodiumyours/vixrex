@@ -1,3 +1,4 @@
+import { faturaOrtakSozlesmeAktifMi, ortakKurumsalFaturaOku } from "@/lib/faturaOrtakSozlesme";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { faturaIstekGovdesi, faturaYanitiniOku, type GoruSonucu } from "@/lib/faturaGoru";
 import {
@@ -82,6 +83,50 @@ export async function faturayiArkaPlanaGonder(
   parmakIzi: string,
   goruntu: string | string[],
 ): Promise<string> {
+  if (faturaOrtakSozlesmeAktifMi()) {
+    const { data: magaza, error: magazaHatasi } = await admin
+      .from("stores")
+      .select("slug")
+      .eq("id", storeId)
+      .maybeSingle();
+    const magazaSlug = typeof magaza?.slug === "string" ? magaza.slug.trim() : "";
+    if (magazaHatasi || !magazaSlug) {
+      throw new Error("OKUYUCU_ISLEYICI_HAZIR_DEGIL");
+    }
+    const ortak = await ortakKurumsalFaturaOku(goruntu);
+    const id = await islemKaydet({
+      slug: magazaSlug,
+      parmakIzi,
+      belgeAdedi: ortak.belgeAdedi,
+      belgeToplami: ortak.odenecekToplam,
+      tedarikci: "",
+      tedarikciVergiNo: "",
+      tedarikciAdres: "",
+      tedarikciSite: "",
+      tedarikciIz: null,
+      satirlar: ortak.satirlar,
+      belgeTuru: ortak.belgeTuru,
+      belgeNo: "",
+      belgeTarihi: "",
+      malBedeli: ortak.malBedeli,
+      kdvTutari: ortak.kdvTutari,
+      indirimTutari: ortak.indirimTutari,
+      odenecekToplam: ortak.odenecekToplam,
+      belgeUyarisi: ortak.belgeUyarisi,
+      aramaDurumu: {
+        erisimHatasi: false,
+        sonrakiSatir: ortak.satirlar.length,
+        presetCevabi: {
+          asamaKullanimlari: {
+            okuma: ortak.kullanim,
+            kart: null,
+          },
+        },
+      },
+    });
+    if (!id) throw new Error("OKUYUCU_ISLEYICI_HAZIR_DEGIL");
+    return id;
+  }
   if (geminiPrizAktifMi()) {
     try {
       const { data: magaza, error: magazaHatasi } = await admin

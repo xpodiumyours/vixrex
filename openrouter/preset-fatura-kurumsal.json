@@ -1,0 +1,45 @@
+{
+  "slug": "vixrex-fatura-kurumsal",
+  "endpoint": "POST https://openrouter.ai/api/v1/presets/vixrex-fatura-kurumsal/chat/completions",
+  "model": "google/gemini-4-hydrogen",
+  "stream": false,
+  "max_tool_calls": 16,
+  "provider": {
+    "order": [
+      "google-ai-studio",
+      "google-vertex"
+    ],
+    "only": [
+      "google-ai-studio",
+      "google-vertex"
+    ],
+    "allow_fallbacks": true,
+    "require_parameters": true,
+    "data_collection": "deny"
+  },
+  "plugins": [
+    {
+      "id": "response-healing"
+    }
+  ],
+  "tools": [
+    {
+      "type": "openrouter:web_search",
+      "parameters": {
+        "engine": "auto",
+        "max_uses": 8,
+        "max_results": 5,
+        "max_total_results": 20
+      }
+    },
+    {
+      "type": "openrouter:web_fetch",
+      "parameters": {
+        "engine": "auto",
+        "max_uses": 8,
+        "max_content_tokens": 32000
+      }
+    }
+  ],
+  "notes": "Sistem istemi ve strict JSON semasi public_web/src/lib/faturaOrtakSozlesme.ts icindeki VIXREX_FATURA_KURUMSAL_ISTEMI ve VIXREX_FATURA_ORTAK_SEMASI sabitleriyle birebir esitlenir."
+}

@@ -1,0 +1,31 @@
+{
+  "name": "vixrex-fatura-kurumsal-guardrail",
+  "description": "Vixrex fatura hatti: yalnizca google/gemini-4-hydrogen, BYOK butce dahil, Google Safety Retention izinli, egitim ve serbest model kapali.",
+  "limit_usd": 20,
+  "reset_interval": "monthly",
+  "include_byok_in_budgets": true,
+  "allowed_models": [
+    "google/gemini-4-hydrogen"
+  ],
+  "allowed_providers": [
+    "google-ai-studio",
+    "google-vertex"
+  ],
+  "allowed_data_regions": null,
+  "enforce_zdr_google": true,
+  "allow_safety_retention_google": true,
+  "enforce_zdr_openai": true,
+  "enforce_zdr_anthropic": true,
+  "enforce_zdr_xai": true,
+  "enforce_zdr_other": true,
+  "allow_safety_retention_other": false,
+  "enable_free_model_publication": false,
+  "enable_free_model_training": false,
+  "enable_paid_model_training": false,
+  "content_filter_builtins": [
+    {
+      "slug": "regex-prompt-injection",
+      "action": "block"
+    }
+  ]
+}

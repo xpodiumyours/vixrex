@@ -1,3 +1,4 @@
+import { faturaOrtakSozlesmeAktifMi } from "@/lib/faturaOrtakSozlesme";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DogrulanmisSatir } from "@/lib/faturaUrunBaglantisi";
@@ -809,7 +810,9 @@ export async function kayitliFaturaKatalogunuUygula(args: {
     mevcutKaynakGecerli &&
     !mevcutKaynakPazaryeri &&
     (satir.izinliGorseller?.size ?? 0) > 0;
+  const ortakSozlesmeAktif = faturaOrtakSozlesmeAktifMi();
   const groundingGerekli =
+    !ortakSozlesmeAktif &&
     !googleSokettenHazir &&
     (!katalog ||
       !mevcutResmiAdGecerli ||
@@ -874,15 +877,18 @@ export async function kayitliFaturaKatalogunuUygula(args: {
     return "Kayıtlı resmî ürün kaynağı eksik; yeniden eşleştir.";
   }
   if (katalog.resmiAd.trim()) girdi.name = katalog.resmiAd.trim();
-  const faturaRengi =
-    metinDegeri(katalog.faturaRengi) ||
-    faturaRenginiCoz(satir.varyant || katalog.varyant, satir.urunAdi || girdi.name);
+  const faturaRengi = ortakSozlesmeAktif
+    ? ""
+    : metinDegeri(katalog.faturaRengi) ||
+      faturaRenginiCoz(satir.varyant || katalog.varyant, satir.urunAdi || girdi.name);
   if (faturaRengi) katalog.faturaRengi = faturaRengi;
   satir.katalog = katalog;
-  girdi.description = aciklamayaFaturaRengiEkle(
-    typeof katalog.aciklama === "string" ? katalog.aciklama : "",
-    faturaRengi,
-  );
+  girdi.description = ortakSozlesmeAktif
+    ? typeof katalog.aciklama === "string" ? katalog.aciklama : ""
+    : aciklamayaFaturaRengiEkle(
+        typeof katalog.aciklama === "string" ? katalog.aciklama : "",
+        faturaRengi,
+      );
   girdi.brand = typeof katalog.marka === "string" ? katalog.marka : null;
   const gorselKaynagiListesi = [
     katalog.selected_image_url,
@@ -893,7 +899,7 @@ export async function kayitliFaturaKatalogunuUygula(args: {
     ...new Set(
       gorselKaynagiListesi
         .map((url) => metinDegeri(url))
-        .filter((url) => url.startsWith("https://") && !pazaryeriVeyaAraciMi(url) && !logoVeyaTemaGorseliMi(url)),
+        .filter((url) => url.startsWith("https://") && (ortakSozlesmeAktif || (!pazaryeriVeyaAraciMi(url) && !logoVeyaTemaGorseliMi(url)))),
     ),
   ];
   if (ureticiGorselleri.length > 0) {
@@ -904,6 +910,7 @@ export async function kayitliFaturaKatalogunuUygula(args: {
       }
     }
   } else if (
+    !ortakSozlesmeAktif &&
     girdi.imageUrls.length === 0 &&
     katalog.kaynak.startsWith("https://") &&
     !pazaryeriVeyaAraciMi(katalog.kaynak) &&
@@ -948,7 +955,9 @@ export async function kayitliFaturaKatalogunuUygula(args: {
   const lunaKategori = typeof katalog.kategori === "string" ? katalog.kategori.trim() : "";
   if (!lunaKategori) return null;
   if (typeof admin?.from !== "function") return null;
-  const birlesik = kategoriBirlestir(lunaKategori);
+  const birlesik = ortakSozlesmeAktif
+    ? { ad: lunaKategori, anahtar: lunaKategori.toLocaleLowerCase("tr-TR") }
+    : kategoriBirlestir(lunaKategori);
   const anahtar = birlesik.anahtar;
   let kategori = kategoriOnbellegi.get(anahtar);
   if (!kategori) {
