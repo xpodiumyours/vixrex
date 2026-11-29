@@ -61,25 +61,48 @@ export default function ProfilPage() {
       }
       setUser(session.user);
 
-      const workspace = await supabase.rpc("get_owner_workspace_bootstrap");
-      if (!workspace.error) {
-        const store = ((workspace.data ?? {}) as WorkspaceBootstrap).store;
-        if (store?.slug) {
-          setStoreSlug(store.slug);
-          setStoreName(store.name ?? "");
-          setStorePublished(store.is_published === true);
+      if (session.user?.is_anonymous !== true) {
+        const workspace = await supabase.rpc("get_owner_workspace_bootstrap");
+        if (!workspace.error) {
+          const store = ((workspace.data ?? {}) as WorkspaceBootstrap).store;
+          if (store?.slug) {
+            setStoreSlug(store.slug);
+            setStoreName(store.name ?? "");
+            setStorePublished(store.is_published === true);
+            setYukleniyor(false);
+            return;
+          }
+        }
+
+        const legacy = await supabase.rpc("bootstrap_owner_state");
+        const sonuc = (legacy.data ?? {}) as LegacyBootstrap;
+        if (sonuc.has_store && sonuc.slug) {
+          setStoreSlug(sonuc.slug);
+          setStoreName(sonuc.name ?? "");
+          const { data: store } = await supabase.from("stores").select("is_published").eq("slug", sonuc.slug).maybeSingle();
+          setStorePublished(store?.is_published === true);
           setYukleniyor(false);
           return;
         }
       }
 
-      const legacy = await supabase.rpc("bootstrap_owner_state");
-      const sonuc = (legacy.data ?? {}) as LegacyBootstrap;
-      if (sonuc.has_store && sonuc.slug) {
-        setStoreSlug(sonuc.slug);
-        setStoreName(sonuc.name ?? "");
-        const { data: store } = await supabase.from("stores").select("is_published").eq("slug", sonuc.slug).maybeSingle();
-        setStorePublished(store?.is_published === true);
+      try {
+        const res = await fetch("/api/owner-workspace/current", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (res.ok) {
+          const current = (await res.json()) as {
+            store?: { slug?: string; name?: string; is_published?: boolean };
+          };
+          if (current.store?.slug) {
+            setStoreSlug(current.store.slug);
+            setStoreName(current.store.name ?? "");
+            setStorePublished(current.store.is_published === true);
+          }
+        }
+      } catch {
+        // Cihaz oturumu yoksa boş profil gösterilir.
       }
       setYukleniyor(false);
     }

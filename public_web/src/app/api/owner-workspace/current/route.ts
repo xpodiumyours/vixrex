@@ -2,14 +2,13 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { supabase } from "@/lib/supabase";
 import {
-  GUEST_DEVICE_COOKIE,
   OWNER_SESSION_COOKIE,
-  OWNER_SESSION_MAX_AGE_SECONDS,
-  signOwnerSession,
-  verifyGuestDeviceBinding,
   verifyOwnerSession,
-  type OwnerSession,
 } from "@/lib/ownerSession";
+import {
+  renewOwnerSessionFromGuestDevice,
+  setOwnerSessionCookie,
+} from "@/lib/guestDeviceSession";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const dynamic = "force-dynamic";
@@ -35,54 +34,6 @@ function cookieSlugHint(token: string): string {
   }
 }
 
-async function misafirCihazdanOturumYenile(
-  cookieStore: Awaited<ReturnType<typeof cookies>>
-): Promise<{ session: OwnerSession; yeniCerez: string } | null> {
-  const guestCookie = cookieStore.get(GUEST_DEVICE_COOKIE)?.value;
-  const binding = verifyGuestDeviceBinding(guestCookie);
-  if (!binding) return null;
-
-  try {
-    const { data: olusan, error: olusmaHatasi } = await supabase.rpc(
-      "create_owner_session",
-      { p_slug: binding.slug, p_edit_token: binding.editToken }
-    );
-    const kod =
-      typeof olusan === "object" && olusan !== null
-        ? String((olusan as { code?: unknown }).code ?? "").trim()
-        : "";
-    if (olusmaHatasi || !kod) return null;
-
-    const { data: tuketilen, error: tuketimHatasi } = await supabase.rpc(
-      "consume_owner_session",
-      { p_slug: binding.slug, p_code: kod }
-    );
-    const oturum = tuketilen as {
-      store_id?: string;
-      slug?: string;
-      session_token?: string;
-    } | null;
-    if (
-      tuketimHatasi ||
-      !oturum?.store_id ||
-      !oturum?.session_token ||
-      oturum.slug !== binding.slug
-    ) {
-      return null;
-    }
-    const yeniCerez = signOwnerSession(
-      oturum.store_id,
-      binding.slug,
-      oturum.session_token
-    );
-    const dogrulanmis = verifyOwnerSession(yeniCerez, binding.slug);
-    if (!dogrulanmis) return null;
-    return { session: dogrulanmis, yeniCerez };
-  } catch {
-    return null;
-  }
-}
-
 export async function GET() {
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
@@ -96,7 +47,7 @@ export async function GET() {
     : null;
 
   if (!ownerSession) {
-    const yenilenen = await misafirCihazdanOturumYenile(cookieStore);
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore);
     if (yenilenen) {
       ownerSession = yenilenen.session;
       yenilenenCerez = yenilenen.yeniCerez;
@@ -122,7 +73,7 @@ export async function GET() {
   );
 
   if (draftError?.message === "INVALID_SESSION_TOKEN" && !yenilenenCerez) {
-    const yenilenen = await misafirCihazdanOturumYenile(cookieStore);
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore);
     if (yenilenen) {
       ownerSession = yenilenen.session;
       yenilenenCerez = yenilenen.yeniCerez;
@@ -231,13 +182,7 @@ export async function GET() {
     }
   );
   if (yenilenenCerez) {
-    response.cookies.set(OWNER_SESSION_COOKIE, yenilenenCerez, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: OWNER_SESSION_MAX_AGE_SECONDS,
-    });
+    setOwnerSessionCookie(response, yenilenenCerez);
   }
   return response;
 }

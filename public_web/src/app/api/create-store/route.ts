@@ -585,8 +585,9 @@ export async function POST(request: NextRequest) {
 
   // Sahip oturumu çerezini ve misafir 14 günlük cihaz bağını doğrudan 200 OK
   // yanıtına bas; istemcinin kırılgan redirect:manual ara çağrısına güvenme.
+  // İki çerez birbirinden bağımsız kurulur: kısa oturum yedek yönlendirmeye
+  // düşse bile 14 günlük misafir cihaz bağı mutlaka yanıt çerezine yazılır.
   let dogrudanOturumCerez: string | null = null;
-  let misafirCihazCerez: string | null = null;
   try {
     const { data: tuketilen, error: tuketimHatasi } = await supabaseUser.rpc(
       "consume_owner_session",
@@ -609,11 +610,17 @@ export async function POST(request: NextRequest) {
         oturumVeri.session_token,
       );
     }
-    if (sahiplikKarari.hesapKorumasiz) {
-      misafirCihazCerez = signGuestDeviceBinding(slug, editToken);
-    }
   } catch (cerezHatasi) {
     console.warn("[create-store] doğrudan çerez kurulamadı, yönlendirme yedeği aktif:", cerezHatasi);
+  }
+
+  let misafirCihazCerez: string | null = null;
+  if (sahiplikKarari.hesapKorumasiz) {
+    try {
+      misafirCihazCerez = signGuestDeviceBinding(slug, editToken);
+    } catch (misafirCerezHatasi) {
+      console.warn("[create-store] misafir cihaz bağı kurulamadı:", misafirCerezHatasi);
+    }
   }
 
   const response = NextResponse.json({

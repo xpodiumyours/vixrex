@@ -5,6 +5,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import { renewOwnerSessionFromGuestDevice } from "@/lib/guestDeviceSession";
 import {
   deriveCollections,
   getProductUrlSlug,
@@ -524,9 +525,21 @@ export default async function StorePage(props: PageProps) {
   // verifyOwnerSession() ile çıkarılır. İkisine aynı ad verilirse RPC'ye
   // yanlış değer gider ve INVALID_SESSION_TOKEN alınır.
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
-  const ownerSession = ownerSessionCookie
+  let activeOwnerSessionCookie = ownerSessionCookie;
+  let ownerSession = ownerSessionCookie
     ? verifyOwnerSession(ownerSessionCookie, params.slug)
     : null;
+  let guestSessionRenewed = false;
+
+  if (!ownerSession) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, params.slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      activeOwnerSessionCookie = yenilenen.yeniCerez;
+      guestSessionRenewed = true;
+    }
+  }
+
   let isOwnerMode = Boolean(ownerSession);
 
   let data;
@@ -535,9 +548,20 @@ export default async function StorePage(props: PageProps) {
   let ownerTemplatePreview = false;
   let sessionExpiresAt: number | null = null;
 
-  if (isOwnerMode && ownerSession && ownerSessionCookie) {
+  if (isOwnerMode && ownerSession && activeOwnerSessionCookie) {
     // RPC'ye çerez değil, paketin içinden çıkarılan gerçek token gider.
     draft = await getWorkingDraft(ownerSession.sessionToken);
+
+    // 15 dakikalık DB oturumu düştüyse 14 günlük misafir cihaz bağından yenile.
+    if (!draft && !guestSessionRenewed) {
+      const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, params.slug);
+      if (yenilenen) {
+        ownerSession = yenilenen.session;
+        activeOwnerSessionCookie = yenilenen.yeniCerez;
+        guestSessionRenewed = true;
+        draft = await getWorkingDraft(ownerSession.sessionToken);
+      }
+    }
 
     // Fail-closed: draft yüklenemezse owner modunu kapat
     if (!draft) {
@@ -550,7 +574,7 @@ export default async function StorePage(props: PageProps) {
 
       if (ownerSession) {
         try {
-          const payloadPart = ownerSessionCookie.split(".")[0];
+          const payloadPart = activeOwnerSessionCookie.split(".")[0];
           const decoded = JSON.parse(
             Buffer.from(payloadPart.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf-8")
           );
@@ -1025,6 +1049,7 @@ export default async function StorePage(props: PageProps) {
           initialAssistantMessages={assistantHistory.messages}
           initialAssistantConversationId={assistantHistory.conversationId}
           isDemo={Boolean(store.is_demo)}
+          guestSessionRenewed={guestSessionRenewed}
         />
       ) : null}
     </>

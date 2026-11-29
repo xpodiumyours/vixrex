@@ -6,6 +6,7 @@ import {
   OWNER_SESSION_MAX_AGE_SECONDS,
   signOwnerSession,
 } from "@/lib/ownerSession";
+import { clearGuestDeviceCookie } from "@/lib/guestDeviceSession";
 
 // Sahip giriş rotası (implementation_plan.md §5.2, Commit 4 & 7).
 //
@@ -158,5 +159,6 @@ export async function DELETE() {
     path: "/",
     maxAge: 0,
   });
+  clearGuestDeviceCookie(response);
   return response;
 }

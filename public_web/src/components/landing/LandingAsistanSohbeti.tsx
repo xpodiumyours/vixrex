@@ -142,6 +142,46 @@ export function LandingAsistanSohbeti({
   const [olusturulanSlug, setOlusturulanSlug] = useState<string | null>(null);
   const [hesapKorumasiz, setHesapKorumasiz] = useState(false);
   const [hesapBaglaniyor, setHesapBaglaniyor] = useState(false);
+  const [mevcutCihazVitrini, setMevcutCihazVitrini] = useState<{ slug: string; name: string } | null>(null);
+
+  useEffect(() => {
+    let aktif = true;
+    async function mevcutVitriniOku() {
+      try {
+        const res = await fetch("/api/owner-workspace/current", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (!aktif) return;
+        if (res.ok) {
+          const data = (await res.json()) as { store?: { slug?: string; name?: string } };
+          if (data.store?.slug) {
+            setMevcutCihazVitrini({
+              slug: data.store.slug,
+              name: data.store.name?.trim() || "Vitrinin",
+            });
+            return;
+          }
+        }
+        if (res.status === 404) {
+          setMevcutCihazVitrini(null);
+        }
+      } catch {
+        // Ağ hatası sohbeti bloklamaz.
+      }
+    }
+    void mevcutVitriniOku();
+    const geriDonusteYenile = () => {
+      if (document.visibilityState === "visible") {
+        void mevcutVitriniOku();
+      }
+    };
+    window.addEventListener("pageshow", geriDonusteYenile);
+    return () => {
+      aktif = false;
+      window.removeEventListener("pageshow", geriDonusteYenile);
+    };
+  }, []);
 
   // Legal onay durumları — Flutter'daki LegalConsentSection ile birebir
   const [aydinlatmaOnay, setAydinlatmaOnay] = useState(false);
@@ -329,6 +369,7 @@ export function LandingAsistanSohbeti({
       // API'yi çağır — vitrin oluştur ve yayınla
       const res = await fetch("/api/create-store", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
@@ -472,6 +513,27 @@ export function LandingAsistanSohbeti({
 
       {/* Konuşma */}
       <div className="w-full flex-1 overflow-y-auto px-3.5 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {mevcutCihazVitrini && !yayinTamamlandi ? (
+          <div className="mx-auto mb-3 max-w-2xl rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-3 text-left">
+            <p className="text-[11px] font-black text-emerald-300">
+              Bu cihazda yayında olan vitrinin var: {mevcutCihazVitrini.name}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Link
+                href="/app"
+                className="rounded-lg bg-emerald-400 px-3 py-1.5 text-[11px] font-black text-slate-950 transition hover:bg-emerald-300"
+              >
+                Vitrinim
+              </Link>
+              <Link
+                href={`/v/${encodeURIComponent(mevcutCihazVitrini.slug)}?editor=1`}
+                className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/10"
+              >
+                Vitrinini aç
+              </Link>
+            </div>
+          </div>
+        ) : null}
         {adim === -1 && !niyetKategoriSoruluyor ? (
           <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center py-4 text-center">
             <p className="sr-only">Hızlı Seçenekler</p>
