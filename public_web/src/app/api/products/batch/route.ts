@@ -34,6 +34,34 @@ export const maxDuration = 300;
 /** Fatura fotoğrafından gelen satırların kaynak etiketi. */
 const FATURA_KAYNAGI = "invoice";
 
+/** Aynı anda işlenecek en fazla ürün kartı sayısı (sıra korunur). */
+const TOPLU_ISLEM_ESZAMANLILIK = 4;
+
+async function sinirliParalel<T, R>(
+  ogeler: T[],
+  limit: number,
+  isleyici: (oge: T, sira: number) => Promise<R>,
+): Promise<R[]> {
+  if (ogeler.length <= 1) {
+    return ogeler.length === 1 ? [await isleyici(ogeler[0], 0)] : [];
+  }
+
+  const sonuclar = new Array<R>(ogeler.length);
+  let sonraki = 0;
+  const isciSayisi = Math.min(limit, ogeler.length);
+
+  await Promise.all(
+    Array.from({ length: isciSayisi }, async () => {
+      while (sonraki < ogeler.length) {
+        const sira = sonraki++;
+        sonuclar[sira] = await isleyici(ogeler[sira], sira);
+      }
+    }),
+  );
+
+  return sonuclar;
+}
+
 function pozitifSayi(value: unknown): number | null {
   const sayi =
     typeof value === "number"
@@ -166,15 +194,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
   }
 
+  const aktifMagaza = store;
   const sablonOnbellegi = new Map<string, string | null>();
   const lunaKategoriOnbellegi = new Map<string, { id: string; templateKey: string }>();
-  const sonuclar: SatirSonucu[] = [];
-  let yayinda = 0;
-  let hazir = 0;
-  let taslak = 0;
-  let atlandi = 0;
+  const urunler = govde.products as ProductBatchItem[];
 
-  for (const [index, ham] of (govde.products as ProductBatchItem[]).entries()) {
+  async function tekUrunIsle(ham: ProductBatchItem, index: number): Promise<SatirSonucu> {
     const ad = (ham.name || "").trim();
     const satirGovdesi: Record<string, unknown> = {
       name: ad,
@@ -194,8 +219,8 @@ export async function POST(request: NextRequest) {
 
     const hazirlik = await urunGirdisiniHazirla({
       admin,
-      storeId: store.id,
-      storeName: store.name,
+      storeId: aktifMagaza.id,
+      storeName: aktifMagaza.name,
       govde: satirGovdesi,
       gorselPolitikasi: "toplu",
       lunaVaryantlariniKoru: (ham.sourceType || ham.source_type || "").trim() === FATURA_KAYNAGI,
@@ -207,9 +232,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (hazirlik.durum === "reddedildi") {
-      atlandi += 1;
-      sonuclar.push({ sira: index, ad, durum: "atlandi", sebep: hazirlik.sebep });
-      continue;
+      return { sira: index, ad, durum: "atlandi", sebep: hazirlik.sebep };
     }
 
     const kaynak = (ham.sourceType || ham.source_type || "bulk_import").trim();
@@ -225,25 +248,21 @@ export async function POST(request: NextRequest) {
     const dogrulanmis = faturaKaynakli
       ? await satiriDogrula(
           admin,
-          store.id,
+          aktifMagaza.id,
           { islemKimligi: ham.islemKimligi, satirSirasi: ham.satirSirasi },
           iddiaDurumu,
         )
       : null;
     if (faturaKaynakli && !dogrulanmis) {
-      atlandi += 1;
-      sonuclar.push({ sira: index, ad, durum: "atlandi", sebep: "Fatura satırı doğrulanamadı; tekrar dene." });
-      continue;
+      return { sira: index, ad, durum: "atlandi", sebep: "Fatura satırı doğrulanamadı; tekrar dene." };
     }
     if (dogrulanmis) {
       const hata = await kayitliFaturaKatalogunuUygula({
-        admin, storeId: store.id, editToken: store.edit_token,
+        admin, storeId: aktifMagaza.id, editToken: aktifMagaza.edit_token,
         girdi: hazirlik.girdi, satir: dogrulanmis, kategoriOnbellegi: lunaKategoriOnbellegi,
       });
       if (hata) {
-        atlandi += 1;
-        sonuclar.push({ sira: index, ad, durum: "atlandi", sebep: hata });
-        continue;
+        return { sira: index, ad, durum: "atlandi", sebep: hata };
       }
     }
     const kartDurumu = faturaKaynakli ? (dogrulanmis?.sonuc ?? "eksik") : iddiaDurumu;
@@ -286,31 +305,35 @@ export async function POST(request: NextRequest) {
     try {
       if (faturaKaynakli && dogrulanmis) {
         const olusan = await faturaUrununuKaydet(admin, {
-          storeId: store.id,
-          editToken: store.edit_token,
+          storeId: aktifMagaza.id,
+          editToken: aktifMagaza.edit_token,
           satirId: dogrulanmis.satirId,
           girdi: { ...hazirlik.girdi, imageUrls: urunGorselleri, sortOrder: ham.sortOrder ?? ham.sort_order ?? index },
           kanit: { kartDurumu, stokOnaylandi, esnafOnayladi, sablonTam, ureticiGorsel: ureticiGorselVar, gorselDurumu, gorselKaynaklari },
           alisFiyati: dogrulanmis.alisBirimFiyati,
         });
         if (olusan.durum === "onay-bekliyor") {
-          taslak += 1;
-          sonuclar.push({
+          return {
             sira: index,
             ad: hazirlik.girdi.name,
             durum: "taslak",
             sebep: olusan.aday.ad
               ? `Vitrinde "${olusan.aday.ad}" kartı olabilir; aynı ürün mü, ayrı ürün mü seçilmedi.`
               : "Vitrinde aynı ürün olabilecek bir kart var; aynı ürün mü, ayrı ürün mü seçilmedi.",
-          });
-          continue;
+          };
         }
-        const kayitli = olusan.created ? null : await mevcutUrunuOku(admin, store.id, olusan.id);
+        const kayitli = olusan.created ? null : await mevcutUrunuOku(admin, aktifMagaza.id, olusan.id);
         if (!olusan.created && !kayitli) throw new Error("FATURA_KAYDI_EKSIK");
-        let sonuc: SatirSonucu = { sira: index, ad: hazirlik.girdi.name, durum: kayitli?.gorunur ? "yayinda" : "taslak", id: olusan.id, kayit: olusan.kayit,
-          sebep: kayitli?.gorunur ? undefined : faturaKapisiSebebi({ hazirlik, faturaKaynakli, faturaEksikleri, yayinIstegi }) };
+        let sonuc: SatirSonucu = {
+          sira: index,
+          ad: hazirlik.girdi.name,
+          durum: kayitli?.gorunur ? "yayinda" : "taslak",
+          id: olusan.id,
+          kayit: olusan.kayit,
+          sebep: kayitli?.gorunur ? undefined : faturaKapisiSebebi({ hazirlik, faturaKaynakli, faturaEksikleri, yayinIstegi }),
+        };
         if (faturaKapisi) {
-          const yayin = await publishInvoiceProduct({ admin, productId: olusan.id, editToken: store.edit_token });
+          const yayin = await publishInvoiceProduct({ admin, productId: olusan.id, editToken: aktifMagaza.edit_token });
           if (yayin.success && yayin.gorunur === false) {
             sonuc = { ...sonuc, durum: "hazir", sebep: "Kart hazır; üretici görsel izni doğrulanınca vitrinde görünecek." };
           } else if (yayin.success) {
@@ -319,14 +342,11 @@ export async function POST(request: NextRequest) {
             sonuc.sebep = yayin.hata ?? (sonuc.durum === "yayinda" ? "Yayın onayı yenilenemedi." : "Ürün yayınlanamadı; taslak kaydedildi.");
           }
         }
-        if (sonuc.durum === "yayinda") yayinda += 1;
-        else if (sonuc.durum === "hazir") hazir += 1;
-        else taslak += 1;
-        sonuclar.push(sonuc);
-        continue;
+        return sonuc;
       }
+
       const mevcutBagli = dogrulanmis?.urunId
-        ? await mevcutUrunuOku(admin, store.id, dogrulanmis.urunId)
+        ? await mevcutUrunuOku(admin, aktifMagaza.id, dogrulanmis.urunId)
         : null;
       let kayit: "yeni" | "guncellendi" | "mevcut" = mevcutBagli ? "guncellendi" : "yeni";
 
@@ -334,7 +354,7 @@ export async function POST(request: NextRequest) {
         await updateRichCoreProduct({
           admin,
           productId: mevcutBagli.id,
-          editToken: store.edit_token,
+          editToken: aktifMagaza.edit_token,
           name: hazirlik.girdi.name,
           description: hazirlik.girdi.description,
           priceText: hazirlik.girdi.priceText,
@@ -354,8 +374,8 @@ export async function POST(request: NextRequest) {
         ? { id: mevcutBagli.id, slug: "", created: false }
         : await createRichCoreProduct({
         admin,
-        storeId: store.id,
-        editToken: store.edit_token,
+        storeId: aktifMagaza.id,
+        editToken: aktifMagaza.edit_token,
         name: hazirlik.girdi.name,
         description: hazirlik.girdi.description,
         priceText: hazirlik.girdi.priceText,
@@ -386,7 +406,7 @@ export async function POST(request: NextRequest) {
         const { error: alisHatasi } = await admin
           .from("product_purchase_prices")
           .upsert(
-            { product_id: olusan.id, store_id: store.id, amount: alisFiyati, updated_at: new Date().toISOString() },
+            { product_id: olusan.id, store_id: aktifMagaza.id, amount: alisFiyati, updated_at: new Date().toISOString() },
             { onConflict: "product_id" },
           );
         if (alisHatasi) {
@@ -420,7 +440,7 @@ export async function POST(request: NextRequest) {
           if (kanitHatasi) {
             console.error("[products/batch] fatura kaniti yazilamadi:", kanitHatasi.message);
             if (kayit === "yeni") {
-              await urunuGeriAl(admin, store.id, olusan.id);
+              await urunuGeriAl(admin, aktifMagaza.id, olusan.id);
               throw new Error("FATURA_KANIT_YAZILAMADI");
             }
           }
@@ -429,64 +449,57 @@ export async function POST(request: NextRequest) {
         if (dogrulanmis && kayit !== "guncellendi") {
           const baglandi = await satiriUrunleBagla(admin, dogrulanmis.satirId, olusan.id);
           if (!baglandi && kayit === "yeni") {
-            await urunuGeriAl(admin, store.id, olusan.id);
+            await urunuGeriAl(admin, aktifMagaza.id, olusan.id);
             throw new Error("FATURA_BAGLANTISI_YAZILAMADI");
           }
         }
       }
 
+      let sonuc: SatirSonucu;
       if (!faturaKaynakli) {
-        if (gorunur) {
-          yayinda += 1;
-          sonuclar.push({ sira: index, ad, durum: "yayinda", id: olusan.id });
-        } else {
-          taslak += 1;
-          sonuclar.push({
-            sira: index,
-            ad,
-            durum: "taslak",
-            id: olusan.id,
-            sebep: faturaKapisiSebebi({
-              hazirlik,
-              faturaKaynakli,
-              faturaEksikleri,
-              yayinIstegi,
-            }),
-          });
-        }
+        sonuc = gorunur
+          ? { sira: index, ad, durum: "yayinda", id: olusan.id }
+          : {
+              sira: index,
+              ad,
+              durum: "taslak",
+              id: olusan.id,
+              sebep: faturaKapisiSebebi({
+                hazirlik,
+                faturaKaynakli,
+                faturaEksikleri,
+                yayinIstegi,
+              }),
+            };
       } else if (faturaKapisi) {
         // Esnaf ayrıca Yayınla dedi ve bilgi kapıları tam: publish RPC'si
         // güncel satırı sunucuda tekrar okuyup görünür yapar.
         const yayin = await publishInvoiceProduct({
           admin,
           productId: olusan.id,
-          editToken: store.edit_token,
+          editToken: aktifMagaza.edit_token,
         });
         if (yayin.success && yayin.gorunur === false) {
-          hazir += 1;
-          sonuclar.push({
+          sonuc = {
             sira: index,
             ad,
             durum: "hazir",
             id: olusan.id,
             sebep: "Kart hazır; üretici görsel izni doğrulanınca vitrinde görünecek.",
-          });
+          };
         } else if (yayin.success) {
-          yayinda += 1;
-          sonuclar.push({ sira: index, ad, durum: "yayinda", id: olusan.id });
+          sonuc = { sira: index, ad, durum: "yayinda", id: olusan.id };
         } else {
-          taslak += 1;
-          sonuclar.push({
+          sonuc = {
             sira: index,
             ad,
             durum: "taslak",
             id: olusan.id,
             sebep: yayin.hata ?? "Ürün yayınlanamadı.",
-          });
+          };
         }
       } else {
-        taslak += 1;
-        sonuclar.push({
+        sonuc = {
           sira: index,
           ad,
           durum: "taslak",
@@ -497,17 +510,31 @@ export async function POST(request: NextRequest) {
             faturaEksikleri,
             yayinIstegi,
           }),
-        });
+        };
       }
-      if (sonuclar.length > 0 && faturaKaynakli) {
-        sonuclar[sonuclar.length - 1].kayit = kayit;
-        sonuclar[sonuclar.length - 1].gorsel = onizlemeGorseli;
+
+      if (faturaKaynakli) {
+        sonuc.kayit = kayit;
+        sonuc.gorsel = onizlemeGorseli;
       }
+      return sonuc;
     } catch (err) {
       console.error("[products/batch] create failed:", err);
-      atlandi += 1;
-      sonuclar.push({ sira: index, ad, durum: "atlandi", sebep: "Ürün oluşturulamadı." });
+      return { sira: index, ad, durum: "atlandi", sebep: "Ürün oluşturulamadı." };
     }
+  }
+
+  const sonuclar = await sinirliParalel(urunler, TOPLU_ISLEM_ESZAMANLILIK, tekUrunIsle);
+
+  let yayinda = 0;
+  let hazir = 0;
+  let taslak = 0;
+  let atlandi = 0;
+  for (const sonuc of sonuclar) {
+    if (sonuc.durum === "yayinda") yayinda += 1;
+    else if (sonuc.durum === "hazir") hazir += 1;
+    else if (sonuc.durum === "taslak") taslak += 1;
+    else atlandi += 1;
   }
 
   const faturaYayinlari = sonuclar.filter(
