@@ -354,7 +354,7 @@ export function LandingAsistanSohbeti({
       // Başarılı — slug'ı kaydet, bitiş ekranını göster
       setOlusturulanSlug(sonuc.slug);
       setHesapKorumasiz(sonuc.hesapKorumasiz === true);
-      if (typeof sonuc.yonlendir === "string" && sonuc.yonlendir) {
+      if (!sonuc.oturumKuruldu && typeof sonuc.yonlendir === "string" && sonuc.yonlendir) {
         // Tek kullanımlık sahip kodunu tüketip HttpOnly sahip çerezini kur.
         // Edit token tarayıcı JavaScript'ine hiç açılmaz.
         await fetch(sonuc.yonlendir, {
