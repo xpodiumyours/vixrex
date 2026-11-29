@@ -31,13 +31,11 @@ export default function UrunlerPage() {
     try {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw new Error("Vitrin bilgileri yüklenemedi. Lütfen tekrar dene.");
-      let hesapBootstrapHatasi = false;
-      if (session) {
+      if (session && session.user?.is_anonymous !== true) {
         const { data: durum, error: durumHatasi } = await supabase.rpc("bootstrap_owner_state");
         const bootstrap = durum as { has_store?: boolean; slug?: string } | null;
-        if (durumHatasi) {
-          hesapBootstrapHatasi = true;
-        } else if (bootstrap?.has_store === true) {
+        if (durumHatasi) throw new Error("Vitrin bilgileri yüklenemedi. Lütfen tekrar dene.");
+        if (!durumHatasi && bootstrap?.has_store === true) {
           const slug = String(bootstrap.slug ?? "").trim();
           if (!slug) throw new Error("Vitrin bilgileri okunamadı. Lütfen tekrar dene.");
           const { data, error } = await supabase
@@ -61,9 +59,6 @@ export default function UrunlerPage() {
         throw new Error("Vitrin sahiplik oturumun geçersiz veya süresi dolmuş. Vitrinine yeniden giriş yap.");
       }
       if (response.status === 404 && workspace.sebep === "NO_OWNER_SESSION") {
-        if (hesapBootstrapHatasi) {
-          throw new Error("Vitrin bilgileri yüklenemedi. Lütfen tekrar dene.");
-        }
         if (!session) {
           router.push("/giris");
           return;
