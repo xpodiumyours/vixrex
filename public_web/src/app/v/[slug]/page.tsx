@@ -548,7 +548,7 @@ export default async function StorePage(props: PageProps) {
   let ownerTemplatePreview = false;
   let sessionExpiresAt: number | null = null;
 
-  if (isOwnerMode && ownerSession && activeOwnerSessionCookie) {
+  if (isOwnerMode && ownerSession && ownerSessionCookie) {
     // RPC'ye çerez değil, paketin içinden çıkarılan gerçek token gider.
     draft = await getWorkingDraft(ownerSession.sessionToken);
 
@@ -562,7 +562,12 @@ export default async function StorePage(props: PageProps) {
         draft = await getWorkingDraft(ownerSession.sessionToken);
       }
     }
+  } else if (isOwnerMode && ownerSession && activeOwnerSessionCookie) {
+    // Kısa süreli sahip çerezi düşmüş ama 14 günlük misafir cihaz bağı yenilemiş.
+    draft = await getWorkingDraft(ownerSession.sessionToken);
+  }
 
+  if (isOwnerMode && ownerSession && activeOwnerSessionCookie) {
     // Fail-closed: draft yüklenemezse owner modunu kapat
     if (!draft) {
       isOwnerMode = false;
