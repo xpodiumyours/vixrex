@@ -62,10 +62,12 @@ export function FaturaAkisBasligi({
         </nav>
       </div>
 
-      <div className="fatura-baslik-metin">
-        <h3>{baslik}</h3>
-        <p className="fatura-aciklama">{aciklama}</p>
-      </div>
+      {(baslik.trim() || aciklama.trim()) && (
+        <div className="fatura-baslik-metin">
+          {baslik.trim() && <h3>{baslik}</h3>}
+          {aciklama.trim() && <p className="fatura-aciklama">{aciklama}</p>}
+        </div>
+      )}
     </header>
   );
 }

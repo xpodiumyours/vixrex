@@ -157,6 +157,8 @@ interface InvoiceToProductsProps {
   onClose?: () => void;
   baslangicIslemKimligi?: string;
   okuyucuHazir?: boolean;
+  /** Yalnızca önizleme/test sayfasında gerçek veriye dokunmadan örnek akışı açar. */
+  ornekModu?: boolean;
 }
 
 /** Bu eşiğin altındaki satır toplu onaya girmez; esnaf ona tek tek bakar. */
@@ -375,6 +377,7 @@ export default function InvoiceToProducts({
   onClose,
   baslangicIslemKimligi,
   okuyucuHazir = true,
+  ornekModu = false,
 }: InvoiceToProductsProps) {
   const [adim, setAdim] = useState<"sec" | "okunuyor" | "urunler" | "yaziliyor" | "bitti">(
     "sec",
@@ -416,6 +419,95 @@ export default function InvoiceToProducts({
   const [yuklenenOnizleme, setYuklenenOnizleme] = useState<string | null>(null);
   const aktifFaturaBeklemesi = useRef<Promise<FaturaOkumaSonucu> | null>(null);
   const faturaBeklemeIptali = useRef<AbortController | null>(null);
+  const ornekZamanlayicilar = useRef<number[]>([]);
+
+  const ornekZamanlayicilariTemizle = useCallback(() => {
+    for (const id of ornekZamanlayicilar.current) window.clearTimeout(id);
+    ornekZamanlayicilar.current = [];
+  }, []);
+
+  const ornekFaturaBaslat = useCallback(
+    (yavas = false) => {
+      if (!ornekModu) return;
+      ornekZamanlayicilariTemizle();
+      setHata(null);
+      setArkaPlanda(false);
+      setYuklenenDosyaAdi("Tedarikçi Toptan Tekstil · 28.11.2026");
+      setYuklenenBelge({ sayfa: 1, bayt: 412000, pdf: true });
+      setOkunanOnizlemeSatirlar([]);
+      setBeklemeAsamasi("okunuyor");
+      setAdim("okunuyor");
+
+      const ornekOnizleme: FaturaBeklemeSatir[] = [
+        { model: "TER0126", ad: "Tutku TER0126 Erkek Thermal Fanila", adet: 4, birim: "adet", birimFiyat: 179.9, barkod: "8690001012601" },
+        { model: "TER0125", ad: "Tutku TER0125 Erkek Thermal Tayt", adet: 4, birim: "adet", birimFiyat: 149.5, barkod: "8690001012502" },
+        { model: "TER0124", ad: "Tutku TER0124 Erkek Thermal Boxer", adet: 3, birim: "adet", birimFiyat: 98.0, barkod: "8690001012403" },
+      ];
+
+      const adimMs = yavas ? 2400 : 950;
+      ornekOnizleme.forEach((_, idx) => {
+        const t = window.setTimeout(() => {
+          setOkunanOnizlemeSatirlar(ornekOnizleme.slice(0, idx + 1));
+        }, adimMs * (idx + 1));
+        ornekZamanlayicilar.current.push(t);
+      });
+
+      const tKart = window.setTimeout(() => {
+        setBeklemeAsamasi("kartlaniyor");
+      }, adimMs * 4);
+      ornekZamanlayicilar.current.push(tKart);
+
+      const tBitir = window.setTimeout(() => {
+        const hazirSatirlar: SatirDurumu[] = ornekOnizleme.map((s, idx) =>
+          faturaSatiriDurumunuHazirla(
+            {
+              model: s.model,
+              ad: s.ad,
+              barkod: s.barkod,
+              varyant: idx === 0 ? "Siyah · Uzun Kollu" : idx === 1 ? "Siyah · Termal Alt" : "Siyah · Termal",
+              beden: "L",
+              marka: "Tutku",
+              adet: s.adet,
+              birim: s.birim,
+              alisBirimFiyat: s.birimFiyat,
+              satirToplam: Number(((s.adet ?? 1) * (s.birimFiyat ?? 0)).toFixed(2)),
+              guven: idx === 1 ? 0.68 : 0.96,
+              sonuc: idx === 1 ? "kontrol" : "hazir",
+              katalog: {
+                firma: "Tutku",
+                kaynakFirma: "Tutku",
+                dayanak: "kod",
+                izinDurumu: "yok",
+                resmiAd: s.ad,
+                marka: "Tutku",
+                aciklama: "Örnek önizleme ürünü — canlı veritabanına kaydedilmez.",
+                gorseller: [],
+                gorselAdaylari: [],
+                kaynak: "ornek",
+              },
+              sahipDurumu: {
+                satisFiyati: ((s.birimFiyat ?? 0) * 1.3).toFixed(2).replace(".", ","),
+                stok: String(s.adet ?? 1),
+                stokOnaylandi: true,
+                onayli: false,
+              },
+            },
+            "",
+          ),
+        );
+        setBelge({
+          tedarikci: "Tedarikçi Toptan Tekstil",
+          belgeAdedi: 10,
+          belgeToplami: 1611.6,
+          satirlar: hazirSatirlar,
+        });
+        setSatirlar(hazirSatirlar);
+        setAdim("urunler");
+      }, adimMs * 5 + 400);
+      ornekZamanlayicilar.current.push(tBitir);
+    },
+    [ornekModu, ornekZamanlayicilariTemizle],
+  );
 
   const bekleyenFaturaSonucunuAl = useCallback(
     (ilk: FaturaOkumaSonucu): Promise<FaturaOkumaSonucu> => {
@@ -1172,10 +1264,12 @@ export default function InvoiceToProducts({
   if (adim === "sec") {
     return (
       <div className="fatura-akis">
+        <Fatura3DKristalSahne asama={1} enerji={0.55} />
+        <div className="fatura-okuma-vinyet vignette-layer" aria-hidden="true" />
         <FaturaAkisBasligi
           adim={adim}
-          baslik="Faturadan ürün ekle"
-          aciklama="Faturanı ekle, ürün kartların hazırlansın. Satış fiyatlarını belirleyip kartları onayla. Sen yayınlamadan ürünler vitrinde görünmez."
+          baslik=""
+          aciklama=""
           onAdimSec={ustAdimSec}
           okumaAktif={okumaDevamEdiyor}
           kartHazir={satirlar.length > 0}
@@ -1239,6 +1333,25 @@ export default function InvoiceToProducts({
                   }}
                 />
               </label>
+
+              {ornekModu && (
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => ornekFaturaBaslat(false)}
+                    className="btn-primary px-6 py-3 rounded-2xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    Örnek Faturayla Başlat
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => ornekFaturaBaslat(true)}
+                    className="btn-ghost px-5 py-3 rounded-2xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    Yavaş Akış (Uzun Bekleme)
+                  </button>
+                </div>
+              )}
 
               <div className="fatura-gizlilik-notu mt-7 pt-6 border-t border-white/5 text-left flex flex-col gap-2.5 text-xs text-slate-400 max-w-xl mx-auto">
                 <div className="flex items-start gap-3">

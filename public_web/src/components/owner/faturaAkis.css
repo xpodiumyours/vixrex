@@ -2,6 +2,17 @@
 
 /* Sinematik 3D Vixrex Fatura Akışı (#040A18 / Cam Yüzeyler / #25A4FC → #1F70F5) */
 
+.fatura-akis {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  gap: 1.5rem;
+  color: #F8FAFC;
+  overflow: hidden;
+  border-radius: 30px;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+}
+
 .owner-shell .fatura-akis {
   position: relative;
   min-width: 0;
