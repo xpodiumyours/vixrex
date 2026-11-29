@@ -485,7 +485,10 @@ export default function ProductCatalog({
                 className="block min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                 aria-label={`${product.name} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
               >
-                <div className="urun-karti-gorsel relative flex w-full items-center justify-center overflow-hidden bg-[#0B1730]">
+                <div
+                  className="urun-karti-gorsel relative flex h-[155px] w-full items-center justify-center overflow-hidden bg-[#0B1730] sm:h-[185px] lg:h-[210px]"
+                  style={{ minHeight: "140px" }}
+                >
                   <CatalogProductImage
                     src={image}
                     alt={gorselAlt}
