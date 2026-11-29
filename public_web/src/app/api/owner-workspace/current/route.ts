@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { supabase } from "@/lib/supabase";
-import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import {
+  GUEST_DEVICE_COOKIE,
+  OWNER_SESSION_COOKIE,
+  OWNER_SESSION_MAX_AGE_SECONDS,
+  signOwnerSession,
+  verifyGuestDeviceBinding,
+  verifyOwnerSession,
+  type OwnerSession,
+} from "@/lib/ownerSession";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const dynamic = "force-dynamic";
@@ -27,25 +35,81 @@ function cookieSlugHint(token: string): string {
   }
 }
 
+async function misafirCihazdanOturumYenile(
+  cookieStore: Awaited<ReturnType<typeof cookies>>
+): Promise<{ session: OwnerSession; yeniCerez: string } | null> {
+  const guestCookie = cookieStore.get(GUEST_DEVICE_COOKIE)?.value;
+  const binding = verifyGuestDeviceBinding(guestCookie);
+  if (!binding) return null;
+
+  try {
+    const { data: olusan, error: olusmaHatasi } = await supabase.rpc(
+      "create_owner_session",
+      { p_slug: binding.slug, p_edit_token: binding.editToken }
+    );
+    const kod =
+      typeof olusan === "object" && olusan !== null
+        ? String((olusan as { code?: unknown }).code ?? "").trim()
+        : "";
+    if (olusmaHatasi || !kod) return null;
+
+    const { data: tuketilen, error: tuketimHatasi } = await supabase.rpc(
+      "consume_owner_session",
+      { p_slug: binding.slug, p_code: kod }
+    );
+    const oturum = tuketilen as {
+      store_id?: string;
+      slug?: string;
+      session_token?: string;
+    } | null;
+    if (
+      tuketimHatasi ||
+      !oturum?.store_id ||
+      !oturum?.session_token ||
+      oturum.slug !== binding.slug
+    ) {
+      return null;
+    }
+    const yeniCerez = signOwnerSession(
+      oturum.store_id,
+      binding.slug,
+      oturum.session_token
+    );
+    const dogrulanmis = verifyOwnerSession(yeniCerez, binding.slug);
+    if (!dogrulanmis) return null;
+    return { session: dogrulanmis, yeniCerez };
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
-  if (!ownerSessionCookie) {
-    return NextResponse.json({ tamam: false, sebep: "NO_OWNER_SESSION" }, {
-      status: 404,
-      headers: { "cache-control": "no-store" },
-    });
-  }
+  let yenilenenCerez: string | null = null;
 
-  // Slug ipucu güvenilir kabul edilmez; yalnız mevcut doğrulayıcıya beklenen
-  // slug olarak verilir. HMAC, süre ve sessionToken biçimi verifyOwnerSession
-  // içinde yeniden doğrulanır.
-  const hintedSlug = cookieSlugHint(ownerSessionCookie);
-  const ownerSession = hintedSlug
-    ? verifyOwnerSession(ownerSessionCookie, hintedSlug)
+  let ownerSession = ownerSessionCookie
+    ? (() => {
+        const hintedSlug = cookieSlugHint(ownerSessionCookie);
+        return hintedSlug ? verifyOwnerSession(ownerSessionCookie, hintedSlug) : null;
+      })()
     : null;
 
   if (!ownerSession) {
+    const yenilenen = await misafirCihazdanOturumYenile(cookieStore);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yenilenenCerez = yenilenen.yeniCerez;
+    }
+  }
+
+  if (!ownerSession) {
+    if (!ownerSessionCookie) {
+      return NextResponse.json({ tamam: false, sebep: "NO_OWNER_SESSION" }, {
+        status: 404,
+        headers: { "cache-control": "no-store" },
+      });
+    }
     return NextResponse.json({ tamam: false, sebep: "INVALID_OWNER_SESSION" }, {
       status: 401,
       headers: { "cache-control": "no-store" },
@@ -125,7 +189,7 @@ export async function GET() {
   const products = Array.isArray(store.products) ? store.products : [];
   const categories = Array.isArray(store.product_categories) ? store.product_categories : [];
 
-  return NextResponse.json(
+  const response = NextResponse.json(
     {
       tamam: true,
       store: {
@@ -152,4 +216,14 @@ export async function GET() {
       headers: { "cache-control": "private, no-store" },
     }
   );
+  if (yenilenenCerez) {
+    response.cookies.set(OWNER_SESSION_COOKIE, yenilenenCerez, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: OWNER_SESSION_MAX_AGE_SECONDS,
+    });
+  }
+  return response;
 }

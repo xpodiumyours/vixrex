@@ -269,6 +269,17 @@ export default function AppPage() {
       await magazalariGetir();
     }
     init();
+    const geriDonusteYenile = () => {
+      if (document.visibilityState === "visible") {
+        void magazalariGetir(false);
+      }
+    };
+    window.addEventListener("pageshow", geriDonusteYenile);
+    document.addEventListener("visibilitychange", geriDonusteYenile);
+    return () => {
+      window.removeEventListener("pageshow", geriDonusteYenile);
+      document.removeEventListener("visibilitychange", geriDonusteYenile);
+    };
   }, [router, magazalariGetir]);
 
   if (yukleniyor) {
@@ -348,8 +359,11 @@ export default function AppPage() {
                 taslagiTemizle();
                 setAsistanTaslagi({});
                 if (sonuc.slug) {
-                  if (sonuc.yonlendir) await fetch(sonuc.yonlendir, { redirect: "manual" });
-                  else await sahipOturumuAc();
+                  if (!sonuc.oturumKuruldu) {
+                    if (sonuc.yonlendir) await fetch(sonuc.yonlendir, { redirect: "manual" });
+                    else await sahipOturumuAc();
+                  }
+                  await magazalariGetir(false);
                   router.push(`/v/${sonuc.slug}`);
                 } else {
                   await magazalariGetir();

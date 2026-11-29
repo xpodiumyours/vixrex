@@ -174,3 +174,88 @@ export function verifyOwnerSession(
 
   return { storeId: parsed.storeId, slug: parsed.slug, sessionToken: parsed.sessionToken };
 }
+
+export const GUEST_DEVICE_COOKIE = "vixrex_guest_device";
+export const GUEST_DEVICE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+export const GUEST_DEVICE_MAX_AGE_SECONDS = GUEST_DEVICE_TTL_MS / 1000;
+
+export interface GuestDeviceBinding {
+  slug: string;
+  editToken: string;
+}
+
+interface GuestDevicePayload extends GuestDeviceBinding {
+  kind: "guest_device";
+  exp: number;
+}
+
+/**
+ * 14 günlük deneme süresince misafir cihazın kendi kurduğu vitrini
+ * unutmaması için sunucu taraflı HMAC-SHA256 imzalı HttpOnly cihaz bağı.
+ */
+export function signGuestDeviceBinding(slug: string, editToken: string): string {
+  assertOwnerSessionConfigured();
+  const secret = getSecret();
+  const temizSlug = slug.trim();
+  const temizToken = editToken.trim();
+  if (!temizSlug) throw new Error("slug zorunludur");
+  if (!temizToken || temizToken.length !== 64 || !/^[0-9a-f]{64}$/i.test(temizToken)) {
+    throw new Error("editToken must be 64 hex characters (32 bytes)");
+  }
+  const payloadObj: GuestDevicePayload = {
+    kind: "guest_device",
+    slug: temizSlug,
+    editToken: temizToken,
+    exp: Date.now() + GUEST_DEVICE_TTL_MS,
+  };
+  const payload = Buffer.from(JSON.stringify(payloadObj), "utf8").toString("base64url");
+  const signature = signPayload(payload, secret).toString("base64url");
+  return `${payload}.${signature}`;
+}
+
+export function verifyGuestDeviceBinding(
+  token: string | undefined | null
+): GuestDeviceBinding | null {
+  if (!token) return null;
+  const secret = getSecret();
+  if (secret.length < OWNER_SESSION_SECRET_MIN_LENGTH) return null;
+  if (isKnownWeakSecretInProduction(secret)) return null;
+
+  const separatorIndex = token.indexOf(".");
+  if (separatorIndex <= 0 || separatorIndex === token.length - 1) return null;
+
+  const payload = token.slice(0, separatorIndex);
+  const provided = token.slice(separatorIndex + 1);
+  const providedBytes = Buffer.from(provided, "base64url");
+  const expectedBytes = signPayload(payload, secret);
+
+  if (
+    providedBytes.length !== expectedBytes.length ||
+    !timingSafeEqual(providedBytes, expectedBytes)
+  ) {
+    return null;
+  }
+
+  let parsed: GuestDevicePayload;
+  try {
+    parsed = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    ) as GuestDevicePayload;
+  } catch {
+    return null;
+  }
+
+  if (
+    parsed.kind !== "guest_device" ||
+    typeof parsed.slug !== "string" ||
+    typeof parsed.editToken !== "string" ||
+    typeof parsed.exp !== "number"
+  ) {
+    return null;
+  }
+  if (!parsed.slug.trim() || parsed.exp <= Date.now()) return null;
+  if (parsed.editToken.length !== 64 || !/^[0-9a-f]{64}$/i.test(parsed.editToken)) {
+    return null;
+  }
+  return { slug: parsed.slug.trim(), editToken: parsed.editToken };
+}
