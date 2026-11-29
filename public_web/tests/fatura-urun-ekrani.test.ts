@@ -71,12 +71,6 @@ function ornekKart() {
   return faturaSatiriDurumunuHazirla(faturaSatiriniAktar(parsed.satirlar[0], "Test toptancı"), "");
 }
 
-function adimDurumEtiketleri(html: string): string[] {
-  return [...html.matchAll(/<span class="fatura-adim-durum">(tamam|sürüyor|bekliyor)<\/span>/g)].map(
-    (eslesme) => eslesme[1],
-  );
-}
-
 it("fiyatı yazılmış kart açık onay verilmeden hazır sayılmaz", () => {
   const kart = { ...ornekKart(), satisFiyati: "149,90" };
   const bekleyen = akisEkrani("urunler", [kart]);
@@ -89,48 +83,57 @@ it("fiyatı yazılmış kart açık onay verilmeden hazır sayılmaz", () => {
   expect(onayli).toContain("1 kartla devam et");
 });
 
-it("hazırlama ekranı faturadan çıkan gerçek sayıları ve alış fiyatı kuralını gösterir", () => {
+it("hazırlama ekranı 3D sahneyi, canlı akış panelini ve aşama metinlerini gösterir", () => {
   const html = akisEkrani("okunuyor", [{ ...ornekKart(), satirToplam: 100 }]);
-  expect(html).toContain("Fatura görüntüsü alındı");
-  expect(html).toContain("Ürün satırları okunuyor");
+  expect(html).toContain("fatura-3d-tuval");
+  expect(html).toContain("fatura-canli-akis");
+  expect(html).toContain("fatura-sure-sayac");
+  expect(html).toContain("00:00");
+  expect(html).toContain("Aşama 1 / 2 · Fatura satırları okunuyor");
+  expect(html).toContain("Arka Plana Al · İşine Devam Et");
+  expect(html).toContain("Satırlar bekleniyor…");
+  expect(html).toContain("Belge bağlantısı kuruldu, ürün satırları ve adetler çıkarılıyor…");
+  expect(html).toContain("%12");
   expect(html).not.toContain("Test toptancı");
-  expect(html).not.toContain("Belgede yazmiyor");
-  expect(html).toContain("Resmî ürün kaynağı faturadaki ad, model ve barkoda göre aranıyor.");
-  expect(html).toContain("Uydurma sayı kullanılmaz");
-  expect(html).toContain("Alış fiyatı satış fiyatı olarak kullanılmaz");
-  expect((html.match(/<dd>—<\/dd>/g) ?? []).length).toBe(3);
-});
-
-it("hazırlama ekranı dönen halkayı, bulunan sayıları ve adım durumlarını birlikte gösterir", () => {
-  const html = akisEkrani("okunuyor", [{ ...ornekKart(), satirToplam: 100 }]);
-  expect(html).toContain("fatura-okuma-ring");
-  expect(html).toContain("fatura-okuma-halka");
-  expect(html).toContain("fatura-adim-ray");
+  expect(html).not.toContain("fatura-okuma-ring");
+  expect(html).not.toContain("fatura-okuma-halka");
+  expect(html).not.toContain("fatura-bekleme");
+  expect(html).not.toContain("fatura-sayilar");
+  expect(html).not.toContain("fatura-adim-ray");
   expect(html).not.toContain("fatura-tarama-belge");
-  expect(html).not.toContain("Belge okundu");
-  expect(html).toContain("fatura-sayilar");
-  expect(html).toContain("<dt>Satır</dt>");
-  expect(html).toContain("<dt>Tutar</dt>");
-  expect((html.match(/class="fatura-adim-satir fatura-adim-satir--/g) ?? []).length).toBe(5);
-  expect(adimDurumEtiketleri(html)).toEqual(["tamam", "sürüyor", "bekliyor", "bekliyor", "bekliyor"]);
+
   const kartlanirken = akisEkrani(
     "okunuyor", [{ ...ornekKart(), satirToplam: 100 }], undefined, "kartlaniyor",
   );
-  expect(adimDurumEtiketleri(kartlanirken)).toEqual(["tamam", "sürüyor", "bekliyor", "sürüyor", "sürüyor"]);
+  expect(kartlanirken).toContain("Aşama 2 / 2 · Görseller ve katalog bilgileri eşleştiriliyor");
+  expect(kartlanirken).toContain("Ürün görselleri ve katalog bilgileri eşleştiriliyor");
+  expect(kartlanirken).toContain("%55");
 });
 
-it("hazırlama ekranı belgeyle tutmayan miktarı gizlemez", () => {
+it("hazırlama ekranı canlı akışta yakalanan satır sayacını gösterir ve belgeyle tutmayan miktarı gizlemez", () => {
+  state.index = 0;
+  state.values = {
+    0: "okunuyor",
+    1: null,
+    2: [],
+    19: [{ model: "M-1", ad: "Örnek ürün", adet: 2, birim: "adet", birimFiyat: 50, barkod: "" }],
+  };
+  const okumaHtml = renderToStaticMarkup(createElement(InvoiceToProducts, {
+    storeSlug: "offline-test", onUploaded: async () => {},
+  }));
+  expect(okumaHtml).toContain("0 / 1 satır yakalandı");
+
   state.index = 0;
   const kart = { ...ornekKart(), satirToplam: 100 };
   state.values = {
-    0: "okunuyor",
+    0: "urunler",
     1: { satirlar: [kart], belgeAdedi: 5, belgeToplami: null, tedarikci: "Test toptancı" },
     2: [kart],
   };
-  const html = renderToStaticMarkup(createElement(InvoiceToProducts, {
+  const urunlerHtml = renderToStaticMarkup(createElement(InvoiceToProducts, {
     storeSlug: "offline-test", onUploaded: async () => {},
   }));
-  expect(html).toContain("belgede toplam 5 yazıyor, tutmuyor");
+  expect(urunlerHtml).toContain("belgede toplam 5 yazıyor");
 });
 
 it("resmî kaynak gelmeyen kartın taslakta korunduğunu açıklar", () => {

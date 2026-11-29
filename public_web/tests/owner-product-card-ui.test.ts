@@ -222,7 +222,7 @@ describe("OwnerProductManager kart arayuz sozlesmesi", () => {
 });
 
 describe("InvoiceToProducts okunuyor okuma ekrani", () => {
-  it("belge gelmeden halka, sayilar, adim rayi ve bes kontrol metnini gosterir", () => {
+  it("belge gelmeden 3D sahneyi, canli akis panelini, sure sayacini ve asama metnini gosterir", () => {
     hookState.index = 0;
     hookState.values = {
       0: "okunuyor",
@@ -236,18 +236,20 @@ describe("InvoiceToProducts okunuyor okuma ekrani", () => {
       }),
     );
 
-    expect(html).toContain("fatura-okuma-ring");
-    expect(html).toContain("fatura-okuma-halka");
-    expect(html).toContain("fatura-sayilar");
-    expect(html).toContain("fatura-adim-ray");
-    expect(html).toContain("Fatura görüntüsü alındı");
-    expect(html).toContain("Ürün satırları okunuyor");
-    expect(html).toContain("Miktar ve tutar belgeyle karşılaştırıldı");
-    expect(html).toContain("Ürün kaynağı araştırılıyor");
-    expect(html).toContain("Ürün kartları hazırlanıyor");
-    expect((html.match(/class="fatura-adim-satir fatura-adim-satir--/g) ?? []).length).toBe(5);
-    expect([...html.matchAll(/<span class="fatura-adim-durum">(tamam|sürüyor|bekliyor)<\/span>/g)].map((e) => e[1]))
-      .toEqual(["bekliyor", "sürüyor", "bekliyor", "bekliyor", "bekliyor"]);
+    expect(html).toContain("fatura-3d-tuval");
+    expect(html).toContain("fatura-canli-akis");
+    expect(html).toContain("fatura-sure-sayac");
+    expect(html).toContain("00:00");
+    expect(html).toContain("Aşama 1 / 2 · Fatura satırları okunuyor");
+    expect(html).toContain("Arka Plana Al · İşine Devam Et");
+    expect(html).toContain("Okunan Bilgiler");
+    expect(html).toContain("Satırlar bekleniyor…");
+    expect(html).toContain("Belge bağlantısı kuruldu, ürün satırları ve adetler çıkarılıyor…");
+    expect(html).not.toContain("fatura-okuma-ring");
+    expect(html).not.toContain("fatura-okuma-halka");
+    expect(html).not.toContain("fatura-bekleme");
+    expect(html).not.toContain("fatura-sayilar");
+    expect(html).not.toContain("fatura-adim-ray");
     expect(html).not.toContain("fatura-hologram-kart");
     expect(html).not.toContain("fatura-sayac");
   });

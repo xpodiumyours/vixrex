@@ -28,13 +28,50 @@ export function googleKartlariBelgeAdedi(kartlar: ReadonlyArray<{ quantity: numb
   return kartlar.reduce((toplam, kart) => toplam + (kart.quantity ?? 0), 0);
 }
 
-export function bekleyenFaturaYaniti(islemKimligi: string, asama: "okunuyor" | "kartlaniyor" = "okunuyor") {
+export interface FaturaBeklemeSatirOzeti {
+  ad: string;
+  model: string;
+  adet: number | null;
+  birim: string;
+  birimFiyat: number | null;
+  barkod: string;
+}
+
+function beklemeSatirOzetiCikar(ham: unknown): FaturaBeklemeSatirOzeti[] | undefined {
+  if (!ham || typeof ham !== "object") return undefined;
+  const satirlar = (ham as { satirlar?: unknown }).satirlar;
+  if (!Array.isArray(satirlar) || satirlar.length === 0) return undefined;
+  const ozetler: FaturaBeklemeSatirOzeti[] = [];
+  for (const item of satirlar.slice(0, 30)) {
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    const ad = typeof r.ad === "string" ? r.ad.trim() : "";
+    const model = typeof r.model === "string" ? r.model.trim() : "";
+    if (!ad && !model) continue;
+    ozetler.push({
+      ad: ad || model,
+      model,
+      adet: typeof r.adet === "number" && Number.isFinite(r.adet) ? r.adet : null,
+      birim: typeof r.birim === "string" ? r.birim.trim() : "",
+      birimFiyat: typeof r.birimFiyat === "number" && Number.isFinite(r.birimFiyat) ? r.birimFiyat : null,
+      barkod: typeof r.barkod === "string" ? r.barkod.trim() : "",
+    });
+  }
+  return ozetler.length ? ozetler : undefined;
+}
+
+export function bekleyenFaturaYaniti(
+  islemKimligi: string,
+  asama: "okunuyor" | "kartlaniyor" = "okunuyor",
+  okunanSatirlar?: FaturaBeklemeSatirOzeti[],
+) {
   return {
     tamam: false,
     hazirlaniyor: true,
     islemKimligi,
     asama,
     mesaj: "Fatura okunuyor ve ürün kartları hazırlanıyor. Aynı faturayı tekrar yüklemene gerek yok.",
+    ...(okunanSatirlar && okunanSatirlar.length > 0 ? { okunanSatirlar } : {}),
   };
 }
 
@@ -159,7 +196,7 @@ export async function arkaPlanFaturaSonucunuAl(
   });
   if (error) throw new Error("OKUYUCU_ISLEYICI_HAZIR_DEGIL");
   if (!sonuc) throw new Error("FATURA_ISLEMI_BULUNAMADI");
-  if (sonuc.state === "queued") return bekleyenFaturaYaniti(islemKimligi, sonuc.stage === "cards" ? "kartlaniyor" : "okunuyor");
+  if (sonuc.state === "queued") return bekleyenFaturaYaniti(islemKimligi, sonuc.stage === "cards" ? "kartlaniyor" : "okunuyor", sonuc.stage === "cards" ? beklemeSatirOzetiCikar(sonuc.readResult) : undefined);
   if (sonuc.state === "failed") throw new Error(typeof sonuc.error === "string" && /^[A-Z_]{1,96}$/.test(sonuc.error) ? sonuc.error : "OKUYUCU_ISLEMI_TAMAMLANMADI");
   if (sonuc.state === "processed") {
     const kayit = await islemiYukle(admin, storeId, islemKimligi);
@@ -194,7 +231,7 @@ export async function arkaPlanFaturaSonucunuAl(
         p_api_key: openRouterPrizAnahtari() || faturaPrizAnahtari(),
       });
       if (ikinci.error || ikinci.data?.success !== true) throw new Error("KART_ISLEYICI_HAZIR_DEGIL");
-      return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor");
+      return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", beklemeSatirOzetiCikar(okuma));
     } else if (sonuc.stage === "cards") {
       const ilkOkuma = sonuc.readResult as (GoruSonucu & { presetAkis?: unknown }) | null;
       if (!ilkOkuma || !Array.isArray(ilkOkuma.satirlar) || !ilkOkuma.satirlar.length) {

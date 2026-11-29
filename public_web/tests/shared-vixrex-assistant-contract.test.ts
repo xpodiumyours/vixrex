@@ -34,6 +34,13 @@ describe("Flutter ve Next.js tek Vixrex konuşmasını paylaşır", () => {
     expect(vixrexSekmesi).not.toContain("{false ?");
   });
 
+  it("Vixrex sekmesi vitrinsiz durumda hata fırlatmaz, doğrudan asistanı açar", () => {
+    const vixrexSekmesi = read("public_web/src/app/app/vixrex/page.tsx");
+    expect(vixrexSekmesi).not.toContain('throw new Error("Vitrin bilgisi doğrulanamadı.');
+    expect(vixrexSekmesi).not.toContain('throw new Error("Sahiplik oturumunun süresi dolmuş veya geçersiz.');
+    expect(vixrexSekmesi).toContain('setGorunum("asistan")');
+  });
+
   it("Flutter yerel geçmişi yalnız önbellek olarak tutup uzak geçmişle birleştirir", () => {
     const service = read("lib/services/chatbot_service.dart");
 

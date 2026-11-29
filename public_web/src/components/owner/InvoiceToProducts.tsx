@@ -4,11 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
-import { faturaSonucunuBekle } from "@/lib/faturaOtomatikBekleme";
+import { faturaSonucunuBekle, type FaturaBeklemeSatir } from "@/lib/faturaOtomatikBekleme";
+import { Fatura3DKristalSahne } from "./Fatura3DKristalSahne";
+import { FaturaCanliAkisPaneli } from "./FaturaCanliAkisPaneli";
+import { FaturaDetayCekmecesi } from "./FaturaDetayCekmecesi";
 import { onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
 import { FaturaAkisBasligi } from "./FaturaAkisBasligi";
 import { FaturaIslemSonucu, type FaturaSonucKarti, type YazmaSonucu } from "./FaturaIslemSonucu";
-import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
+import "./faturaSinematik.css";
 import "./faturaAkis.css";
 import type { ProductAttributeValue } from "@/lib/productRichData";
 import { SUPPLIER_PERMISSION_UUID_RE, sanitizePermissionText } from "@/lib/supplierPermissionRequest";
@@ -404,9 +407,15 @@ export default function InvoiceToProducts({
   const [izinLinki, setIzinLinki] = useState<string | null>(null);
   const [izinKopyalandi, setIzinKopyalandi] = useState(false);
   const [izinHata, setIzinHata] = useState<string | null>(null);
+  const [okunanOnizlemeSatirlar, setOkunanOnizlemeSatirlar] = useState<FaturaBeklemeSatir[]>([]);
+  const [kartFiltre, setKartFiltre] = useState<"tumu" | "hazir" | "kontrol" | "onayli">("tumu");
+  const [arkaPlanda, setArkaPlanda] = useState(false);
+  const [cekmece, setCekmece] = useState<{ mod: "kart"; index: number } | { mod: "fark" } | null>(null);
+  const [suruklemeAktif, setSuruklemeAktif] = useState(false);
+  const [yuklenenDosyaAdi, setYuklenenDosyaAdi] = useState<string | null>(null);
+  const [yuklenenOnizleme, setYuklenenOnizleme] = useState<string | null>(null);
   const aktifFaturaBeklemesi = useRef<Promise<FaturaOkumaSonucu> | null>(null);
   const faturaBeklemeIptali = useRef<AbortController | null>(null);
-
   const bekleyenFaturaSonucunuAl = useCallback(
     (ilk: FaturaOkumaSonucu): Promise<FaturaOkumaSonucu> => {
       if (aktifFaturaBeklemesi.current) return aktifFaturaBeklemesi.current;
@@ -416,7 +425,12 @@ export default function InvoiceToProducts({
       const istek = faturaSonucunuBekle(ilk, {
         slug: storeSlug,
         signal: controller.signal,
-        onDurum: (durum) => setBeklemeAsamasi(durum.asama === "kartlaniyor" ? "kartlaniyor" : "okunuyor"),
+        onDurum: (durum) => {
+          setBeklemeAsamasi(durum.asama === "kartlaniyor" ? "kartlaniyor" : "okunuyor");
+          if (durum.okunanSatirlar && durum.okunanSatirlar.length > 0) {
+            setOkunanOnizlemeSatirlar(durum.okunanSatirlar);
+          }
+        },
       }).finally(() => {
         if (aktifFaturaBeklemesi.current === istek) aktifFaturaBeklemesi.current = null;
         if (faturaBeklemeIptali.current === controller) faturaBeklemeIptali.current = null;
@@ -591,7 +605,7 @@ export default function InvoiceToProducts({
       }
       const ilk = govde as FaturaOkumaSonucu;
       if (ilk.hazirlaniyor === true) {
-        setBelge(null); setSatirlar([]); setSonuc(null); setBeklemeAsamasi("okunuyor");
+        setBelge(null); setSatirlar([]); setSonuc(null); setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]);
         setAdim("okunuyor");
         if (ilk.islemKimligi) bekleyenIslemKimliginiKaydet(storeSlug, ilk.islemKimligi);
       }
@@ -758,7 +772,18 @@ export default function InvoiceToProducts({
       setBelge(null);
       setSatirlar([]);
       setSonuc(null);
-      setBeklemeAsamasi("okunuyor");
+      setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]);
+      setArkaPlanda(false);
+      setYuklenenDosyaAdi(dosyalar[0]?.name || null);
+      if (!pdfMi && dosyalar[0] && typeof FileReader !== "undefined") {
+        const okuyucu = new FileReader();
+        okuyucu.onload = (ev) => {
+          if (typeof ev.target?.result === "string") setYuklenenOnizleme(ev.target.result);
+        };
+        okuyucu.readAsDataURL(dosyalar[0]);
+      } else {
+        setYuklenenOnizleme(null);
+      }
       setYuklenenBelge({
         sayfa: dosyalar.length,
         bayt: dosyalar.reduce((toplam, dosya) => toplam + dosya.size, 0),
@@ -794,6 +819,7 @@ export default function InvoiceToProducts({
         setSatirlar(hazir);
         try { await otomatikTaslakRaporunuGoster(okunan, hazir); }
         catch (hata) { setHata(hata instanceof Error ? hata.message : "Otomatik taslak kaydı başarısız."); }
+        setArkaPlanda(false);
         setAdim("urunler");
       } catch (err) {
         setHata(err instanceof Error ? err.message : "Fatura okunamadı.");
@@ -1102,65 +1128,187 @@ export default function InvoiceToProducts({
 
   // ─── 1. Fatura seç ─────────────────────────────────────────────
 
+  const gecmisFaturalar = oncekiIslemler.filter((islem) => islem.satirSayisi > 0);
+  const okumaDevamEdiyor = adim === "okunuyor" || arkaPlanda;
+
+  const ustAdimSec = (hedef: "sec" | "okunuyor" | "urunler") => {
+    if (hedef === "sec") {
+      if (adim === "okunuyor") setArkaPlanda(true);
+      setAdim("sec");
+    } else if (hedef === "okunuyor" && okumaDevamEdiyor) {
+      setArkaPlanda(false);
+      setAdim("okunuyor");
+    } else if (hedef === "urunler" && satirlar.length > 0) {
+      setAdim("urunler");
+    }
+  };
+
+  const arkaPlanKapsulu = arkaPlanda ? (
+    <button
+      type="button"
+      className="fatura-bg-kapsul"
+      onClick={() => {
+        setArkaPlanda(false);
+        setAdim(satirlar.length > 0 && !aktifFaturaBeklemesi.current ? "urunler" : "okunuyor");
+      }}
+    >
+      <span className="fatura-enerji-nokta" aria-hidden="true" />
+      <span>
+        <strong>
+          {beklemeAsamasi === "kartlaniyor"
+            ? "Görseller ve katalog eşleştiriliyor…"
+            : "Fatura okunuyor…"}
+        </strong>
+        <span>
+          {okunanOnizlemeSatirlar.length > 0
+            ? `${okunanOnizlemeSatirlar.length} satır okundu · Canlı izlemek için dokun`
+            : "Canlı izlemek için dokun"}
+        </span>
+      </span>
+    </button>
+  ) : null;
+
   if (adim === "sec") {
     return (
       <div className="fatura-akis">
-        <FaturaAkisBasligi adim={adim} baslik="Faturadan ürün ekle"
-          aciklama="Faturanı ekle, ürün kartların hazırlansın. Satış fiyatlarını belirleyip kartları onayla. Sen yayınlamadan ürünler vitrinde görünmez." />
+        <Fatura3DKristalSahne asama={1} enerji={0.55} />
+        <div className="fatura-okuma-vinyet vignette-layer" aria-hidden="true" />
+        <FaturaAkisBasligi
+          adim={adim}
+          baslik=""
+          aciklama=""
+          onAdimSec={ustAdimSec}
+          okumaAktif={okumaDevamEdiyor}
+          kartHazir={satirlar.length > 0}
+        />
 
         {hata && <p className="fatura-hata" role="alert">{hata}</p>}
 
-        {oncekiIslemler.length > 0 && (
-          <div className="fatura-onceki">
-            <h4>Devam edebileceğin faturalar</h4>
-            <ul>
-              {oncekiIslemler.map((islem) => (
-                <li key={islem.islemKimligi}>
-                  <span>
-                    {islem.tedarikci || "Fatura kaydı"} • {islem.satirSayisi} satır •{" "}
-                    {new Date(islem.olusturma).toLocaleDateString("tr-TR")}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void islemiAc(islem.islemKimligi)}
-                    disabled={yukleniyor}
-                  >
-                    Devam et
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <div className="fatura-yukleme-grid grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+          <section className="fatura-yukleme-portal spatial-drop lg:col-span-8 rounded-[30px] p-6 sm:p-9 text-center relative overflow-hidden group">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/10 text-sky-400 text-xs font-semibold tracking-wide uppercase mb-6 fatura-adim-etiket">
+                <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse fatura-enerji-nokta" aria-hidden="true" />
+                Aşama 1 / 3 · Fatura Girişi
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight max-w-xl mx-auto fatura-portal-baslik">
+                Fatura fotoğrafı veya PDF&apos;ini <span className="bg-gradient-to-r from-sky-400 to-blue-500 bg-clip-text text-transparent">içeri bırak</span>
+              </h2>
+              <p className="fatura-aciklama text-slate-400 text-sm mt-3 max-w-lg mx-auto">
+                Alış faturandaki ürünleri satır satır çıkarır, resmî katalog görseli ve kâr marjlı satış fiyatı önerisiyle ürün kartlarına dönüştürür.
+              </p>
 
-        {!okuyucuHazir && <p className="fatura-aciklama">Fotoğraf okuyucu şu an hazır değil.</p>}
-        <label className={`fatura-dosya-sec${!okuyucuHazir ? " fatura-dosya-kapali" : ""}`}>
-          <strong>Fatura fotoğrafı veya PDF seç</strong>
-          <span>Telefonundan ya da bilgisayarından yükle</span>
-          <input
-          aria-label="Fatura fotoğrafı veya PDF seç"
-          aria-describedby="fatura-veri-aktarim-bilgisi"
-          disabled={!okuyucuHazir}
-          ref={dosyaRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,application/pdf"
-          multiple
-          onChange={(e) => {
-            const dosyalar = Array.from(e.target.files ?? []);
-            if (dosyalar.length) void dosyaSecildi(dosyalar);
-          }}
-        />
-        </label>
-        <p className="fatura-aciklama">Fatura fotoğrafını (1–3 sayfa) veya PDF dosyasını seç. Toplam en fazla 4 MB. Başka belge gerekmiyor.</p>
-        <p id="fatura-veri-aktarim-bilgisi" className="fatura-aciklama">
-          Yüklediğin belge yalnızca ürün satırlarını okumak ve ürün kartlarını hazırlamak amacıyla güvenli şekilde işlenir.
-          Belgede tedarikçi veya diğer kişilere ait bilgiler bulunabileceğinden, yalnız bu işlem için gerekli belgeyi yükleyin.
-        </p>
-        {onClose && (
-          <button type="button" className="fatura-ikincil" onClick={() => void kapat()}>
-            Vazgeç
-          </button>
-        )}
+              {!okuyucuHazir && <p className="fatura-aciklama text-amber-300 text-xs mt-3">Fotoğraf okuyucu şu an hazır değil.</p>}
+
+              <label
+                className={`fatura-dosya-sec mt-8 mx-auto max-w-md rounded-2xl border-2 border-dashed border-sky-400/30 group-hover:border-sky-400/70 bg-[#050D20]/60 p-8 transition-all duration-300 block cursor-pointer${!okuyucuHazir ? " fatura-dosya-kapali opacity-50 cursor-not-allowed" : ""}${suruklemeAktif ? " fatura-dosya-surukle border-sky-400 shadow-lg shadow-sky-500/20" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (okuyucuHazir) setSuruklemeAktif(true);
+                }}
+                onDragLeave={() => setSuruklemeAktif(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setSuruklemeAktif(false);
+                  if (!okuyucuHazir) return;
+                  const dosyalar = Array.from(e.dataTransfer.files ?? []);
+                  if (dosyalar.length) void dosyaSecildi(dosyalar);
+                }}
+              >
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-sky-500/20 to-blue-600/20 flex items-center justify-center text-sky-400 mb-4 group-hover:scale-110 transition-transform fatura-dosya-ikon" aria-hidden="true">
+                  <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                  </svg>
+                </div>
+                <strong className="text-base font-bold text-white block">Fatura fotoğrafı veya PDF seç</strong>
+                <span className="text-xs text-slate-400 mt-1 block">1–3 sayfa · en fazla 4 MB · Sürükle bırak veya dokun</span>
+                <span className="btn-primary mt-5 px-5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  Dosya Seç
+                </span>
+                <input
+                  aria-label="Fatura fotoğrafı veya PDF seç"
+                  aria-describedby="fatura-veri-aktarim-bilgisi"
+                  disabled={!okuyucuHazir}
+                  ref={dosyaRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  multiple
+                  onChange={(e) => {
+                    const dosyalar = Array.from(e.target.files ?? []);
+                    if (dosyalar.length) void dosyaSecildi(dosyalar);
+                  }}
+                />
+              </label>
+
+
+              <div className="fatura-gizlilik-notu mt-7 pt-6 border-t border-white/5 text-left flex flex-col gap-2.5 text-xs text-slate-400 max-w-xl mx-auto">
+                <div className="flex items-start gap-3">
+                  <svg className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                  <p className="leading-relaxed">
+                    <strong className="text-slate-300 font-semibold">Sıfır İhlal Güvencesi:</strong> Alış fiyatı, VKN, iskonto ve ETTN yalnızca senin kontrolün içindir; tüketici vitrininde veya üretici izin bağlantısında asla paylaşılmaz.
+                  </p>
+                </div>
+                <p id="fatura-veri-aktarim-bilgisi" className="text-[11px] text-slate-400/90 leading-relaxed pl-8">
+                  Yüklediğin belge yalnızca ürün satırlarını okumak ve ürün kartlarını hazırlamak amacıyla güvenli şekilde işlenir.
+                  Belgede tedarikçi veya diğer kişilere ait bilgiler bulunabileceğinden, yalnız bu işlem için gerekli belgeyi yükleyin.
+                </p>
+                {onClose && (
+                  <div className="pl-8 pt-1">
+                    <button type="button" className="btn-ghost fatura-ikincil px-4 py-2 rounded-xl text-xs font-semibold" onClick={() => void kapat()}>
+                      Vazgeç
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <aside className="fatura-onceki glass lg:col-span-4 flex flex-col gap-5 rounded-[28px] p-6">
+            <div className="fatura-onceki-ust flex items-center justify-between pb-4 border-b border-white/5">
+              <div>
+                <h4 className="text-sm font-bold text-white tracking-tight">Devam edebileceğin faturalar</h4>
+                <p className="fatura-aciklama text-xs text-slate-400 mt-0.5">
+                  Yarım kalan kayıtlar doğrudan kartlara açılır
+                </p>
+              </div>
+              <span className="fatura-onceki-sayac w-6 h-6 rounded-full bg-white/10 text-xs font-bold text-white flex items-center justify-center">
+                {gecmisFaturalar.length}
+              </span>
+            </div>
+
+            {gecmisFaturalar.length > 0 ? (
+              <ul className="flex flex-col gap-2.5">
+                {gecmisFaturalar.map((islem) => (
+                  <li key={islem.islemKimligi} className="flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] transition-colors border border-white/5">
+                    <div className="fatura-onceki-meta min-w-0 pr-3">
+                      <span className="fatura-onceki-ad block text-xs font-bold text-white truncate">{islem.tedarikci || "Fatura kaydı"}</span>
+                      <span className="fatura-onceki-alt block text-[11px] text-slate-400 mt-0.5 font-mono">
+                        {islem.satirSayisi} satır · {new Date(islem.olusturma).toLocaleDateString("tr-TR")}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 hover:text-white text-xs font-bold transition-colors whitespace-nowrap"
+                      onClick={() => void islemiAc(islem.islemKimligi)}
+                      disabled={yukleniyor}
+                    >
+                      Aç →
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="fatura-onceki-bos text-center py-8 text-xs text-slate-500">
+                Henüz yarım kalan faturan yok. İlk faturanı soldan yükleyebilirsin.
+              </div>
+            )}
+          </aside>
+        </div>
+
+        {arkaPlanKapsulu}
       </div>
     );
   }
@@ -1168,85 +1316,44 @@ export default function InvoiceToProducts({
   // ─── 2. Hazırlanıyor ───────────────────────────────────────────
 
   if (adim === "okunuyor") {
-    const belgeOkundu = belge !== null;
-    const faturaTutuyor = kontrol.adetTutuyor === false
-      ? `belgede toplam ${belge?.belgeAdedi} yazıyor, tutmuyor`
-      : kontrol.tutarTutuyor === false
-        ? "belgedeki ara toplamla tutmuyor"
-        : kontrol.adetTutuyor === null && kontrol.tutarTutuyor === null
-          ? "belgede karşılaştırılacak toplam yok"
-          : "belgeyle eşleşiyor";
-    const kanitlar: Array<{ baslik: string; detay: string; durum: "tamam" | "aktif" | "bekliyor" }> = [
-      {
-        baslik: "Fatura görüntüsü alındı",
-        detay: yuklenenBelge
-          ? `${yuklenenBelge.sayfa} ${yuklenenBelge.pdf ? "sayfa PDF" : yuklenenBelge.sayfa > 1 ? "sayfa fotoğraf" : "fotoğraf"} · ${(yuklenenBelge.bayt / (1024 * 1024)).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} MB`
-          : "Belge Vixrex'e ulaştı.",
-        durum: yuklenenBelge || belge ? "tamam" : "bekliyor",
-      },
-      {
-        baslik: belgeOkundu ? `${satirlar.length} ürün satırı bulundu` : "Ürün satırları okunuyor",
-        detay: belgeOkundu
-          ? "Barkod, ürün adı, beden ve miktar satır satır çıkarıldı."
-          : "Barkod, ürün adı, miktar ve alış fiyatı satır satır çıkarılıyor.",
-        durum: belgeOkundu ? "tamam" : "aktif",
-      },
-      {
-        baslik: "Miktar ve tutar belgeyle karşılaştırıldı",
-        detay: belgeOkundu
-          ? `${kontrol.miktarOzeti || "miktar okunamadı"} · ${paraYaz(kontrol.tutarToplam)} — ${faturaTutuyor}`
-          : "Uydurma sayı kullanılmaz; belgeyle tutmayan değer işaretlenir.",
-        durum: belgeOkundu ? "tamam" : "bekliyor",
-      },
-      {
-        baslik: "Ürün kaynağı araştırılıyor",
-        detay: belgeOkundu
-          ? "Ürün kaynağı faturadaki ad, model ve barkodla aranır."
-          : "Resmî ürün kaynağı faturadaki ad, model ve barkoda göre aranıyor.",
-        durum: beklemeAsamasi === "kartlaniyor" ? "aktif" : "bekliyor",
-      },
-      {
-        baslik: "Ürün kartları hazırlanıyor",
-        detay: "Alış fiyatı satış fiyatı olarak kullanılmaz. Açıklamalar yalnız faturadaki doğrulanmış bilgiye dayanır.",
-        durum: beklemeAsamasi === "kartlaniyor" ? "aktif" : "bekliyor",
-      },
-    ];
+    const dosyaOzeti = yuklenenBelge
+      ? `${yuklenenBelge.sayfa} ${yuklenenBelge.pdf ? "sayfa PDF" : yuklenenBelge.sayfa > 1 ? "sayfa fotoğraf" : "fotoğraf"} · ${(yuklenenBelge.bayt / (1024 * 1024)).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} MB`
+      : null;
     return (
       <div className="fatura-akis">
-        <FaturaAkisBasligi adim={adim} baslik="Faturan hazırlanıyor"
-          aciklama="Faturan okunuyor ve ürün kartların hazırlanıyor. Aynı faturayı tekrar yüklemene gerek yok." />
-        <div className="fatura-okuma">
-          <div className="fatura-okuma-ring">
-            <span className="fatura-okuma-halka" aria-hidden="true" />
-            <VixrexAvatar size={64} decorative />
+        <FaturaAkisBasligi
+          adim={adim}
+          baslik={
+            beklemeAsamasi === "kartlaniyor"
+              ? "Ürün görselleri ve katalog bilgileri eşleştiriliyor"
+              : "Belgedeki bilgiler çözülüyor"
+          }
+          aciklama="Okunan her ürün satırı, adet ve alış tutarı aşağıya canlı olarak akar. Aynı faturayı tekrar yüklemene gerek yok."
+          onAdimSec={ustAdimSec}
+          okumaAktif={true}
+          kartHazir={satirlar.length > 0}
+        />
+
+        <div className="fatura-okuma-sahne page-view relative rounded-[28px] overflow-hidden">
+          <Fatura3DKristalSahne
+            asama={beklemeAsamasi === "kartlaniyor" ? 2 : 1}
+            darbeSayaci={okunanOnizlemeSatirlar.length}
+            enerji={1}
+          />
+          <div className="fatura-okuma-vinyet vignette-layer" aria-hidden="true" />
+          <div className="fatura-okuma relative z-10 flex flex-col items-center text-center py-4">
+            <FaturaCanliAkisPaneli
+              asama={beklemeAsamasi}
+              okunanSatirlar={okunanOnizlemeSatirlar}
+              dosyaAdi={yuklenenDosyaAdi}
+              dosyaOnizleme={yuklenenOnizleme}
+              dosyaOzeti={dosyaOzeti}
+              onArkaPlanaAl={() => {
+                setArkaPlanda(true);
+                setAdim("sec");
+              }}
+            />
           </div>
-          <p className="fatura-bekleme" role="status"><span className="fatura-yukleyici" aria-hidden="true" />{beklemeAsamasi === "kartlaniyor" ? "Ürün bilgileri araştırılıyor ve kartlar hazırlanıyor…" : "Fatura satırları okunuyor…"}</p>
-          <dl className="fatura-sayilar">
-            <div>
-              <dt>Satır</dt>
-              <dd>{belgeOkundu ? satirlar.length : "—"}</dd>
-            </div>
-            <div>
-              <dt>Miktar</dt>
-              <dd>{belgeOkundu ? kontrol.miktarOzeti || "okunamadı" : "—"}</dd>
-            </div>
-            <div>
-              <dt>Tutar</dt>
-              <dd>{belgeOkundu ? paraYaz(kontrol.tutarToplam) : "—"}</dd>
-            </div>
-          </dl>
-          <ol className="fatura-adim-ray">
-            {kanitlar.map((kanit, sira) => (
-              <li key={kanit.baslik} className={`fatura-adim-satir fatura-adim-satir--${kanit.durum}`}>
-                <span className="fatura-adim-no" aria-hidden="true">{String(sira + 1).padStart(2, "0")}</span>
-                <span className="fatura-adim-govde">
-                  <b>{kanit.baslik}</b>
-                  <small>{kanit.detay}</small>
-                </span>
-                <span className="fatura-adim-durum">{kanit.durum === "tamam" ? "tamam" : kanit.durum === "aktif" ? "sürüyor" : "bekliyor"}</span>
-              </li>
-            ))}
-          </ol>
         </div>
       </div>
     );
@@ -1265,21 +1372,27 @@ export default function InvoiceToProducts({
         gorsel: onizlemeKartiGorseli(satir.gorsel), durum: satir.durum === "hazir" ? "hazir" : "yayinda",
       });
     }
-    const hazirSayisi = sonuc.hazir ?? sonuc.satirlar.filter((satir) => satir.durum === "hazir").length;
+    const hazirSonucSayisi = sonuc.hazir ?? sonuc.satirlar.filter((satir) => satir.durum === "hazir").length;
     const baslik = sonuc.yayinda > 0
       ? sonuc.tuketiciDogrulandi ? "Vitrin hazır" : "Yayın kaydı alındı"
-      : hazirSayisi > 0
+      : hazirSonucSayisi > 0
         ? "Kartlar hazır — üretici izni bekleniyor"
         : "Onaylı kartların yayınlanmaya hazır";
     return (
       <div className="fatura-akis">
-        <FaturaAkisBasligi adim={adim} baslik={baslik} yayinDogrulandi={sonuc.tuketiciDogrulandi && sonuc.yayinda > 0}
+        <FaturaAkisBasligi
+          adim={adim}
+          baslik={baslik}
+          yayinDogrulandi={sonuc.tuketiciDogrulandi && sonuc.yayinda > 0}
           aciklama={sonuc.yayinda > 0
             ? sonuc.tuketiciDogrulandi ? "Ürünlerin satış fiyatlarıyla vitrinde görünüyor. Vitrinini açıp kontrol edebilirsin."
               : "Ürünlerin yayın kaydı alındı. Tüketici görünümü henüz doğrulanamadı; vitrini açıp kontrol et."
-            : hazirSayisi > 0
+            : hazirSonucSayisi > 0
               ? "Kartlar hazırlandı. Üretici görsel izni doğrulanınca vitrinde görünecek; şu an tüketiciye gösterilmiyor."
-              : "Bilgilerin taslak olarak kaydedildi. Ürünleri vitrinde göstermek için yayınla."} />
+              : "Bilgilerin taslak olarak kaydedildi. Ürünleri vitrinde göstermek için yayınla."}
+          onAdimSec={ustAdimSec}
+          kartHazir={satirlar.length > 0}
+        />
         <FaturaIslemSonucu sonuc={sonuc} kartlar={sonucKartlari} storeSlug={storeSlug} hata={hata}
           yukleniyor={yukleniyor} baglantiKopyalandi={baglantiKopyalandi}
           onYayinla={() => void taslaklariYayinla()} onPaylas={() => void vitriniPaylas()}
@@ -1293,37 +1406,159 @@ export default function InvoiceToProducts({
 
   const yaziliyor = adim === "yaziliyor";
   const kanitliSayisi = satirlar.filter((satir) => satir.sonuc === "kanitli").length;
+  const kontrolSayisi = satirlar.length - kanitliSayisi;
+  const onayliSayisi = satirlar.filter((satir) => satir.onayli).length;
   const bekleyenSatir = satirlar.length - hazirSayisi;
   const ozet = belge?.sonucOzeti;
   const izinAliciAdi = izinAliciAdiCoz(belge?.tedarikci, satirlar).aliciAdi;
 
+  const gorunenSatirlar = satirlar
+    .map((satir, index) => ({ satir, index }))
+    .filter(({ satir }) => {
+      if (kartFiltre === "hazir") return satir.sonuc === "kanitli";
+      if (kartFiltre === "kontrol") return satir.sonuc !== "kanitli";
+      if (kartFiltre === "onayli") return satir.onayli;
+      return true;
+    });
+
+  const cekmeceSatir = cekmece?.mod === "kart" ? satirlar[cekmece.index] : undefined;
+  const cekmeceDegerlendirme = cekmece?.mod === "kart" ? degerlendirmeler[cekmece.index] : undefined;
+
   return (
     <div className="fatura-akis">
-      <FaturaAkisBasligi adim={adim} baslik={`${satirlar.length} ürün kartını kontrol et`}
-        aciklama="Satış fiyatlarını belirle ve yayınlamak istediğin kartları onayla. Bilgilerin önce taslak olarak kaydedilir." />
-      <div className="fatura-baslik">
-        <h3>{satirlar.length} satır okundu</h3>
-        {otomatikTaslakRaporu && <p role="status" className="fatura-aciklama">
-          {otomatikTaslakRaporu.kaydedildi} ürün görünmez taslak olarak kaydedildi.
-          {(otomatikTaslakRaporu.birlestirmeBekleyen ?? 0) > 0
-            ? ` ${otomatikTaslakRaporu.birlestirmeBekleyen} satır için "aynı ürün mü" cevabın bekleniyor; kart açılmadı.`
-            : ""}
-          {otomatikTaslakRaporu.atlandi > 0 ? ` ${otomatikTaslakRaporu.atlandi} satır kaydedilemedi.` : ""}
-        </p>}
-        {belge?.ozetSatiri && (
-          <p className="fatura-aciklama">{belge.ozetSatiri}</p>
-        )}
-        {belge && (belge.belgeAdedi !== null || belge.belgeToplami !== null) && (
-          <p className="fatura-aciklama">
+      <FaturaAkisBasligi
+        adim={adim}
+        baslik={`${satirlar.length} Ürün Kartı Hazır`}
+        aciklama="Satış fiyatlarını belirle ve yayınlamak istediğin kartları onayla. Bilgilerin önce taslak olarak kaydedilir."
+        onAdimSec={ustAdimSec}
+        okumaAktif={okumaDevamEdiyor}
+        kartHazir={satirlar.length > 0}
+      />
+
+      {/* Cam Üst Araç Çubuğu + Kâr Marjı + Filtreler */}
+      <section className="fatura-arac-karti glass rounded-[24px] p-5 mb-7">
+        <div className="fatura-arac-ust flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400/20 to-teal-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <div>
+              <div className="fatura-kart-baslik-satir flex items-center gap-2">
+                    {otomatikTaslakRaporu && (
+                  <span className="fatura-taslak-rozet px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-semibold">Taslak kaydedildi</span>
+                )}
+              </div>
+
+              {otomatikTaslakRaporu && (
+                <p role="status" className="fatura-aciklama text-xs text-slate-400 mt-1">
+                  {otomatikTaslakRaporu.kaydedildi} ürün görünmez taslak olarak kaydedildi.
+                  {(otomatikTaslakRaporu.birlestirmeBekleyen ?? 0) > 0
+                    ? ` ${otomatikTaslakRaporu.birlestirmeBekleyen} satır için "aynı ürün mü" cevabın bekleniyor; kart açılmadı.`
+                    : ""}
+                  {otomatikTaslakRaporu.atlandi > 0 ? ` ${otomatikTaslakRaporu.atlandi} satır kaydedilemedi.` : ""}
+                </p>
+              )}
+
+              <div className="fatura-meta-serit text-xs text-slate-400 flex items-center gap-2 mt-1">
+                {belge && belge.belgeAdedi !== null && (
+                  <span>Belgede toplam miktar: {belge.belgeAdedi}</span>
+                )}
+                {belge && belge.belgeToplami !== null && (
+                  <>
+                    <span>·</span>
+                    <span>{paraYaz(belge.belgeToplami)} alış toplamı</span>
+                  </>
+                )}
+                {(kontrol.adetTutuyor === false || kontrol.tutarTutuyor === false) && (
+                  <>
+                    <span>·</span>
+                    <button
+                      type="button"
+                      className="fatura-fark-buton text-amber-300 underline font-semibold cursor-pointer"
+                      onClick={() => setCekmece({ mod: "fark" })}
+                    >
+                      Belge farkını incele
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="fatura-arac-butonlar flex items-center gap-3 flex-wrap">
+            <label className="fatura-kar-grup flex items-center gap-2 glass-light rounded-xl px-3 py-1.5 border border-white/5">
+              <span className="text-xs text-slate-400 font-medium">Alışa</span>
+              <span className="fatura-kar-kutu flex items-center gap-1">
+                <span className="fatura-kar-yuzde text-xs font-bold text-sky-400">+%</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={500}
+                  value={kar}
+                  aria-label="Alış fiyatının üzerine kâr yüzdesi"
+                  onChange={(e) => setKar(e.target.value)}
+                  disabled={yaziliyor}
+                  className="w-12 bg-transparent text-xs font-bold text-white text-center focus:outline-none"
+                />
+              </span>
+              <button
+                type="button"
+                className="fatura-kar-uygula text-[11px] font-bold text-sky-400 hover:text-white px-2 py-0.5 rounded bg-sky-500/20 transition-colors cursor-pointer"
+                onClick={karUygula}
+                disabled={yaziliyor}
+              >
+                Uygula
+              </button>
+            </label>
+
+            <button
+              type="button"
+              className="btn-ghost fatura-birincil px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              disabled={yaziliyor || !degerlendirmeler.some((d, i) => d.onaylanabilir && !satirlar[i].ayniAlisverisTekrari)}
+              onClick={() => setSatirlar((oncekiler) => oncekiler.map((satir, index) =>
+                degerlendirmeler[index].onaylanabilir && !satir.ayniAlisverisTekrari && !(satir.birlestirmeAdayi && !satir.urunId)
+                  ? { ...satir, onayli: true }
+                  : satir))}
+            >
+              Hazırları Onayla
+            </button>
+
+            <button
+              type="button"
+              className="btn-ghost fatura-ikincil px-4 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition-all cursor-pointer"
+              disabled={yaziliyor || !satirlar.some((satir) => satir.onayli)}
+              onClick={() => setSatirlar((oncekiler) => oncekiler.map((satir) => ({ ...satir, onayli: false })))}
+            >
+              Onayları kaldır
+            </button>
+          </div>
+        </div>
+
+        <div className="fatura-filtre-serit">
+          <div className="fatura-filtre-grup" role="group" aria-label="Kart filtreleri">
             {[
-              belge.belgeAdedi !== null ? `Belgede toplam miktar: ${belge.belgeAdedi}` : "",
-              belge.belgeToplami !== null ? `${paraYaz(belge.belgeToplami)} alış toplamı` : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+              { k: "tumu" as const, etiket: `Tümü (${satirlar.length})` },
+              { k: "hazir" as const, etiket: `Hazır (${kanitliSayisi})` },
+              { k: "kontrol" as const, etiket: `Kontrol (${kontrolSayisi})` },
+              { k: "onayli" as const, etiket: `Onaylı (${onayliSayisi})` },
+            ].map((f) => (
+              <button
+                key={f.k}
+                type="button"
+                onClick={() => setKartFiltre(f.k)}
+                className={`fatura-filtre-hap${kartFiltre === f.k ? " fatura-filtre-hap--aktif" : ""}`}
+              >
+                {f.etiket}
+              </button>
+            ))}
+          </div>
+          <p className="fatura-aciklama">
+            Faturadaki tutar <strong>alış fiyatıdır</strong>; satış fiyatı yerine geçmez. Satış fiyatını belirleyip onayla.
           </p>
-        )}
-      </div>
+        </div>
+      </section>
 
       {belge?.belgeUyarisi && (
         <p className="fatura-hata" role="status">
@@ -1357,16 +1592,16 @@ export default function InvoiceToProducts({
             {aday.sebep} Aynı alışverişse adetler ikinci kez eklenmez.
           </p>
           {alisverisCevaplari[aday.islemKimligi] === undefined ? (
-            <>
-              <button type="button" onClick={() => alisverisCevapla(aday, true)}>
+            <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem", flexWrap: "wrap" }}>
+              <button type="button" className="fatura-ikincil" onClick={() => alisverisCevapla(aday, true)}>
                 Evet, aynı alışveriş
               </button>
-              <button type="button" onClick={() => alisverisCevapla(aday, false)}>
+              <button type="button" className="fatura-ikincil" onClick={() => alisverisCevapla(aday, false)}>
                 Hayır, ayrı alışveriş
               </button>
-            </>
+            </div>
           ) : (
-            <p>
+            <p style={{ marginTop: "0.35rem" }}>
               {alisverisCevaplari[aday.islemKimligi]
                 ? "Aynı alışveriş olarak kaydedildi."
                 : "Ayrı alışveriş olarak kaydedildi."}
@@ -1377,331 +1612,289 @@ export default function InvoiceToProducts({
 
       {ozet && (
         <ul className="fatura-ozet-satirlari">
-          <li>
-            <strong>{ozet.kanitli ?? 0}</strong> kanıtlı
-          </li>
-          <li>
-            <strong>{ozet.eksik ?? 0}</strong> eksik bilgi
-          </li>
-          <li>
-            <strong>{ozet.celiski ?? 0}</strong> çelişki
-          </li>
-          <li>
-            <strong>{ozet.izYok ?? 0}</strong> iz bulunamadı
-          </li>
+          <li><strong>{ozet.kanitli ?? 0}</strong> kanıtlı</li>
+          <li><strong>{ozet.eksik ?? 0}</strong> eksik bilgi</li>
+          <li><strong>{ozet.celiski ?? 0}</strong> çelişki</li>
+          <li><strong>{ozet.izYok ?? 0}</strong> iz bulunamadı</li>
         </ul>
       )}
 
-      <p className="fatura-aciklama">
-        Faturadaki tutar <strong>alış fiyatıdır</strong>; satış fiyatı yerine geçmez.
-        Stok, faturadaki adettir. Eksik açıklama veya görsel kartta belirtilir.
-        <strong>Satış fiyatını</strong> yaz, kartı kontrol et ve onayla.
-      </p>
-
       {hata && <p className="fatura-hata" role="alert">{hata}</p>}
 
-      <div className="fatura-araclar">
-        <label>
-          Alış fiyatının üzerine
-          <input
-            type="number"
-            min={0}
-            max={500}
-            value={kar}
-            onChange={(e) => setKar(e.target.value)}
-            disabled={yaziliyor}
-          />
-          %
-        </label>
-        <button type="button" onClick={karUygula} disabled={yaziliyor}>
-          Fiyatlara uygula
-        </button>
-        <button type="button" disabled={yaziliyor || !degerlendirmeler.some((d, i) => d.onaylanabilir && !satirlar[i].ayniAlisverisTekrari)}
-          onClick={() => setSatirlar((oncekiler) => oncekiler.map((satir, index) =>
-            degerlendirmeler[index].onaylanabilir && !satir.ayniAlisverisTekrari && !(satir.birlestirmeAdayi && !satir.urunId)
-              ? { ...satir, onayli: true }
-              : satir))}>
-          Tümünü onayla
-        </button>
-        <button type="button" disabled={yaziliyor || !satirlar.some((satir) => satir.onayli)}
-          onClick={() => setSatirlar((oncekiler) => oncekiler.map((satir) => ({ ...satir, onayli: false })))}>
-          Onayları kaldır
-        </button>
-      </div>
+      {/* Eşit Yükseklikli Cam Ürün Kartları Izgarası (grid-cols-1 md:grid-cols-2 lg:grid-cols-3) */}
+      <div className="fatura-izgara grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+        {gorunenSatirlar.length === 0 ? (
+          <div className="fatura-onceki-bos text-center py-12 text-xs text-slate-500" style={{ gridColumn: "1 / -1" }}>
+            Bu filtrede gösterilecek ürün kartı yok.
+          </div>
+        ) : (
+          gorunenSatirlar.map(({ satir, index }) => {
+            const degerlendirme = degerlendirmeler[index];
+            const bilgi = durumBilgisi(satir);
+            const katalog = satir.katalog;
+            const urunBilgileri = katalog
+              ? buildProductDetailFacts({ metadata: faturaKatalogMetadatasi(katalog) })
+              : [];
+            const dusukGuven = satir.guven < GUVEN_ESIGI;
+            const kartGorseli = onizlemeKartiGorseli(satir.gorsel);
+            const satisSayi = fiyatSayisi(satir.satisFiyati);
+            const karOrani =
+              satisSayi !== null && satir.alisBirimFiyat !== null && satir.alisBirimFiyat > 0
+                ? Math.round(((satisSayi - satir.alisBirimFiyat) / satir.alisBirimFiyat) * 100)
+                : null;
+            const rozetSinif = satir.onayli
+              ? "fatura-rozet fatura-rozet--onayli"
+              : satir.sonuc === "kanitli" && !dusukGuven
+                ? "fatura-rozet"
+                : "fatura-rozet fatura-rozet--kontrol";
+            const rozetYazi = satir.onayli
+              ? "✓ Onaylandı"
+              : dusukGuven
+                ? "Kontrol et"
+                : KART_DURUM_ETIKETI[satir.sonuc];
 
-      <div className="fatura-izgara">
-        {satirlar.map((satir, index) => {
-          const degerlendirme = degerlendirmeler[index];
-          const bilgi = durumBilgisi(satir);
-          const katalog = satir.katalog;
-          const urunBilgileri = katalog
-            ? buildProductDetailFacts({ metadata: faturaKatalogMetadatasi(katalog) })
-            : [];
-          const dusukGuven = satir.guven < GUVEN_ESIGI;
-          const kartGorseli = onizlemeKartiGorseli(satir.gorsel);
-          return (
-            <article
-              key={`${satir.model}-${satir.barkod}-${index}`}
-              className={`fatura-kart fatura-kart-${satir.sonuc}${satir.onayli ? " fatura-kart-onayli" : ""}`}
-              aria-label={katalog?.resmiAd || satir.ad || satir.model}
-            >
-              <span className="fatura-rozet">{KART_DURUM_ETIKETI[satir.sonuc]}</span>
-              {dusukGuven && <span className="fatura-rozet fatura-rozet-suphe">Kontrol et</span>}
+            return (
+              <article
+                key={`${satir.model}-${satir.barkod}-${index}`}
+                id={`card-${index}`}
+                className={`fatura-kart product-card fatura-kart-${satir.sonuc}${satir.onayli ? " fatura-kart-onayli product-card-approved" : ""}`}
+                aria-label={katalog?.resmiAd || satir.ad || satir.model}
+              >
+                <div className="fatura-kart-medya relative w-full aspect-[4/3] bg-slate-900/60 overflow-hidden group">
+                  {kartGorseli ? (
+                    <Image
+                      className="fatura-kart-gorsel w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      src={kartGorseli}
+                      alt={katalog?.resmiAd || satir.ad}
+                      width={360}
+                      height={270}
+                      loading="lazy"
+                      unoptimized
+                    />
+                  ) : (
+                    <div className="fatura-kart-gorselsiz w-full h-full flex items-center justify-center text-xs text-slate-500 bg-slate-900/80">
+                      {yukleniyor || belge?.aramaSuruyor ? "Görsel hazırlanıyor" : "Görsel bulunamadı"}
+                    </div>
+                  )}
 
-              {kartGorseli ? (
-                <Image
-                  className="fatura-kart-gorsel"
-                  src={kartGorseli}
-                  alt={katalog?.resmiAd || satir.ad}
-                  width={96}
-                  height={96}
-                  loading="lazy"
-                  unoptimized
-                />
-              ) : (
-                <div className="fatura-kart-gorselsiz">
-                  {yukleniyor || belge?.aramaSuruyor ? "Görsel hazırlanıyor" : "Görsel bulunamadı"}
-                </div>
-              )}
-
-              {satir.model && <div className="fatura-model">{satir.model}</div>}
-              <div className="fatura-ad">{katalog?.resmiAd || satir.ad}</div>
-
-              <div className="fatura-durum">{bilgi.detay}</div>
-
-              {satir.birlestirmeAdayi && !satir.urunId && (
-                <div className="fatura-hata" role="status">
-                  <p>
-                    Vitrinde aynı ürün olabilecek bir kart var:{" "}
-                    <strong>{satir.birlestirmeAdayi.ad || "kayıtlı ürün"}</strong>. Barkod okunmadığı
-                    için aynı ürün olduğu kanıtlanamadı; bu yüzden kart açılmadan önce sana soruyoruz.
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="fatura-kart-ust-katman absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between pointer-events-none">
+                    <span className={`${rozetSinif} px-2.5 py-1 rounded-full text-[11px] font-bold backdrop-blur-md shadow-md ${satir.onayli ? "bg-emerald-500/90 text-white" : satir.sonuc === "kanitli" && !dusukGuven ? "bg-slate-900/80 text-sky-300 border border-white/10" : "bg-amber-500/80 text-white"}`}>
+                      {rozetYazi}
+                    </span>
                     <button
                       type="button"
-                      className="fatura-ikincil grow"
-                      onClick={() => void birlestirmeKarariVer(index, "birlestir")}
-                      disabled={yaziliyor || yukleniyor}
+                      className="fatura-kart-menu-btn pointer-events-auto w-7 h-7 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-300 flex items-center justify-center text-xs backdrop-blur-md transition-colors cursor-pointer"
+                      onClick={() => setCekmece({ mod: "kart", index })}
+                      title="Detay ve kod düzeltme"
+                      aria-label={`${katalog?.resmiAd || satir.ad} detaylarını aç`}
                     >
-                      Aynı ürün — kartları birleştir
-                    </button>
-                    <button
-                      type="button"
-                      className="fatura-ikincil grow"
-                      onClick={() => void birlestirmeKarariVer(index, "ayri")}
-                      disabled={yaziliyor || yukleniyor}
-                    >
-                      Farklı ürün — ayrı kart aç
+                      •••
                     </button>
                   </div>
+
+                  {satir.adet !== null && (
+                    <span className="fatura-kart-adet-hap absolute bottom-3 left-3.5 px-2.5 py-0.5 rounded-lg bg-black/60 backdrop-blur-md text-white text-[11px] font-mono font-semibold">
+                      {satir.adet}{satir.birim?.trim() ? ` ${satir.birim.trim()}` : " adet"}
+                    </span>
+                  )}
                 </div>
-              )}
 
-              {satir.sonuc !== "kanitli" && belge?.islemKimligi && (
-                <details className="fatura-duzelt">
-                  <summary>Kodu ya da markayı düzelt</summary>
-                  <label>
-                    Ürün kodu
-                    <input
-                      type="text"
-                      value={duzeltmeler[index]?.model ?? satir.model}
-                      onChange={(e) =>
-                        setDuzeltmeler((onceki) => ({
-                          ...onceki,
-                          [index]: {
-                            model: e.target.value,
-                            barkod: onceki[index]?.barkod ?? satir.barkod,
-                            marka: onceki[index]?.marka ?? satir.marka ?? "",
-                          },
-                        }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Barkod
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={duzeltmeler[index]?.barkod ?? satir.barkod}
-                      onChange={(e) =>
-                        setDuzeltmeler((onceki) => ({
-                          ...onceki,
-                          [index]: {
-                            model: onceki[index]?.model ?? satir.model,
-                            barkod: e.target.value,
-                            marka: onceki[index]?.marka ?? satir.marka ?? "",
-                          },
-                        }))
-                      }
-                    />
-                  </label>
-                  <label>
-                    Marka
-                    <input
-                      type="text"
-                      value={duzeltmeler[index]?.marka ?? satir.marka ?? ""}
-                      onChange={(e) =>
-                        setDuzeltmeler((onceki) => ({
-                          ...onceki,
-                          [index]: {
-                            model: onceki[index]?.model ?? satir.model,
-                            barkod: onceki[index]?.barkod ?? satir.barkod,
-                            marka: e.target.value,
-                          },
-                        }))
-                      }
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => void satiriDuzelt(index)}
-                    disabled={yaziliyor || duzeltilen !== null}
-                  >
-                    {duzeltilen === index ? "Aranıyor…" : "Yeniden eşleştir"}
-                  </button>
-                </details>
-              )}
+                <div className="fatura-kart-govde p-5 flex flex-col flex-1 justify-between gap-4">
+                  <div>
+                    <div className="fatura-kart-kod-satir flex items-center justify-between text-[11px] text-slate-400 font-mono mb-1.5">
+                      <span className="fatura-model">{satir.model || satir.barkod || "ÜRÜN"}</span>
+                      <span>{[satir.beden, satir.varyant].filter(Boolean).join(" · ")}</span>
+                    </div>
 
-              <div className="fatura-cipler">
-                {satir.beden && <span>{satir.beden}</span>}
-                {satir.varyant && <span>{satir.varyant}</span>}
-                {satir.adet !== null && (
-                  <span>Faturada {satir.adet}{satir.birim?.trim() ? ` ${satir.birim.trim()}` : ""}</span>
-                )}
-              </div>
+                    <div className="fatura-ad text-sm font-bold text-white leading-snug line-clamp-2">{katalog?.resmiAd || satir.ad}</div>
 
-              <div className="fatura-alis">
-                Alış: {paraYaz(satir.alisBirimFiyat)}
-                {satir.barkod && ` • Barkod: ${satir.barkod}`}
-              </div>
+                    <button
+                      type="button"
+                      className="fatura-detay-serit text-xs text-sky-400 hover:text-sky-300 font-medium mt-1.5 flex items-center gap-1 cursor-pointer"
+                      onClick={() => setCekmece({ mod: "kart", index })}
+                    >
+                      <span>
+                        {satir.birlestirmeAdayi && !satir.urunId
+                          ? "Vitrinde benzer kart var — seçim yap"
+                          : bilgi.detay}
+                      </span>
+                      <strong>Detay</strong>
+                    </button>
+                  </div>
 
-              <details className="fatura-duzelt">
-                <summary>Kaynak, fotoğraf ve ürün bilgileri</summary>
-
-              {(satir.celiski?.adaylar.length ?? 0) > 0 && (
-                <ul className="fatura-adaylar">
-                  {satir.celiski?.adaylar.map((aday) => (
-                    <li key={aday.kaynak}>
-                      {aday.kaynak ? (
-                        <a href={aday.kaynak} target="_blank" rel="noreferrer">
-                          {aday.ad}
-                        </a>
-                      ) : (
-                        aday.ad
-                      )}
-                      {aday.kaynak && Array.isArray(aday.gorseller) && (
+                  {satir.birlestirmeAdayi && !satir.urunId && (
+                    <div className="fatura-birlestir-kutu" role="status">
+                      <p>
+                        Vitrinde aynı ürün olabilecek bir kart var:{" "}
+                        <strong>{satir.birlestirmeAdayi.ad || "kayıtlı ürün"}</strong>. Barkod okunmadığı
+                        için aynı ürün olduğu kanıtlanamadı; bu yüzden kart açılmadan önce sana soruyoruz.
+                      </p>
+                      <div className="fatura-birlestir-butonlar">
                         <button
                           type="button"
-                          onClick={() => void adaySec(index, aday.kaynak)}
-                          disabled={yaziliyor || duzeltilen !== null}
+                          className="fatura-ikincil"
+                          onClick={() => void birlestirmeKarariVer(index, "birlestir")}
+                          disabled={yaziliyor || yukleniyor}
                         >
-                          Bunu seç
+                          Aynı ürün — kartları birleştir
                         </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {katalog ? (
-                <div className="fatura-eslesme">
-                  <a href={katalog.kaynak} target="_blank" rel="noreferrer">
-                    Kaynak
-                  </a>
-                  {" · "}
-                  {katalog.kaynakFirma}
-                  {" · "}
-                  {katalog.dayanak === "barkod" ? "barkod" : katalog.dayanak === "ad" ? "ürün adı" : "ürün kodu"}
-                  {" · "}
-                  {degerlendirme.gorseller.length} fotoğraf
-                  {" · "}
-                  {katalog.izinDurumu === "var"
-                    ? "üretici izni var"
-                    : "üretici fotoğrafı — izin doğrulanınca vitrinde görünür"}
-                </div>
-              ) : (
-                <div className="fatura-eslesme fatura-eslesme-yok">
-                  Resmî ürün kaynağı bulunamadı. Kart faturadaki bilgilerle taslak olarak korunur.
-                </div>
-              )}
-
-              {katalog && katalog.gorselAdaylari.length > 0 && (
-                <ul className="fatura-adaylar">
-                  {katalog.gorselAdaylari.slice(0, 3).map((aday) => (
-                    <li key={aday}>
-                      <a href={aday} target="_blank" rel="noreferrer">
-                        Fotoğraf adayı
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {katalog?.aciklama ? (
-                <p className="fatura-aciklama">{katalog.aciklama}</p>
-              ) : katalog ? (
-                <div className="fatura-durum">Kaynaktan açıklama gelmedi.</div>
-              ) : null}
-
-              {urunBilgileri.length > 0 && (
-                <section className="rounded-xl border border-[var(--owner-border)] p-3" aria-label="Ürün bilgileri">
-                  <h4 className="mb-2 text-xs font-bold text-[var(--owner-text)]">Ürün bilgileri</h4>
-                  <dl className="grid gap-2 text-xs">
-                    {urunBilgileri.map((ozellik, sira) => (
-                      <div key={`${ozellik.key}-${sira}`} className="grid grid-cols-[minmax(90px,0.65fr)_minmax(0,1fr)] gap-3">
-                        <dt className="font-semibold text-[var(--owner-muted)]">{ozellik.label}</dt>
-                        <dd className="break-words text-[var(--owner-text)]">{ozellik.value}</dd>
+                        <button
+                          type="button"
+                          className="fatura-ikincil"
+                          onClick={() => void birlestirmeKarariVer(index, "ayri")}
+                          disabled={yaziliyor || yukleniyor}
+                        >
+                          Farklı ürün — ayrı kart aç
+                        </button>
                       </div>
-                    ))}
-                  </dl>
-                </section>
-              )}
-              {katalog?.dogrulamaDurumu && (
-                <p className="fatura-durum">Google eşleşmesi: {katalog.dogrulamaDurumu}</p>
-              )}
-              </details>
+                    </div>
+                  )}
 
-              <label className="fatura-fiyat">
-                Satış fiyatı
-                <input
-                  aria-label={`${katalog?.resmiAd || satir.ad} satış fiyatı`}
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={satir.satisFiyati}
-                  onChange={(e) => satirGuncelle(index, { satisFiyati: e.target.value })}
-                  disabled={yaziliyor}
-                />
-              </label>
-              <button type="button" className={`fatura-onay${satir.onayli ? " fatura-onay-acik" : ""}`}
-                aria-pressed={satir.onayli}
-                disabled={yaziliyor || satir.ayniAlisverisTekrari || Boolean(satir.birlestirmeAdayi && !satir.urunId) || (!degerlendirme.onaylanabilir && !satir.onayli)}
-                onClick={() => satirGuncelle(index, { onayli: !satir.onayli })}>
-                {satir.onayli ? "✓ Onaylandı" : "Kartı onayla"}
-              </button>
+                  <details className="fatura-duzelt">
+                    <summary>Kaynak, fotoğraf ve ürün bilgileri</summary>
 
-              {degerlendirme.bilgiEksikleri.length > 0 && (
-                <ul className="fatura-eksikler">
-                  {degerlendirme.bilgiEksikleri.map((eksik) => (
-                    <li key={eksik}>{eksik}</li>
-                  ))}
-                </ul>
-              )}
+                    {(satir.celiski?.adaylar.length ?? 0) > 0 && (
+                      <ul className="fatura-adaylar">
+                        {satir.celiski?.adaylar.map((aday) => (
+                          <li key={aday.kaynak}>
+                            {aday.kaynak ? (
+                              <a href={aday.kaynak} target="_blank" rel="noreferrer">{aday.ad}</a>
+                            ) : (
+                              aday.ad
+                            )}
+                            {aday.kaynak && Array.isArray(aday.gorseller) && (
+                              <button
+                                type="button"
+                                onClick={() => void adaySec(index, aday.kaynak)}
+                                disabled={yaziliyor || duzeltilen !== null}
+                              >
+                                Bunu seç
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
 
-              {satir.ayniAlisverisTekrari && (
-                <p className="fatura-hata" role="status">
-                  Bu ürün aynı alışverişin ilk belgesinde zaten var; stok ikinci kez eklenmez.
-                </p>
-              )}
-            </article>
-          );
-        })}
+                    {katalog ? (
+                      <div className="fatura-eslesme">
+                        <a href={katalog.kaynak} target="_blank" rel="noreferrer">Kaynak</a>
+                        {" · "}
+                        {katalog.kaynakFirma}
+                        {" · "}
+                        {katalog.dayanak === "barkod" ? "barkod" : katalog.dayanak === "ad" ? "ürün adı" : "ürün kodu"}
+                        {" · "}
+                        {degerlendirme.gorseller.length} fotoğraf
+                        {" · "}
+                        {katalog.izinDurumu === "var"
+                          ? "üretici izni var"
+                          : "üretici fotoğrafı — izin doğrulanınca vitrinde görünür"}
+                      </div>
+                    ) : (
+                      <div className="fatura-eslesme fatura-eslesme-yok">
+                        Resmî ürün kaynağı bulunamadı. Kart faturadaki bilgilerle taslak olarak korunur.
+                      </div>
+                    )}
+
+                    {katalog?.aciklama ? (
+                      <p className="fatura-aciklama" style={{ marginTop: "0.4rem" }}>{katalog.aciklama}</p>
+                    ) : katalog ? (
+                      <div className="fatura-durum">Kaynaktan açıklama gelmedi.</div>
+                    ) : null}
+
+                    {urunBilgileri.length > 0 && (
+                      <section className="mt-2 rounded-xl border border-white/10 p-2.5" aria-label="Ürün bilgileri">
+                        <h4 className="mb-1.5 text-xs font-bold text-white">Ürün bilgileri</h4>
+                        <dl className="grid gap-1.5 text-xs">
+                          {urunBilgileri.map((ozellik, sira) => (
+                            <div key={`${ozellik.key}-${sira}`} className="grid grid-cols-[minmax(80px,0.65fr)_minmax(0,1fr)] gap-2">
+                              <dt className="font-semibold text-slate-400">{ozellik.label}</dt>
+                              <dd className="break-words text-slate-100">{ozellik.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </section>
+                    )}
+
+                    {katalog?.dogrulamaDurumu && (
+                      <p className="fatura-durum" style={{ marginTop: "0.35rem" }}>
+                        Katalog doğrulaması: {katalog.dogrulamaDurumu}
+                      </p>
+                    )}
+                  </details>
+
+                  {/* Alt Sabit Fiyat + Onay Bloğu */}
+                  <div className="fatura-kart-alt pt-4 border-t border-white/5 flex flex-col gap-3">
+                    <div className="fatura-fiyat-izgara grid grid-cols-2 gap-3">
+                      <div className="fatura-alis-kutu bg-black/30 rounded-xl p-2.5 border border-white/5">
+                        <span className="text-[10px] text-slate-400 font-medium block">Alış</span>
+                        <strong className="text-xs font-bold text-slate-200 font-mono block mt-0.5">{paraYaz(satir.alisBirimFiyat)}</strong>
+                      </div>
+
+                      <label className="fatura-fiyat bg-black/40 rounded-xl p-2.5 border border-sky-400/30 focus-within:border-sky-400 transition-colors block">
+                        <span className="fatura-satis-etiket flex items-center justify-between text-[10px] text-slate-400 font-medium">
+                          <span>Satış</span>
+                          {karOrani !== null && <span className="fatura-kar-rozet text-[9px] font-bold text-emerald-400 font-mono">+%{karOrani}</span>}
+                        </span>
+                        <span className="fatura-satis-giris-satir flex items-center mt-0.5">
+                          <input
+                            aria-label={`${katalog?.resmiAd || satir.ad} satış fiyatı`}
+                            inputMode="decimal"
+                            placeholder="0,00"
+                            value={satir.satisFiyati}
+                            onChange={(e) => satirGuncelle(index, { satisFiyati: e.target.value })}
+                            disabled={yaziliyor}
+                            className="w-full bg-transparent text-xs font-bold text-white font-mono focus:outline-none"
+                          />
+                          <span className="fatura-tl-birim text-[10px] text-slate-400 ml-1">TL</span>
+                        </span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`fatura-onay w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${satir.onayli ? "fatura-onay-acik bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30" : "btn-primary"}`}
+                      aria-pressed={satir.onayli}
+                      disabled={yaziliyor || satir.ayniAlisverisTekrari || Boolean(satir.birlestirmeAdayi && !satir.urunId) || (!degerlendirme.onaylanabilir && !satir.onayli)}
+                      onClick={() => satirGuncelle(index, { onayli: !satir.onayli })}
+                    >
+                      {satir.onayli ? (
+                        <>
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                          ✓ Onaylandı
+                        </>
+                      ) : (satir.birlestirmeAdayi && !satir.urunId ? "Önce birleştirme seç" : "Kartı onayla")}
+                    </button>
+
+                    {degerlendirme.bilgiEksikleri.length > 0 && (
+                      <ul className="fatura-eksikler">
+                        {degerlendirme.bilgiEksikleri.map((eksik) => (
+                          <li key={eksik}>{eksik}</li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {satir.ayniAlisverisTekrari && (
+                      <p className="fatura-hata" role="status">
+                        Bu ürün aynı alışverişin ilk belgesinde zaten var; stok ikinci kez eklenmez.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
 
+      {/* Üretici İzin Köprüsü */}
       {satirlar.length > 0 && Boolean(izinAliciAdi) && (
-        <section className="fatura-araclar grid gap-3" aria-label="Üretici İzin Köprüsü">
+        <section className="fatura-izin-paneli" aria-label="Üretici İzin Köprüsü">
           <div>
             <h4>Üretici İzin Köprüsü</h4>
-            <p className="fatura-aciklama">
+            <p className="fatura-aciklama" style={{ marginTop: "0.25rem" }}>
               Faturadaki ürünler için tek tıkla görsel kullanım izni bağlantısı oluşturun. Alış fiyatı, VKN, iskonto ve ETTN paylaşılmaz.
             </p>
           </div>
@@ -1727,7 +1920,7 @@ export default function InvoiceToProducts({
                 readOnly
                 aria-label="Üretici onay bağlantısı"
                 value={izinLinki}
-                className="w-full rounded-lg border border-[var(--owner-border)] bg-[var(--owner-bg-soft)] px-3 py-2 text-xs text-[var(--owner-text)]"
+                className="w-full rounded-xl border border-white/10 bg-[#040A18] px-3 py-2 text-xs text-sky-300 font-mono"
               />
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1765,19 +1958,44 @@ export default function InvoiceToProducts({
           Kalan satırların araştırmasına devam et
         </button>
       )}
-      <div className="fatura-alt-cubuk">
-        <span>
-          {hazirSayisi} / {satirlar.length} hazır · onaylananlar taslak kaydedilir
-        </span>
-        <button
-          type="button"
-          onClick={() => void vitrineYaz()}
-          disabled={hazirSayisi === 0 || yaziliyor}
-        >
-          {yaziliyor ? "Bilgiler kaydediliyor…" : `${hazirSayisi} kartla devam et`}
-        </button>
-        {onClose && <button type="button" className="fatura-ikincil"
-          onClick={() => void kapat()} disabled={yaziliyor || yukleniyor}>Kapat</button>}
+
+      {/* Yüzen Alt Yayın Kapsülü */}
+      <div className="fatura-alt-cubuk sticky bottom-6 mt-8 z-30">
+        <div className="glass max-w-2xl mx-auto rounded-2xl p-4 px-6 flex items-center justify-between shadow-2xl shadow-black/80 border border-white/10 fatura-alt-cubuk-ic">
+          <div className="fatura-yayin-sol flex items-center gap-3">
+            <span className="fatura-yayin-sayac w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center font-mono">
+              {hazirSayisi}/{satirlar.length}
+            </span>
+            <div>
+              <p className="text-xs font-bold text-white tracking-tight">
+                {hazirSayisi} / {satirlar.length} hazır
+              </p>
+              <p className="text-[11px] text-slate-400">
+                onaylananlar taslak kaydedilir
+              </p>
+            </div>
+          </div>
+          <div className="fatura-yayin-sag flex items-center gap-2">
+            <button
+              type="button"
+              className="btn-primary fatura-birincil px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              onClick={() => void vitrineYaz()}
+              disabled={hazirSayisi === 0 || yaziliyor}
+            >
+              {yaziliyor ? "Bilgiler kaydediliyor…" : `${hazirSayisi} kartla devam et`}
+            </button>
+            {onClose && (
+              <button
+                type="button"
+                className="btn-ghost fatura-ikincil px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+                onClick={() => void kapat()}
+                disabled={yaziliyor || yukleniyor}
+              >
+                Kapat
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {bekleyenSatir > 0 && (
@@ -1789,6 +2007,47 @@ export default function InvoiceToProducts({
           )}
         </p>
       )}
+
+      {/* Sağdan Açılan Detay & Kod Düzeltme Çekmecesi */}
+      <FaturaDetayCekmecesi
+        acik={cekmece !== null}
+        mod={cekmece?.mod ?? "kart"}
+        onKapat={() => setCekmece(null)}
+        satir={cekmeceSatir}
+        satirIndex={cekmece?.mod === "kart" ? cekmece.index : undefined}
+        gorselSayisi={cekmeceDegerlendirme?.gorseller.length ?? 0}
+        duzeltmeDegeri={cekmece?.mod === "kart" ? duzeltmeler[cekmece.index] : undefined}
+        onDuzeltmeDegis={(alan, deger) => {
+          if (cekmece?.mod !== "kart" || !cekmeceSatir) return;
+          const idxCek = cekmece.index;
+          setDuzeltmeler((onceki) => ({
+            ...onceki,
+            [idxCek]: {
+              model: alan === "model" ? deger : (onceki[idxCek]?.model ?? cekmeceSatir.model),
+              barkod: alan === "barkod" ? deger : (onceki[idxCek]?.barkod ?? cekmeceSatir.barkod),
+              marka: alan === "marka" ? deger : (onceki[idxCek]?.marka ?? cekmeceSatir.marka ?? ""),
+            },
+          }));
+        }}
+        onSatirDuzelt={() => {
+          if (cekmece?.mod === "kart") void satiriDuzelt(cekmece.index);
+        }}
+        onAdaySec={(kaynak) => {
+          if (cekmece?.mod === "kart") void adaySec(cekmece.index, kaynak);
+        }}
+        duzeltiliyor={duzeltilen !== null}
+        yaziliyor={yaziliyor}
+        islemKimligiVar={Boolean(belge?.islemKimligi)}
+        farkOzeti={{
+          satirSayisi: kontrol.satirSayisi,
+          miktarOzeti: kontrol.miktarOzeti,
+          belgeAdedi: belge?.belgeAdedi ?? null,
+          adetTutuyor: kontrol.adetTutuyor,
+          tutarToplam: paraYaz(kontrol.tutarToplam),
+          araToplam: kontrol.araToplam != null ? paraYaz(kontrol.araToplam) : null,
+          tutarTutuyor: kontrol.tutarTutuyor,
+        }}
+      />
     </div>
   );
 }
