@@ -56,7 +56,7 @@ insert into public.legal_documents (
   ]$json$::jsonb,
   encode(sha256('privacy-2026-11-30'::bytea), 'hex'),
   true,
-  now()
+  now()),
 (
   'terms',
   'terms-2026-11-30',
@@ -155,4 +155,4 @@ insert into public.legal_documents (
   true,
   now()
 );
-),
+
