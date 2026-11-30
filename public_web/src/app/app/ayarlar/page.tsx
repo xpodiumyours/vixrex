@@ -170,7 +170,12 @@ export default function AyarlarPage() {
                 <p role="alert" className="mt-3 rounded-xl border border-[var(--owner-error)]/40 bg-[var(--owner-error)]/10 p-3 text-sm text-[var(--owner-error)]">
                   {cikisHata}
                 </p>
-              ) : null}
+              ) : (
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Link href="/giris" className="owner-button-primary inline-flex px-4 py-2 text-xs">Hesap oluştur veya giriş yap</Link>
+              <Link href="/app" className="owner-button-secondary inline-flex px-4 py-2 text-xs">Vitrinime dön</Link>
+            </div>
+          )}
               <button
                 type="button"
                 className="owner-button-secondary mt-4 w-full"

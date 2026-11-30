@@ -113,7 +113,11 @@ export default function BildirimlerPage() {
           <div className="owner-card p-5 text-sm text-[var(--owner-muted)]" role="status">Bildirimler yükleniyor…</div>
         ) : bildirimler.length === 0 ? (
           <div className="owner-card p-8 text-center text-sm leading-6 text-[var(--owner-muted)]">
-            Henüz bildirim yok. Yeni randevu talepleri ve durum güncellemeleri burada görünür.
+            <p>Henüz bildirim yok. Yeni randevu talepleri ve durum güncellemeleri burada görünür.</p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <Link href="/app/urunler?fatura=1" className="owner-button-primary inline-flex px-4 py-2 text-xs">Faturadan ürün ekle</Link>
+              <Link href="/app" className="owner-button-secondary inline-flex px-4 py-2 text-xs">Vitrinime dön</Link>
+            </div>
           </div>
         ) : (
           <div className="space-y-3">

@@ -25,6 +25,24 @@ export default function UrunlerPage() {
   const [store, setStore] = useState<Store | null>(null);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState("");
+  const [faturaModu, setFaturaModu] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fatura") === "1",
+  );
+
+  useEffect(() => {
+    const sync = () => setFaturaModu(new URLSearchParams(window.location.search).get("fatura") === "1");
+    const onEvent = (e: Event) => {
+      const detay = (e as CustomEvent<{ fatura?: boolean }>).detail;
+      if (typeof detay?.fatura === "boolean") setFaturaModu(detay.fatura);
+      else sync();
+    };
+    window.addEventListener("popstate", sync);
+    window.addEventListener("vixrex:fatura-modu", onEvent);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("vixrex:fatura-modu", onEvent);
+    };
+  }, []);
 
   const yukle = useCallback(async () => {
     setYukleniyor(true);
@@ -127,8 +145,12 @@ export default function UrunlerPage() {
     return (
       <div className="owner-shell p-4 sm:p-6">
         <div className="mx-auto max-w-7xl rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
-          <p className="text-sm font-bold text-white">{hata || "Vitrin yok"}</p>
-          <Link href="/app" className="owner-button-primary mt-4 inline-flex">Vitrinime dön</Link>
+          <p className="text-sm font-bold text-white">{hata || "Henüz aktif vitrinin yok"}</p>
+          <p className="mt-2 text-xs text-white/60">Fatura yükleyerek ya da vitrinini adım adım kurarak hemen başlayabilirsin.</p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/app/urunler?fatura=1" className="owner-button-primary inline-flex">Fatura ile vitrin oluştur</Link>
+            <Link href="/app" className="owner-button-secondary inline-flex">Vitrinini kur</Link>
+          </div>
         </div>
       </div>
     );
@@ -139,7 +161,7 @@ export default function UrunlerPage() {
       <div className="mx-auto max-w-7xl space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-[22px] font-black text-white">Faturadan ürün kartı</h1>
+            <h1 className="text-[22px] font-black text-white">{faturaModu ? "Faturadan ürün kartı" : "Ürünlerim"}</h1>
             <p className="text-sm text-white/60">{store.name}</p>
           </div>
           <Link href="/app" className="owner-button-secondary">← Pano</Link>

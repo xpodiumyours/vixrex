@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { KesfetIkonu, StorefrontIkonu } from "@/components/site/icons";
 import { useAppShell } from "@/components/app/AppShellContext";
 import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
@@ -74,7 +74,7 @@ const NAV: NavItem[] = [
     href: "/app",
     label: "Vitrinim",
     icon: (boyut) => <StorefrontIkonu boyut={boyut} />,
-    match: (p: string) => p === "/app" || p.startsWith("/app/urunler"),
+    match: (p: string) => p === "/app",
   },
   {
     href: "/kesfet",
@@ -102,6 +102,38 @@ export function AppSidebar() {
   const { globalSearch, setGlobalSearch, hasOwnerStore } = useAppShell();
   const kesfetSayfasi = pathname.startsWith("/kesfet");
   const yonetimMenusuGoster = !kesfetSayfasi || hasOwnerStore;
+  const [faturaModu, setFaturaModu] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fatura") === "1",
+  );
+
+  useEffect(() => {
+    const guncelle = () => {
+      setFaturaModu(new URLSearchParams(window.location.search).get("fatura") === "1");
+    };
+    const ozelGuncelle = (e: Event) => {
+      const detay = (e as CustomEvent<{ fatura?: boolean }>).detail;
+      if (typeof detay?.fatura === "boolean") setFaturaModu(detay.fatura);
+      else guncelle();
+    };
+    guncelle();
+    window.addEventListener("popstate", guncelle);
+    window.addEventListener("vixrex:fatura-modu", ozelGuncelle);
+    return () => {
+      window.removeEventListener("popstate", guncelle);
+      window.removeEventListener("vixrex:fatura-modu", ozelGuncelle);
+    };
+  }, [pathname]);
+
+  function faturaSekmesiniBildir(aktif: boolean) {
+    setFaturaModu(aktif);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("vixrex:fatura-modu", { detail: { fatura: aktif } }));
+    }
+  }
+
+  const urunlerSayfasinda = pathname.startsWith("/app/urunler");
+  const faturaSekmesiAktif = urunlerSayfasinda && faturaModu;
+  const urunlerSekmesiAktif = urunlerSayfasinda && !faturaModu;
 
   function onSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -168,15 +200,23 @@ export function AppSidebar() {
             </p>
             <Link
               href="/app/urunler?fatura=1"
-              className="my-1 flex min-h-10 items-center gap-2.5 rounded-xl border border-lp-primary/40 bg-lp-primary/15 px-3 text-[12.5px] font-extrabold text-lp-text transition-colors hover:bg-lp-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary"
+              aria-current={faturaSekmesiAktif ? "page" : undefined}
+              onClick={() => faturaSekmesiniBildir(true)}
+              className={`my-1 flex min-h-10 items-center gap-2.5 rounded-xl border px-3 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
+                faturaSekmesiAktif
+                  ? "border-lp-primary/60 bg-lp-primary/20 font-extrabold text-lp-text"
+                  : "border-lp-primary/25 bg-lp-primary/10 font-bold text-lp-text/90 hover:bg-lp-primary/20"
+              }`}
             >
               <span className="text-lp-secondary"><FaturaIkonu boyut={18} /></span>
               Faturadan Ürün Ekle
             </Link>
             <Link
               href="/app/urunler"
+              aria-current={urunlerSekmesiAktif ? "page" : undefined}
+              onClick={() => faturaSekmesiniBildir(false)}
               className={`my-[2px] flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
-                pathname.startsWith("/app/urunler")
+                urunlerSekmesiAktif
                   ? "font-extrabold text-lp-text bg-lp-surface-soft"
                   : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}

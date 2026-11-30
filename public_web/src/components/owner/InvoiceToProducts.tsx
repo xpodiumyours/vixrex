@@ -1186,8 +1186,8 @@ export default function InvoiceToProducts({
 
         {hata && <p className="fatura-hata" role="alert">{hata}</p>}
 
-        <div className="fatura-yukleme-grid grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          <section className="fatura-yukleme-portal spatial-drop lg:col-span-8 rounded-[30px] p-6 sm:p-9 text-center relative overflow-hidden group">
+        <div className="fatura-yukleme-grid">
+          <section className="fatura-yukleme-portal spatial-drop rounded-[30px] p-6 sm:p-9 text-center relative overflow-hidden group">
             <div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/10 text-sky-400 text-xs font-semibold tracking-wide uppercase mb-6 fatura-adim-etiket">
                 <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse fatura-enerji-nokta" aria-hidden="true" />
@@ -1268,7 +1268,7 @@ export default function InvoiceToProducts({
             </div>
           </section>
 
-          <aside className="fatura-onceki glass lg:col-span-4 flex flex-col gap-5 rounded-[28px] p-6">
+          <aside className="fatura-onceki glass flex flex-col gap-5 rounded-[28px] p-6">
             <div className="fatura-onceki-ust flex items-center justify-between pb-4 border-b border-white/5">
               <div>
                 <h4 className="text-sm font-bold text-white tracking-tight">Devam edebileceğin faturalar</h4>
@@ -1304,7 +1304,7 @@ export default function InvoiceToProducts({
               </ul>
             ) : (
               <div className="fatura-onceki-bos text-center py-8 text-xs text-slate-500">
-                Henüz yarım kalan faturan yok. İlk faturanı soldan yükleyebilirsin.
+                Henüz yarım kalan faturan yok. İlk faturanı yüklediğinde işlem kaydı burada görünür; kaldığın yerden tek tıkla devam edebilirsin.
               </div>
             )}
           </aside>
