@@ -1,7 +1,6 @@
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { describe, expect, it } from "vitest";
-import { AYLIK_PREMIUM_BEDEL } from "@/lib/fiyatlandirma";
 
 function yorumsuz(kaynak: string): string {
   return kaynak
@@ -54,11 +53,11 @@ describe("Keşfet kartı 'Kirala' CTA'sı", () => {
     expect(kart).toContain('name="recaptchaToken"');
   });
 
-  it("fiyat vaadi vitrin CTA'sıyla aynı", () => {
-    expect(AYLIK_PREMIUM_BEDEL).toBe("Aylık 1295 TL");
-    expect(kart).toContain("{AYLIK_PREMIUM_BEDEL}");
-    expect(kart).toContain("14 gün ücretsiz dene");
-    expect(kart).not.toMatch(/\\d+\\s*TL/);
+  it("Play Store uyumu: örnek şablon kartında abonelik fiyatı gösterilmez", () => {
+    expect(kart).toContain("Ücretsiz dene");
+    expect(kart).toContain("Hazır vitrin şablonu");
+    expect(kart).not.toContain("AYLIK_PREMIUM_BEDEL");
+    expect(kart).not.toMatch(/\d+\s*TL/);
   });
 
   it("kiralık ayrımı is_demo'dan gelen alana bakar", () => {
