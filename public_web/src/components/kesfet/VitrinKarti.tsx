@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import type { KesfetVitrini } from "@/lib/explore";
 import { useKesfetKirala } from "@/lib/useKesfetKirala";
-import { AYLIK_PREMIUM_BEDEL, PREMIUM_DEGIL_ROZET } from "@/lib/fiyatlandirma";
+import { PREMIUM_DEGIL_ROZET } from "@/lib/fiyatlandirma";
 import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
 
 export type PremiumBilgisi = {
@@ -183,8 +183,8 @@ export function VitrinKarti({
 
             {vitrin.kiralikMi ? (
               <p className="flex min-w-0 items-baseline gap-1.5 text-xs">
-                <span className="shrink-0 font-extrabold text-amber-400">{AYLIK_PREMIUM_BEDEL}</span>
-                <span className="truncate text-[11px] text-slate-300">· 14 gün ücretsiz dene</span>
+                <span className="shrink-0 font-extrabold text-amber-400">Ücretsiz dene</span>
+                <span className="truncate text-[11px] text-slate-300">· Hazır vitrin şablonu</span>
               </p>
             ) : null}
 

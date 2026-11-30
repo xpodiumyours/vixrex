@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { VitrinIkon } from "./components/VitrinIkon";
-import { AYLIK_PREMIUM_BEDEL } from "@/lib/fiyatlandirma";
 
 /** Eylem butonunun arkasındaki şema alanı.
  *
@@ -1401,16 +1400,16 @@ export default function VitrinProfileView({
             {/* Fiyat modeli: Pilot dönemde ücretsiz kullanım, tek kaynaktan gelen abonelik bilgisi. */}
             <div className="vitrin-card mt-8 inline-flex flex-col items-center rounded-2xl px-8 py-6">
               <span className="text-3xl font-extrabold tracking-tight text-white">
-                {AYLIK_PREMIUM_BEDEL}
+                Ücretsiz dene
               </span>
               <span className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Kiralık vitrin aboneliği
+                Hazır vitrin şablonu
               </span>
               <a
                 href={`/rent-demo?slug=${encodeURIComponent(storeSlug)}`}
                 className="vitrin-btn-primary mt-4 rounded-xl px-8 py-3 text-sm font-bold text-white transition"
               >
-                Bu vitrini kirala
+                Bu şablonla vitrinini kur
               </a>
               <span className="mt-3 text-[11px] text-slate-400">
                 Hemen dene, kod bilmene gerek yok · Vitrindeki fiyatlar

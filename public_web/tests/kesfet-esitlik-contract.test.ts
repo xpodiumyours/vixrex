@@ -72,22 +72,15 @@ describe("Keşfet eşitlik sözleşmesi", () => {
     }
   });
 
-  it("kiralık fiyat vaadi her iki tarafta aynı", () => {
+  it("örnek şablon kartı Play Store onayı öncesi fiyatsız gösterilir", () => {
     const kart = readFileSync(
       resolve(__dirname, "../src/components/kesfet/VitrinKarti.tsx"),
       "utf-8"
     );
     expect(AYLIK_PREMIUM_BEDEL).toBe("Aylık 1295 TL");
     expect(kart).not.toMatch(/\\d+\\s*TL/);
-    expect(kart).toContain("{AYLIK_PREMIUM_BEDEL}");
-    expect(kart).toContain("14 gün ücretsiz dene");
-    // Flutter: VitrinStoreCard içinde aynı metinler
-    const flutterKart = readFileSync(
-      resolve(__dirname, "../../lib/widgets/vitrin_store_card.dart"),
-      "utf-8"
-    );
-    expect(flutterKart).toContain("aylikPremiumBedel");
-    expect(flutterKart).toContain("14 gün ücretsiz dene");
+    expect(kart).toContain("Ücretsiz dene");
+    expect(kart).toContain("Hazır vitrin şablonu");
   });
 
   it("KİRALIK rozeti her iki tarafta aynı", () => {

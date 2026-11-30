@@ -1,7 +1,6 @@
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { describe, expect, it } from "vitest";
-import { AYLIK_PREMIUM_BEDEL } from "@/lib/fiyatlandirma";
 
 const viewSource = readFileSync(
   resolve(__dirname, "../src/app/v/[slug]/VitrinProfileView.tsx"),
@@ -38,10 +37,11 @@ describe("demo vitrin 'Bu vitrini kirala' CTA — pilot dönemde ücretsiz, güv
     expect(ctaBlock).not.toContain("+ KDV");
   });
 
-  it("dürüst fiyat bilgisi var: tek kaynaktan gelen bedel cümlesi + abonelik açıklaması", () => {
-    expect(AYLIK_PREMIUM_BEDEL).toBe("Aylık 1295 TL");
-    expect(ctaBlock).toContain("{AYLIK_PREMIUM_BEDEL}");
-    expect(ctaBlock).toContain("Kiralık vitrin aboneliği");
+  it("Play Store onayı öncesi abonelik fiyatı gösterilmez; ücretsiz şablon çağrısı vardır", () => {
+    expect(ctaBlock).toContain("Ücretsiz dene");
+    expect(ctaBlock).toContain("Hazır vitrin şablonu");
+    expect(ctaBlock).not.toContain("AYLIK_PREMIUM_BEDEL");
+    expect(ctaBlock).not.toContain("1295 TL");
   });
 
   it("vitrindeki fiyatların örnek ürün fiyatı olduğunu söyler", () => {
