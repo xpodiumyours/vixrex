@@ -415,7 +415,7 @@ export async function kartPresetYanitiniOku(cevap: Response, okuma: GoruSonucu, 
     };
     const kanonik = tekrarlar.get(sira);
     if (!kart || bosKart(kart, s) || !Object.hasOwn(DURUMLAR, kart.dogrulamaDurumu)) {
-      const kaynak = kanonik !== undefined && yeniAkis ? kartBilgileri.get(kanonik) : undefined;
+      const kaynak = kanonik !== undefined ? kartBilgileri.get(kanonik) : undefined;
       if (kanonik !== undefined && kaynak) {
         return { ...s, ...grupKimligi, ...kaynak, eksikler: [...kaynak.eksikler, tekrarUyarisi(kanonik)] };
       }
@@ -426,19 +426,13 @@ export async function kartPresetYanitiniOku(cevap: Response, okuma: GoruSonucu, 
         eksikler: [...(s.eksikler ?? []), "Ürün kartı bu satır için üretilemedi."],
       };
     }
-    if (kanonik !== undefined && !yeniAkis) {
-      return {
-        ...s, ...grupKimligi,
-        eksikler: [...(s.eksikler ?? []), tekrarUyarisi(kanonik)],
-      };
-    }
     const bilgi = kartBilgisi(kart, s);
     if (kanonik !== undefined) {
       const kaynak = kartBilgileri.get(kanonik) ?? bilgi;
       return { ...s, ...grupKimligi, ...kaynak, eksikler: [...kaynak.eksikler, tekrarUyarisi(kanonik)] };
     }
     eslesen += 1;
-    if (yeniAkis) kartBilgileri.set(i + 1, bilgi);
+    kartBilgileri.set(i + 1, bilgi);
     return { ...s, ...grupKimligi, ...bilgi };
   });
   if (kapsamsiz.length && !yeniAkis) throw new Error(KART_KAPSAMI_KODU);

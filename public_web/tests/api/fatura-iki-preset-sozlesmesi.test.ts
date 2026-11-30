@@ -153,6 +153,8 @@ describe("gerçek ikinci preset JSON sözleşmesi",()=>{
     expect(satirdanFaturaTaslagi(satirlar[1])).toMatchObject({
       duplicateGroup:"barkod:8691234567890",canonicalRowId:"1",
     });
+    expect(result.sonuc.satirlar[1].siteGorsel).toBe(result.sonuc.satirlar[0].siteGorsel);
+    expect(result.sonuc.satirlar[1].ad).toBe(result.sonuc.satirlar[0].ad);
   });
   it("eski yol düz/karma biçimi kabul etmeye devam eder",async()=>{
     vi.stubEnv("PRESET_AKIS","mevcut");
