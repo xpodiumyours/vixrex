@@ -133,4 +133,20 @@ describe("kartın kaynak kaydı", () => {
       officialDomain: "sehermensucat.com",
     })).toBeNull();
   });
+
+  it("www, sondaki slash, takip parametresi ve düz metin kaynak listesi sahte uyumsuzluk üretmez", () => {
+    expect(kaynakDenetimi({
+      resmiSayfa: "https://www.sehermensucat.com/urun/",
+      kaynaklar: [{ url: "https://sehermensucat.com/urun?utm_source=google#ozellikler" }],
+      officialDomain: "sehermensucat.com",
+    })).toBeNull();
+    expect(kaynakDenetimi({
+      resmiSayfa: "https://sehermensucat.com/ürün",
+      kaynaklar: ["https://sehermensucat.com/%C3%BCr%C3%BCn"],
+      officialDomain: "sehermensucat.com",
+    })).toBeNull();
+    expect(tekKartSozlesmesi(kart({
+      sources: ["https://www.sehermensucat.com/urun/"],
+    })).dogrulanmis).toBe(true);
+  });
 });
