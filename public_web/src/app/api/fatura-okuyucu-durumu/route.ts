@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { faturaPrizAnahtari } from "@/lib/faturaPriz";
+import { faturaPrizAnahtari } from "@/lib/faturaPrizAyarlari";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const dynamic = "force-dynamic";
