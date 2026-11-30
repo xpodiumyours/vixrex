@@ -90,7 +90,7 @@ describe("fatura ile vitrin oluştur — mevcut ekranlar arası akış ve 4 tekn
     expect(urunler).toContain('fetch("/api/create-draft-store"');
     expect(urunler).toContain("storePublished={store.is_published !== false}");
     expect(sonuc).toContain("Vitrini Tamamla ve Yayınla →");
-    expect(sonuc).toContain('href="/app"');
+    expect(sonuc).toContain('href="/app/vixrex"');
     expect(editor).toContain("router.push(`/v/${encodeURIComponent(body.slug)}?editor=1`)");
   });
 });

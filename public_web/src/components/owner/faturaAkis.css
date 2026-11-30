@@ -494,12 +494,12 @@
   place-items: center;
   flex-shrink: 0;
 }
-.fatura-akan-detay { min-width: 0; display: grid; gap: 0.15rem; }
-.fatura-akan-baslik-satir { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
-.fatura-akan-kod { font-size: 0.68rem; font-weight: 800; color: #38BDF8; text-transform: uppercase; letter-spacing: 0.05em; }
-.fatura-akan-ad { font-size: 0.82rem; font-weight: 700; color: #FFFFFF; }
-.fatura-akan-alt { display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: 0.72rem; color: #94A3B8; font-variant-numeric: tabular-nums; }
-.fatura-akan-alt strong { color: #E2E8F0; }
+.fatura-akan-detay { min-width: 0; flex: 1; display: grid; gap: 0.15rem; }
+.fatura-akan-baslik-satir { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; min-width: 0; }
+.fatura-akan-kod { font-size: 0.68rem; font-weight: 800; color: #38BDF8; text-transform: uppercase; letter-spacing: 0.05em; overflow-wrap: anywhere; }
+.fatura-akan-ad { font-size: 0.82rem; font-weight: 700; color: #FFFFFF; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3; }
+.fatura-akan-alt { display: flex; flex-wrap: wrap; gap: 0.35rem 0.45rem; font-size: 0.72rem; color: #94A3B8; font-variant-numeric: tabular-nums; }
+.fatura-akan-alt strong { color: #E2E8F0; white-space: nowrap; }
 .fatura-akan-durum {
   padding: 0.25rem 0.65rem;
   border-radius: 999px;
@@ -508,6 +508,7 @@
   font-size: 0.68rem;
   font-weight: 700;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .fatura-akan-durum--eslesiyor {
   background: rgba(37, 164, 252, 0.18);
@@ -1049,7 +1050,12 @@
   backdrop-filter: blur(22px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 44px rgba(2, 6, 18, 0.7);
 }
-.fatura-yayin-sol { display: flex; align-items: center; gap: 0.7rem; }
+.fatura-alt-cubuk-ic {
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  width: 100%;
+}
+.fatura-yayin-sol { display: flex; align-items: center; gap: 0.7rem; min-width: 0; flex: 1 1 170px; }
 .fatura-yayin-sayac {
   min-width: 44px;
   height: 38px;
@@ -1061,9 +1067,11 @@
   font-weight: 900;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
-.fatura-yayin-sag { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.fatura-yayin-sag { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.fatura-izin-paneli { margin-bottom: 1.5rem; }
 
 /* ─── Ortak Düğmeler ──────────────────────────────────────────── */
 .owner-shell .fatura-birincil {

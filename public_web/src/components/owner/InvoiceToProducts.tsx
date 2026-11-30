@@ -1865,7 +1865,7 @@ export default function InvoiceToProducts({
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                           </svg>
-                          ✓ Onaylandı
+                          Onaylandı
                         </>
                       ) : (satir.birlestirmeAdayi && !satir.urunId ? "Önce birleştirme seç" : "Kartı onayla")}
                     </button>
@@ -1963,7 +1963,7 @@ export default function InvoiceToProducts({
 
       {/* Yüzen Alt Yayın Kapsülü */}
       <div className="fatura-alt-cubuk sticky bottom-6 mt-8 z-30">
-        <div className="glass max-w-2xl mx-auto rounded-2xl p-4 px-6 flex items-center justify-between shadow-2xl shadow-black/80 border border-white/10 fatura-alt-cubuk-ic">
+        <div className="glass max-w-2xl mx-auto rounded-2xl p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-2xl shadow-black/80 border border-white/10 fatura-alt-cubuk-ic">
           <div className="fatura-yayin-sol flex items-center gap-3">
             <span className="fatura-yayin-sayac w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center font-mono">
               {hazirSayisi}/{satirlar.length}
