@@ -23,6 +23,13 @@ const SITEMAP_DISI_SLUGLAR = new Set([
   "dename-mwjm5i7b",
   "drbrme-mwjho6k1",
   "deneri-m-mvlf57cg",
+  "mwehba-mx0tkky1",
+  "afasf-mx1m9ic2",
+  "sanane-mx20loru",
+  "sananr-mx26rxyy",
+  "sananr-mx26suq0",
+  "banane-mx27m1t4",
+  "denersm-mx28ehwv",
 ]);
 
 export function isTestOrDenemeStore(store: {
@@ -48,7 +55,7 @@ export function isTestOrDenemeStore(store: {
     }
   }
 
-  const junkSluglar = ["asdf", "asdfg", "qwerty", "qwert", "zxcv", "1234", "12345", "aasd", "sssss"];
+  const junkSluglar = ["asdf", "asdfg", "qwerty", "qwert", "zxcv", "1234", "12345", "aasd", "sssss", "mwehba", "afasf", "sanane", "sananr", "banane", "denersm", "denerşm"];
   for (const hedef of hedefler) {
     if (/^(.)\1{2,}$/.test(hedef)) {
       return true;

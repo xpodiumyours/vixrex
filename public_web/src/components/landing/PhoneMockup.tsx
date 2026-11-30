@@ -61,7 +61,7 @@ export function PhoneMockup({
       <div
         role={isChatOpen ? undefined : "button"}
         tabIndex={isChatOpen ? -1 : 0}
-        aria-label={isChatOpen ? undefined : "Vixrex Yapay Zeka Asistanını Başlat"}
+        aria-label={isChatOpen ? undefined : "Vixrex Asistanını Başlat"}
         className={`lp-phone-chassis relative overflow-hidden rounded-[40px] border-[2.5px] border-sky-200/25 bg-[#0A101C] p-[8px] ${
           isChatOpen ? "lp-phone-chassis-straight" : "cursor-pointer"
         }`}

@@ -69,7 +69,7 @@ export const LANDING_ESITLIK_ISTISNALARI_WEB: Istisna[] = [
     neden: ERISEBILIRLIK,
   },
   {
-    metin: "Vixrex Yapay Zeka Asistanını Başlat",
+    metin: "Vixrex Asistanını Başlat",
     neden: ERISEBILIRLIK,
   },
 
