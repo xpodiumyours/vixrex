@@ -430,7 +430,7 @@ describe("landing sinematik giydirme — gerçek girdi/çıktı doğrulaması", 
       expect(chassis?.props?.role).toBe("button");
       expect(chassis?.props?.tabIndex).toBe(0);
       expect(chassis?.props?.["aria-label"]).toBe(
-        "Vixrex Yapay Zeka Asistanını Başlat",
+        "Vixrex Asistanını Başlat",
       );
 
       const onKeyDown = chassis?.props?.onKeyDown as (event: unknown) => void;
