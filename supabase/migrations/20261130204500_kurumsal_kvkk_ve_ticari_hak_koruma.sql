@@ -20,7 +20,7 @@ insert into public.legal_documents (
   'privacy-2026-11-30',
   'KVKK Aydınlatma Metni',
   'Son güncelleme: 30 Kasım 2026 · Veri Sorumlusu: Aksakal Ticaret',
-  '[
+  $json$[
     {
       "title": "1. Veri Sorumlusu",
       "body": "6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca veri sorumlusu Aksakal Ticaret (Yetkili: Furkan Aksakal, Adres: Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul, Ümraniye Vergi Dairesi, Vergi No: 0340472476, E-posta: destek@vixrex.com, Telefon: 0542 180 25 73) olup kişisel verileriniz aşağıda açıklanan kapsamda işlenmektedir."
@@ -51,9 +51,9 @@ insert into public.legal_documents (
     },
     {
       "title": "8. KVKK Madde 11 Kapsamındaki Haklarınız ve Başvuru",
-      "body": "KVKK Madde 11 uyarınca; kişisel verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amaca uygun kullanılıp kullanılmadığını öğrenme, yurt içi veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini isteme, şartları oluştuğunda silinmesini veya yok edilmesini ve bu işlemin aktarılan üçüncü kişilere bildirilmesini isteme, münhasıran otomatik sistemler ile analiz sonucu aleyhinize çıkan sonuca itiraz etme, kanuna aykırı işleme nedeniyle zararın giderilmesini talep etme ve başvurunuzun reddi veya yanıtsız kalması hâlinde Kişisel Verileri Koruma Kurulu''na şikâyette bulunma haklarına sahipsiniz. Başvurularınızı destek@vixrex.com adresine iletebilirsiniz; talepleriniz en geç 30 gün içinde ücretsiz sonuçlandırılır."
+      "body": "KVKK Madde 11 uyarınca; kişisel verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amaca uygun kullanılıp kullanılmadığını öğrenme, yurt içi veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini isteme, şartları oluştuğunda silinmesini veya yok edilmesini ve bu işlemin aktarılan üçüncü kişilere bildirilmesini isteme, münhasıran otomatik sistemler ile analiz sonucu aleyhinize çıkan sonuca itiraz etme, kanuna aykırı işleme nedeniyle zararın giderilmesini talep etme ve başvurunuzun reddi veya yanıtsız kalması hâlinde Kişisel Verileri Koruma Kurulu'na şikâyette bulunma haklarına sahipsiniz. Başvurularınızı destek@vixrex.com adresine iletebilirsiniz; talepleriniz en geç 30 gün içinde ücretsiz sonuçlandırılır."
     }
-  ]'::jsonb,
+  ]$json$::jsonb,
   encode(sha256('privacy-2026-11-30'::bytea), 'hex'),
   true,
   now()
@@ -62,14 +62,14 @@ insert into public.legal_documents (
   'terms-2026-11-30',
   'Kullanım Şartları ve Ticari Koşullar',
   'Son güncelleme: 30 Kasım 2026 · Aksakal Ticaret',
-  '[
+  $json$[
     {
       "title": "1. Taraflar ve Hizmet",
       "body": "Bu Kullanım Şartları, Aksakal Ticaret (Vixrex) ile platformu kullanan işletme veya bireysel kullanıcı arasında akdedilmiştir. Vixrex bir yazılım hizmeti (SaaS) platformudur; pazaryeri değildir ve kullanıcıların kendi müşterileriyle gerçekleştirdiği satış, tahsilat, kargo, iade veya garanti süreçlerine taraf değildir."
     },
     {
       "title": "2. Hesap ve Kullanım",
-      "body": "Kullanıcı hesap oluştururken doğru ve güncel bilgi vermekle, hesap güvenliğini sağlamakla yükümlüdür. Her hesap tek bir vitrin için kullanılır; hesapların Aksakal Ticaret''in yazılı onayı olmaksızın üçüncü kişilere yetkisiz devri yasaktır."
+      "body": "Kullanıcı hesap oluştururken doğru ve güncel bilgi vermekle, hesap güvenliğini sağlamakla yükümlüdür. Her hesap tek bir vitrin için kullanılır; hesapların Aksakal Ticaret'in yazılı onayı olmaksızın üçüncü kişilere yetkisiz devri yasaktır."
     },
     {
       "title": "3. Ücretlendirme, Zam Oranları ve Fiyat Güncelleme Hakkı",
@@ -81,7 +81,7 @@ insert into public.legal_documents (
     },
     {
       "title": "5. Adil Kullanım, Yapay Zekâ ve Altyapı Kota Koruması",
-      "body": "Fatura okuma, yapay zekâ asistan, görsel depolama, veri trafiği ve bildirim gönderimi özellikleri paket bazlı adil kullanım kotalarına tabidir. Kota aşımı, bot/otomasyon kullanımı veya sisteme olağan dışı yüklenme tespitinde Aksakal Ticaret ek paket/ücret talep etme, geçici hız sınırlama veya aşımı durdurma hakkını saklı tutar; aşırı altyapı veya yapay zekâ maliyetleri Vixrex''e yüklenemez."
+      "body": "Fatura okuma, yapay zekâ asistan, görsel depolama, veri trafiği ve bildirim gönderimi özellikleri paket bazlı adil kullanım kotalarına tabidir. Kota aşımı, bot/otomasyon kullanımı veya sisteme olağan dışı yüklenme tespitinde Aksakal Ticaret ek paket/ücret talep etme, geçici hız sınırlama veya aşımı durdurma hakkını saklı tutar; aşırı altyapı veya yapay zekâ maliyetleri Vixrex'e yüklenemez."
     },
     {
       "title": "6. Abonelik Süresi, Kanal Bazlı İptal ve İade Koşulları",
@@ -89,7 +89,7 @@ insert into public.legal_documents (
     },
     {
       "title": "7. Fikri Mülkiyet, Marka ve Hak Devri Yasağı",
-      "body": "Vixrex adı, logosu, alan adları, yazılım kaynak kodları, arayüzü, veri yapısı, yapay zekâ iş akışları ve tüm geliştirmeler münhasıran Aksakal Ticaret''e aittir. Hiçbir abonelik, kurumsal anlaşma, bayilik/ajans kullanımı, sözlü görüşme, e-posta veya uygulama içi işlem; Aksakal Ticaret tarafından ıslak imzalı veya nitelikli elektronik imzalı ayrı ve açık bir yazılı sözleşme imzalanmadıkça fikri mülkiyet devri, ortaklık, münhasırlık, gelir paylaşımı veya kaynak kodu hakkı doğurmaz. Kullanıcı geri bildirimleri bedelsiz ve sınırsız geliştirme hakkına tabidir."
+      "body": "Vixrex adı, logosu, alan adları, yazılım kaynak kodları, arayüzü, veri yapısı, yapay zekâ iş akışları ve tüm geliştirmeler münhasıran Aksakal Ticaret'e aittir. Hiçbir abonelik, kurumsal anlaşma, bayilik/ajans kullanımı, sözlü görüşme, e-posta veya uygulama içi işlem; Aksakal Ticaret tarafından ıslak imzalı veya nitelikli elektronik imzalı ayrı ve açık bir yazılı sözleşme imzalanmadıkça fikri mülkiyet devri, ortaklık, münhasırlık, gelir paylaşımı veya kaynak kodu hakkı doğurmaz. Kullanıcı geri bildirimleri bedelsiz ve sınırsız geliştirme hakkına tabidir."
     },
     {
       "title": "8. İçerik Sorumluluğu",
@@ -117,17 +117,17 @@ insert into public.legal_documents (
     },
     {
       "title": "14. Sözleşmenin Bütünlüğü, Feragat Etmeme ve Bölünebilirlik",
-      "body": "Herhangi bir hakkın geç kullanılması feragat sayılmaz; bir maddenin geçersizliği diğer maddelerin geçerliliğini etkilemez. Kullanıcı bu sözleşmeden doğan haklarını Aksakal Ticaret''in yazılı onayı olmadan devredemez."
+      "body": "Herhangi bir hakkın geç kullanılması feragat sayılmaz; bir maddenin geçersizliği diğer maddelerin geçerliliğini etkilemez. Kullanıcı bu sözleşmeden doğan haklarını Aksakal Ticaret'in yazılı onayı olmadan devredemez."
     },
     {
       "title": "15. Şartlardaki Değişiklikler",
-      "body": "Kullanım Şartları''ndaki esaslı değişiklikler kullanıcılara önceden bildirilir; bildirim sonrasında hizmetin kullanılmaya devam edilmesi güncel şartların kabulü sayılır."
+      "body": "Kullanım Şartları'ndaki esaslı değişiklikler kullanıcılara önceden bildirilir; bildirim sonrasında hizmetin kullanılmaya devam edilmesi güncel şartların kabulü sayılır."
     },
     {
       "title": "16. Uyuşmazlık, Delil Sözleşmesi ve Uygulanacak Hukuk",
       "body": "Bu sözleşme Türkiye Cumhuriyeti hukukuna tabidir. HMK Madde 193 kapsamında Vixrex sistem ve ödeme kayıtları kesin delil niteliğindedir. Tacir ve işletme kullanıcılar bakımından İstanbul Anadolu Mahkemeleri ve İcra Daireleri münhasıran yetkilidir; tüketici sıfatına sahip kullanıcıların yasal hakları saklıdır. İletişim: destek@vixrex.com · 0542 180 25 73."
     }
-  ]'::jsonb,
+  ]$json$::jsonb,
   encode(sha256('terms-2026-11-30'::bytea), 'hex'),
   true,
   now()
@@ -137,7 +137,7 @@ insert into public.legal_documents (
   'consent-2026-11-30',
   'Açık Rıza Metni',
   'Son güncelleme: 30 Kasım 2026 · Aksakal Ticaret',
-  '[
+  $json$[
     {
       "title": "1. Yurt Dışına Aktarım Rızası",
       "body": "Vixrex hizmetlerinin sunulabilmesi amacıyla kimlik doğrulama, bulut barındırma, veritabanı, yapay zekâ işleme, bildirim ve ödeme altyapısı sağlayan yurt dışı merkezli teknoloji tedarikçilerine (Google, Supabase, Vercel, Cloudflare, OpenRouter, OneSignal) kişisel verilerimin 6698 sayılı KVKK Madde 9 kapsamında aktarılmasına açık rıza veriyorum."
@@ -150,7 +150,7 @@ insert into public.legal_documents (
       "title": "3. Yapay Zekâ Belge/Fatura İşleme Rızası",
       "body": "Uygulama üzerinden yüklediğim fatura, fiş, belge ve ürün görsellerinin içerik çıkarımı, katalog oluşturma ve akıllı asistan hizmetlerinin sunulması amacıyla yapay zekâ altyapısı üzerinden işlenmesine açık rıza veriyorum."
     }
-  ]'::jsonb,
+  ]$json$::jsonb,
   encode(sha256('consent-2026-11-30'::bytea), 'hex'),
   true,
   now()
