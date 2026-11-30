@@ -149,7 +149,6 @@ const SHARP_ROUTES = [
   "/api/fatura-eslestirme",
   "/api/fatura-islem",
   "/api/fatura-oku",
-  "/api/fatura-okuyucu-durumu",
   "/api/instagram/import",
   "/api/owner-upload",
   "/api/product-image-upload",
@@ -161,6 +160,23 @@ const nextConfig: NextConfig = {
     ...Object.fromEntries(
       SHARP_ROUTES.map((route) => [route, SHARP_TRACE]),
     ),
+  },
+  outputFileTracingExcludes: {
+    "*": [
+      "./e2e/**",
+      "./tests/**",
+      "./scripts/**",
+      "./**/*.spec.ts",
+      "./**/*.test.ts",
+      "./node_modules/@img/sharp-darwin-*/**",
+      "./node_modules/@img/sharp-libvips-darwin-*/**",
+      "./node_modules/@img/sharp-win32-*/**",
+      "./node_modules/@img/sharp-libvips-win32-*/**",
+      "./node_modules/@img/sharp-linux-arm*/**",
+      "./node_modules/@img/sharp-libvips-linux-arm*/**",
+      "./node_modules/@img/sharp-linuxmusl-*/**",
+      "./node_modules/@img/sharp-libvips-linuxmusl-*/**",
+    ],
   },
   env: {
     NEXT_PUBLIC_SUPABASE_URL: publicSupabaseUrl,
@@ -196,7 +212,9 @@ const nextConfig: NextConfig = {
 // Yalniz acikca secilmis yerel/izole derlemede harici Sentry build eklentisini
 // devreden cikar. Production icin bu degisken tanimlanmaz; runtime korunur.
 // Sentry SDK build telemetrisi resmi yapilandirmayla kapatilmistir.
-export default process.env.VIXREX_OFFLINE_BUILD === "1"
+const sentryDsn = (process.env.NEXT_PUBLIC_SENTRY_DSN || "").trim();
+
+export default process.env.VIXREX_OFFLINE_BUILD === "1" || !sentryDsn
   ? nextConfig
   : withSentryConfig(nextConfig, {
     telemetry: false,
