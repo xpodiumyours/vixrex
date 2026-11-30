@@ -36,7 +36,7 @@ must(/Graphify etki/i.test(agents), "AGENTS.md 'Graphify etki' kanıt kuralını
 
 const readme = read("README.md");
 must(/docs\/AJAN-BASLANGIC\.md/.test(readme), "README.md başlangıç haritasına bağlantı vermiyor");
-must(/tarihsel/i.test(readme), "README.md tarihsel plan etiketini içermiyor");
+must(/docs\/FATURA-KART-HATTI-KARARLARI\.md/.test(readme), "README.md güncel fatura karar belgesine bağlantı vermiyor");
 
 const design = read("DESIGN.md");
 must(/Durum:\*\*\s*Kilitli/.test(design), "DESIGN.md kurucu kararıyla kilitli değil ('Durum: Kilitli' satırı yok)");
