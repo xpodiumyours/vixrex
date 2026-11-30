@@ -22,7 +22,7 @@ export function asistanYuzeyi(girdi: AsistanYuzeyGirdisi): AsistanYuzeyi {
 
   return {
     telefonCubugu: false,
-    panelKutusu: panelAcik && (girdi.masaustu || girdi.genisEkran),
+    panelKutusu: panelAcik,
     govde: "sohbet",
     detayAcik: girdi.haritaAcik,
   };

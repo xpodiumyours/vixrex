@@ -149,7 +149,7 @@ describe("sahiplik modu editör kabuğu", () => {
       mobilGecmisAcik: true,
     });
     expect(telefondaPanel.telefonCubugu).toBe(false);
-    expect(telefondaPanel.panelKutusu).toBe(false);
+    expect(telefondaPanel.panelKutusu).toBe(true);
   });
 
   it("detay açılsa da tek gövde sohbet kalır, sabit telefon çubuğu açılmaz", () => {
