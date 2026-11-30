@@ -10,7 +10,7 @@ export default function PrivacyPage() {
   return (
     <main style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px', color: '#EDEDED' }}>
       <h1>Gizlilik Politikası</h1>
-      <p>Son güncelleme: 26 Kasım 2026</p>
+      <p>Son güncelleme: 30 Kasım 2026</p>
 
       <h2>1. Veri Sorumlusu</h2>
       <p>
@@ -20,10 +20,11 @@ export default function PrivacyPage() {
         E-posta: <a href="mailto:destek@vixrex.com">destek@vixrex.com</a><br />
         Telefon: <a href="tel:+905421802573">0542 180 25 73</a>
       </p>
+<p><strong>Veri Sorumlusu / Veri İşleyen Rol Ayrımı:</strong> Vixrex kullanan işletmelerin kendi vitrinleri, randevu formları veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verileri (müşteri adı, telefonu, randevu notları vb.) bakımından veri sorumlusu ilgili işletmedir; Aksakal Ticaret yalnızca teknik altyapı sağlayan veri işleyen konumundadır. İşletmelerin kendi müşterilerine karşı 6698 sayılı KVKK kapsamındaki aydınlatma ve açık rıza yükümlülüklerini yerine getirmemesinden doğacak her türlü hukuki ve idari sorumluluk ilgili işletmeye aittir.</p>
 
       <h2>2. Toplanan Veriler</h2>
       <ul>
-        <li><strong>Hesap ve oturum bilgileri (Google OAuth):</strong> Kalıcı hesaplarda Google girişiyle (<code>openid</code>, <code>email</code>, <code>profile</code> kapsamları) alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; ücretsiz vitrin denemesinde anonim/misafir oturum kimliği. Vixrex kalıcı hesap açılışında kullanıcı şifresi toplamaz.</li>
+<li><strong>Hesap ve oturum bilgileri (Google OAuth ve e-posta girişi):</strong> Kalıcı hesaplarda Google girişiyle (<code>openid</code>, <code>email</code>, <code>profile</code> kapsamları) alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; e-posta ve şifre ile açılan hesaplarda e-posta adresi ve tek yönlü şifrelenmiş (geri çevrilemez) parola özeti; ücretsiz vitrin denemesinde anonim/misafir oturum kimliği işlenir.</li>
         <li><strong>İşletme bilgileri:</strong> Ad, adres, telefon, sosyal medya linkleri, ürünler, fotoğraflar</li>
         <li><strong>Fatura ve yapay zekâ işleme verileri:</strong> İşletmenin yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge bilgileri, vergi numarası, fatura satırları, üretilen ürün taslakları, model yanıtları ve işlem kullanım kayıtları.</li>
         <li><strong>Randevu verileri:</strong> Müşteri adı, telefonu, notları, randevu saati</li>
@@ -70,6 +71,7 @@ export default function PrivacyPage() {
         <li><strong>Sentry:</strong> uygulama hatalarını tespit edip düzeltebilmemiz için hata/performans kaydı.</li>
         <li><strong>Meta / Instagram:</strong> yalnızca Instagram hesabınızı Vixrex&apos;e bağlarsanız, ürün fotoğraflarınızı içe aktarmak için.</li>
         <li><strong>PayTR:</strong> premium abonelik ödemesi alıyorsanız, ödeme işlemini gerçekleştiren ödeme kuruluşu.</li>
+<li><strong>Google Play:</strong> Android uygulaması içinden abonelik veya dijital paket satın alınması hâlinde ödeme ve abonelik yönetimi Google Play faturalandırma altyapısı üzerinden yürütülür.</li>
         <li><strong>OneSignal:</strong> abonelik/randevu hatırlatma bildirimleri gönderebilmemiz için.</li>
       </ul>
       <p>
@@ -98,6 +100,14 @@ export default function PrivacyPage() {
         <li>Verilerinizi düzeltme talep etme</li>
         <li>Verilerinizi silme talep etme</li>
         <li>Veri işlenmesine itiraz etme</li>
+        <li>Kişisel verilerinizin işlenip işlenmediğini öğrenme ve işlenmişse buna ilişkin bilgi talep etme</li>
+        <li>Kişisel verilerinizin işlenme amacını ve bunların amacına uygun kullanılıp kullanılmadığını öğrenme</li>
+        <li>Yurt içinde veya yurt dışında kişisel verilerinizin aktarıldığı üçüncü kişileri bilme</li>
+        <li>Kişisel verilerinizin eksik veya yanlış işlenmiş olması hâlinde bunların düzeltilmesini isteme ve bu kapsamda yapılan işlemin üçüncü kişilere bildirilmesini isteme</li>
+        <li>6698 sayılı KVKK ve ilgili diğer kanun hükümlerine uygun olarak işlenmiş olmasına rağmen, işlenmesini gerektiren sebeplerin ortadan kalkması hâlinde kişisel verilerinizin silinmesini veya yok edilmesini isteme ve bu kapsamda yapılan işlemin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme</li>
+        <li>İşlenen verilerin münhasıran otomatik sistemler vasıtasıyla analiz edilmesi suretiyle aleyhinize bir sonucun ortaya çıkmasına itiraz etme</li>
+        <li>Kişisel verilerinizin kanuna aykırı olarak işlenmesi sebebiyle zarara uğramanız hâlinde zararın giderilmesini talep etme</li>
+        <li>Başvurunuzun reddedilmesi, verilen cevabın yetersiz bulunması veya süresinde başvuruya cevap verilmemesi hâllerinde Kişisel Verileri Koruma Kurulu&apos;na şikâyette bulunma</li>
       </ul>
 
       <h2>7. İletişim</h2>
