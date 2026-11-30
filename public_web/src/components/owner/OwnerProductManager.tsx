@@ -185,6 +185,23 @@ export function OwnerProductManager({
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("fatura") === "1",
   );
+
+  useEffect(() => {
+    const syncFatura = () => {
+      setShowInvoice(new URLSearchParams(window.location.search).get("fatura") === "1");
+    };
+    const onFaturaEvent = (e: Event) => {
+      const detay = (e as CustomEvent<{ fatura?: boolean }>).detail;
+      if (typeof detay?.fatura === "boolean") setShowInvoice(detay.fatura);
+      else syncFatura();
+    };
+    window.addEventListener("popstate", syncFatura);
+    window.addEventListener("vixrex:fatura-modu", onFaturaEvent);
+    return () => {
+      window.removeEventListener("popstate", syncFatura);
+      window.removeEventListener("vixrex:fatura-modu", onFaturaEvent);
+    };
+  }, []);
   const [faturaIslemKimligi, setFaturaIslemKimligi] = useState<string | null>(null);
   const [faturaOkuyucuHazir, setFaturaOkuyucuHazir] = useState(false);
   const [busy, setBusy] = useState(false);
