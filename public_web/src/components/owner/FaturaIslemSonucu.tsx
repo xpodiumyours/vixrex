@@ -62,7 +62,7 @@ export function FaturaIslemSonucu({ sonuc, kartlar, storeSlug, storePublished = 
                 </button>
               </>
             ) : (
-              <Link className="fatura-birincil" href="/app">
+              <Link className="fatura-birincil" href="/app/vixrex">
                 Vitrini Tamamla ve Yayınla →
               </Link>
             )}
@@ -88,7 +88,7 @@ export function FaturaIslemSonucu({ sonuc, kartlar, storeSlug, storePublished = 
       {hata && <p className="fatura-hata" role="alert">{hata}</p>}
       <div className="fatura-sonuc-islemleri">
         {!storePublished && (
-          <Link className="fatura-birincil" href="/app">
+          <Link className="fatura-birincil" href="/app/vixrex">
             Vitrini Tamamla ve Yayınla →
           </Link>
         )}

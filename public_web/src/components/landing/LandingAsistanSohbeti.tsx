@@ -107,15 +107,18 @@ export function LandingAsistanSohbeti({
   initialName = "",
   onClose,
   genisEkran = false,
+  taslakSlug,
 }: {
   initialName?: string;
   onClose?: () => void;
   /** `/app/vixrex` gibi tam ekran yüzeylerde balon genişliğini masaüstüne açar. */
   genisEkran?: boolean;
+  /** Fatura ile açılan adsız taslak vitrin varsa sohbeti doğrudan işletme adı adımından başlatır. */
+  taslakSlug?: string;
 }) {
   const router = useRouter();
   const tasinanIsletmeAdi = initialName.trim();
-  const [adim, setAdim] = useState(tasinanIsletmeAdi ? 1 : -1); // -1: karşılama
+  const [adim, setAdim] = useState(tasinanIsletmeAdi ? 1 : taslakSlug ? 0 : -1); // -1: karşılama
   // Faz C1 (Tek Asistan planı): "Hazır Vitrin Seç" artık direkt /kesfet'e
   // atlamıyor, önce hangi işe uygun vitrin aradığını soruyor.
   const [niyetKategoriSoruluyor, setNiyetKategoriSoruluyor] = useState(false);
@@ -376,6 +379,70 @@ export function LandingAsistanSohbeti({
     });
 
     try {
+      if (taslakSlug) {
+        const alanlar: Array<[string, unknown]> = [
+          ["isletmeAdi", yayinIstegi.name],
+          ["kategori", yayinIstegi.kategori],
+          ["whatsapp", yayinIstegi.whatsapp],
+          ["adres", yayinIstegi.address],
+          ["il", yayinIstegi.province_name],
+          ["ilce", yayinIstegi.district_name],
+          ...(yayinIstegi.latitude != null ? [["enlem", yayinIstegi.latitude] as [string, unknown]] : []),
+          ...(yayinIstegi.longitude != null ? [["boylam", yayinIstegi.longitude] as [string, unknown]] : []),
+        ];
+        for (const [anahtar, deger] of alanlar) {
+          if (deger == null || String(deger).trim() === "") continue;
+          const draftRes = await fetch("/api/owner-draft", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ slug: taslakSlug, anahtar, deger, clientId: null }),
+          });
+          if (!draftRes.ok) {
+            const draftErr = (await draftRes.json().catch(() => ({}))) as { hata?: string };
+            setHata(draftErr.hata || HATA_VITRIN_OLUSTURULAMADI);
+            setYayinliyor(false);
+            return;
+          }
+        }
+        const legalRes = await fetch("/api/owner-accept-legal", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            slug: taslakSlug,
+            privacyAcknowledged: aydinlatmaOnay,
+            termsAccepted: sartlarOnay,
+            publicationConsent: acikRizaOnay,
+          }),
+        });
+        if (!legalRes.ok) {
+          const legalErr = (await legalRes.json().catch(() => ({}))) as { hata?: string };
+          setHata(legalErr.hata || HATA_YASAL_ONAY);
+          setYayinliyor(false);
+          return;
+        }
+        const pubRes = await fetch("/api/owner-publish", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug: taslakSlug }),
+        });
+        const pubSonuc = (await pubRes.json().catch(() => ({}))) as { slug?: string; hata?: string };
+        if (!pubRes.ok) {
+          setHata(pubSonuc.hata || HATA_VITRIN_OLUSTURULAMADI);
+          setYayinliyor(false);
+          return;
+        }
+        const finalSlug = pubSonuc.slug || taslakSlug;
+        setOlusturulanSlug(finalSlug);
+        setYayinTamamlandi(true);
+        setAdim(ASISTAN_ADIMLARI.length);
+        taslagiKaydet(yayinCevaplari);
+        router.push(`/v/${encodeURIComponent(finalSlug)}?editor=1`);
+        return;
+      }
+
       // Supabase auth session kontrolü
       let { data: { session } } = await supabase.auth.getSession();
 
@@ -443,7 +510,7 @@ export function LandingAsistanSohbeti({
     } finally {
       setYayinliyor(false);
     }
-  }, [cevaplar, yasalOnayVerildi, yayinliyor, aydinlatmaOnay, sartlarOnay, acikRizaOnay, router]);
+  }, [cevaplar, yasalOnayVerildi, yayinliyor, aydinlatmaOnay, sartlarOnay, acikRizaOnay, router, taslakSlug]);
 
   async function hesabiGoogleaBagla() {
     if (!olusturulanSlug || hesapBaglaniyor) return;

@@ -11,7 +11,7 @@ type Gorunum = "kontrol" | "asistan" | "hata";
 type Bootstrap = {
   has_store?: boolean;
   slug?: string;
-  store?: { slug?: string } | null;
+  store?: { slug?: string; name?: string | null; is_published?: boolean } | null;
 };
 
 /**
@@ -23,6 +23,7 @@ export default function VixrexPage() {
   const router = useRouter();
   const [gorunum, setGorunum] = useState<Gorunum>("kontrol");
   const [hata, setHata] = useState("");
+  const [taslakSlug, setTaslakSlug] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     let aktif = true;
@@ -50,6 +51,16 @@ export default function VixrexPage() {
             if (!oturumAcildi) {
               throw new Error("Vitrinin düzenleme oturumu açılamadı. Vitrinim bölümünden yeniden dene.");
             }
+            const hesapAdsizTaslak =
+              sonuc.store?.is_published === false &&
+              !String(sonuc.store?.name ?? "").trim();
+            if (hesapAdsizTaslak) {
+              if (aktif) {
+                setTaslakSlug(hesapSlug);
+                setGorunum("asistan");
+              }
+              return;
+            }
             if (aktif) router.replace("/v/" + encodeURIComponent(hesapSlug) + "?editor=1");
             return;
           }
@@ -60,9 +71,19 @@ export default function VixrexPage() {
         const response = await fetch("/api/owner-workspace/current", { cache: "no-store", credentials: "same-origin" });
         if (response.ok) {
           const current = (await response.json()) as {
-            store?: { slug?: string };
+            store?: { slug?: string; name?: string | null; is_published?: boolean };
           };
           if (current.store?.slug) {
+            const adsizTaslak =
+              current.store.is_published === false &&
+              !String(current.store.name ?? "").trim();
+            if (adsizTaslak) {
+              if (aktif) {
+                setTaslakSlug(current.store.slug);
+                setGorunum("asistan");
+              }
+              return;
+            }
             if (aktif) router.replace("/v/" + encodeURIComponent(current.store.slug) + "?editor=1");
             return;
           }
@@ -94,7 +115,7 @@ export default function VixrexPage() {
   return (
     <main className="flex h-[calc(100dvh-var(--vx-app-bottom-nav-height,68px))] min-h-[calc(100dvh-var(--vx-app-bottom-nav-height,68px))] w-full flex-col bg-[#060B18] min-[901px]:h-dvh min-[901px]:min-h-dvh">
       <div className="flex min-h-0 w-full flex-1 flex-col bg-[#060B18]">
-        <LandingAsistanSohbeti genisEkran />
+        <LandingAsistanSohbeti genisEkran taslakSlug={taslakSlug} />
       </div>
     </main>
   );
