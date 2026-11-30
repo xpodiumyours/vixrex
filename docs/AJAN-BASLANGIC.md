@@ -110,11 +110,9 @@ Bu iki kayıt canlı anahtar veya canlı preset içermez. `main`, PR ve canlı b
 | [README.md](../README.md) | tanıtım | depo mimarisi; durum kaynağı değil |
 | [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-11-20 bağlantı envanteri (`63ad4287`) | 10 adımlı zincir, Gemini birincil / OpenRouter failover, SPOF, kırmızı-yeşil bölge, anahtar ADLARI; canlı çalışma kanıtı değil |
 | `docs/ANA-DENETIM-KAYDI.md` | yerel kayıt | bu makinede var, depoda **değil**; yoksa yok say |
-| `docs/FATURADAN-VITRINE-MASTER-PLAN.md` | **tarihsel** | 30 Eylül planı; güncel iş listesi değil |
-| `docs/FATURA-URUN-KARTI-PLAN.md` | plan | 7 Ekim; havuz kararı birkaç satırını geçersiz kılar |
-| `docs/URUN-EKLE-FATURA-DURUM.md` | tarihsel ölçüm | havuz satırları geçersiz |
+| [FATURA-KART-HATTI-KARARLARI.md](FATURA-KART-HATTI-KARARLARI.md) | aktüel karar kaydı | fatura → ürün kartı hattının tek güncel karar belgesi |
 | `docs/PRESET-TEMIZLIK-PLANI.md` | plan | uygulanmış |
-| `docs/vixrex_faturadan_vitrin_HEDEF-ve-tasarim-plani.md` | tarihsel/çelişkili | kaldırılan kataloğa atıf yapar (kural 20) |
+| `FATURADAN-VITRINE-MASTER-PLAN.md`, `FATURA-URUN-KARTI-PLAN.md`, `URUN-EKLE-FATURA-DURUM.md`, `vixrex_faturadan_vitrin_HEDEF-ve-tasarim-plani.md` | **kaldırıldı** | tarihi geçmiş/çelişkili eski ajan plan ve ölçüm kalıntıları temizlendi |
 | `docs/vitrin-gorunum-referans.md` | aktüel referans | — |
 | `docs/vitrin-kart-standardi.md` | aktüel standart | — |
 | `docs/esnaf-yolculugu-kurumsal-kalite-tespit.md` | aktüel ölçüm | T1–T4, K1–K6, F1 |

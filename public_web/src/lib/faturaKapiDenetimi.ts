@@ -65,6 +65,45 @@ function alanAdi(deger: unknown): string {
   }
 }
 
+const IZLEME_PARAMETRELERI = new Set([
+  "fbclid", "gclid", "yclid", "mc_cid", "mc_eid", "ref", "srsltid",
+]);
+
+function normalizeKaynakUrl(deger: unknown): string {
+  const metin = String(deger ?? "").trim();
+  if (!metin) return "";
+  try {
+    const url = new URL(metin.includes("://") ? metin : `https://${metin}`);
+    if (!["https:", "http:"].includes(url.protocol)) return "";
+    const host = url.hostname.toLocaleLowerCase("tr-TR").replace(/^www\./, "");
+    let yol = url.pathname;
+    try { yol = decodeURIComponent(yol); } catch { /* ham yol korunur */ }
+    yol = yol.replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/";
+    const temizParamlar = [...url.searchParams.entries()]
+      .filter(([anahtar]) => {
+        const kucuk = anahtar.toLowerCase();
+        return !kucuk.startsWith("utm_") && !IZLEME_PARAMETRELERI.has(kucuk);
+      })
+      .sort(([a], [b]) => a.localeCompare(b));
+    const sorgu = temizParamlar.length ? `?${new URLSearchParams(temizParamlar).toString()}` : "";
+    return `${host}${yol}${sorgu}`;
+  } catch {
+    return "";
+  }
+}
+
+function kaynakAdresiCikar(kaynak: unknown): string {
+  if (typeof kaynak === "string") return kaynak.trim();
+  if (!kaynak || typeof kaynak !== "object") return "";
+  const kayit = kaynak as Record<string, unknown>;
+  for (const anahtar of ["url", "uri", "source_url", "href"]) {
+    if (typeof kayit[anahtar] === "string" && kayit[anahtar].trim()) {
+      return kayit[anahtar].trim();
+    }
+  }
+  return "";
+}
+
 export function kaynakDenetimi(args: {
   resmiSayfa: string;
   kaynaklar: unknown[];
@@ -79,11 +118,7 @@ export function kaynakDenetimi(args: {
       mesaj: `Resmî ürün sayfasının alan adı (${sayfaAlani}) doğrulanan alan adıyla (${beklenen}) uyuşmuyor.`,
     };
   }
-  const adresler = args.kaynaklar
-    .map((kaynak) => (kaynak && typeof kaynak === "object"
-      ? String((kaynak as Record<string, unknown>).url ?? "")
-      : ""))
-    .filter(Boolean);
+  const adresler = args.kaynaklar.map(kaynakAdresiCikar).filter(Boolean);
   if (!adresler.length) {
     return {
       gecti: false,
@@ -92,6 +127,8 @@ export function kaynakDenetimi(args: {
     };
   }
   if (adresler.includes(args.resmiSayfa)) return null;
+  const hedefNorm = normalizeKaynakUrl(args.resmiSayfa);
+  if (hedefNorm && adresler.some((adres) => normalizeKaynakUrl(adres) === hedefNorm)) return null;
   return {
     gecti: false,
     kod: "KAYNAK_UYUSMUYOR",

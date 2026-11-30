@@ -179,7 +179,13 @@ export function tekKartSozlesmesi(item: Kayit): KartSozlesmesi {
   const fatura = nesne(item.invoice_data) ? item.invoice_data : {};
   const eslesenBilgiler = doluDizi(dogrulama.matched_attributes, kart.matched_attributes);
   const eksikler = doluDizi(dogrulama.unmatched_attributes, kart.unmatched_attributes);
-  const kaynaklar = Array.isArray(item.sources) ? item.sources.filter(nesne) : [];
+  const kaynaklar = Array.isArray(item.sources)
+    ? item.sources.flatMap((kaynak): Kayit[] => {
+        if (nesne(kaynak)) return [kaynak];
+        const url = adres(kaynak);
+        return url ? [{ url }] : [];
+      })
+    : [];
   const kanitEksigi = durum === "verified"
     ? kaynakDenetimi({ resmiSayfa, kaynaklar, officialDomain: resmiAlanAdi })
     : null;
@@ -210,7 +216,7 @@ export function tekKartSozlesmesi(item: Kayit): KartSozlesmesi {
     gorselHaklari,
     kartDurumu: metin(item.card_status) || "draft",
     kanit: { ...dogrulama, status: durum, official_product_url: adres(resmiKaniti), matched_attributes: eslesenBilgiler, unmatched_attributes: eksikler, media: { ...gorsel, image_url: gorselAdresi, source_url: gorselKaynakSayfa, verification_status: gorselDogrulama, rights_status: gorselHaklari }, card_status: metin(item.card_status) || "draft" },
-    kaynaklar: Array.isArray(item.sources) ? item.sources.filter(nesne) : [],
+    kaynaklar,
     ham: item,
   };
 }

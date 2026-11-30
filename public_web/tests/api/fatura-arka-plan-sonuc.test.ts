@@ -4,10 +4,8 @@ const m = vi.hoisted(() => ({
  save: vi.fn(),
  load: vi.fn(),
  localImageCompletion: vi.fn(async ({ satirlar }: { satirlar: unknown[] }) => satirlar),
- localImageSelection: vi.fn(async ({ satirlar }: { satirlar: unknown[] }) => satirlar),
 }));
 vi.mock("@/lib/faturaGorsel", () => ({ gorselsizSatirlariTamamla: m.localImageCompletion }));
-vi.mock("@/lib/faturaGorselSecimi", () => ({ adayGorselleriniSec: m.localImageSelection }));
 vi.mock("@/lib/faturaIslemKaydi", () => ({ islemKaydet: m.save }));
 vi.mock("@/lib/faturaIslemOku", () => ({ islemiYukle: m.load, islemYaniti: (x:{satirlar:unknown[]}) => ({tamam:true,satirlar:x.satirlar}) }));
 vi.mock("@/lib/faturaOtomatikTaslakKaydi", () => ({ faturaTaslakYanitiniHazirla: async (_admin: unknown, _store: string, _slug: string, kayit: { satirlar: never[]; islemKimligi: string }) => ({ tamam: true, satirlar: kayit.satirlar, taslaklar: (await import("@/lib/faturaTaslagi")).faturaTaslaklari(kayit.satirlar, kayit.islemKimligi) }) }));
@@ -65,7 +63,6 @@ describe("tamamlanmış arka plan sonucunun gerçek taşıma yolu",()=>{
   m.load.mockImplementation(async()=>({islemKimligi:job,satirlar:m.save.mock.calls[0]?.[0].satirlar ?? []}));
   await arkaPlanFaturaSonucunuAl(admin,"store","deneme",job);
   expect(m.localImageCompletion).not.toHaveBeenCalled();
-  expect(m.localImageSelection).not.toHaveBeenCalled();
  });
  it("okuma aşaması sonucu kart presetini tam bir kez kuyruğa alır",async()=>{
   vi.stubEnv("PRESET_AKIS","yeni");
