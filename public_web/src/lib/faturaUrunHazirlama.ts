@@ -170,7 +170,7 @@ const RENK_KISALTMALARI: Record<string, string> = {
 
 export const TURKIYE_FATURA_KISALTMA_TALIMATI = [
   "Hangi sektör olursa olsun faturadaki kısaltmaları, renk/beden/ölçü kodlarını ve sektörel terimleri faturanın bağlamından otomatik çözümleyip tam tüketici diline aç. (Örn. SLM=Slim Fit, REG=Regular Fit, SYH=Siyah, LCV=Lacivert, PNT=Pantolon, GMLK=Gömlek, DNM=Denim.) Baştaki stok/model kodunu başlıktan ayır ve faturadaki rengi ürün açıklamasında net belirt.",
-  "Kademeli resmî eşleme uygula: Barkod, tam model kodu veya sondaki renk/beden ekleri ayrılmış kök model numarasıyla (ör. 167-1-3XL, 11375-78) yalnızca resmî üretici/marka sitesinde doğrula ve üretici sayfasındaki tüketici dostu tam ürün adını al.",
+  "Kademeli resmî eşleme uygula: Barkod, tam model kodu veya sondaki renk/beden ekleri ayrılmış kök model numarasıyla (ör. 167-1-3XL, 049-19-3XL, 328-1-4) yalnızca resmî üretici/marka sitesinde doğrula ve üretici sayfasındaki tüketici dostu tam ürün adını al.",
   "Doğrulanmış ürün kartında yalnızca resmî ürün sayfasındaki gerçek ürün fotoğraflarını seç (ana fotoğraf selected_image_url, diğer açılar image_urls); gerçek ürün fotoğrafı yoksa tahmin yürütme, boş bırak.",
 ].join("\n");
 
