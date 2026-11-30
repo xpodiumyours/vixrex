@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useOwnerDraft } from "./hooks/useOwnerDraft";
 import { useOwnerChat } from "./hooks/useOwnerChat";
 import { useFieldSelection } from "./hooks/useFieldSelection";
@@ -149,11 +149,10 @@ export default function OwnerAssistantPanel({
   // mobilde harita kapanır; sayfada yalnız sembol ve balon kalır.
   // Masaüstünde yer bol, harita açık durmaya devam eder.
   const [haritaAcik, setHaritaAcik] = useState(false);
-  // Mobil hedef (2026-09-21): mesaj kutusu her zaman altta görünür;
-  // yalnız sohbet geçmişi yukarı çekildiğinde büyüyen çekmece açılır.
-  // Masaüstü panel state'i bundan tamamen ayrıdır.
+  // Mobil hedef: kapalıyken altta sabit çubuk değil, yalnızca yüzen Vixrex
+  // maskotu görünür. İkona basınca veya vitrinde bir alana tıklanınca
+  // tek asistan penceresi açılır. Masaüstü panel state'i bundan ayrıdır.
   const [mobilGecmisAcik, setMobilGecmisAcik] = useState(false);
-  const mobilTutamakRef = useRef<{ baslangicY: number } | null>(null);
   const [masaustu, setMasaustu] = useState(false);
 
   useEffect(() => {
@@ -236,31 +235,6 @@ export default function OwnerAssistantPanel({
     document.body.classList.toggle("vixrex-asistan-acik", acik);
     return () => document.body.classList.remove("vixrex-asistan-acik");
   }, [acik]);
-
-  const mobilGecmisiAc = () => {
-    setMobilGecmisAcik(true);
-  };
-
-  const mobilTutamakBasla = (olay: ReactPointerEvent<HTMLDivElement>) => {
-    if (window.matchMedia("(min-width: 640px)").matches) return;
-    mobilTutamakRef.current = { baslangicY: olay.clientY };
-    olay.currentTarget.setPointerCapture?.(olay.pointerId);
-  };
-
-  const mobilTutamakBitir = (olay: ReactPointerEvent<HTMLDivElement>) => {
-    const baslangic = mobilTutamakRef.current;
-    mobilTutamakRef.current = null;
-    if (!baslangic) return;
-    const fark = baslangic.baslangicY - olay.clientY;
-    if (fark > 28) {
-      mobilGecmisiAc();
-    } else if (fark < -28) {
-      setMobilGecmisAcik(false);
-    }
-    if (olay.currentTarget.hasPointerCapture?.(olay.pointerId)) {
-      olay.currentTarget.releasePointerCapture?.(olay.pointerId);
-    }
-  };
 
   const { yerelTaslak, setAlan, rapor, atlanmisAlanlar, alanAtlandi } = useOwnerDraft(
     slug,
@@ -746,81 +720,6 @@ export default function OwnerAssistantPanel({
           kartGoster={false}
         />
       )}
-
-      {/* Mobil: compact mesaj dock'u. Mesaj kutusu ana öğedir; canonical
-       * Vixrex maskotu SAĞDA kalır. Sayaç/aşama/eksik bilgi bu dar yüzde
-       * gösterilmez. Yukarı sürükleme veya maskota dokunma geçmişi açar. */}
-      {yuzey.telefonCubugu ? (
-        <div
-          data-vixrex-mobile-dock="true"
-          className="fixed inset-x-3 z-[76] rounded-[1.35rem] border border-sky-200/20 bg-[#081422]/[0.98] px-2.5 pb-2.5 pt-1.5 shadow-2xl backdrop-blur-xl sm:hidden"
-          style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
-        >
-          <div
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Sohbet geçmişini açmak için yukarı çek"
-            onPointerDown={mobilTutamakBasla}
-            onPointerUp={mobilTutamakBitir}
-            onPointerCancel={() => {
-              mobilTutamakRef.current = null;
-            }}
-            onDoubleClick={mobilGecmisiAc}
-            className="flex h-5 touch-none select-none items-center justify-center"
-          >
-            <span className="h-1 w-10 rounded-full bg-slate-400/70" />
-          </div>
-
-          {seciliAlan === null ? (
-            <div className="mb-1.5 flex justify-end px-1">
-              <button
-                type="button"
-                onClick={() => setHaritaAcik(true)}
-                className="rounded-lg border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 text-[10px] font-bold text-sky-300 hover:bg-sky-500/25"
-              >
-                Tüm Alanlar & Yayınla
-              </button>
-            </div>
-          ) : null}
-
-          <FieldInputArea
-            compact
-            kayitliDeger={seciliAlanKayitliDeger}
-            onHaritaAc={() => setHaritaAcik(true)}
-            trailing={
-              <button
-                type="button"
-                aria-label="Sohbet geçmişini aç"
-                onClick={mobilGecmisiAc}
-                className="grid h-11 w-11 shrink-0 place-items-center bg-transparent border-0 p-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70"
-              >
-                <VixrexAvatar size={44} decorative />
-              </button>
-            }
-            seciliAlan={seciliAlan}
-            giris={giris}
-            girisRef={girisRef}
-            kaydediliyor={actions.kaydediliyor}
-            geriAliniyor={fieldRestore.geriAliniyor}
-            hazirGorseller={actions.hazirGorseller}
-            hazirYukleniyor={actions.hazirYukleniyor}
-            mevcutIl={mevcutIl}
-            mevcutIlce={mevcutIlce}
-            setGiris={setGiris}
-            gorselYukle={actions.gorselYukle}
-            hazirGorselleriAc={actions.hazirGorselleriAc}
-            hazirGorselSec={actions.hazirGorselSec}
-            gonder={actions.gonder}
-            alanAtla={actions.alanAtla}
-            canliyaDondur={fieldRestore.canliyaDondur}
-            sonrayaBirak={sonrayaBirak}
-            onIlDegisti={handleIlDegisti}
-            onIlceDegisti={handleIlceDegisti}
-            onGpsKonumAl={handleGpsKonumAl}
-            gpsLoading={gpsLoading}
-          />
-        </div>
-      ) : null}
 
       {/* 2026-11-16 (Casper Kararı & Kurumsal Marka Yüzü): Kutusuz, çerçevesiz, doğrudan süzülen parıltılı Vixrex Maskot FAB */}
       {!(masaustu ? acik : mobilGecmisAcik || haritaAcik) && !yuzey.telefonCubugu && (

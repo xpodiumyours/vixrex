@@ -165,11 +165,11 @@ describe("Vixrex Asistan sürekliliği — korunan mevcut akış", () => {
     expect(nextAvatarSource).toContain(
       'src="/images/vixrex_v_crystal_mascot.webp"'
     );
-    expect(ownerPanelSource).toContain("<VixrexAvatar size={44} decorative />");
+    expect(ownerPanelSource).toContain('<VixrexAvatar size={72} variant="fab" decorative />');
     expect(ownerTopBarSource).toContain(
       "<VixrexAvatar size={38} halo decorative />"
     );
-    expect(ownerPanelSource).toContain('aria-label="Sohbet geçmişini aç"');
+    expect(ownerPanelSource).toContain('aria-label="Vixrex Asistanı Aç"');
     expect(ownerPanelSource).not.toContain("🦊");
     expect(nextAvatarSource).toContain('alt={decorative ? "" : "Vixrex"}');
   });

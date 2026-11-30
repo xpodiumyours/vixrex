@@ -134,15 +134,10 @@ export function ChatTopBar({ rapor, onKapat, yayin }: Props) {
             left: 0.75rem !important;
             right: 0.75rem !important;
             top: auto !important;
-            bottom: calc(5.75rem + env(safe-area-inset-bottom)) !important;
-            width: auto !important;
-            max-height: calc(82dvh - 5rem) !important;
-            border-radius: 1.5rem 1.5rem 1.25rem 1.25rem !important;
-          }
-
-          .vixrex-owner-assistant-shell[data-vixrex-mobile-details="true"] {
             bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+            width: auto !important;
             max-height: min(82dvh, 760px) !important;
+            border-radius: 1.5rem 1.5rem 1.25rem 1.25rem !important;
           }
 
           body.vixrex-asistan-acik

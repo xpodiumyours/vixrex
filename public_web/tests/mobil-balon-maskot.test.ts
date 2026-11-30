@@ -8,19 +8,13 @@ const input = oku("../src/app/v/[slug]/components/FieldInputArea.tsx");
 const top = oku("../src/app/v/[slug]/components/ChatTopBar.tsx");
 const balon = oku("../src/app/v/[slug]/components/SpotlightGuide.tsx");
 
-describe("mobil sahiplik asistanı — compact composer + çekmece", () => {
-  it("varsayılan mobil yüz mesaj kutusudur; maskot SAĞDA trailing olarak gelir", () => {
-    expect(panel).toContain('data-vixrex-mobile-dock="true"');
-    expect(panel).toContain("<FieldInputArea\n            compact");
-    expect(panel).toContain('trailing={');
-    expect(panel).toContain("<VixrexAvatar size={44} decorative />");
-    expect(panel).toContain('aria-label="Sohbet geçmişini aç"');
-
-    const bas = panel.indexOf('data-vixrex-mobile-dock="true"');
-    const bitis = panel.indexOf('data-vixrex-mobile-details=', bas);
-    const dock = panel.slice(bas, bitis);
-    expect(dock).not.toContain("rapor.");
-    expect(dock).not.toContain("eksikTemelSayisi");
+describe("mobil sahiplik asistanı — tek yüzen ikon + açılan pencere", () => {
+  it("mobilde altta sabit ikinci çubuk yoktur; kapalıyken tek yüzen Vixrex maskotu görünür", () => {
+    expect(panel).not.toContain('data-vixrex-mobile-dock="true"');
+    expect(panel).toContain('aria-label="Vixrex Asistanı Aç"');
+    expect(panel).toContain('<VixrexAvatar size={72} variant="fab" decorative />');
+    expect(panel).toContain("yuzey.panelKutusu");
+    expect(panel).toContain("<FieldInputArea\n                compact");
   });
 
   it("compact composer tek satır mesaj alanı ve küçük 36px gönder düğmesi kullanır", () => {
@@ -36,15 +30,7 @@ describe("mobil sahiplik asistanı — compact composer + çekmece", () => {
     expect(input).toContain("!compact &&");
   });
 
-  it("yukarı sürükleme sohbet geçmişini açar", () => {
-    expect(panel).toContain("mobilTutamakBasla");
-    expect(panel).toContain("mobilTutamakBitir");
-    expect(panel).toContain("if (fark > 28)");
-    expect(panel).toContain("mobilGecmisiAc();");
-    expect(panel).toContain("setMobilGecmisAcik(true)");
-  });
-
-  it("aşağı sürükleme geçmişi compact composer'a döndürür", () => {
+  it("aşağı sürükleme açık mobil pencereyi kapatıp tek yüzen ikona döndürür", () => {
     expect(top).toContain("olay.clientY - baslangic > 28");
     expect(top).toContain("onKapat()");
     expect(top).toContain('aria-label="Sohbet geçmişini küçültmek için aşağı çek"');
@@ -68,8 +54,9 @@ describe("mobil sahiplik asistanı — compact composer + çekmece", () => {
     expect(top).toContain("<VixrexAvatar size={38} halo decorative />");
   });
 
-  it("alan seçimi mobilde büyük geçmiş panelini zorla açmaz", () => {
-    expect(panel).toContain("setMobilGecmisAcik(false)");
+  it("vitrinde alana tıklandığında mobil pencere otomatik açılır", () => {
+    expect(panel).toContain("if (!alanSecimiPaneliAcarMi()) return;");
+    expect(panel).toContain("setMobilGecmisAcik(true);");
     expect(panel).toContain('window.matchMedia("(min-width: 640px)")');
   });
 });
@@ -111,11 +98,10 @@ describe("mobil spotlight klavyeyi biliyor", () => {
 });
 
 
-describe("masaüstü düzeni mobil compact yüzü bozmaz", () => {
-  it("telefon dock'u hâlâ yalnız sm altında ve maskot trailing sağdadır", () => {
-    expect(panel).toContain('data-vixrex-mobile-dock="true"');
-    expect(panel).toContain("sm:hidden");
-    expect(panel).toContain("trailing={");
-    expect(panel).toContain("<VixrexAvatar size={44} decorative />");
+describe("masaüstü düzeni mobil tek yüzen ikon yapısını bozmaz", () => {
+  it("alttaki sabit dock kaldırılmıştır; tek yüzen maskot aktiftir", () => {
+    expect(panel).not.toContain('data-vixrex-mobile-dock="true"');
+    expect(panel).toContain('aria-label="Vixrex Asistanı Aç"');
+    expect(panel).toContain('<VixrexAvatar size={72} variant="fab" decorative />');
   });
 });

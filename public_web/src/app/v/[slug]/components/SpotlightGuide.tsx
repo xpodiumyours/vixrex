@@ -304,19 +304,6 @@ export function SpotlightGuide(props: Props) {
         }}
       />
 
-      {/* Yürüyen Vixrex sembolü (Faz 3b).
-       *
-       * Casper: "dolaşan ve kutucukların boyutları ve vixrex asistanın
-       * dolaşması önemli". Balon yolda kapalı durduğu için hedefe ne
-       * gittiğini gösteren tek şey bu: sembol hedefin köşesine kayar,
-       * CSS geçişiyle yürür gibi görünür. Varınca balon açılır. */}
-      <div
-        className="pointer-events-none absolute flex h-8 w-8 items-center justify-center rounded-full border border-blue-400/40 bg-[#0B1120] opacity-60 shadow-lg"
-        style={{ top: rect.top - 22, left: Math.max(8, rect.left - 14) }}
-      >
-        <VixrexAvatar size={22} decorative />
-      </div>
-
       {kartGoster ? (
       <>
       <div

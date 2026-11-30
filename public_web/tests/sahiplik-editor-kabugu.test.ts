@@ -91,8 +91,8 @@ describe("sahiplik modu editör kabuğu", () => {
     expect(hook).not.toContain("Bu alanı mı düzelteceksiniz");
   });
 
-  it("alana tıklamak panel açmaz", () => {
-    expect(alanSecimiPaneliAcarMi()).toBe(false);
+  it("alana tıklamak tıkla-düzenle için paneli açar", () => {
+    expect(alanSecimiPaneliAcarMi()).toBe(true);
     expect(panel).toContain("alanSecimiPaneliAcarMi()");
   });
 
@@ -111,15 +111,16 @@ describe("sahiplik modu editör kabuğu", () => {
     expect(top).not.toContain("@media (min-width: 640px) {");
   });
 
-  it("telefon çubuğu masaüstünde ve tablette çizilmez, tablette kutu çizilir", () => {
-    const telefon = asistanYuzeyi({
+  it("altta sabit telefon çubuğu çizilmez; panel açıldığında yazma kutusu panelin içinde gelir", () => {
+    const telefonKapali = asistanYuzeyi({
       masaustu: false,
       genisEkran: false,
       acik: false,
       haritaAcik: false,
       mobilGecmisAcik: false,
     });
-    expect(telefon.telefonCubugu).toBe(true);
+    expect(telefonKapali.telefonCubugu).toBe(false);
+    expect(telefonKapali.panelKutusu).toBe(false);
 
     const tablet = asistanYuzeyi({
       masaustu: false,
@@ -148,21 +149,22 @@ describe("sahiplik modu editör kabuğu", () => {
       haritaAcik: false,
       mobilGecmisAcik: true,
     });
-    expect(telefondaPanel.telefonCubugu).toBe(true);
-    expect(telefondaPanel.panelKutusu).toBe(false);
+    expect(telefondaPanel.telefonCubugu).toBe(false);
+    expect(telefondaPanel.panelKutusu).toBe(true);
   });
 
-  it("detay açılsa da tek gövde sohbet kalır, telefon çubuğu kaybolmaz", () => {
+  it("detay açılsa da tek gövde sohbet kalır ve yazma kutusu panelin içinde görünür", () => {
     const detay = asistanYuzeyi({
       masaustu: false,
       genisEkran: false,
       acik: true,
       haritaAcik: true,
-      mobilGecmisAcik: true,
+      mobilGecmisAcik: false,
     });
     expect(detay.govde).toBe("sohbet");
     expect(detay.detayAcik).toBe(true);
-    expect(detay.telefonCubugu).toBe(true);
+    expect(detay.telefonCubugu).toBe(false);
+    expect(detay.panelKutusu).toBe(true);
 
     const detayKapali = asistanYuzeyi({
       masaustu: true,
