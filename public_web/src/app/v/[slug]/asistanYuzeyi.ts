@@ -21,8 +21,8 @@ export function asistanYuzeyi(girdi: AsistanYuzeyGirdisi): AsistanYuzeyi {
   const panelAcik = girdi.masaustu ? girdi.acik : girdi.mobilGecmisAcik;
 
   return {
-    telefonCubugu: !girdi.masaustu && !girdi.genisEkran,
-    panelKutusu: panelAcik && (girdi.masaustu || girdi.genisEkran),
+    telefonCubugu: false,
+    panelKutusu: panelAcik,
     govde: "sohbet",
     detayAcik: girdi.haritaAcik,
   };

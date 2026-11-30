@@ -111,7 +111,7 @@ describe("sahiplik modu editör kabuğu", () => {
     expect(top).not.toContain("@media (min-width: 640px) {");
   });
 
-  it("telefon çubuğu masaüstünde ve tablette çizilmez, tablette kutu çizilir", () => {
+  it("sabit telefon alt çubuğu artık hiçbir ekranda çizilmez, tablet/masaüstünde kutu çizilir", () => {
     const telefon = asistanYuzeyi({
       masaustu: false,
       genisEkran: false,
@@ -119,7 +119,7 @@ describe("sahiplik modu editör kabuğu", () => {
       haritaAcik: false,
       mobilGecmisAcik: false,
     });
-    expect(telefon.telefonCubugu).toBe(true);
+    expect(telefon.telefonCubugu).toBe(false);
 
     const tablet = asistanYuzeyi({
       masaustu: false,
@@ -148,11 +148,11 @@ describe("sahiplik modu editör kabuğu", () => {
       haritaAcik: false,
       mobilGecmisAcik: true,
     });
-    expect(telefondaPanel.telefonCubugu).toBe(true);
-    expect(telefondaPanel.panelKutusu).toBe(false);
+    expect(telefondaPanel.telefonCubugu).toBe(false);
+    expect(telefondaPanel.panelKutusu).toBe(true);
   });
 
-  it("detay açılsa da tek gövde sohbet kalır, telefon çubuğu kaybolmaz", () => {
+  it("detay açılsa da tek gövde sohbet kalır, sabit telefon çubuğu açılmaz", () => {
     const detay = asistanYuzeyi({
       masaustu: false,
       genisEkran: false,
@@ -162,7 +162,7 @@ describe("sahiplik modu editör kabuğu", () => {
     });
     expect(detay.govde).toBe("sohbet");
     expect(detay.detayAcik).toBe(true);
-    expect(detay.telefonCubugu).toBe(true);
+    expect(detay.telefonCubugu).toBe(false);
 
     const detayKapali = asistanYuzeyi({
       masaustu: true,
