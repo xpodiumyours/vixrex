@@ -8,6 +8,7 @@ import { productWhatsappUrl } from "@/components/ProductQuickViewBase";
 import VitrinCartDock from "@/components/VitrinCartDock";
 import { TrackedDirectionsLink } from "@/components/TrackedContactLink";
 import { TrackedWhatsAppLink } from "@/components/TrackedWhatsAppLink";
+import { buildSiteUrl } from "@/lib/siteUrl";
 import {
   readVitrinCart,
   addToVitrinCart,
@@ -468,6 +469,7 @@ export default function ProductCatalog({
             product.name,
             isService,
             "",
+            buildSiteUrl(productUrl),
           );
 
           return (
