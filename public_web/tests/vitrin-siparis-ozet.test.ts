@@ -27,7 +27,7 @@ describe("WhatsApp sipariş özeti ve görsel önizleme linkleri", () => {
       { orderSummaryUrl: summaryUrl },
     );
     expect(url).toBeTruthy();
-    const decoded = decodeURIComponent(url!.split("text=")[1]);
+    const decoded = new URL(url!).searchParams.get("text") ?? "";
     expect(decoded.startsWith(`Sipariş özeti (görselli): ${summaryUrl}`)).toBe(true);
     expect(decoded).toContain("• 2 × Keten Midi Elbise");
   });
@@ -43,7 +43,7 @@ describe("WhatsApp sipariş özeti ve görsel önizleme linkleri", () => {
       productUrl,
     );
     expect(url).toBeTruthy();
-    const decoded = decodeURIComponent(url!.split("text=")[1]);
+    const decoded = new URL(url!).searchParams.get("text") ?? "";
     expect(decoded).toContain(`Ürün: ${productUrl}`);
     expect(decoded).toContain("Seçenek: Beden: M");
   });
@@ -53,7 +53,8 @@ describe("WhatsApp sipariş özeti ve görsel önizleme linkleri", () => {
       resolve(__dirname, "../src/app/v/[slug]/urun/[productSlug]/page.tsx"),
       "utf8",
     );
-    expect(productPage).toContain("robots: { index: !store.is_demo, follow: true }");
+    expect(productPage).toContain("store.is_demo");
+    expect(productPage).toContain("{ index: false, follow: true }");
     expect(productPage).toContain("/opengraph-image");
   });
 

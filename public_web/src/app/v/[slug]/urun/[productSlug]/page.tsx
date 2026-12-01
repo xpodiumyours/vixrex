@@ -230,10 +230,14 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const ogCardUrl = buildSiteUrl(`${canonicalPath}/opengraph-image`);
   const ogImages = [{ url: ogCardUrl, width: 1200, height: 630, alt: title }];
 
+  const robots = store.is_demo
+    ? { index: false, follow: true }
+    : { index: true, follow: true };
+
   return {
     title,
     description,
-    robots: { index: !store.is_demo, follow: true },
+    robots,
     alternates: { canonical: canonicalPath },
     openGraph: {
       title,
