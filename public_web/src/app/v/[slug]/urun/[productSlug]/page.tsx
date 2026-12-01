@@ -217,8 +217,6 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   if (!data) return { robots: { index: false, follow: false } };
 
   const { store, product, productSlug } = data;
-  const isOwner = await resolveIsOwner(params.slug, store.id);
-  const telifMaskeli = !isOwner && Boolean(product.gorselIzinBekliyor);
   const metadata = normalizeProductMetadata(product.metadata);
   const isService = metadata.itemKind === "service";
 
