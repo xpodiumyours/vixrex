@@ -138,14 +138,14 @@ export function FaturaDetayCekmecesi({
           ) : satir ? (
             <div className="fatura-cekmece-bloklar">
               {gorsel ? (
-                <div className="fatura-cekmece-gorsel-kutu">
+                <div className="fatura-cekmece-gorsel-kutu bg-white">
                   <Image
                     src={gorsel}
                     alt={katalog?.resmiAd || satir.ad}
                     width={420}
                     height={260}
                     unoptimized
-                    className="fatura-cekmece-gorsel"
+                    className="fatura-cekmece-gorsel object-contain"
                   />
                 </div>
               ) : (

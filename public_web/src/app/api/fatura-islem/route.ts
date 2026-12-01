@@ -1,17 +1,23 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { sahipYetkisi } from "@/lib/faturaYetki";
 import { arkaPlanFaturaSonucunuAl, arkaPlanFaturaHatasi } from "@/lib/faturaArkaPlanIslemi";
 import {
   islemiYukle,
   islemleriListele,
+  islemYaniti,
   urundenIslemBul,
   sahipDurumlariniKaydet,
   sahipDurumunuTemizle,
   type SahipDurumu,
 } from "@/lib/faturaIslemOku";
 
-import { faturaTaslakYanitiniHazirla } from "@/lib/faturaOtomatikTaslakKaydi";
+import {
+  faturaArkaPlanTaslakGerekliMi,
+  faturaTaslakDurumOzeti,
+  faturaTaslakYanitiniHazirla,
+} from "@/lib/faturaOtomatikTaslakKaydi";
+import { faturaTaslaklari } from "@/lib/faturaTaslagi";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -21,6 +27,7 @@ const EN_FAZLA_SATIR = 200;
 const ISLEM_OKUMA_SAATLIK_LIMIT = 180;
 const ISLEM_DURUM_SAATLIK_LIMIT = 1200;
 const PENCERE_SANIYE = 3600;
+const aktifTaslakIslemleri = new Set<string>();
 
 export async function GET(request: NextRequest) {
   const slug = (request.nextUrl.searchParams.get("slug") ?? "").trim();
@@ -78,6 +85,63 @@ export async function GET(request: NextRequest) {
   if (!islem) return NextResponse.json({ hata: "İşlem bulunamadı." }, { status: 404 });
 
   if (islem.satirlar.length) {
+    const ozet = faturaTaslakDurumOzeti(islem);
+    const arkaPlanGerekli =
+      ozet.eksikSayisi > 0 &&
+      (await faturaArkaPlanTaslakGerekliMi(admin, yetki.storeId, islemKimligi));
+    if (!arkaPlanGerekli) {
+      const sonuc = await faturaTaslakYanitiniHazirla(admin, yetki.storeId, slug, islem);
+      return NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } });
+    }
+    let arkaPlanaAlindi = false;
+    if (aktifTaslakIslemleri.has(islemKimligi)) {
+      arkaPlanaAlindi = true;
+    } else {
+      aktifTaslakIslemleri.add(islemKimligi);
+      try {
+        after(async () => {
+          try {
+            await faturaTaslakYanitiniHazirla(admin, yetki.storeId, slug, islem);
+          } catch (err) {
+            console.error("[fatura-islem] arka plan taslak hatasi", {
+              islemKimligi,
+              hata: err instanceof Error ? err.message : String(err),
+            });
+          } finally {
+            aktifTaslakIslemleri.delete(islemKimligi);
+          }
+        });
+        arkaPlanaAlindi = true;
+      } catch {
+        aktifTaslakIslemleri.delete(islemKimligi);
+        arkaPlanaAlindi = false;
+      }
+    }
+    if (arkaPlanaAlindi) {
+      const okunanSatirlar = islem.satirlar.map((satir) => ({
+        ad: satir.ad,
+        model: satir.model,
+        adet: satir.adet,
+        birim: satir.birim ?? "",
+        birimFiyat: satir.alisBirimFiyat,
+        barkod: satir.barkod,
+      }));
+      return NextResponse.json(
+        {
+          ...islemYaniti(islem),
+          tamam: false,
+          hazirlaniyor: true,
+          islemKimligi,
+          asama: "kartlaniyor",
+          hazirKartSayisi: ozet.hazirKartSayisi,
+          toplamKartSayisi: ozet.toplamKartSayisi,
+          okunanSatirlar,
+          ozet,
+          taslaklar: faturaTaslaklari(islem.satirlar, islemKimligi),
+        },
+        { status: 202, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
     const sonuc = await faturaTaslakYanitiniHazirla(admin, yetki.storeId, slug, islem);
     return NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } });
   }

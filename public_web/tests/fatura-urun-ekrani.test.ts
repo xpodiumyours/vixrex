@@ -15,6 +15,8 @@ vi.mock("react", async (importOriginal) => {
 });
 
 import InvoiceToProducts, { faturaSatiriDurumunuHazirla } from "@/components/owner/InvoiceToProducts";
+import { FaturaCanliAkisPaneli } from "@/components/owner/FaturaCanliAkisPaneli";
+import { FaturaDetayCekmecesi } from "@/components/owner/FaturaDetayCekmecesi";
 import { katalogJsonunuOku } from "@/lib/faturaGoru";
 import { faturaSatiriniAktar } from "@/lib/faturaPresetAktarimi";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
@@ -93,7 +95,9 @@ it("hazırlama ekranı 3D sahneyi, canlı akış panelini ve aşama metinlerini 
   expect(html).toContain("Arka Plana Al · İşine Devam Et");
   expect(html).toContain("Satırlar bekleniyor…");
   expect(html).toContain("Belge bağlantısı kuruldu, ürün satırları ve adetler çıkarılıyor…");
-  expect(html).toContain("%12");
+  expect(html).toContain("Fatura okunuyor");
+  expect(html).not.toContain("%12");
+  expect(html).not.toContain("%89");
   expect(html).not.toContain("Test toptancı");
   expect(html).not.toContain("fatura-okuma-ring");
   expect(html).not.toContain("fatura-okuma-halka");
@@ -107,7 +111,9 @@ it("hazırlama ekranı 3D sahneyi, canlı akış panelini ve aşama metinlerini 
   );
   expect(kartlanirken).toContain("Aşama 2 / 2 · Görseller ve katalog bilgileri eşleştiriliyor");
   expect(kartlanirken).toContain("Ürün görselleri ve katalog bilgileri eşleştiriliyor");
-  expect(kartlanirken).toContain("%55");
+  expect(kartlanirken).toContain("Ürün kartları hazırlanıyor");
+  expect(kartlanirken).not.toContain("%55");
+  expect(kartlanirken).not.toContain("%89");
 });
 
 it("hazırlama ekranı canlı akışta yakalanan satır sayacını gösterir ve belgeyle tutmayan miktarı gizlemez", () => {
@@ -194,4 +200,74 @@ it.each(cases)("$sector: gelen alanlar esnaf ve tüketici kartına taşınır", 
     ]));
     expect(facts.some((fact) => fact.key === "netQuantity")).toBe(false);
   }
+});
+
+it("FaturaCanliAkisPaneli sahte %89 göstermez; gerçek 9 / 10 ilerlemesini %90 ve 9 / 10 kart hazır olarak basar", () => {
+  state.index = 0;
+  state.values = {};
+  const okumaHtml = renderToStaticMarkup(createElement(FaturaCanliAkisPaneli, {
+    asama: "okunuyor",
+    okunanSatirlar: [],
+  }));
+  expect(okumaHtml).toContain("Fatura okunuyor");
+  expect(okumaHtml).toContain("fatura-ilerleme-dolgu--belirsiz");
+  expect(okumaHtml).not.toContain("%89");
+  expect(okumaHtml).not.toMatch(/%\d+/);
+
+  state.index = 0;
+  state.values = {};
+  const sayacsizKartHtml = renderToStaticMarkup(createElement(FaturaCanliAkisPaneli, {
+    asama: "kartlaniyor",
+    okunanSatirlar: [],
+  }));
+  expect(sayacsizKartHtml).toContain("Ürün kartları hazırlanıyor");
+  expect(sayacsizKartHtml).toContain("fatura-ilerleme-dolgu--belirsiz");
+  expect(sayacsizKartHtml).not.toContain("%89");
+  expect(sayacsizKartHtml).not.toMatch(/%\d+/);
+
+  state.index = 0;
+  state.values = {};
+  const kartHtml = renderToStaticMarkup(createElement(FaturaCanliAkisPaneli, {
+    asama: "kartlaniyor",
+    okunanSatirlar: [],
+    hazirKartSayisi: 9,
+    toplamKartSayisi: 10,
+  }));
+  expect(kartHtml).toContain("%90 · 9 / 10 kart hazır");
+  expect(kartHtml).toContain("width:90%");
+  expect(kartHtml).not.toContain("%89");
+});
+
+it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain gösterir; adet rozeti medya dışındadır", () => {
+  const gorselUrl = "https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/shelf-images/demo/products/fatura/test.webp";
+  const kart = {
+    ...ornekKart(),
+    adet: 12,
+    birim: "Adet",
+    gorsel: gorselUrl,
+  };
+  const html = akisEkrani("urunler", [kart]);
+  expect(html).toContain("fatura-kart-medya relative w-full aspect-[4/3] bg-white");
+  expect(html).toContain("fatura-kart-gorsel w-full h-full object-contain p-2");
+  expect(html).not.toContain("fatura-kart-adet-hap");
+  expect(html).toContain("fatura-kart-adet-rozet");
+  expect(html).toContain("12 Adet");
+
+  const medyaBas = html.indexOf("fatura-kart-medya");
+  const govdeBas = html.indexOf("fatura-kart-govde");
+  const rozetYer = html.indexOf("fatura-kart-adet-rozet");
+  expect(medyaBas).toBeGreaterThan(-1);
+  expect(govdeBas).toBeGreaterThan(medyaBas);
+  expect(rozetYer).toBeGreaterThan(govdeBas);
+
+  state.index = 0;
+  state.values = {};
+  const cekmeceHtml = renderToStaticMarkup(createElement(FaturaDetayCekmecesi, {
+    acik: true,
+    mod: "kart",
+    onKapat: () => {},
+    satir: kart,
+  }));
+  expect(cekmeceHtml).toContain("fatura-cekmece-gorsel-kutu bg-white");
+  expect(cekmeceHtml).toContain("fatura-cekmece-gorsel object-contain");
 });

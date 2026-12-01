@@ -416,6 +416,7 @@ export default function InvoiceToProducts({
   const [suruklemeAktif, setSuruklemeAktif] = useState(false);
   const [yuklenenDosyaAdi, setYuklenenDosyaAdi] = useState<string | null>(null);
   const [yuklenenOnizleme, setYuklenenOnizleme] = useState<string | null>(null);
+  const [kartIlerleme, setKartIlerleme] = useState<{ hazir: number; toplam: number } | null>(null);
   const aktifFaturaBeklemesi = useRef<Promise<FaturaOkumaSonucu> | null>(null);
   const faturaBeklemeIptali = useRef<AbortController | null>(null);
   const bekleyenFaturaSonucunuAl = useCallback(
@@ -431,6 +432,12 @@ export default function InvoiceToProducts({
           setBeklemeAsamasi(durum.asama === "kartlaniyor" ? "kartlaniyor" : "okunuyor");
           if (durum.okunanSatirlar && durum.okunanSatirlar.length > 0) {
             setOkunanOnizlemeSatirlar(durum.okunanSatirlar);
+          }
+          if (typeof durum.toplamKartSayisi === "number" && durum.toplamKartSayisi > 0) {
+            setKartIlerleme({
+              hazir: durum.hazirKartSayisi ?? 0,
+              toplam: durum.toplamKartSayisi,
+            });
           }
         },
       }).finally(() => {
@@ -607,7 +614,7 @@ export default function InvoiceToProducts({
       }
       const ilk = govde as FaturaOkumaSonucu;
       if (ilk.hazirlaniyor === true) {
-        setBelge(null); setSatirlar([]); setSonuc(null); setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]);
+        setBelge(null); setSatirlar([]); setSonuc(null); setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]); setKartIlerleme(null);
         setAdim("okunuyor");
         if (ilk.islemKimligi) bekleyenIslemKimliginiKaydet(storeSlug, ilk.islemKimligi);
       }
@@ -774,7 +781,7 @@ export default function InvoiceToProducts({
       setBelge(null);
       setSatirlar([]);
       setSonuc(null);
-      setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]);
+      setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]); setKartIlerleme(null);
       setArkaPlanda(false);
       setYuklenenDosyaAdi(dosyalar[0]?.name || null);
       if (!pdfMi && dosyalar[0] && typeof FileReader !== "undefined") {
@@ -1347,6 +1354,8 @@ export default function InvoiceToProducts({
             <FaturaCanliAkisPaneli
               asama={beklemeAsamasi}
               okunanSatirlar={okunanOnizlemeSatirlar}
+              hazirKartSayisi={kartIlerleme?.hazir}
+              toplamKartSayisi={kartIlerleme?.toplam}
               dosyaAdi={yuklenenDosyaAdi}
               dosyaOnizleme={yuklenenOnizleme}
               dosyaOzeti={dosyaOzeti}
@@ -1662,10 +1671,10 @@ export default function InvoiceToProducts({
                 className={`fatura-kart product-card fatura-kart-${satir.sonuc}${satir.onayli ? " fatura-kart-onayli product-card-approved" : ""}`}
                 aria-label={katalog?.resmiAd || satir.ad || satir.model}
               >
-                <div className="fatura-kart-medya relative w-full aspect-[4/3] bg-slate-900/60 overflow-hidden group">
+                <div className="fatura-kart-medya relative w-full aspect-[4/3] bg-white overflow-hidden group">
                   {kartGorseli ? (
                     <Image
-                      className="fatura-kart-gorsel w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="fatura-kart-gorsel w-full h-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.03]"
                       src={kartGorseli}
                       alt={katalog?.resmiAd || satir.ad}
                       width={360}
@@ -1693,19 +1702,22 @@ export default function InvoiceToProducts({
                       •••
                     </button>
                   </div>
-
-                  {satir.adet !== null && (
-                    <span className="fatura-kart-adet-hap absolute bottom-3 left-3.5 px-2.5 py-0.5 rounded-lg bg-black/60 backdrop-blur-md text-white text-[11px] font-mono font-semibold">
-                      {satir.adet}{satir.birim?.trim() ? ` ${satir.birim.trim()}` : " adet"}
-                    </span>
-                  )}
                 </div>
 
                 <div className="fatura-kart-govde p-5 flex flex-col flex-1 justify-between gap-4">
                   <div>
-                    <div className="fatura-kart-kod-satir flex items-center justify-between text-[11px] text-slate-400 font-mono mb-1.5">
-                      <span className="fatura-model">{satir.model || satir.barkod || "ÜRÜN"}</span>
-                      <span>{[satir.beden, satir.varyant].filter(Boolean).join(" · ")}</span>
+                    <div className="fatura-kart-kod-satir flex items-center justify-between gap-2 text-[11px] text-slate-400 font-mono mb-1.5">
+                      <span className="fatura-model min-w-0 truncate">{satir.model || satir.barkod || "ÜRÜN"}</span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {(satir.beden || satir.varyant) && (
+                          <span className="truncate max-w-[140px]">{[satir.beden, satir.varyant].filter(Boolean).join(" · ")}</span>
+                        )}
+                        {satir.adet !== null && (
+                          <span className="fatura-kart-adet-rozet shrink-0">
+                            {satir.adet}{satir.birim?.trim() ? ` ${satir.birim.trim()}` : " adet"}
+                          </span>
+                        )}
+                      </span>
                     </div>
 
                     <div className="fatura-ad text-sm font-bold text-white leading-snug line-clamp-2">{katalog?.resmiAd || satir.ad}</div>

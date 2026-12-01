@@ -92,6 +92,8 @@ async function supabaseVitrinGorselleriniSil(guvenliSlug: string): Promise<numbe
  * olur — silinmiştir. Başarısızlık loglanır, sonuç 0 döner.
  */
 export async function vitrinGorsellerinisil(slug: string): Promise<number> {
+  const ham = slug.trim().replace(/^\/+/, "").toLowerCase();
+  if (ham === "_shared" || ham.startsWith("_shared/")) return 0;
   const guvenliSlug = slug.replace(/[^a-zA-Z0-9-]/g, "");
   if (!guvenliSlug) return 0;
 

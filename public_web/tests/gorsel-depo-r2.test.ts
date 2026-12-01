@@ -12,8 +12,10 @@ vi.mock("@/lib/supabaseAdmin", () => ({
 }));
 
 import {
+  gorselDepodaVarMi,
   gorselDepoyaYukle,
   imzaliR2Istek,
+  PAYLASIMLI_R2_ONEK,
   r2Yapilandirmasi,
   vitrinR2GorselleriniSil,
   vitrinR2OnekSil,
@@ -401,6 +403,79 @@ describe("R2 ListObjectsV2 ve DeleteObjects", () => {
     });
     expect(await vitrinR2OnekSil("magaza-1/instagram/", fetcher as never)).toBe(1);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("gorselDepodaVarMi HEAD 200 ile metadata boyutlarını ve public URL'i, 404/hata durumunda var:false döner", async () => {
+    r2EnvKur({ R2_PUBLIC_URL: "https://cdn.vixrex.com" });
+    const head200 = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(init?.method).toBe("HEAD");
+      expect(url).toBe("https://acct123456.r2.cloudflarestorage.com/vixrex-images/_shared/products/fatura/u-abc.webp");
+      const headers = init?.headers as Record<string, string>;
+      expect(headers.authorization).toContain("AWS4-HMAC-SHA256");
+      return new Response(null, {
+        status: 200,
+        headers: { "x-amz-meta-width": "1200", "x-amz-meta-height": "900" },
+      });
+    });
+
+    const bulunan = await gorselDepodaVarMi({
+      yol: `${PAYLASIMLI_R2_ONEK}products/fatura/u-abc.webp`,
+      fetcher: head200 as never,
+    });
+    expect(bulunan).toEqual({
+      var: true,
+      url: "https://cdn.vixrex.com/_shared/products/fatura/u-abc.webp",
+      genislik: 1200,
+      yukseklik: 900,
+    });
+
+    const head404 = vi.fn(async () => new Response(null, { status: 404 }));
+    expect(
+      await gorselDepodaVarMi({
+        yol: `${PAYLASIMLI_R2_ONEK}products/fatura/u-yok.webp`,
+        fetcher: head404 as never,
+      }),
+    ).toEqual({ var: false });
+
+    const headHata = vi.fn(async () => {
+      throw new Error("network down");
+    });
+    expect(
+      await gorselDepodaVarMi({
+        yol: `${PAYLASIMLI_R2_ONEK}products/fatura/u-err.webp`,
+        fetcher: headHata as never,
+      }),
+    ).toEqual({ var: false });
+  });
+
+  it("gorselDepoyaYukle metadata başlıklarını imzalı x-amz-meta-* olarak gönderir", async () => {
+    r2EnvKur({ R2_PUBLIC_URL: "https://cdn.vixrex.com" });
+    const fetcher = vi.fn(async () => new Response(null, { status: 200 }));
+    await gorselDepoyaYukle({
+      yol: "_shared/products/fatura/u-meta.webp",
+      bayt: new Uint8Array([1, 2, 3]),
+      contentType: "image/webp",
+      cacheControl: "31536000",
+      metadata: { width: "1600", height: "1200", "gecersiz anahtar": "x" },
+      fetcher: fetcher as never,
+    });
+    const [, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(headers["x-amz-meta-width"]).toBe("1600");
+    expect(headers["x-amz-meta-height"]).toBe("1200");
+    expect(headers.authorization).toContain("x-amz-meta-height");
+    expect(headers.authorization).toContain("x-amz-meta-width");
+  });
+
+  it("paylaşımlı _shared/ öneki silme kalkanıyla fail-closed korunur ve 0 R2 isteği atılır", async () => {
+    r2EnvKur();
+    const fetcher = vi.fn();
+    expect(await vitrinR2OnekSil("_shared/", fetcher as never)).toBe(0);
+    expect(await vitrinR2OnekSil("_shared", fetcher as never)).toBe(0);
+    expect(await vitrinR2OnekSil("/_shared/products/fatura/", fetcher as never)).toBe(0);
+    expect(await vitrinR2GorselleriniSil("_shared", fetcher as never)).toBe(0);
+    expect(await vitrinR2GorselleriniSil("_shared/", fetcher as never)).toBe(0);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });
 

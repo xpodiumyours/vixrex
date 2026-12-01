@@ -6,6 +6,8 @@ import type { FaturaBeklemeSatir } from "@/lib/faturaOtomatikBekleme";
 interface FaturaCanliAkisPaneliProps {
   asama: "okunuyor" | "kartlaniyor";
   okunanSatirlar: FaturaBeklemeSatir[];
+  hazirKartSayisi?: number;
+  toplamKartSayisi?: number;
   dosyaAdi?: string | null;
   dosyaOnizleme?: string | null;
   dosyaOzeti?: string | null;
@@ -31,6 +33,8 @@ function fiyatYaz(n: number | null): string {
 export function FaturaCanliAkisPaneli({
   asama,
   okunanSatirlar,
+  hazirKartSayisi,
+  toplamKartSayisi,
   dosyaAdi,
   dosyaOnizleme,
   dosyaOzeti,
@@ -58,9 +62,18 @@ export function FaturaCanliAkisPaneli({
   }, [okunanSatirlar.length, etkinAdet]);
 
   const gosterilenler = okunanSatirlar.slice(0, etkinAdet);
-  const yuzde = asama === "kartlaniyor"
-    ? Math.min(92, 55 + Math.round((etkinAdet / Math.max(1, okunanSatirlar.length)) * 34))
-    : Math.min(48, 12 + Math.min(34, Math.floor(gecenSaniye * 1.4)));
+  const gercekToplam =
+    typeof toplamKartSayisi === "number" && Number.isInteger(toplamKartSayisi) && toplamKartSayisi > 0
+      ? toplamKartSayisi
+      : 0;
+  const gercekHazir =
+    typeof hazirKartSayisi === "number" && Number.isInteger(hazirKartSayisi) && hazirKartSayisi >= 0
+      ? Math.min(hazirKartSayisi, gercekToplam)
+      : 0;
+  const gercekYuzde =
+    asama === "kartlaniyor" && gercekToplam > 0
+      ? Math.min(99, Math.round((gercekHazir / gercekToplam) * 100))
+      : null;
 
   return (
     <div className="fatura-canli-akis w-full max-w-xl mx-auto flex flex-col gap-5">
@@ -110,10 +123,20 @@ export function FaturaCanliAkisPaneli({
               <span className="text-[11px] text-slate-400 block truncate">{dosyaOzeti || "Arka planda güvenle işleniyor"}</span>
             </div>
           </div>
-          <span className="fatura-yuzde-deger text-xs font-bold font-mono text-sky-400 bg-sky-500/10 px-2.5 py-1 rounded-lg shrink-0">%{yuzde}</span>
+          <span className="fatura-yuzde-deger text-xs font-bold font-mono text-sky-400 bg-sky-500/10 px-2.5 py-1 rounded-lg shrink-0">
+            {gercekYuzde !== null
+              ? `%${gercekYuzde} · ${gercekHazir} / ${gercekToplam} kart hazır`
+              : asama === "kartlaniyor"
+                ? "Ürün kartları hazırlanıyor"
+                : "Fatura okunuyor"}
+          </span>
         </div>
         <div className="fatura-ilerleme-iz w-full h-1.5 rounded-full bg-white/5 overflow-hidden" aria-hidden="true">
-          <div className="fatura-ilerleme-dolgu h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full transition-all duration-300" style={{ width: `${yuzde}%` }} />
+          {gercekYuzde !== null ? (
+            <div className="fatura-ilerleme-dolgu h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full transition-all duration-300" style={{ width: `${gercekYuzde}%` }} />
+          ) : (
+            <div className="fatura-ilerleme-dolgu fatura-ilerleme-dolgu--belirsiz h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full" />
+          )}
         </div>
       </div>
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { gorselsizSatirlariTamamla, kaynakGorseliniDogrula, kaynakGorselleriniHazirla, sayfaGorselAyikla } from "@/lib/faturaGorsel";
 import type { GoruSatiri } from "@/lib/faturaGoru";
@@ -241,5 +242,132 @@ describe("resmî sayfadan ürün fotoğrafı çıkarma", () => {
     expect(istek).toBe(0);
     expect(yerel.siteGorsel).toBeUndefined();
     expect(http.siteGorsel).toBeUndefined();
+  });
+});
+
+describe("paylaşımlı R2 üretici görsel önbelleği", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function r2EnvAc() {
+    vi.stubEnv("R2_ACCOUNT_ID", "acct999");
+    vi.stubEnv("R2_ACCESS_KEY_ID", "KEYID");
+    vi.stubEnv("R2_SECRET_ACCESS_KEY", "SECRETKEY");
+    vi.stubEnv("R2_BUCKET_NAME", "vixrex-images");
+    vi.stubEnv("R2_PUBLIC_URL", "https://cdn.vixrex.com");
+    vi.stubEnv("NEXT_PUBLIC_R2_PUBLIC_URL", "https://cdn.vixrex.com");
+  }
+
+  const bosAdmin = {
+    storage: {
+      from: () => ({
+        upload: async () => ({ error: null }),
+        getPublicUrl: (yol: string) => ({ data: { publicUrl: `https://supa.example/${yol}` } }),
+      }),
+    },
+  };
+
+  it("R2 cache-hit durumunda kaynak GET ve R2 PUT atmadan mevcut paylaşımlı URL'i döndürür", async () => {
+    r2EnvAc();
+    const kaynakUrl = "https://Firma.Example/urun/101.jpg?size=large#frag";
+    const normalized = "https://firma.example/urun/101.jpg?size=large";
+    const hash = createHash("sha256").update(normalized).digest("hex").slice(0, 24);
+    const beklenenYol = `_shared/products/fatura/u-${hash}.webp`;
+    const cagrilar: Array<{ method: string; url: string }> = [];
+
+    const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      cagrilar.push({ method, url: input });
+      if (method === "HEAD") {
+        expect(input).toBe(`https://acct999.r2.cloudflarestorage.com/vixrex-images/${beklenenYol}`);
+        return new Response(null, {
+          status: 200,
+          headers: { "x-amz-meta-width": "1200", "x-amz-meta-height": "900" },
+        });
+      }
+      throw new Error(`Beklenmeyen istek: ${method} ${input}`);
+    });
+
+    const sonuc = await kaynakGorselleriniHazirla({
+      admin: bosAdmin,
+      slug: "magaza-a",
+      kaynakSayfa: "https://firma.example/urun/101",
+      adaylar: [kaynakUrl],
+      bagimliliklar: { fetcher, resolveHost },
+    });
+
+    expect(sonuc.gorseller).toEqual([
+      {
+        url: `https://cdn.vixrex.com/${beklenenYol}`,
+        kaynakGorsel: kaynakUrl,
+        kaynakSayfa: "https://firma.example/urun/101",
+        genislik: 1200,
+        yukseklik: 900,
+      },
+    ]);
+    expect(cagrilar.filter((c) => c.method === "HEAD")).toHaveLength(1);
+    expect(cagrilar.filter((c) => c.method === "GET")).toHaveLength(0);
+    expect(cagrilar.filter((c) => c.method === "PUT")).toHaveLength(0);
+  });
+
+  it("R2 cache-miss durumunda kaynağı indirir, kanonik .webp olarak metadata ile PUT atar", async () => {
+    r2EnvAc();
+    const kaynakUrl = "https://firma.example/urun/202.jpg";
+    const hash = createHash("sha256").update(kaynakUrl).digest("hex").slice(0, 24);
+    const beklenenYol = `_shared/products/fatura/u-${hash}.webp`;
+    const jpgBayt = await fotograf(800, 600);
+    const putCagrilar: Array<{ url: string; headers: Record<string, string> }> = [];
+
+    const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "HEAD") return new Response(null, { status: 404 });
+      if (method === "GET" && input === kaynakUrl) {
+        return new Response(new Uint8Array(jpgBayt), { status: 200 });
+      }
+      if (method === "PUT") {
+        putCagrilar.push({ url: input, headers: (init?.headers ?? {}) as Record<string, string> });
+        return new Response(null, { status: 200 });
+      }
+      return new Response("yok", { status: 404 });
+    });
+
+    const sonuc = await kaynakGorselleriniHazirla({
+      admin: bosAdmin,
+      slug: "magaza-b",
+      kaynakSayfa: "https://firma.example/urun/202",
+      adaylar: [kaynakUrl],
+      bagimliliklar: { fetcher, resolveHost },
+    });
+
+    expect(sonuc.gorseller).toHaveLength(1);
+    expect(sonuc.gorseller[0].url).toBe(`https://cdn.vixrex.com/${beklenenYol}`);
+    expect(putCagrilar).toHaveLength(1);
+    expect(putCagrilar[0].url).toBe(`https://acct999.r2.cloudflarestorage.com/vixrex-images/${beklenenYol}`);
+    expect(putCagrilar[0].headers["content-type"]).toBe("image/webp");
+    expect(putCagrilar[0].headers["x-amz-meta-width"]).toBe("800");
+    expect(putCagrilar[0].headers["x-amz-meta-height"]).toBe("600");
+  });
+
+  it("SSRF veya logo URL'lerinde hiçbir R2 HEAD veya PUT isteği atmaz", async () => {
+    r2EnvAc();
+    const fetcher = vi.fn();
+
+    const sonuc = await kaynakGorselleriniHazirla({
+      admin: bosAdmin,
+      slug: "magaza-c",
+      kaynakSayfa: "https://firma.example/urun/303",
+      adaylar: [
+        "https://127.0.0.1/secret.jpg",
+        "https://localhost/internal.jpg",
+        "https://firma.example/assets/logo.png",
+        "http://firma.example/http-only.jpg",
+      ],
+      bagimliliklar: { fetcher, resolveHost },
+    });
+
+    expect(sonuc.gorseller).toHaveLength(0);
+    expect(sonuc.reddedilenler).toHaveLength(4);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 });

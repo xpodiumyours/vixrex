@@ -8,7 +8,7 @@ vi.mock("@/lib/faturaIslemOku", async (original) => ({
 }));
 vi.mock("@/lib/faturaUrunBaglantisi", () => ({ faturaUrununuKaydet: m.save, satiriDogrula: m.row }));
 vi.mock("@/lib/faturaUrunHazirlama", () => ({ kayitliFaturaKatalogunuUygula: m.catalog, faturaUrunGorselleriniAktar: m.media }));
-import { faturaTaslakYanitiniHazirla } from "@/lib/faturaOtomatikTaslakKaydi";
+import { faturaTaslakDurumOzeti, faturaTaslakYanitiniHazirla } from "@/lib/faturaOtomatikTaslakKaydi";
 import { faturaOzetiniKaydet } from "@/lib/faturaOzeti";
 
 const jobId = "11111111-1111-4111-8111-111111111111";
@@ -353,5 +353,36 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
     const reply = await faturaTaslakYanitiniHazirla(admin, "store", "demo", kayit);
     expect(reply).not.toHaveProperty("ozetSatiri");
     expect(jobUpdate).not.toHaveBeenCalled();
+  });
+
+  it("hazirKartSayisi ve toplamKartSayisi gerçek DB ilerlemesini döndürür ve faturaTaslakDurumOzeti ile tutarlıdır", async () => {
+    const kayit = invoice(5);
+    kayit.satirlar[0].urunId = "p-0";
+    kayit.satirlar[1].urunId = "p-1";
+    kayit.satirlar[2].birlestirmeAdayi = { id: "aday-1", ad: "Benzer" };
+    expect(faturaTaslakDurumOzeti(kayit)).toEqual({
+      eksikSayisi: 2,
+      hazirKartSayisi: 2,
+      toplamKartSayisi: 5,
+    });
+
+    const c = client(invoice(5));
+    const simdi = { an: Date.now() };
+    const saat = vi.spyOn(Date, "now").mockImplementation(() => simdi.an);
+    const asilKaydet = m.save.getMockImplementation()!;
+    let kayitSayisi = 0;
+    m.save.mockImplementation(async (...args) => {
+      const sonuc = await asilKaydet(...args);
+      kayitSayisi += 1;
+      if (kayitSayisi === 4) simdi.an += 231_000;
+      return sonuc;
+    });
+
+    const ilk = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
+    expect(ilk).toMatchObject({ hazirlaniyor: true, hazirKartSayisi: 4, toplamKartSayisi: 5 });
+
+    const ikinci = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
+    expect(ikinci).toMatchObject({ hazirlaniyor: false, tamam: true, hazirKartSayisi: 5, toplamKartSayisi: 5 });
+    saat.mockRestore();
   });
 });
