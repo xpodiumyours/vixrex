@@ -217,33 +217,22 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   if (!data) return { robots: { index: false, follow: false } };
 
   const { store, product, productSlug } = data;
-  const isOwner = await resolveIsOwner(params.slug, store.id);
-  const telifMaskeli = !isOwner && Boolean(product.gorselIzinBekliyor);
   const metadata = normalizeProductMetadata(product.metadata);
   const isService = metadata.itemKind === "service";
-
-  if (store.is_demo) {
-    return { robots: { index: false, follow: true } };
-  }
 
   const title = product.seoTitle || `${product.name} - ${store.name} | Vixrex`;
   const description =
     product.seoDescription ||
     product.description ||
     `${store.name} vitrindeki ${product.name} ${isService ? "hizmeti" : "ürünü"} için detay ve iletişim bilgileri.`;
-  const image = telifMaskeli
-    ? store.shelf_image_url || store.logo_url || "/images/vixrex_v_crystal_mascot.webp"
-    : getProductImages(product)[0] || store.shelf_image_url || store.logo_url || "";
   const canonicalPath = `/v/${store.slug}/urun/${productSlug}`;
   const canonicalUrl = buildSiteUrl(canonicalPath);
-  const ogImages = image
-    ? [{ url: image.startsWith("http") ? image : buildSiteUrl(image) }]
-    : [];
+  const ogCardUrl = buildSiteUrl(`${canonicalPath}/opengraph-image`);
+  const ogImages = [{ url: ogCardUrl, width: 1200, height: 630, alt: title }];
 
-  return {
+  const sharedMeta: Metadata = {
     title,
     description,
-    robots: { index: true, follow: true },
     alternates: { canonical: canonicalPath },
     openGraph: {
       title,
@@ -260,6 +249,15 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
       description,
       images: ogImages.map((item) => item.url),
     },
+  };
+
+  if (store.is_demo) {
+    return { ...sharedMeta, robots: { index: false, follow: true } };
+  }
+
+  return {
+    ...sharedMeta,
+    robots: { index: true, follow: true },
   };
 }
 
@@ -294,9 +292,10 @@ export default async function ProductDetailPage(props: PageProps) {
   };
   const phoneDigits = normalizeWhatsappDigits(store.whatsapp);
   const itemAccusative = isService ? "hizmeti" : "ürünü";
+  const productDetailUrl = buildSiteUrl(`/v/${store.slug}/urun/${productSlug}`);
   const whatsappUrl = phoneDigits
     ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(
-        `Merhaba, ${store.name} vitrininizdeki '${product.name}' ${itemAccusative} hakkında bilgi almak istiyorum.`,
+        `Merhaba, ${store.name} vitrininizdeki '${product.name}' ${itemAccusative} hakkında bilgi almak istiyorum.\nÜrün: ${productDetailUrl}`,
       )}`
     : null;
   const instagramValue = String(store.instagram || "").trim();

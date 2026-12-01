@@ -22,9 +22,31 @@ export async function siparisiKaydet(args: {
   const storeSlug = args.storeSlug.trim();
   if (!storeSlug || args.items.length === 0) return;
 
+  const sessionKey = ziyaretAnahtariniOkuyaUret();
+
+  // Önce sunucu ucundan kaydet (sipariş kaydı + esnaf bildirim kutusu + OneSignal push)
+  try {
+    const res = await fetch("/api/vitrin-siparis", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        storeSlug,
+        sessionKey,
+        orderKey: args.orderKey,
+        items: args.items,
+        totalQuantity: args.totalQuantity,
+        totalAmount: args.totalAmount,
+      }),
+    });
+    if (res.ok) return;
+  } catch {
+    // Ağ/sunucu erişilemezse doğrudan RPC yedeğine düş
+  }
+
   const { error } = await supabase.rpc("record_vitrin_whatsapp_order", {
     p_store_slug: storeSlug,
-    p_session_key: ziyaretAnahtariniOkuyaUret(),
+    p_session_key: sessionKey,
     p_order_key: args.orderKey,
     p_items: args.items,
     p_total_quantity: args.totalQuantity,

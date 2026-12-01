@@ -224,13 +224,23 @@ function formatOrderShortCode(orderKey?: string | null): string {
   return `#VX-${fallback}`;
 }
 
+export interface WhatsappOrderUrlOptions {
+  orderSummaryUrl?: string | null;
+}
+
 export function buildWhatsappOrderUrl(
   baseUrl: string | null | undefined,
   storeName: string,
   items: VitrinCartItem[],
   orderKey?: string | null,
+  options?: WhatsappOrderUrlOptions,
 ): string | null {
   if (!baseUrl || items.length === 0) return null;
+  const rawSummaryUrl = String(options?.orderSummaryUrl ?? "").trim();
+  const safeSummaryUrl =
+    rawSummaryUrl.startsWith("https://") || rawSummaryUrl.startsWith("http://")
+      ? cleanText(rawSummaryUrl, 500)
+      : "";
 
   const shortCode = formatOrderShortCode(orderKey);
   const tarihSaat = new Date().toLocaleString("tr-TR", {
@@ -255,6 +265,7 @@ export function buildWhatsappOrderUrl(
     fiyatsizSayisi > 0 ? ` (+ ${fiyatsizSayisi} ürün için fiyat sorulacak)` : "";
 
   const message = [
+    safeSummaryUrl ? `Sipariş özeti (görselli): ${safeSummaryUrl}` : null,
     `Sipariş no: ${shortCode} · ${tarihSaat}`,
     `Merhaba, ${cleanText(storeName, 120)} vitrininizden sipariş vermek istiyorum:`,
     "",
