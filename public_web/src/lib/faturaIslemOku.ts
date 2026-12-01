@@ -62,9 +62,11 @@ export interface IslemOzeti {
 export function islemAsamasi(
   satirSayisi: number,
   saglayiciDurumu: string | null | undefined,
+  googleDurumu?: string | null,
 ): IslemAsamasi {
   if (satirSayisi > 0) return "hazir";
   if (saglayiciDurumu === "queued" || saglayiciDurumu === "received") return "okunuyor";
+  if (googleDurumu === "in_progress" || googleDurumu === "queued") return "okunuyor";
   return "yarida";
 }
 
@@ -262,6 +264,7 @@ interface GomuluIs {
   status?: string | null;
   supplier_name?: string | null;
   created_at?: string | null;
+  discovery_state?: Record<string, unknown> | null;
   invoice_job_lines?: Array<{ count?: number | null }> | { count?: number | null } | null;
   invoice_provider_runs?:
     | Array<{ state?: string | null; error_code?: string | null }>
@@ -270,7 +273,17 @@ interface GomuluIs {
 }
 
 const LISTE_SECIMI =
-  "id,status,created_at,invoice_job_lines(count),invoice_provider_runs(state,error_code)";
+  "id,status,created_at,discovery_state,invoice_job_lines(count),invoice_provider_runs(state,error_code)";
+
+function googleDiscoveryBilgisi(ham: unknown): { durum: string | null; hata: string | null } {
+  if (!ham || typeof ham !== "object" || Array.isArray(ham)) {
+    return { durum: null, hata: null };
+  }
+  const kayit = ham as Record<string, unknown>;
+  const durum = typeof kayit.googleInteractionStatus === "string" ? kayit.googleInteractionStatus : null;
+  const hata = typeof kayit.googleInteractionError === "string" ? kayit.googleInteractionError : null;
+  return { durum, hata };
+}
 
 export function gomuluIslemOzeti(kayit: GomuluIs): IslemOzeti {
   const satir = Array.isArray(kayit.invoice_job_lines)
@@ -280,14 +293,15 @@ export function gomuluIslemOzeti(kayit: GomuluIs): IslemOzeti {
     ? kayit.invoice_provider_runs[0]
     : kayit.invoice_provider_runs;
   const satirSayisi = Number(satir?.count ?? 0);
+  const google = googleDiscoveryBilgisi(kayit.discovery_state);
   return {
     islemKimligi: String(kayit.id),
     durum: String(kayit.status ?? ""),
     tedarikci: "",
     olusturma: String(kayit.created_at ?? ""),
     satirSayisi,
-    asama: islemAsamasi(satirSayisi, kosu?.state ?? null),
-    hata: kosu?.error_code ?? null,
+    asama: islemAsamasi(satirSayisi, kosu?.state ?? null, google.durum),
+    hata: kosu?.error_code ?? google.hata,
   };
 }
 
@@ -307,7 +321,7 @@ export async function islemleriListele(
 
   const isler = await admin
     .from("invoice_jobs")
-    .select("id,status,created_at")
+    .select("id,status,created_at,discovery_state")
     .eq("store_id", storeId)
     .order("created_at", { ascending: false })
     .limit(20);
@@ -337,14 +351,15 @@ export async function islemleriListele(
     const islemKimligi = String(kayit.id);
     const satirSayisi = satirSayilari.get(islemKimligi) ?? 0;
     const kosu = kosular.get(islemKimligi);
+    const google = googleDiscoveryBilgisi((kayit as { discovery_state?: unknown }).discovery_state);
     return {
       islemKimligi,
       durum: String(kayit.status ?? ""),
       tedarikci: "",
       olusturma: String(kayit.created_at ?? ""),
       satirSayisi,
-      asama: islemAsamasi(satirSayisi, kosu?.state),
-      hata: kosu?.error_code ?? null,
+      asama: islemAsamasi(satirSayisi, kosu?.state, google.durum),
+      hata: kosu?.error_code ?? google.hata,
     };
   });
 }
