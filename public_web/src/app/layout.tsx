@@ -5,6 +5,7 @@ import { getSiteUrl } from "@/lib/siteUrl";
 import { CookieConsentRoot } from "@/components/cookie-consent/CookieConsentRoot";
 import { RecaptchaProvider } from "@/components/recaptcha/RecaptchaProvider";
 import { AppShellBoundary } from "@/components/app/AppShellBoundary";
+import { OneSignalWebInit } from "@/components/notifications/OneSignalWebInit";
 import { organizationJsonLd, safeJsonLdHtml, webSiteJsonLd } from "@/lib/jsonLd";
 import "./globals.css";
 import "./vixrex-app-ui.css";
@@ -115,6 +116,7 @@ export default function RootLayout({
           </RecaptchaProvider>
         </Sentry.ErrorBoundary>
         <CookieConsentRoot />
+        <OneSignalWebInit />
       </body>
     </html>
   );

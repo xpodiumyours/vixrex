@@ -7,6 +7,7 @@ import {
   tutarYazisi,
 } from "@/lib/productCardPresentation";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
+import { buildSiteUrl } from "@/lib/siteUrl";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import type { RichProductItem } from "@/lib/richProductItem";
@@ -57,11 +58,17 @@ export function productWhatsappUrl(
   productName: string,
   isService: boolean,
   selectedVariantText: string,
+  productLinkUrl?: string | null,
 ): string | null {
   if (!baseUrl) return null;
   const noun = isService ? "hizmeti" : "ürünü";
   const optionLine = selectedVariantText ? `\nSeçenek: ${selectedVariantText}` : "";
-  const message = `Merhaba, ${storeName} vitrininizdeki "${productName}" ${noun} hakkında bilgi almak istiyorum.${optionLine}`;
+  const cleanLink = String(productLinkUrl ?? "").trim();
+  const linkLine =
+    cleanLink.startsWith("https://") || cleanLink.startsWith("http://")
+      ? `\nÜrün: ${cleanLink}`
+      : "";
+  const message = `Merhaba, ${storeName} vitrininizdeki "${productName}" ${noun} hakkında bilgi almak istiyorum.${optionLine}${linkLine}`;
   const separator = baseUrl.includes("?") ? "&" : "?";
   return `${baseUrl}${separator}text=${encodeURIComponent(message)}`;
 }
@@ -215,12 +222,14 @@ export default function ProductQuickView({
     })
     .filter((value): value is string => Boolean(value))
     .join(", ");
+  const fullProductUrl = productUrl.startsWith("http") ? productUrl : buildSiteUrl(productUrl);
   const whatsappUrl = productWhatsappUrl(
     whatsappBaseUrl,
     storeName,
     product.name,
     isService,
     selectedVariantText,
+    fullProductUrl,
   );
   const currentImage = displayImages[imageIndex] || null;
   const gorselAlt = productImageAlt({

@@ -7,7 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
 // V-59: '*' yerine yalnızca gerçek production vitrin domain'ine izin ver.
 // Değer siteUrl.ts DEFAULT_SITE_URL ile aynı (NEXT_PUBLIC_SITE_URL ile değiştirilebilir).
-const ALLOWED_ORIGIN = 'https://vixrex-public.vercel.app';
+const ALLOWED_ORIGIN = 'https://vixrex.com';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
