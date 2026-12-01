@@ -10,7 +10,7 @@ vi.mock("@/lib/faturaIslemKaydi", async (original) => ({
   islemKaydet: mockIslemKaydet,
 }));
 
-import { faturayiArkaPlanaGonder } from "@/lib/faturaArkaPlanIslemi";
+import { arkaPlanFaturaSonucunuAl, faturayiArkaPlanaGonder } from "@/lib/faturaArkaPlanIslemi";
 import {
   VARSAYILAN_PRIZ_ADRESI,
   GOOGLE_FATURA_URUN_KARTI_SEMASI,
@@ -492,19 +492,38 @@ describe("fatura priz - tak-cikar", () => {
     ).toEqual([]);
   });
 
-  it("faturayiArkaPlanaGonder geminiPrizAktifMi true iken googleFaturaUrunKartlariUret uzerinden islemKaydet cagirir", async () => {
+  it("faturayiArkaPlanaGonder geminiPrizAktifMi true iken Interactions API ile arka plan isi baslatir ve arkaPlanFaturaSonucunuAl ile kaydeder", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "");
     vi.stubEnv("FATURA_PRIZ_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyGeminiDirectFlow");
 
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
+    const fetchMock = vi.fn(async (url, init) => {
+      const method = String(init?.method ?? "GET");
+      if (method === "POST") {
+        return {
+          ok: true,
+          json: async () => ({ id: "int_gemini_1", status: "in_progress" }),
+        };
+      }
+      if (method === "DELETE") {
+        return { ok: true, json: async () => ({}) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          id: "int_gemini_1",
+          model: "gemini-3.8-flash",
+          status: "completed",
+          steps: [
+            {
+              type: "google_search_result",
+              result: [{ url: "https://www.bosch-home.com.tr/urun/TWK7203" }],
+            },
+            {
+              type: "model_output",
+              content: [
                 {
+                  type: "text",
                   text: JSON.stringify({
                     items: [
                       {
@@ -529,29 +548,55 @@ describe("fatura priz - tak-cikar", () => {
                 },
               ],
             },
-            groundingMetadata: {
-              groundingChunks: [
-                { web: { uri: "https://www.bosch-home.com.tr/urun/TWK7203" } },
-              ],
-            },
-          },
-        ],
-      }),
-    }));
+          ],
+        }),
+      };
+    });
     vi.stubGlobal("fetch", fetchMock);
     mockIslemKaydet.mockResolvedValue("islem-gemini-1");
 
+    const kayitliDiscovery: Record<string, unknown> = {};
+    let kayitVar = false;
     const rpcSpy = vi.fn();
     const admin = {
-      from: (table: string) => ({
+      from: () => ({
+        insert: (payload: Record<string, unknown>) => {
+          kayitVar = true;
+          Object.assign(kayitliDiscovery, payload.discovery_state ?? {});
+          return {
+            select: () => ({
+              single: async () => ({ data: { id: "islem-gemini-1" }, error: null }),
+            }),
+          };
+        },
         select: () => ({
           eq: () => ({
-            maybeSingle: async () => ({
-              data: table === "stores" ? { slug: "ornek-esnaf" } : null,
-              error: null,
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: kayitVar
+                  ? {
+                      id: "islem-gemini-1",
+                      status: "inceleme",
+                      ingest_complete: false,
+                      document_fingerprint: "parmak-izi-1",
+                      discovery_state: { ...kayitliDiscovery },
+                    }
+                  : null,
+                error: null,
+              }),
             }),
           }),
         }),
+        update: (payload: Record<string, unknown>) => {
+          if (payload.discovery_state && typeof payload.discovery_state === "object") {
+            Object.assign(kayitliDiscovery, payload.discovery_state);
+          }
+          return {
+            eq: () => ({
+              eq: async () => ({ data: null, error: null }),
+            }),
+          };
+        },
       }),
       rpc: rpcSpy,
     } as unknown as SupabaseClient;
@@ -566,6 +611,16 @@ describe("fatura priz - tak-cikar", () => {
     expect(sonucId).toBe("islem-gemini-1");
     expect(rpcSpy).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(kayitliDiscovery.googleInteractionId).toBe("int_gemini_1");
+    expect(kayitliDiscovery.googleInteractionStatus).toBe("in_progress");
+
+    const bekleyen = await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-esnaf", "islem-gemini-1");
+    expect(bekleyen).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      islemKimligi: "islem-gemini-1",
+      asama: "kartlaniyor",
+    });
     expect(mockIslemKaydet).toHaveBeenCalledTimes(1);
     const kayitGirdisi = mockIslemKaydet.mock.calls[0][0];
     expect(kayitGirdisi.slug).toBe("ornek-esnaf");
@@ -584,17 +639,8 @@ describe("fatura priz - tak-cikar", () => {
       siteGorseller: ["https://www.bosch-home.com.tr/media/twk7203.jpg"],
     });
 
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({
-        ok: true,
-        json: async () => ({
-          candidates: [{ content: { parts: [{ text: JSON.stringify({ items: [] }) }] } }],
-        }),
-      })),
-    );
     await expect(
-      faturayiArkaPlanaGonder(admin, "store-1", "parmak-izi-2", ["data:image/png;base64,AA=="]),
+      faturayiArkaPlanaGonder(admin, "store-1", "parmak-izi-2", []),
     ).rejects.toThrow("FOTOGRAFTA_YAZI_YOK");
   });
 
@@ -792,82 +838,91 @@ describe("fatura priz - tak-cikar", () => {
     expect(kartlar[0].grounding_sources).toEqual([]);
   });
 
-  it("usageMetadata dolu Gemini yanitinda islemKaydet aramaDurumu.presetCevabi.asamaKullanimlari.okuma tum alanlari ve kart:null ile yazar", async () => {
+  it("usage dolu Gemini Interaction yanitinda islemKaydet aramaDurumu.presetCevabi.asamaKullanimlari.okuma tum alanlari ve kart:null ile yazar", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "");
     vi.stubEnv("FATURA_PRIZ_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyUsageKey");
 
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({
-        modelVersion: "gemini-3.8-flash-preview",
-        responseId: "resp_gemini_987654",
-        usageMetadata: {
-          promptTokenCount: 1840,
-          candidatesTokenCount: 620,
-          thoughtsTokenCount: 310,
-          toolUsePromptTokenCount: 450,
-          totalTokenCount: 3220,
-        },
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    items: [
-                      {
-                        row_id: "1",
-                        title: "Tutku Erkek Ribana Atlet",
-                        brand: "Tutku",
-                        model: "0101",
-                        barcode: "8691234500101",
-                        variant: "Beyaz",
-                        size: "L",
-                        quantity: 12,
-                        unit: "adet",
-                        unit_price: 85,
-                        category: "İç Giyim",
-                        short_description: "Pamuklu erkek atlet",
-                        official_domain: "tutku.com.tr",
-                        official_product_url: "https://www.tutku.com.tr/urun/0101",
-                        selected_image_url: "https://www.tutku.com.tr/products/0101-beyaz.jpg",
-                        image_urls: ["https://www.tutku.com.tr/products/0101-beyaz.jpg"],
-                      },
-                    ],
-                  }),
-                },
-              ],
-            },
+    const fetchMock = vi.fn(async (_url, init) => {
+      const method = String(init?.method ?? "GET");
+      if (method === "DELETE") {
+        return { ok: true, json: async () => ({}) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          id: "resp_gemini_987654",
+          model: "gemini-3.8-flash-preview",
+          status: "completed",
+          usage: {
+            total_input_tokens: 1840,
+            total_output_tokens: 620,
+            total_thought_tokens: 310,
+            total_tool_use_tokens: 450,
+            total_tokens: 3220,
           },
-        ],
-      }),
-    }));
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                items: [
+                  {
+                    row_id: "1",
+                    title: "Tutku Erkek Ribana Atlet",
+                    brand: "Tutku",
+                    model: "0101",
+                    barcode: "8691234500101",
+                    variant: "Beyaz",
+                    size: "L",
+                    quantity: 12,
+                    unit: "adet",
+                    unit_price: 85,
+                    category: "İç Giyim",
+                    short_description: "Pamuklu erkek atlet",
+                    official_domain: "tutku.com.tr",
+                    official_product_url: "https://www.tutku.com.tr/urun/0101",
+                    selected_image_url: "https://www.tutku.com.tr/products/0101-beyaz.jpg",
+                    image_urls: ["https://www.tutku.com.tr/products/0101-beyaz.jpg"],
+                  },
+                ],
+              }),
+            },
+          ],
+        }),
+      };
+    });
     vi.stubGlobal("fetch", fetchMock);
     mockIslemKaydet.mockResolvedValue("islem-usage-1");
 
     const admin = {
-      from: (table: string) => ({
+      from: () => ({
         select: () => ({
           eq: () => ({
-            maybeSingle: async () => ({
-              data: table === "stores" ? { slug: "kullanim-magaza" } : null,
-              error: null,
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  document_fingerprint: "parmak-usage-1",
+                  discovery_state: {
+                    googleInteractionId: "resp_gemini_987654",
+                    googleInteractionStatus: "in_progress",
+                  },
+                },
+                error: null,
+              }),
             }),
+          }),
+        }),
+        update: () => ({
+          eq: () => ({
+            eq: async () => ({ data: null, error: null }),
           }),
         }),
       }),
       rpc: vi.fn(),
     } as unknown as SupabaseClient;
 
-    const sonucId = await faturayiArkaPlanaGonder(
-      admin,
-      "store-usage-1",
-      "parmak-usage-1",
-      ["data:image/png;base64,iVBORw0KGgo="],
-    );
+    await arkaPlanFaturaSonucunuAl(admin, "store-usage-1", "kullanim-magaza", "islem-usage-1");
 
-    expect(sonucId).toBe("islem-usage-1");
     expect(mockIslemKaydet).toHaveBeenCalledTimes(1);
     const kayitGirdisi = mockIslemKaydet.mock.calls[0][0];
     expect(kayitGirdisi.aramaDurumu).toEqual({

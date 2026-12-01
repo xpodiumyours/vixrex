@@ -14,7 +14,9 @@ import {
 
 import {
   VARSAYILAN_PRIZ_ADRESI,
+  GEMINI_INTERACTIONS_REVIZYON,
   geminiFaturaModeli,
+  geminiInteractionsAdresi,
   geminiPrizAdresi,
   geminiPrizAnahtari,
   openRouterPrizAnahtari,
@@ -27,6 +29,8 @@ import {
 
 export {
   VARSAYILAN_PRIZ_ADRESI,
+  GEMINI_INTERACTIONS_REVIZYON,
+  geminiInteractionsAdresi,
   geminiPrizAnahtari,
   openRouterPrizAnahtari,
   geminiPrizAktifMi,
@@ -321,32 +325,15 @@ function googleJsonMetniniCoz(ham: string): Record<string, unknown> | null {
   return null;
 }
 
-function googleFaturaYanitiniCoz(veri: unknown): GoogleFaturaUrunKarti[] {
-  if (!veri || typeof veri !== "object") return [];
-  const adaylar = (veri as { candidates?: unknown }).candidates;
-  if (!Array.isArray(adaylar) || !adaylar.length) return [];
-  const aday = adaylar[0];
-  if (!aday || typeof aday !== "object") return [];
-  const adayKaydi = aday as Record<string, unknown>;
-  const icerik = adayKaydi.content as { parts?: unknown } | undefined;
-  const parcalar = Array.isArray(icerik?.parts) ? icerik.parts : [];
-  const hamMetin = parcalar
-    .filter(
-      (p): p is Record<string, unknown> =>
-        Boolean(
-          p &&
-            typeof p === "object" &&
-            typeof (p as Record<string, unknown>).text === "string" &&
-            (p as Record<string, unknown>).thought !== true,
-        ),
-    )
-    .map((p) => String(p.text))
-    .join("");
+function googleFaturaHamKartlariCoz(
+  hamMetin: string,
+  webUrller: string[],
+  gorselUrller: string[],
+): GoogleFaturaUrunKarti[] {
   const cozulmus = googleJsonMetniniCoz(hamMetin);
   const hamItems = Array.isArray(cozulmus?.items) ? cozulmus.items : [];
   if (!hamItems.length) return [];
 
-  const { webUrller, gorselUrller } = geminiGroundingBilgileriniCikar(adayKaydi);
   const kartlar: GoogleFaturaUrunKarti[] = [];
 
   hamItems.forEach((hamItem, sira) => {
@@ -423,6 +410,31 @@ function googleFaturaYanitiniCoz(veri: unknown): GoogleFaturaUrunKarti[] {
   return kartlar;
 }
 
+function googleFaturaYanitiniCoz(veri: unknown): GoogleFaturaUrunKarti[] {
+  if (!veri || typeof veri !== "object") return [];
+  const adaylar = (veri as { candidates?: unknown }).candidates;
+  if (!Array.isArray(adaylar) || !adaylar.length) return [];
+  const aday = adaylar[0];
+  if (!aday || typeof aday !== "object") return [];
+  const adayKaydi = aday as Record<string, unknown>;
+  const icerik = adayKaydi.content as { parts?: unknown } | undefined;
+  const parcalar = Array.isArray(icerik?.parts) ? icerik.parts : [];
+  const hamMetin = parcalar
+    .filter(
+      (p): p is Record<string, unknown> =>
+        Boolean(
+          p &&
+            typeof p === "object" &&
+            typeof (p as Record<string, unknown>).text === "string" &&
+            (p as Record<string, unknown>).thought !== true,
+        ),
+    )
+    .map((p) => String(p.text))
+    .join("");
+  const { webUrller, gorselUrller } = geminiGroundingBilgileriniCikar(adayKaydi);
+  return googleFaturaHamKartlariCoz(hamMetin, webUrller, gorselUrller);
+}
+
 function guvenliTokenSayisi(deger: unknown): number {
   return typeof deger === "number" && Number.isFinite(deger) && deger >= 0 ? Math.trunc(deger) : 0;
 }
@@ -451,6 +463,347 @@ function googleFaturaKullaniminiCoz(veri: Record<string, unknown> | null): Googl
     aracGirdiToken,
     toplamToken,
   };
+}
+
+const GEMINI_INTERACTION_ZAMAN_ASIMI_MS = 30_000;
+const GEMINI_INTERACTION_SILME_ZAMAN_ASIMI_MS = 10_000;
+
+export type GoogleInteractionDurum =
+  | { durum: "in_progress" }
+  | { durum: "failed"; hata: string }
+  | { durum: "completed"; kartlar: GoogleFaturaUrunKarti[]; kullanim: GoogleFaturaKullanim };
+
+function fileSearchStoreAdlari(opsiyonlar?: { fileSearchStoreNames?: string[] }): string[] {
+  if (opsiyonlar?.fileSearchStoreNames?.length) {
+    return opsiyonlar.fileSearchStoreNames;
+  }
+  return (process.env.GEMINI_FILE_SEARCH_STORE_NAMES || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function googleInteractionBasliklari(anahtar: string): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    "x-goog-api-key": anahtar,
+    "Api-Revision": GEMINI_INTERACTIONS_REVIZYON,
+  };
+}
+
+function dataUrlToInteractionPart(url: string): Record<string, unknown> {
+  const eslesme = /^data:([^;,]+)(?:;[^,]*)?;base64,([\s\S]+)$/.exec(url);
+  if (eslesme) {
+    const mime = eslesme[1].trim().toLowerCase();
+    const data = eslesme[2];
+    if (mime === "application/pdf") {
+      return { type: "document", data, mime_type: mime };
+    }
+    return { type: "image", data, mime_type: mime };
+  }
+  if (/\.pdf(?:\?.*)?$/i.test(url)) {
+    return { type: "document", uri: url, mime_type: "application/pdf" };
+  }
+  return { type: "image", uri: url };
+}
+
+function googleInteractionMetniniCikar(veri: Record<string, unknown>): string {
+  const metinler: string[] = [];
+  if (Array.isArray(veri.steps)) {
+    for (const adim of veri.steps) {
+      if (!adim || typeof adim !== "object") continue;
+      const kayit = adim as Record<string, unknown>;
+      if (kayit.type !== "model_output" || !Array.isArray(kayit.content)) continue;
+      for (const blok of kayit.content) {
+        if (!blok || typeof blok !== "object") continue;
+        const b = blok as Record<string, unknown>;
+        if (b.type === "text" && typeof b.text === "string") {
+          metinler.push(b.text);
+        }
+      }
+    }
+  }
+  if (metinler.length) return metinler.join("");
+  if (Array.isArray(veri.outputs)) {
+    for (const cikti of veri.outputs) {
+      if (!cikti || typeof cikti !== "object") continue;
+      const c = cikti as Record<string, unknown>;
+      if (c.type === "text" && typeof c.text === "string") {
+        metinler.push(c.text);
+      }
+    }
+  }
+  return metinler.join("");
+}
+
+function googleInteractionUrlTopla(
+  deger: unknown,
+  ekleWeb: (ham: unknown) => void,
+  ekleGorsel: (ham: unknown) => void,
+): void {
+  if (typeof deger === "string") {
+    ekleWeb(deger);
+    if (/\.(?:png|jpe?g|webp|avif|gif)(?:\?.*)?$/i.test(deger)) ekleGorsel(deger);
+    return;
+  }
+  if (Array.isArray(deger)) {
+    for (const oge of deger) googleInteractionUrlTopla(oge, ekleWeb, ekleGorsel);
+    return;
+  }
+  if (!deger || typeof deger !== "object") return;
+  const o = deger as Record<string, unknown>;
+  for (const alan of ["url", "uri", "retrieved_url", "retrievedUrl", "source_url", "sourceUri"]) {
+    if (typeof o[alan] === "string") {
+      ekleWeb(o[alan]);
+      if (/\.(?:png|jpe?g|webp|avif|gif)(?:\?.*)?$/i.test(String(o[alan]))) ekleGorsel(o[alan]);
+    }
+  }
+  for (const alan of ["image_url", "imageUrl", "imageUri"]) {
+    if (typeof o[alan] === "string") ekleGorsel(o[alan]);
+  }
+  for (const alan of ["result", "results", "urls", "items"]) {
+    if (o[alan] !== undefined) googleInteractionUrlTopla(o[alan], ekleWeb, ekleGorsel);
+  }
+}
+
+function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
+  webUrller: string[];
+  gorselUrller: string[];
+} {
+  const webUrller: string[] = [];
+  const gorselUrller: string[] = [];
+  const ekleWeb = (ham: unknown) => {
+    const uri = metinVeyaNull(ham);
+    if (uri && resmiAlanAdiUygunMu(uri, null, { gorsel: false }) && !webUrller.includes(uri)) {
+      webUrller.push(uri);
+    }
+  };
+  const ekleGorsel = (ham: unknown) => {
+    const uri = metinVeyaNull(ham);
+    if (uri && resmiAlanAdiUygunMu(uri, null, { gorsel: true }) && !gorselUrller.includes(uri)) {
+      gorselUrller.push(uri);
+    }
+  };
+  const kokGrounding = geminiGroundingBilgileriniCikar(veri);
+  kokGrounding.webUrller.forEach(ekleWeb);
+  kokGrounding.gorselUrller.forEach(ekleGorsel);
+
+  const blokListesi = [
+    ...(Array.isArray(veri.steps) ? veri.steps : []),
+    ...(Array.isArray(veri.outputs) ? veri.outputs : []),
+  ];
+  for (const blok of blokListesi) {
+    if (!blok || typeof blok !== "object") continue;
+    const kayit = blok as Record<string, unknown>;
+    const altGrounding = geminiGroundingBilgileriniCikar(kayit);
+    altGrounding.webUrller.forEach(ekleWeb);
+    altGrounding.gorselUrller.forEach(ekleGorsel);
+    const tip = typeof kayit.type === "string" ? kayit.type : "";
+    if (
+      tip === "google_search_result" ||
+      tip === "url_context_result" ||
+      tip === "url_context"
+    ) {
+      googleInteractionUrlTopla(kayit, ekleWeb, ekleGorsel);
+    }
+  }
+  return { webUrller, gorselUrller };
+}
+
+function googleInteractionKullaniminiCoz(veri: Record<string, unknown> | null): GoogleFaturaKullanim {
+  const hamUsage = veri?.usage;
+  if (!hamUsage || typeof hamUsage !== "object" || Array.isArray(hamUsage)) {
+    const fallback = googleFaturaKullaniminiCoz(veri);
+    return {
+      ...fallback,
+      model: metinVeyaNull(veri?.model) ?? fallback.model,
+      generationId: metinVeyaNull(veri?.id) ?? fallback.generationId,
+    };
+  }
+  const usage = hamUsage as Record<string, unknown>;
+  const girdiToken = guvenliTokenSayisi(usage.total_input_tokens ?? usage.input_tokens);
+  const ciktiToken = guvenliTokenSayisi(usage.total_output_tokens ?? usage.output_tokens);
+  const akilToken = guvenliTokenSayisi(usage.total_thought_tokens ?? usage.thought_tokens);
+  const aracGirdiToken = guvenliTokenSayisi(usage.total_tool_use_tokens ?? usage.tool_use_tokens);
+  const hamToplam = guvenliTokenSayisi(usage.total_tokens);
+  const toplamToken = hamToplam > 0 ? hamToplam : girdiToken + ciktiToken + akilToken + aracGirdiToken;
+  return {
+    saglayici: "gemini",
+    model: metinVeyaNull(veri?.model) ?? metinVeyaNull(veri?.modelVersion) ?? geminiFaturaModeli(),
+    generationId: metinVeyaNull(veri?.id) ?? metinVeyaNull(veri?.responseId),
+    maliyet: null,
+    gercekMaliyet: null,
+    girdiToken,
+    ciktiToken,
+    akilToken,
+    aracGirdiToken,
+    toplamToken,
+  };
+}
+
+export async function googleFaturaInteractionBaslat(
+  fotograflar: string | string[],
+  opsiyonlar?: { fileSearchStoreNames?: string[] },
+): Promise<{ interactionId: string; status: string }>;
+export async function googleFaturaInteractionBaslat(
+  fotograflar: string | string[],
+  fetcher?: typeof fetch,
+  opsiyonlar?: { fileSearchStoreNames?: string[] },
+): Promise<{ interactionId: string; status: string }>;
+export async function googleFaturaInteractionBaslat(
+  fotograflar: string | string[],
+  fetcherVeyaOpsiyonlar?: typeof fetch | { fileSearchStoreNames?: string[] },
+  opsiyonlar?: { fileSearchStoreNames?: string[] },
+): Promise<{ interactionId: string; status: string }> {
+  const fetcher =
+    typeof fetcherVeyaOpsiyonlar === "function"
+      ? fetcherVeyaOpsiyonlar
+      : globalThis.fetch;
+  const secenekler =
+    typeof fetcherVeyaOpsiyonlar === "object" && fetcherVeyaOpsiyonlar !== null
+      ? fetcherVeyaOpsiyonlar
+      : opsiyonlar;
+
+  const liste = (Array.isArray(fotograflar) ? fotograflar : [fotograflar])
+    .map((deger) => (typeof deger === "string" ? deger.trim() : ""))
+    .filter(Boolean);
+  if (!liste.length) throw new Error("FOTOGRAFTA_YAZI_YOK");
+
+  const anahtar = geminiPrizAnahtari();
+  if (!anahtar) throw new Error("OKUYUCU_HAZIR_DEGIL");
+
+  const input = [
+    { type: "text", text: googleFaturaUrunKartiIstemi() },
+    ...liste.map(dataUrlToInteractionPart),
+  ];
+
+  const tools: Array<Record<string, unknown>> = [
+    { type: "google_search" },
+    { type: "url_context" },
+  ];
+  const fileSearchStores = fileSearchStoreAdlari(secenekler);
+  if (fileSearchStores.length) {
+    tools.push({ type: "file_search", file_search_store_names: fileSearchStores });
+  }
+
+  let yanit: Response;
+  try {
+    yanit = await fetcher(geminiInteractionsAdresi(), {
+      method: "POST",
+      headers: googleInteractionBasliklari(anahtar),
+      body: JSON.stringify({
+        model: geminiFaturaModeli(),
+        background: true,
+        store: true,
+        input,
+        tools,
+        generation_config: { temperature: 0.1 },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: GOOGLE_FATURA_URUN_KARTI_SEMASI,
+        },
+      }),
+      signal: AbortSignal.timeout(GEMINI_INTERACTION_ZAMAN_ASIMI_MS),
+    });
+  } catch (hata) {
+    if (hata instanceof Error && ["TimeoutError", "AbortError"].includes(hata.name)) {
+      throw new Error("OKUYUCU_ZAMAN_ASIMI");
+    }
+    throw new Error("OKUYUCU_CEVAP_VERMEDI", { cause: maskeliHataMesaji(hata) });
+  }
+
+  if (!yanit.ok) {
+    const hamHata = typeof yanit.text === "function" ? await yanit.text().catch(() => "") : "";
+    console.warn("[faturaPriz] Gemini interaction baslatma hatasi:", {
+      status: yanit.status,
+      body: maskeliHataMesaji(hamHata),
+    });
+    throw new Error("OKUYUCU_CEVAP_VERMEDI");
+  }
+
+  const veri = (await yanit.json().catch(() => null)) as Record<string, unknown> | null;
+  const interactionId = metinVeyaNull(veri?.id);
+  if (!interactionId) throw new Error("OKUYUCU_CEVAP_VERMEDI");
+  const status = metinVeyaNull(veri?.status) ?? "in_progress";
+  return { interactionId, status };
+}
+
+export async function googleFaturaInteractionDurumOku(
+  interactionId: string,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<GoogleInteractionDurum> {
+  const temizId = typeof interactionId === "string" ? interactionId.trim() : "";
+  if (!temizId) return { durum: "failed", hata: "OKUYUCU_ISLEMI_TAMAMLANMADI" };
+
+  const anahtar = geminiPrizAnahtari();
+  if (!anahtar) throw new Error("OKUYUCU_HAZIR_DEGIL");
+
+  let yanit: Response;
+  try {
+    yanit = await fetcher(geminiInteractionsAdresi(temizId), {
+      method: "GET",
+      headers: googleInteractionBasliklari(anahtar),
+      signal: AbortSignal.timeout(GEMINI_INTERACTION_ZAMAN_ASIMI_MS),
+    });
+  } catch (hata) {
+    if (hata instanceof Error && ["TimeoutError", "AbortError"].includes(hata.name)) {
+      throw new Error("OKUYUCU_ZAMAN_ASIMI");
+    }
+    throw new Error("OKUYUCU_CEVAP_VERMEDI", { cause: maskeliHataMesaji(hata) });
+  }
+
+  if (!yanit.ok) {
+    const hamHata = typeof yanit.text === "function" ? await yanit.text().catch(() => "") : "";
+    console.warn("[faturaPriz] Gemini interaction durum hatasi:", {
+      status: yanit.status,
+      body: maskeliHataMesaji(hamHata),
+    });
+    throw new Error("OKUYUCU_CEVAP_VERMEDI");
+  }
+
+  const veri = (await yanit.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!veri) return { durum: "failed", hata: "OKUYUCU_EKSIK_CEVAP" };
+
+  const status = metinVeyaNull(veri.status);
+  if (status === "in_progress" || status === "queued") {
+    return { durum: "in_progress" };
+  }
+  if (
+    status === "failed" ||
+    status === "cancelled" ||
+    status === "requires_action" ||
+    status === "incomplete"
+  ) {
+    return { durum: "failed", hata: "OKUYUCU_ISLEMI_TAMAMLANMADI" };
+  }
+  if (status !== "completed") {
+    return { durum: "failed", hata: "OKUYUCU_EKSIK_CEVAP" };
+  }
+
+  const hamMetin = googleInteractionMetniniCikar(veri);
+  const { webUrller, gorselUrller } = googleInteractionGroundingCikar(veri);
+  const kartlar = googleFaturaHamKartlariCoz(hamMetin, webUrller, gorselUrller);
+  const kullanim = googleInteractionKullaniminiCoz(veri);
+  return { durum: "completed", kartlar, kullanim };
+}
+
+export async function googleFaturaInteractionSil(
+  interactionId: string,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<void> {
+  const temizId = typeof interactionId === "string" ? interactionId.trim() : "";
+  const anahtar = geminiPrizAnahtari();
+  if (!temizId || !anahtar) return;
+  try {
+    await fetcher(geminiInteractionsAdresi(temizId), {
+      method: "DELETE",
+      headers: googleInteractionBasliklari(anahtar),
+      signal: AbortSignal.timeout(GEMINI_INTERACTION_SILME_ZAMAN_ASIMI_MS),
+    });
+  } catch {
+    return;
+  }
 }
 
 export async function googleFaturaUrunKartlariVeKullanimUret(
@@ -493,12 +846,7 @@ export async function googleFaturaUrunKartlariVeKullanimUret(
     { googleSearch: {} },
     { urlContext: {} },
   ];
-  const fileSearchStores = secenekler?.fileSearchStoreNames?.length
-    ? secenekler.fileSearchStoreNames
-    : (process.env.GEMINI_FILE_SEARCH_STORE_NAMES || "")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
+  const fileSearchStores = fileSearchStoreAdlari(secenekler);
   if (fileSearchStores.length) {
     tools.push({ fileSearch: { fileSearchStoreNames: fileSearchStores } });
   }

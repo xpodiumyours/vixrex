@@ -553,6 +553,19 @@ export default function InvoiceToProducts({
     [categories],
   );
 
+  const oncekiIslemleriYenile = useCallback(async () => {
+    try {
+      const cevap = await fetch(`/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}`);
+      if (!cevap.ok) return;
+      const govde = await cevap.json().catch(() => null);
+      if (govde && Array.isArray(govde.islemler)) {
+        setOncekiIslemler(govde.islemler as OncekiIslem[]);
+      }
+    } catch {
+      return;
+    }
+  }, [storeSlug]);
+
   useEffect(() => {
     let iptal = false;
     void (async () => {
@@ -833,9 +846,10 @@ export default function InvoiceToProducts({
       } catch (err) {
         setHata(err instanceof Error ? err.message : "Fatura okunamadı.");
         setAdim("sec");
+        void oncekiIslemleriYenile();
       }
     },
-    [bekleyenFaturaSonucunuAl, otomatikTaslakRaporunuGoster, satirlariHazirla, storeSlug],
+    [bekleyenFaturaSonucunuAl, oncekiIslemleriYenile, otomatikTaslakRaporunuGoster, satirlariHazirla, storeSlug],
   );
 
   function satirGuncelle(index: number, degisiklik: Partial<SatirDurumu>) {

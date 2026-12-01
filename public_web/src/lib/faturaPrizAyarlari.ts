@@ -1,7 +1,14 @@
 export const VARSAYILAN_PRIZ_ADRESI = "https://openrouter.ai/api/v1/chat/completions";
+export const GEMINI_INTERACTIONS_REVIZYON = "2026-05-20";
 
 export function geminiFaturaModeli(): string {
   return (process.env.GEMINI_FATURA_MODEL || "").trim() || "gemini-3.8-flash";
+}
+
+export function geminiInteractionsAdresi(interactionId?: string): string {
+  const temel = "https://generativelanguage.googleapis.com/v1/interactions";
+  const temizId = typeof interactionId === "string" ? interactionId.trim() : "";
+  return temizId ? `${temel}/${encodeURIComponent(temizId)}` : temel;
 }
 
 export function geminiPrizAdresi(): string {
