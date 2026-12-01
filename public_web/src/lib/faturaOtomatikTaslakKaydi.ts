@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { islemiYukle, islemYaniti, sahipDurumunuTemizle, type KayitliIslem, type SahipDurumu } from "@/lib/faturaIslemOku";
 import { faturaTaslaklari } from "@/lib/faturaTaslagi";
@@ -217,6 +218,94 @@ export async function faturaArkaPlanTaslakGerekliMi(
   if (islem.data?.same_purchase_of) return false;
   if (kosu.data?.error_code === "FATURA_TASLAKLARI_EKSIK") return false;
   return true;
+}
+
+function kesifDurumuNesnesi(ham: unknown): Record<string, unknown> {
+  if (!ham || typeof ham !== "object" || Array.isArray(ham)) return {};
+  return { ...(ham as Record<string, unknown>) };
+}
+
+export async function faturaArkaPlanTaslakKirasiAl(
+  admin: SupabaseClient,
+  storeId: string,
+  islemKimligi: string,
+  kiraSuresiMs = 120_000,
+): Promise<{ alindi: true; token: string } | { alindi: false }> {
+  if (typeof admin?.from !== "function") {
+    return { alindi: true, token: randomUUID() };
+  }
+  const sorgu = admin.from("invoice_jobs");
+  if (typeof sorgu?.select !== "function" || typeof sorgu?.update !== "function") {
+    return { alindi: true, token: randomUUID() };
+  }
+  const mevcut = await sorgu
+    .select("discovery_state")
+    .eq("id", islemKimligi)
+    .eq("store_id", storeId)
+    .maybeSingle();
+  if (mevcut.error) return { alindi: false };
+  const mevcutDurum = kesifDurumuNesnesi(mevcut.data?.discovery_state);
+  const mevcutBitis = typeof mevcutDurum.taslakKiraBitis === "string" ? mevcutDurum.taslakKiraBitis : null;
+  if (mevcutBitis) {
+    const bitisMs = Date.parse(mevcutBitis);
+    if (Number.isFinite(bitisMs) && bitisMs > Date.now()) {
+      return { alindi: false };
+    }
+  }
+  const token = randomUUID();
+  const bitis = new Date(Date.now() + kiraSuresiMs).toISOString();
+  const yeniDurum = {
+    ...mevcutDurum,
+    taslakKiraToken: token,
+    taslakKiraBitis: bitis,
+  };
+  const oncekiToken = typeof mevcutDurum.taslakKiraToken === "string" ? mevcutDurum.taslakKiraToken : null;
+  const temelGuncelleme = admin
+    .from("invoice_jobs")
+    .update({ discovery_state: yeniDurum })
+    .eq("id", islemKimligi)
+    .eq("store_id", storeId);
+  const kosulluGuncelleme =
+    oncekiToken !== null
+      ? temelGuncelleme.eq("discovery_state->>taslakKiraToken", oncekiToken)
+      : typeof temelGuncelleme.is === "function"
+        ? temelGuncelleme.is("discovery_state->>taslakKiraToken", null)
+        : temelGuncelleme;
+  const guncelleme = await kosulluGuncelleme.select("id").maybeSingle();
+  if (!guncelleme.error && guncelleme.data?.id) {
+    return { alindi: true, token };
+  }
+  return { alindi: false };
+}
+
+export async function faturaArkaPlanTaslakKirasiniBirak(
+  admin: SupabaseClient,
+  storeId: string,
+  islemKimligi: string,
+  token: string,
+): Promise<void> {
+  if (!token || typeof admin?.from !== "function") return;
+  try {
+    const sorgu = admin.from("invoice_jobs");
+    if (typeof sorgu?.select !== "function" || typeof sorgu?.update !== "function") return;
+    const mevcut = await sorgu
+      .select("discovery_state")
+      .eq("id", islemKimligi)
+      .eq("store_id", storeId)
+      .maybeSingle();
+    const mevcutDurum = kesifDurumuNesnesi(mevcut.data?.discovery_state);
+    if (mevcutDurum.taslakKiraToken !== token) return;
+    delete mevcutDurum.taslakKiraToken;
+    delete mevcutDurum.taslakKiraBitis;
+    await admin
+      .from("invoice_jobs")
+      .update({ discovery_state: mevcutDurum })
+      .eq("id", islemKimligi)
+      .eq("store_id", storeId)
+      .eq("discovery_state->>taslakKiraToken", token);
+  } catch {
+    return;
+  }
 }
 
 export async function faturaTaslakYanitiniHazirla(
