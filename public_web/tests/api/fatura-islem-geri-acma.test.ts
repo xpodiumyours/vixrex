@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   yetki: vi.fn(),
   after: vi.fn(),
   taslakHazirla: vi.fn(),
+  arkaPlanSonuc: vi.fn(),
 }));
 vi.mock("next/server", async (original) => ({
   ...await original<typeof import("next/server")>(),
@@ -17,6 +18,10 @@ vi.mock("@/lib/faturaYetki", () => ({ sahipYetkisi: mocks.yetki }));
 vi.mock("@/lib/faturaOtomatikTaslakKaydi", async (original) => ({
   ...await original<typeof import("@/lib/faturaOtomatikTaslakKaydi")>(),
   faturaTaslakYanitiniHazirla: mocks.taslakHazirla,
+}));
+vi.mock("@/lib/faturaArkaPlanIslemi", async (original) => ({
+  ...await original<typeof import("@/lib/faturaArkaPlanIslemi")>(),
+  arkaPlanFaturaSonucunuAl: mocks.arkaPlanSonuc,
 }));
 
 import { GET, PUT } from "@/app/api/fatura-islem/route";
@@ -747,5 +752,27 @@ describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () =>
     expect(cevap.status).toBe(200);
     expect(mocks.after).not.toHaveBeenCalled();
     expect(mocks.taslakHazirla).toHaveBeenCalledTimes(1);
+  });
+
+  it("arkaPlanFaturaSonucunuAl kalıcı hata (KART_KAPSAMI_EKSIK) fırlatınca 422, geçici hata (OKUYUCU_CEVAP_VERMEDI) fırlatınca 503 döner", async () => {
+    mocks.admin.mockReturnValue(islemTablolari({ id: ISLEM_E, satirlar: [] }));
+
+    mocks.arkaPlanSonuc.mockRejectedValueOnce(new Error("KART_KAPSAMI_EKSIK"));
+    const kalici = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_E}`),
+    );
+    const kaliciGovde = await kalici.json();
+    expect(kalici.status).toBe(422);
+    expect(kalici.headers.get("cache-control")).toBe("private, no-store");
+    expect(kaliciGovde.hata).toContain("bazı satırları için ürün kartı oluşmadı");
+
+    mocks.arkaPlanSonuc.mockRejectedValueOnce(new Error("OKUYUCU_CEVAP_VERMEDI"));
+    const gecici = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_E}`),
+    );
+    const geciciGovde = await gecici.json();
+    expect(gecici.status).toBe(503);
+    expect(gecici.headers.get("cache-control")).toBe("private, no-store");
+    expect(geciciGovde.hata).toContain("tamamlayamadı");
   });
 });

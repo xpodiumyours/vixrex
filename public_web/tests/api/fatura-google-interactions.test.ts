@@ -43,13 +43,13 @@ afterEach(() => {
 });
 
 describe("Google Gemini Interactions API (background: true)", () => {
-  it("geminiInteractionsAdresi v1 endpoint ve encoded id uretir", () => {
+  it("geminiInteractionsAdresi v1beta endpoint ve encoded id uretir", () => {
     expect(GEMINI_INTERACTIONS_REVIZYON).toBe("2026-05-20");
     expect(geminiInteractionsAdresi()).toBe(
-      "https://generativelanguage.googleapis.com/v1/interactions",
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
     );
     expect(geminiInteractionsAdresi("int/abc 123")).toBe(
-      "https://generativelanguage.googleapis.com/v1/interactions/int%2Fabc%20123",
+      "https://generativelanguage.googleapis.com/v1beta/interactions/int%2Fabc%20123",
     );
   });
 
@@ -83,7 +83,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
 
     expect(sonuc).toEqual({ interactionId: "int_bg_001", status: "in_progress" });
     expect(yakalananMethod).toBe("POST");
-    expect(yakalananUrl).toBe("https://generativelanguage.googleapis.com/v1/interactions");
+    expect(yakalananUrl).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
     expect(yakalananBasliklar).toEqual({
       "Content-Type": "application/json",
       "x-goog-api-key": "AIzaSyInteractionsStartKey",
@@ -117,7 +117,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyInteractionsPollKey");
 
     const inProgressFetcher = vi.fn(async (url, init) => {
-      expect(String(url)).toBe("https://generativelanguage.googleapis.com/v1/interactions/int_1");
+      expect(String(url)).toBe("https://generativelanguage.googleapis.com/v1beta/interactions/int_1");
       expect(init?.method).toBe("GET");
       expect((init?.headers as Record<string, string>)["Api-Revision"]).toBe("2026-05-20");
       return {
@@ -257,7 +257,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
   it("googleFaturaInteractionSil best-effort DELETE atar ve ag hatasinda asla hata firlatmaz", async () => {
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyDeleteKey");
     const okDelete = vi.fn(async (url, init) => {
-      expect(String(url)).toBe("https://generativelanguage.googleapis.com/v1/interactions/int_del");
+      expect(String(url)).toBe("https://generativelanguage.googleapis.com/v1beta/interactions/int_del");
       expect(init?.method).toBe("DELETE");
       return { ok: true };
     }) as unknown as typeof fetch;
@@ -418,7 +418,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
 
     await vi.waitFor(() => {
       expect(deleteCagrilari).toEqual([
-        "https://generativelanguage.googleapis.com/v1/interactions/int_e2e_1",
+        "https://generativelanguage.googleapis.com/v1beta/interactions/int_e2e_1",
       ]);
     });
   });
@@ -663,7 +663,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
     expect(mockTaslakYanitiHazirla).toHaveBeenCalledTimes(1);
   });
 
-  it("negatif A4: failed, bos kartlar ve DB yazma hatasi yollarinda DELETE /v1/interactions/{id} cagrilir", async () => {
+  it("negatif A4: failed, bos kartlar ve DB yazma hatasi yollarinda DELETE /v1beta/interactions/{id} cagrilir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyDeleteAllPathsKey");
     vi.stubEnv("OPENROUTER_API_KEY", "sk-or-fallback");
 
@@ -767,9 +767,9 @@ describe("Google Gemini Interactions API (background: true)", () => {
     warnSpy.mockRestore();
 
     expect(silinenler).toEqual([
-      "https://generativelanguage.googleapis.com/v1/interactions/int_fail_del",
-      "https://generativelanguage.googleapis.com/v1/interactions/int_empty_del",
-      "https://generativelanguage.googleapis.com/v1/interactions/int_dberr_del",
+      "https://generativelanguage.googleapis.com/v1beta/interactions/int_fail_del",
+      "https://generativelanguage.googleapis.com/v1beta/interactions/int_empty_del",
+      "https://generativelanguage.googleapis.com/v1beta/interactions/int_dberr_del",
     ]);
   });
 });
