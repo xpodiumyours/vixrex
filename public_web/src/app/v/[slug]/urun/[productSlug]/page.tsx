@@ -230,14 +230,9 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const ogCardUrl = buildSiteUrl(`${canonicalPath}/opengraph-image`);
   const ogImages = [{ url: ogCardUrl, width: 1200, height: 630, alt: title }];
 
-  const robots = store.is_demo
-    ? { index: false, follow: true }
-    : { index: true, follow: true };
-
-  return {
+  const sharedMeta: Metadata = {
     title,
     description,
-    robots,
     alternates: { canonical: canonicalPath },
     openGraph: {
       title,
@@ -254,6 +249,15 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
       description,
       images: ogImages.map((item) => item.url),
     },
+  };
+
+  if (store.is_demo) {
+    return { ...sharedMeta, robots: { index: false, follow: true } };
+  }
+
+  return {
+    ...sharedMeta,
+    robots: { index: true, follow: true },
   };
 }
 
