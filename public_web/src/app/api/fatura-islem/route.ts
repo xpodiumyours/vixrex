@@ -14,6 +14,8 @@ import {
 
 import {
   faturaArkaPlanTaslakGerekliMi,
+  faturaArkaPlanTaslakKirasiAl,
+  faturaArkaPlanTaslakKirasiniBirak,
   faturaTaslakDurumOzeti,
   faturaTaslakYanitiniHazirla,
 } from "@/lib/faturaOtomatikTaslakKaydi";
@@ -27,7 +29,6 @@ const EN_FAZLA_SATIR = 200;
 const ISLEM_OKUMA_SAATLIK_LIMIT = 180;
 const ISLEM_DURUM_SAATLIK_LIMIT = 1200;
 const PENCERE_SANIYE = 3600;
-const aktifTaslakIslemleri = new Set<string>();
 
 export async function GET(request: NextRequest) {
   const slug = (request.nextUrl.searchParams.get("slug") ?? "").trim();
@@ -94,10 +95,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } });
     }
     let arkaPlanaAlindi = false;
-    if (aktifTaslakIslemleri.has(islemKimligi)) {
+    const kira = await faturaArkaPlanTaslakKirasiAl(admin, yetki.storeId, islemKimligi);
+    if (!kira.alindi) {
       arkaPlanaAlindi = true;
     } else {
-      aktifTaslakIslemleri.add(islemKimligi);
       try {
         after(async () => {
           try {
@@ -108,12 +109,12 @@ export async function GET(request: NextRequest) {
               hata: err instanceof Error ? err.message : String(err),
             });
           } finally {
-            aktifTaslakIslemleri.delete(islemKimligi);
+            await faturaArkaPlanTaslakKirasiniBirak(admin, yetki.storeId, islemKimligi, kira.token);
           }
         });
         arkaPlanaAlindi = true;
       } catch {
-        aktifTaslakIslemleri.delete(islemKimligi);
+        await faturaArkaPlanTaslakKirasiniBirak(admin, yetki.storeId, islemKimligi, kira.token);
         arkaPlanaAlindi = false;
       }
     }

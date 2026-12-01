@@ -39,6 +39,7 @@ function sahteAdmin(tablolar: Record<string, TabloVerisi>, guncellemeler: unknow
       const z: Record<string, unknown> = {};
       z.select = () => z;
       z.eq = () => z;
+      z.is = () => z;
       z.in = () => z;
       z.order = () => z;
       z.limit = () => z;
@@ -379,6 +380,10 @@ describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () =>
   const ISLEM_C = "33333333-3333-4333-8333-333333333333";
   const ISLEM_D = "33333333-3333-4333-8333-333333333334";
   const ISLEM_E = "33333333-3333-4333-8333-333333333335";
+  const ISLEM_F = "33333333-3333-4333-8333-333333333336";
+  const ISLEM_G = "33333333-3333-4333-8333-333333333337";
+  const ISLEM_H = "33333333-3333-4333-8333-333333333338";
+  const ISLEM_I = "33333333-3333-4333-8333-333333333339";
 
   function satirKaydi(sira: number, productId: string | null) {
     return {
@@ -410,35 +415,105 @@ describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () =>
     satirlar: Array<ReturnType<typeof satirKaydi>>;
     samePurchaseOf?: string | null;
     runErrorCode?: string | null;
+    discoveryState?: Record<string, unknown> | null;
+    durumKutusu?: { discoveryState: Record<string, unknown> | null };
   }) {
-    return sahteAdmin({
-      invoice_jobs: {
-        tekil: {
-          id: opts.id,
-          status: "inceleme",
-          supplier_name: "Tedarikci",
-          supplier_tax_id: "",
-          supplier_address: "",
-          supplier_site: "",
-          document_adet: 4,
-          document_total: 400,
-          document_warning: "",
-          document_type: "fatura",
-          document_no: "1",
-          document_date: null,
-          goods_total: 400,
-          vat_total: null,
-          discount_total: null,
-          payable_total: 400,
-          same_purchase_of: opts.samePurchaseOf ?? null,
-        },
-      },
+    const durum = opts.durumKutusu ?? {
+      discoveryState: opts.discoveryState ? { ...opts.discoveryState } : null,
+    };
+    const islemSatiri = () => ({
+      id: opts.id,
+      status: "inceleme",
+      supplier_name: "Tedarikci",
+      supplier_tax_id: "",
+      supplier_address: "",
+      supplier_site: "",
+      document_adet: 4,
+      document_total: 400,
+      document_warning: "",
+      document_type: "fatura",
+      document_no: "1",
+      document_date: null,
+      goods_total: 400,
+      vat_total: null,
+      discount_total: null,
+      payable_total: 400,
+      same_purchase_of: opts.samePurchaseOf ?? null,
+      discovery_state: durum.discoveryState ? { ...durum.discoveryState } : null,
+    });
+    const temel = sahteAdmin({
       invoice_job_lines: { liste: opts.satirlar },
       invoice_provider_runs: {
         tekil: { error_code: opts.runErrorCode ?? null },
       },
       products: { liste: [] },
-    });
+    }) as { rpc: typeof mocks.rpc; from: (tablo: string) => Record<string, unknown> };
+
+    return {
+      rpc: temel.rpc,
+      from: (tablo: string) => {
+        if (tablo !== "invoice_jobs") return temel.from(tablo);
+        let guncellemeGovdesi: Record<string, unknown> | null = null;
+        const eqFiltreler: Array<[string, unknown]> = [];
+        const isFiltreler: Array<[string, unknown]> = [];
+        const uygulaGuncelleme = (): boolean => {
+          if (!guncellemeGovdesi) return false;
+          const mevcutToken =
+            typeof durum.discoveryState?.taslakKiraToken === "string"
+              ? durum.discoveryState.taslakKiraToken
+              : null;
+          for (const [alan, deger] of eqFiltreler) {
+            if (alan === "id" && deger !== opts.id) return false;
+            if (alan === "discovery_state->>taslakKiraToken" && mevcutToken !== deger) return false;
+          }
+          for (const [alan, deger] of isFiltreler) {
+            if (alan === "discovery_state->>taslakKiraToken" && deger === null && mevcutToken !== null) {
+              return false;
+            }
+          }
+          if ("discovery_state" in guncellemeGovdesi) {
+            const yeni = guncellemeGovdesi.discovery_state;
+            durum.discoveryState =
+              yeni && typeof yeni === "object" && !Array.isArray(yeni)
+                ? { ...(yeni as Record<string, unknown>) }
+                : null;
+          }
+          return true;
+        };
+        const z: Record<string, unknown> = {};
+        z.select = () => z;
+        z.eq = (alan: string, deger: unknown) => {
+          eqFiltreler.push([alan, deger]);
+          return z;
+        };
+        z.is = (alan: string, deger: unknown) => {
+          isFiltreler.push([alan, deger]);
+          return z;
+        };
+        z.in = () => z;
+        z.order = () => z;
+        z.limit = () => z;
+        z.update = (govde: Record<string, unknown>) => {
+          guncellemeGovdesi = govde;
+          return z;
+        };
+        z.maybeSingle = async () => {
+          if (guncellemeGovdesi) {
+            const guncellendi = uygulaGuncelleme();
+            return { data: guncellendi ? { id: opts.id } : null, error: null };
+          }
+          return { data: islemSatiri(), error: null };
+        };
+        z.then = (basari: never, alici: never) => {
+          if (guncellemeGovdesi) {
+            const guncellendi = uygulaGuncelleme();
+            return Promise.resolve({ data: guncellendi ? [{ id: opts.id }] : [], error: null }).then(basari, alici);
+          }
+          return Promise.resolve({ data: [islemSatiri()], error: null }).then(basari, alici);
+        };
+        return z;
+      },
+    } as never;
   }
 
   beforeEach(() => {
@@ -453,8 +528,9 @@ describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () =>
     mocks.after.mockImplementation((fn: () => Promise<void>) => {
       bekleyenGorevler.push(fn);
     });
+    const durumKutusu: { discoveryState: Record<string, unknown> | null } = { discoveryState: null };
     mocks.admin.mockReturnValue(
-      islemTablolari({ id: ISLEM_A, satirlar: [satirKaydi(0, "urun-1"), satirKaydi(1, null)] }),
+      islemTablolari({ id: ISLEM_A, satirlar: [satirKaydi(0, "urun-1"), satirKaydi(1, null)], durumKutusu }),
     );
 
     const ilk = await GET(new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_A}`));
@@ -470,6 +546,7 @@ describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () =>
     });
     expect(mocks.after).toHaveBeenCalledTimes(1);
     expect(mocks.taslakHazirla).not.toHaveBeenCalled();
+    expect(typeof durumKutusu.discoveryState?.taslakKiraToken).toBe("string");
 
     const paralel = await GET(new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_A}`));
     expect(paralel.status).toBe(202);
@@ -477,31 +554,165 @@ describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () =>
 
     await bekleyenGorevler[0]();
     expect(mocks.taslakHazirla).toHaveBeenCalledTimes(1);
+    expect(durumKutusu.discoveryState?.taslakKiraToken).toBeUndefined();
+    expect(durumKutusu.discoveryState?.taslakKiraBitis).toBeUndefined();
   });
 
-  it("after() callback hata fırlatsa bile in-flight kilit temizlenir ve sonraki istek yeniden çalışabilir", async () => {
+  it("after() callback hata fırlatsa bile ortak kira temizlenir ve sonraki istek yeniden çalışabilir", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const bekleyenGorevler: Array<() => Promise<void>> = [];
     mocks.after.mockImplementation((fn: () => Promise<void>) => {
       bekleyenGorevler.push(fn);
     });
     mocks.taslakHazirla.mockRejectedValueOnce(new Error("gecici-hata"));
+    const durumKutusu: { discoveryState: Record<string, unknown> | null } = {
+      discoveryState: { korunanAlan: "evet" },
+    };
     mocks.admin.mockReturnValue(
-      islemTablolari({ id: ISLEM_B, satirlar: [satirKaydi(0, null)] }),
+      islemTablolari({ id: ISLEM_B, satirlar: [satirKaydi(0, null)], durumKutusu }),
     );
 
     const ilk = await GET(new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_B}`));
     expect(ilk.status).toBe(202);
     expect(mocks.after).toHaveBeenCalledTimes(1);
+    expect(typeof durumKutusu.discoveryState?.taslakKiraToken).toBe("string");
 
     await bekleyenGorevler[0]();
     expect(errSpy).toHaveBeenCalled();
+    expect(durumKutusu.discoveryState).toEqual({ korunanAlan: "evet" });
 
     const ikinci = await GET(new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_B}`));
     expect(ikinci.status).toBe(202);
     expect(mocks.after).toHaveBeenCalledTimes(2);
     await bekleyenGorevler[1]();
+    expect(durumKutusu.discoveryState).toEqual({ korunanAlan: "evet" });
     errSpy.mockRestore();
+  });
+
+  it("aktif kira (taslakKiraBitis gelecekte) varken gelen GET isteği after() çağırmadan 202 döner", async () => {
+    const gelecekBitis = new Date(Date.now() + 90_000).toISOString();
+    const durumKutusu: { discoveryState: Record<string, unknown> | null } = {
+      discoveryState: {
+        taslakKiraToken: "baska-sunucu-token",
+        taslakKiraBitis: gelecekBitis,
+      },
+    };
+    mocks.admin.mockReturnValue(
+      islemTablolari({
+        id: ISLEM_F,
+        satirlar: [satirKaydi(0, "urun-1"), satirKaydi(1, null)],
+        durumKutusu,
+      }),
+    );
+
+    const cevap = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_F}`),
+    );
+    const govde = await cevap.json();
+    expect(cevap.status).toBe(202);
+    expect(govde).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      hazirKartSayisi: 1,
+      toplamKartSayisi: 2,
+    });
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.taslakHazirla).not.toHaveBeenCalled();
+    expect(durumKutusu.discoveryState).toEqual({
+      taslakKiraToken: "baska-sunucu-token",
+      taslakKiraBitis: gelecekBitis,
+    });
+  });
+
+  it("süresi dolmuş kira (taslakKiraBitis geçmişte) varken gelen GET isteği yeni kirayı alıp after() tetikler", async () => {
+    const bekleyenGorevler: Array<() => Promise<void>> = [];
+    mocks.after.mockImplementation((fn: () => Promise<void>) => {
+      bekleyenGorevler.push(fn);
+    });
+    const gecmisBitis = new Date(Date.now() - 60_000).toISOString();
+    const durumKutusu: { discoveryState: Record<string, unknown> | null } = {
+      discoveryState: {
+        taslakKiraToken: "eski-olen-sunucu-token",
+        taslakKiraBitis: gecmisBitis,
+        ozet: "mevcut",
+      },
+    };
+    mocks.admin.mockReturnValue(
+      islemTablolari({
+        id: ISLEM_G,
+        satirlar: [satirKaydi(0, null)],
+        durumKutusu,
+      }),
+    );
+
+    const cevap = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_G}`),
+    );
+    expect(cevap.status).toBe(202);
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+    expect(durumKutusu.discoveryState?.taslakKiraToken).not.toBe("eski-olen-sunucu-token");
+    expect(typeof durumKutusu.discoveryState?.taslakKiraToken).toBe("string");
+    expect(Date.parse(String(durumKutusu.discoveryState?.taslakKiraBitis))).toBeGreaterThan(Date.now());
+    expect(durumKutusu.discoveryState?.ozet).toBe("mevcut");
+
+    await bekleyenGorevler[0]();
+    expect(durumKutusu.discoveryState).toEqual({ ozet: "mevcut" });
+  });
+
+  it("after() tamamlanınca başka sunucunun devraldığı kirayı silmez", async () => {
+    const bekleyenGorevler: Array<() => Promise<void>> = [];
+    mocks.after.mockImplementation((fn: () => Promise<void>) => {
+      bekleyenGorevler.push(fn);
+    });
+    const durumKutusu: { discoveryState: Record<string, unknown> | null } = { discoveryState: null };
+    mocks.admin.mockReturnValue(
+      islemTablolari({
+        id: ISLEM_H,
+        satirlar: [satirKaydi(0, null)],
+        durumKutusu,
+      }),
+    );
+
+    const cevap = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_H}`),
+    );
+    expect(cevap.status).toBe(202);
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+
+    const yeniBitis = new Date(Date.now() + 120_000).toISOString();
+    durumKutusu.discoveryState = {
+      taslakKiraToken: "yeni-devralan-sunucu-token",
+      taslakKiraBitis: yeniBitis,
+    };
+
+    await bekleyenGorevler[0]();
+    expect(durumKutusu.discoveryState).toEqual({
+      taslakKiraToken: "yeni-devralan-sunucu-token",
+      taslakKiraBitis: yeniBitis,
+    });
+  });
+
+  it("after() senkron hata fırlatırsa kira bırakılır ve senkron fallback çalışır", async () => {
+    mocks.after.mockImplementationOnce(() => {
+      throw new Error("after-desteklenmiyor");
+    });
+    const durumKutusu: { discoveryState: Record<string, unknown> | null } = {
+      discoveryState: { korunan: 1 },
+    };
+    mocks.admin.mockReturnValue(
+      islemTablolari({
+        id: ISLEM_I,
+        satirlar: [satirKaydi(0, null)],
+        durumKutusu,
+      }),
+    );
+
+    const cevap = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_I}`),
+    );
+    expect(cevap.status).toBe(200);
+    expect(mocks.taslakHazirla).toHaveBeenCalledTimes(1);
+    expect(durumKutusu.discoveryState).toEqual({ korunan: 1 });
   });
 
   it("same_purchase_of dolu veya FATURA_TASLAKLARI_EKSIK kayıtlı işlemde after() çağrılmadan 200 döner", async () => {
