@@ -15,6 +15,7 @@ import {
   type VitrinCartItem,
 } from "@/lib/vitrinCart";
 import { siparisiKaydet } from "@/lib/vitrinSiparis";
+import { buildSiteUrl } from "@/lib/siteUrl";
 import { tutarYazisi } from "@/lib/productCardPresentation";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 
@@ -140,7 +141,12 @@ export default function VitrinCartDock({
 
     const snapshotItems = [...items];
     const snapshotQuantity = totalQuantity;
-    const url = buildWhatsappOrderUrl(whatsappBaseUrl, storeName, snapshotItems, orderKey);
+    const orderSummaryUrl = buildSiteUrl(
+      `/v/${encodeURIComponent(storeSlug)}/siparis/${encodeURIComponent(orderKey)}`,
+    );
+    const url = buildWhatsappOrderUrl(whatsappBaseUrl, storeName, snapshotItems, orderKey, {
+      orderSummaryUrl,
+    });
     if (!url) {
       setMessage("Bu vitrinde WhatsApp sipariş bağlantısı hazır değil.");
       return;
