@@ -31,9 +31,11 @@ export interface GorselYuklemeIstegi {
   contentType: string;
   cacheControl: string;
   upsert?: boolean;
+  metadata?: Record<string, string>;
   fetcher?: typeof fetch;
 }
 
+export const PAYLASIMLI_R2_ONEK = "_shared/";
 const KOVA = "shelf-images";
 const R2_BOLGE = "auto";
 const R2_SERVIS = "s3";
@@ -162,9 +164,17 @@ export function r2Yapilandirmasi(): R2Yapilandirmasi | null {
   };
 }
 
+export function r2DepoAktifMi(): boolean {
+  try {
+    return r2Yapilandirmasi() !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function imzaliR2Istek(param: {
   r2: R2Yapilandirmasi;
-  method: "GET" | "PUT" | "POST";
+  method: "GET" | "PUT" | "POST" | "HEAD";
   canonicalUri: string;
   queryParams?: Array<[string, string]>;
   headers?: Record<string, string>;
@@ -235,6 +245,59 @@ export function imzaliR2Istek(param: {
   return { url, headers: istekBasliklari };
 }
 
+function metadataBasliklari(metadata?: Record<string, string>): Record<string, string> {
+  if (!metadata) return {};
+  const basliklar: Record<string, string> = {};
+  for (const [hamAnahtar, hamDeger] of Object.entries(metadata)) {
+    const anahtar = hamAnahtar.trim().toLowerCase();
+    const deger = String(hamDeger ?? "").trim();
+    if (!/^[a-z0-9_-]{1,64}$/.test(anahtar)) continue;
+    if (!/^[\x20-\x7e]{1,256}$/.test(deger)) continue;
+    basliklar[`x-amz-meta-${anahtar}`] = deger;
+  }
+  return basliklar;
+}
+
+export async function gorselDepodaVarMi(istek: {
+  yol: string;
+  fetcher?: typeof fetch;
+}): Promise<{ var: true; url: string; genislik?: number; yukseklik?: number } | { var: false }> {
+  let r2: R2Yapilandirmasi | null;
+  try {
+    r2 = r2Yapilandirmasi();
+  } catch {
+    return { var: false };
+  }
+  if (!r2) return { var: false };
+  const temizYol = istek.yol.replace(/^\/+/, "");
+  if (!temizYol) return { var: false };
+  try {
+    const canonicalUri = `/${awsEncode(r2.bucketName)}/${anahtarKodla(temizYol)}`;
+    const { url, headers } = imzaliR2Istek({
+      r2,
+      method: "HEAD",
+      canonicalUri,
+    });
+    const yanit = await (istek.fetcher ?? fetch)(url, {
+      method: "HEAD",
+      headers,
+    });
+    if (yanit.status !== 200) return { var: false };
+    const hamGenislik = Number(yanit.headers.get("x-amz-meta-width"));
+    const hamYukseklik = Number(yanit.headers.get("x-amz-meta-height"));
+    const genislik = Number.isInteger(hamGenislik) && hamGenislik > 0 ? hamGenislik : undefined;
+    const yukseklik = Number.isInteger(hamYukseklik) && hamYukseklik > 0 ? hamYukseklik : undefined;
+    return {
+      var: true,
+      url: `${r2.publicUrl}/${anahtarKodla(temizYol)}`,
+      ...(genislik !== undefined ? { genislik } : {}),
+      ...(yukseklik !== undefined ? { yukseklik } : {}),
+    };
+  } catch {
+    return { var: false };
+  }
+}
+
 export async function gorselDepoyaYukle(istek: GorselYuklemeIstegi): Promise<string> {
   const r2 = r2Yapilandirmasi();
   if (r2) {
@@ -250,6 +313,7 @@ export async function gorselDepoyaYukle(istek: GorselYuklemeIstegi): Promise<str
       headers: {
         "content-type": istek.contentType,
         "cache-control": `public, max-age=${istek.cacheControl}, immutable`,
+        ...metadataBasliklari(istek.metadata),
       },
       body: istek.bayt,
     });
@@ -281,6 +345,11 @@ export async function gorselDepoyaYukle(istek: GorselYuklemeIstegi): Promise<str
   return data.publicUrl;
 }
 
+function paylasimliOnekMi(deger: string): boolean {
+  const temiz = deger.trim().replace(/^\/+/, "").toLowerCase();
+  return temiz === "_shared" || temiz.startsWith(PAYLASIMLI_R2_ONEK);
+}
+
 function guvenliR2OnekiHazirla(onek: string): string | null {
   const ham = onek.trim().replace(/^\/+/, "");
   if (!ham) return null;
@@ -299,8 +368,9 @@ export async function vitrinR2OnekSil(
   onek: string,
   fetcher?: typeof fetch,
 ): Promise<number> {
+  if (paylasimliOnekMi(onek)) return 0;
   const prefix = guvenliR2OnekiHazirla(onek);
-  if (!prefix) return 0;
+  if (!prefix || paylasimliOnekMi(prefix)) return 0;
 
   try {
     const r2 = r2Yapilandirmasi();
@@ -398,6 +468,7 @@ export async function vitrinR2GorselleriniSil(
   slug: string,
   fetcher?: typeof fetch,
 ): Promise<number> {
+  if (paylasimliOnekMi(slug)) return 0;
   const guvenliSlug = slug.replace(/[^a-zA-Z0-9-]/g, "");
   if (!guvenliSlug) return 0;
   return vitrinR2OnekSil(`${guvenliSlug}/`, fetcher);

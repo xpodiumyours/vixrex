@@ -94,7 +94,13 @@ async function hostCozumlenipGuvenliMi(
   );
 }
 import { gorseliSikistir, ONBELLEK_SANIYE, UZUN_KENAR } from "@/lib/gorselSikistir";
-import { gorselDepoyaYukle, type DepoIstemcisi } from "@/lib/gorselDepo";
+import {
+  gorselDepodaVarMi,
+  gorselDepoyaYukle,
+  PAYLASIMLI_R2_ONEK,
+  r2DepoAktifMi,
+  type DepoIstemcisi,
+} from "@/lib/gorselDepo";
 import {
   MAX_PRODUCT_IMAGE_SOURCE_BYTES,
 } from "@/lib/productImagePolicy";
@@ -338,6 +344,46 @@ function alanAdiUyuyorMu(hostname: string, izinli: string[]): boolean {
   return izinli.some((alan) => host === alan || host.endsWith(`.${alan}`));
 }
 
+const GORSEL_ESZAMANLILIK = 3;
+const TEK_MB = 1024 * 1024;
+
+function adayUrlNormalizeEt(aday: string): { normalized: string; hostname: string } | null {
+  let url: URL;
+  try {
+    url = new URL(aday.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  url.hash = "";
+  url.hostname = url.hostname.toLowerCase();
+  return { normalized: url.toString(), hostname: url.hostname };
+}
+
+async function kanonikWebpHazirla(bayt: Uint8Array, tur: string): Promise<Uint8Array> {
+  if (tur === "image/webp" && bayt.byteLength <= TEK_MB) {
+    return bayt;
+  }
+  const ilk = await sharp(Buffer.from(bayt))
+    .rotate()
+    .resize({ width: UZUN_KENAR, height: UZUN_KENAR, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
+  if (ilk.byteLength <= TEK_MB) {
+    return new Uint8Array(ilk);
+  }
+  const kucuk = await sharp(Buffer.from(bayt))
+    .rotate()
+    .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 65 })
+    .toBuffer();
+  return new Uint8Array(kucuk);
+}
+
+type AdayIslemSonucu =
+  | { durum: "tamam"; gorsel: HazirlananGorsel }
+  | { durum: "red"; red: ReddedilenGorsel; altyapi: boolean };
+
 export async function kaynakGorselleriniHazirla(args: {
   admin: DepoIstemcisi;
   slug: string;
@@ -347,34 +393,91 @@ export async function kaynakGorselleriniHazirla(args: {
   izinliAlanAdlari?: string[];
   bagimliliklar?: GorselBagimliliklari;
 }): Promise<GorselHazirlamaSonucu> {
-  const gorseller: HazirlananGorsel[] = [];
-  const reddedilenler: ReddedilenGorsel[] = [];
-  let altyapiSorunu = false;
+  const benzersizAdaylar = [...new Set(args.adaylar)];
   const guvenliSlug = args.slug.replace(/[^a-zA-Z0-9-]/g, "");
+  const izinli = (args.izinliAlanAdlari ?? [])
+    .map((alan) => alan.trim().toLowerCase().replace(/^www\./, ""))
+    .filter(Boolean);
+  const r2Aktif = r2DepoAktifMi();
+  const resolveHost = cozumleyiciSec(args.bagimliliklar);
+  const depoFetcher = args.bagimliliklar?.fetcher as typeof fetch | undefined;
 
-  for (const aday of [...new Set(args.adaylar)]) {
+  const tekAdayIsle = async (aday: string): Promise<AdayIslemSonucu> => {
     if (args.sonTarih !== undefined && Date.now() + ZAMAN_ASIMI_MS >= args.sonTarih) {
-      altyapiSorunu = true;
-      reddedilenler.push({ kaynakGorsel: aday, sebep: "erisilemedi" });
-      continue;
+      return { durum: "red", red: { kaynakGorsel: aday, sebep: "erisilemedi" }, altyapi: true };
     }
-    const izinli = (args.izinliAlanAdlari ?? [])
-      .map((alan) => alan.trim().toLowerCase().replace(/^www\./, ""))
-      .filter(Boolean);
     if (izinli.length > 0) {
       let adayHost = "";
       try { adayHost = new URL(aday).hostname.toLowerCase().replace(/^www\./, ""); } catch { adayHost = ""; }
       if (!adayHost || !alanAdiUyuyorMu(adayHost, izinli)) {
-        reddedilenler.push({ kaynakGorsel: aday, sebep: "kaynak-uyumsuz" });
-        continue;
+        return { durum: "red", red: { kaynakGorsel: aday, sebep: "kaynak-uyumsuz" }, altyapi: false };
       }
     }
+    const normal = adayUrlNormalizeEt(aday);
+    if (!normal) {
+      return { durum: "red", red: { kaynakGorsel: aday, sebep: "acilmadi" }, altyapi: false };
+    }
+    if (logoVeyaTemaGorseliMi(aday)) {
+      return { durum: "red", red: { kaynakGorsel: aday, sebep: "logo-veya-yer-tutucu" }, altyapi: false };
+    }
+    if (!hostGuvenliMi(normal.hostname) || !(await hostCozumlenipGuvenliMi(normal.hostname, resolveHost))) {
+      return { durum: "red", red: { kaynakGorsel: aday, sebep: "erisilemedi" }, altyapi: true };
+    }
+
+    if (r2Aktif) {
+      const hash = createHash("sha256").update(normal.normalized).digest("hex").slice(0, 24);
+      const paylasimliYol = `${PAYLASIMLI_R2_ONEK}products/fatura/u-${hash}.webp`;
+      const mevcut = await gorselDepodaVarMi({ yol: paylasimliYol, fetcher: depoFetcher });
+      if (mevcut.var) {
+        return {
+          durum: "tamam",
+          gorsel: {
+            url: mevcut.url,
+            kaynakGorsel: aday,
+            kaynakSayfa: args.kaynakSayfa,
+            genislik: mevcut.genislik ?? 0,
+            yukseklik: mevcut.yukseklik ?? 0,
+          },
+        };
+      }
+      const kontrol = await kaynakGorseliniDogrula(aday, args.bagimliliklar);
+      if (!kontrol.tamam || !kontrol.bayt || !kontrol.tur) {
+        const sebep = kontrol.sebep ?? "acilmadi";
+        return { durum: "red", red: { kaynakGorsel: aday, sebep }, altyapi: sebep === "erisilemedi" };
+      }
+      try {
+        const webpBayt = await kanonikWebpHazirla(kontrol.bayt, kontrol.tur);
+        const genislik = kontrol.genislik ?? 0;
+        const yukseklik = kontrol.yukseklik ?? 0;
+        const url = await gorselDepoyaYukle({
+          admin: args.admin,
+          yol: paylasimliYol,
+          bayt: webpBayt,
+          contentType: "image/webp",
+          cacheControl: ONBELLEK_SANIYE,
+          upsert: true,
+          metadata: { width: String(genislik), height: String(yukseklik) },
+          fetcher: depoFetcher,
+        });
+        return {
+          durum: "tamam",
+          gorsel: {
+            url,
+            kaynakGorsel: aday,
+            kaynakSayfa: args.kaynakSayfa,
+            genislik,
+            yukseklik,
+          },
+        };
+      } catch {
+        return { durum: "red", red: { kaynakGorsel: aday, sebep: "depoya-yazilamadi" }, altyapi: true };
+      }
+    }
+
     const kontrol = await kaynakGorseliniDogrula(aday, args.bagimliliklar);
     if (!kontrol.tamam || !kontrol.bayt || !kontrol.tur) {
       const sebep = kontrol.sebep ?? "acilmadi";
-      if (sebep === "erisilemedi") altyapiSorunu = true;
-      reddedilenler.push({ kaynakGorsel: aday, sebep });
-      continue;
+      return { durum: "red", red: { kaynakGorsel: aday, sebep }, altyapi: sebep === "erisilemedi" };
     }
 
     try {
@@ -389,16 +492,43 @@ export async function kaynakGorselleriniHazirla(args: {
         cacheControl: ONBELLEK_SANIYE,
         upsert: true,
       });
-      gorseller.push({
-        url,
-        kaynakGorsel: aday,
-        kaynakSayfa: args.kaynakSayfa,
-        genislik: kontrol.genislik ?? 0,
-        yukseklik: kontrol.yukseklik ?? 0,
-      });
+      return {
+        durum: "tamam",
+        gorsel: {
+          url,
+          kaynakGorsel: aday,
+          kaynakSayfa: args.kaynakSayfa,
+          genislik: kontrol.genislik ?? 0,
+          yukseklik: kontrol.yukseklik ?? 0,
+        },
+      };
     } catch {
-      altyapiSorunu = true;
-      reddedilenler.push({ kaynakGorsel: aday, sebep: "depoya-yazilamadi" });
+      return { durum: "red", red: { kaynakGorsel: aday, sebep: "depoya-yazilamadi" }, altyapi: true };
+    }
+  };
+
+  const sonuclar = new Array<AdayIslemSonucu>(benzersizAdaylar.length);
+  let sonraki = 0;
+  const isciSayisi = Math.min(GORSEL_ESZAMANLILIK, benzersizAdaylar.length);
+  await Promise.all(
+    Array.from({ length: isciSayisi }, async () => {
+      while (sonraki < benzersizAdaylar.length) {
+        const i = sonraki;
+        sonraki += 1;
+        sonuclar[i] = await tekAdayIsle(benzersizAdaylar[i]);
+      }
+    }),
+  );
+
+  const gorseller: HazirlananGorsel[] = [];
+  const reddedilenler: ReddedilenGorsel[] = [];
+  let altyapiSorunu = false;
+  for (const sonuc of sonuclar) {
+    if (sonuc.durum === "tamam") {
+      gorseller.push(sonuc.gorsel);
+    } else {
+      if (sonuc.altyapi) altyapiSorunu = true;
+      reddedilenler.push(sonuc.red);
     }
   }
 

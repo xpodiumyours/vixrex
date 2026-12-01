@@ -12,7 +12,13 @@ export type FaturaBeklemeDurumu = {
   islemKimligi?: string;
   asama?: string;
   okunanSatirlar?: FaturaBeklemeSatir[];
+  hazirKartSayisi?: number;
+  toplamKartSayisi?: number;
 };
+
+function gecerliSayac(deger: unknown): number | undefined {
+  return typeof deger === "number" && Number.isInteger(deger) && deger >= 0 ? deger : undefined;
+}
 
 function okunanSatirlariCoz(deger: unknown): FaturaBeklemeSatir[] | undefined {
   if (!Array.isArray(deger) || deger.length === 0) return undefined;
@@ -44,6 +50,9 @@ const YENIDEN_DENEME_ALT_SINIRI_MS = 1_000;
 const YENIDEN_DENEME_UST_SINIRI_MS = 60_000;
 const YENIDEN_DENEME_VARSAYILAN_MS = 5_000;
 const YENIDEN_DENEME_SAPMA_MS = 250;
+const EN_FAZLA_ARDISIK_AG_HATASI = 6;
+const AG_HATASI_TABAN_MS = 2_000;
+const AG_HATASI_UST_SINIR_MS = 30_000;
 
 type Kayit = Record<string, unknown>;
 
@@ -185,11 +194,15 @@ export async function faturaSonucunuBekle<T>(
     throw new Error("Fatura hazırlama yanıtında işlem kimliği eksik.");
   }
   const ilkSatirlar = okunanSatirlariCoz(baslangic.okunanSatirlar);
+  const ilkHazir = gecerliSayac(baslangic.hazirKartSayisi);
+  const ilkToplam = gecerliSayac(baslangic.toplamKartSayisi);
   options.onDurum?.({
     hazirlaniyor: true,
     islemKimligi: bekleyenKimlik,
     asama: typeof baslangic.asama === "string" ? baslangic.asama : undefined,
     ...(ilkSatirlar ? { okunanSatirlar: ilkSatirlar } : {}),
+    ...(ilkHazir !== undefined ? { hazirKartSayisi: ilkHazir } : {}),
+    ...(ilkToplam !== undefined ? { toplamKartSayisi: ilkToplam } : {}),
   });
 
   const signal = options.signal;
@@ -201,6 +214,7 @@ export async function faturaSonucunuBekle<T>(
   let planlananBekleme = 0;
   let deneme = 0;
   let hemenSorgula = false;
+  let ardisikAgHatasi = 0;
 
   while (true) {
     if (signal?.aborted) throw iptalHatasi(signal);
@@ -220,7 +234,28 @@ export async function faturaSonucunuBekle<T>(
       throw timeoutHatasi();
     }
 
-    const yanit = await fetcher(url, { signal });
+    let yanit: Response;
+    try {
+      yanit = await fetcher(url, { signal });
+      ardisikAgHatasi = 0;
+    } catch (err) {
+      if (signal?.aborted) throw iptalHatasi(signal);
+      if (err instanceof Error && err.name === "AbortError") throw err;
+      ardisikAgHatasi += 1;
+      if (ardisikAgHatasi >= EN_FAZLA_ARDISIK_AG_HATASI) {
+        throw new Error(
+          "Sunucuyla bağlantı kurulamadı. İnternet bağlantını kontrol edip aynı faturadan devam edebilirsin.",
+        );
+      }
+      const beklenecek = Math.min(AG_HATASI_UST_SINIR_MS, AG_HATASI_TABAN_MS * 2 ** (ardisikAgHatasi - 1));
+      if (Date.now() - baslangicZamani + beklenecek >= BEKLEME_ZAMAN_ASIMI_MS) {
+        throw timeoutHatasi();
+      }
+      await abortAwareDelay(beklenecek, signal, bekle);
+      planlananBekleme += beklenecek;
+      hemenSorgula = true;
+      continue;
+    }
     if (!yanit.ok) {
       if (!yenidenDenenebilirDurum(yanit.status)) throw await httpHatasi(yanit);
       const beklenecek = yenidenDenemeBeklemesi(yanit, rastgele);
@@ -241,11 +276,15 @@ export async function faturaSonucunuBekle<T>(
         throw new Error("Fatura hazırlama yanıtı beklenen işlem kimliğiyle eşleşmiyor.");
       }
       const araSatirlar = okunanSatirlariCoz(govde.okunanSatirlar);
+      const araHazir = gecerliSayac(govde.hazirKartSayisi);
+      const araToplam = gecerliSayac(govde.toplamKartSayisi);
       options.onDurum?.({
         hazirlaniyor: true,
         islemKimligi: donenKimlik,
         asama: typeof govde.asama === "string" ? govde.asama : undefined,
         ...(araSatirlar ? { okunanSatirlar: araSatirlar } : {}),
+        ...(araHazir !== undefined ? { hazirKartSayisi: araHazir } : {}),
+        ...(araToplam !== undefined ? { toplamKartSayisi: araToplam } : {}),
       });
       deneme += 1;
       continue;

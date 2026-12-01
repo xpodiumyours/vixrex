@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { vitrinGorsellerinisil } from "@/lib/depoTemizle";
 
 /**
  * SİLME SÖZLEŞMESİ (2026-08-28).
@@ -56,5 +57,14 @@ describe("silinen vitrinin görselleri", () => {
   it("slug temizleniyor — başka klasöre taşamaz", () => {
     const kaynak = oku("src/lib/depoTemizle.ts");
     expect(kaynak).toMatch(/replace\(\/\[\^a-zA-Z0-9-\]\/g, ""\)/);
+  });
+
+  it("paylaşımlı _shared öneki fail-closed reddedilir ve 0 döner", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    expect(await vitrinGorsellerinisil("_shared")).toBe(0);
+    expect(await vitrinGorsellerinisil("_shared/")).toBe(0);
+    expect(await vitrinGorsellerinisil("/_shared/products")).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 });

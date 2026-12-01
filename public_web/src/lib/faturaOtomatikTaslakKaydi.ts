@@ -179,6 +179,46 @@ async function paralelTaslakGrubuIsle(
   return true;
 }
 
+export function faturaTaslakDurumOzeti(kayit: KayitliIslem): {
+  eksikSayisi: number;
+  hazirKartSayisi: number;
+  toplamKartSayisi: number;
+} {
+  const toplamKartSayisi = kayit.satirlar.length;
+  const hazirKartSayisi = kayit.satirlar.filter((satir) => Boolean(satir.urunId)).length;
+  const birlestirmeBekleyen = kayit.satirlar.filter(
+    (satir) => !satir.urunId && Boolean(satir.birlestirmeAdayi),
+  ).length;
+  const eksikSayisi = Math.max(0, toplamKartSayisi - hazirKartSayisi - birlestirmeBekleyen);
+  return { eksikSayisi, hazirKartSayisi, toplamKartSayisi };
+}
+
+export async function faturaArkaPlanTaslakGerekliMi(
+  admin: SupabaseClient,
+  storeId: string,
+  islemKimligi: string,
+): Promise<boolean> {
+  const [islem, kosu] = await Promise.all([
+    admin
+      .from("invoice_jobs")
+      .select("same_purchase_of")
+      .eq("id", islemKimligi)
+      .eq("store_id", storeId)
+      .maybeSingle(),
+    admin
+      .from("invoice_provider_runs")
+      .select("error_code")
+      .eq("job_id", islemKimligi)
+      .eq("store_id", storeId)
+      .eq("state", "processed")
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (islem.data?.same_purchase_of) return false;
+  if (kosu.data?.error_code === "FATURA_TASLAKLARI_EKSIK") return false;
+  return true;
+}
+
 export async function faturaTaslakYanitiniHazirla(
   admin: SupabaseClient,
   storeId: string,
@@ -300,9 +340,12 @@ export async function faturaTaslakYanitiniHazirla(
       );
     }
   }
+  const { hazirKartSayisi, toplamKartSayisi } = faturaTaslakDurumOzeti(guncelKayit);
   return {
     ...islemYaniti(guncelKayit),
     tamam: !hazirlaniyor, hazirlaniyor,
+    hazirKartSayisi,
+    toplamKartSayisi,
     taslaklar: faturaTaslaklari(guncelKayit.satirlar, kayit.islemKimligi),
     otomatikTaslakRaporu: rapor,
     ...(ozetSatiri ? { ozetSatiri } : {}),

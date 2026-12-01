@@ -5,9 +5,19 @@ const mocks = vi.hoisted(() => ({
   admin: vi.fn(),
   rpc: vi.fn(),
   yetki: vi.fn(),
+  after: vi.fn(),
+  taslakHazirla: vi.fn(),
+}));
+vi.mock("next/server", async (original) => ({
+  ...await original<typeof import("next/server")>(),
+  after: mocks.after,
 }));
 vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: mocks.admin }));
 vi.mock("@/lib/faturaYetki", () => ({ sahipYetkisi: mocks.yetki }));
+vi.mock("@/lib/faturaOtomatikTaslakKaydi", async (original) => ({
+  ...await original<typeof import("@/lib/faturaOtomatikTaslakKaydi")>(),
+  faturaTaslakYanitiniHazirla: mocks.taslakHazirla,
+}));
 
 import { GET, PUT } from "@/app/api/fatura-islem/route";
 import { islemiYukle, sahipDurumunuTemizle } from "@/lib/faturaIslemOku";
@@ -360,5 +370,171 @@ describe("ürün yönetiminden faturaya dönme", () => {
       p_max_requests: 180,
       p_window_seconds: 3600,
     });
+  });
+});
+
+describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () => {
+  const ISLEM_A = "33333333-3333-4333-8333-333333333331";
+  const ISLEM_B = "33333333-3333-4333-8333-333333333332";
+  const ISLEM_C = "33333333-3333-4333-8333-333333333333";
+  const ISLEM_D = "33333333-3333-4333-8333-333333333334";
+  const ISLEM_E = "33333333-3333-4333-8333-333333333335";
+
+  function satirKaydi(sira: number, productId: string | null) {
+    return {
+      id: `satir-${sira}`,
+      line_index: sira,
+      raw_line: `M${sira} Ürün ${sira}`,
+      model: `M${sira}`,
+      product_name: `Ürün ${sira}`,
+      barcode: "",
+      variant_name: "",
+      size_text: "",
+      brand: "Marka",
+      qty: 2,
+      qty_unit: "adet",
+      unit_price: 100,
+      line_total: 200,
+      confidence: 0.9,
+      outcome: "kanitli",
+      warning: "",
+      catalog_snapshot: KATALOG,
+      conflict_snapshot: null,
+      owner_state: null,
+      product_id: productId,
+    };
+  }
+
+  function islemTablolari(opts: {
+    id: string;
+    satirlar: Array<ReturnType<typeof satirKaydi>>;
+    samePurchaseOf?: string | null;
+    runErrorCode?: string | null;
+  }) {
+    return sahteAdmin({
+      invoice_jobs: {
+        tekil: {
+          id: opts.id,
+          status: "inceleme",
+          supplier_name: "Tedarikci",
+          supplier_tax_id: "",
+          supplier_address: "",
+          supplier_site: "",
+          document_adet: 4,
+          document_total: 400,
+          document_warning: "",
+          document_type: "fatura",
+          document_no: "1",
+          document_date: null,
+          goods_total: 400,
+          vat_total: null,
+          discount_total: null,
+          payable_total: 400,
+          same_purchase_of: opts.samePurchaseOf ?? null,
+        },
+      },
+      invoice_job_lines: { liste: opts.satirlar },
+      invoice_provider_runs: {
+        tekil: { error_code: opts.runErrorCode ?? null },
+      },
+      products: { liste: [] },
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.rpc.mockResolvedValue({ data: [{ allowed: true, retry_after_seconds: 0 }], error: null });
+    mocks.yetki.mockResolvedValue({ tamam: true, storeId: "store-1", slug: "deneme-vitrin" });
+    mocks.taslakHazirla.mockResolvedValue({ tamam: true, hazirlaniyor: false, satirlar: [] });
+  });
+
+  it("eksikSayisi > 0 iken anında 202 döner, after() tetikler ve paralel ikinci GET ikinci after() açmaz", async () => {
+    const bekleyenGorevler: Array<() => Promise<void>> = [];
+    mocks.after.mockImplementation((fn: () => Promise<void>) => {
+      bekleyenGorevler.push(fn);
+    });
+    mocks.admin.mockReturnValue(
+      islemTablolari({ id: ISLEM_A, satirlar: [satirKaydi(0, "urun-1"), satirKaydi(1, null)] }),
+    );
+
+    const ilk = await GET(new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_A}`));
+    const ilkGovde = await ilk.json();
+    expect(ilk.status).toBe(202);
+    expect(ilkGovde).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      islemKimligi: ISLEM_A,
+      asama: "kartlaniyor",
+      hazirKartSayisi: 1,
+      toplamKartSayisi: 2,
+    });
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+    expect(mocks.taslakHazirla).not.toHaveBeenCalled();
+
+    const paralel = await GET(new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_A}`));
+    expect(paralel.status).toBe(202);
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+
+    await bekleyenGorevler[0]();
+    expect(mocks.taslakHazirla).toHaveBeenCalledTimes(1);
+  });
+
+  it("after() callback hata fırlatsa bile in-flight kilit temizlenir ve sonraki istek yeniden çalışabilir", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const bekleyenGorevler: Array<() => Promise<void>> = [];
+    mocks.after.mockImplementation((fn: () => Promise<void>) => {
+      bekleyenGorevler.push(fn);
+    });
+    mocks.taslakHazirla.mockRejectedValueOnce(new Error("gecici-hata"));
+    mocks.admin.mockReturnValue(
+      islemTablolari({ id: ISLEM_B, satirlar: [satirKaydi(0, null)] }),
+    );
+
+    const ilk = await GET(new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_B}`));
+    expect(ilk.status).toBe(202);
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+
+    await bekleyenGorevler[0]();
+    expect(errSpy).toHaveBeenCalled();
+
+    const ikinci = await GET(new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_B}`));
+    expect(ikinci.status).toBe(202);
+    expect(mocks.after).toHaveBeenCalledTimes(2);
+    await bekleyenGorevler[1]();
+    errSpy.mockRestore();
+  });
+
+  it("same_purchase_of dolu veya FATURA_TASLAKLARI_EKSIK kayıtlı işlemde after() çağrılmadan 200 döner", async () => {
+    mocks.admin.mockReturnValueOnce(
+      islemTablolari({ id: ISLEM_C, satirlar: [satirKaydi(0, null)], samePurchaseOf: "onceki-islem" }),
+    );
+    const ayniAlisveris = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_C}`),
+    );
+    expect(ayniAlisveris.status).toBe(200);
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.taslakHazirla).toHaveBeenCalledTimes(1);
+
+    mocks.admin.mockReturnValueOnce(
+      islemTablolari({ id: ISLEM_D, satirlar: [satirKaydi(0, null)], runErrorCode: "FATURA_TASLAKLARI_EKSIK" }),
+    );
+    const kaliciHatali = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_D}`),
+    );
+    expect(kaliciHatali.status).toBe(200);
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.taslakHazirla).toHaveBeenCalledTimes(2);
+  });
+
+  it("eksikSayisi === 0 iken after() çağrılmadan hızlı 200 döner", async () => {
+    mocks.admin.mockReturnValue(
+      islemTablolari({ id: ISLEM_E, satirlar: [satirKaydi(0, "urun-1"), satirKaydi(1, "urun-2")] }),
+    );
+    const cevap = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_E}`),
+    );
+    expect(cevap.status).toBe(200);
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.taslakHazirla).toHaveBeenCalledTimes(1);
   });
 });

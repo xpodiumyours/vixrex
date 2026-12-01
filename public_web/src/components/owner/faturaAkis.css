@@ -434,6 +434,14 @@
   background: linear-gradient(90deg, #25A4FC 0%, #60C5FF 55%, #1F70F5 100%);
   transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.fatura-ilerleme-dolgu--belirsiz {
+  width: 42%;
+  animation: fatura-belirsiz-kay 1.6s ease-in-out infinite;
+}
+@keyframes fatura-belirsiz-kay {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
 
 .fatura-akan-liste {
   display: grid;
@@ -741,7 +749,7 @@
 .fatura-kart-medya {
   position: relative;
   aspect-ratio: 4 / 3;
-  background: rgba(15, 23, 42, 0.72);
+  background: #ffffff;
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -749,8 +757,10 @@
 .fatura-akis .fatura-kart-gorsel {
   width: 100%;
   height: 100%;
-  background: transparent;
-  object-fit: cover;
+  background: #ffffff;
+  object-fit: contain;
+  padding: 0.5rem;
+  box-sizing: border-box;
   display: block;
 }
 .owner-shell .fatura-kart-gorselsiz,
@@ -810,17 +820,17 @@
 }
 .fatura-kart-menu-btn:hover { background: rgba(14, 30, 58, 0.96); color: #FFFFFF; }
 
-.fatura-kart-adet-hap {
-  position: absolute;
-  right: 0.65rem;
-  bottom: 0.65rem;
-  padding: 0.25rem 0.62rem;
-  border-radius: 10px;
-  background: rgba(4, 10, 24, 0.88);
-  backdrop-filter: blur(10px);
+.fatura-kart-adet-rozet {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #E2E8F0;
   font-size: 0.7rem;
-  font-weight: 800;
-  color: #F1F5F9;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1187,8 +1197,8 @@
 .fatura-cekmece-kapat:hover { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
 .fatura-cekmece-govde { padding-top: 1rem; flex: 1; }
 .fatura-cekmece-bloklar { display: grid; gap: 0.95rem; }
-.fatura-cekmece-gorsel-kutu { border-radius: 16px; overflow: hidden; background: #ECEAE4; aspect-ratio: 16 / 10; }
-.fatura-cekmece-gorsel { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fatura-cekmece-gorsel-kutu { border-radius: 16px; overflow: hidden; background: #ffffff; aspect-ratio: 4 / 3; padding: 0.65rem; box-sizing: border-box; }
+.fatura-cekmece-gorsel { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fatura-cekmece-gorselsiz { border-radius: 16px; aspect-ratio: 16 / 10; background: rgba(255, 255, 255, 0.04); display: grid; place-items: center; color: #94A3B8; font-size: 0.8rem; }
 .fatura-cekmece-kutu { padding: 0.9rem; border-radius: 16px; background: rgba(255, 255, 255, 0.04); display: grid; gap: 0.5rem; font-size: 0.78rem; color: #CBD5E1; }
 .fatura-cekmece-etiket { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #94A3B8; }
@@ -1232,6 +1242,6 @@
   .fatura-yayin-sag > button { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .owner-shell .fatura-akis, .fatura-yukleyici, .fatura-enerji-nokta, .fatura-akan-satir, .fatura-cekmece { animation: none; }
+  .owner-shell .fatura-akis, .fatura-yukleyici, .fatura-enerji-nokta, .fatura-akan-satir, .fatura-cekmece, .fatura-ilerleme-dolgu--belirsiz { animation: none; }
   .owner-shell .fatura-okuma-halka { animation: none; }
 }

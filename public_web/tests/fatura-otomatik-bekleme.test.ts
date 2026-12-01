@@ -173,4 +173,107 @@ describe("faturaSonucunuBekle", () => {
       [5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 10_000],
     );
   });
+
+  it("geçici ağ hatalarında üstel bekleme ile yeniden dener ve yanıt gelince sayacı sıfırlar", async () => {
+    const beklemeler: number[] = [];
+    const bekle = vi.fn(async (ms: number) => { beklemeler.push(ms); });
+    const fetcher = vi.fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("NetworkError"))
+      .mockResolvedValueOnce(jsonResponse({ hazirlaniyor: true, islemKimligi: ISLEM, asama: "kartlaniyor", hazirKartSayisi: 3, toplamKartSayisi: 10 }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(jsonResponse({ tamam: true, satirlar: [{ ad: "Ürün" }] }));
+
+    const durumlar: Array<{ hazirKartSayisi?: number; toplamKartSayisi?: number }> = [];
+    const sonuc = await faturaSonucunuBekle(
+      { hazirlaniyor: true, islemKimligi: ISLEM },
+      {
+        slug: "dukkan",
+        fetcher,
+        bekle,
+        onDurum: (d) => durumlar.push({ hazirKartSayisi: d.hazirKartSayisi, toplamKartSayisi: d.toplamKartSayisi }),
+      },
+    );
+
+    expect(sonuc).toEqual({ tamam: true, satirlar: [{ ad: "Ürün" }] });
+    expect(beklemeler).toEqual([5_000, 2_000, 4_000, 5_000, 2_000]);
+    expect(durumlar).toEqual([
+      { hazirKartSayisi: undefined, toplamKartSayisi: undefined },
+      { hazirKartSayisi: 3, toplamKartSayisi: 10 },
+    ]);
+  });
+
+  it("6 ardışık ağ hatasında döngüyü durdurup Türkçe hata fırlatır", async () => {
+    const beklemeler: number[] = [];
+    const bekle = vi.fn(async (ms: number) => { beklemeler.push(ms); });
+    const fetcher = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+
+    await expect(
+      faturaSonucunuBekle(
+        { hazirlaniyor: true, islemKimligi: ISLEM },
+        { slug: "dukkan", fetcher, bekle },
+      ),
+    ).rejects.toThrow("Sunucuyla bağlantı kurulamadı");
+
+    expect(fetcher).toHaveBeenCalledTimes(6);
+    expect(beklemeler).toEqual([5_000, 2_000, 4_000, 8_000, 16_000, 30_000]);
+  });
+
+  it("fetcher AbortError fırlattığında yeniden denemeden anında iptal olur", async () => {
+    const bekle = vi.fn(async () => undefined);
+    const abortErr = new Error("Aborted");
+    abortErr.name = "AbortError";
+    const fetcher = vi.fn(async () => {
+      throw abortErr;
+    });
+
+    await expect(
+      faturaSonucunuBekle(
+        { hazirlaniyor: true, islemKimligi: ISLEM },
+        { slug: "dukkan", fetcher, bekle },
+      ),
+    ).rejects.toMatchObject({ name: "AbortError" });
+
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(bekle).toHaveBeenCalledTimes(1);
+  });
+
+  it("hazirKartSayisi ve toplamKartSayisi yalnız geçerli tamsayıysa onDurum ile aktarılır", async () => {
+    const bekle = vi.fn(async () => undefined);
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({
+        hazirlaniyor: true,
+        islemKimligi: ISLEM,
+        asama: "kartlaniyor",
+        hazirKartSayisi: -1,
+        toplamKartSayisi: 4.5,
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        hazirlaniyor: true,
+        islemKimligi: ISLEM,
+        asama: "kartlaniyor",
+        hazirKartSayisi: 7,
+        toplamKartSayisi: 10,
+      }))
+      .mockResolvedValueOnce(jsonResponse({ tamam: true, satirlar: [] }));
+
+    const durumlar: Array<{ hazirKartSayisi?: number; toplamKartSayisi?: number }> = [];
+    await faturaSonucunuBekle(
+      { hazirlaniyor: true, islemKimligi: ISLEM, hazirKartSayisi: 0, toplamKartSayisi: 10 },
+      {
+        slug: "dukkan",
+        fetcher,
+        bekle,
+        onDurum: (d) => durumlar.push({ hazirKartSayisi: d.hazirKartSayisi, toplamKartSayisi: d.toplamKartSayisi }),
+      },
+    );
+
+    expect(durumlar).toEqual([
+      { hazirKartSayisi: 0, toplamKartSayisi: 10 },
+      { hazirKartSayisi: undefined, toplamKartSayisi: undefined },
+      { hazirKartSayisi: 7, toplamKartSayisi: 10 },
+    ]);
+  });
 });
