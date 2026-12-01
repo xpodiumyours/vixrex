@@ -255,6 +255,53 @@ export function kartPresetIstekGovdesiSatirlar(
 }
 
 export const KART_PARCA_BOYUTU = 5;
+export const OPENROUTER_KART_PAKET_BOYUTU = 10;
+
+export function kartPresetPaketSatirlari(
+  okuma: GoruSonucu,
+  secilenAkis: PresetAkis = akis(),
+  paketBoyutu: number = OPENROUTER_KART_PAKET_BOYUTU,
+): number[][] {
+  const boyut = Math.max(1, Math.floor(paketBoyutu) || OPENROUTER_KART_PAKET_BOYUTU);
+  const arastirilacak = arastirilacakSatirlar(okuma, secilenAkis);
+  const paketler: number[][] = [];
+  if (secilenAkis !== "yeni") {
+    for (let bas = 0; bas < arastirilacak.length; bas += boyut) {
+      paketler.push(arastirilacak.slice(bas, bas + boyut).map(({ sira }) => sira + 1));
+    }
+    return paketler;
+  }
+  const kumeBaglami = ureticiKumeBaglami(okuma);
+  const kumeler = new Map<string, number[]>();
+  for (const { satir, sira } of arastirilacak) {
+    const anahtar = ureticiKumesi(
+      { brand: satir.marka, barcode: barkodKimligi(satir.barkod) },
+      kumeBaglami,
+    );
+    const kume = kumeler.get(anahtar);
+    if (kume) kume.push(sira + 1);
+    else kumeler.set(anahtar, [sira + 1]);
+  }
+  let paket: number[] = [];
+  const paketiKapat = () => {
+    if (!paket.length) return;
+    paketler.push(paket);
+    paket = [];
+  };
+  for (const kume of kumeler.values()) {
+    if (kume.length > boyut) {
+      paketiKapat();
+      for (let bas = 0; bas < kume.length; bas += boyut) {
+        paketler.push(kume.slice(bas, bas + boyut));
+      }
+      continue;
+    }
+    if (paket.length + kume.length > boyut) paketiKapat();
+    paket.push(...kume);
+  }
+  paketiKapat();
+  return paketler;
+}
 
 /** Büyük faturayı araç bütçesi taşmadan çalıştırmak için küresel row_id'leri koruyan parçalar. */
 export function kartPresetIstekGovdeleri(
@@ -263,42 +310,13 @@ export function kartPresetIstekGovdeleri(
   parcaBoyutu: number = KART_PARCA_BOYUTU,
 ): Array<Record<string, unknown>> {
   const boyut = Math.max(1, Math.floor(parcaBoyutu) || KART_PARCA_BOYUTU);
-  const tasinan = arastirilacakSatirlar(okuma, secilenAkis)
-    .map(({ satir, sira }) => satiriTasi(satir, sira, secilenAkis));
-  const govdeler: Array<Record<string, unknown>> = [];
-  if (secilenAkis !== "yeni") {
-    for (let bas = 0; bas < tasinan.length; bas += boyut) {
-      govdeler.push(govdeKur(okuma, tasinan.slice(bas, bas + boyut), secilenAkis));
-    }
-    return govdeler;
-  }
-  const kumeBaglami = ureticiKumeBaglami(okuma);
-  const kumeler = new Map<string, TasinanSatir[]>();
-  for (const satir of tasinan) {
-    const anahtar = ureticiKumesi(satir, kumeBaglami);
-    const kume = kumeler.get(anahtar);
-    if (kume) kume.push(satir);
-    else kumeler.set(anahtar, [satir]);
-  }
-  let paket: TasinanSatir[] = [];
-  const paketiKapat = () => {
-    if (!paket.length) return;
-    govdeler.push(govdeKur(okuma, paket, secilenAkis));
-    paket = [];
-  };
-  for (const kume of kumeler.values()) {
-    if (kume.length > boyut) {
-      paketiKapat();
-      for (let bas = 0; bas < kume.length; bas += boyut) {
-        govdeler.push(govdeKur(okuma, kume.slice(bas, bas + boyut), secilenAkis));
-      }
-      continue;
-    }
-    if (paket.length + kume.length > boyut) paketiKapat();
-    paket.push(...kume);
-  }
-  paketiKapat();
-  return govdeler;
+  return kartPresetPaketSatirlari(okuma, secilenAkis, boyut).map((paket) =>
+    govdeKur(
+      okuma,
+      paket.map((satirNo) => satiriTasi(okuma.satirlar[satirNo - 1], satirNo - 1, secilenAkis)),
+      secilenAkis,
+    ),
+  );
 }
 
 const DURUMLAR: Record<string, string> = {
@@ -393,19 +411,26 @@ function kartBilgisi(kart: KartSozlesmesi, satir: { ad?: string }) {
   };
 }
 
-export async function kartPresetYanitiniOku(cevap: Response, okuma: GoruSonucu, secilenAkis: PresetAkis = akis()) {
+export async function kartPresetYanitiniOku(
+  cevap: Response,
+  okuma: GoruSonucu,
+  secilenAkis: PresetAkis = akis(),
+  seciliSatirlar?: readonly number[],
+) {
   const { icerik, ...kullanim } = await faturaYanitMetniniOku(cevap);
   const yeniAkis = secilenAkis === "yeni";
   const { govde, kartlar } = await kartYanitiniCoz(icerik, {
     eskiAkis: !yeniAkis,
   });
   const items = new Map(kartlar.map((kart) => [kart.rowId, kart]));
+  const seciliKume = seciliSatirlar !== undefined ? new Set(seciliSatirlar) : null;
   const kimlikBilgisi = kimlikler(okuma.satirlar);
   const tekrarlar = tekillesmeKarari(okuma.satirlar).indirgenen;
   let eslesen = 0;
   const kapsamsiz: number[] = [];
   const kartBilgileri = new Map<number, ReturnType<typeof kartBilgisi>>();
   const satirlar = okuma.satirlar.map((s, i) => {
+    if (seciliKume && !seciliKume.has(i + 1)) return { ...s };
     const sira = String(i + 1);
     const kart = items.get(sira);
     const kimlik = kimlikBilgisi.get(sira);
@@ -428,6 +453,10 @@ export async function kartPresetYanitiniOku(cevap: Response, okuma: GoruSonucu, 
     }
     const bilgi = kartBilgisi(kart, s);
     if (kanonik !== undefined) {
+      if (seciliKume && !seciliKume.has(kanonik)) {
+        eslesen += 1;
+        return { ...s, ...grupKimligi, ...bilgi };
+      }
       const kaynak = kartBilgileri.get(kanonik) ?? bilgi;
       return { ...s, ...grupKimligi, ...kaynak, eksikler: [...kaynak.eksikler, tekrarUyarisi(kanonik)] };
     }
