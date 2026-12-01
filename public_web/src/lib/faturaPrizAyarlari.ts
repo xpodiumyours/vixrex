@@ -6,7 +6,7 @@ export function geminiFaturaModeli(): string {
 }
 
 export function geminiInteractionsAdresi(interactionId?: string): string {
-  const temel = "https://generativelanguage.googleapis.com/v1/interactions";
+  const temel = "https://generativelanguage.googleapis.com/v1beta/interactions";
   const temizId = typeof interactionId === "string" ? interactionId.trim() : "";
   return temizId ? `${temel}/${encodeURIComponent(temizId)}` : temel;
 }

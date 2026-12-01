@@ -29,6 +29,17 @@ const EN_FAZLA_SATIR = 200;
 const ISLEM_OKUMA_SAATLIK_LIMIT = 180;
 const ISLEM_DURUM_SAATLIK_LIMIT = 1200;
 const PENCERE_SANIYE = 3600;
+const KALICI_FATURA_HATA_KODLARI: readonly string[] = [
+  "FOTOGRAFTA_YAZI_YOK",
+  "KART_KAPSAMI_EKSIK",
+  "KART_YANITI_COZULEMEDI",
+  "KART_SATIRLARI_ESLESMEDI",
+  "OKUYUCU_ISLEMI_TAMAMLANMADI",
+  "OKUYUCU_MODEL_BULUNAMADI",
+  "OKUYUCU_UCRETSIZ_KOTA_DOLDU",
+  "OKUYUCU_BAKIYE_BITTI",
+  "FATURA_ISLEMI_BULUNAMADI",
+];
 
 export async function GET(request: NextRequest) {
   const slug = (request.nextUrl.searchParams.get("slug") ?? "").trim();
@@ -151,7 +162,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } });
   } catch (err) {
     const kod = err instanceof Error ? err.message : "OKUYUCU_CEVAP_VERMEDI";
-    return NextResponse.json({ hata: arkaPlanFaturaHatasi(kod) }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    const durum = KALICI_FATURA_HATA_KODLARI.includes(kod) ? 422 : 503;
+    return NextResponse.json({ hata: arkaPlanFaturaHatasi(kod) }, { status: durum, headers: { "Cache-Control": "private, no-store" } });
   }
 }
 
