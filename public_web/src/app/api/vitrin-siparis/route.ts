@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { formatOrderShortCodeServer } from "@/lib/vitrinSiparisOzet";
+import { fingerprintClient, getClientIp } from "@/lib/rentDemoSecurity";
 
 export const dynamic = "force-dynamic";
 
 const ONESIGNAL_URL = "https://api.onesignal.com/notifications";
+const ORDER_IP_LIMIT = 20;
+const ORDER_STORE_IP_LIMIT = 10;
+const ORDER_LIMIT_WINDOW_SECONDS = 3600;
 
 interface IncomingItem {
   product_slug: string;
@@ -97,6 +101,71 @@ async function sendOwnerOrderPush(args: {
   }
 }
 
+function resolveClientIp(req: NextRequest): string {
+  const ip = getClientIp(req);
+  if (ip !== "unknown") return ip;
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  return cfIp || "unknown";
+}
+
+async function checkOrderRateLimit(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  clientKey: string,
+  maxRequests: number,
+  windowSeconds: number,
+): Promise<NextResponse | null> {
+  let data: unknown;
+  let error: { message: string } | null;
+  try {
+    const result = await admin.rpc("consume_assistant_request", {
+      p_client_key: clientKey,
+      p_max_requests: maxRequests,
+      p_window_seconds: windowSeconds,
+    });
+    data = result.data;
+    error = result.error;
+  } catch (err) {
+    console.error("[api/vitrin-siparis] hız sınırı istisnası:", err);
+    return NextResponse.json(
+      { error: "Sipariş servisi şu an kullanılamıyor. Lütfen biraz sonra tekrar deneyin." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  if (error) {
+    console.error("[api/vitrin-siparis] hız sınırı doğrulanamadı:", error.message);
+    return NextResponse.json(
+      { error: "Sipariş servisi şu an kullanılamıyor. Lütfen biraz sonra tekrar deneyin." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  const limit = (Array.isArray(data) ? data[0] : data) as
+    | { allowed?: unknown; retry_after_seconds?: unknown }
+    | null
+    | undefined;
+
+  if (typeof limit?.allowed !== "boolean") {
+    console.error("[api/vitrin-siparis] hız sınırı geçersiz yanıt döndü");
+    return NextResponse.json(
+      { error: "Sipariş servisi şu an kullanılamıyor. Lütfen biraz sonra tekrar deneyin." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  if (!limit.allowed) {
+    const retryRaw = Number(limit.retry_after_seconds);
+    const retryAfter =
+      Number.isFinite(retryRaw) && retryRaw > 0 ? Math.ceil(retryRaw) : windowSeconds;
+    return NextResponse.json(
+      { error: "Çok fazla sipariş isteği. Lütfen daha sonra tekrar deneyin." },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } },
+    );
+  }
+
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   let payload: IncomingBody;
   try {
@@ -133,7 +202,69 @@ export async function POST(req: NextRequest) {
   try {
     admin = getSupabaseAdmin();
   } catch {
-    return NextResponse.json({ error: "Sunucu yapılandırması eksik" }, { status: 503 });
+    return NextResponse.json(
+      { error: "Sunucu yapılandırması eksik" },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  let clientFingerprint: string;
+  try {
+    clientFingerprint = fingerprintClient(resolveClientIp(req));
+  } catch (err) {
+    console.error("[api/vitrin-siparis] istemci parmak izi alınamadı:", err);
+    return NextResponse.json(
+      { error: "Sipariş servisi şu an kullanılamıyor. Lütfen biraz sonra tekrar deneyin." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  const ipLimitResponse = await checkOrderRateLimit(
+    admin,
+    `vitrin_siparis:${clientFingerprint}`,
+    ORDER_IP_LIMIT,
+    ORDER_LIMIT_WINDOW_SECONDS,
+  );
+  if (ipLimitResponse) return ipLimitResponse;
+
+  const storeLimitResponse = await checkOrderRateLimit(
+    admin,
+    `vitrin_siparis_store:${clientFingerprint}:${storeSlug}`,
+    ORDER_STORE_IP_LIMIT,
+    ORDER_LIMIT_WINDOW_SECONDS,
+  );
+  if (storeLimitResponse) return storeLimitResponse;
+
+  const { data: store, error: storeError } = await admin
+    .from("stores")
+    .select("id,slug,name,user_id")
+    .eq("slug", storeSlug)
+    .eq("is_published", true)
+    .maybeSingle<{ id: string; slug: string; name: string; user_id: string | null }>();
+
+  if (storeError) {
+    console.error("[api/vitrin-siparis] mağaza sorgusu başarısız:", storeError.message);
+    return NextResponse.json({ error: "Sipariş kaydedilemedi" }, { status: 500 });
+  }
+
+  if (!store) {
+    return NextResponse.json({ ok: true });
+  }
+
+  const { data: existingOrder, error: existingOrderError } = await admin
+    .from("vitrin_whatsapp_orders")
+    .select("order_key")
+    .eq("store_id", store.id)
+    .eq("order_key", orderKey)
+    .maybeSingle<{ order_key: string }>();
+
+  if (existingOrderError) {
+    console.error("[api/vitrin-siparis] tekrarlı sipariş kontrolü başarısız:", existingOrderError.message);
+    return NextResponse.json({ error: "Sipariş kaydedilemedi" }, { status: 500 });
+  }
+
+  if (existingOrder) {
+    return NextResponse.json({ ok: true });
   }
 
   const { error: rpcError } = await admin.rpc("record_vitrin_whatsapp_order", {
@@ -151,14 +282,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Esnafın bildirim kutusuna ve OneSignal push kanalına sipariş uyarısı düşür.
-  const { data: store } = await admin
-    .from("stores")
-    .select("slug,name,user_id")
-    .eq("slug", storeSlug)
-    .eq("is_published", true)
-    .maybeSingle<{ slug: string; name: string; user_id: string | null }>();
-
-  if (store?.user_id) {
+  if (store.user_id) {
     const shortCode = formatOrderShortCodeServer(orderKey);
     const firstNames = items
       .slice(0, 2)
@@ -175,29 +299,32 @@ export async function POST(req: NextRequest) {
       950,
     );
 
-    const { error: inboxError } = await admin.from("notification_inbox").upsert(
-      {
-        user_id: store.user_id,
-        id: `order-${orderKey}`,
-        title,
-        body,
-        store_slug: store.slug,
-        type: "order",
-      },
-      { onConflict: "user_id,id", ignoreDuplicates: true },
-    );
+    const { data: insertedInbox, error: inboxError } = await admin
+      .from("notification_inbox")
+      .upsert(
+        {
+          user_id: store.user_id,
+          id: `order-${orderKey}`,
+          title,
+          body,
+          store_slug: store.slug,
+          type: "order",
+        },
+        { onConflict: "user_id,id", ignoreDuplicates: true },
+      )
+      .select("id");
 
     if (inboxError) {
       console.error("[api/vitrin-siparis] bildirim kutusu kaydı başarısız:", inboxError.message);
+    } else if (Array.isArray(insertedInbox) && insertedInbox.length > 0) {
+      await sendOwnerOrderPush({
+        userId: store.user_id,
+        storeSlug: store.slug,
+        orderKey,
+        title,
+        body,
+      });
     }
-
-    await sendOwnerOrderPush({
-      userId: store.user_id,
-      storeSlug: store.slug,
-      orderKey,
-      title,
-      body,
-    });
   }
 
   return NextResponse.json({ ok: true });

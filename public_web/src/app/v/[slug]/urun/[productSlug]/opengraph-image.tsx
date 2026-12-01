@@ -1,7 +1,7 @@
-import { ImageResponse } from "next/og";
 import { supabase } from "@/lib/supabase";
 import { gorselIzinBekliyorMu } from "@/lib/faturaGorselHakDenetimi";
 import { tutarYazisi } from "@/lib/productCardPresentation";
+import { renderSafeOgImage } from "@/lib/ogImageRender";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -90,140 +90,145 @@ export default async function ProductOpengraphImage({
     // Varsayılan sade karta düş
   }
 
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          backgroundColor: "#FFFFFF",
-          color: "#111827",
-          padding: 40,
-          gap: 40,
-          alignItems: "center",
-        }}
-      >
+  return renderSafeOgImage({
+    size,
+    contentType,
+    hasImages: Boolean(imageUrl),
+    renderCard: (includeImages) => {
+      const visibleImageUrl = includeImages ? imageUrl : null;
+      return (
         <div
           style={{
-            width: 540,
-            height: 550,
+            width: "100%",
+            height: "100%",
             display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
             backgroundColor: "#FFFFFF",
-            border: "2px solid #E5E7EB",
-            borderRadius: 28,
-            overflow: "hidden",
-            padding: 16,
+            color: "#111827",
+            padding: 40,
+            gap: 40,
+            alignItems: "center",
           }}
         >
-          {imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={imageUrl}
-              alt=""
-              width={508}
-              height={518}
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "contain",
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#147DFF",
-                fontSize: 42,
-                fontWeight: 800,
-              }}
-            >
-              VIXREX
-            </div>
-          )}
-        </div>
-
-        <div
-          style={{
-            flex: 1,
-            height: 550,
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-            paddingTop: 12,
-            paddingBottom: 12,
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                fontSize: 24,
-                fontWeight: 800,
-                color: "#147DFF",
-                letterSpacing: 3,
-              }}
-            >
-              VIXREX
-            </div>
-            <div
-              style={{
-                fontSize: 28,
-                fontWeight: 600,
-                color: "#4B5563",
-              }}
-            >
-              {storeName.slice(0, 48)}
-            </div>
-            <div
-              style={{
-                fontSize: 50,
-                fontWeight: 800,
-                lineHeight: 1.15,
-                color: "#111827",
-              }}
-            >
-              {productName.slice(0, 72)}
-            </div>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {priceLabel ? (
+          <div
+            style={{
+              width: 540,
+              height: 550,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "#FFFFFF",
+              border: "2px solid #E5E7EB",
+              borderRadius: 28,
+              overflow: "hidden",
+              padding: 16,
+            }}
+          >
+            {visibleImageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={visibleImageUrl}
+                alt=""
+                width={508}
+                height={518}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "contain",
+                }}
+              />
+            ) : (
               <div
                 style={{
                   display: "flex",
-                  alignSelf: "flex-start",
-                  backgroundColor: "#147DFF",
-                  color: "#FFFFFF",
-                  fontSize: 38,
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#147DFF",
+                  fontSize: 42,
                   fontWeight: 800,
-                  padding: "14px 28px",
-                  borderRadius: 18,
                 }}
               >
-                {priceLabel}
+                VIXREX
               </div>
-            ) : null}
-            <div
-              style={{
-                fontSize: 22,
-                color: "#6B7280",
-                fontWeight: 600,
-              }}
-            >
-              vixrex.com · WhatsApp ile doğrudan iletişim
+            )}
+          </div>
+
+          <div
+            style={{
+              flex: 1,
+              height: 550,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              paddingTop: 12,
+              paddingBottom: 12,
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 12,
+                  fontSize: 24,
+                  fontWeight: 800,
+                  color: "#147DFF",
+                  letterSpacing: 3,
+                }}
+              >
+                VIXREX
+              </div>
+              <div
+                style={{
+                  fontSize: 28,
+                  fontWeight: 600,
+                  color: "#4B5563",
+                }}
+              >
+                {storeName.slice(0, 48)}
+              </div>
+              <div
+                style={{
+                  fontSize: 50,
+                  fontWeight: 800,
+                  lineHeight: 1.15,
+                  color: "#111827",
+                }}
+              >
+                {productName.slice(0, 72)}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              {priceLabel ? (
+                <div
+                  style={{
+                    display: "flex",
+                    alignSelf: "flex-start",
+                    backgroundColor: "#147DFF",
+                    color: "#FFFFFF",
+                    fontSize: 38,
+                    fontWeight: 800,
+                    padding: "14px 28px",
+                    borderRadius: 18,
+                  }}
+                >
+                  {priceLabel}
+                </div>
+              ) : null}
+              <div
+                style={{
+                  fontSize: 22,
+                  color: "#6B7280",
+                  fontWeight: 600,
+                }}
+              >
+                vixrex.com · WhatsApp ile doğrudan iletişim
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    ),
-    size,
-  );
+      );
+    },
+  });
 }
