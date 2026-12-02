@@ -854,7 +854,7 @@ export function useOwnerActions({
       const kayitli = yerelTaslak[seciliAlan.kolon];
       const kayitliMetin =
         kayitli === null || kayitli === undefined ? "" : String(kayitli);
-      if (giris !== kayitliMetin) {
+      if (giris.trim() !== "" && giris !== kayitliMetin) {
         mesajEkle(
           "asistan",
           `"${seciliAlan.etiket}" için yazdığın değer henüz gönderilmedi. Önce "Gönder"e bas, sonra yayınla — yoksa eski hâli yayınlanır.`
