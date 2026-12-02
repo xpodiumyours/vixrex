@@ -1954,7 +1954,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
     const istem = googleFaturaUrunKartiIstemi();
     expect(istem).toContain("1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla)");
     expect(istem).toContain("3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme)");
-    expect(istem).toContain("birden fazla üretici veya marka");
+    expect(istem).toContain("çok markalı toptancı faturasında her üretici ayrı grup");
     expect(istem).toContain("diğer markaları kesinlikle atlama");
     expect(istem).toContain("27 parça yemek takımı");
 
