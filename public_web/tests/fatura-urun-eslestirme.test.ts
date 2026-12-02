@@ -88,4 +88,110 @@ describe("fatura satırı var olan ürüne bağlanırken", () => {
       ),
     ).toBe(true);
   });
+
+  it("cm, mm, cc ve parça ölçüleri farklıysa ayrı kart açar, denk ölçüleri eşler", () => {
+    expect(
+      ayniUrunMu(
+        urun({ name: "Korkmaz Galaksi 18 cm Omlet Sahan", brand: "Korkmaz" }),
+        urun({ name: "Korkmaz Galaksi 20 cm Omlet Sahan", brand: "Korkmaz" }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunMu(
+        urun({ name: "Korkmaz Galaksi 18 cm Omlet Sahan", brand: "Korkmaz" }),
+        urun({ name: "Korkmaz Galaksi 180 mm Omlet Sahan", brand: "Korkmaz" }),
+      ),
+    ).toBe(true);
+    expect(
+      ayniUrunMu(
+        urun({ name: "Paşabahçe Su Bardağı 270 cc", brand: "Paşabahçe" }),
+        urun({ name: "Paşabahçe Su Bardağı 410 cc", brand: "Paşabahçe" }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunMu(
+        urun({ name: "Paşabahçe Su Bardağı 270 cc", brand: "Paşabahçe" }),
+        urun({ name: "Paşabahçe Su Bardağı 270 ml", brand: "Paşabahçe" }),
+      ),
+    ).toBe(true);
+    expect(
+      ayniUrunMu(
+        urun({ name: "Korkmaz Yemek Takımı 24 Parça", brand: "Korkmaz" }),
+        urun({ name: "Korkmaz Yemek Takımı 51 Parça", brand: "Korkmaz" }),
+      ),
+    ).toBe(false);
+  });
+
+  it("her iki tarafta farklı model kodu (sku) varsa birleştirmez, aynı veya eksik sku davranışını korur", () => {
+    expect(
+      ayniUrunMu(
+        urun({
+          name: "Korkmaz Çaytema Elektrikli Çaydanlık Inox Gri 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "A331-10" } },
+        }),
+        urun({
+          name: "Korkmaz Demiks Elektrikli Çaydanlık Vanilya/Krom 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "A332-05" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunMu(
+        urun({
+          name: "Korkmaz Elektrikli Çaydanlık 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "A331-10" } },
+        }),
+        urun({
+          name: "Korkmaz Elektrikli Çaydanlık 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "A332-05" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunMu(
+        urun({
+          name: "Korkmaz Elektrikli Çaydanlık 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "A331-10" } },
+        }),
+        urun({
+          name: "Korkmaz Elektrikli Çaydanlık 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "a331 10" } },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      ayniUrunMu(
+        urun({
+          name: "Korkmaz Elektrikli Çaydanlık 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "i-100" } },
+        }),
+        urun({
+          name: "Korkmaz Elektrikli Çaydanlık 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "100" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunMu(
+        urun({
+          name: "Korkmaz Elektrikli Çaydanlık 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "A331-10" } },
+        }),
+        urun({
+          name: "Korkmaz Elektrikli Çaydanlık 1.7 lt",
+          brand: "Korkmaz",
+          metadata: {},
+        }),
+      ),
+    ).toBe(true);
+  });
 });

@@ -27,6 +27,7 @@ import {
   googleFaturaInteractionBaslat,
   googleFaturaInteractionDurumOku,
   googleFaturaInteractionSil,
+  googleFaturaUrunKartiIstemi,
 } from "@/lib/faturaPriz";
 import {
   arkaPlanFaturaSonucunuAl,
@@ -406,13 +407,14 @@ describe("Google Gemini Interactions API (background: true)", () => {
         saglayici: "gemini",
         model: "gemini-4-hydrogen",
         generationId: "int_2",
-        maliyet: null,
+        maliyet: 0.0063,
         gercekMaliyet: null,
         girdiToken: 1200,
         ciktiToken: 400,
         akilToken: 150,
         aracGirdiToken: 250,
         toplamToken: 2000,
+        aramaSorguSayisi: 0,
       });
     }
 
@@ -1942,5 +1944,132 @@ describe("Google Gemini Interactions API (background: true)", () => {
         p_read_result: expect.objectContaining({ paketIndeksi: 1 }),
       }),
     );
+  });
+
+  it("cok markali talimat, google_search_call aramaSorguSayisi (cift saymadan) ve gemini-4-hydrogen token maliyet hesabi dogru calisir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_FATURA_TALIMAT", "");
+    vi.stubEnv("GEMINI_FATURA_EK_TALIMAT", "");
+
+    const istem = googleFaturaUrunKartiIstemi();
+    expect(istem).toContain("1. Aşama (Tek-Üretici Resmî Site Keşfi)");
+    expect(istem).toContain("2. Aşama (Tek Siteden Hızlı Eşleme ve Erken Vazgeçme)");
+    expect(istem).toContain("birden fazla üretici veya marka");
+    expect(istem).toContain("diğer markaları kesinlikle atlama");
+    expect(istem).toContain("27 parça yemek takımı");
+
+    const stepsVeOutputsFetcher = vi.fn(async () =>
+      jsonResponse({
+        id: "int_search_cost_1",
+        model: "gemini-4-hydrogen",
+        status: "completed",
+        usage: {
+          total_input_tokens: 10_000,
+          total_tool_use_tokens: 2_000,
+          total_output_tokens: 1_000,
+          total_thought_tokens: 500,
+          total_tokens: 13_500,
+        },
+        steps: [
+          {
+            type: "google_search_call",
+            arguments: { queries: ["korkmaz A331-10", "   ", "pasabahce 420215", ""] },
+          },
+          {
+            type: "google_search_call",
+            arguments: {},
+          },
+          {
+            type: "model_output",
+            content: [{ type: "text", text: JSON.stringify({ items: [] }) }],
+          },
+        ],
+        outputs: [
+          {
+            type: "google_search_call",
+            arguments: { queries: ["korkmaz A331-10", "pasabahce 420215"] },
+          },
+        ],
+      }),
+    ) as unknown as typeof fetch;
+
+    const sonucSteps = await googleFaturaInteractionDurumOku("int_search_cost_1", stepsVeOutputsFetcher);
+    expect(sonucSteps.durum).toBe("completed");
+    if (sonucSteps.durum === "completed") {
+      expect(sonucSteps.kullanim).toEqual({
+        saglayici: "gemini",
+        model: "gemini-4-hydrogen",
+        generationId: "int_search_cost_1",
+        maliyet: 0.02925,
+        gercekMaliyet: null,
+        girdiToken: 10_000,
+        ciktiToken: 1_000,
+        akilToken: 500,
+        aracGirdiToken: 2_000,
+        toplamToken: 13_500,
+        aramaSorguSayisi: 3,
+      });
+    }
+
+    const outputsFallbackFetcher = vi.fn(async () =>
+      jsonResponse({
+        id: "int_search_outputs_only",
+        model: "gemini-2.5-flash",
+        status: "completed",
+        usage: {
+          total_input_tokens: 5_000,
+          total_output_tokens: 1_000,
+          total_tokens: 6_000,
+        },
+        outputs: [
+          {
+            type: "google_search_call",
+            arguments: { queries: ["karaca 27 parca", "emsan 27 parca"] },
+          },
+          {
+            type: "google_search_call",
+          },
+          {
+            type: "text",
+            text: JSON.stringify({ items: [] }),
+          },
+        ],
+      }),
+    ) as unknown as typeof fetch;
+
+    const sonucOutputs = await googleFaturaInteractionDurumOku("int_search_outputs_only", outputsFallbackFetcher);
+    expect(sonucOutputs.durum).toBe("completed");
+    if (sonucOutputs.durum === "completed") {
+      expect(sonucOutputs.kullanim.aramaSorguSayisi).toBe(3);
+      expect(sonucOutputs.kullanim.maliyet).toBeNull();
+      expect(sonucOutputs.kullanim.gercekMaliyet).toBeNull();
+    }
+
+    const sifirTokenFetcher = vi.fn(async () =>
+      jsonResponse({
+        id: "int_zero_tok",
+        model: "gemini-4-hydrogen",
+        status: "completed",
+        usage: {
+          total_input_tokens: 0,
+          total_output_tokens: 0,
+          total_tokens: 0,
+        },
+        steps: [
+          {
+            type: "model_output",
+            content: [{ type: "text", text: JSON.stringify({ items: [] }) }],
+          },
+        ],
+      }),
+    ) as unknown as typeof fetch;
+
+    const sonucSifir = await googleFaturaInteractionDurumOku("int_zero_tok", sifirTokenFetcher);
+    expect(sonucSifir.durum).toBe("completed");
+    if (sonucSifir.durum === "completed") {
+      expect(sonucSifir.kullanim.maliyet).toBeNull();
+      expect(sonucSifir.kullanim.gercekMaliyet).toBeNull();
+      expect(sonucSifir.kullanim.aramaSorguSayisi).toBe(0);
+    }
   });
 });

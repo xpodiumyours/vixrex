@@ -207,13 +207,14 @@ export interface GoogleFaturaKullanim {
   saglayici: "gemini";
   model: string;
   generationId: string | null;
-  maliyet: null;
+  maliyet: number | null;
   gercekMaliyet: null;
   girdiToken: number;
   ciktiToken: number;
   akilToken: number;
   aracGirdiToken: number;
   toplamToken: number;
+  aramaSorguSayisi?: number;
 }
 
 export interface GoogleFaturaUrunKartlariSonucu {
@@ -292,6 +293,7 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
 const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
   "1. Aşama (Tek-Üretici Resmî Site Keşfi): Önce faturadaki ortak üretici/markanın resmî web sitesini belirle ve url_context aracıyla doğrudan o üreticinin ana sayfasını veya ürün kataloğunu açarak sitenin gerçek ürün URL yapısını oku; körlemesine URL tahmini (/urunler/, /yarns/, .php vb.) için onlarca arama yapma.",
   "2. Aşama (Tek Siteden Hızlı Eşleme ve Erken Vazgeçme): Faturadaki tüm ürün satırlarını tespit ettiğin o tek resmî üretici sitesinden eşleştir; bir ürün en fazla 1-2 denemede resmî sitede bulunamazsa arama döngüsüne girme, tahmin yürütme, o satır için official_domain, official_product_url ve selected_image_url alanlarını null, image_urls alanını [] bırakıp sıradaki ürüne geç.",
+  "Karma / Çok-Markalı Toptancı Faturaları: Fatura birden fazla üretici veya marka içeriyorsa her markanın satırlarını kendi resmî üretici sitesiyle gruplayıp aynı hızlı disiplinle eşleştir; ilk markadan sonra gelen diğer markaları kesinlikle atlama. Aynı markada benzer seri, parça sayısı veya ölçü adlarını (ör. iki farklı 27 parça yemek takımı ya da farklı çap/hacim modelleri) model kodu ve seri adına göre ayırarak birbirine karıştırma.",
   "Fatura görsellerindeki satılabilir ürün kalemlerini çıkar ve her ürün için Google Search, urlContext ve üretici katalog araması (fileSearch) kullanarak resmî üretici/marka ürün kartını tek seferde oluştur.",
   TURKIYE_FATURA_KISALTMA_TALIMATI,
   "Faturada marka adı basılı değilse satırları tek tek izole etme; faturadaki farklı model kodlarının birlikte işaret ettiği ortak üretici/markayı tespit edip ilgili tüm satırların brand alanına uygula.",
@@ -998,14 +1000,68 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
   return { webUrller, gorselUrller, alintilar };
 }
 
+function googleSearchCallSorgulariniSay(bloklar: unknown[]): { bulundu: boolean; sayi: number } {
+  let bulundu = false;
+  let sayi = 0;
+  for (const blok of bloklar) {
+    if (!blok || typeof blok !== "object") continue;
+    const kayit = blok as Record<string, unknown>;
+    if (kayit.type !== "google_search_call") continue;
+    bulundu = true;
+    const arg =
+      kayit.arguments && typeof kayit.arguments === "object" && !Array.isArray(kayit.arguments)
+        ? (kayit.arguments as Record<string, unknown>)
+        : null;
+    if (Array.isArray(arg?.queries)) {
+      sayi += arg.queries.filter((q) => typeof q === "string" && q.trim().length > 0).length;
+    } else {
+      sayi += 1;
+    }
+  }
+  return { bulundu, sayi };
+}
+
+function googleInteractionAramaSorguSayisi(veri: Record<string, unknown> | null): number {
+  if (!veri) return 0;
+  const steps = Array.isArray(veri.steps) ? veri.steps : [];
+  const stepSonuc = googleSearchCallSorgulariniSay(steps);
+  if (stepSonuc.bulundu) return stepSonuc.sayi;
+  const outputs = Array.isArray(veri.outputs) ? veri.outputs : [];
+  return googleSearchCallSorgulariniSay(outputs).sayi;
+}
+
+function geminiTahminiTokenMaliyeti(
+  model: string,
+  tokenlar: {
+    girdiToken: number;
+    ciktiToken: number;
+    akilToken: number;
+    aracGirdiToken: number;
+    toplamToken: number;
+  },
+): number | null {
+  if (!model.trim().toLowerCase().startsWith("gemini-4-hydrogen") || tokenlar.toplamToken <= 0) {
+    return null;
+  }
+  const ham =
+    ((tokenlar.girdiToken + tokenlar.aracGirdiToken) * 1.5 +
+      (tokenlar.ciktiToken + tokenlar.akilToken) * 7.5) /
+    1_000_000;
+  return Number(ham.toFixed(6));
+}
+
 function googleInteractionKullaniminiCoz(veri: Record<string, unknown> | null): GoogleFaturaKullanim {
+  const aramaSorguSayisi = googleInteractionAramaSorguSayisi(veri);
   const hamUsage = veri?.usage;
   if (!hamUsage || typeof hamUsage !== "object" || Array.isArray(hamUsage)) {
     const fallback = googleFaturaKullaniminiCoz(veri);
+    const model = metinVeyaNull(veri?.model) ?? fallback.model;
     return {
       ...fallback,
-      model: metinVeyaNull(veri?.model) ?? fallback.model,
+      model,
       generationId: metinVeyaNull(veri?.id) ?? fallback.generationId,
+      maliyet: geminiTahminiTokenMaliyeti(model, fallback),
+      aramaSorguSayisi,
     };
   }
   const usage = hamUsage as Record<string, unknown>;
@@ -1015,17 +1071,25 @@ function googleInteractionKullaniminiCoz(veri: Record<string, unknown> | null): 
   const aracGirdiToken = guvenliTokenSayisi(usage.total_tool_use_tokens ?? usage.tool_use_tokens);
   const hamToplam = guvenliTokenSayisi(usage.total_tokens);
   const toplamToken = hamToplam > 0 ? hamToplam : girdiToken + ciktiToken + akilToken + aracGirdiToken;
+  const model = metinVeyaNull(veri?.model) ?? metinVeyaNull(veri?.modelVersion) ?? geminiFaturaModeli();
   return {
     saglayici: "gemini",
-    model: metinVeyaNull(veri?.model) ?? metinVeyaNull(veri?.modelVersion) ?? geminiFaturaModeli(),
+    model,
     generationId: metinVeyaNull(veri?.id) ?? metinVeyaNull(veri?.responseId),
-    maliyet: null,
+    maliyet: geminiTahminiTokenMaliyeti(model, {
+      girdiToken,
+      ciktiToken,
+      akilToken,
+      aracGirdiToken,
+      toplamToken,
+    }),
     gercekMaliyet: null,
     girdiToken,
     ciktiToken,
     akilToken,
     aracGirdiToken,
     toplamToken,
+    aramaSorguSayisi,
   };
 }
 

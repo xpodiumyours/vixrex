@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DogrulanmisSatir } from "@/lib/faturaUrunBaglantisi";
 import type { HazirUrunGirdisi } from "@/lib/productIntake";
 import {
+  TURKIYE_FATURA_KISALTMA_TALIMATI,
   aciklamayaFaturaRengiEkle,
   faturaRenginiCoz,
   groundingIstemiOlustur,
@@ -44,6 +45,30 @@ describe("VixRex Türkiye Üretici Gerçekliği & Boş Kart Yok Sözleşmesi", (
     expect(resmiAlanAdiUygunMu("javascript:alert(1)", "mavi.com", { gorsel: true })).toBe(false);
     expect(resmiAlanAdiUygunMu("https://user:pass@akinoncdn.com/a.jpg", "mavi.com", { gorsel: true })).toBe(false);
     expect(resmiAlanAdiUygunMu("https://127.0.0.1/a.jpg", "mavi.com", { gorsel: true })).toBe(false);
+  });
+
+  it("akinoncloudcdn, ticimaxcdn, b-cdn ve akamaicdn yalniz gorsel olarak kabul edilir, pazaryeri CDN reddedilir", () => {
+    const pasabahceGorsel =
+      "https://08d6fb-pasabahce.akinoncloudcdn.com/products/2025/01/10/138355/ornek_size1080_cropCenter.jpg";
+    expect(mesruEticaretCdnMi(pasabahceGorsel)).toBe(true);
+    expect(resmiAlanAdiUygunMu(pasabahceGorsel, "pasabahce.com", { gorsel: true })).toBe(true);
+    expect(resmiAlanAdiUygunMu(pasabahceGorsel, "pasabahce.com", { gorsel: false })).toBe(false);
+    expect(resmiAlanAdiUygunMu("https://cdn.dsmcdn.com/mnresize/urun.jpg", "pasabahce.com", { gorsel: true })).toBe(
+      false,
+    );
+
+    const yeniCdnUrlleri = [
+      "https://static.ticimaxcdn.com/uploads/urunler/korkmaz-a331.jpg",
+      "https://assets.b-cdn.net/catalog/pasabahce/bardak.webp",
+      "https://media.akamaicdn.com/products/yemek-takimi.jpg",
+    ];
+    for (const url of yeniCdnUrlleri) {
+      expect(mesruEticaretCdnMi(url)).toBe(true);
+      expect(resmiAlanAdiUygunMu(url, "pasabahce.com", { gorsel: true })).toBe(true);
+      expect(resmiAlanAdiUygunMu(url, "pasabahce.com", { gorsel: false })).toBe(false);
+    }
+
+    expect(TURKIYE_FATURA_KISALTMA_TALIMATI).toContain("akinoncloudcdn.com");
   });
 
   it("sayfaGorselAlanAdlari ile bilinmeyen kurumsal CDN alan adini kurtarir, pazaryerini kurtarmaz", async () => {
