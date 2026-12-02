@@ -290,10 +290,10 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
   },
 } as const;
 
-const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
-  "1. Aşama (Tek-Üretici Resmî Site Keşfi): Önce faturadaki ortak üretici/markanın resmî web sitesini belirle ve url_context aracıyla doğrudan o üreticinin ana sayfasını veya ürün kataloğunu açarak sitenin gerçek ürün URL yapısını oku; körlemesine URL tahmini (/urunler/, /yarns/, .php vb.) için onlarca arama yapma.",
-  "2. Aşama (Tek Siteden Hızlı Eşleme ve Erken Vazgeçme): Faturadaki tüm ürün satırlarını tespit ettiğin o tek resmî üretici sitesinden eşleştir; bir ürün en fazla 1-2 denemede resmî sitede bulunamazsa arama döngüsüne girme, tahmin yürütme, o satır için official_domain, official_product_url ve selected_image_url alanlarını null, image_urls alanını [] bırakıp sıradaki ürüne geç.",
-  "Karma / Çok-Markalı Toptancı Faturaları: Fatura birden fazla üretici veya marka içeriyorsa her markanın satırlarını kendi resmî üretici sitesiyle gruplayıp aynı hızlı disiplinle eşleştir; ilk markadan sonra gelen diğer markaları kesinlikle atlama. Aynı markada benzer seri, parça sayısı veya ölçü adlarını (ör. iki farklı 27 parça yemek takımı ya da farklı çap/hacim modelleri) model kodu ve seri adına göre ayırarak birbirine karıştırma.",
+const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [ 
+  "1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla): Faturadaki tüm satılabilir ürün kalemlerini eksiksiz çıkar ve her ürünün üretici/markasını tespit ederek ürünleri üretici gruplarına ayır (tek üretici varsa tek grup, çok markalı toptancı faturasında her üretici ayrı grup; ilk markadan sonraki markaları asla atlama).",
+  "2. Aşama (Üretici Başına Tek Resmî Site Kilidi): Her üretici grubu için dijital izi doğrulanabilen tek resmî üretici web sitesini belirle ve url_context aracıyla doğrudan o üreticinin resmî sitesini aç; 50 ürün için onlarca alakasız site gezme, resmî sitesi veya dijital izi olmayan merdiven altı/belirsiz üreticilerde oyalanma.",
+  "3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme): Her üretici grubundaki tüm ürünleri tespit ettiğin o üreticinin kendi resmî sitesinden toplu olarak eşleştir. Eşleştirmede önce barkod, yoksa model/stok kodu, o da yoksa net ürün adı, seri ve ölçü bilgisini birlikte kullan (barkod eşleşmedi diye ürün adı açık olan satırı boş bırakma; benzer seri veya ölçüleri model koduna göre ayır). Doğrulanan her ürünün gerçek resmî sayfa adresini ve ürün fotoğrafını birlikte getir.",
   "Fatura görsellerindeki satılabilir ürün kalemlerini çıkar ve her ürün için Google Search, urlContext ve üretici katalog araması (fileSearch) kullanarak resmî üretici/marka ürün kartını tek seferde oluştur.",
   TURKIYE_FATURA_KISALTMA_TALIMATI,
   "Faturada marka adı basılı değilse satırları tek tek izole etme; faturadaki farklı model kodlarının birlikte işaret ettiği ortak üretici/markayı tespit edip ilgili tüm satırların brand alanına uygula.",
@@ -1148,7 +1148,7 @@ export async function googleFaturaInteractionBaslat(
         store: true,
         input,
         tools,
-        generation_config: { thinking_level: "low" },
+        generation_config: { thinking_level: "medium" },
         response_format: {
           type: "text",
           mime_type: "application/json",
