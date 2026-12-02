@@ -726,8 +726,8 @@ describe("fatura priz - tak-cikar", () => {
 
     await googleFaturaUrunKartlariUret("data:image/png;base64,AA==", fetcher);
 
-    expect(gonderilenIstekMetni).toContain("1. Aşama (Tek-Üretici Resmî Site Keşfi)");
-    expect(gonderilenIstekMetni).toContain("2. Aşama (Tek Siteden Hızlı Eşleme ve Erken Vazgeçme)");
+    expect(gonderilenIstekMetni).toContain("1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla)");
+    expect(gonderilenIstekMetni).toContain("3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme)");
     expect(gonderilenIstekMetni).toContain("Hangi sektör olursa olsun faturadaki kısaltmaları, renk/beden/ölçü kodlarını ve sektörel terimleri faturanın bağlamından otomatik çözümleyip tam tüketici diline aç.");
     expect(gonderilenIstekMetni).not.toContain("RB/RİB");
     expect(gonderilenIstekMetni).not.toContain("G.ASK=");
