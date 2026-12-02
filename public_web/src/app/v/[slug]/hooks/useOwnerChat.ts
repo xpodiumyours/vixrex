@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   handoffAdimDevami,
   ownerChatInitialMessages,
+  yeniYayinlandiTaslakMesaji,
   type AssistantHandoffV1,
   type OwnerChatMessage,
 } from "@/lib/assistantHandoff";
@@ -51,22 +52,38 @@ export function useOwnerChat(
     }>;
     initialConversationId?: string | null;
     akisAdimi?: string | null;
+    faturaHazirUrunSayisi?: number;
+    yeniYayinlandiTaslakSayisi?: number;
   }
 ): OwnerChatHook {
   const initialDbMessages = opts?.initialDbMessages;
   const initialConversationId = opts?.initialConversationId ?? null;
   const akisAdimi = opts?.akisAdimi ?? null;
+  const faturaHazirUrunSayisi = opts?.faturaHazirUrunSayisi ?? 0;
+  const yeniYayinlandiTaslakSayisi = opts?.yeniYayinlandiTaslakSayisi ?? 0;
   const [mesajlar, setMesajlar] = useState<Mesaj[]>(() => {
     if (initialDbMessages && initialDbMessages.length > 0) {
-      return initialDbMessages.map((m, i) => ({
+      const dbList: Mesaj[] = initialDbMessages.map((m, i) => ({
         id: i + 1,
         kimden: (m.role === "assistant" ? "asistan" : "kullanici") as Mesaj["kimden"],
         metin: m.message_text,
         ...(typeof m.seq === "number" ? { serverSeq: m.seq } : {}),
         ...(m.client_message_id ? { clientMessageId: m.client_message_id } : {}),
       }));
+      if (
+        !handoff &&
+        yeniYayinlandiTaslakSayisi > 0 &&
+        !dbList.some((m) => m.metin.includes("taslak ürün kartın şu an müşterilere kapalı"))
+      ) {
+        dbList.push({
+          id: dbList.length + 1,
+          kimden: "asistan",
+          metin: yeniYayinlandiTaslakMesaji(yeniYayinlandiTaslakSayisi),
+        });
+      }
+      return dbList;
     }
-    return ownerChatInitialMessages(rapor, handoff, akisAdimi);
+    return ownerChatInitialMessages(rapor, handoff, akisAdimi, faturaHazirUrunSayisi, yeniYayinlandiTaslakSayisi);
   });
   const [conversationId, setConversationId] = useState<string | null>(initialConversationId);
   const akisRef = useRef<HTMLDivElement>(null);

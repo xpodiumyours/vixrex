@@ -46,3 +46,88 @@ export function faturaKatalogMetadatasi(katalog: FaturaKatalogIcerigi): ProductM
     },
   });
 }
+
+const GENEL_YER_TUTUCULAR = new Set(["standart", "tek beden", "tek renk"]);
+const KELIME_KARAKTERI = /[\p{L}\p{N}]/u;
+const MAKS_BASLIK_UZUNLUGU = 140;
+
+function temizBaslikParcasi(raw: unknown): string {
+  if (typeof raw !== "string" && typeof raw !== "number") return "";
+  const temiz = String(raw).trim().replace(/\s+/g, " ");
+  if (!temiz) return "";
+  if (GENEL_YER_TUTUCULAR.has(temiz.toLocaleLowerCase("tr-TR"))) return "";
+  return temiz;
+}
+
+function sinirliEslesmeVarMi(kaynak: string, aranan: string): boolean {
+  let konum = kaynak.indexOf(aranan);
+  while (konum !== -1) {
+    const onceki = konum > 0 ? kaynak[konum - 1] : "";
+    const sonraki =
+      konum + aranan.length < kaynak.length ? kaynak[konum + aranan.length] : "";
+    if (
+      (!onceki || !KELIME_KARAKTERI.test(onceki)) &&
+      (!sonraki || !KELIME_KARAKTERI.test(sonraki))
+    ) {
+      return true;
+    }
+    konum = kaynak.indexOf(aranan, konum + 1);
+  }
+  return false;
+}
+
+function basliktaParcaVarMi(kaynak: string, parca: string): boolean {
+  const normKaynak = kaynak.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ");
+  const normParca = parca.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ");
+  if (!normParca) return true;
+  if (sinirliEslesmeVarMi(normKaynak, normParca)) return true;
+  if (/^\d+\s*[a-zçğıöşü]+$/iu.test(normParca)) {
+    const bitisikParca = normParca.replace(/\s+/g, "");
+    const bitisikKaynak = normKaynak.replace(/(\d)\s+([a-zçğıöşü])/giu, "$1$2");
+    return sinirliEslesmeVarMi(bitisikKaynak, bitisikParca);
+  }
+  return false;
+}
+
+export function faturaUrunBasliginiZenginlestir(
+  ad: string,
+  ek: { varyant?: unknown; beden?: unknown; gramaj?: unknown },
+): string {
+  const temelAd = typeof ad === "string" ? ad.trim().replace(/\s+/g, " ") : "";
+  if (!temelAd) return "";
+  if (temelAd.length >= MAKS_BASLIK_UZUNLUGU) {
+    return temelAd.slice(0, MAKS_BASLIK_UZUNLUGU).trim();
+  }
+
+  const varyant = temizBaslikParcasi(ek.varyant);
+  const olcu = temizBaslikParcasi(ek.gramaj) || temizBaslikParcasi(ek.beden);
+  const ekVaryant = varyant && !basliktaParcaVarMi(temelAd, varyant) ? varyant : "";
+  const ekOlcu =
+    olcu &&
+    !basliktaParcaVarMi(temelAd, olcu) &&
+    (!ekVaryant || !basliktaParcaVarMi(ekVaryant, olcu))
+      ? olcu
+      : "";
+
+  if (ekVaryant && ekOlcu) {
+    const tam = `${temelAd} — ${ekVaryant} (${ekOlcu})`;
+    if (tam.length <= MAKS_BASLIK_UZUNLUGU) return tam;
+    const sadeceVaryant = `${temelAd} — ${ekVaryant}`;
+    if (sadeceVaryant.length <= MAKS_BASLIK_UZUNLUGU) return sadeceVaryant;
+    const sadeceOlcu = `${temelAd} (${ekOlcu})`;
+    if (sadeceOlcu.length <= MAKS_BASLIK_UZUNLUGU) return sadeceOlcu;
+    return temelAd;
+  }
+
+  if (ekVaryant) {
+    const sonuc = `${temelAd} — ${ekVaryant}`;
+    return sonuc.length <= MAKS_BASLIK_UZUNLUGU ? sonuc : temelAd;
+  }
+
+  if (ekOlcu) {
+    const sonuc = `${temelAd} (${ekOlcu})`;
+    return sonuc.length <= MAKS_BASLIK_UZUNLUGU ? sonuc : temelAd;
+  }
+
+  return temelAd;
+}

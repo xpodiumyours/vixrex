@@ -207,7 +207,7 @@ function urunAdAnahtari(deger: unknown): string {
   return harfKatla(String(deger ?? ""));
 }
 
-const MIKTAR_KALIBI = /(\d+(?:[.,]\d+)?)\s*(kg|g|gr|gram|ml|cl|lt|l|litre|adet)\b/;
+const MIKTAR_KALIBI = /(\d+(?:[.,]\d+)?)\s*(kg|g|gr|gram|ml|cl|cc|lt|l|litre|cm|mm|parca|adet)\b/;
 
 function urunAdGovdesi(deger: unknown, marka: unknown): string {
   const katlanmis = harfKatla(String(deger ?? "").replace(/\([^)]*\)/g, " "));
@@ -232,6 +232,7 @@ function miktarImzasi(deger: unknown): string | null {
     case "gram":
       return `${Math.round(deger_)} g`;
     case "ml":
+    case "cc":
       return `${Math.round(deger_)} ml`;
     case "cl":
       return `${Math.round(deger_ * 10)} ml`;
@@ -239,9 +240,34 @@ function miktarImzasi(deger: unknown): string | null {
     case "lt":
     case "litre":
       return `${Math.round(deger_ * 1000)} ml`;
+    case "cm":
+      return `${Math.round(deger_ * 10)} mm`;
+    case "mm":
+      return `${Math.round(deger_)} mm`;
+    case "parca":
+      return `${Math.round(deger_)} parca`;
     default:
       return `${Math.round(deger_)} adet`;
   }
+}
+
+function urunModelKodu(kayit: Record<string, unknown>): string {
+  const metadata = kayit.metadata;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return "";
+  const identifiers = (metadata as { identifiers?: unknown }).identifiers;
+  if (!identifiers || typeof identifiers !== "object" || Array.isArray(identifiers)) return "";
+  const sku = (identifiers as { sku?: unknown }).sku;
+  if (typeof sku !== "string") return "";
+  return harfKatla(sku.normalize("NFKC")).replace(/\s+/g, "").toUpperCase();
+}
+
+function farkliModelKoduMu(
+  mevcut: Record<string, unknown>,
+  girdi: Record<string, unknown>,
+): boolean {
+  const mevcutKod = urunModelKodu(mevcut);
+  const girdiKod = urunModelKodu(girdi);
+  return Boolean(mevcutKod && girdiKod && mevcutKod !== girdiKod);
 }
 
 function varyantImzalari(deger: unknown): Set<string> {
@@ -274,6 +300,7 @@ export function ayniUrunMu(
   mevcut: Record<string, unknown>,
   girdi: Record<string, unknown>,
 ): boolean {
+  if (farkliModelKoduMu(mevcut, girdi)) return false;
   if (urunAdAnahtari(mevcut.brand) !== urunAdAnahtari(girdi.brand)) return false;
   const govdeMevcut = urunAdGovdesi(mevcut.name, mevcut.brand);
   const govdeGirdi = urunAdGovdesi(girdi.name, girdi.brand);
@@ -360,6 +387,7 @@ export function ayniUrunOlabilirMi(
   girdi: Record<string, unknown>,
 ): boolean {
   if (String(girdi.barcode ?? "").trim()) return false;
+  if (farkliModelKoduMu(mevcut, girdi)) return false;
   const marka = urunAdAnahtari(girdi.brand);
   if (!marka || marka !== urunAdAnahtari(mevcut.brand)) return false;
 

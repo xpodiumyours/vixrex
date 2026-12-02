@@ -77,8 +77,10 @@ const PAZARYERI_VEYA_ARACI_ALANLAR = new Set([
 
 const MESRU_ETICARET_CDN_ALANLARI = new Set([
   "akinoncdn.com",
+  "akinoncloudcdn.com",
   "mncdn.com",
   "ticimax.cloud",
+  "ticimaxcdn.com",
   "ideacdn.net",
   "shopify.com",
   "shopifycdn.com",
@@ -88,6 +90,8 @@ const MESRU_ETICARET_CDN_ALANLARI = new Set([
   "tsoft.com.tr",
   "cloudfront.net",
   "akamaized.net",
+  "akamaicdn.com",
+  "b-cdn.net",
   "imgix.net",
   "cloudinary.com",
   "fastly.net",
@@ -172,7 +176,7 @@ export const TURKIYE_FATURA_KISALTMA_TALIMATI = [
   "Türkiye toptan fatura kısaltmalarını otomatik çözümle: SLM=Slim Fit, REG=Regular Fit, OVS=Oversize, RLX=Relaxed Fit, SYH=Siyah, BYZ=Beyaz, LCV=Lacivert, MVI=Mavi, KRM=Kırmızı/Krem, GRI=Gri, ANT=Antrasit, BEJ=Bej, BRD=Bordo, HKI=Haki, YSL=Yeşil, PNT=Pantolon, GMLK=Gömlek, TSH/TSRT=Tişört, SWT=Sweatshirt, CKT=Ceket, KZK=Kazak, DNM=Denim, KDN=Kadın, ERK=Erkek, CCK=Çocuk, PMK=Pamuk, ELST=Elastan, UK=Uzun Kol, KK=Kısa Kol, SY=Sıfır Yaka, VY=V Yaka. Hangi sektör olursa olsun faturadaki kısaltmaları, renk/beden/ölçü kodlarını ve sektörel terimleri faturanın bağlamından otomatik çözümleyip tam tüketici diline aç.",
   "Akıllı kademeli eşleme uygula: Faturadaki model kodu veya barkodu üretici/marka resmî web sitesinde arayıp doğrula; ürün bulunduğunda faturadaki kısaltmalı satır yerine üretici sayfasındaki tüketici dostu tam ürün adını al ve faturadaki renk bilgisini kısaltmadan açarak ürün açıklamasında net belirt.",
   "Toptan faturalarda model kodları bazen yalın/tekil (ör. 11375) yazılırken üreticinin sitesinde veya kataloğunda paketli/tireli/varyantlı (ör. 11375-78, 11375-55, 1013-1 vb.) kodlarla yer alabilir; tersine faturada model kodu renk/beden ekleriyle bitişik veya tireli yazılmışsa (ör. 167-1-3XL, 049-19-3XL, 328-1-4), sondaki renk ve beden eklerini ayırarak baştaki kök model numarası ve açılmış ürün adıyla da arama yap; model kodu önekiyle, kök model numarasıyla veya barkodla eşleştiğinde de ürünü doğrulanmış resmî ürün kabul et ve görsellerini al.",
-  "Doğrulanmış her ürün kartında sayfadaki birincil/ana mankenli stüdyo fotoğrafını selected_image_url alanına, diğer renk ve açı fotoğraflarını image_urls dizisine ekle; akinoncdn.com, mncdn.com, ticimax.cloud, ideacdn.net, shopify.com, myikas.com gibi kurumsal e-ticaret CDN görsellerini koru ve doğrulanan ürünü kesinlikle görselsiz bırakma.",
+  "Doğrulanmış her ürün kartında sayfadaki birincil/ana mankenli stüdyo fotoğrafını selected_image_url alanına, diğer renk ve açı fotoğraflarını image_urls dizisine ekle; akinoncdn.com, akinoncloudcdn.com, mncdn.com, ticimax.cloud, ideacdn.net, shopify.com, myikas.com gibi kurumsal e-ticaret CDN görsellerini koru ve doğrulanan ürünü kesinlikle görselsiz bırakma.",
 ].join("\n");
 
 const HASSAS_ALAN_ANAHTARLARI = new Set([

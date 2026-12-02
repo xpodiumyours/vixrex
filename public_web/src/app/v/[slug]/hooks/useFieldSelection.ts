@@ -48,6 +48,7 @@ interface Deps {
    * Vitrinde bir alana tıklanınca çağrılır; karar asistanYuzeyi'ndedir.
    */
   onAlanSecildi?: () => void;
+  sadeceZorunlu?: boolean;
 }
 
 export function useFieldSelection({
@@ -55,6 +56,7 @@ export function useFieldSelection({
   atlanmisAlanlar,
   mesajEkle,
   onAlanSecildi,
+  sadeceZorunlu = false,
 }: Deps): FieldSelectionHook {
   const [seciliAlan, setSeciliAlan] = useState<VitrinField | null>(null);
   const [giris, setGiris] = useState("");
@@ -172,6 +174,17 @@ export function useFieldSelection({
         atlanmisAlanlar
       );
 
+      if (sadeceZorunlu && (!sonraki || !sonraki.zorunlu)) {
+        vurguyuTemizle();
+        setSeciliAlan(null);
+        sonMesajlananAlanRef.current = null;
+        mesajEkle(
+          "asistan",
+          'Zorunlu bilgilerin tamam! Şimdi üstteki "Yayınla" düğmesine dokunup yasal onayı vererek vitrinini yayına alabilirsin.'
+        );
+        return;
+      }
+
       if (sonraki) {
         // Bölüm değişiyorsa esnaf nereye gittiğini bilsin — sayfa sırası
         // düzeldi ama geçişin kendisi de anlatılmalı (Casper, 2026-08-22:
@@ -207,7 +220,7 @@ export function useFieldSelection({
       sonMesajlananAlanRef.current = null;
       mesajEkle("asistan", "Harika, şu an eklenecek başka bir şey yok! 🎉");
     },
-    [yerelTaslak, atlanmisAlanlar, alanSec, vurguyuTemizle, mesajEkle]
+    [yerelTaslak, atlanmisAlanlar, alanSec, vurguyuTemizle, mesajEkle, sadeceZorunlu]
   );
 
   // Vitrindeki işaretli öğeler için tek dinleyici.

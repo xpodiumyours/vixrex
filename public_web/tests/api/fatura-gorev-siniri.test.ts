@@ -9,7 +9,7 @@ it("Vixrex hiçbir akışta resmî sayfa taramaz, görsel seçmez veya gizli iki
   expect(source).not.toContain("adayGorselleriniSec");
   expect(source).not.toContain("karantinayiBirKeTamamla");
   expect(source).not.toContain("openrouter.ai/api/v1/chat/completions");
-  expect(source).not.toContain("kartPresetIstekGovdesiSatirlar");
+  expect(source).toContain("MAX_OPENROUTER_KART_PAKET");
 });
 
 it("birinci preset araştırma ve görsel seçimi yapmaz", () => {
