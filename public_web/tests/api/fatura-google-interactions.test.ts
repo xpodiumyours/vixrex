@@ -119,7 +119,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
     expect(yakalananGovde.model).toBe("gemini-4-hydrogen");
     expect(yakalananGovde.background).toBe(true);
     expect(yakalananGovde.store).toBe(true);
-    expect(yakalananGovde.generation_config).toEqual({ thinking_level: "low" });
+    expect(yakalananGovde.generation_config).toEqual({ thinking_level: "medium" });
     expect((yakalananGovde.generation_config as Record<string, unknown>).temperature).toBeUndefined();
     expect(yakalananGovde.tools).toEqual([
       { type: "google_search" },
@@ -134,8 +134,8 @@ describe("Google Gemini Interactions API (background: true)", () => {
     const input = yakalananGovde.input as Array<Record<string, unknown>>;
     expect(input[0]).toEqual({ type: "text", text: expect.stringContaining("unit_price") });
     const istemMetni = String(input[0].text ?? "");
-    expect(istemMetni).toContain("1. Aşama (Tek-Üretici Resmî Site Keşfi)");
-    expect(istemMetni).toContain("2. Aşama (Tek Siteden Hızlı Eşleme ve Erken Vazgeçme)");
+    expect(istemMetni).toContain("1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla)");
+    expect(istemMetni).toContain("3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme)");
     expect(istemMetni).toContain("VKN/TCKN, IBAN");
     expect(input[1]).toEqual({ type: "image", data: "/9j/4AAQ", mime_type: "image/jpeg" });
     expect(input[2]).toEqual({
@@ -1952,11 +1952,11 @@ describe("Google Gemini Interactions API (background: true)", () => {
     vi.stubEnv("GEMINI_FATURA_EK_TALIMAT", "");
 
     const istem = googleFaturaUrunKartiIstemi();
-    expect(istem).toContain("1. Aşama (Tek-Üretici Resmî Site Keşfi)");
-    expect(istem).toContain("2. Aşama (Tek Siteden Hızlı Eşleme ve Erken Vazgeçme)");
-    expect(istem).toContain("birden fazla üretici veya marka");
-    expect(istem).toContain("diğer markaları kesinlikle atlama");
-    expect(istem).toContain("27 parça yemek takımı");
+    expect(istem).toContain("1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla)");
+    expect(istem).toContain("3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme)");
+    expect(istem).toContain("çok markalı toptancı faturasında her üretici ayrı grup");
+    expect(istem).toContain("ilk markadan sonraki markaları asla atlama");
+    expect(istem).toContain("benzer seri veya ölçüleri model koduna göre ayır");
 
     const stepsVeOutputsFetcher = vi.fn(async () =>
       jsonResponse({

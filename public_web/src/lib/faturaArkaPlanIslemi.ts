@@ -402,7 +402,7 @@ async function googleTamamlamaFailSafeKaydet(args: {
     presetCevabi: {
       belgeEkleri: {},
       gruplar: paketDurumu.gruplar ?? [],
-      uyarilar: paketDurumu.uyarilar ?? [],
+      uyarilar: beklemeVar ? [...(paketDurumu.uyarilar ?? []), "Bazı ürünlerin görselleri tamamlanamadı; eksik satırları kontrol edebilirsin."] : (paketDurumu.uyarilar ?? []),
       asamaKullanimlari: {
         okuma: paketDurumu.googleKullanim ?? null,
         kart: Array.isArray(paketDurumu.kartKullanimlari) && paketDurumu.kartKullanimlari.length
