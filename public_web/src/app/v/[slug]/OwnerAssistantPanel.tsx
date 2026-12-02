@@ -111,6 +111,11 @@ interface Props {
   /** Faz E: yönetim modu önerileri için — sayfa server'da zaten hesaplıyor. */
   urunFiyatsizSayisi?: number;
   urunAciklamasizSayisi?: number;
+  isPublished?: boolean;
+  productCount?: number;
+  taslakUrunSayisi?: number;
+  faturaKurulumModu?: boolean;
+  yeniYayinlandi?: boolean;
 }
 
 export default function OwnerAssistantPanel({
@@ -134,6 +139,11 @@ export default function OwnerAssistantPanel({
   hesapBagliDegil = false,
   oturumSaniye = null,
   yayinlanmamisDegisiklik = false,
+  isPublished = true,
+  productCount = 0,
+  taslakUrunSayisi = 0,
+  faturaKurulumModu = false,
+  yeniYayinlandi = false,
 }: Props & { flowState?: Record<string, unknown> | null }) {
   const flowStateAdimi = flowState && typeof flowState === "object"
     ? (flowState as { current_step?: string }).current_step
@@ -142,7 +152,8 @@ export default function OwnerAssistantPanel({
     typeof flowStateAdimi === "string" && flowStateAdimi.trim()
       ? flowStateAdimi
       : null;
-  const [acik, setAcik] = useState(() => Boolean(flowStateAdimi));
+  const yayinBilgiAcilsin = faturaKurulumModu || (yeniYayinlandi && taslakUrunSayisi > 0);
+  const [acik, setAcik] = useState(() => Boolean(flowStateAdimi) || yayinBilgiAcilsin);
   // Harita = "Tüm alanlar" paneli. Faz 4 (Casper, 2026-08-22): mobilde
   // panel bütün sayfayı kapatıyordu — "sadece Vixrex maskotu olsun,
   // kutucuklarda zaten ne yapılacağı yazıyor". Artık alan seçilince
@@ -152,7 +163,7 @@ export default function OwnerAssistantPanel({
   // Mobil hedef (2026-09-21): mesaj kutusu her zaman altta görünür;
   // yalnız sohbet geçmişi yukarı çekildiğinde büyüyen çekmece açılır.
   // Masaüstü panel state'i bundan tamamen ayrıdır.
-  const [mobilGecmisAcik, setMobilGecmisAcik] = useState(false);
+  const [mobilGecmisAcik, setMobilGecmisAcik] = useState(() => yayinBilgiAcilsin);
   const [masaustu, setMasaustu] = useState(false);
 
   useEffect(() => {
@@ -241,11 +252,15 @@ export default function OwnerAssistantPanel({
     draftData,
     atlananAlanlar ?? []
   );
+  const faturaHazirUrunSayisi = !isPublished && productCount > 0 ? productCount : 0;
+  const yeniYayinlandiTaslakSayisi = yeniYayinlandi && taslakUrunSayisi > 0 ? taslakUrunSayisi : 0;
   const { mesajlar, mesajEkle, akisRef } = useOwnerChat(rapor, assistantHandoff, {
     slug,
     initialDbMessages: initialDbMessages ?? undefined,
     initialConversationId: initialConversationId ?? undefined,
     akisAdimi: yerelFlowAdimi,
+    faturaHazirUrunSayisi,
+    yeniYayinlandiTaslakSayisi,
   });
 
   const {
@@ -262,6 +277,7 @@ export default function OwnerAssistantPanel({
       yerelTaslak,
       atlanmisAlanlar,
       mesajEkle,
+      sadeceZorunlu: !isPublished,
       onAlanSecildi: () => {
         if (!alanSecimiPaneliAcarMi()) return;
         setAcik(true);
@@ -278,6 +294,7 @@ export default function OwnerAssistantPanel({
   // doğrudan tıklayabilir (useFieldSelection'daki global dinleyici).
   useEffect(() => {
     if (!acik || seciliAlan) return;
+    if (!isPublished && rapor.temelTamam) return;
     const ilkEksik = sonrakiRehberAlan(yerelTaslak, null, atlanmisAlanlar);
     if (ilkEksik) alanSec(ilkEksik.anahtar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -327,6 +344,7 @@ export default function OwnerAssistantPanel({
     alanaGecVeyaBitir,
     alanAtlandi,
     alanSec,
+    taslakUrunSayisi,
   });
 
   const fieldRestore = useFieldRestore({
@@ -661,8 +679,17 @@ export default function OwnerAssistantPanel({
           setAlan("district_name", cozulen.districtName);
           (setAlan as unknown as (k: string, v: unknown) => void)("location_accuracy_meters", accuracy);
           (setAlan as unknown as (k: string, v: unknown) => void)("location_source", "browser_gps");
+          const guncelTaslak = {
+            ...yerelTaslak,
+            latitude: lat,
+            longitude: lng,
+            address: cozulen.address,
+            province_name: cozulen.provinceName,
+            district_name: cozulen.districtName,
+          };
           mesajEkle("asistan", `${cozulen.districtName}, ${cozulen.provinceName} adresi GPS ile dolduruldu (±${Math.round(accuracy)}m).`);
           router.refresh();
+          alanaGecVeyaBitir("adres", guncelTaslak);
         } catch (error) {
           mesajEkle(
             "asistan",
@@ -797,9 +824,11 @@ export default function OwnerAssistantPanel({
               sil: actions.sil,
               silmeOnayla: actions.silmeOnayla,
               setSilmeOnayi: actions.setSilmeOnayi,
-              durumMetni: yayinlanmamisDegisiklik
-                ? "Yayınlanmamış değişikliklerin var."
-                : "Vitrinin yayındaki hâliyle aynı.",
+              durumMetni: !isPublished
+                ? "Taslak vitrin — henüz yayında değil."
+                : yayinlanmamisDegisiklik
+                  ? "Yayınlanmamış değişikliklerin var."
+                  : "Vitrinin yayındaki hâliyle aynı.",
             }}
             onKapat={() => {
               if (masaustu) {

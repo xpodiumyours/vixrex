@@ -11,6 +11,7 @@ import { resolveVixrexIntentsAll } from "@/lib/vixrexIntentResolver";
 import { VIXREX_NIYET_ALAN_BY_ANAHTAR } from "@/lib/vixrexNiyetSozlugu";
 import { extractVixrexValue, digerAlanaAitIpucuVarMi } from "@/lib/vixrexValueExtractor";
 import { resolveIlce } from "@/lib/turkeyPlaceMatcher";
+import { getDistrictsForProvince, turkeyProvinces } from "@/lib/turkeyCities";
 import { supabase } from "@/lib/supabase";
 import type { Mesaj } from "./useOwnerChat";
 
@@ -74,6 +75,21 @@ interface Deps {
   /** "Boş geç" kalıcı işaretlendiğinde yerel state'e yansıtır
    * (`useOwnerDraft.alanAtlandi`). */
   alanAtlandi: (anahtar: string) => void;
+  taslakUrunSayisi?: number;
+}
+
+function dogrudanSecimDegeriMi(
+  alan: VitrinField | null,
+  metin: string,
+  yerelTaslak: Record<string, unknown>,
+): boolean {
+  if (!alan || !metin) return false;
+  if (alan.tip === "secim" && alan.secenekler?.includes(metin)) return true;
+  if (alan.anahtar === "il") return turkeyProvinces.some((p) => p.name === metin);
+  if (alan.anahtar === "ilce") {
+    return getDistrictsForProvince(String(yerelTaslak.province_name ?? "")).includes(metin);
+  }
+  return false;
 }
 
 /**
@@ -304,6 +320,7 @@ export function useOwnerActions({
   alanaGecVeyaBitir,
   alanAtlandi,
   alanSec,
+  taslakUrunSayisi = 0,
 }: Deps): OwnerActionsHook {
   const router = useRouter();
   const [kaydediliyor, setKaydediliyor] = useState(false);
@@ -488,10 +505,11 @@ export function useOwnerActions({
     // yorumu): kısa girdilerde ve aç/kapa alanlarda davranış AYNI kalır —
     // ayrıştırma yalnız 15+ karakterlik metinlerde denenir (bonus'un
     // tetiklenme eşiğiyle aynı, aşağıda).
+    const dogrudanSecim = dogrudanSecimDegeriMi(alan, metin, yerelTaslak);
     let gonderilecek: string | boolean;
     if (alan.tip === "acikKapali") {
       gonderilecek = ["evet", "aç", "açık", "göster", "true"].includes(metin.toLowerCase());
-    } else if (metin.length < 15) {
+    } else if (dogrudanSecim || metin.length < 15) {
       gonderilecek = metin;
     } else {
       const temiz = temizlenmisSeciliDeger(metin, alan);
@@ -559,7 +577,7 @@ export function useOwnerActions({
         [alan.kolon]: gonderilecek,
         ...(temizIlce ? { district_name: "" } : {}),
       };
-      const metinUzun = typeof gonderilecek === "string" && metin.length >= 15;
+      const metinUzun = !dogrudanSecim && typeof gonderilecek === "string" && metin.length >= 15;
 
       if (!metinUzun) {
         router.refresh();
@@ -590,10 +608,17 @@ export function useOwnerActions({
   }, [seciliAlan, slug, mesajEkle, setAlan, setGiris, alanaGecVeyaBitir, router, yerelTaslak]);
 
   const gonder = useCallback(async () => {
-    const metin = giris.trim();
+    const metin =
+      giris.trim() ||
+      (seciliAlan?.anahtar === "il"
+        ? String(yerelTaslak.province_name ?? "").trim()
+        : seciliAlan?.anahtar === "ilce"
+          ? String(yerelTaslak.district_name ?? "").trim()
+          : "");
+    const dogrudanSecim = dogrudanSecimDegeriMi(seciliAlan, metin, yerelTaslak);
 
     let motorSonucu: Awaited<ReturnType<typeof handleVixrexNluMessage>> | null = null;
-    if (metin && seciliAlan && resolveVixrexIntentsAll(metin).length > 0) {
+    if (metin && seciliAlan && !dogrudanSecim && resolveVixrexIntentsAll(metin).length > 0) {
       try {
         motorSonucu = await handleVixrexNluMessage(metin);
       } catch {
@@ -859,13 +884,24 @@ export function useOwnerActions({
         "asistan",
         "Vitrinin yayınlandı. Müşterilerin artık yeni hâlini görüyor."
       );
-      router.refresh();
+      if ((taslakUrunSayisi ?? 0) > 0) {
+        mesajEkle(
+          "asistan",
+          `Faturadan gelen ${taslakUrunSayisi} taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.`
+        );
+      }
+      const yeniSlug = typeof govde?.slug === "string" ? govde.slug.trim() : "";
+      if (yeniSlug && yeniSlug !== slug) {
+        router.replace(`/v/${encodeURIComponent(yeniSlug)}?editor=1&yayinlandi=1`);
+      } else {
+        router.refresh();
+      }
     } catch {
       mesajEkle("asistan", "Bağlantı kurulamadı. Tekrar dene.");
     } finally {
       setYayinlaniyor(false);
     }
-  }, [slug, mesajEkle, router, seciliAlan, giris, yerelTaslak]);
+  }, [slug, mesajEkle, router, seciliAlan, giris, yerelTaslak, taslakUrunSayisi]);
 
   // Yasal onay — accept_store_legal_consent RPC'sini çağırır (bkz.
   // supabase/migrations/20260820000000_accept_store_legal_consent.sql).

@@ -407,7 +407,7 @@ export default function VitrinProfileView({
             />
           ) : (
             <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-blue-500/25 bg-blue-500/10 text-sm font-extrabold text-blue-300">
-              {storeName.charAt(0).toUpperCase()}
+              {(storeName.trim().charAt(0) || "V").toUpperCase()}
             </span>
           )}
           <span className="truncate text-[17px] font-extrabold leading-none tracking-tight text-white">

@@ -14,6 +14,19 @@ type Bootstrap = {
   store?: { slug?: string; name?: string | null; is_published?: boolean } | null;
 };
 
+type CurrentWorkspaceResponse = {
+  store?: {
+    slug?: string;
+    name?: string | null;
+    is_published?: boolean;
+    products?: unknown[];
+  };
+};
+
+function taslakHazirUrunVarMi(current: CurrentWorkspaceResponse | null): boolean {
+  return Array.isArray(current?.store?.products) && current.store.products.length > 0;
+}
+
 /**
  * Mevcut vitrini olan esnafı aynı vitrinin sahiplik asistanına geri taşır.
  * Hesaba bağlı vitrin önceliklidir. Hesapta vitrin yoksa yalnız doğrulanmış
@@ -54,6 +67,22 @@ export default function VixrexPage() {
             const hesapAdsizTaslak =
               sonuc.store?.is_published === false &&
               !String(sonuc.store?.name ?? "").trim();
+            if (sonuc.store?.is_published === false) {
+              const currentRes = await fetch("/api/owner-workspace/current", {
+                cache: "no-store",
+                credentials: "same-origin",
+              }).catch(() => null);
+              const current = currentRes?.ok
+                ? ((await currentRes.json().catch(() => null)) as CurrentWorkspaceResponse | null)
+                : null;
+              if (
+                taslakHazirUrunVarMi(current) &&
+                (!current?.store?.slug || current.store.slug === hesapSlug)
+              ) {
+                if (aktif) router.replace("/v/" + encodeURIComponent(hesapSlug) + "?editor=1&fatura=1");
+                return;
+              }
+            }
             if (hesapAdsizTaslak) {
               if (aktif) {
                 setTaslakSlug(hesapSlug);
@@ -70,10 +99,12 @@ export default function VixrexPage() {
         // oturumunu sunucuda doğrula. Bu yol landing/misafir vitrini içindir.
         const response = await fetch("/api/owner-workspace/current", { cache: "no-store", credentials: "same-origin" });
         if (response.ok) {
-          const current = (await response.json()) as {
-            store?: { slug?: string; name?: string | null; is_published?: boolean };
-          };
+          const current = (await response.json()) as CurrentWorkspaceResponse;
           if (current.store?.slug) {
+            if (current.store.is_published === false && taslakHazirUrunVarMi(current)) {
+              if (aktif) router.replace("/v/" + encodeURIComponent(current.store.slug) + "?editor=1&fatura=1");
+              return;
+            }
             const adsizTaslak =
               current.store.is_published === false &&
               !String(current.store.name ?? "").trim();

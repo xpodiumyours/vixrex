@@ -597,7 +597,7 @@ export default async function StorePage(props: PageProps) {
         ...draft.draft_data,
         id: draft.store_id,
         slug: draft.slug,
-        is_published: true,
+        is_published: draft.draft_data.is_published === true,
       } as unknown as PublicStoreRow;
 
       const sourceSlug = String(draft.draft_data.cloned_from_slug || "").trim();
@@ -656,6 +656,10 @@ export default async function StorePage(props: PageProps) {
           ? { ...p, imageUrls: [], variants: maskVariantImages(p.variants) }
           : p,
       );
+  const storeIsPublished = store.is_published === true;
+  const taslakUrunSayisi = visibleProducts.filter((p) => p.isVisible === false).length;
+  const faturaKurulumModu = sp.fatura === "1" && !storeIsPublished && visibleProducts.length > 0;
+  const yeniYayinlandi = sp.yayinlandi === "1" && storeIsPublished;
 
   const galleryItems = safeParseJson<GalleryItem>(store.gallery_items);
   const marketplaceLinks = safeParseJson<MarketplaceLinkItem>(store.marketplace_links);
@@ -1038,6 +1042,10 @@ export default async function StorePage(props: PageProps) {
           profile={vitrinProfile}
           collections={collections}
           productCount={visibleProducts.length}
+          isPublished={storeIsPublished}
+          taslakUrunSayisi={taslakUrunSayisi}
+          faturaKurulumModu={faturaKurulumModu}
+          yeniYayinlandi={yeniYayinlandi}
           isServiceStore={isServiceStore}
           // Faz E (Tek Asistan planı): yönetim modu için ucuz sayaçlar —
           // yeni sorgu yok, zaten çekilmiş visibleProducts'tan türetiliyor.
