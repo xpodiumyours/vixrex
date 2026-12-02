@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { FaturaKartGorseli } from "./FaturaKartGorseli";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { faturaSonucunuBekle, type FaturaBeklemeSatir } from "@/lib/faturaOtomatikBekleme";
@@ -1696,14 +1696,9 @@ export default function InvoiceToProducts({
               >
                 <div className="fatura-kart-medya relative w-full aspect-[4/3] bg-white overflow-hidden group">
                   {kartGorseli ? (
-                    <Image
-                      className="fatura-kart-gorsel w-full h-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.03]"
+                    <FaturaKartGorseli
                       src={kartGorseli}
                       alt={katalog?.resmiAd || satir.ad}
-                      width={360}
-                      height={270}
-                      loading="lazy"
-                      unoptimized
                     />
                   ) : (
                     <div className="fatura-kart-gorselsiz w-full h-full flex items-center justify-center text-xs text-slate-500 bg-slate-900/80">

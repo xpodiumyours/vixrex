@@ -39,6 +39,7 @@ import {
   tutarYazisi,
 } from "@/lib/productCardPresentation";
 import { normalizeProductMetadata } from "@/lib/productRichData";
+import { faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
 import { kategoriBirlestir } from "@/lib/kategoriBirlesim";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 import { prototipKartlari, PrototipAnahtar } from "./prototip/prototipOrtak";
@@ -366,8 +367,17 @@ export default function ProductCatalog({
           const globalIndex = from + index;
           const productSlug = getProductUrlSlug(product, globalIndex);
           const productUrl = `/v/${storeSlug}/urun/${productSlug}`;
+          const metadata = normalizeProductMetadata(product.metadata);
+          const kartBasligi =
+            metadata.lunaInvoice === true
+              ? faturaUrunBasliginiZenginlestir(product.name, {
+                  varyant: metadata.attributes?.find((a) => a.key === "variant")?.value,
+                  gramaj: metadata.attributes?.find((a) => a.key === "netQuantity")?.value,
+                  beden: metadata.attributes?.find((a) => a.key === "size")?.value,
+                })
+              : product.name;
           const gorselAlt = [
-            product.name,
+            kartBasligi,
             storeName,
             String(storeDistrictName || storeNeighborhoodName || "").trim(),
           ]
@@ -379,7 +389,6 @@ export default function ProductCatalog({
             urunTelifBekliyor && !isOwnerSession ? [] : productImagesOnly(product);
           const photoCountBadge = productPhotoCountBadge(quickImages.length);
           const category = String(product.category || "").trim();
-          const metadata = normalizeProductMetadata(product.metadata);
           const isService = metadata.itemKind === "service";
           const brand = isService ? "" : String(product.brand || "").trim();
           const serviceLabel = isService
@@ -485,7 +494,7 @@ export default function ProductCatalog({
                   setQuickView({ product, images: quickImages, productUrl, productSlug });
                 }}
                 className="block min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-                aria-label={`${product.name} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
+                aria-label={`${kartBasligi} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
               >
                 <div
                   className="urun-karti-gorsel relative flex h-[155px] w-full items-center justify-center overflow-hidden bg-[#0B1730] sm:h-[185px] lg:h-[210px]"
@@ -530,7 +539,7 @@ export default function ProductCatalog({
                       ) : null}
                     </div>
                     <h3 className="line-clamp-2 min-h-[2rem] text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-sm">
-                      {product.name}
+                      {kartBasligi}
                     </h3>
                     <p className="line-clamp-1 text-[10px] font-semibold leading-tight text-slate-400 sm:text-[11px]">
                       {kartEtiketleri.length > 0
