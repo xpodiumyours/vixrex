@@ -1048,6 +1048,15 @@ export default function InvoiceToProducts({
         const hata = birlesenSatirlar.map((item) => item.sebep).filter(Boolean).join(" · ");
         throw new Error(hata || "Hiçbir ürün kartı kaydedilemedi. Değişiklikler faturada saklandı.");
       }
+      if (!storePublished && hatali === 0 && typeof window !== "undefined") {
+        await onUploaded();
+        const hedefYol = `/v/${encodeURIComponent(storeSlug)}?editor=1&fatura=1`;
+        const hedefUrl = window.location.origin
+          ? new URL(hedefYol, window.location.origin).toString()
+          : hedefYol;
+        window.location.assign(hedefUrl);
+        return;
+      }
       setSonuc({
         toplam: birlesenSatirlar.length,
         yayinda,
@@ -1541,7 +1550,7 @@ export default function InvoiceToProducts({
             <button
               type="button"
               className="btn-ghost fatura-birincil px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
-              disabled={yaziliyor || !degerlendirmeler.some((d, i) => d.onaylanabilir && !satirlar[i].ayniAlisverisTekrari)}
+              disabled={yaziliyor || !degerlendirmeler.some((d, i) => d.onaylanabilir && !satirlar[i].ayniAlisverisTekrari && !(satirlar[i].birlestirmeAdayi && !satirlar[i].urunId) && !satirlar[i].onayli)}
               onClick={() => setSatirlar((oncekiler) => oncekiler.map((satir, index) =>
                 degerlendirmeler[index].onaylanabilir && !satir.ayniAlisverisTekrari && !(satir.birlestirmeAdayi && !satir.urunId)
                   ? { ...satir, onayli: true }
@@ -2010,7 +2019,11 @@ export default function InvoiceToProducts({
               onClick={() => void vitrineYaz()}
               disabled={hazirSayisi === 0 || yaziliyor}
             >
-              {yaziliyor ? "Bilgiler kaydediliyor…" : `${hazirSayisi} kartla devam et`}
+              {yaziliyor
+                ? "Bilgiler kaydediliyor…"
+                : storePublished === false
+                  ? `${hazirSayisi} kartla vitrine geç`
+                  : `${hazirSayisi} kartla devam et`}
             </button>
             {onClose && (
               <button

@@ -504,6 +504,11 @@ export default function ProductCatalog({
                       {rozet}
                     </span>
                   ) : null}
+                  {isOwnerSession && product.isVisible === false ? (
+                    <span className="absolute right-2 top-2 z-10 rounded-full border border-amber-400/40 bg-amber-500/90 px-2 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-md">
+                      Taslak
+                    </span>
+                  ) : null}
                   {photoCountBadge ? (
                     <span className="absolute bottom-2 right-2 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
                       {photoCountBadge}

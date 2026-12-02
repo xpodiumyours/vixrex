@@ -102,6 +102,10 @@ export interface OwnerWorkspaceShellProps {
    * bandı asıl kararı draft.has_account'tan alır (bkz. Faz 0). */
   isDemo?: boolean;
   guestSessionRenewed?: boolean;
+  isPublished?: boolean;
+  taslakUrunSayisi?: number;
+  faturaKurulumModu?: boolean;
+  yeniYayinlandi?: boolean;
 }
 
 export default function OwnerWorkspaceShell({
@@ -115,6 +119,10 @@ export default function OwnerWorkspaceShell({
   campaignBanner,
   isDemo,
   guestSessionRenewed = false,
+  isPublished = true,
+  taslakUrunSayisi = 0,
+  faturaKurulumModu = false,
+  yeniYayinlandi = false,
   ...vitrinProps
 }: OwnerWorkspaceShellProps) {
   const [sessionSecondsLeft, setSessionSecondsLeft] = useState<number | null>(null);
@@ -280,6 +288,11 @@ export default function OwnerWorkspaceShell({
 
       <OwnerAssistantPanel
         slug={vitrinProps.storeSlug}
+        isPublished={isPublished}
+        productCount={vitrinProps.productCount}
+        taslakUrunSayisi={taslakUrunSayisi}
+        faturaKurulumModu={faturaKurulumModu}
+        yeniYayinlandi={yeniYayinlandi}
         hesapBagliDegil={!isDemo && draft?.has_account === false}
         oturumSaniye={sessionSecondsLeft}
         yayinlanmamisDegisiklik={(draft?.draft_version ?? 1) > (draft?.live_version ?? 1)}

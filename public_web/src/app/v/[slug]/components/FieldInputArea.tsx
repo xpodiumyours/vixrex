@@ -128,6 +128,18 @@ export function FieldInputArea({
 
   if (compact) {
     const isGorsel = seciliAlan?.tip === "gorsel";
+    const isIl = seciliAlan?.anahtar === "il";
+    const isIlce = seciliAlan?.anahtar === "ilce";
+    const isSecim = seciliAlan?.tip === "secim" && Boolean(seciliAlan.secenekler);
+    const isGpsAlani = Boolean(
+      seciliAlan && ["il", "ilce", "adres", "enlem", "boylam"].includes(seciliAlan.anahtar),
+    );
+    const seciliIl = giris || mevcutIl;
+    const seciliIlce = giris || mevcutIlce;
+    const aktifDeger = isIl ? seciliIl : isIlce ? seciliIlce : giris.trim();
+    const gonderEngelli =
+      kaydediliyor ||
+      (isIl ? !seciliIl : isIlce ? !seciliIlce : isSecim ? !giris : false);
     return (
       <div data-vixrex-mobile-composer="true" className="flex flex-col gap-1.5">
         {seciliAlan ? (
@@ -159,7 +171,7 @@ export function FieldInputArea({
               <button
                 type="button"
                 onClick={() => void gonder()}
-                disabled={kaydediliyor || !giris.trim()}
+                disabled={kaydediliyor || !aktifDeger}
                 className="rounded-md bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-blue-500 disabled:opacity-40"
               >
                 {kaydediliyor ? "…" : "Kaydet ✓"}
@@ -189,7 +201,18 @@ export function FieldInputArea({
           </div>
         ) : null}
 
-        <div className="flex items-center gap-2">
+        {isGpsAlani && onGpsKonumAl ? (
+          <button
+            type="button"
+            onClick={onGpsKonumAl}
+            disabled={gpsLoading || kaydediliyor}
+            className="w-full rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-[11px] font-bold text-blue-300 transition hover:bg-blue-500/20 disabled:opacity-50"
+          >
+            {gpsLoading ? "Konum alınıyor…" : "📍 GPS ile konumumu al"}
+          </button>
+        ) : null}
+
+        <div className="flex min-w-0 items-center gap-2">
         {isGorsel ? (
           <label
             className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-300 shadow-[0_4px_12px_rgba(56,189,248,0.15)] transition hover:bg-sky-500/25 active:scale-95"
@@ -213,28 +236,73 @@ export function FieldInputArea({
             </svg>
           </label>
         ) : null}
-        <div className="flex h-11 min-w-0 flex-1 items-center overflow-hidden rounded-xl border border-sky-200/20 bg-slate-900/70 pl-3 pr-1 focus-within:border-blue-500/60">
-          <textarea
-            ref={girisRef}
-            value={giris}
-            onChange={(e) => setGiris(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                if (!kaydediliyor) void gonderVeVitriniGoster();
-              }
-            }}
-            rows={1}
-            disabled={kaydediliyor}
-            aria-label="Vixrex Asistan'a yaz"
-            placeholder="Mesajını yaz…"
-            className="h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm text-white outline-none placeholder:text-slate-500"
-          />
+        <div className="flex h-11 min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-xl border border-sky-200/20 bg-slate-900/70 pl-3 pr-1 focus-within:border-blue-500/60">
+          {isIl ? (
+            <select
+              aria-label="İl seç"
+              value={seciliIl}
+              onChange={(e) => setGiris(e.target.value)}
+              disabled={kaydediliyor}
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm text-white outline-none"
+            >
+              <option value="" disabled className="bg-slate-900 text-slate-400">İl seç…</option>
+              {turkeyProvinces.map((p) => (
+                <option key={p.code} value={p.name} className="bg-slate-900 text-white">{p.name}</option>
+              ))}
+            </select>
+          ) : isIlce ? (
+            <select
+              aria-label="İlçe seç"
+              value={seciliIlce}
+              onChange={(e) => setGiris(e.target.value)}
+              disabled={kaydediliyor || !mevcutIl}
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm text-white outline-none disabled:opacity-50"
+            >
+              <option value="" disabled className="bg-slate-900 text-slate-400">
+                {mevcutIl ? "İlçe seç…" : "Önce il seç"}
+              </option>
+              {getDistrictsForProvince(mevcutIl).map((d) => (
+                <option key={d} value={d} className="bg-slate-900 text-white">{d}</option>
+              ))}
+            </select>
+          ) : isSecim && seciliAlan?.secenekler ? (
+            <select
+              aria-label={seciliAlan.etiket}
+              value={giris}
+              onChange={(e) => setGiris(e.target.value)}
+              disabled={kaydediliyor}
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm text-white outline-none"
+            >
+              <option value="" disabled className="bg-slate-900 text-slate-400">Kategori seç…</option>
+              {seciliAlan.secenekler.map((secenek) => (
+                <option key={secenek} value={secenek} className="bg-slate-900 text-white">
+                  {secenek}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <textarea
+              ref={girisRef}
+              value={giris}
+              onChange={(e) => setGiris(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  if (!kaydediliyor) void gonderVeVitriniGoster();
+                }
+              }}
+              rows={1}
+              disabled={kaydediliyor}
+              aria-label="Vixrex Asistan'a yaz"
+              placeholder="Mesajını yaz…"
+              className="h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm text-white outline-none placeholder:text-slate-500"
+            />
+          )}
           <button
             type="button"
             aria-label="Gönder"
             onClick={() => void gonderVeVitriniGoster()}
-            disabled={kaydediliyor}
+            disabled={gonderEngelli}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-blue-400/30 bg-blue-600 text-white shadow-[0_6px_14px_rgba(37,99,235,0.22)] transition hover:bg-blue-500 disabled:opacity-50"
           >
             {kaydediliyor ? (

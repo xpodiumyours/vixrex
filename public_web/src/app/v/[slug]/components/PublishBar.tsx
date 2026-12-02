@@ -45,7 +45,7 @@ export function PublishBar({
   const [publicationConsent, setPublicationConsent] = useState(false);
   const [reapproving, setReapproving] = useState(false);
   const [onayAcik, setOnayAcik] = useState(false);
-  const readyToRecord = privacyAcknowledged && termsAccepted && publicationConsent;
+  const readyToRecord = privacyAcknowledged && termsAccepted && publicationConsent && !yayinlaniyor;
   const showConsentForm = !yasalOnayli || reapproving;
 
   const premiumGerekli = kiralikVitrinMi && !premiumAktifMi;
@@ -196,15 +196,17 @@ export function PublishBar({
               type="button"
               disabled={!readyToRecord || onayVeriliyor}
               onClick={async () => {
+                if (yayinlaniyor) return;
                 const ok = await onayVer({ privacyAcknowledged, termsAccepted, publicationConsent });
                 if (ok) {
                   setReapproving(false);
                   setOnayAcik(false);
+                  if (temelTamam) await yayinla();
                 }
               }}
               className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1 font-bold text-white transition disabled:opacity-50"
             >
-              {onayVeriliyor ? "Kaydediliyor…" : "Onayla ve Yayınla"}
+              {onayVeriliyor ? "Kaydediliyor…" : temelTamam ? "Onayla ve Yayınla" : "Onayı Kaydet"}
             </button>
           </div>
         </div>

@@ -155,7 +155,43 @@ export function handoffAdimDevami(
 const EDIT_PROMPT =
   "Değiştirmek istediğin yazıya vitrinde tıkla — buradan düzenleriz.";
 
-function readinessMessages(rapor: HazirlikRaporu): Array<Omit<OwnerChatMessage, "id">> {
+export function yeniYayinlandiTaslakMesaji(taslakUrunSayisi: number): string {
+  return `Vitrinin yayınlandı! Faturadan gelen ${taslakUrunSayisi} taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.`;
+}
+
+function readinessMessages(
+  rapor: HazirlikRaporu,
+  faturaHazirUrunSayisi = 0,
+  yeniYayinlandiTaslakSayisi = 0,
+): Array<Omit<OwnerChatMessage, "id">> {
+  if (yeniYayinlandiTaslakSayisi > 0) {
+    return [
+      {
+        kimden: "asistan",
+        metin: yeniYayinlandiTaslakMesaji(yeniYayinlandiTaslakSayisi),
+      },
+      { kimden: "asistan", metin: EDIT_PROMPT },
+    ];
+  }
+  if (faturaHazirUrunSayisi > 0) {
+    if (!rapor.temelTamam) {
+      return [
+        {
+          kimden: "asistan",
+          metin: `${faturaHazirUrunSayisi} ürün kartın vitrininde hazır! Vitrini yayına almak için sadece zorunlu ilk bilgiler (İşletme Adı, Kategori, WhatsApp, İl, İlçe, Adres) ve yasal onay kaldı.`,
+        },
+        ...(rapor.sonrakiAdim
+          ? [{ kimden: "asistan" as const, metin: rapor.sonrakiAdim }]
+          : []),
+      ];
+    }
+    return [
+      {
+        kimden: "asistan",
+        metin: `${faturaHazirUrunSayisi} ürün kartın vitrininde hazır ve zorunlu bilgilerin tamam! Üstteki "Yayınla" düğmesine dokunup yasal onayı vererek vitrinini açabilirsin.`,
+      },
+    ];
+  }
   const greeting = rapor.temelTamam
     ? `Vitrinin yayına hazır görünüyor. Doluluk: %${rapor.yuzde}.`
     : `Vitrininin doluluk oranı %${rapor.yuzde}. Birkaç alan eksik.`;
@@ -172,14 +208,16 @@ function readinessMessages(rapor: HazirlikRaporu): Array<Omit<OwnerChatMessage, 
 export function ownerChatInitialMessages(
   rapor: HazirlikRaporu,
   handoff: AssistantHandoffV1 | null,
-  akisAdimi?: string | null
+  akisAdimi?: string | null,
+  faturaHazirUrunSayisi?: number,
+  yeniYayinlandiTaslakSayisi?: number,
 ): OwnerChatMessage[] {
   const initial: Array<Omit<OwnerChatMessage, "id">> = handoff
     ? handoff.messages.map((message) => ({
         kimden: message.role === "assistant" ? "asistan" : "kullanici",
         metin: message.text,
       }))
-    : readinessMessages(rapor);
+    : readinessMessages(rapor, faturaHazirUrunSayisi ?? 0, yeniYayinlandiTaslakSayisi ?? 0);
 
   if (handoff) {
     const continuation =
