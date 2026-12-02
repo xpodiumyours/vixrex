@@ -154,9 +154,13 @@ export async function POST(request: NextRequest) {
     );
   }
   if (limit && !limit.allowed) {
+    const bekleme = Number(limit.retry_after_seconds);
     return NextResponse.json(
       {
-        hata: `Bu vitrin için çok fazla görsel yüklendi. ${limit.retry_after_seconds} saniye sonra tekrar dene.`,
+        hata:
+          Number.isFinite(bekleme) && bekleme > 0
+            ? `Bu vitrin için çok fazla görsel yüklendi. ${bekleme} saniye sonra tekrar dene.`
+            : "Bu vitrin için çok fazla görsel yüklendi. Biraz sonra tekrar dene.",
       },
       { status: 429 }
     );
@@ -166,16 +170,30 @@ export async function POST(request: NextRequest) {
   // Mevcut rate-limit ile AYIRI bir pencere; burada 24 saatlik tavan
   // kontrol edilir. Amaç: tek oturum ile çok sayıda dosya yükleyip
   // depolama maliyeti üretmek.
-  const dailyLimitRows = await admin.rpc("consume_assistant_request", {
-    p_client_key: `owner_upload_daily:${ownerSession.slug}`,
-    p_max_requests: UPLOAD_DAILY_LIMIT_PER_STORE,
-    p_window_seconds: UPLOAD_DAILY_WINDOW_SECONDS,
-  });
+  const { data: dailyLimitRows, error: dailyLimitError } = await admin.rpc(
+    "consume_assistant_request",
+    {
+      p_client_key: `owner_upload_daily:${ownerSession.slug}`,
+      p_max_requests: UPLOAD_DAILY_LIMIT_PER_STORE,
+      p_window_seconds: UPLOAD_DAILY_WINDOW_SECONDS,
+    }
+  );
+  if (dailyLimitError) {
+    console.error("[owner-upload] daily rate limit check failed:", dailyLimitError.message);
+    return NextResponse.json(
+      { hata: "Görsel yüklenemedi. Tekrar dene." },
+      { status: 500 }
+    );
+  }
   const dailyLimit = Array.isArray(dailyLimitRows) ? dailyLimitRows[0] : dailyLimitRows;
   if (dailyLimit && !dailyLimit.allowed) {
+    const bekleme = Number(dailyLimit.retry_after_seconds);
     return NextResponse.json(
       {
-        hata: `Günlük yükleme limitine ulaştın. ${dailyLimit.retry_after_seconds} saniye sonra tekrar dene.`,
+        hata:
+          Number.isFinite(bekleme) && bekleme > 0
+            ? `Günlük yükleme limitine ulaştın. ${bekleme} saniye sonra tekrar dene.`
+            : "Günlük yükleme limitine ulaştın. Daha sonra tekrar dene.",
       },
       { status: 429 }
     );
@@ -185,16 +203,30 @@ export async function POST(request: NextRequest) {
   // Aynı IP ile farklı store'lardan saldırıya karşı ek katman.
   const clientIp = getClientIp(request);
   const clientKey = fingerprintClient(clientIp);
-  const ipLimitRows = await admin.rpc("consume_assistant_request", {
-    p_client_key: `owner_upload_ip:${clientKey}`,
-    p_max_requests: UPLOAD_DAILY_LIMIT_PER_IP,
-    p_window_seconds: UPLOAD_DAILY_WINDOW_PER_IP_SECONDS,
-  });
+  const { data: ipLimitRows, error: ipLimitError } = await admin.rpc(
+    "consume_assistant_request",
+    {
+      p_client_key: `owner_upload_ip:${clientKey}`,
+      p_max_requests: UPLOAD_DAILY_LIMIT_PER_IP,
+      p_window_seconds: UPLOAD_DAILY_WINDOW_PER_IP_SECONDS,
+    }
+  );
+  if (ipLimitError) {
+    console.error("[owner-upload] IP rate limit check failed:", ipLimitError.message);
+    return NextResponse.json(
+      { hata: "Görsel yüklenemedi. Tekrar dene." },
+      { status: 500 }
+    );
+  }
   const ipLimit = Array.isArray(ipLimitRows) ? ipLimitRows[0] : ipLimitRows;
   if (ipLimit && !ipLimit.allowed) {
+    const bekleme = Number(ipLimit.retry_after_seconds);
     return NextResponse.json(
       {
-        hata: `Çok fazla yükleme denemesi. ${ipLimit.retry_after_seconds} saniye sonra tekrar dene.`,
+        hata:
+          Number.isFinite(bekleme) && bekleme > 0
+            ? `Çok fazla yükleme denemesi. ${bekleme} saniye sonra tekrar dene.`
+            : "Çok fazla yükleme denemesi. Daha sonra tekrar dene.",
       },
       { status: 429 }
     );
