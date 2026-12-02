@@ -128,6 +128,71 @@ describe("aynı ürün olabilir kuralı", () => {
       ayniUrunOlabilirMi({ ...MEVCUT, name: "Torku Ayçiçek Yağı 1 L" }, girdi({ name: "Torku Kristal Şeker 1 L" })),
     ).toBe(false);
   });
+
+  it("cm, cc ve parça ölçüleri farklıysa aday olmaz", () => {
+    expect(
+      ayniUrunOlabilirMi(
+        { ...MEVCUT, name: "Korkmaz Galaksi 18 cm Omlet Sahan", brand: "Korkmaz" },
+        girdi({ name: "Korkmaz Galaksi 20 cm Omlet Sahan", brand: "Korkmaz" }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunOlabilirMi(
+        { ...MEVCUT, name: "Korkmaz Galaksi 18 cm Sahan", brand: "Korkmaz" },
+        girdi({ name: "Korkmaz Galaksi 20 cm Omlet Sahan", brand: "Korkmaz" }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunOlabilirMi(
+        { ...MEVCUT, name: "Paşabahçe Su Bardağı 270 cc", brand: "Paşabahçe" },
+        girdi({ name: "Paşabahçe Klasik Su Bardağı 410 cc", brand: "Paşabahçe" }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunOlabilirMi(
+        { ...MEVCUT, name: "Korkmaz Yemek Takımı 24 Parça", brand: "Korkmaz" },
+        girdi({ name: "Korkmaz Klasik Yemek Takımı 51 Parça", brand: "Korkmaz" }),
+      ),
+    ).toBe(false);
+  });
+
+  it("farklı model kodu (sku) taşıyan ürünler aynı ürün adayı olmaz, sku boş olanlar korunur", () => {
+    expect(
+      ayniUrunOlabilirMi(
+        {
+          ...MEVCUT,
+          name: "Korkmaz Çaytema Elektrikli Çaydanlık Inox Gri 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "A331-10" } },
+        },
+        girdi({
+          name: "Korkmaz Demiks Elektrikli Çaydanlık Vanilya/Krom 1.7 lt",
+          brand: "Korkmaz",
+          metadata: { identifiers: { sku: "A332-05" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      ayniUrunOlabilirMi(
+        { ...MEVCUT, name: "Torku Toz Şeker 1 kg", brand: "Torku", metadata: {} },
+        girdi({
+          name: "Torku Kristal Şeker 1 kg",
+          brand: "Torku",
+          metadata: { identifiers: { sku: "" } },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      ayniUrunOlabilirMi(
+        { ...MEVCUT, name: "Torku Toz Şeker 1 kg", brand: "Torku", metadata: { identifiers: { sku: "TK-1" } } },
+        girdi({
+          name: "Torku Kristal Şeker 1 kg",
+          brand: "Torku",
+          metadata: {},
+        }),
+      ),
+    ).toBe(true);
+  });
 });
 
 describe("kart sessizce ikinci kez açılmaz", () => {

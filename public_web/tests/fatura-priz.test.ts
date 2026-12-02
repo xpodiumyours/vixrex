@@ -21,6 +21,7 @@ import {
   faturaPrizBasliklari,
   geminiGovdesineCevir,
   geminiPrizAktifMi,
+  googleFaturaInteractionDurumOku,
   googleFaturaUrunKartiIstemi,
   googleFaturaUrunKartlariUret,
   googleFaturaUrunKartlariVeKullanimUret,
@@ -100,7 +101,7 @@ describe("fatura priz - tak-cikar", () => {
 
     expect(geminiPrizAktifMi()).toBe(true);
     expect(faturaPrizAdresi()).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
     );
     expect(faturaPrizAdresi()).not.toContain("key=");
     expect(faturaPrizAnahtari()).toBe("AIzaSyFakeGeminiKey123");
@@ -126,7 +127,7 @@ describe("fatura priz - tak-cikar", () => {
     });
   });
 
-  it("GEMINI_FATURA_MODEL ile model esnek secilir, bos degerde gemini-3.8-flash korunur", () => {
+  it("GEMINI_FATURA_MODEL ile model esnek secilir, bos degerde gemini-4-hydrogen korunur", () => {
     vi.stubEnv("GOOGLE_API_KEY", "AIzaSyGoogleModelKey");
     vi.stubEnv("GEMINI_FATURA_MODEL", "gemini-2.5-pro");
     expect(faturaPrizAdresi()).toBe(
@@ -135,7 +136,7 @@ describe("fatura priz - tak-cikar", () => {
 
     vi.stubEnv("GEMINI_FATURA_MODEL", "   ");
     expect(faturaPrizAdresi()).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
     );
   });
 
@@ -290,7 +291,7 @@ describe("fatura priz - tak-cikar", () => {
     );
 
     expect(yakalananUrl).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
     );
     expect(yakalananUrl).not.toContain("key=");
     expect(yakalananBasliklar["x-goog-api-key"]).toBe("AIzaSyDirectSocketKey");
@@ -497,22 +498,24 @@ describe("fatura priz - tak-cikar", () => {
     vi.stubEnv("FATURA_PRIZ_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyGeminiDirectFlow");
 
-    const fetchMock = vi.fn(async (url, init) => {
-      const method = String(init?.method ?? "GET");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = input instanceof Request ? input.method : String(init?.method ?? "GET");
       if (method === "POST") {
-        return {
-          ok: true,
-          json: async () => ({ id: "int_gemini_1", status: "in_progress" }),
-        };
+        return new Response(JSON.stringify({ id: "int_gemini_1", status: "in_progress" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }
       if (method === "DELETE") {
-        return { ok: true, json: async () => ({}) };
+        return new Response(JSON.stringify({}), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }
-      return {
-        ok: true,
-        json: async () => ({
+      return new Response(
+        JSON.stringify({
           id: "int_gemini_1",
-          model: "gemini-3.8-flash",
+          model: "gemini-4-hydrogen",
           status: "completed",
           steps: [
             {
@@ -550,7 +553,11 @@ describe("fatura priz - tak-cikar", () => {
             },
           ],
         }),
-      };
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     });
     vi.stubGlobal("fetch", fetchMock);
     mockIslemKaydet.mockResolvedValue("islem-gemini-1");
@@ -719,6 +726,8 @@ describe("fatura priz - tak-cikar", () => {
 
     await googleFaturaUrunKartlariUret("data:image/png;base64,AA==", fetcher);
 
+    expect(gonderilenIstekMetni).toContain("1. Aşama (Tek-Üretici Resmî Site Keşfi)");
+    expect(gonderilenIstekMetni).toContain("2. Aşama (Tek Siteden Hızlı Eşleme ve Erken Vazgeçme)");
     expect(gonderilenIstekMetni).toContain("Hangi sektör olursa olsun faturadaki kısaltmaları, renk/beden/ölçü kodlarını ve sektörel terimleri faturanın bağlamından otomatik çözümleyip tam tüketici diline aç.");
     expect(gonderilenIstekMetni).not.toContain("RB/RİB");
     expect(gonderilenIstekMetni).not.toContain("G.ASK=");
@@ -843,16 +852,18 @@ describe("fatura priz - tak-cikar", () => {
     vi.stubEnv("FATURA_PRIZ_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyUsageKey");
 
-    const fetchMock = vi.fn(async (_url, init) => {
-      const method = String(init?.method ?? "GET");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = input instanceof Request ? input.method : String(init?.method ?? "GET");
       if (method === "DELETE") {
-        return { ok: true, json: async () => ({}) };
+        return new Response(JSON.stringify({}), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }
-      return {
-        ok: true,
-        json: async () => ({
+      return new Response(
+        JSON.stringify({
           id: "resp_gemini_987654",
-          model: "gemini-3.8-flash-preview",
+          model: "gemini-4-hydrogen-preview",
           status: "completed",
           usage: {
             total_input_tokens: 1840,
@@ -861,35 +872,44 @@ describe("fatura priz - tak-cikar", () => {
             total_tool_use_tokens: 450,
             total_tokens: 3220,
           },
-          outputs: [
+          steps: [
             {
-              type: "text",
-              text: JSON.stringify({
-                items: [
-                  {
-                    row_id: "1",
-                    title: "Tutku Erkek Ribana Atlet",
-                    brand: "Tutku",
-                    model: "0101",
-                    barcode: "8691234500101",
-                    variant: "Beyaz",
-                    size: "L",
-                    quantity: 12,
-                    unit: "adet",
-                    unit_price: 85,
-                    category: "İç Giyim",
-                    short_description: "Pamuklu erkek atlet",
-                    official_domain: "tutku.com.tr",
-                    official_product_url: "https://www.tutku.com.tr/urun/0101",
-                    selected_image_url: "https://www.tutku.com.tr/products/0101-beyaz.jpg",
-                    image_urls: ["https://www.tutku.com.tr/products/0101-beyaz.jpg"],
-                  },
-                ],
-              }),
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    items: [
+                      {
+                        row_id: "1",
+                        title: "Tutku Erkek Ribana Atlet",
+                        brand: "Tutku",
+                        model: "0101",
+                        barcode: "8691234500101",
+                        variant: "Beyaz",
+                        size: "L",
+                        quantity: 12,
+                        unit: "adet",
+                        unit_price: 85,
+                        category: "İç Giyim",
+                        short_description: "Pamuklu erkek atlet",
+                        official_domain: "tutku.com.tr",
+                        official_product_url: "https://www.tutku.com.tr/urun/0101",
+                        selected_image_url: "https://www.tutku.com.tr/products/0101-beyaz.jpg",
+                        image_urls: ["https://www.tutku.com.tr/products/0101-beyaz.jpg"],
+                      },
+                    ],
+                  }),
+                },
+              ],
             },
           ],
         }),
-      };
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
     });
     vi.stubGlobal("fetch", fetchMock);
     mockIslemKaydet.mockResolvedValue("islem-usage-1");
@@ -932,15 +952,16 @@ describe("fatura priz - tak-cikar", () => {
         asamaKullanimlari: {
           okuma: {
             saglayici: "gemini",
-            model: "gemini-3.8-flash-preview",
+            model: "gemini-4-hydrogen-preview",
             generationId: "resp_gemini_987654",
-            maliyet: null,
+            maliyet: 0.01041,
             gercekMaliyet: null,
             girdiToken: 1840,
             ciktiToken: 620,
             akilToken: 310,
             aracGirdiToken: 450,
             toplamToken: 3220,
+            aramaSorguSayisi: 0,
           },
           kart: null,
         },
@@ -983,7 +1004,7 @@ describe("fatura priz - tak-cikar", () => {
     expect(eksikSonuc.kartlar).toHaveLength(1);
     expect(eksikSonuc.kullanim).toEqual({
       saglayici: "gemini",
-      model: "gemini-3.8-flash",
+      model: "gemini-4-hydrogen",
       generationId: null,
       maliyet: null,
       gercekMaliyet: null,
@@ -1017,7 +1038,7 @@ describe("fatura priz - tak-cikar", () => {
     expect(bozukSonuc.kartlar).toHaveLength(1);
     expect(bozukSonuc.kullanim).toEqual({
       saglayici: "gemini",
-      model: "gemini-3.8-flash",
+      model: "gemini-4-hydrogen",
       generationId: null,
       maliyet: null,
       gercekMaliyet: null,
@@ -1100,5 +1121,476 @@ describe("fatura priz - tak-cikar", () => {
     expect(kartlar[0].image_urls).toEqual([]);
     expect(kartlar[1].selected_image_url).toBe("https://www.mavi.com/products/mavi-logo-baskili-tisort-065123.jpg");
     expect(kartlar[1].image_urls).toEqual(["https://www.mavi.com/products/mavi-logo-baskili-tisort-065123.jpg"]);
+  });
+
+  it("negatif 1: sema description alanlari ve istemin official_product_url kurali eksiksizdir", () => {
+    const props = GOOGLE_FATURA_URUN_KARTI_SEMASI.properties.items.items.properties;
+    expect(props.official_domain.description).toContain("resmî üretici/marka alan adı");
+    expect(props.official_product_url.description).toContain("vertexaisearch.cloud.google.com");
+    expect(props.selected_image_url.description).toContain("SVG/ICO yasak");
+    expect(props.image_urls.description).toContain("doğrulanmış gerçek ürün fotoğraflarının");
+    const istem = googleFaturaUrunKartiIstemi();
+    expect(istem).toContain("vertexaisearch.cloud.google.com");
+    expect(istem).toContain("official_product_url alanına yaz");
+  });
+
+  it("negatif 2: cok satirli faturada global web/gorsel URL baska satira sizmaz ve official_product_url uydurulmaz", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    const multiFetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_multi_iso",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          steps: [
+            {
+              type: "google_search_result",
+              result: [
+                { url: "https://www.alize.gen.tr/urun/superlana-klasik" },
+                { image_url: "https://www.alize.gen.tr/media/superlana-global.jpg" },
+              ],
+            },
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    items: [
+                      {
+                        row_id: "1",
+                        title: "Alize Superlana Klasik",
+                        brand: "Alize",
+                        model: "SL-1",
+                        barcode: null,
+                        variant: "Krem",
+                        size: null,
+                        quantity: 5,
+                        unit: "adet",
+                        unit_price: 45,
+                        category: "El Örgü İpi",
+                        short_description: "Klasik örgü ipi",
+                        official_domain: "alize.gen.tr",
+                        official_product_url: "https://www.alize.gen.tr/urun/superlana-klasik",
+                        selected_image_url: "https://www.alize.gen.tr/media/superlana-1.jpg",
+                        image_urls: ["https://www.alize.gen.tr/media/superlana-1.jpg"],
+                      },
+                      {
+                        row_id: "2",
+                        title: "Alize Cotton Gold",
+                        brand: "Alize",
+                        model: "CG-2",
+                        barcode: null,
+                        variant: "Siyah",
+                        size: null,
+                        quantity: 3,
+                        unit: "adet",
+                        unit_price: 52,
+                        category: "El Örgü İpi",
+                        short_description: "Pamuklu örgü ipi",
+                        official_domain: "alize.gen.tr",
+                        official_product_url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/sahte",
+                        selected_image_url: null,
+                        image_urls: [],
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await googleFaturaInteractionDurumOku("int_multi_iso", multiFetcher);
+    expect(sonuc.durum).toBe("completed");
+    if (sonuc.durum === "completed") {
+      expect(sonuc.kartlar).toHaveLength(2);
+      expect(sonuc.kartlar[0].official_product_url).toBe("https://www.alize.gen.tr/urun/superlana-klasik");
+      expect(sonuc.kartlar[0].image_urls).toEqual(["https://www.alize.gen.tr/media/superlana-1.jpg"]);
+      expect(sonuc.kartlar[1].official_domain).toBe("alize.gen.tr");
+      expect(sonuc.kartlar[1].official_product_url).toBeNull();
+      expect(sonuc.kartlar[1].selected_image_url).toBeNull();
+      expect(sonuc.kartlar[1].image_urls).toEqual([]);
+      expect(sonuc.kartlar[1].grounding_sources).toEqual([]);
+    }
+  });
+
+  it("negatif 3: UTF-8 cok baytli Turkce metinde url_citation yalniz ortusen satira atanir, pazaryeri/vertex reddedilir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    const jsonMetin = JSON.stringify({
+      items: [
+        {
+          row_id: "1",
+          title: "Şapka Örgü İpi Çiçek",
+          brand: "Alize",
+          model: "A-1",
+          barcode: null,
+          variant: "İndigo",
+          size: null,
+          quantity: 2,
+          unit: "adet",
+          unit_price: 40,
+          category: "İp",
+          short_description: "Şık örgü ipi",
+          official_domain: "alize.gen.tr",
+          official_product_url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/1",
+          selected_image_url: "https://www.alize.gen.tr/img/a1.jpg",
+          image_urls: ["https://www.alize.gen.tr/img/a1.jpg"],
+        },
+        {
+          row_id: "2",
+          title: "İğne Örgü Seti",
+          brand: "Alize",
+          model: "A-2",
+          barcode: null,
+          variant: "Gümüş",
+          size: null,
+          quantity: 4,
+          unit: "adet",
+          unit_price: 60,
+          category: "İp",
+          short_description: "Örgü iğnesi",
+          official_domain: "alize.gen.tr",
+          official_product_url: null,
+          selected_image_url: null,
+          image_urls: [],
+        },
+      ],
+    });
+    const ilkBasKarakter = jsonMetin.indexOf("Şapka Örgü İpi");
+    const ilkBasBayt = Buffer.byteLength(jsonMetin.slice(0, ilkBasKarakter), "utf8");
+    const ilkBitisBayt = ilkBasBayt + Buffer.byteLength("Şapka Örgü İpi", "utf8");
+    const ikinciBasKarakter = jsonMetin.indexOf("İğne Örgü Seti");
+    const ikinciBasBayt = Buffer.byteLength(jsonMetin.slice(0, ikinciBasKarakter), "utf8");
+    const ikinciBitisBayt = ikinciBasBayt + Buffer.byteLength("İğne Örgü Seti", "utf8");
+
+    const citationFetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_utf8_cit",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          steps: [
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: jsonMetin,
+                  annotations: [
+                    {
+                      type: "url_citation",
+                      url: "https://www.alize.gen.tr/urun/sapka-orgu-ipi",
+                      start_index: ilkBasBayt,
+                      end_index: ilkBitisBayt,
+                    },
+                    {
+                      type: "url_citation",
+                      url: "https://www.trendyol.com/alize/igne-seti",
+                      start_index: ikinciBasBayt,
+                      end_index: ikinciBitisBayt,
+                    },
+                    {
+                      type: "url_citation",
+                      url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/2",
+                      start_index: ikinciBasBayt,
+                      end_index: ikinciBitisBayt,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await googleFaturaInteractionDurumOku("int_utf8_cit", citationFetcher);
+    expect(sonuc.durum).toBe("completed");
+    if (sonuc.durum === "completed") {
+      expect(sonuc.kartlar).toHaveLength(2);
+      expect(sonuc.kartlar[0].official_product_url).toBe("https://www.alize.gen.tr/urun/sapka-orgu-ipi");
+      expect(sonuc.kartlar[0].grounding_sources).toEqual(["https://www.alize.gen.tr/urun/sapka-orgu-ipi"]);
+      expect(sonuc.kartlar[1].official_product_url).toBeNull();
+      expect(sonuc.kartlar[1].grounding_sources).toEqual([]);
+    }
+  });
+
+  it("negatif 4: url_context_result is_error:true fail-closed atlanir, URL_RETRIEVAL_STATUS_SUCCESS kabul edilir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    const urlCtxFetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_url_ctx_err",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          steps: [
+            {
+              type: "url_context_result",
+              is_error: true,
+              result: [
+                {
+                  url: "https://www.alize.gen.tr/urun/hatali-adim",
+                  status: "success",
+                  image_url: "https://www.alize.gen.tr/img/hatali-adim.jpg",
+                },
+              ],
+            },
+            {
+              type: "url_context_result",
+              is_error: false,
+              result: [
+                {
+                  url: "https://www.alize.gen.tr/urun/gercek-urun",
+                  status: "URL_RETRIEVAL_STATUS_SUCCESS",
+                  image_url: "https://www.alize.gen.tr/img/gercek-urun.jpg",
+                },
+                {
+                  url: "https://www.alize.gen.tr/urun/bos-durum",
+                  status: "",
+                },
+              ],
+            },
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    items: [
+                      {
+                        row_id: "1",
+                        title: "Alize Gerçek Ürün",
+                        brand: "Alize",
+                        model: "G-1",
+                        barcode: null,
+                        variant: null,
+                        size: null,
+                        quantity: 1,
+                        unit: "adet",
+                        unit_price: 50,
+                        category: "İp",
+                        short_description: "Açıklama",
+                        official_domain: "alize.gen.tr",
+                        official_product_url: null,
+                        selected_image_url: null,
+                        image_urls: [],
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await googleFaturaInteractionDurumOku("int_url_ctx_err", urlCtxFetcher);
+    expect(sonuc.durum).toBe("completed");
+    if (sonuc.durum === "completed") {
+      expect(sonuc.kartlar).toHaveLength(1);
+      expect(sonuc.kartlar[0].official_product_url).toBe("https://www.alize.gen.tr/urun/gercek-urun");
+      expect(sonuc.kartlar[0].image_urls).toEqual(["https://www.alize.gen.tr/img/gercek-urun.jpg"]);
+      expect(sonuc.kartlar[0].grounding_sources).toEqual(["https://www.alize.gen.tr/urun/gercek-urun"]);
+    }
+  });
+
+  it("canli olcum kurali 1: cok satirli yanitta gercek fotografli satir url_context ile acilan resmi sayfayi alir, fotografsiz satir null kalir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    const fetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_live_alize_1",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          steps: [
+            {
+              type: "url_context_result",
+              is_error: false,
+              result: [
+                {
+                  url: "https://alize.gen.tr",
+                  status: "success",
+                },
+              ],
+            },
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    items: [
+                      {
+                        row_id: "1",
+                        title: "Alize Superlana Klasik",
+                        brand: "Alize",
+                        model: "SL-01",
+                        barcode: null,
+                        variant: "Krem",
+                        size: null,
+                        quantity: 5,
+                        unit: "adet",
+                        unit_price: 45,
+                        category: "El Örgü İpi",
+                        short_description: "Klasik örgü ipi",
+                        official_domain: "alize.gen.tr",
+                        official_product_url: null,
+                        selected_image_url: "https://alize.gen.tr/uploads/superlana-klasik.jpg",
+                        image_urls: ["https://alize.gen.tr/uploads/superlana-klasik.jpg"],
+                      },
+                      {
+                        row_id: "2",
+                        title: "Alize Cotton Gold",
+                        brand: "Alize",
+                        model: "CG-02",
+                        barcode: null,
+                        variant: "Siyah",
+                        size: null,
+                        quantity: 3,
+                        unit: "adet",
+                        unit_price: 55,
+                        category: "El Örgü İpi",
+                        short_description: "Pamuklu örgü ipi",
+                        official_domain: "alize.gen.tr",
+                        official_product_url: null,
+                        selected_image_url: null,
+                        image_urls: [],
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await googleFaturaInteractionDurumOku("int_live_alize_1", fetcher);
+    expect(sonuc.durum).toBe("completed");
+    if (sonuc.durum === "completed") {
+      expect(sonuc.kartlar).toHaveLength(2);
+      expect(sonuc.kartlar[0].official_domain).toBe("alize.gen.tr");
+      expect(sonuc.kartlar[0].official_product_url).toBe("https://alize.gen.tr");
+      expect(sonuc.kartlar[0].image_urls).toEqual(["https://alize.gen.tr/uploads/superlana-klasik.jpg"]);
+      expect(sonuc.kartlar[1].official_domain).toBe("alize.gen.tr");
+      expect(sonuc.kartlar[1].official_product_url).toBeNull();
+      expect(sonuc.kartlar[1].image_urls).toEqual([]);
+    }
+  });
+
+  it("canli olcum kurali 2: webUrller bosken birinci-taraf uretici gorsel origin baglanir, dis CDN ve fotografsiz satir null kalir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    const fetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_live_no_web",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          steps: [
+            {
+              type: "url_context_result",
+              is_error: false,
+              result: [
+                {
+                  url: "https://www.alize.gen.tr",
+                  status: "error",
+                },
+              ],
+            },
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    items: [
+                      {
+                        row_id: "1",
+                        title: "Alize Puffy El Örgü İpi",
+                        brand: "Alize",
+                        model: "PF-01",
+                        barcode: null,
+                        variant: "Krem",
+                        size: null,
+                        quantity: 5,
+                        unit: "adet",
+                        unit_price: 45,
+                        category: "El Örgü İpi",
+                        short_description: "Puffy örgü ipi",
+                        official_domain: "alize.gen.tr",
+                        official_product_url: null,
+                        selected_image_url: "https://alize.gen.tr/uploads/puffy.jpg",
+                        image_urls: ["https://alize.gen.tr/uploads/puffy.jpg"],
+                      },
+                      {
+                        row_id: "2",
+                        title: "Mavi Slim Jean",
+                        brand: "Mavi",
+                        model: "MV-02",
+                        barcode: null,
+                        variant: "İndigo",
+                        size: "32",
+                        quantity: 2,
+                        unit: "adet",
+                        unit_price: 550,
+                        category: "Pantolon",
+                        short_description: "Denim jean",
+                        official_domain: "mavi.com",
+                        official_product_url: null,
+                        selected_image_url: "https://img-mavi.akinoncdn.com/products/jean.jpg",
+                        image_urls: ["https://img-mavi.akinoncdn.com/products/jean.jpg"],
+                      },
+                      {
+                        row_id: "3",
+                        title: "Alize Cotton Gold",
+                        brand: "Alize",
+                        model: "CG-03",
+                        barcode: null,
+                        variant: "Siyah",
+                        size: null,
+                        quantity: 3,
+                        unit: "adet",
+                        unit_price: 55,
+                        category: "El Örgü İpi",
+                        short_description: "Pamuklu örgü ipi",
+                        official_domain: "alize.gen.tr",
+                        official_product_url: null,
+                        selected_image_url: null,
+                        image_urls: [],
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await googleFaturaInteractionDurumOku("int_live_no_web", fetcher);
+    expect(sonuc.durum).toBe("completed");
+    if (sonuc.durum === "completed") {
+      expect(sonuc.kartlar).toHaveLength(3);
+      expect(sonuc.kartlar[0].official_domain).toBe("alize.gen.tr");
+      expect(sonuc.kartlar[0].official_product_url).toBe("https://alize.gen.tr");
+      expect(sonuc.kartlar[0].image_urls).toEqual(["https://alize.gen.tr/uploads/puffy.jpg"]);
+      expect(sonuc.kartlar[1].official_domain).toBe("mavi.com");
+      expect(sonuc.kartlar[1].official_product_url).toBeNull();
+      expect(sonuc.kartlar[1].image_urls).toEqual(["https://img-mavi.akinoncdn.com/products/jean.jpg"]);
+      expect(sonuc.kartlar[2].official_domain).toBe("alize.gen.tr");
+      expect(sonuc.kartlar[2].official_product_url).toBeNull();
+      expect(sonuc.kartlar[2].image_urls).toEqual([]);
+    }
   });
 });

@@ -2,7 +2,7 @@ export const VARSAYILAN_PRIZ_ADRESI = "https://openrouter.ai/api/v1/chat/complet
 export const GEMINI_INTERACTIONS_REVIZYON = "2026-05-20";
 
 export function geminiFaturaModeli(): string {
-  return (process.env.GEMINI_FATURA_MODEL || "").trim() || "gemini-3.8-flash";
+  return (process.env.GEMINI_FATURA_MODEL || "").trim() || "gemini-4-hydrogen";
 }
 
 export function geminiInteractionsAdresi(interactionId?: string): string {
