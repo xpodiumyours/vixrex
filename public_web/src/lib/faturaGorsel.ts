@@ -150,7 +150,9 @@ export interface GorselHazirlamaSonucu {
   altyapiSorunu: boolean;
 }
 
-const ZAMAN_ASIMI_MS = 6000;
+const ZAMAN_ASIMI_MS = 10000;
+const TARAYICI_KIMLIGI =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 const LOGO_VEYA_TEMA_SEGMENTLERI = new Set([
   "theme-images",
@@ -283,7 +285,7 @@ export async function kaynakGorseliniDogrula(
         gorulenler.add(url.href);
         yanit = await fetcher(url.toString(), {
           method: "GET", redirect: "manual", signal,
-          headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/svg+xml,image/*" },
+          headers: { accept: "image/avif,image/webp,image/png,image/jpeg,image/svg+xml,image/*", "user-agent": TARAYICI_KIMLIGI, referer: `${url.origin}/` },
         });
         if (![301, 302, 303, 307, 308].includes(yanit.status)) break;
         const hedef = yanit.headers.get("location");
@@ -559,6 +561,30 @@ export function sayfaGorselAyikla(html: string, sayfa: string): string[] {
     const mutlak = mutlakGorselAdresi(icerik[1], sayfa);
     if (mutlak && !bulunan.includes(mutlak)) bulunan.push(mutlak);
   }
+  const jsonLdEkle = (deger: unknown) => {
+    if (typeof deger === "string") {
+      const mutlak = mutlakGorselAdresi(deger, sayfa);
+    if (mutlak && !bulunan.includes(mutlak)) bulunan.push(mutlak);
+} else if (Array.isArray(deger)) {
+deger.forEach(jsonLdEkle);
+} else if (deger && typeof deger === "object") {
+const kayit = deger as Record<string, unknown>;
+if (typeof kayit.url === "string") jsonLdEkle(kayit.url);
+if (typeof kayit.contentUrl === "string") jsonLdEkle(kayit.contentUrl);
+}
+};
+  const jsonLdTara = (dugum: unknown) => {
+if (Array.isArray(dugum)) { dugum.forEach(jsonLdTara); return; }
+if (!dugum || typeof dugum !== "object") return;
+const kayit = dugum as Record<string, unknown>;
+const tip = kayit["@type"];
+const urunMu = tip === "Product" || (Array.isArray(tip) && tip.includes("Product"));
+if (urunMu && kayit.image !== undefined) jsonLdEkle(kayit.image);
+if (Array.isArray(kayit["@graph"])) jsonLdTara(kayit["@graph"]);
+};
+for (const eslesme of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+try { jsonLdTara(JSON.parse(eslesme[1].trim())); } catch { continue; }
+}
   return bulunan;
 }
 
@@ -584,7 +610,7 @@ async function sayfadanGorselleriAl(
         method: "GET",
         redirect: "manual",
         signal,
-        headers: { accept: "text/html,application/xhtml+xml" },
+        headers: { accept: "text/html,application/xhtml+xml", "user-agent": TARAYICI_KIMLIGI },
       });
       if ([301, 302, 303, 307, 308].includes(yanit.status)) {
         const hedef = yanit.headers.get("location");
