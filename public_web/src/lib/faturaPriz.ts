@@ -1140,6 +1140,7 @@ export async function googleFaturaInteractionBaslat(
 
   const istemci = googleInteractionsIstemcisiOlustur(anahtar, fetcher);
   let veri: Record<string, unknown> | null = null;
+  for (let deneme = 0; deneme <= 2; deneme += 1) {
   try {
     const yanit = await istemci.interactions.create(
       {
@@ -1158,8 +1159,16 @@ export async function googleFaturaInteractionBaslat(
       googleInteractionIstekSecenekleri(GEMINI_INTERACTION_ZAMAN_ASIMI_MS),
     );
     veri = yanit && typeof yanit === "object" ? (yanit as unknown as Record<string, unknown>) : null;
+    break;
   } catch (hata) {
+    if (hataDurumKodu(hata) === 500 && deneme < 2) {
+      const temelBeklemeMs = 1000 * 2 ** deneme;
+      const rastgelePayMs = Math.floor(Math.random() * 250);
+      await new Promise((coz) => setTimeout(coz, temelBeklemeMs + rastgelePayMs));
+      continue;
+    }
     googleInteractionHatasiniFirlat(hata, "baslatma");
+  }
   }
 
   const interactionId = metinVeyaNull(veri?.id);
