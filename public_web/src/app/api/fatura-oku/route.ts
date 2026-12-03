@@ -167,7 +167,12 @@ export async function POST(request: NextRequest) {
   const parmakIzi = belgeParmakIzi(ozet);
   const eskiId = await parmakIzindenIslemBul(admin, storeId, parmakIzi);
   const onceki = eskiId ? await islemiYukle(admin, storeId, eskiId) : null;
-  if (onceki?.satirlar.length) {
+  const oncekiEksikVeOnaysiz = Boolean(
+    onceki?.satirlar.length &&
+      onceki.satirlar.some((s) => !(s.katalog?.gorseller?.length)) &&
+      !onceki.satirlar.some((s) => s.sahipDurumu?.onayli),
+    );
+  if (onceki?.satirlar.length) && !oncekiEksikVeOnaysiz {
     const sonuc = await faturaTaslakYanitiniHazirla(admin, storeId, ownerSlug, onceki);
     return oturumCereziniEkle(
       NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
@@ -246,7 +251,7 @@ export async function POST(request: NextRequest) {
   }
   const fotograflar = baytlar.map((b, i) => `data:${turler[i]};base64,${Buffer.from(b).toString("base64")}`);
   try {
-    const id = await faturayiArkaPlanaGonder(admin, storeId, parmakIzi, fotograflar);
+    const id = await faturayiArkaPlanaGonder(admin, storeId, parmakIzi, fotograflar, oncekiEksikVeOnaysiz);
     return oturumCereziniEkle(
       NextResponse.json(bekleyenFaturaYaniti(id), { status: 202, headers: { "Cache-Control": "private, no-store" } }),
       yeniOturumCerez,
