@@ -62,7 +62,7 @@ export function PublishBar({
     : `Yayınla — ${eksikTemelSayisi} zorunlu alan eksik`;
 
   return (
-    <div className="flex items-center gap-1.5 relative">
+    <div className="ml-auto flex items-center gap-1.5 relative">
       {silmeOnayi ? (
         <div className="flex items-center gap-1.5 bg-red-950/80 border border-red-500/40 rounded-lg px-2 py-0.5">
           <span className="text-[10px] text-red-300">Yaptığın tüm değişiklikler silinecek ve vitrin son yayınlanan hâline dönecek. Emin misin?</span>
@@ -139,7 +139,7 @@ export function PublishBar({
 
       {/* Yasal onay açılır formu (yalnızca onay gerekirse açılır) */}
       {!yasalOnayli && showConsentForm && onayAcik ? (
-        <div className="absolute right-0 top-9 z-30 w-72 space-y-2 rounded-xl border border-sky-400/30 bg-[#0b162a] p-3 text-[10px] leading-relaxed text-slate-300 shadow-2xl backdrop-blur-xl">
+        <div className="absolute right-0 top-9 z-30 w-72 max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-sky-400/30 bg-[#0b162a] p-3 text-[10px] leading-relaxed text-slate-300 shadow-2xl backdrop-blur-xl">
           <p className="font-bold text-white text-[11px]">Yayın Öncesi Yasal Onay</p>
           <p className="text-slate-400">Aydınlatma, kullanım şartları ve açık rıza birbirinden bağımsız beyanlardır.</p>
           <label className="flex items-start gap-2">
