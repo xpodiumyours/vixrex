@@ -407,6 +407,163 @@ export async function parmakIzindenIslemBul(
   return (say.count ?? 0) > 0 ? String(is.data.id) : null;
 }
 
+const KART_TEKRAR_DENENEBILIR_KODLARI = new Set([
+  "KART_YANITI_COZULEMEDI",
+  "KART_SATIRLARI_ESLESMEDI",
+  "KART_KAPSAMI_EKSIK",
+]);
+
+export async function basarisizYarimIslemBul(
+  admin: SupabaseClient,
+  storeId: string,
+  parmakIzi: string,
+): Promise<string | null> {
+  if (typeof admin.from !== "function") return null;
+  const ilk = admin
+    .from("invoice_jobs")
+    .select("id, discovery_state")
+    .eq("store_id", storeId) as unknown as {
+    eq?: (col: string, val: unknown) => {
+      eq?: (col: string, val: unknown) => {
+        maybeSingle?: () => Promise<{ data?: { id?: unknown; discovery_state?: unknown } | null; error?: unknown }>;
+      };
+    };
+  };
+  if (typeof ilk?.eq !== "function") return null;
+  const ikinci = ilk.eq("document_fingerprint", parmakIzi);
+  if (typeof ikinci?.eq !== "function") return null;
+  const ucuncu = ikinci.eq("ingest_complete", false);
+  if (typeof ucuncu?.maybeSingle !== "function") return null;
+  const { data: yarim, error } = await ucuncu.maybeSingle();
+  if (error || !yarim?.id) return null;
+  const discovery =
+    yarim.discovery_state && typeof yarim.discovery_state === "object" && !Array.isArray(yarim.discovery_state)
+      ? (yarim.discovery_state as Record<string, unknown>)
+      : null;
+  if (discovery?.googleInteractionStatus === "failed") {
+    return String(yarim.id);
+  }
+  const runIlk = admin
+    .from("invoice_provider_runs")
+    .select("state,stage,error_code,response_body")
+    .eq("store_id", storeId) as unknown as {
+    eq?: (col: string, val: unknown) => {
+      maybeSingle?: () => Promise<{ data?: { state?: unknown; stage?: unknown; error_code?: unknown; response_body?: unknown } | null }>;
+    };
+  };
+  if (typeof runIlk?.eq !== "function") return null;
+  const runIkinci = runIlk.eq("job_id", yarim.id);
+  if (typeof runIkinci?.maybeSingle !== "function") return null;
+  const { data: run } = await runIkinci.maybeSingle();
+  if (!run || run.state !== "failed") return null;
+  const tekrarKartDenenebilir =
+    run.stage === "cards" &&
+    KART_TEKRAR_DENENEBILIR_KODLARI.has(String(run.error_code ?? "")) &&
+    typeof run.response_body === "string" &&
+    run.response_body.trim().length > 0;
+  return tekrarKartDenenebilir ? null : String(yarim.id);
+}
+
+export function oncekiIslemSaglikliMi(onceki: KayitliIslem): boolean {
+  if (!onceki.satirlar.length) return false;
+  if (onceki.belgeUyarisi?.trim()) return false;
+  if (typeof onceki.belgeAdedi === "number" && onceki.belgeAdedi > 0) {
+    const toplamAdet = onceki.satirlar.reduce((toplam, satir) => toplam + (satir.adet ?? 0), 0);
+    if (toplamAdet !== onceki.belgeAdedi) return false;
+  }
+  if (onceki.aramaDurumu?.sinirDoldu === true) return false;
+  const kumeIsleri = (onceki.aramaDurumu as { kumeIsleri?: unknown } | undefined)?.kumeIsleri;
+  if (
+    Array.isArray(kumeIsleri) &&
+    kumeIsleri.some(
+      (kume) => !kume || typeof kume !== "object" || (kume as { status?: unknown }).status !== "completed",
+    )
+  ) {
+    return false;
+  }
+  if (onceki.satirlar.some((satir) => satir.sonuc === "iz-yok" || !satir.katalog?.kaynak?.trim())) {
+    return false;
+  }
+  if (
+    onceki.aramaDurumu !== undefined &&
+    onceki.satirlar.some(
+      (satir) =>
+        !satir.gorsel &&
+        !(satir.katalog?.gorseller?.length) &&
+        !(satir.katalog?.gorselAdaylari?.length),
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export async function oncekiSahipMudahalesiVarMi(
+  admin: SupabaseClient,
+  storeId: string,
+  onceki: KayitliIslem,
+): Promise<boolean> {
+  if (
+    onceki.satirlar.some(
+      (satir) =>
+        satir.sahipDurumu?.onayli === true ||
+        Boolean(satir.sahipDurumu?.satisFiyati?.trim()) ||
+        (satir.sahipDurumu?.esnafGorselleri?.length ?? 0) > 0,
+    )
+  ) {
+    return true;
+  }
+  const urunIdleri = [
+    ...new Set(
+      onceki.satirlar
+        .map((satir) => satir.urunId)
+        .filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+    ),
+  ];
+  if (!urunIdleri.length) return false;
+  const { data } = await admin
+    .from("products")
+    .select("id")
+    .eq("store_id", storeId)
+    .in("id", urunIdleri)
+    .eq("is_visible", true)
+    .limit(1);
+  return Array.isArray(data) && data.length > 0;
+}
+
+export async function hataliOncekiIslemiSifirla(
+  admin: SupabaseClient,
+  storeId: string,
+  onceki: KayitliIslem,
+): Promise<void> {
+  const taslakUrunIdleri = [
+    ...new Set(
+      onceki.satirlar
+        .map((satir) => satir.urunId)
+        .filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+    ),
+  ];
+  if (taslakUrunIdleri.length > 0) {
+    const { error: urunSilmeHatasi } = await admin
+      .from("products")
+      .delete()
+      .eq("store_id", storeId)
+      .in("id", taslakUrunIdleri)
+      .eq("is_visible", false);
+    if (urunSilmeHatasi) {
+      throw new Error("ONCEKI_TASLAK_SILINEMEDI");
+    }
+  }
+  const { error: isSilmeHatasi } = await admin
+    .from("invoice_jobs")
+    .delete()
+    .eq("id", onceki.islemKimligi)
+    .eq("store_id", storeId);
+  if (isSilmeHatasi) {
+    throw new Error("ONCEKI_ISLEM_SILINEMEDI");
+  }
+}
+
 export async function sahipDurumlariniKaydet(
   admin: SupabaseClient,
   storeId: string,

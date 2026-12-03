@@ -8,13 +8,13 @@ const m = vi.hoisted(() => ({
   cookie: vi.fn((): { value: string } | undefined => ({ value: "owner" })),
   owner: vi.fn((v?: string): { slug: string } | null => v ? { slug: "deneme" } : null),
   edit: vi.fn(async (): Promise<{ slug: string }> => { throw new Error("AUTH"); }),
-  rpc: vi.fn(), previous: vi.fn(), load: vi.fn(), fetch: vi.fn(),
+  rpc: vi.fn(), previous: vi.fn(), load: vi.fn(), fetch: vi.fn(), from: vi.fn(),
   valid: vi.fn(async () => true),
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: m.cookie }) }));
 vi.mock("@/lib/ownerSession", () => ({ OWNER_SESSION_COOKIE: "owner", verifyOwnerSession: m.owner }));
 vi.mock("@/lib/instagramServer", () => ({ verifyStoreEditToken: m.edit }));
-vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({ rpc: m.rpc, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) }) }) }));
+vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({ rpc: m.rpc, from: m.from }) }));
 vi.mock("@/lib/faturaIslemOku", async (original) => ({ ...await original<typeof import("@/lib/faturaIslemOku")>(), parmakIzindenIslemBul: m.previous, islemiYukle: m.load, islemYaniti: (x: { satirlar: unknown[] }) => ({ tamam: true, satirlar: x.satirlar }) }));
 vi.mock("@/lib/faturaOtomatikTaslakKaydi", () => ({ faturaTaslakYanitiniHazirla: async (_admin: unknown, _store: string, _slug: string, kayit: { satirlar: never[]; islemKimligi: string }) => ({ tamam: true, satirlar: kayit.satirlar, taslaklar: (await import("@/lib/faturaTaslagi")).faturaTaslaklari(kayit.satirlar, kayit.islemKimligi) }) }));
 import { POST } from "@/app/api/fatura-oku/route";
@@ -30,6 +30,9 @@ beforeEach(() => {
   m.cookie.mockReturnValue({ value: "owner" }); m.owner.mockImplementation((v?:string) => v ? {slug:"deneme"} : null);
   m.edit.mockRejectedValue(new Error("AUTH")); m.previous.mockResolvedValue(null); m.load.mockResolvedValue(null);
   m.valid.mockResolvedValue(true);
+  m.from.mockImplementation(() => ({
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }),
+  }));
   m.rpc.mockImplementation(async (name:string) => ({ data: name === "consume_assistant_request" ? {allowed:true} : {success:true,id:"11111111-1111-4111-8111-111111111111",state:"queued"},error:null }));
   vi.stubGlobal("fetch", m.fetch);
 });
@@ -107,5 +110,597 @@ describe("/api/fatura-oku otomatik iş", () => {
   it("önceki tamamlanmış sonuç varsa yeni model işi başlamaz",async()=>{
     m.previous.mockResolvedValue("old-job");m.load.mockResolvedValue({islemKimligi:"old-job",satirlar:[{hamSatir:"satır",model:"1",ad:"Ürün",barkod:"",varyant:"",beden:"",marka:"",adet:1,birim:"adet",alisBirimFiyat:10,satirToplam:10,guven:0.8,sonuc:"eksik",katalog:{firma:"Firma",kaynakFirma:"Firma",dayanak:"ad",izinDurumu:"yok",resmiAd:"Eski ürün kartı",marka:"",aciklama:"Kaynak açıklaması",gorseller:[],gorselAdaylari:[],kaynak:"https://ornek.example/urun"}}]});
     const res=await POST(request());expect(res.status).toBe(200);expect((await res.json()).taslaklar).toHaveLength(1);expect(started()).toHaveLength(0);
+  });
+
+  it("önceki faturada eksik satır veya iz-yok varsa eski taslak ve iş silinir, taze okuma (202) başlar", async () => {
+    const silinenTablolar: Array<{ tablo: string; filtreler: Array<[string, unknown, unknown]> }> = [];
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+      }
+      return {
+        select: () => {
+          const z = {
+            eq: () => z,
+            in: () => z,
+            limit: async () => ({ data: [], error: null }),
+          };
+          return z;
+        },
+        delete: () => {
+          const filtreler: Array<[string, unknown, unknown]> = [];
+          const z = {
+            eq: (sutun: string, deger: unknown) => {
+              filtreler.push(["eq", sutun, deger]);
+              return z;
+            },
+            in: (sutun: string, degerler: unknown) => {
+              filtreler.push(["in", sutun, degerler]);
+              return z;
+            },
+            then: (coz: (val: { error: null }) => unknown) => {
+              silinenTablolar.push({ tablo, filtreler });
+              return Promise.resolve(coz({ error: null }));
+            },
+          };
+          return z;
+        },
+      };
+    });
+
+    m.previous.mockResolvedValue("old-incomplete-job");
+    m.load.mockResolvedValue({
+      islemKimligi: "old-incomplete-job",
+      belgeAdedi: 10,
+      belgeUyarisi: "Belge adedi 10 ancak 3 satır çıkarıldı",
+      satirlar: [
+        {
+          hamSatir: "satır 1",
+          model: "M-1",
+          ad: "Ürün 1",
+          barkod: "",
+          varyant: "",
+          beden: "",
+          marka: "",
+          adet: 3,
+          birim: "adet",
+          alisBirimFiyat: 10,
+          satirToplam: 30,
+          guven: 0.9,
+          sonuc: "iz-yok",
+          katalog: null,
+          sahipDurumu: null,
+          urunId: "draft-prod-1",
+        },
+      ],
+    });
+
+    const res = await POST(request());
+    const body = await res.json();
+    expect(res.status).toBe(202);
+    expect(body.hazirlaniyor).toBe(true);
+    expect(started()).toHaveLength(1);
+    expect(silinenTablolar).toEqual([
+      {
+        tablo: "products",
+        filtreler: [
+          ["eq", "store_id", "store-1"],
+          ["in", "id", ["draft-prod-1"]],
+          ["eq", "is_visible", false],
+        ],
+      },
+      {
+        tablo: "invoice_jobs",
+        filtreler: [
+          ["eq", "id", "old-incomplete-job"],
+          ["eq", "store_id", "store-1"],
+        ],
+      },
+    ]);
+  });
+
+  it("önceki faturada esnaf satırı onaylamış veya satış fiyatı girmişse eksik olsa bile korunur", async () => {
+    const deleteSpy = vi.fn();
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+      }
+      return { delete: deleteSpy };
+    });
+
+    m.previous.mockResolvedValue("old-owner-edited");
+    m.load.mockResolvedValue({
+      islemKimligi: "old-owner-edited",
+      belgeAdedi: 10,
+      belgeUyarisi: "Eksik satır",
+      satirlar: [
+        {
+          hamSatir: "satır 1",
+          model: "M-1",
+          ad: "Ürün 1",
+          barkod: "",
+          varyant: "",
+          beden: "",
+          marka: "",
+          adet: 3,
+          birim: "adet",
+          alisBirimFiyat: 10,
+          satirToplam: 30,
+          guven: 0.9,
+          sonuc: "iz-yok",
+          katalog: null,
+          sahipDurumu: {
+            satisFiyati: "350",
+            stok: "3",
+            stokOnaylandi: true,
+            kategoriId: "",
+            onayli: true,
+            esnafGorselleri: [],
+          },
+          urunId: "prod-edited-1",
+        },
+      ],
+    });
+
+    const res = await POST(request());
+    expect(res.status).toBe(200);
+    expect(started()).toHaveLength(0);
+    expect(deleteSpy).not.toHaveBeenCalled();
+  });
+
+  it("yenidenOku: '1' gönderildiğinde taslak temizlenip taze okuma (202) başlar ve is_visible = false filtresi uygulanır", async () => {
+    const silmeFiltreleri: Array<{ tablo: string; filtreler: Array<[string, unknown, unknown]> }> = [];
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+      }
+      return {
+        select: () => {
+          const z = {
+            eq: () => z,
+            in: () => z,
+            limit: async () => ({ data: [], error: null }),
+          };
+          return z;
+        },
+        delete: () => {
+          const filtreler: Array<[string, unknown, unknown]> = [];
+          const z = {
+            eq: (sutun: string, deger: unknown) => {
+              filtreler.push(["eq", sutun, deger]);
+              return z;
+            },
+            in: (sutun: string, degerler: unknown) => {
+              filtreler.push(["in", sutun, degerler]);
+              return z;
+            },
+            then: (coz: (val: { error: null }) => unknown) => {
+              silmeFiltreleri.push({ tablo, filtreler });
+              return Promise.resolve(coz({ error: null }));
+            },
+          };
+          return z;
+        },
+      };
+    });
+
+    m.previous.mockResolvedValue("old-healthy-job");
+    m.load.mockResolvedValue({
+      islemKimligi: "old-healthy-job",
+      belgeAdedi: 2,
+      belgeUyarisi: null,
+      satirlar: [
+        {
+          hamSatir: "satır 1",
+          model: "M-1",
+          ad: "Taslak Ürün",
+          barkod: "",
+          varyant: "",
+          beden: "",
+          marka: "",
+          adet: 2,
+          birim: "adet",
+          alisBirimFiyat: 100,
+          satirToplam: 200,
+          guven: 0.95,
+          sonuc: "kanitli",
+          katalog: {
+            resmiAd: "Taslak Ürün",
+            kaynak: "https://ornek.example/m-1",
+            gorseller: ["https://ornek.example/m-1.jpg"],
+          },
+          sahipDurumu: null,
+          urunId: "draft-prod-2",
+        },
+      ],
+    });
+
+    const res = await POST(request([png()], { yenidenOku: "1" }));
+    expect(res.status).toBe(202);
+    expect(started()).toHaveLength(1);
+    expect(silmeFiltreleri[0]).toEqual({
+      tablo: "products",
+      filtreler: [
+        ["eq", "store_id", "store-1"],
+        ["in", "id", ["draft-prod-2"]],
+        ["eq", "is_visible", false],
+      ],
+    });
+    expect(silmeFiltreleri[1]).toEqual({
+      tablo: "invoice_jobs",
+      filtreler: [
+        ["eq", "id", "old-healthy-job"],
+        ["eq", "store_id", "store-1"],
+      ],
+    });
+  });
+
+  it("negatif (a): sağlıksız eski faturada kota 429 veya anahtar eksik 503 döndüğünde products ve invoice_jobs silinmez", async () => {
+    const deleteSpy = vi.fn();
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+      }
+      return {
+        select: () => {
+          const z = {
+            eq: () => z,
+            in: () => z,
+            limit: async () => ({ data: [], error: null }),
+          };
+          return z;
+        },
+        delete: deleteSpy,
+      };
+    });
+
+    m.previous.mockResolvedValue("old-bad-job");
+    m.load.mockResolvedValue({
+      islemKimligi: "old-bad-job",
+      belgeAdedi: 5,
+      belgeUyarisi: "Eksik satır",
+      satirlar: [
+        {
+          hamSatir: "satır 1",
+          model: "M-1",
+          ad: "Ürün 1",
+          barkod: "",
+          varyant: "",
+          beden: "",
+          marka: "",
+          adet: 1,
+          birim: "adet",
+          alisBirimFiyat: 10,
+          satirToplam: 10,
+          guven: 0.9,
+          sonuc: "iz-yok",
+          katalog: null,
+          sahipDurumu: null,
+          urunId: "draft-prod-bad",
+        },
+      ],
+    });
+
+    m.rpc.mockResolvedValue({ data: [{ allowed: false, retry_after_seconds: 30 }], error: null });
+    const res429 = await POST(request());
+    expect(res429.status).toBe(429);
+    expect(deleteSpy).not.toHaveBeenCalled();
+
+    delete process.env.OPENROUTER_API_KEY;
+    m.rpc.mockResolvedValue({ data: { allowed: true }, error: null });
+    const res503 = await POST(request());
+    expect(res503.status).toBe(503);
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(started()).toHaveLength(0);
+  });
+
+  it("negatif (b): yenidenOku: '1' gönderilse bile sahipDurumu.onayli: true veya yayında ürün varsa silinmez ve 200 ile korunur", async () => {
+    const deleteSpy = vi.fn();
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+      }
+      return {
+        select: () => {
+          const z = {
+            eq: () => z,
+            in: () => z,
+            limit: async () => ({ data: [{ id: "pub-1" }], error: null }),
+          };
+          return z;
+        },
+        delete: deleteSpy,
+      };
+    });
+
+    m.previous.mockResolvedValue("old-protected-job");
+    m.load.mockResolvedValue({
+      islemKimligi: "old-protected-job",
+      belgeAdedi: 2,
+      belgeUyarisi: null,
+      satirlar: [
+        {
+          hamSatir: "satır 1",
+          model: "M-1",
+          ad: "Onaylı Ürün",
+          barkod: "",
+          varyant: "",
+          beden: "",
+          marka: "",
+          adet: 2,
+          birim: "adet",
+          alisBirimFiyat: 100,
+          satirToplam: 200,
+          guven: 0.95,
+          sonuc: "kanitli",
+          katalog: {
+            resmiAd: "Onaylı Ürün",
+            kaynak: "https://ornek.example/m-1",
+            gorseller: ["https://ornek.example/m-1.jpg"],
+          },
+          sahipDurumu: {
+            satisFiyati: "299",
+            stok: "2",
+            stokOnaylandi: true,
+            kategoriId: "",
+            onayli: true,
+            esnafGorselleri: [],
+          },
+          urunId: "pub-1",
+        },
+      ],
+    });
+
+    const res = await POST(request([png()], { yenidenOku: "1" }));
+    expect(res.status).toBe(200);
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(started()).toHaveLength(0);
+  });
+
+  it("negatif (c): sahipDurumu null iken products tablosunda is_visible: true ürün bulunduğunda sıfırlama engellenir", async () => {
+    const deleteSpy = vi.fn();
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+      }
+      return {
+        select: () => {
+          const z = {
+            eq: () => z,
+            in: () => z,
+            limit: async () => ({ data: [{ id: "published-only-db" }], error: null }),
+          };
+          return z;
+        },
+        delete: deleteSpy,
+      };
+    });
+
+    m.previous.mockResolvedValue("old-published-in-db");
+    m.load.mockResolvedValue({
+      islemKimligi: "old-published-in-db",
+      belgeAdedi: 10,
+      belgeUyarisi: "Eksik satır",
+      satirlar: [
+        {
+          hamSatir: "satır 1",
+          model: "M-1",
+          ad: "Yayındaki Ürün",
+          barkod: "",
+          varyant: "",
+          beden: "",
+          marka: "",
+          adet: 3,
+          birim: "adet",
+          alisBirimFiyat: 50,
+          satirToplam: 150,
+          guven: 0.9,
+          sonuc: "iz-yok",
+          katalog: null,
+          sahipDurumu: null,
+          urunId: "published-only-db",
+        },
+      ],
+    });
+
+    const res = await POST(request([png()], { yenidenOku: "1" }));
+    expect(res.status).toBe(200);
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(started()).toHaveLength(0);
+  });
+
+  it("negatif (d): misafir vitrinde 2 faturadan biri sıfırlanacak kendi eksik faturasıyken limit 2'ye takılmadan 202 ile yenilenir", async () => {
+    let neqFiltresi: [string, unknown] | null = null;
+    const silinenTablolar: string[] = [];
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { id: "store-guest-1", is_published: false, user_id: null },
+              }),
+            }),
+          }),
+        };
+      }
+      if (tablo === "products") {
+        return {
+          select: () => {
+            const z = {
+              eq: () => z,
+              in: () => z,
+              limit: async () => ({ data: [], error: null }),
+            };
+            return z;
+          },
+          delete: () => {
+            const z = {
+              eq: () => z,
+              in: () => z,
+              then: (coz: (val: { error: null }) => unknown) => {
+                silinenTablolar.push("products");
+                return Promise.resolve(coz({ error: null }));
+              },
+            };
+            return z;
+          },
+        };
+      }
+      return {
+        select: (_cols: string, opts?: { count?: string; head?: boolean }) => {
+          if (opts?.head) {
+            return {
+              eq: () => ({
+                neq: async (sutun: string, deger: unknown) => {
+                  neqFiltresi = [sutun, deger];
+                  return { count: 1, error: null };
+                },
+              }),
+            };
+          }
+          return { eq: () => ({ maybeSingle: async () => ({ data: null }) }) };
+        },
+        delete: () => {
+          const z = {
+            eq: () => z,
+            then: (coz: (val: { error: null }) => unknown) => {
+              silinenTablolar.push("invoice_jobs");
+              return Promise.resolve(coz({ error: null }));
+            },
+          };
+          return z;
+        },
+      };
+    });
+
+    m.previous.mockResolvedValue("guest-incomplete-job");
+    m.load.mockResolvedValue({
+      islemKimligi: "guest-incomplete-job",
+      belgeAdedi: 4,
+      belgeUyarisi: "Eksik satır",
+      satirlar: [
+        {
+          hamSatir: "satır 1",
+          model: "G-1",
+          ad: "Misafir Ürün",
+          barkod: "",
+          varyant: "",
+          beden: "",
+          marka: "",
+          adet: 1,
+          birim: "adet",
+          alisBirimFiyat: 20,
+          satirToplam: 20,
+          guven: 0.9,
+          sonuc: "iz-yok",
+          katalog: null,
+          sahipDurumu: null,
+          urunId: "guest-draft-1",
+        },
+      ],
+    });
+
+    const res = await POST(request());
+    expect(res.status).toBe(202);
+    expect(neqFiltresi).toEqual(["id", "guest-incomplete-job"]);
+    expect(silinenTablolar).toEqual(["products", "invoice_jobs"]);
+    expect(started()).toHaveLength(1);
+  });
+
+  it("ingest_complete=false ölü failed kayıt kota sonrası sıfırlanır ve misafir limitinden düşülür; aktif veya 429 engelli kayıt silinmez", async () => {
+    const silinenIsler: string[] = [];
+    let neqFiltresi: [string, unknown] | null = null;
+    let jobDurumu: "google_failed" | "aktif" = "google_failed";
+
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { id: "store-1", is_published: false, user_id: null },
+              }),
+            }),
+          }),
+        };
+      }
+      if (tablo === "invoice_jobs") {
+        return {
+          select: (_cols: string, opts?: { count?: string; head?: boolean }) => {
+            if (opts?.head) {
+              return {
+                eq: () => ({
+                  neq: async (sutun: string, deger: unknown) => {
+                    neqFiltresi = [sutun, deger];
+                    return { count: 1, error: null };
+                  },
+                }),
+              };
+            }
+            return {
+              eq: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: {
+                        id: "olu-yarim-job-1",
+                        discovery_state: {
+                          googleInteractionStatus:
+                            jobDurumu === "google_failed" ? "failed" : "in_progress",
+                        },
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            };
+          },
+          delete: () => {
+            let silinecekId = "";
+            const z = {
+              eq: (sutun: string, deger: unknown) => {
+                if (sutun === "id") silinecekId = String(deger);
+                return z;
+              },
+              then: (coz: (val: { error: null }) => unknown) => {
+                silinenIsler.push(silinecekId);
+                return Promise.resolve(coz({ error: null }));
+              },
+            };
+            return z;
+          },
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: null, error: null }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    m.rpc.mockImplementationOnce(async () => ({
+      data: { allowed: false, retry_after_seconds: 30 },
+      error: null,
+    }));
+    const kotaEngel = await POST(request());
+    expect(kotaEngel.status).toBe(429);
+    expect(silinenIsler).toEqual([]);
+
+    jobDurumu = "aktif";
+    const aktifYeniden = await POST(request());
+    expect(aktifYeniden.status).toBe(202);
+    expect(silinenIsler).toEqual([]);
+
+    jobDurumu = "google_failed";
+    const tazeBaslatma = await POST(request());
+    expect(tazeBaslatma.status).toBe(202);
+    expect(neqFiltresi).toEqual(["id", "olu-yarim-job-1"]);
+    expect(silinenIsler).toEqual(["olu-yarim-job-1"]);
   });
 });

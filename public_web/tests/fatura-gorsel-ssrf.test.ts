@@ -9,12 +9,10 @@ vi.mock("node:dns/promises", () => ({
 }));
 
 import {
-  gorselsizSatirlariTamamla,
   hostGuvenliMi,
   kaynakGorseliniDogrula,
-  sayfaGorselAlanAdlari,
 } from "@/lib/faturaGorsel";
-import type { GoruSatiri } from "@/lib/faturaGoru";
+import { indirUrunGorselBayti } from "@/lib/urunGorselIndir";
 
 const gercekFetch = globalThis.fetch;
 
@@ -32,14 +30,14 @@ function akisYaniti(parcalar: Uint8Array[], contentLength?: string): Response {
       controller.close();
     },
   });
-  const headers = new Headers({ "content-type": "text/html; charset=utf-8" });
+  const headers = new Headers({ "content-type": "image/webp" });
   if (contentLength !== undefined) {
     headers.set("content-length", contentLength);
   }
   return new Response(govde, { status: 200, headers });
 }
 
-describe("faturaGorsel SSRF ve chunked HTML koruması", () => {
+describe("faturaGorsel SSRF ve chunked akis koruması", () => {
   it("cloud metadata, 0.0.0.0, CGNAT ve tüm yerel/özel/IPv4-mapped IPv6 adreslerini engeller", async () => {
     const yasakliHostlar = [
       "169.254.169.254",
@@ -81,7 +79,10 @@ describe("faturaGorsel SSRF ve chunked HTML koruması", () => {
     ]) {
       const sonuc = await kaynakGorseliniDogrula(hedef, { fetcher: fetcher as never });
       expect(sonuc).toEqual({ tamam: false, sebep: "erisilemedi" });
-      expect(await sayfaGorselAlanAdlari(hedef, fetcher as never)).toEqual([]);
+      expect(await indirUrunGorselBayti(hedef, { fetcher: fetcher as never })).toEqual({
+        tamam: false,
+        sebep: "erisilemedi",
+      });
     }
     expect(fetcher).not.toHaveBeenCalled();
   });
@@ -149,48 +150,29 @@ describe("faturaGorsel SSRF ve chunked HTML koruması", () => {
     expect(fetchCagrildi).toBe(false);
   });
 
-  it("Content-Length başlığı olmadan 3 MB üstü chunked HTML akışını keser ve og:image ayıklamaz", async () => {
-    const bas = new TextEncoder().encode(
-      '<html><head><meta property="og:image" content="https://cdn.example/urun.jpg"/></head><body>',
-    );
+  it("Content-Length başlığı olmadan 3 MB üstü chunked görsel akışını keser ve cok-buyuk döner", async () => {
     const birMb = new Uint8Array(1024 * 1024).fill(65);
-    const fetcher = vi.fn(async () => akisYaniti([bas, birMb, birMb, birMb]));
+    const fetcher = vi.fn(async () => akisYaniti([birMb, birMb, birMb]));
 
-    const alanlar = await sayfaGorselAlanAdlari("https://uretici.example/urun", fetcher as never);
-    expect(alanlar).toEqual(["uretici.example"]);
-
-    const satirlar: GoruSatiri[] = [
-      {
-        hamSatir: "Test",
-        model: "M-1",
-        ad: "Test Ürün",
-        barkod: "",
-        varyant: "",
-        beden: "",
-        marka: "Marka",
-        adet: 1,
-        birim: "adet",
-        birimFiyat: 100,
-        tutar: 100,
-        okumaGuveni: 1,
-        siteSayfa: "https://uretici.example/urun",
-        dogrulamaDurumu: "Doğrulandı",
-      },
-    ];
-    const tamamlanan = await gorselsizSatirlariTamamla({
-      satirlar,
-      bagimliliklar: { fetcher: fetcher as never },
+    const sonuc = await indirUrunGorselBayti("https://uretici.example/urun.webp", {
+      fetcher: fetcher as never,
+      maksimumBayt: 1024 * 1024,
     });
-    expect(tamamlanan[0].siteGorsel).toBeUndefined();
-    expect(tamamlanan[0].siteGorseller).toBeUndefined();
+    expect(sonuc).toEqual({ tamam: false, sebep: "cok-buyuk" });
   });
 
-  it("Content-Length olmadan 3 MB altı chunked HTML akışından og:image ayıklar", async () => {
-    const parca1 = new TextEncoder().encode('<html><head><meta property="og:image" ');
-    const parca2 = new TextEncoder().encode('content="https://cdn.myikas.com/urun.webp"/></head></html>');
+  it("Content-Length olmadan sınır altı chunked görsel akışını başarıyla okur", async () => {
+    const parca1 = new Uint8Array(512).fill(1);
+    const parca2 = new Uint8Array(512).fill(2);
     const fetcher = vi.fn(async () => akisYaniti([parca1, parca2]));
 
-    const alanlar = await sayfaGorselAlanAdlari("https://uretici.example/urun", fetcher as never);
-    expect(alanlar.sort()).toEqual(["cdn.myikas.com", "uretici.example"]);
+    const sonuc = await indirUrunGorselBayti("https://uretici.example/urun.webp", {
+      fetcher: fetcher as never,
+      maksimumBayt: 1024 * 1024,
+    });
+    expect(sonuc.tamam).toBe(true);
+    if (sonuc.tamam) {
+      expect(sonuc.bayt.byteLength).toBe(1024);
+    }
   });
 });
