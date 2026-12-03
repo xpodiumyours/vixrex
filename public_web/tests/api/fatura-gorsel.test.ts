@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { kaynakGorseliniDogrula, kaynakGorselleriniHazirla } from "@/lib/faturaGorsel";
+import { gorselDepoyaYukle, r2Yapilandirmasi } from "@/lib/gorselDepo";
 
 const resolveHost = async () => ["8.8.8.8"];
 
@@ -351,5 +352,107 @@ describe("paylaşımlı R2 üretici görsel önbelleği", () => {
     expect(sonuc.gorseller).toHaveLength(0);
     expect(sonuc.reddedilenler).toHaveLength(4);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("R2 ortam değişkenleri [SENSITIVE] yer tutucusuysa r2Yapilandirmasi null döner ve gorselDepoyaYukle Supabase shelf-images yedeğine yazar", async () => {
+    vi.stubEnv("R2_ACCOUNT_ID", "[SENSITIVE]");
+    vi.stubEnv("R2_ACCESS_KEY_ID", "[SENSITIVE]");
+    vi.stubEnv("R2_SECRET_ACCESS_KEY", "[SENSITIVE]");
+    vi.stubEnv("R2_BUCKET_NAME", "[SENSITIVE]");
+    vi.stubEnv("R2_PUBLIC_URL", "[SENSITIVE]");
+    vi.stubEnv("NEXT_PUBLIC_R2_PUBLIC_URL", "[SENSITIVE]");
+
+    expect(r2Yapilandirmasi()).toBeNull();
+
+    const uploadCagrilari: Array<{ kova: string; yol: string }> = [];
+    const mockAdmin = {
+      storage: {
+        from: (kova: string) => ({
+          upload: async (yol: string) => {
+            uploadCagrilari.push({ kova, yol });
+            return { error: null };
+          },
+          getPublicUrl: (yol: string) => ({
+            data: { publicUrl: `https://supa.example/storage/${kova}/${yol}` },
+          }),
+        }),
+      },
+    };
+
+    const url = await gorselDepoyaYukle({
+      admin: mockAdmin,
+      yol: "vitrin-1/products/fatura/test.webp",
+      bayt: new Uint8Array([1, 2, 3, 4]),
+      contentType: "image/webp",
+      cacheControl: "31536000",
+      upsert: true,
+    });
+
+    expect(url).toBe("https://supa.example/storage/shelf-images/vitrin-1/products/fatura/test.webp");
+    expect(uploadCagrilari).toEqual([
+      { kova: "shelf-images", yol: "vitrin-1/products/fatura/test.webp" },
+    ]);
+  });
+
+  it("VERCEL_ENV=preview iken R2 PUT 403 dönerse Supabase shelf-images yedeğine düşer; production iken depoya-yazilamadi verir", async () => {
+    r2EnvAc();
+    const kaynakUrl = "https://firma.example/urun/fallback-403.jpg";
+    const jpgBayt = await fotograf(800, 600);
+
+    const olusturFetcher = () =>
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (method === "HEAD") return new Response(null, { status: 404 });
+        if (method === "GET" && input === kaynakUrl) {
+          return new Response(new Uint8Array(jpgBayt), { status: 200 });
+        }
+        if (method === "PUT") {
+          return new Response("forbidden", { status: 403 });
+        }
+        return new Response("yok", { status: 404 });
+      });
+
+    const yuklenenYollar: string[] = [];
+    const yedekAdmin = {
+      storage: {
+        from: () => ({
+          upload: async (yol: string) => {
+            yuklenenYollar.push(yol);
+            return { error: null };
+          },
+          getPublicUrl: (yol: string) => ({ data: { publicUrl: `https://supa.example/${yol}` } }),
+        }),
+      },
+    };
+
+    vi.stubEnv("VERCEL_ENV", "preview");
+    const previewSonuc = await kaynakGorselleriniHazirla({
+      admin: yedekAdmin,
+      slug: "deneme-preview",
+      kaynakSayfa: "https://firma.example/urun/fallback-403",
+      adaylar: [kaynakUrl],
+      bagimliliklar: { fetcher: olusturFetcher(), resolveHost },
+    });
+
+    expect(previewSonuc.gorseller).toHaveLength(1);
+    expect(previewSonuc.gorseller[0].url).toContain("https://supa.example/deneme-preview/products/fatura/");
+    expect(previewSonuc.reddedilenler).toEqual([]);
+    expect(previewSonuc.altyapiSorunu).toBe(false);
+    expect(yuklenenYollar).toHaveLength(1);
+
+    vi.stubEnv("VERCEL_ENV", "production");
+    const prodSonuc = await kaynakGorselleriniHazirla({
+      admin: yedekAdmin,
+      slug: "deneme-prod",
+      kaynakSayfa: "https://firma.example/urun/fallback-403",
+      adaylar: [kaynakUrl],
+      bagimliliklar: { fetcher: olusturFetcher(), resolveHost },
+    });
+
+    expect(prodSonuc.gorseller).toHaveLength(0);
+    expect(prodSonuc.altyapiSorunu).toBe(true);
+    expect(prodSonuc.reddedilenler).toEqual([
+      { kaynakGorsel: kaynakUrl, sebep: "depoya-yazilamadi" },
+    ]);
   });
 });

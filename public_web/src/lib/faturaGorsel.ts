@@ -289,14 +289,20 @@ export async function kaynakGorselleriniHazirla(args: {
           },
         };
       }
-      const kontrol = await kaynakGorseliniDogrula(aday, {
-        ...args.bagimliliklar,
-        kaynakSayfa: args.kaynakSayfa,
-      });
-      if (!kontrol.tamam || !kontrol.bayt || !kontrol.tur) {
-        const sebep = kontrol.sebep ?? "acilmadi";
-        return { durum: "red", red: { kaynakGorsel: aday, sebep }, altyapi: sebep === "erisilemedi" };
-      }
+    }
+
+    const kontrol = await kaynakGorseliniDogrula(aday, {
+      ...args.bagimliliklar,
+      kaynakSayfa: args.kaynakSayfa,
+    });
+    if (!kontrol.tamam || !kontrol.bayt || !kontrol.tur) {
+      const sebep = kontrol.sebep ?? "acilmadi";
+      return { durum: "red", red: { kaynakGorsel: aday, sebep }, altyapi: sebep === "erisilemedi" };
+    }
+
+    if (r2Aktif) {
+      const hash = createHash("sha256").update(normal.normalized).digest("hex").slice(0, 24);
+      const paylasimliYol = `${PAYLASIMLI_R2_ONEK}products/fatura/u-${hash}.webp`;
       try {
         const webpBayt = await kanonikWebpHazirla(kontrol.bayt, kontrol.tur);
         const genislik = kontrol.genislik ?? 0;
@@ -322,17 +328,10 @@ export async function kaynakGorselleriniHazirla(args: {
           },
         };
       } catch {
-        return { durum: "red", red: { kaynakGorsel: aday, sebep: "depoya-yazilamadi" }, altyapi: true };
+        if (process.env.VERCEL_ENV === "production" || !args.admin?.storage) {
+          return { durum: "red", red: { kaynakGorsel: aday, sebep: "depoya-yazilamadi" }, altyapi: true };
+        }
       }
-    }
-
-    const kontrol = await kaynakGorseliniDogrula(aday, {
-      ...args.bagimliliklar,
-      kaynakSayfa: args.kaynakSayfa,
-    });
-    if (!kontrol.tamam || !kontrol.bayt || !kontrol.tur) {
-      const sebep = kontrol.sebep ?? "acilmadi";
-      return { durum: "red", red: { kaynakGorsel: aday, sebep }, altyapi: sebep === "erisilemedi" };
     }
 
     try {
@@ -346,6 +345,7 @@ export async function kaynakGorselleriniHazirla(args: {
         contentType: sikistirilmis.tur,
         cacheControl: ONBELLEK_SANIYE,
         upsert: true,
+        r2Atla: true,
       });
       return {
         durum: "tamam",

@@ -33,6 +33,7 @@ export interface GorselYuklemeIstegi {
   upsert?: boolean;
   metadata?: Record<string, string>;
   fetcher?: typeof fetch;
+  r2Atla?: boolean;
 }
 
 export const PAYLASIMLI_R2_ONEK = "_shared/";
@@ -105,13 +106,19 @@ function xmlAnahtarlariCikar(xml: string): string[] {
   return anahtarlar;
 }
 
+function temizR2OrtamDegeri(ham: string | undefined): string {
+  const deger = String(ham || "").trim().replace(/^["']+|["']+$/g, "").trim();
+  if (!deger || /^\[?sensitive\]?$/i.test(deger)) return "";
+  return deger;
+}
+
 export function r2Yapilandirmasi(): R2Yapilandirmasi | null {
-  const accountId = String(process.env.R2_ACCOUNT_ID || "").trim();
-  const accessKeyId = String(process.env.R2_ACCESS_KEY_ID || "").trim();
-  const secretAccessKey = String(process.env.R2_SECRET_ACCESS_KEY || "").trim();
-  const bucketName = String(process.env.R2_BUCKET_NAME || "").trim();
-  const publicUrlRaw = String(process.env.R2_PUBLIC_URL || "").trim();
-  const nextPublicUrlRaw = String(process.env.NEXT_PUBLIC_R2_PUBLIC_URL || "").trim();
+  const accountId = temizR2OrtamDegeri(process.env.R2_ACCOUNT_ID);
+  const accessKeyId = temizR2OrtamDegeri(process.env.R2_ACCESS_KEY_ID);
+  const secretAccessKey = temizR2OrtamDegeri(process.env.R2_SECRET_ACCESS_KEY);
+  const bucketName = temizR2OrtamDegeri(process.env.R2_BUCKET_NAME);
+  const publicUrlRaw = temizR2OrtamDegeri(process.env.R2_PUBLIC_URL);
+  const nextPublicUrlRaw = temizR2OrtamDegeri(process.env.NEXT_PUBLIC_R2_PUBLIC_URL);
 
   const temelAlanlar = [accountId, accessKeyId, secretAccessKey, bucketName, publicUrlRaw];
   if (temelAlanlar.every((alan) => !alan)) {
@@ -299,7 +306,15 @@ export async function gorselDepodaVarMi(istek: {
 }
 
 export async function gorselDepoyaYukle(istek: GorselYuklemeIstegi): Promise<string> {
-  const r2 = r2Yapilandirmasi();
+  let r2: R2Yapilandirmasi | null = null;
+  if (!istek.r2Atla) {
+    try {
+      r2 = r2Yapilandirmasi();
+    } catch (err) {
+      if (process.env.VERCEL_ENV === "production" || !istek.admin) throw err;
+      r2 = null;
+    }
+  }
   if (r2) {
     const temizYol = istek.yol.replace(/^\/+/, "");
     if (!temizYol) {
