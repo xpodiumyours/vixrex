@@ -292,7 +292,7 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
 
 const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [ 
   "1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla): Faturadaki tüm satılabilir ürün kalemlerini eksiksiz çıkar ve her ürünün üretici/markasını tespit ederek ürünleri üretici gruplarına ayır (tek üretici varsa tek grup, çok markalı toptancı faturasında her üretici ayrı grup; ilk markadan sonraki markaları asla atlama).",
-  "2. Aşama (Üretici Başına Tek Resmî Site Kilidi): Her üretici grubu için dijital izi doğrulanabilen tek resmî üretici web sitesini belirle ve url_context aracıyla doğrudan o üreticinin resmî sitesini aç; 50 ürün için onlarca alakasız site gezme, resmî sitesi veya dijital izi olmayan merdiven altı/belirsiz üreticilerde oyalanma.",
+  "2. Aşama (Üretici Başına Tek Resmî Site Kilidi ve 20 Sayfa Sınırı): Her üretici grubu için dijital izi doğrulanabilen TEK resmî üretici alan adını kilitle ve aramaları yalnızca o kilitli alan adı (site:<official_domain>) içinde yap; 20 ürün için 50 farklı site veya aracı sayfa gezme, tek istekteki 20 URL context sınırını aşmamak için önce üreticinin kategori/arama/katalog sayfalarını açarak ürünleri toplu eşleştir, resmî sitesi olmayan belirsiz satırlarda sonsuz arama yapma.",
   "3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme): Her üretici grubundaki tüm ürünleri tespit ettiğin o üreticinin kendi resmî sitesinden toplu olarak eşleştir. Eşleştirmede önce barkod, yoksa model/stok kodu, o da yoksa net ürün adı, seri ve ölçü bilgisini birlikte kullan (barkod eşleşmedi diye ürün adı açık olan satırı boş bırakma; benzer seri veya ölçüleri model koduna göre ayır). Doğrulanan her ürünün gerçek resmî sayfa adresini ve ürün fotoğrafını birlikte getir.",
   "Fatura görsellerindeki satılabilir ürün kalemlerini çıkar ve her ürün için Google Search, urlContext ve üretici katalog araması (fileSearch) kullanarak resmî üretici/marka ürün kartını tek seferde oluştur.",
   TURKIYE_FATURA_KISALTMA_TALIMATI,
@@ -300,9 +300,9 @@ const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
   "Üretici/toptancı ve esnaf VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarası, seri, saat, özel iskonto ve vade/çek/dipnot gibi ticari sırları kesinlikle yok say ve çıktıda yer verme.",
   "Ürünün birim alış fiyatını faturadan kâr marjı verisi olarak okuyup sayısal değerle unit_price alanına yaz (okunamazsa null döndür); alış fiyatını short_description veya title alanlarına yazma.",
   "Esnafın kartında official_domain, official_product_url, selected_image_url ve image_urls alanları için Trendyol, Hepsiburada, N11, Amazon, Çiçeksepeti, PttAVM, Akakçe, Cimri, Epey, Sahibinden gibi pazaryeri veya aracı siteleri kesinlikle kullanma ve döndürme (yalnızca resmî üretici/marka sitesi ve resmî ürün/CDN görselleri kabul edilir); ancak ürünün hangi markaya ait olduğunu (brand) tespit ederken üreticinin kendi sitesinde listelenmeyen kodlar için pazaryeri veya toptancı sayfalarındaki ürün başlıklarından yararlanabilirsin.",
-  "Doğrulanmış bir resmî ürün sayfası bulunamazsa tahmin yürütme; official_domain, official_product_url ve selected_image_url alanlarını null, image_urls alanını [] döndür.",
+  "Doğrulanmış bir resmî ürün sayfası bulunamazsa tahmin yürütme; official_domain, official_product_url ve selected_image_url alanlarını null, image_urls alanını [] döndür. Gerçek ürün fotoğrafı (selected_image_url) bulduğun her satırda o ürünün kilitli official_domain alanını da mutlaka doldur.",
   "Resmî siteden gerçek ürün fotoğrafı (selected_image_url) seçtiğin her satırda, o ürünün doğrulandığı gerçek resmî sayfa https:// adresini (asla vertexaisearch.cloud.google.com veya tahmini URL değil) official_product_url alanına yaz; gerçek resmî sayfa doğrulanamadıysa null bırak.",
-  "selected_image_url ve image_urls alanlarına firma/marka logosu, favicon, tema/başlık görseli, banner, ikon, yer tutucu veya SVG/ICO dosyası kesinlikle seçme; gerçek ürün fotoğrafı yoksa selected_image_url alanını null, image_urls alanını [] döndür.",
+  "selected_image_url ve image_urls alanlarına firma/marka logosu, favicon, tema/başlık görseli, banner, ikon, yer tutucu veya SVG/ICO dosyası kesinlikle seçme; gerçek ürün fotoğrafı yoksa selected_image_url alanını null, image_urls alanını [] döndür. Gerçek ürün fotoğrafı (selected_image_url) bulduğun her satırda o ürünün kilitli official_domain alanını da mutlaka doldur.",
 ].join("\n");
 
 export function googleFaturaUrunKartiIstemi(): string {
@@ -532,6 +532,15 @@ function googleFaturaHamKartlariCoz(
   const itemAraliklari = alintilar.length
     ? jsonItemsBaytAraliklari(cozum.jsonMetin, cozum.jsonBasBayt)
     : [];
+  const markaAlanHaritasi = new Map<string, string>();
+  for (const hamItem of hamItems) {
+    if (!hamItem || typeof hamItem !== "object" || Array.isArray(hamItem)) continue;
+    const kayit = hamItem as Record<string, unknown>;
+    const markaAnahtari = (metinVeyaNull(kayit.brand) ?? "").toLocaleLowerCase("tr-TR");
+    if (!markaAnahtari || markaAlanHaritasi.has(markaAnahtari)) continue;
+    const alan = kilitliResmiAlanAdiSec([kayit.official_domain, kayit.official_product_url]);
+    if (alan) markaAlanHaritasi.set(markaAnahtari, alan);
+  }
   const kartlar: GoogleFaturaUrunKarti[] = [];
 
   hamItems.forEach((hamItem, sira) => {
@@ -551,21 +560,21 @@ function googleFaturaHamKartlariCoz(
         ]
       : [];
 
+    const satirMarkaAnahtari = (temizMetinVeyaNull(temiz.brand) ?? "").toLocaleLowerCase("tr-TR");
+    const markaKilitliAlan = satirMarkaAnahtari ? (markaAlanHaritasi.get(satirMarkaAnahtari) ?? null) : null;
     const fallbackAlan = cokSatirliMi
-      ? kilitliResmiAlanAdiSec(satirAlintiUrlleri)
-      : kilitliResmiAlanAdiSec(webUrller);
+      ? kilitliResmiAlanAdiSec(satirAlintiUrlleri) ?? markaKilitliAlan
+      : kilitliResmiAlanAdiSec(webUrller) ?? markaKilitliAlan;
     const tespitEdilenAlan =
       kilitliResmiAlanAdiSec([temiz.official_domain, temiz.official_product_url]) ?? fallbackAlan;
 
     const hamGorseller = Array.isArray(temiz.image_urls) ? temiz.image_urls : [];
     const tumAdaylar = cokSatirliMi ? hamGorseller : [...hamGorseller, ...gorselUrller];
-    const imageUrls = tespitEdilenAlan
-      ? gorselAdaylariniSuz({
-          adaylar: tumAdaylar,
-          seciliGorsel: temiz.selected_image_url,
-          tespitEdilenAlan,
-        })
-      : [];
+    const imageUrls = gorselAdaylariniSuz({
+      adaylar: tumAdaylar,
+      seciliGorsel: temiz.selected_image_url,
+      tespitEdilenAlan,
+    });
 
     let officialProductUrl: string | null = null;
     if (tespitEdilenAlan) {
@@ -1161,7 +1170,8 @@ export async function googleFaturaInteractionBaslat(
     veri = yanit && typeof yanit === "object" ? (yanit as unknown as Record<string, unknown>) : null;
     break;
   } catch (hata) {
-    if (hataDurumKodu(hata) === 500 && deneme < 2) {
+    const durumKodu = hataDurumKodu(hata);
+      if ((durumKodu === 500 || durumKodu === 502 || durumKodu === 503 || durumKodu === 504) && deneme < 2) {
       const temelBeklemeMs = 1000 * 2 ** deneme;
       const rastgelePayMs = Math.floor(Math.random() * 250);
       await new Promise((coz) => setTimeout(coz, temelBeklemeMs + rastgelePayMs));
