@@ -407,6 +407,106 @@ export async function parmakIzindenIslemBul(
   return (say.count ?? 0) > 0 ? String(is.data.id) : null;
 }
 
+export function oncekiIslemSaglikliMi(onceki: KayitliIslem): boolean {
+  if (!onceki.satirlar.length) return false;
+  if (onceki.belgeUyarisi?.trim()) return false;
+  if (typeof onceki.belgeAdedi === "number" && onceki.belgeAdedi > 0) {
+    const toplamAdet = onceki.satirlar.reduce((toplam, satir) => toplam + (satir.adet ?? 0), 0);
+    if (toplamAdet !== onceki.belgeAdedi) return false;
+  }
+  if (onceki.aramaDurumu?.sinirDoldu === true) return false;
+  const kumeIsleri = (onceki.aramaDurumu as { kumeIsleri?: unknown } | undefined)?.kumeIsleri;
+  if (
+    Array.isArray(kumeIsleri) &&
+    kumeIsleri.some(
+      (kume) => !kume || typeof kume !== "object" || (kume as { status?: unknown }).status !== "completed",
+    )
+  ) {
+    return false;
+  }
+  if (onceki.satirlar.some((satir) => satir.sonuc === "iz-yok" || !satir.katalog?.kaynak?.trim())) {
+    return false;
+  }
+  if (
+    onceki.aramaDurumu !== undefined &&
+    onceki.satirlar.some(
+      (satir) =>
+        !satir.gorsel &&
+        !(satir.katalog?.gorseller?.length) &&
+        !(satir.katalog?.gorselAdaylari?.length),
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export async function oncekiSahipMudahalesiVarMi(
+  admin: SupabaseClient,
+  storeId: string,
+  onceki: KayitliIslem,
+): Promise<boolean> {
+  if (
+    onceki.satirlar.some(
+      (satir) =>
+        satir.sahipDurumu?.onayli === true ||
+        Boolean(satir.sahipDurumu?.satisFiyati?.trim()) ||
+        (satir.sahipDurumu?.esnafGorselleri?.length ?? 0) > 0,
+    )
+  ) {
+    return true;
+  }
+  const urunIdleri = [
+    ...new Set(
+      onceki.satirlar
+        .map((satir) => satir.urunId)
+        .filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+    ),
+  ];
+  if (!urunIdleri.length) return false;
+  const { data } = await admin
+    .from("products")
+    .select("id")
+    .eq("store_id", storeId)
+    .in("id", urunIdleri)
+    .eq("is_visible", true)
+    .limit(1);
+  return Array.isArray(data) && data.length > 0;
+}
+
+export async function hataliOncekiIslemiSifirla(
+  admin: SupabaseClient,
+  storeId: string,
+  onceki: KayitliIslem,
+): Promise<void> {
+  const taslakUrunIdleri = [
+    ...new Set(
+      onceki.satirlar
+        .map((satir) => satir.urunId)
+        .filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+    ),
+  ];
+  if (taslakUrunIdleri.length > 0) {
+    const { error: urunSilmeHatasi } = await admin
+      .from("products")
+      .delete()
+      .eq("store_id", storeId)
+      .in("id", taslakUrunIdleri)
+      .eq("is_visible", false);
+    if (urunSilmeHatasi) {
+      throw new Error("ONCEKI_TASLAK_SILINEMEDI");
+    }
+  }
+  const { error: isSilmeHatasi } = await admin
+    .from("invoice_jobs")
+    .delete()
+    .eq("id", onceki.islemKimligi)
+    .eq("store_id", storeId);
+  if (isSilmeHatasi) {
+    throw new Error("ONCEKI_ISLEM_SILINEMEDI");
+  }
+}
+
 export async function sahipDurumlariniKaydet(
   admin: SupabaseClient,
   storeId: string,

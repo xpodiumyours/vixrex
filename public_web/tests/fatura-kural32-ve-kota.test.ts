@@ -152,40 +152,42 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
   it("resmiUrunSayfasiGroundingIleBul API anahtarını URL yerine x-goog-api-key başlığında gönderir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyGroundingHeaderKey");
     let yakalananUrl = "";
-    let yakalananHeaders: Record<string, string> = {};
-    const fetcher = vi.fn(async (url, init) => {
-      yakalananUrl = String(url);
-      yakalananHeaders = (init?.headers ?? {}) as Record<string, string>;
-      return {
-        ok: true,
-        json: async () => ({
-          candidates: [
+    let yakalananHeaders = new Headers();
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      yakalananUrl = input instanceof Request ? input.url : String(input);
+      yakalananHeaders = new Headers(input instanceof Request ? input.headers : init?.headers);
+      return new Response(
+        JSON.stringify({
+          id: "int_grounding_hdr_1",
+          status: "completed",
+          steps: [
             {
-              content: {
-                parts: [
-                  {
-                    text: JSON.stringify({
-                      official_domain: "vestel.com.tr",
-                      official_product_url: "https://www.vestel.com.tr/tv",
-                      official_name: "Vestel TV",
-                      image_urls: ["https://www.vestel.com.tr/tv.jpg"],
-                    }),
-                  },
-                ],
-              },
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    official_domain: "vestel.com.tr",
+                    official_product_url: "https://www.vestel.com.tr/tv",
+                    official_name: "Vestel TV",
+                    image_urls: ["https://www.vestel.com.tr/tv.jpg"],
+                  }),
+                },
+              ],
             },
           ],
         }),
-      };
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
     }) as unknown as typeof fetch;
 
     const sonuc = await resmiUrunSayfasiGroundingIleBul({ urunAdi: "Vestel TV" }, fetcher);
     expect(sonuc).not.toBeNull();
     expect(yakalananUrl).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
     );
     expect(yakalananUrl).not.toContain("key=");
-    expect(yakalananHeaders["x-goog-api-key"]).toBe("AIzaSyGroundingHeaderKey");
+    expect(yakalananHeaders.get("x-goog-api-key")).toBe("AIzaSyGroundingHeaderKey");
   });
 
   it("OpenRouter yedek hattı islemKaydet çağrısında 4 sütunlu ticari sırları boş/null kaydeder ve birimFiyat korur", async () => {

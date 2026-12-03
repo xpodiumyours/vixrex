@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { kaynakGorselleriniHazirla, sayfaGorselAlanAdlari } from "@/lib/faturaGorsel";
+import { kaynakGorselleriniHazirla } from "@/lib/faturaGorsel";
+import { gorselAdaylariniSuz } from "@/lib/faturaUrunHazirlama";
 
 const depo = {
   storage: {
@@ -26,13 +27,16 @@ it("üretici alan adı dışındaki görsel kaynak-uyumsuz diye reddedilir", asy
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-it("resmî sayfanın og:image alan adı izin listesine katılır", async () => {
-  const fetcher = vi.fn(async () => new Response(
-    '<html><head><meta property="og:image" content="https://cdn.myikas.com/urun.webp"/></head></html>',
-    { status: 200, headers: { "content-type": "text/html" } },
-  ));
-  const alanlar = await sayfaGorselAlanAdlari("https://sehermensucat.com/urun", fetcher as never);
-  expect([...alanlar].sort()).toEqual(["cdn.myikas.com", "sehermensucat.com"]);
+it("resmiSayfaDogrulandi true oldugunda ozel uretici CDN kabul edilir, dsmcdn.com pazaryeri reddedilir", () => {
+  const suzulen = gorselAdaylariniSuz({
+    adaylar: [
+      "https://cdn.ozel-uretici.com/urun.webp",
+      "https://cdn.dsmcdn.com/mnresize/1200/1800/urun.jpg",
+    ],
+    tespitEdilenAlan: "ozel-uretici.com.tr",
+    resmiSayfaDogrulandi: true,
+  });
+  expect(suzulen).toEqual(["https://cdn.ozel-uretici.com/urun.webp"]);
 });
 
 it("alt alan adı üretici alanına aitse reddedilmez, indirilmeye çalışılır", async () => {

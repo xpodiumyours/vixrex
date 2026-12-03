@@ -16,6 +16,13 @@ import {
 } from "@/lib/faturaUrunHazirlama";
 import ProductCatalog, { CatalogProductImage } from "@/app/v/[slug]/ProductCatalog";
 
+function jsonResponse(veri: unknown, status = 200): Response {
+  return new Response(JSON.stringify(veri), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
   const originalApiKey = process.env.GEMINI_API_KEY;
 
@@ -30,37 +37,35 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
   // a) Pazaryeri reddi (Trendyol/Amazon vb. null döner ve pazaryeri görselleri filtrelenir)
   it("pazaryeri reddi: Trendyol/Amazon domain ve görselleri kesinlikle reddedilir", async () => {
     const fakeTrendyolResponse = {
-      candidates: [
+      id: "int_trendyol_1",
+      status: "completed",
+      steps: [
         {
-          content: {
-            parts: [
-              {
-                text: JSON.stringify({
-                  official_domain: "trendyol.com",
-                  official_product_url: "https://www.trendyol.com/marka/urun-p-123456",
-                  official_name: "Marka Elbise",
-                  brand: "Marka",
-                  image_urls: [
-                    "https://cdn.dsmcdn.com/mnresize/1200/1800/product.jpg",
-                    "https://images.trendyol.com/p.jpg",
-                  ],
-                }),
-              },
-            ],
-          },
-          groundingMetadata: {
-            groundingChunks: [
-              { web: { uri: "https://www.trendyol.com/marka/urun-p-123456" } },
-            ],
-          },
+          type: "google_search_result",
+          result: [{ url: "https://www.trendyol.com/marka/urun-p-123456" }],
+        },
+        {
+          type: "model_output",
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                official_domain: "trendyol.com",
+                official_product_url: "https://www.trendyol.com/marka/urun-p-123456",
+                official_name: "Marka Elbise",
+                brand: "Marka",
+                image_urls: [
+                  "https://cdn.dsmcdn.com/mnresize/1200/1800/product.jpg",
+                  "https://images.trendyol.com/p.jpg",
+                ],
+              }),
+            },
+          ],
         },
       ],
     };
 
-    const trendyolFetcher = vi.fn(async () => ({
-      ok: true,
-      json: async () => fakeTrendyolResponse,
-    })) as unknown as typeof fetch;
+    const trendyolFetcher = vi.fn(async () => jsonResponse(fakeTrendyolResponse)) as unknown as typeof fetch;
 
     const trendyolSonuc = await resmiUrunSayfasiGroundingIleBul(
       { urunAdi: "Marka Elbise", marka: "Marka" },
@@ -69,70 +74,72 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     expect(trendyolSonuc).toBeNull();
 
     const fakeAmazonResponse = {
-      candidates: [
+      id: "int_amazon_1",
+      status: "completed",
+      steps: [
         {
-          content: {
-            parts: [
-              {
-                text: JSON.stringify({
-                  official_domain: "amazon.com.tr",
-                  official_product_url: "https://www.amazon.com.tr/dp/B00EXAMPLE",
-                  official_name: "Amazon Ürün",
-                  brand: "Marka",
-                  image_urls: ["https://media-amazon.com/images/I/product.jpg"],
-                }),
-              },
-            ],
-          },
-          groundingMetadata: {
-            groundingChunks: [
-              { web: { uri: "https://www.amazon.com.tr/dp/B00EXAMPLE" } },
-            ],
-          },
+          type: "google_search_result",
+          result: [{ url: "https://www.amazon.com.tr/dp/B00EXAMPLE" }],
+        },
+        {
+          type: "model_output",
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                official_domain: "amazon.com.tr",
+                official_product_url: "https://www.amazon.com.tr/dp/B00EXAMPLE",
+                official_name: "Amazon Ürün",
+                brand: "Marka",
+                image_urls: ["https://media-amazon.com/images/I/product.jpg"],
+              }),
+            },
+          ],
         },
       ],
     };
 
     const amazonSonuc = await resmiUrunSayfasiGroundingIleBul(
       { urunAdi: "Amazon Ürün" },
-      vi.fn(async () => ({ ok: true, json: async () => fakeAmazonResponse })) as unknown as typeof fetch,
+      vi.fn(async () => jsonResponse(fakeAmazonResponse)) as unknown as typeof fetch,
     );
     expect(amazonSonuc).toBeNull();
 
     // Resmi üretici sitesi kabul edilirken araya karışan pazaryeri görselleri temizlenir
     const fakeMixedImageResponse = {
-      candidates: [
+      id: "int_mixed_1",
+      status: "completed",
+      steps: [
         {
-          content: {
-            parts: [
-              {
-                text: JSON.stringify({
-                  official_domain: "vestel.com.tr",
-                  official_product_url: "https://www.vestel.com.tr/vestel-smart-tv",
-                  official_name: "Vestel Smart TV",
-                  brand: "Vestel",
-                  image_urls: [
-                    "https://cdn.dsmcdn.com/mnresize/tv.jpg",
-                    "https://images.trendyol.com/tv2.jpg",
-                    "https://media-amazon.com/tv3.jpg",
-                    "https://www.vestel.com.tr/media/tv.jpg",
-                  ],
-                }),
-              },
-            ],
-          },
-          groundingMetadata: {
-            groundingChunks: [
-              { web: { uri: "https://www.vestel.com.tr/vestel-smart-tv" } },
-            ],
-          },
+          type: "google_search_result",
+          result: [{ url: "https://www.vestel.com.tr/vestel-smart-tv" }],
+        },
+        {
+          type: "model_output",
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                official_domain: "vestel.com.tr",
+                official_product_url: "https://www.vestel.com.tr/vestel-smart-tv",
+                official_name: "Vestel Smart TV",
+                brand: "Vestel",
+                image_urls: [
+                  "https://cdn.dsmcdn.com/mnresize/tv.jpg",
+                  "https://images.trendyol.com/tv2.jpg",
+                  "https://media-amazon.com/tv3.jpg",
+                  "https://www.vestel.com.tr/media/tv.jpg",
+                ],
+              }),
+            },
+          ],
         },
       ],
     };
 
     const mixedSonuc = await resmiUrunSayfasiGroundingIleBul(
       { urunAdi: "Vestel Smart TV", kilitliAlanAdi: "vestel.com.tr" },
-      vi.fn(async () => ({ ok: true, json: async () => fakeMixedImageResponse })) as unknown as typeof fetch,
+      vi.fn(async () => jsonResponse(fakeMixedImageResponse)) as unknown as typeof fetch,
     );
     expect(mixedSonuc).not.toBeNull();
     expect(mixedSonuc?.resmiSayfa).toBe("https://www.vestel.com.tr/vestel-smart-tv");
@@ -142,26 +149,27 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
   // b) Kilitli domain ihlali (üretici dışı site null döner)
   it("kilitli domain ihlali: üretici dışındaki domainler kesinlikle reddedilir", async () => {
     const fakeOtherDomainResponse = {
-      candidates: [
+      id: "int_other_1",
+      status: "completed",
+      steps: [
         {
-          content: {
-            parts: [
-              {
-                text: JSON.stringify({
-                  official_domain: "beko.com.tr",
-                  official_product_url: "https://www.beko.com.tr/tv",
-                  official_name: "Beko TV",
-                  brand: "Beko",
-                  image_urls: ["https://www.beko.com.tr/tv.jpg"],
-                }),
-              },
-            ],
-          },
-          groundingMetadata: {
-            groundingChunks: [
-              { web: { uri: "https://www.beko.com.tr/tv" } },
-            ],
-          },
+          type: "google_search_result",
+          result: [{ url: "https://www.beko.com.tr/tv" }],
+        },
+        {
+          type: "model_output",
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                official_domain: "beko.com.tr",
+                official_product_url: "https://www.beko.com.tr/tv",
+                official_name: "Beko TV",
+                brand: "Beko",
+                image_urls: ["https://www.beko.com.tr/tv.jpg"],
+              }),
+            },
+          ],
         },
       ],
     };
@@ -172,7 +180,7 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
         marka: "Vestel",
         kilitliAlanAdi: "vestel.com.tr",
       },
-      vi.fn(async () => ({ ok: true, json: async () => fakeOtherDomainResponse })) as unknown as typeof fetch,
+      vi.fn(async () => jsonResponse(fakeOtherDomainResponse)) as unknown as typeof fetch,
     );
 
     expect(kilitliSonuc).toBeNull();
@@ -181,31 +189,29 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
   it("kural 32 sızıntı testi: 4 sütunlu ticari sır (VKN/TCKN/IBAN/ETTN/faturaNo/iskonto) arama promptuna sızmaz", async () => {
     let yakalananIstekGovdesi = "";
 
-    const captureFetcher = vi.fn(async (_url, init) => {
-      if (init?.body) {
-        yakalananIstekGovdesi = String(init.body);
-      }
-      return {
-        ok: true,
-        json: async () => ({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  {
-                    text: JSON.stringify({
-                      official_domain: "vestel.com.tr",
-                      official_product_url: "https://www.vestel.com.tr/tv",
-                      official_name: "Vestel TV",
-                      image_urls: ["https://www.vestel.com.tr/tv.jpg"],
-                    }),
-                  },
-                ],
+    const captureFetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      yakalananIstekGovdesi =
+        input instanceof Request ? await input.text() : String(init?.body ?? "");
+      return jsonResponse({
+        id: "int_k32_1",
+        status: "completed",
+        steps: [
+          {
+            type: "model_output",
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  official_domain: "vestel.com.tr",
+                  official_product_url: "https://www.vestel.com.tr/tv",
+                  official_name: "Vestel TV",
+                  image_urls: ["https://www.vestel.com.tr/tv.jpg"],
+                }),
               },
-            },
-          ],
-        }),
-      };
+            ],
+          },
+        ],
+      });
     }) as unknown as typeof fetch;
 
     const riskliGirdi: GroundingAramaGirdisi & Record<string, unknown> = {
@@ -240,9 +246,8 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     expect(yakalananIstekGovdesi).not.toContain("9998887776");
     expect(yakalananIstekGovdesi).not.toContain("TR330006100519786457841326");
 
-    expect(yakalananIstekGovdesi).toContain(
-      '"tools":[{"googleSearch":{}},{"urlContext":{}}]',
-    );
+    const istekJson = JSON.parse(yakalananIstekGovdesi) as { tools?: unknown[] };
+    expect(istekJson.tools).toEqual([{ type: "google_search" }, { type: "url_context" }]);
   });
 
   // d) Telif kalkanı vitrin testi (tüketicide kalkan, esnafta tam görsel)
@@ -313,11 +318,9 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     );
     expect(timeoutResult).toBeNull();
 
-    const http500Fetcher = vi.fn(async () => ({
-      ok: false,
-      status: 500,
-      json: async () => ({ error: { message: "Internal Google API Error" } }),
-    })) as unknown as typeof fetch;
+    const http500Fetcher = vi.fn(async () =>
+      jsonResponse({ error: { message: "Internal Google API Error" } }, 500),
+    ) as unknown as typeof fetch;
 
     const http500Result = await resmiUrunSayfasiGroundingIleBul(
       { urunAdi: "Vestel Smart TV" },
@@ -326,37 +329,8 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     expect(http500Result).toBeNull();
   });
 
-  it("kayitliFaturaKatalogunuUygula grounding gorsellerini satir.izinliGorseller kumesine ekler", async () => {
-    const groundingFetcher = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    official_domain: "vestel.com.tr",
-                    official_product_url: "https://www.vestel.com.tr/tv",
-                    official_name: "Vestel 55UA9600 Smart TV",
-                    brand: "Vestel",
-                    description: "4K Smart TV",
-                    category: "",
-                    image_urls: ["https://www.vestel.com.tr/media/tv-1.jpg"],
-                  }),
-                },
-              ],
-            },
-            groundingMetadata: {
-              groundingChunks: [
-                { web: { uri: "https://www.vestel.com.tr/tv" } },
-                { image: { uri: "https://www.vestel.com.tr/media/tv-2.webp" } },
-              ],
-            },
-          },
-        ],
-      }),
-    })) as unknown as typeof fetch;
+  it("kayitliFaturaKatalogunuUygula gizli senkron ag cagrisi yapmadan kayitli Google katalog gorsellerini (denied olmayanlari) satir.izinliGorseller kumesine ekler", async () => {
+    const groundingFetcher = vi.fn() as unknown as typeof fetch;
 
     const girdi: HazirUrunGirdisi = {
       name: "Vestel TV",
@@ -375,10 +349,24 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
 
     const satir: DogrulanmisSatir = {
       satirId: "satir-1",
-      sonuc: "eksik",
+      sonuc: "kanitli",
       urunId: null,
       izinliGorseller: new Set<string>(),
-      katalog: null,
+      gorselHakDurumlari: new Map([
+        ["https://www.vestel.com.tr/media/tv-yasakli.jpg", "denied"],
+      ]),
+      katalog: {
+        resmiAd: "Vestel 55UA9600 Smart TV",
+        marka: "Vestel",
+        kaynak: "https://www.vestel.com.tr/tv",
+        aciklama: "4K Smart TV",
+        selected_image_url: "https://www.vestel.com.tr/media/tv-1.jpg",
+        gorseller: [
+          "https://www.vestel.com.tr/media/tv-2.webp",
+          "https://www.vestel.com.tr/media/tv-yasakli.jpg",
+          "https://cdn.dsmcdn.com/korsan.jpg",
+        ],
+      },
       alisBirimFiyati: null,
       varyant: "",
       beden: "",
@@ -398,8 +386,11 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     });
 
     expect(hata).toBeNull();
+    expect(groundingFetcher).not.toHaveBeenCalled();
     expect(satir.izinliGorseller.has("https://www.vestel.com.tr/media/tv-1.jpg")).toBe(true);
     expect(satir.izinliGorseller.has("https://www.vestel.com.tr/media/tv-2.webp")).toBe(true);
+    expect(satir.izinliGorseller.has("https://www.vestel.com.tr/media/tv-yasakli.jpg")).toBe(false);
+    expect(satir.izinliGorseller.has("https://cdn.dsmcdn.com/korsan.jpg")).toBe(false);
     expect(girdi.imageUrls).toContain("https://www.vestel.com.tr/media/tv-1.jpg");
     expect(girdi.imageUrls).toContain("https://www.vestel.com.tr/media/tv-2.webp");
   });
@@ -454,10 +445,7 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     expect(groundingFetcher).not.toHaveBeenCalled();
     expect(girdi.imageUrls).toContain("https://www.bosch-home.com.tr/media/twk7203.jpg");
 
-    const pazaryeriFetcher = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ candidates: [] }),
-    })) as unknown as typeof fetch;
+    const pazaryeriFetcher = vi.fn() as unknown as typeof fetch;
 
     const pazaryeriSatir: DogrulanmisSatir = {
       ...satir,
@@ -481,7 +469,7 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
       fetcher: pazaryeriFetcher,
     });
 
-    expect(pazaryeriFetcher).toHaveBeenCalledTimes(1);
+    expect(pazaryeriFetcher).not.toHaveBeenCalled();
     expect(pazaryeriHata).toBe("Kayıtlı resmî ürün kaynağı eksik; yeniden eşleştir.");
   });
 

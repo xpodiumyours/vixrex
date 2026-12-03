@@ -6,7 +6,14 @@ import { fingerprintClient, getClientIp } from "@/lib/rentDemoSecurity";
 import { belgeParmakIzi } from "@/lib/faturaIslemKaydi";
 import { faturaPrizAnahtari } from "@/lib/faturaPriz";
 import { faturaTaslakYanitiniHazirla } from "@/lib/faturaOtomatikTaslakKaydi";
-import { islemiYukle, parmakIzindenIslemBul } from "@/lib/faturaIslemOku";
+import {
+  hataliOncekiIslemiSifirla,
+  islemiYukle,
+  oncekiIslemSaglikliMi,
+  oncekiSahipMudahalesiVarMi,
+  parmakIzindenIslemBul,
+  type KayitliIslem,
+} from "@/lib/faturaIslemOku";
 import { faturayiArkaPlanaGonder, bekleyenFaturaYaniti, arkaPlanFaturaHatasi, basarisizKartIsiniTekrarDene } from "@/lib/faturaArkaPlanIslemi";
 
 export const dynamic = "force-dynamic";
@@ -112,6 +119,7 @@ export async function POST(request: NextRequest) {
   const slug = String(form.get("slug") ?? "").trim();
   const dosyalar = form.getAll("dosya");
   const editToken = String(form.get("editToken") ?? "").trim();
+  const yenidenOku = String(form.get("yenidenOku") ?? "").trim() === "1";
   if (!slug) return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
   if (!dosyalar.length || dosyalar.some((d) => !(d instanceof File))) return NextResponse.json({ hata: "Fatura fotoğrafı bulunamadı." }, { status: 400 });
   if (dosyalar.length > MAKS_SAYFA) return NextResponse.json({ hata: "Tek faturada en fazla 3 sayfa fotoğrafı yüklenebilir." }, { status: 413 });
@@ -167,14 +175,19 @@ export async function POST(request: NextRequest) {
   const parmakIzi = belgeParmakIzi(ozet);
   const eskiId = await parmakIzindenIslemBul(admin, storeId, parmakIzi);
   const onceki = eskiId ? await islemiYukle(admin, storeId, eskiId) : null;
+  let sifirlanacakOnceki: KayitliIslem | null = null;
   if (onceki?.satirlar.length) {
-    const sonuc = await faturaTaslakYanitiniHazirla(admin, storeId, ownerSlug, onceki);
-    return oturumCereziniEkle(
-      NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
-      yeniOturumCerez,
-    );
-  }
-  if (eskiId && await basarisizKartIsiniTekrarDene(admin, storeId, eskiId)) {
+    const sahipMudahalesi = await oncekiSahipMudahalesiVarMi(admin, storeId, onceki);
+    const sifirlanmali = !sahipMudahalesi && (yenidenOku || !oncekiIslemSaglikliMi(onceki));
+    if (!sifirlanmali) {
+      const sonuc = await faturaTaslakYanitiniHazirla(admin, storeId, ownerSlug, onceki);
+      return oturumCereziniEkle(
+        NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
+        yeniOturumCerez,
+      );
+    }
+    sifirlanacakOnceki = onceki;
+  } else if (eskiId && await basarisizKartIsiniTekrarDene(admin, storeId, eskiId)) {
     return oturumCereziniEkle(
       NextResponse.json(bekleyenFaturaYaniti(eskiId), { status: 202, headers: { "Cache-Control": "private, no-store" } }),
       yeniOturumCerez,
@@ -185,11 +198,19 @@ export async function POST(request: NextRequest) {
   // en fazla 2 farklı fatura + IP kotası + sistem geneli tavan.
   const yayinlanmamisMisafir = magaza.data?.is_published === false && !magaza.data?.user_id;
   if (yayinlanmamisMisafir) {
-    const { count: mevcutFaturaSayisi } = await admin
+    const faturaSayisiSorgusu = admin
       .from("invoice_jobs")
       .select("id", { count: "exact", head: true })
       .eq("store_id", storeId);
-    if ((mevcutFaturaSayisi ?? 0) >= TASLAK_MAKS_FARKLI_FATURA) {
+    const { count: hamFaturaSayisi } =
+      sifirlanacakOnceki && typeof faturaSayisiSorgusu.neq === "function"
+        ? await faturaSayisiSorgusu.neq("id", sifirlanacakOnceki.islemKimligi)
+        : await faturaSayisiSorgusu;
+    const mevcutFaturaSayisi =
+      sifirlanacakOnceki && typeof faturaSayisiSorgusu.neq !== "function"
+        ? Math.max(0, (hamFaturaSayisi ?? 0) - 1)
+        : (hamFaturaSayisi ?? 0);
+    if (mevcutFaturaSayisi >= TASLAK_MAKS_FARKLI_FATURA) {
       return oturumCereziniEkle(
         NextResponse.json(
           {
@@ -243,6 +264,20 @@ export async function POST(request: NextRequest) {
       NextResponse.json({ hata: "Fatura okuyucu hazır değil." }, { status: 503 }),
       yeniOturumCerez,
     );
+  }
+  if (sifirlanacakOnceki) {
+    try {
+      await hataliOncekiIslemiSifirla(admin, storeId, sifirlanacakOnceki);
+    } catch (err) {
+      console.error("[fatura-oku] hatali onceki islem sifirlanamadi", {
+        jobId: sifirlanacakOnceki.islemKimligi,
+        hata: err instanceof Error ? err.message : String(err),
+      });
+      return oturumCereziniEkle(
+        NextResponse.json({ hata: "Önceki eksik fatura sıfırlanamadı. Tekrar dene." }, { status: 503 }),
+        yeniOturumCerez,
+      );
+    }
   }
   const fotograflar = baytlar.map((b, i) => `data:${turler[i]};base64,${Buffer.from(b).toString("base64")}`);
   try {

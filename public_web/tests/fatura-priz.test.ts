@@ -498,13 +498,22 @@ describe("fatura priz - tak-cikar", () => {
     vi.stubEnv("FATURA_PRIZ_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyGeminiDirectFlow");
 
+    let postSirasi = 0;
+    let getSirasi = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const method = input instanceof Request ? input.method : String(init?.method ?? "GET");
       if (method === "POST") {
-        return new Response(JSON.stringify({ id: "int_gemini_1", status: "in_progress" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
+        postSirasi += 1;
+        return new Response(
+          JSON.stringify({
+            id: postSirasi === 1 ? "int_gemini_1" : "int_gemini_kume_1",
+            status: "in_progress",
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        );
       }
       if (method === "DELETE") {
         return new Response(JSON.stringify({}), {
@@ -512,9 +521,50 @@ describe("fatura priz - tak-cikar", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
+      getSirasi += 1;
+      if (getSirasi === 1) {
+        return new Response(
+          JSON.stringify({
+            id: "int_gemini_1",
+            model: "gemini-4-hydrogen",
+            status: "completed",
+            steps: [
+              {
+                type: "model_output",
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify({
+                      supplier_website_hint: "https://www.bosch-home.com.tr",
+                      items: [
+                        {
+                          row_id: "1",
+                          raw_product_name: "Bosch TWK7203 Su Isıtıcı",
+                          brand: "Bosch",
+                          model: "TWK7203",
+                          barcode: "4242002975658",
+                          variant: "Inox",
+                          size: "1.7 L",
+                          quantity: 3,
+                          unit: "adet",
+                          unit_price: 420.5,
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            ],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        );
+      }
       return new Response(
         JSON.stringify({
-          id: "int_gemini_1",
+          id: "int_gemini_kume_1",
           model: "gemini-4-hydrogen",
           status: "completed",
           steps: [
@@ -598,11 +648,14 @@ describe("fatura priz - tak-cikar", () => {
           if (payload.discovery_state && typeof payload.discovery_state === "object") {
             Object.assign(kayitliDiscovery, payload.discovery_state);
           }
-          return {
-            eq: () => ({
-              eq: async () => ({ data: null, error: null }),
-            }),
+          const zincir = {
+            eq: () => zincir,
+            is: () => zincir,
+            select: async () => ({ data: [{ id: "islem-gemini-1" }], error: null }),
+            then: (resolve: (val: { data: null; error: null }) => unknown) =>
+              Promise.resolve(resolve({ data: null, error: null })),
           };
+          return zincir;
         },
       }),
       rpc: rpcSpy,
@@ -620,6 +673,14 @@ describe("fatura priz - tak-cikar", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(kayitliDiscovery.googleInteractionId).toBe("int_gemini_1");
     expect(kayitliDiscovery.googleInteractionStatus).toBe("in_progress");
+
+    const ilkBekleyen = await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-esnaf", "islem-gemini-1");
+    expect(ilkBekleyen).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      islemKimligi: "islem-gemini-1",
+      asama: "kartlaniyor",
+    });
 
     const bekleyen = await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-esnaf", "islem-gemini-1");
     expect(bekleyen).toMatchObject({

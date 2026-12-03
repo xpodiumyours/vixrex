@@ -71,42 +71,44 @@ describe("VixRex Türkiye Üretici Gerçekliği & Boş Kart Yok Sözleşmesi", (
     expect(TURKIYE_FATURA_KISALTMA_TALIMATI).toContain("akinoncloudcdn.com");
   });
 
-  it("sayfaGorselAlanAdlari ile bilinmeyen kurumsal CDN alan adini kurtarir, pazaryerini kurtarmaz", async () => {
-    const fetcher = vi.fn(async (url: string) => {
-      if (url.includes("generativelanguage.googleapis.com")) {
-        return {
-          ok: true,
-          json: async () => ({
-            candidates: [
-              {
-                content: {
-                  parts: [
-                    {
-                      text: JSON.stringify({
-                        official_domain: "mavi.com",
-                        official_product_url: "https://www.mavi.com/jake-slim-fit-jean",
-                        official_name: "Jake Slim Fit Jean Pantolon",
-                        brand: "Mavi",
-                        description: "Esnek denim pantolon",
-                        category: "Pantolon",
-                        selected_image_url: "https://media.ozel-marka-cdn.net/mavi/jake-main.jpg",
-                        image_urls: [
-                          "https://media.ozel-marka-cdn.net/mavi/jake-main.jpg",
-                          "https://media.ozel-marka-cdn.net/mavi/jake-side.jpg",
-                          "https://cdn.dsmcdn.com/korsan.jpg",
-                        ],
-                      }),
-                    },
-                  ],
-                },
-              },
-            ],
-          }),
-        };
-      }
+  it("resmiUrunSayfasiGroundingIleBul HTML kazimadan Interactions yanitiyla ozel CDN gorselini kabul eder, pazaryeri gorselini eler", async () => {
+    const yakalananUrller: string[] = [];
+    const yakalananRevizyonlar: Array<string | null> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
+      yakalananUrller.push(url);
+      yakalananRevizyonlar.push(headers.get("Api-Revision"));
       return new Response(
-        '<html><head><meta property="og:image" content="https://media.ozel-marka-cdn.net/mavi/jake-main.jpg"/><meta name="twitter:image" content="https://cdn.dsmcdn.com/korsan-og.jpg"/></head></html>',
-        { status: 200, headers: { "content-type": "text/html" } },
+        JSON.stringify({
+          id: "int_ozel_cdn_test",
+          status: "completed",
+          steps: [
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    official_domain: "mavi.com",
+                    official_product_url: "https://www.mavi.com/jake-slim-fit-jean",
+                    official_name: "Jake Slim Fit Jean Pantolon",
+                    brand: "Mavi",
+                    description: "Esnek denim pantolon",
+                    category: "Pantolon",
+                    selected_image_url: "https://media.ozel-marka-cdn.net/mavi/jake-main.jpg",
+                    image_urls: [
+                      "https://media.ozel-marka-cdn.net/mavi/jake-main.jpg",
+                      "https://media.ozel-marka-cdn.net/mavi/jake-side.jpg",
+                      "https://cdn.dsmcdn.com/korsan.jpg",
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
       );
     }) as unknown as typeof fetch;
 
@@ -115,6 +117,9 @@ describe("VixRex Türkiye Üretici Gerçekliği & Boş Kart Yok Sözleşmesi", (
       fetcher,
     );
 
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(yakalananUrller[0]).toContain("/v1beta/interactions");
+    expect(yakalananRevizyonlar[0]).toBeTruthy();
     expect(sonuc).not.toBeNull();
     expect(sonuc?.resmiSayfa).toBe("https://www.mavi.com/jake-slim-fit-jean");
     expect(sonuc?.selectedImageUrl).toBe("https://media.ozel-marka-cdn.net/mavi/jake-main.jpg");
@@ -473,51 +478,53 @@ describe("VixRex Türkiye Üretici Gerçekliği & Boş Kart Yok Sözleşmesi", (
     expect(girdi.imageUrls[0]).toBe(ana);
   });
 
-  it("resmi Gemini API GroundingChunk.image.imageUri ve urlContextMetadata.urlMetadata alanlarını doğru çözer", async () => {
-    const fetcher = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    official_domain: "mavi.com",
-                    official_product_url: null,
-                    official_name: "Mavi Denim Ceket",
-                    brand: "Mavi",
-                    image_urls: [],
-                  }),
-                },
-              ],
-            },
-            groundingMetadata: {
-              groundingChunks: [
-                {
-                  image: {
-                    imageUri: "https://img-mavi.akinoncdn.com/products/ceket-ana.jpg",
-                    sourceUri: "https://www.mavi.com/denim-ceket",
+  it("resmi Gemini API GroundingChunk.image.imageUri ve urlContextMetadata.urlMetadata alanlarını Interactions SDK üzerinden doğru çözer", async () => {
+    const fetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      official_domain: "mavi.com",
+                      official_product_url: null,
+                      official_name: "Mavi Denim Ceket",
+                      brand: "Mavi",
+                      image_urls: [],
+                    }),
                   },
-                },
-              ],
+                ],
+              },
+              groundingMetadata: {
+                groundingChunks: [
+                  {
+                    image: {
+                      imageUri: "https://img-mavi.akinoncdn.com/products/ceket-ana.jpg",
+                      sourceUri: "https://www.mavi.com/denim-ceket",
+                    },
+                  },
+                ],
+              },
+              urlContextMetadata: {
+                urlMetadata: [
+                  {
+                    retrievedUrl: "https://www.mavi.com/basarisiz-sayfa",
+                    urlRetrievalStatus: "URL_RETRIEVAL_STATUS_ERROR",
+                  },
+                  {
+                    retrievedUrl: "https://www.mavi.com/denim-ceket",
+                    urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS",
+                  },
+                ],
+              },
             },
-            urlContextMetadata: {
-              urlMetadata: [
-                {
-                  retrievedUrl: "https://www.mavi.com/basarisiz-sayfa",
-                  urlRetrievalStatus: "URL_RETRIEVAL_STATUS_ERROR",
-                },
-                {
-                  retrievedUrl: "https://www.mavi.com/denim-ceket",
-                  urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS",
-                },
-              ],
-            },
-          },
-        ],
-      }),
-    })) as unknown as typeof fetch;
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
 
     const sonuc = await resmiUrunSayfasiGroundingIleBul(
       { urunAdi: "MAVI DNM CKT", marka: "Mavi" },

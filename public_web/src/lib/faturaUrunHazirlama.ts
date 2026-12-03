@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { GoogleGenAI } from "@google/genai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DogrulanmisSatir } from "@/lib/faturaUrunBaglantisi";
 import type { HazirUrunGirdisi } from "@/lib/productIntake";
@@ -6,15 +7,14 @@ import { normalizeProductVariants } from "@/lib/productRichData";
 import { yonetilenUrunGorseliMi } from "@/lib/productImagePolicy";
 import {
   kaynakGorselleriniHazirla,
-  gorselsizSatirlariTamamla,
   logoVeyaTemaGorseliMi,
-  sayfaGorselAlanAdlari,
 } from "@/lib/faturaGorsel";
+import { GEMINI_INTERACTIONS_REVIZYON, geminiFaturaModeli } from "@/lib/faturaPrizAyarlari";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { kategoriBirlestir } from "@/lib/kategoriBirlesim";
 import { gorselHakKaydiniRaporla } from "@/lib/faturaGorselHakDenetimi";
 
-const PAZARYERI_VEYA_ARACI_ALANLAR = new Set([
+const ARACI_VE_PAZARYERI_ALANLARI = new Set([
   "trendyol.com",
   "hepsiburada.com",
   "n11.com",
@@ -51,6 +51,17 @@ const PAZARYERI_VEYA_ARACI_ALANLAR = new Set([
   "n11cdn.com",
   "media-amazon.com",
   "ssl-images-amazon.com",
+  "alicdn.com",
+  "kwcdn.com",
+  "ltwebstatic.com",
+  "etsystatic.com",
+  "fbcdn.net",
+  "cdninstagram.com",
+  "ytimg.com",
+  "twimg.com",
+  "pinimg.com",
+  "gstatic.com",
+  "googleusercontent.com",
   "bit.ly",
   "tinyurl.com",
   "ty.gl",
@@ -100,6 +111,16 @@ const MESRU_ETICARET_CDN_ALANLARI = new Set([
   "mediacdn.com",
   "fashfed.com",
   "sercdn.com",
+  "imagedelivery.net",
+  "wp.com",
+  "wixstatic.com",
+  "website-files.com",
+  "ctfassets.net",
+  "sanity.io",
+  "jsdelivr.net",
+  "vtexassets.com",
+  "bigcommerce.com",
+  "magento.cloud",
 ]);
 
 const RENK_KISALTMALARI: Record<string, string> = {
@@ -256,7 +277,7 @@ export function alanAdiCikar(deger: unknown): string {
 export function pazaryeriVeyaAraciMi(deger: unknown): boolean {
   const host = alanAdiCikar(deger);
   if (!host) return true;
-  for (const alan of PAZARYERI_VEYA_ARACI_ALANLAR) {
+  for (const alan of ARACI_VE_PAZARYERI_ALANLARI) {
     if (host === alan || host.endsWith(`.${alan}`)) return true;
   }
   return false;
@@ -282,6 +303,7 @@ export function mesruEticaretCdnMi(deger: unknown): boolean {
 export interface AlanAdiUygunlukSecenekleri {
   gorsel?: boolean;
   izinliGorselAlanlari?: readonly string[];
+  resmiSayfaDogrulandi?: boolean;
 }
 
 export function resmiAlanAdiUygunMu(
@@ -299,12 +321,14 @@ export function resmiAlanAdiUygunMu(
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return false;
   const adayHost = alanAdiCikar(url.hostname);
   if (!adayHost || pazaryeriVeyaAraciMi(adayHost)) return false;
+  if (secenekler?.gorsel === false && mesruEticaretCdnMi(adayHost)) return false;
   const kilitli = alanAdiCikar(kilitliResmiAlan);
   if (!kilitli || pazaryeriVeyaAraciMi(kilitli)) return true;
   if (adayHost === kilitli || adayHost.endsWith(`.${kilitli}`)) return true;
-  if (secenekler?.gorsel !== false && mesruEticaretCdnMi(adayHost)) return true;
-  if (!secenekler?.gorsel) return false;
-  for (const izinli of secenekler.izinliGorselAlanlari ?? []) {
+  if (secenekler?.gorsel === false) return false;
+  if (mesruEticaretCdnMi(adayHost)) return true;
+  if (secenekler?.resmiSayfaDogrulandi === true) return true;
+  for (const izinli of secenekler?.izinliGorselAlanlari ?? []) {
     const temiz = alanAdiCikar(izinli);
     if (temiz && !pazaryeriVeyaAraciMi(temiz) && (adayHost === temiz || adayHost.endsWith(`.${temiz}`))) {
       return true;
@@ -375,9 +399,15 @@ export function kural32NesneTemizle(kayit: Record<string, unknown>): Record<stri
   return kural32DegerTemizle(kayit, 0) as Record<string, unknown>;
 }
 
-const GEMINI_GROUNDING_ADRESI =
-  "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 const GROUNDING_ZAMAN_ASIMI_MS = 15_000;
+const BASARISIZ_INTERACTION_DURUMLARI = new Set([
+  "failed",
+  "cancelled",
+  "requires_action",
+  "incomplete",
+  "budget_exceeded",
+  "requires_continuation",
+]);
 
 export interface GroundingAramaGirdisi {
   urunAdi: string;
@@ -439,6 +469,7 @@ export function geminiGroundingBilgileriniCikar(
   aday: Record<string, unknown>,
   resmiAlan?: string | null,
   izinliGorselAlanlari?: readonly string[],
+  resmiSayfaDogrulandi?: boolean,
 ): { webUrller: string[]; gorselUrller: string[] } {
   const webUrller: string[] = [];
   const gorselUrller: string[] = [];
@@ -452,7 +483,11 @@ export function geminiGroundingBilgileriniCikar(
     const uri = metinDegeri(ham);
     if (
       uri &&
-      resmiAlanAdiUygunMu(uri, resmiAlan ?? null, { gorsel: true, izinliGorselAlanlari }) &&
+      resmiAlanAdiUygunMu(uri, resmiAlan ?? null, {
+        gorsel: true,
+        izinliGorselAlanlari,
+        resmiSayfaDogrulandi,
+      }) &&
       !gorselUrller.includes(uri)
     ) {
       gorselUrller.push(uri);
@@ -490,23 +525,12 @@ export function geminiGroundingBilgileriniCikar(
   return { webUrller, gorselUrller };
 }
 
-function groundingUrlListesi(aday: Record<string, unknown>): string[] {
-  return geminiGroundingBilgileriniCikar(aday).webUrller;
-}
-
-function groundingGorselListesi(
-  aday: Record<string, unknown>,
-  resmiAlan: string,
-  izinliGorselAlanlari?: readonly string[],
-): string[] {
-  return geminiGroundingBilgileriniCikar(aday, resmiAlan, izinliGorselAlanlari).gorselUrller;
-}
-
 export function gorselAdaylariniSuz(args: {
   adaylar: readonly unknown[];
   seciliGorsel?: unknown;
   tespitEdilenAlan: string | null;
   izinliGorselAlanlari?: readonly string[];
+  resmiSayfaDogrulandi?: boolean;
 }): string[] {
   const hamSirali = [args.seciliGorsel, ...args.adaylar];
   const sonuc: string[] = [];
@@ -514,81 +538,18 @@ export function gorselAdaylariniSuz(args: {
     const url = metinDegeri(ham);
     if (!url || !url.startsWith("https://") || pazaryeriVeyaAraciMi(url)) continue;
     if (logoVeyaTemaGorseliMi(url)) continue;
-    if (!resmiAlanAdiUygunMu(url, args.tespitEdilenAlan, { gorsel: true, izinliGorselAlanlari: args.izinliGorselAlanlari })) {
+    if (
+      !resmiAlanAdiUygunMu(url, args.tespitEdilenAlan, {
+        gorsel: true,
+        izinliGorselAlanlari: args.izinliGorselAlanlari,
+        resmiSayfaDogrulandi: args.resmiSayfaDogrulandi,
+      })
+    ) {
       continue;
     }
     if (!sonuc.includes(url)) sonuc.push(url);
   }
   return sonuc;
-}
-
-export async function resmiSayfadanGorselleriTamamla(args: {
-  resmiSayfa: string;
-  tespitEdilenAlan: string | null;
-  mevcutAdaylar: readonly unknown[];
-  seciliGorsel?: unknown;
-  fetcher?: typeof fetch;
-}): Promise<{ selectedImageUrl: string | null; gorseller: string[]; izinliGorselAlanlari: string[] }> {
-  const fetcher = args.fetcher ?? globalThis.fetch;
-  let gorseller = gorselAdaylariniSuz({
-    adaylar: args.mevcutAdaylar,
-    seciliGorsel: args.seciliGorsel,
-    tespitEdilenAlan: args.tespitEdilenAlan,
-  });
-  const elenmisPazaryeriDisiVar = [args.seciliGorsel, ...args.mevcutAdaylar]
-    .map(metinDegeri)
-    .some((url) => url.startsWith("https://") && !pazaryeriVeyaAraciMi(url) && !gorseller.includes(url));
-  let izinliGorselAlanlari: string[] = [];
-  if (args.resmiSayfa.startsWith("https://") && (gorseller.length === 0 || elenmisPazaryeriDisiVar)) {
-    izinliGorselAlanlari = await sayfaGorselAlanAdlari(args.resmiSayfa, fetcher).catch(() => []);
-    if (izinliGorselAlanlari.length > 0) {
-      gorseller = gorselAdaylariniSuz({
-        adaylar: args.mevcutAdaylar,
-        seciliGorsel: args.seciliGorsel,
-        tespitEdilenAlan: args.tespitEdilenAlan,
-        izinliGorselAlanlari,
-      });
-    }
-    if (gorseller.length === 0) {
-      const tamamlanan = await gorselsizSatirlariTamamla({
-        satirlar: [
-          {
-            hamSatir: "",
-            model: "",
-            ad: "",
-            barkod: "",
-            varyant: "",
-            beden: "",
-            marka: "",
-            adet: null,
-            birim: "",
-            birimFiyat: null,
-            tutar: null,
-            okumaGuveni: 1,
-            siteSayfa: args.resmiSayfa,
-            dogrulamaDurumu: "Doğrulandı",
-          },
-        ],
-        bagimliliklar: { fetcher },
-      }).catch(() => []);
-      const sayfaGorselleri = tamamlanan[0]?.siteGorseller ?? [];
-      if (sayfaGorselleri.length > 0) {
-        const alanlar = sayfaGorselleri.map((u) => alanAdiCikar(u)).filter(Boolean);
-        izinliGorselAlanlari = [...new Set([...izinliGorselAlanlari, ...alanlar])];
-        gorseller = gorselAdaylariniSuz({
-          adaylar: [...sayfaGorselleri, ...args.mevcutAdaylar],
-          seciliGorsel: args.seciliGorsel ?? sayfaGorselleri[0],
-          tespitEdilenAlan: args.tespitEdilenAlan,
-          izinliGorselAlanlari,
-        });
-      }
-    }
-  }
-  return {
-    selectedImageUrl: gorseller[0] ?? null,
-    gorseller,
-    izinliGorselAlanlari,
-  };
 }
 
 export function groundingIstemiOlustur(
@@ -623,28 +584,186 @@ export function groundingIstemiOlustur(
   ].join("\n");
 }
 
+function interactionMetniniCikar(veri: Record<string, unknown>): string {
+  if (typeof veri.output_text === "string" && veri.output_text.trim()) return veri.output_text;
+  const metinler: string[] = [];
+  if (Array.isArray(veri.steps)) {
+    for (const adim of veri.steps) {
+      if (!adim || typeof adim !== "object") continue;
+      const kayit = adim as Record<string, unknown>;
+      if (kayit.type !== "model_output" || !Array.isArray(kayit.content)) continue;
+      for (const blok of kayit.content) {
+        if (!blok || typeof blok !== "object") continue;
+        const b = blok as Record<string, unknown>;
+        if (b.type === "text" && typeof b.text === "string") metinler.push(b.text);
+      }
+    }
+  }
+  if (metinler.length) return metinler.join("");
+  if (Array.isArray(veri.outputs)) {
+    for (const cikti of veri.outputs) {
+      if (!cikti || typeof cikti !== "object") continue;
+      const c = cikti as Record<string, unknown>;
+      if (c.type === "text" && typeof c.text === "string") metinler.push(c.text);
+    }
+  }
+  return metinler.join("");
+}
+
+function interactionUrlTopla(
+  deger: unknown,
+  ekleWeb: (ham: unknown) => void,
+  ekleGorsel: (ham: unknown) => void,
+  urlContextMi = false,
+): void {
+  if (typeof deger === "string") {
+    if (/\.(?:png|jpe?g|webp|avif|gif|svg|ico)(?:\?.*)?$/i.test(deger)) {
+      if (/\.(?:png|jpe?g|webp|avif|gif)(?:\?.*)?$/i.test(deger)) ekleGorsel(deger);
+    } else {
+      ekleWeb(deger);
+    }
+    return;
+  }
+  if (Array.isArray(deger)) {
+    for (const oge of deger) interactionUrlTopla(oge, ekleWeb, ekleGorsel, urlContextMi);
+    return;
+  }
+  if (!deger || typeof deger !== "object") return;
+  const o = deger as Record<string, unknown>;
+  if (urlContextMi) {
+    if (o.is_error === true) return;
+    if (o.status !== undefined && o.status !== null) {
+      if (typeof o.status !== "string") return;
+      const durum = o.status.trim().toLowerCase();
+      if (durum !== "success" && durum !== "url_retrieval_status_success") return;
+    }
+  }
+  for (const alan of ["url", "uri", "retrieved_url", "retrievedUrl", "source_url", "sourceUri"]) {
+    if (typeof o[alan] === "string") interactionUrlTopla(o[alan], ekleWeb, ekleGorsel, urlContextMi);
+  }
+  for (const alan of ["image_url", "imageUrl", "imageUri"]) {
+    if (typeof o[alan] === "string") ekleGorsel(o[alan]);
+  }
+  for (const alan of ["result", "results", "urls", "items"]) {
+    if (o[alan] !== undefined) interactionUrlTopla(o[alan], ekleWeb, ekleGorsel, urlContextMi);
+  }
+}
+
+function interactionAlintilariniTopla(blok: Record<string, unknown>, ekleWeb: (ham: unknown) => void): void {
+  if (!Array.isArray(blok.annotations)) return;
+  for (const hamAlinti of blok.annotations) {
+    if (!hamAlinti || typeof hamAlinti !== "object") continue;
+    const alinti = hamAlinti as Record<string, unknown>;
+    const tip = metinDegeri(alinti.type);
+    if (tip && tip !== "url_citation") continue;
+    ekleWeb(alinti.url);
+  }
+}
+
+function interactionKaynaklariCikar(veri: Record<string, unknown>): {
+  webUrller: string[];
+  gorselUrller: string[];
+} {
+  const webUrller: string[] = [];
+  const gorselUrller: string[] = [];
+  const ekleWeb = (ham: unknown) => {
+    const uri = metinDegeri(ham);
+    if (uri && resmiAlanAdiUygunMu(uri, null, { gorsel: false }) && !webUrller.includes(uri)) {
+      webUrller.push(uri);
+    }
+  };
+  const ekleGorsel = (ham: unknown) => {
+    const uri = metinDegeri(ham);
+    if (uri && resmiAlanAdiUygunMu(uri, null, { gorsel: true }) && !gorselUrller.includes(uri)) {
+      gorselUrller.push(uri);
+    }
+  };
+  const kok = geminiGroundingBilgileriniCikar(veri);
+  kok.webUrller.forEach(ekleWeb);
+  kok.gorselUrller.forEach(ekleGorsel);
+  const blokGruplari = [
+    ...(Array.isArray(veri.steps) ? veri.steps : []),
+    ...(Array.isArray(veri.outputs) ? veri.outputs : []),
+  ];
+  for (const blok of blokGruplari) {
+    if (!blok || typeof blok !== "object") continue;
+    const kayit = blok as Record<string, unknown>;
+    const alt = geminiGroundingBilgileriniCikar(kayit);
+    alt.webUrller.forEach(ekleWeb);
+    alt.gorselUrller.forEach(ekleGorsel);
+    const tip = metinDegeri(kayit.type);
+    if (tip === "model_output" && Array.isArray(kayit.content)) {
+      for (const icerikBlogu of kayit.content) {
+        if (!icerikBlogu || typeof icerikBlogu !== "object") continue;
+        const b = icerikBlogu as Record<string, unknown>;
+        if (b.type === "text") interactionAlintilariniTopla(b, ekleWeb);
+      }
+      continue;
+    }
+    if (tip === "text") {
+      interactionAlintilariniTopla(kayit, ekleWeb);
+      continue;
+    }
+    if (tip === "google_search_result" || tip === "url_context_result" || tip === "url_context") {
+      if (tip === "url_context_result" && kayit.is_error === true) continue;
+      interactionUrlTopla(kayit, ekleWeb, ekleGorsel, tip === "url_context_result" || tip === "url_context");
+    }
+  }
+  return { webUrller, gorselUrller };
+}
+
+function yanitMetinVeGroundingCikar(veri: Record<string, unknown>): {
+  hamMetin: string;
+  groundedUrller: string[];
+  groundedGorseller: string[];
+} | null {
+  const adaylar = veri.candidates;
+  if (Array.isArray(adaylar) && adaylar.length > 0) {
+    const aday = adaylar[0];
+    if (!aday || typeof aday !== "object") return null;
+    const adayKaydi = aday as Record<string, unknown>;
+    const icerik = adayKaydi.content as { parts?: unknown } | undefined;
+    const parcalar = Array.isArray(icerik?.parts) ? icerik.parts : [];
+    const hamMetin = parcalar
+      .filter(
+        (p): p is Record<string, unknown> =>
+          Boolean(
+            p &&
+              typeof p === "object" &&
+              typeof (p as Record<string, unknown>).text === "string" &&
+              (p as Record<string, unknown>).thought !== true,
+          ),
+      )
+      .map((p) => String(p.text))
+      .join("");
+    const bilgiler = geminiGroundingBilgileriniCikar(adayKaydi);
+    return {
+      hamMetin,
+      groundedUrller: bilgiler.webUrller,
+      groundedGorseller: bilgiler.gorselUrller,
+    };
+  }
+  const status = metinDegeri(veri.status);
+  if (status && BASARISIZ_INTERACTION_DURUMLARI.has(status)) return null;
+  const hamMetin = interactionMetniniCikar(veri);
+  const bilgiler = interactionKaynaklariCikar(veri);
+  return {
+    hamMetin,
+    groundedUrller: bilgiler.webUrller,
+    groundedGorseller: bilgiler.gorselUrller,
+  };
+}
+
 export function groundingYanitiniCoz(
   veri: unknown,
   kilitliAlan: string | null,
   izinliGorselAlanlari?: readonly string[],
 ): GroundingEslesmeSonucu | null {
   if (!veri || typeof veri !== "object") return null;
-  const adaylar = (veri as { candidates?: unknown }).candidates;
-  if (!Array.isArray(adaylar) || !adaylar.length) return null;
-  const aday = adaylar[0];
-  if (!aday || typeof aday !== "object") return null;
-  const adayKaydi = aday as Record<string, unknown>;
-  const icerik = adayKaydi.content as { parts?: unknown } | undefined;
-  const parcalar = Array.isArray(icerik?.parts) ? icerik.parts : [];
-  const hamMetin = parcalar
-    .filter(
-      (p): p is Record<string, unknown> =>
-        Boolean(p && typeof p === "object" && typeof (p as Record<string, unknown>).text === "string" && (p as Record<string, unknown>).thought !== true),
-    )
-    .map((p) => String(p.text))
-    .join("");
+  const cikarilan = yanitMetinVeGroundingCikar(veri as Record<string, unknown>);
+  if (!cikarilan) return null;
+  const { hamMetin, groundedUrller, groundedGorseller } = cikarilan;
   const cozulmus = jsonGovdeCoz(hamMetin);
-  const groundedUrller = groundingUrlListesi(adayKaydi);
   const jsonAlan = cozulmus ? (cozulmus.official_domain ?? cozulmus.resmi_alan_adi) : null;
   const jsonSayfa = cozulmus ? metinDegeri(cozulmus.official_product_url ?? cozulmus.resmi_sayfa) : "";
 
@@ -671,7 +790,7 @@ export function groundingYanitiniCoz(
     ...(Array.isArray(cozulmus?.image_urls) ? cozulmus.image_urls : []),
     ...(Array.isArray(cozulmus?.gorseller) ? cozulmus.gorseller : []),
     ...(Array.isArray(cozulmus?.images) ? cozulmus.images : []),
-    ...groundingGorselListesi(adayKaydi, tespitEdilenAlan, izinliGorselAlanlari),
+    ...groundedGorseller,
   ];
   const seciliGorsel = cozulmus?.selected_image_url ?? cozulmus?.image_url;
   const gorseller = gorselAdaylariniSuz({
@@ -679,6 +798,7 @@ export function groundingYanitiniCoz(
     seciliGorsel,
     tespitEdilenAlan,
     izinliGorselAlanlari,
+    resmiSayfaDogrulandi: true,
   });
 
   const temiz = kural32NesneTemizle({
@@ -715,54 +835,36 @@ export async function resmiUrunSayfasiGroundingIleBul(
 
   const kilitliAlan = kilitliResmiAlanAdiSec([temizGirdi.kilitliAlanAdi, temizGirdi.tedarikciSite]);
   try {
-    const yanit = await fetcher(
-      GEMINI_GROUNDING_ADRESI,
-      {
-        method: "POST",
+    const istemci = new GoogleGenAI({
+      apiKey,
+      apiVersion: "v1beta",
+      httpOptions: {
         headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
+          "Api-Revision": GEMINI_INTERACTIONS_REVIZYON,
         },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: groundingIstemiOlustur(temizGirdi, kilitliAlan) }],
-            },
-          ],
-          tools: [
-            { googleSearch: {} },
-            { urlContext: {} },
-          ],
-          generationConfig: { temperature: 0.1 },
-        }),
-        signal: AbortSignal.timeout(GROUNDING_ZAMAN_ASIMI_MS),
+        ...(fetcher !== globalThis.fetch ? { fetch: fetcher } : {}),
+      },
+    });
+    const veri = await istemci.interactions.create(
+      {
+        model: geminiFaturaModeli(),
+        input: groundingIstemiOlustur(temizGirdi, kilitliAlan),
+        tools: [{ type: "google_search" }, { type: "url_context" }],
+        generation_config: { temperature: 0.1 },
+      },
+      {
+        timeout_ms: GROUNDING_ZAMAN_ASIMI_MS,
+        retries: { strategy: "none" },
       },
     );
-    if (!yanit.ok) return null;
-    const veri = await yanit.json().catch(() => null);
     const sonuc = groundingYanitiniCoz(veri, kilitliAlan);
     if (!sonuc) return null;
     const faturaRengi = faturaRenginiCoz(temizGirdi.varyant, temizGirdi.urunAdi);
     const aciklama = aciklamayaFaturaRengiEkle(sonuc.aciklama, faturaRengi);
-    if (sonuc.gorseller.length > 0) {
-      return { ...sonuc, aciklama, selectedImageUrl: sonuc.gorseller[0] };
-    }
-    const tamamlanan = await resmiSayfadanGorselleriTamamla({
-      resmiSayfa: sonuc.resmiSayfa,
-      tespitEdilenAlan: sonuc.resmiAlanAdi,
-      mevcutAdaylar: [],
-      fetcher,
-    });
-    const finalSonuc = tamamlanan.izinliGorselAlanlari.length > 0
-      ? groundingYanitiniCoz(veri, kilitliAlan, tamamlanan.izinliGorselAlanlari) ?? sonuc
-      : sonuc;
-    const gorseller = [...new Set([...finalSonuc.gorseller, ...tamamlanan.gorseller])];
     return {
-      ...finalSonuc,
+      ...sonuc,
       aciklama,
-      selectedImageUrl: gorseller[0] ?? null,
-      gorseller,
+      selectedImageUrl: sonuc.gorseller[0] ?? null,
     };
   } catch {
     return null;
@@ -783,14 +885,6 @@ export async function kayitliFaturaKatalogunuUygula(args: {
     satir.katalog && typeof satir.katalog === "object"
       ? kural32NesneTemizle(satir.katalog)
       : null;
-  const kilitliAlanAdi = kilitliResmiAlanAdiSec([
-    satir.resmiAlanAdi,
-    hamKatalog?.official_domain,
-    hamKatalog?.resmiAlanAdi,
-    hamKatalog?.kaynak,
-    hamKatalog?.siteSayfa,
-    hamKatalog?.official_product_url,
-  ]);
   const mevcutKaynak =
     (typeof hamKatalog?.kaynak === "string" ? hamKatalog.kaynak.trim() : "") ||
     (typeof hamKatalog?.siteSayfa === "string" ? hamKatalog.siteSayfa.trim() : "") ||
@@ -798,73 +892,11 @@ export async function kayitliFaturaKatalogunuUygula(args: {
       ? hamKatalog.official_product_url.trim()
       : "");
   const mevcutKaynakPazaryeri = Boolean(mevcutKaynak) && pazaryeriVeyaAraciMi(mevcutKaynak);
-  const mevcutKaynakGecerli =
-    Boolean(mevcutKaynak) && resmiAlanAdiUygunMu(mevcutKaynak, kilitliAlanAdi, { gorsel: false });
-  const mevcutResmiAdGecerli =
-    typeof hamKatalog?.resmiAd === "string" && Boolean(hamKatalog.resmiAd.trim());
 
-  let katalog =
+  const katalog =
     hamKatalog && !hamKatalog.kaynak && mevcutKaynak
       ? { ...hamKatalog, kaynak: mevcutKaynak }
       : hamKatalog;
-  const googleSokettenHazir =
-    Boolean(katalog) &&
-    mevcutResmiAdGecerli &&
-    mevcutKaynakGecerli &&
-    !mevcutKaynakPazaryeri &&
-    (satir.izinliGorseller?.size ?? 0) > 0;
-  const groundingGerekli =
-    !googleSokettenHazir &&
-    (!katalog ||
-      !mevcutResmiAdGecerli ||
-      mevcutKaynakPazaryeri ||
-      (Boolean(mevcutKaynak) && !mevcutKaynakGecerli) ||
-      (!mevcutKaynak && satir.sonuc !== "kanitli"));
-
-  if (groundingGerekli && geminiAramaAnahtari()) {
-    const grounding = await resmiUrunSayfasiGroundingIleBul(
-      {
-        urunAdi: metinDegeri(satir.urunAdi) || metinDegeri(girdi.name),
-        marka: metinDegeri(satir.marka) || metinDegeri(girdi.brand) || metinDegeri(katalog?.marka) || null,
-        model: metinDegeri(satir.model) || null,
-        barkod: metinDegeri(satir.barkod) || metinDegeri(girdi.barcode) || null,
-        varyant: satir.varyant || null,
-        beden: satir.beden || null,
-        tedarikci: satir.tedarikci || null,
-        tedarikciSite: satir.tedarikciSite || null,
-        kilitliAlanAdi,
-      },
-      args.fetcher,
-    );
-    if (grounding) {
-      const faturaRengiGrounding =
-        metinDegeri(katalog?.faturaRengi) ||
-        faturaRenginiCoz(satir.varyant || katalog?.varyant, satir.urunAdi || girdi.name);
-      katalog = kural32NesneTemizle({
-        ...(katalog ?? {}),
-        resmiAd: grounding.resmiAd || metinDegeri(katalog?.resmiAd) || metinDegeri(girdi.name),
-        marka: grounding.marka || metinDegeri(katalog?.marka),
-        aciklama: grounding.aciklama || metinDegeri(katalog?.aciklama),
-        kategori: grounding.kategori || metinDegeri(katalog?.kategori),
-        kaynak: grounding.resmiSayfa,
-        official_domain: grounding.resmiAlanAdi,
-        resmiAlanAdi: grounding.resmiAlanAdi,
-        dogrulamaDurumu: "Doğrulandı",
-        groundingKaynaklari: grounding.groundingKaynaklari,
-        selected_image_url: grounding.selectedImageUrl ?? grounding.gorseller[0] ?? null,
-        gorseller: grounding.gorseller,
-        gorselAdaylari: grounding.gorseller,
-        ...(faturaRengiGrounding ? { faturaRengi: faturaRengiGrounding } : {}),
-      });
-      satir.katalog = katalog;
-      satir.resmiAlanAdi = grounding.resmiAlanAdi;
-      for (const url of grounding.gorseller) {
-        if (url.trim() && satir.gorselHakDurumlari?.get(url.trim()) !== "denied") {
-          satir.izinliGorseller?.add(url.trim());
-        }
-      }
-    }
-  }
 
   if (katalog && typeof katalog.kaynak === "string" && katalog.kaynak.trim() && pazaryeriVeyaAraciMi(katalog.kaynak)) {
     katalog.kaynak = "";
@@ -905,29 +937,6 @@ export async function kayitliFaturaKatalogunuUygula(args: {
     for (const url of ureticiGorselleri) {
       if (satir.gorselHakDurumlari?.get(url) !== "denied") {
         satir.izinliGorseller?.add(url);
-      }
-    }
-  } else if (
-    girdi.imageUrls.length === 0 &&
-    katalog.kaynak.startsWith("https://") &&
-    !pazaryeriVeyaAraciMi(katalog.kaynak) &&
-    (args.fetcher || satir.sonuc === "kanitli")
-  ) {
-    const kurtarilan = await resmiSayfadanGorselleriTamamla({
-      resmiSayfa: katalog.kaynak,
-      tespitEdilenAlan: kilitliAlanAdi || alanAdiCikar(katalog.kaynak),
-      mevcutAdaylar: [],
-      fetcher: args.fetcher,
-    });
-    if (kurtarilan.gorseller.length > 0) {
-      girdi.imageUrls = [...kurtarilan.gorseller];
-      katalog.selected_image_url = kurtarilan.selectedImageUrl;
-      katalog.gorseller = kurtarilan.gorseller;
-      katalog.gorselAdaylari = kurtarilan.gorseller;
-      for (const url of kurtarilan.gorseller) {
-        if (satir.gorselHakDurumlari?.get(url) !== "denied") {
-          satir.izinliGorseller?.add(url);
-        }
       }
     }
   }

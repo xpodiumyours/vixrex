@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
-import { gorselsizSatirlariTamamla, kaynakGorseliniDogrula, kaynakGorselleriniHazirla, sayfaGorselAyikla } from "@/lib/faturaGorsel";
-import type { GoruSatiri } from "@/lib/faturaGoru";
+import { kaynakGorseliniDogrula, kaynakGorselleriniHazirla } from "@/lib/faturaGorsel";
 
 const resolveHost = async () => ["8.8.8.8"];
 
@@ -160,88 +159,71 @@ describe("kaynak görsellerini kendi depomuza alma", () => {
   });
 });
 
-function satir(ek: Partial<GoruSatiri>): GoruSatiri {
-  return {
-    hamSatir: "ELT1302", model: "ELT1302", ad: "Elit Erkek Fanila", barkod: "",
-    varyant: "", beden: "L", marka: "Tutku", adet: 2, birim: "Adet", birimFiyat: 100, tutar: 200,
-    okumaGuveni: 0.9, siteSayfa: "https://sehermensucat.com/elt1302", dogrulamaDurumu: "Doğrulandı",
-    ...ek,
-  };
-}
-
-describe("resmî sayfadan ürün fotoğrafı çıkarma", () => {
-  const GERCEK_SAYFA = `<html><head>
-    <meta property="og:image" content="https://cdn.myikas.com/images/74e89546/image_1080.jpg"/>
-    </head><body><img src="https://cdn.myikas.com/images/theme-images/tema.webp"/></body></html>`;
-
-  it("gerçek sayfadaki og:image adresini çıkarır, tema görselini değil", () => {
-    expect(sayfaGorselAyikla(GERCEK_SAYFA, "https://sehermensucat.com/elt1302"))
-      .toEqual(["https://cdn.myikas.com/images/74e89546/image_1080.jpg"]);
-  });
-
-  it("göreli adres sayfaya göre çözülür, güvenli olmayan adres reddedilir", () => {
-    const html = `<meta property="og:image" content="/img/urun.jpg"/>
-      <meta name="twitter:image" content="data:image/png;base64,AAA"/>`;
-    expect(sayfaGorselAyikla(html, "https://firma.example/urun/1"))
-      .toEqual(["https://firma.example/img/urun.jpg"]);
-  });
-
-  it("görsel içermeyen sayfa boş döner; satır olduğu gibi kalır", async () => {
-    const bos = satir({});
-    const sonuc = await gorselsizSatirlariTamamla({
-      satirlar: [bos],
-      bagimliliklar: { fetcher: async () => new Response("<html><body>yazi</body></html>", { status: 200 }) },
+describe("ürün görseli indirme başlıkları, 403 referer düşümü ve SSRF yönlendirme koruması", () => {
+  it("kaynakSayfa verildiğinde Referer ve User-Agent başlıklarını gönderir", async () => {
+    const imgBayt = await fotograf(800, 800);
+    const yakalananBasliklar: Headers[] = [];
+    const fetcher = vi.fn(async (_input: string, init?: RequestInit) => {
+      yakalananBasliklar.push(new Headers(init?.headers));
+      return new Response(new Uint8Array(imgBayt), { status: 200 });
     });
-    expect(sonuc[0]).toBe(bos);
+
+    const sonuc = await kaynakGorseliniDogrula("https://cdn.ozel-marka.example/urun/1.jpg", {
+      fetcher,
+      resolveHost,
+      kaynakSayfa: "https://firma.example/urun/etek-123?renk=siyah",
+    });
+
+    expect(sonuc.tamam).toBe(true);
+    expect(sonuc.genislik).toBe(800);
+    expect(yakalananBasliklar).toHaveLength(1);
+    expect(yakalananBasliklar[0].get("referer")).toBe("https://firma.example/");
+    expect(yakalananBasliklar[0].get("user-agent")).toBe(
+      "Mozilla/5.0 (compatible; VixrexCatalogVerifier/1.0; +https://www.vixrex.com)",
+    );
   });
 
-  it("bir satırın sayfası açılamazsa yalnız o satır etkilenmez, diğerleri tamamlanır", async () => {
-    const kirik = satir({ siteSayfa: "https://firma.example/urun/yok" });
-    const saglam = satir({ siteSayfa: "https://firma.example/urun/1" });
-    const sonuc = await gorselsizSatirlariTamamla({
-      satirlar: [kirik, saglam],
-      bagimliliklar: {
-        fetcher: async (adres: string) => adres.includes("/urun/1")
-          ? new Response(GERCEK_SAYFA, { status: 200 })
-          : new Response("", { status: 500 }),
-      },
+  it("Referer varken 403 dönen üretici CDN'inde Referer'sız ikinci denemeyle görseli indirir", async () => {
+    const imgBayt = await fotograf(900, 900);
+    const istekRefererleri: Array<string | null> = [];
+    const fetcher = vi.fn(async (_input: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      const ref = headers.get("referer");
+      istekRefererleri.push(ref);
+      if (ref) {
+        return new Response("forbidden", { status: 403 });
+      }
+      return new Response(new Uint8Array(imgBayt), { status: 200 });
     });
-    expect(sonuc[0]).toBe(kirik);
-    expect(sonuc[1].siteGorsel).toBe("https://cdn.myikas.com/images/74e89546/image_1080.jpg");
+
+    const sonuc = await kaynakGorseliniDogrula("https://cdn.uretici.example/urun/ceket.jpg", {
+      fetcher,
+      resolveHost,
+      kaynakSayfa: "https://uretici.example/ceket",
+    });
+
+    expect(sonuc.tamam).toBe(true);
+    expect(sonuc.genislik).toBe(900);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(istekRefererleri).toEqual(["https://uretici.example/", null]);
   });
 
-  it("görseli olan satıra dokunulmaz, sayfa yeniden açılmaz", async () => {
-    let istek = 0;
-    const dolu = satir({ siteGorsel: "https://cdn.myikas.com/mevcut.jpg", siteGorseller: ["https://cdn.myikas.com/mevcut.jpg"] });
-    const sonuc = await gorselsizSatirlariTamamla({
-      satirlar: [dolu],
-      bagimliliklar: { fetcher: async () => { istek += 1; return new Response(GERCEK_SAYFA); } },
-    });
-    expect(sonuc[0]).toBe(dolu);
-    expect(istek).toBe(0);
-  });
+  it("302 yönlendirmesinde 127.0.0.1 SSRF hedefini reddeder ve ikinci isteği atmaz", async () => {
+    const fetcher = vi.fn(async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://127.0.0.1/gizli.jpg" },
+      }),
+    );
 
-  it("Bulunamadı satırına fotoğraf yapıştırılmaz", async () => {
-    let istek = 0;
-    const sat = satir({ dogrulamaDurumu: "Bulunamadı" });
-    const sonuc = await gorselsizSatirlariTamamla({
-      satirlar: [sat],
-      bagimliliklar: { fetcher: async () => { istek += 1; return new Response(GERCEK_SAYFA); } },
+    const sonuc = await kaynakGorseliniDogrula("https://firma.example/urun/yonlendir.jpg", {
+      fetcher,
+      resolveHost,
+      kaynakSayfa: "https://firma.example/urun",
     });
-    expect(sonuc[0]).toBe(sat);
-    expect(istek).toBe(0);
-  });
 
-  it("özel veya güvenli olmayan adrese istek atılmaz", async () => {
-    let istek = 0;
-    const fetcher = async () => { istek += 1; return new Response(GERCEK_SAYFA); };
-    const [yerel, http] = await gorselsizSatirlariTamamla({
-      satirlar: [satir({ siteSayfa: "https://localhost/urun" }), satir({ siteSayfa: "http://firma.example/urun" })],
-      bagimliliklar: { fetcher },
-    });
-    expect(istek).toBe(0);
-    expect(yerel.siteGorsel).toBeUndefined();
-    expect(http.siteGorsel).toBeUndefined();
+    expect(sonuc).toEqual({ tamam: false, sebep: "erisilemedi" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });
 
