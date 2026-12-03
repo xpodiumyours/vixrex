@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
       onceki.satirlar.some((s) => !(s.katalog?.gorseller?.length)) &&
       !onceki.satirlar.some((s) => s.sahipDurumu?.onayli),
     );
-  if (onceki?.satirlar.length) && !oncekiEksikVeOnaysiz {
+  if (onceki?.satirlar.length && !oncekiEksikVeOnaysiz) {
     const sonuc = await faturaTaslakYanitiniHazirla(admin, storeId, ownerSlug, onceki);
     return oturumCereziniEkle(
       NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
