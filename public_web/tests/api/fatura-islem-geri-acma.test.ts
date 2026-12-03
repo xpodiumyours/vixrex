@@ -766,6 +766,14 @@ describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () =>
     expect(kalici.headers.get("cache-control")).toBe("private, no-store");
     expect(kaliciGovde.hata).toContain("bazı satırları için ürün kartı oluşmadı");
 
+    mocks.arkaPlanSonuc.mockRejectedValueOnce(new Error("OKUMA_COZULEMEDI"));
+    const okumaBozuk = await GET(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_E}`),
+    );
+    const okumaGovde = await okumaBozuk.json();
+    expect(okumaBozuk.status).toBe(422);
+    expect(okumaGovde.hata).toContain("net okunamadı");
+
     mocks.arkaPlanSonuc.mockRejectedValueOnce(new Error("OKUYUCU_CEVAP_VERMEDI"));
     const gecici = await GET(
       new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${ISLEM_E}`),

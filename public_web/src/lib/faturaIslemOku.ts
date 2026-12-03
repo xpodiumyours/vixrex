@@ -407,6 +407,63 @@ export async function parmakIzindenIslemBul(
   return (say.count ?? 0) > 0 ? String(is.data.id) : null;
 }
 
+const KART_TEKRAR_DENENEBILIR_KODLARI = new Set([
+  "KART_YANITI_COZULEMEDI",
+  "KART_SATIRLARI_ESLESMEDI",
+  "KART_KAPSAMI_EKSIK",
+]);
+
+export async function basarisizYarimIslemBul(
+  admin: SupabaseClient,
+  storeId: string,
+  parmakIzi: string,
+): Promise<string | null> {
+  if (typeof admin.from !== "function") return null;
+  const ilk = admin
+    .from("invoice_jobs")
+    .select("id, discovery_state")
+    .eq("store_id", storeId) as unknown as {
+    eq?: (col: string, val: unknown) => {
+      eq?: (col: string, val: unknown) => {
+        maybeSingle?: () => Promise<{ data?: { id?: unknown; discovery_state?: unknown } | null; error?: unknown }>;
+      };
+    };
+  };
+  if (typeof ilk?.eq !== "function") return null;
+  const ikinci = ilk.eq("document_fingerprint", parmakIzi);
+  if (typeof ikinci?.eq !== "function") return null;
+  const ucuncu = ikinci.eq("ingest_complete", false);
+  if (typeof ucuncu?.maybeSingle !== "function") return null;
+  const { data: yarim, error } = await ucuncu.maybeSingle();
+  if (error || !yarim?.id) return null;
+  const discovery =
+    yarim.discovery_state && typeof yarim.discovery_state === "object" && !Array.isArray(yarim.discovery_state)
+      ? (yarim.discovery_state as Record<string, unknown>)
+      : null;
+  if (discovery?.googleInteractionStatus === "failed") {
+    return String(yarim.id);
+  }
+  const runIlk = admin
+    .from("invoice_provider_runs")
+    .select("state,stage,error_code,response_body")
+    .eq("store_id", storeId) as unknown as {
+    eq?: (col: string, val: unknown) => {
+      maybeSingle?: () => Promise<{ data?: { state?: unknown; stage?: unknown; error_code?: unknown; response_body?: unknown } | null }>;
+    };
+  };
+  if (typeof runIlk?.eq !== "function") return null;
+  const runIkinci = runIlk.eq("job_id", yarim.id);
+  if (typeof runIkinci?.maybeSingle !== "function") return null;
+  const { data: run } = await runIkinci.maybeSingle();
+  if (!run || run.state !== "failed") return null;
+  const tekrarKartDenenebilir =
+    run.stage === "cards" &&
+    KART_TEKRAR_DENENEBILIR_KODLARI.has(String(run.error_code ?? "")) &&
+    typeof run.response_body === "string" &&
+    run.response_body.trim().length > 0;
+  return tekrarKartDenenebilir ? null : String(yarim.id);
+}
+
 export function oncekiIslemSaglikliMi(onceki: KayitliIslem): boolean {
   if (!onceki.satirlar.length) return false;
   if (onceki.belgeUyarisi?.trim()) return false;

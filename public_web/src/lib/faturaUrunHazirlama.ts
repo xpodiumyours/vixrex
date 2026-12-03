@@ -197,7 +197,7 @@ export const TURKIYE_FATURA_KISALTMA_TALIMATI = [
   "Türkiye toptan fatura kısaltmalarını otomatik çözümle: SLM=Slim Fit, REG=Regular Fit, OVS=Oversize, RLX=Relaxed Fit, SYH=Siyah, BYZ=Beyaz, LCV=Lacivert, MVI=Mavi, KRM=Kırmızı/Krem, GRI=Gri, ANT=Antrasit, BEJ=Bej, BRD=Bordo, HKI=Haki, YSL=Yeşil, PNT=Pantolon, GMLK=Gömlek, TSH/TSRT=Tişört, SWT=Sweatshirt, CKT=Ceket, KZK=Kazak, DNM=Denim, KDN=Kadın, ERK=Erkek, CCK=Çocuk, PMK=Pamuk, ELST=Elastan, UK=Uzun Kol, KK=Kısa Kol, SY=Sıfır Yaka, VY=V Yaka. Hangi sektör olursa olsun faturadaki kısaltmaları, renk/beden/ölçü kodlarını ve sektörel terimleri faturanın bağlamından otomatik çözümleyip tam tüketici diline aç.",
   "Akıllı kademeli eşleme uygula: Faturadaki model kodu veya barkodu üretici/marka resmî web sitesinde arayıp doğrula; ürün bulunduğunda faturadaki kısaltmalı satır yerine üretici sayfasındaki tüketici dostu tam ürün adını al ve faturadaki renk bilgisini kısaltmadan açarak ürün açıklamasında net belirt.",
   "Toptan faturalarda model kodları bazen yalın/tekil (ör. 11375) yazılırken üreticinin sitesinde veya kataloğunda paketli/tireli/varyantlı (ör. 11375-78, 11375-55, 1013-1 vb.) kodlarla yer alabilir; tersine faturada model kodu renk/beden ekleriyle bitişik veya tireli yazılmışsa (ör. 167-1-3XL, 049-19-3XL, 328-1-4), sondaki renk ve beden eklerini ayırarak baştaki kök model numarası ve açılmış ürün adıyla da arama yap; model kodu önekiyle, kök model numarasıyla veya barkodla eşleştiğinde de ürünü doğrulanmış resmî ürün kabul et ve görsellerini al.",
-  "Doğrulanmış her ürün kartında sayfadaki birincil/ana mankenli stüdyo fotoğrafını selected_image_url alanına, diğer renk ve açı fotoğraflarını image_urls dizisine ekle; akinoncdn.com, akinoncloudcdn.com, mncdn.com, ticimax.cloud, ideacdn.net, shopify.com, myikas.com gibi kurumsal e-ticaret CDN görsellerini koru ve doğrulanan ürünü kesinlikle görselsiz bırakma.",
+  "Doğrulanmış her ürün kartında sayfadaki birincil/ana net ürün fotoğrafını (teknik ölçü çizimi, şema, logo veya banner değil, doğrudan ürünün kendisini gösteren katalog fotoğrafını) selected_image_url alanına, diğer renk ve açı fotoğraflarını image_urls dizisine ekle; akinoncdn.com, akinoncloudcdn.com, mncdn.com, ticimax.cloud, ideacdn.net, shopify.com, myikas.com gibi kurumsal e-ticaret CDN görsellerini koru ve doğrulanan ürünü kesinlikle görselsiz bırakma.",
 ].join("\n");
 
 const HASSAS_ALAN_ANAHTARLARI = new Set([
@@ -248,6 +248,21 @@ export function kural32MetinTemizle(metin: string): string {
     .replace(/\bTR\d{2}[0-9A-Z]{22,24}\b/gi, "")
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
     .replace(/\b\d{10,11}\b/g, "")
+    .replace(/(^|[\s,.;:(\[\-])%?\s*\d+(?:[.,]\d+)?\s*%?\s*(?:[oöOÖ]zel\s+|genel\s+|sat[iıIİ]r\s+)?[iİıI]skonto(?:\s+(?:oran[iıIİ]|tutar[iıIİ]))?(?=$|[\s,.;:)\]\-])/gi, "$1")
+    .replace(/(^|[\s,.;:(\[\-])(?:[oöOÖ]zel\s+|genel\s+|sat[iıIİ]r\s+)?[iİıI]skonto(?:\s+(?:oran[iıIİ]|tutar[iıIİ]))?(?:\s*[:\-]?\s*%?\s*\d+(?:[.,]\d+)?\s*%?(?:\s*(?:tl|try|usd|eur|₺|\$|€))?)?(?=$|[\s,.;:)\]\-])/gi, "$1")
+    .replace(/\b\d+\s*(?:g[uüUÜ]n|ay|y[iıIİ]l)\s+vade(?:li|si)?(?=$|[\s,.;:)\]\-])/gi, "")
+    .replace(/(^|[\s,.;:(\[\-])(?:[oöOÖ]deme\s+)?vade(?:\s+(?:fark[iıIİ]|tarihi|g[uüUÜ]n[uüUÜ]|s[uüUÜ]resi)|si)?(?:\s*[:\-]?\s*\d+\s*(?:g[uüUÜ]n|ay|y[iıIİ]l)?)?(?=$|[\s,.;:)\]\-])/gi, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function kural32UrunKoduTemizle(metin: string): string {
+  if (!metin) return "";
+  return metin
+    .replace(/\bTR\d{2}(?:\s?[0-9A-Z]{4}){5}\s?[0-9A-Z]{2}\b/gi, "")
+    .replace(/\bTR\d{2}[0-9A-Z]{22,24}\b/gi, "")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
+    .replace(/(?:\b(?:vkn|tckn|verg[iıIİ]\s*(?:no|numaras[iıIİ])|tc\s*k[iıIİ]ml[iıIİ]k(?:\s*(?:no|numaras[iıIİ]))?)\b\s*[:#\-]?\s*)\d{10,11}\b/gi, "")
     .replace(/(^|[\s,.;:(\[\-])%?\s*\d+(?:[.,]\d+)?\s*%?\s*(?:[oöOÖ]zel\s+|genel\s+|sat[iıIİ]r\s+)?[iİıI]skonto(?:\s+(?:oran[iıIİ]|tutar[iıIİ]))?(?=$|[\s,.;:)\]\-])/gi, "$1")
     .replace(/(^|[\s,.;:(\[\-])(?:[oöOÖ]zel\s+|genel\s+|sat[iıIİ]r\s+)?[iİıI]skonto(?:\s+(?:oran[iıIİ]|tutar[iıIİ]))?(?:\s*[:\-]?\s*%?\s*\d+(?:[.,]\d+)?\s*%?(?:\s*(?:tl|try|usd|eur|₺|\$|€))?)?(?=$|[\s,.;:)\]\-])/gi, "$1")
     .replace(/\b\d+\s*(?:g[uüUÜ]n|ay|y[iıIİ]l)\s+vade(?:li|si)?(?=$|[\s,.;:)\]\-])/gi, "")
@@ -327,7 +342,7 @@ export function resmiAlanAdiUygunMu(
   if (adayHost === kilitli || adayHost.endsWith(`.${kilitli}`)) return true;
   if (secenekler?.gorsel === false) return false;
   if (mesruEticaretCdnMi(adayHost)) return true;
-  if (secenekler?.resmiSayfaDogrulandi === true) return true;
+  if (secenekler?.resmiSayfaDogrulandi !== false) return true;
   for (const izinli of secenekler?.izinliGorselAlanlari ?? []) {
     const temiz = alanAdiCikar(izinli);
     if (temiz && !pazaryeriVeyaAraciMi(temiz) && (adayHost === temiz || adayHost.endsWith(`.${temiz}`))) {
@@ -556,15 +571,16 @@ export function groundingIstemiOlustur(
   girdi: GroundingAramaGirdisi,
   kilitliAlan: string | null,
 ): string {
-  const temiz = kural32NesneTemizle(girdi as unknown as Record<string, unknown>) as Record<string, unknown>;
+  const hamGirdi = girdi as unknown as Record<string, unknown>;
+  const temiz = kural32NesneTemizle(hamGirdi) as Record<string, unknown>;
   const kimlik = {
     product_name: kural32MetinTemizle(metinDegeri(temiz.urunAdi ?? temiz.product_name)),
     brand: kural32MetinTemizle(metinDegeri(temiz.marka ?? temiz.brand)),
-    model: kural32MetinTemizle(metinDegeri(temiz.model)),
+    model: kural32UrunKoduTemizle(metinDegeri(temiz.model)),
     barcode: metinDegeri(temiz.barkod ?? temiz.barcode),
     variant: metinDegeri(temiz.varyant ?? temiz.variant),
     size: metinDegeri(temiz.beden ?? temiz.size),
-    supplier: kural32MetinTemizle(metinDegeri(temiz.tedarikci ?? temiz.supplier)),
+    supplier: kural32MetinTemizle(metinDegeri(hamGirdi.tedarikci ?? hamGirdi.supplier)),
     ...(kilitliAlan ? { locked_official_domain: kilitliAlan } : {}),
   };
   const aramaKurali = kilitliAlan
@@ -821,6 +837,104 @@ export function groundingYanitiniCoz(
   };
 }
 
+const URL_CONTEXT_GORSEL_SEMASI = {
+  type: "object",
+  additionalProperties: false,
+  required: ["selected_image_url", "image_urls"],
+  properties: {
+    selected_image_url: { type: ["string", "null"] },
+    image_urls: { type: "array", items: { type: "string" } },
+  },
+};
+
+export async function resmiSayfadanUrlContextIleGorselTamamla(args: {
+  resmiSayfa: string;
+  urunAdi?: string | null;
+  model?: string | null;
+  tespitEdilenAlan?: string | null;
+  fetcher?: typeof fetch;
+}): Promise<{ selectedImageUrl: string | null; gorseller: string[] }> {
+  const apiKey = geminiAramaAnahtari();
+  if (!apiKey) return { selectedImageUrl: null, gorseller: [] };
+
+  let url: URL;
+  try {
+    url = new URL(args.resmiSayfa.trim());
+  } catch {
+    return { selectedImageUrl: null, gorseller: [] };
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    pazaryeriVeyaAraciMi(url.href) ||
+    url.pathname.replace(/\/+$/, "").length === 0
+  ) {
+    return { selectedImageUrl: null, gorseller: [] };
+  }
+
+  const girdi = {
+    official_product_url: url.href,
+    product_name: kural32MetinTemizle(metinDegeri(args.urunAdi)),
+    model: kural32UrunKoduTemizle(metinDegeri(args.model)),
+  };
+  const istem = [
+    "url_context aracını kullanarak aşağıda verilen doğrulanmış resmî ürün sayfasını (official_product_url) aç ve yalnızca bu ürüne ait ürün fotoğraflarını çıkar.",
+    "Ürünün birincil net katalog fotoğrafını selected_image_url alanına, varsa aynı ürüne ait ek açı/renk fotoğraflarını image_urls dizisine tam https:// URL olarak yaz.",
+    "Teknik ölçü çizimi, teknik şema, marka/site logosu, ikon, favicon veya site banner görsellerini kesinlikle dahil etme.",
+    "Gerçek ürün fotoğrafı bulunamazsa tahmin yürütmeden selected_image_url alanını null ve image_urls alanını [] döndür.",
+    JSON.stringify(girdi),
+  ].join("\n");
+
+  const fetcher = args.fetcher ?? globalThis.fetch;
+  try {
+    const istemci = new GoogleGenAI({
+      apiKey,
+      apiVersion: "v1beta",
+      httpOptions: {
+        headers: {
+          "Api-Revision": GEMINI_INTERACTIONS_REVIZYON,
+        },
+        ...(fetcher !== globalThis.fetch ? { fetch: fetcher } : {}),
+      },
+    });
+    const veri = await istemci.interactions.create(
+      {
+        model: geminiFaturaModeli(),
+        input: istem,
+        tools: [{ type: "url_context" }],
+        generation_config: { temperature: 0.1 },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: URL_CONTEXT_GORSEL_SEMASI,
+        },
+      },
+      {
+        timeout_ms: GROUNDING_ZAMAN_ASIMI_MS,
+        retries: { strategy: "none" },
+      },
+    );
+    const cikarilan =
+      veri && typeof veri === "object"
+        ? yanitMetinVeGroundingCikar(veri as unknown as Record<string, unknown>)
+        : null;
+    if (!cikarilan) return { selectedImageUrl: null, gorseller: [] };
+    const cozulmus = jsonGovdeCoz(cikarilan.hamMetin);
+    const jsonImageUrls = Array.isArray(cozulmus?.image_urls) ? cozulmus.image_urls : [];
+    const jsonSelectedImage = cozulmus?.selected_image_url;
+    const gorseller = gorselAdaylariniSuz({
+      adaylar: [...jsonImageUrls, ...cikarilan.groundedGorseller],
+      seciliGorsel: jsonSelectedImage,
+      tespitEdilenAlan: args.tespitEdilenAlan ?? alanAdiCikar(url.href),
+      resmiSayfaDogrulandi: true,
+    });
+    return { selectedImageUrl: gorseller[0] ?? null, gorseller };
+  } catch {
+    return { selectedImageUrl: null, gorseller: [] };
+  }
+}
+
 export async function resmiUrunSayfasiGroundingIleBul(
   girdi: GroundingAramaGirdisi,
   fetcher: typeof fetch = globalThis.fetch,
@@ -859,12 +973,26 @@ export async function resmiUrunSayfasiGroundingIleBul(
     );
     const sonuc = groundingYanitiniCoz(veri, kilitliAlan);
     if (!sonuc) return null;
+    let gorseller = sonuc.gorseller;
+    if (gorseller.length === 0) {
+      const ek = await resmiSayfadanUrlContextIleGorselTamamla({
+        resmiSayfa: sonuc.resmiSayfa,
+        urunAdi: temizGirdi.urunAdi,
+        model: temizGirdi.model,
+        tespitEdilenAlan: sonuc.resmiAlanAdi,
+        fetcher,
+      });
+      if (ek.gorseller.length > 0) {
+        gorseller = ek.gorseller;
+      }
+    }
     const faturaRengi = faturaRenginiCoz(temizGirdi.varyant, temizGirdi.urunAdi);
     const aciklama = aciklamayaFaturaRengiEkle(sonuc.aciklama, faturaRengi);
     return {
       ...sonuc,
       aciklama,
-      selectedImageUrl: sonuc.gorseller[0] ?? null,
+      gorseller,
+      selectedImageUrl: gorseller[0] ?? null,
     };
   } catch {
     return null;
@@ -925,13 +1053,34 @@ export async function kayitliFaturaKatalogunuUygula(args: {
     ...(Array.isArray(katalog.gorseller) ? katalog.gorseller : []),
     ...(Array.isArray(katalog.gorselAdaylari) ? katalog.gorselAdaylari : []),
   ];
-  const ureticiGorselleri = [
+  let ureticiGorselleri = [
     ...new Set(
       gorselKaynagiListesi
         .map((url) => metinDegeri(url))
         .filter((url) => url.startsWith("https://") && !pazaryeriVeyaAraciMi(url) && !logoVeyaTemaGorseliMi(url)),
     ),
   ];
+  if (
+    ureticiGorselleri.length === 0 &&
+    girdi.imageUrls.length === 0 &&
+    katalog.kaynak.startsWith("https://") &&
+    !pazaryeriVeyaAraciMi(katalog.kaynak) &&
+    (Boolean(args.fetcher) || process.env.VITEST !== "true")
+  ) {
+    const kurtarilan = await resmiSayfadanUrlContextIleGorselTamamla({
+      resmiSayfa: katalog.kaynak,
+      urunAdi: girdi.name,
+      model: satir.model,
+      tespitEdilenAlan: alanAdiCikar(katalog.kaynak),
+      fetcher: args.fetcher,
+    });
+    if (kurtarilan.gorseller.length > 0) {
+      ureticiGorselleri = kurtarilan.gorseller;
+      katalog.selected_image_url = kurtarilan.selectedImageUrl ?? kurtarilan.gorseller[0];
+      katalog.gorseller = [...kurtarilan.gorseller];
+      katalog.gorselAdaylari = [...kurtarilan.gorseller];
+    }
+  }
   if (ureticiGorselleri.length > 0) {
     girdi.imageUrls = [...new Set([...ureticiGorselleri, ...girdi.imageUrls])];
     for (const url of ureticiGorselleri) {

@@ -735,7 +735,7 @@ async function googleBelgeOkumaAsamasiniIsle(args: {
   }
 
   const okunanOzeti = belgeOkumaOzeti(durum.satirlar);
-  const kumeler = googleUreticiKumelerineAyir(durum.satirlar, durum.tedarikciSiteIpucu);
+  const kumeler = googleUreticiKumelerineAyir(durum.satirlar, durum.tedarikciSiteIpucu, durum.tedarikciAdiIpucu);
   const baslatmalar = await Promise.allSettled(
     kumeler.map((kume) => googleUreticiKumesiInteractionBaslat(kume)),
   );
@@ -1293,7 +1293,8 @@ export async function arkaPlanFaturaSonucunuAl(
         paketDurumu: sonuc.readResult,
       });
     }
-    throw new Error(typeof sonuc.error === "string" && /^[A-Z_]{1,96}$/.test(sonuc.error) ? sonuc.error : "OKUYUCU_ISLEMI_TAMAMLANMADI");
+    const hamHata = typeof sonuc.error === "string" && /^[A-Z_]{1,96}$/.test(sonuc.error) ? sonuc.error : "";
+    throw new Error(KALICI_ARKA_PLAN_HATA_KODLARI.has(hamHata) ? hamHata : "OKUYUCU_ISLEMI_TAMAMLANMADI");
   }
   if (sonuc.state === "processed") {
     const kayit = await islemiYukle(admin, storeId, islemKimligi);
@@ -1593,8 +1594,27 @@ export function arkaPlanFaturaHatasi(kod: string): string {
   if (kod === "KART_SATIRLARI_ESLESMEDI") return "Kart yanıtındaki ürün kimlikleri faturayla eşleşmedi; yanlış karta bilgi yazılmadı.";
   if (kod === "KART_YANITI_COZULEMEDI") return "Ürün kartları hazırlanırken geçici bir aksaklık oldu; faturanı tekrar yükleyebilirsin.";
   if (kod === "KART_KAPSAMI_EKSIK") return "Faturanın bazı satırları için ürün kartı oluşmadı; hiçbir şey kaydedilmedi. Faturayı aynı fotoğrafla yeniden yükle, kayıtlı cevap yeniden okunur.";
+  if (kod === "OKUMA_COZULEMEDI" || kod === "OKUMA_YANITI_BOS" || kod === "OKUYUCU_EKSIK_CEVAP" || kod === "OKUYUCU_TAMAMLANMADI") {
+    return "Fatura belgesi net okunamadı veya işlem tamamlanmadı. Fotoğrafı daha net çekip tekrar yükleyebilirsin.";
+  }
   return "Fatura işleyicisi ürün hazırlamayı tamamlayamadı. Eksik cevap ürün kartı olarak kaydedilmedi.";
 }
+
+const KALICI_ARKA_PLAN_HATA_KODLARI = new Set([
+  "FOTOGRAFTA_YAZI_YOK",
+  "KART_KAPSAMI_EKSIK",
+  "KART_YANITI_COZULEMEDI",
+  "KART_SATIRLARI_ESLESMEDI",
+  "OKUMA_COZULEMEDI",
+  "OKUMA_YANITI_BOS",
+  "OKUYUCU_EKSIK_CEVAP",
+  "OKUYUCU_TAMAMLANMADI",
+  "OKUYUCU_ISLEMI_TAMAMLANMADI",
+  "OKUYUCU_MODEL_BULUNAMADI",
+  "OKUYUCU_UCRETSIZ_KOTA_DOLDU",
+  "OKUYUCU_BAKIYE_BITTI",
+  "FATURA_ISLEMI_BULUNAMADI",
+]);
 
 const TEKRAR_DENENEBILIR = new Set(["KART_YANITI_COZULEMEDI", "KART_SATIRLARI_ESLESMEDI", "KART_KAPSAMI_EKSIK"]);
 

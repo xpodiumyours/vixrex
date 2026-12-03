@@ -8,6 +8,7 @@ import {
   faturaRenginiCoz,
   groundingIstemiOlustur,
   kayitliFaturaKatalogunuUygula,
+  kural32UrunKoduTemizle,
   mesruEticaretCdnMi,
   resmiAlanAdiUygunMu,
   resmiUrunSayfasiGroundingIleBul,
@@ -561,5 +562,152 @@ describe("VixRex Türkiye Üretici Gerçekliği & Boş Kart Yok Sözleşmesi", (
       null,
     );
     expect(eksizIstem).not.toContain("Sadece üreticinin güncel sezon görsellerini tercih et.");
+  });
+
+  it("10-11 haneli model kodunu korur, VKN/TCKN on ekli sayilari temizler, supplier ipucunu gecirir, mankenli sozcugunu icermez ve resmiSayfaDogrulandi ayrimini uygular", () => {
+    expect(kural32UrunKoduTemizle("1000560123")).toBe("1000560123");
+    expect(kural32UrunKoduTemizle("86912345678")).toBe("86912345678");
+    expect(kural32UrunKoduTemizle("VKN: 1234567890")).toBe("");
+    expect(kural32UrunKoduTemizle("TCKN 12345678901")).toBe("");
+    expect(kural32UrunKoduTemizle("VERGİ NO 1234567890")).toBe("");
+    expect(kural32UrunKoduTemizle("TC KİMLİK NO: 12345678901")).toBe("");
+
+    const istem = groundingIstemiOlustur(
+      {
+        urunAdi: "Korkmaz Orbit Çaydanlık",
+        model: "1000560123",
+        tedarikci: "Korkmaz Mutfak A.Ş. VKN 1234567890",
+      },
+      null,
+    );
+    expect(istem).toContain('"model":"1000560123"');
+    expect(istem).toContain('"supplier":"Korkmaz Mutfak A.Ş. VKN"');
+    expect(TURKIYE_FATURA_KISALTMA_TALIMATI).not.toContain("mankenli");
+    expect(TURKIYE_FATURA_KISALTMA_TALIMATI).toContain("akinoncloudcdn.com");
+
+    expect(resmiAlanAdiUygunMu("https://medya.ornek-marka.com/urun.jpg", "korkmaz.com.tr")).toBe(true);
+    expect(
+      resmiAlanAdiUygunMu("https://rastgele-kova.s3.amazonaws.com/urun.jpg", "korkmaz.com.tr", {
+        gorsel: true,
+        resmiSayfaDogrulandi: false,
+      }),
+    ).toBe(false);
+    expect(
+      resmiAlanAdiUygunMu("https://cdn.akinoncloudcdn.com/urun.jpg", "korkmaz.com.tr", {
+        gorsel: true,
+        resmiSayfaDogrulandi: false,
+      }),
+    ).toBe(true);
+  });
+
+  it("kayitliFaturaKatalogunuUygula gorselsiz alt urun sayfasinda resmi url_context ile gorsel kurtarir, duz ana sayfada cagri acmaz", async () => {
+    const kurtarilanAna = "https://www.korkmazstore.com.tr/cdn/shop/files/a331-caytema.jpg";
+    const cagirilanIstekler: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const rawBody =
+        input instanceof Request ? await input.clone().text() : typeof init?.body === "string" ? init.body : "{}";
+      cagirilanIstekler.push({ url, body: JSON.parse(rawBody) as Record<string, unknown> });
+      return new Response(
+        JSON.stringify({
+          id: "int_url_context_1",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                selected_image_url: kurtarilanAna,
+                image_urls: [kurtarilanAna, "https://www.korkmazstore.com.tr/logo.svg"],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const altSayfaGirdi: HazirUrunGirdisi = {
+      name: "Korkmaz Caytema",
+      description: "",
+      priceText: "",
+      priceAmount: null,
+      categoryId: "",
+      stockStatus: "Stokta",
+      stockQuantity: 1,
+      brand: "Korkmaz",
+      barcode: null,
+      variants: [],
+      imageUrls: [],
+      metadata: { attributes: [] },
+    };
+    const altSayfaSatir: DogrulanmisSatir = {
+      satirId: "satir-korkmaz-1",
+      sonuc: "kanitli",
+      urunId: null,
+      izinliGorseller: new Set<string>(),
+      katalog: {
+        resmiAd: "Korkmaz Çaytema Elektrikli Çaydanlık",
+        marka: "Korkmaz",
+        aciklama: "Paslanmaz çelik",
+        kaynak: "https://www.korkmazstore.com.tr/korkmaz-caytema-a331",
+        selected_image_url: null,
+        gorseller: [],
+        gorselAdaylari: [],
+      },
+      alisBirimFiyati: null,
+      varyant: "",
+      beden: "",
+      urunAdi: "Korkmaz Caytema",
+      model: "A331",
+      marka: "Korkmaz",
+      resmiAlanAdi: "korkmazstore.com.tr",
+    };
+
+    const hata = await kayitliFaturaKatalogunuUygula({
+      admin: {} as SupabaseClient,
+      storeId: "store-1",
+      editToken: "token-1",
+      girdi: altSayfaGirdi,
+      satir: altSayfaSatir,
+      kategoriOnbellegi: new Map(),
+      fetcher,
+    });
+
+    expect(hata).toBeNull();
+    expect(cagirilanIstekler).toHaveLength(1);
+    expect(cagirilanIstekler[0]?.url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
+    expect(cagirilanIstekler[0]?.body.tools).toEqual([{ type: "url_context" }]);
+    expect(altSayfaGirdi.imageUrls).toEqual([kurtarilanAna]);
+    expect(altSayfaSatir.katalog?.selected_image_url).toBe(kurtarilanAna);
+    expect(altSayfaSatir.katalog?.gorseller).toEqual([kurtarilanAna]);
+    expect(altSayfaSatir.katalog?.gorselAdaylari).toEqual([kurtarilanAna]);
+    expect(altSayfaSatir.izinliGorseller.has(kurtarilanAna)).toBe(true);
+
+    const anaSayfaGirdi: HazirUrunGirdisi = { ...altSayfaGirdi, imageUrls: [] };
+    const anaSayfaSatir: DogrulanmisSatir = {
+      ...altSayfaSatir,
+      izinliGorseller: new Set<string>(),
+      katalog: {
+        resmiAd: "LAV Bardak",
+        marka: "LAV",
+        aciklama: "",
+        kaynak: "https://www.lav.com.tr",
+        selected_image_url: null,
+        gorseller: [],
+        gorselAdaylari: [],
+      },
+    };
+    const anaSayfaHata = await kayitliFaturaKatalogunuUygula({
+      admin: {} as SupabaseClient,
+      storeId: "store-1",
+      editToken: "token-1",
+      girdi: anaSayfaGirdi,
+      satir: anaSayfaSatir,
+      kategoriOnbellegi: new Map(),
+      fetcher,
+    });
+    expect(anaSayfaHata).toBeNull();
+    expect(cagirilanIstekler).toHaveLength(1);
+    expect(anaSayfaGirdi.imageUrls).toEqual([]);
   });
 });

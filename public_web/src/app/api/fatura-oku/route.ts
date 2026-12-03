@@ -7,6 +7,7 @@ import { belgeParmakIzi } from "@/lib/faturaIslemKaydi";
 import { faturaPrizAnahtari } from "@/lib/faturaPriz";
 import { faturaTaslakYanitiniHazirla } from "@/lib/faturaOtomatikTaslakKaydi";
 import {
+  basarisizYarimIslemBul,
   hataliOncekiIslemiSifirla,
   islemiYukle,
   oncekiIslemSaglikliMi,
@@ -193,6 +194,8 @@ export async function POST(request: NextRequest) {
       yeniOturumCerez,
     );
   }
+  const oluYarimId = eskiId ? null : await basarisizYarimIslemBul(admin, storeId, parmakIzi);
+  const haricTutulacakId = sifirlanacakOnceki?.islemKimligi ?? oluYarimId;
 
   // Yayınlanmamış misafir taslaklar için sıkı maliyet ve bot koruması:
   // en fazla 2 farklı fatura + IP kotası + sistem geneli tavan.
@@ -203,11 +206,11 @@ export async function POST(request: NextRequest) {
       .select("id", { count: "exact", head: true })
       .eq("store_id", storeId);
     const { count: hamFaturaSayisi } =
-      sifirlanacakOnceki && typeof faturaSayisiSorgusu.neq === "function"
-        ? await faturaSayisiSorgusu.neq("id", sifirlanacakOnceki.islemKimligi)
+      haricTutulacakId && typeof faturaSayisiSorgusu.neq === "function"
+        ? await faturaSayisiSorgusu.neq("id", haricTutulacakId)
         : await faturaSayisiSorgusu;
     const mevcutFaturaSayisi =
-      sifirlanacakOnceki && typeof faturaSayisiSorgusu.neq !== "function"
+      haricTutulacakId && typeof faturaSayisiSorgusu.neq !== "function"
         ? Math.max(0, (hamFaturaSayisi ?? 0) - 1)
         : (hamFaturaSayisi ?? 0);
     if (mevcutFaturaSayisi >= TASLAK_MAKS_FARKLI_FATURA) {
@@ -273,6 +276,19 @@ export async function POST(request: NextRequest) {
         jobId: sifirlanacakOnceki.islemKimligi,
         hata: err instanceof Error ? err.message : String(err),
       });
+      return oturumCereziniEkle(
+        NextResponse.json({ hata: "Önceki eksik fatura sıfırlanamadı. Tekrar dene." }, { status: 503 }),
+        yeniOturumCerez,
+      );
+    }
+  } else if (oluYarimId) {
+    const { error: yarimSilmeHatasi } = await admin
+      .from("invoice_jobs")
+      .delete()
+      .eq("id", oluYarimId)
+      .eq("store_id", storeId)
+      .eq("ingest_complete", false);
+    if (yarimSilmeHatasi) {
       return oturumCereziniEkle(
         NextResponse.json({ hata: "Önceki eksik fatura sıfırlanamadı. Tekrar dene." }, { status: 503 }),
         yeniOturumCerez,

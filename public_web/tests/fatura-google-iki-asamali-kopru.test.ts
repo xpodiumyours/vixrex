@@ -26,6 +26,8 @@ import {
   googleBelgeVeKumeKartlariniBirlestir,
   googleFaturaBelgeOkumaDurumOku,
   googleFaturaInteractionDurumOku,
+  googleFaturaUrunKartiIstemi,
+  googleUreticiKumesiInteractionBaslat,
   googleUreticiKumelerineAyir,
   type GoogleBelgeOkumaSatiri,
 } from "@/lib/faturaPriz";
@@ -1622,5 +1624,144 @@ describe("2 Aşamalı Resmi @google/genai Fatura Köprüsü", () => {
         resmiSayfaDogrulandi: true,
       }),
     ).toEqual(hamBucketAdaylari);
+  });
+
+  it("10-11 haneli model kodunu ve supplier_name_hint -> supplier_hint akisini korur, istemlerde Kural 32 / mankenli gecmez", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key-hint");
+    expect(googleFaturaUrunKartiIstemi()).not.toContain("Kural 32");
+    expect(googleFaturaUrunKartiIstemi()).not.toContain("mankenli");
+
+    const okumaYaniti = {
+      id: "int_doc_hint",
+      status: "completed",
+      outputs: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            supplier_website_hint: null,
+            supplier_name_hint: "Örnek Üretici A.Ş. VKN 1234567890",
+            items: [
+              {
+                row_id: "1",
+                raw_product_name: "Kupa Takımı",
+                brand: null,
+                model: "1000560123",
+                barcode: null,
+                variant: null,
+                size: null,
+                quantity: 2,
+                unit: "adet",
+                unit_price: 150,
+              },
+            ],
+          }),
+        },
+      ],
+    };
+
+    const gonderilenKumeIstekleri: Array<Record<string, unknown>> = [];
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const bilgi = await istekOku(input, init);
+      if (bilgi.method === "GET") return jsonResponse(okumaYaniti);
+      gonderilenKumeIstekleri.push(JSON.parse(bilgi.bodyText) as Record<string, unknown>);
+      return jsonResponse({ id: "int_kume_hint", status: "in_progress" });
+    }) as unknown as typeof fetch;
+
+    const durum = await googleFaturaBelgeOkumaDurumOku("int_doc_hint", mockFetch);
+    expect(durum.durum).toBe("completed");
+    if (durum.durum !== "completed") return;
+    expect(durum.tedarikciAdiIpucu).toBe("Örnek Üretici A.Ş. VKN");
+    expect(durum.satirlar[0]?.model).toBe("1000560123");
+
+    const kumeler = googleUreticiKumelerineAyir(
+      durum.satirlar,
+      durum.tedarikciSiteIpucu,
+      durum.tedarikciAdiIpucu,
+    );
+    expect(kumeler[0]?.tedarikciIpucu).toBe("Örnek Üretici A.Ş. VKN");
+
+    await googleUreticiKumesiInteractionBaslat(kumeler[0], { fetcher: mockFetch });
+    const kumeIstekMetni = String(
+      ((gonderilenKumeIstekleri[0]?.input as Array<{ text?: string }>) ?? [])[0]?.text ?? "",
+    );
+    expect(kumeIstekMetni).toContain('"model":"1000560123"');
+    expect(kumeIstekMetni).toContain('"supplier_hint":"Örnek Üretici A.Ş. VKN"');
+    expect(kumeIstekMetni).not.toContain("Kural 32");
+    expect(kumeIstekMetni).not.toContain("mankenli");
+
+    const kartFetch = vi.fn(async () =>
+      jsonResponse({
+        id: "int_kart_11h",
+        status: "completed",
+        outputs: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              items: [
+                {
+                  row_id: "1",
+                  title: "Kupa Takımı",
+                  brand: "Örnek",
+                  model: "86912345678",
+                  barcode: null,
+                  variant: null,
+                  size: null,
+                  quantity: 2,
+                  unit: "adet",
+                  unit_price: 150,
+                  category: "Mutfak",
+                  short_description: "6 parçalı kupa",
+                  official_domain: "ornek.com.tr",
+                  official_product_url: "https://www.ornek.com.tr/kupa",
+                  selected_image_url: "https://www.ornek.com.tr/kupa.jpg",
+                  image_urls: ["https://www.ornek.com.tr/kupa.jpg"],
+                },
+              ],
+            }),
+          },
+        ],
+      }),
+    ) as unknown as typeof fetch;
+    const kartDurumu = await googleFaturaInteractionDurumOku("int_kart_11h", kartFetch);
+    expect(kartDurumu.durum).toBe("completed");
+    if (kartDurumu.durum === "completed") {
+      expect(kartDurumu.kartlar[0]?.model).toBe("86912345678");
+    }
+  });
+
+  it("arkaPlanFaturaSonucunuAl OpenRouter failed durumundaki gecici hata kodunu OKUYUCU_ISLEMI_TAMAMLANMADI olarak esler, kalici kodu korur", async () => {
+    const jobId = "56565656-5656-4565-8565-565656565656";
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { state: "failed", error: "GECICI_ZAMAN_ASIMI", readResult: null },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { state: "failed", error: "OKUMA_COZULEMEDI", readResult: null },
+        error: null,
+      });
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { document_fingerprint: "f".repeat(64), ingest_complete: false, discovery_state: null },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      }),
+      rpc,
+    } as unknown as SupabaseClient;
+
+    await expect(arkaPlanFaturaSonucunuAl(admin, "store-fail", "esnaf", jobId)).rejects.toThrow(
+      "OKUYUCU_ISLEMI_TAMAMLANMADI",
+    );
+    await expect(arkaPlanFaturaSonucunuAl(admin, "store-fail", "esnaf", jobId)).rejects.toThrow(
+      "OKUMA_COZULEMEDI",
+    );
   });
 });

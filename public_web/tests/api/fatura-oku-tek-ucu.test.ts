@@ -607,4 +607,100 @@ describe("/api/fatura-oku otomatik iş", () => {
     expect(silinenTablolar).toEqual(["products", "invoice_jobs"]);
     expect(started()).toHaveLength(1);
   });
+
+  it("ingest_complete=false ölü failed kayıt kota sonrası sıfırlanır ve misafir limitinden düşülür; aktif veya 429 engelli kayıt silinmez", async () => {
+    const silinenIsler: string[] = [];
+    let neqFiltresi: [string, unknown] | null = null;
+    let jobDurumu: "google_failed" | "aktif" = "google_failed";
+
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { id: "store-1", is_published: false, user_id: null },
+              }),
+            }),
+          }),
+        };
+      }
+      if (tablo === "invoice_jobs") {
+        return {
+          select: (_cols: string, opts?: { count?: string; head?: boolean }) => {
+            if (opts?.head) {
+              return {
+                eq: () => ({
+                  neq: async (sutun: string, deger: unknown) => {
+                    neqFiltresi = [sutun, deger];
+                    return { count: 1, error: null };
+                  },
+                }),
+              };
+            }
+            return {
+              eq: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: {
+                        id: "olu-yarim-job-1",
+                        discovery_state: {
+                          googleInteractionStatus:
+                            jobDurumu === "google_failed" ? "failed" : "in_progress",
+                        },
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            };
+          },
+          delete: () => {
+            let silinecekId = "";
+            const z = {
+              eq: (sutun: string, deger: unknown) => {
+                if (sutun === "id") silinecekId = String(deger);
+                return z;
+              },
+              then: (coz: (val: { error: null }) => unknown) => {
+                silinenIsler.push(silinecekId);
+                return Promise.resolve(coz({ error: null }));
+              },
+            };
+            return z;
+          },
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: null, error: null }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    m.rpc.mockImplementationOnce(async () => ({
+      data: { allowed: false, retry_after_seconds: 30 },
+      error: null,
+    }));
+    const kotaEngel = await POST(request());
+    expect(kotaEngel.status).toBe(429);
+    expect(silinenIsler).toEqual([]);
+
+    jobDurumu = "aktif";
+    const aktifYeniden = await POST(request());
+    expect(aktifYeniden.status).toBe(202);
+    expect(silinenIsler).toEqual([]);
+
+    jobDurumu = "google_failed";
+    const tazeBaslatma = await POST(request());
+    expect(tazeBaslatma.status).toBe(202);
+    expect(neqFiltresi).toEqual(["id", "olu-yarim-job-1"]);
+    expect(silinenIsler).toEqual(["olu-yarim-job-1"]);
+  });
 });

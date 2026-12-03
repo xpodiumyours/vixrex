@@ -9,6 +9,7 @@ import {
   kilitliResmiAlanAdiSec,
   kural32MetinTemizle,
   kural32NesneTemizle,
+  kural32UrunKoduTemizle,
   resmiAlanAdiUygunMu,
   TURKIYE_FATURA_KISALTMA_TALIMATI,
 } from "@/lib/faturaUrunHazirlama";
@@ -325,6 +326,13 @@ function temizMetinVeyaNull(deger: unknown): string | null {
   return temiz ? temiz : null;
 }
 
+function temizUrunKoduVeyaNull(deger: unknown): string | null {
+  const ham = metinVeyaNull(deger);
+  if (!ham) return null;
+  const temiz = kural32UrunKoduTemizle(ham);
+  return temiz ? temiz : null;
+}
+
 interface GoogleAlinti {
   url: string;
   startIndex: number | null;
@@ -622,7 +630,7 @@ function googleFaturaHamKartlariCoz(
       row_id: metinVeyaNull(temiz.row_id) ?? String(sira + 1),
       title,
       brand: temizMetinVeyaNull(temiz.brand),
-      model: temizMetinVeyaNull(temiz.model),
+      model: temizUrunKoduVeyaNull(temiz.model),
       barcode: metinVeyaNull(temiz.barcode),
       variant,
       size: temizMetinVeyaNull(temiz.size),
@@ -1279,9 +1287,12 @@ export interface GoogleBelgeOkumaSatiri {
 export const GOOGLE_FATURA_BELGE_OKUMA_SEMASI = {
   type: "object",
   additionalProperties: false,
-  required: ["supplier_website_hint", "items"],
+  required: ["supplier_website_hint", "supplier_name_hint", "items"],
   properties: {
     supplier_website_hint: {
+      type: ["string", "null"],
+    },
+    supplier_name_hint: {
       type: ["string", "null"],
     },
     items: {
@@ -1324,7 +1335,8 @@ const GOOGLE_FATURA_BELGE_OKUMA_ISTEMI = [
   TURKIYE_FATURA_KISALTMA_TALIMATI,
   "Satırlarda açık marka yazmıyorsa model kodlarının veya ürün başlığının işaret ettiği ortak üretici/markayı tespit edip ilgili satırların brand alanına uygula.",
   "Fatura üzerinde üreticinin veya markanın resmî web sitesi basılıysa yalnızca alan adını/URL'sini supplier_website_hint alanına yaz (yoksa null döndür).",
-  "Üretici/toptancı ve esnaf VKN, TCKN, IBAN, ETTN, fatura numarası, seri, cari kodu, adres, özel iskonto ve vade/çek gibi Kural 32 ticari sırlarını kesinlikle yok say ve hiçbir alanda yer verme.",
+  "Fatura başlığında veya satıcı/tedarikçi bölümünde geçen üretici veya firma adını (VKN, TCKN, IBAN, adres ve telefon olmadan yalnızca unvan/marka adı olarak) supplier_name_hint alanına yaz (yoksa null döndür).",
+  "Üretici/toptancı ve esnaf VKN, TCKN, IBAN, ETTN, fatura numarası, seri, cari kodu, adres, özel iskonto ve vade/çek gibi ticari sırları kesinlikle yok say ve hiçbir alanda yer verme.",
   "Ürünün birim alış fiyatını sayısal değer olarak unit_price alanına yaz (okunamıyorsa null); raw_product_name alanına kesinlikle alış fiyatı veya tutar yazma.",
 ].join("\n");
 
@@ -1335,6 +1347,7 @@ export type GoogleBelgeOkumaDurum =
       durum: "completed";
       satirlar: GoogleBelgeOkumaSatiri[];
       tedarikciSiteIpucu: string | null;
+      tedarikciAdiIpucu: string | null;
       kullanim: GoogleFaturaKullanim;
     };
 
@@ -1402,6 +1415,9 @@ export async function googleFaturaBelgeOkumaDurumOku(
   const tedarikciSiteIpucu = cozum
     ? kilitliResmiAlanAdiSec([cozum.cozulen.supplier_website_hint])
     : null;
+  const tedarikciAdiIpucu = cozum
+    ? temizMetinVeyaNull(cozum.cozulen.supplier_name_hint)
+    : null;
 
   const satirlar: GoogleBelgeOkumaSatiri[] = [];
   const gorulenRowIdler = new Set<string>();
@@ -1425,7 +1441,7 @@ export async function googleFaturaBelgeOkumaDurumOku(
       row_id: rowId,
       raw_product_name: rawProductName,
       brand: temizMetinVeyaNull(temiz.brand),
-      model: temizMetinVeyaNull(temiz.model),
+      model: temizUrunKoduVeyaNull(temiz.model),
       barcode: guvenliBarkodTemizle(temiz.barcode),
       variant: temizMetinVeyaNull(temiz.variant),
       size: temizMetinVeyaNull(temiz.size),
@@ -1444,7 +1460,7 @@ export async function googleFaturaBelgeOkumaDurumOku(
   });
 
   const kullanim = googleInteractionKullaniminiCoz(sonuc.veri);
-  return { durum: "completed", satirlar, tedarikciSiteIpucu, kullanim };
+  return { durum: "completed", satirlar, tedarikciSiteIpucu, tedarikciAdiIpucu, kullanim };
 }
 
 export const MAKS_GOOGLE_KUME_SATIRI = 15;
@@ -1453,12 +1469,14 @@ export interface GoogleUreticiKumesi {
   kumeId: string;
   markaIpucu: string | null;
   resmiAlanIpucu: string | null;
+  tedarikciIpucu?: string | null;
   satirlar: GoogleBelgeOkumaSatiri[];
 }
 
 export function googleUreticiKumelerineAyir(
   satirlar: readonly GoogleBelgeOkumaSatiri[],
   tedarikciSiteIpucu?: string | null,
+  tedarikciAdiIpucu?: string | null,
 ): GoogleUreticiKumesi[] {
   if (!satirlar.length) return [];
 
@@ -1503,6 +1521,7 @@ export function googleUreticiKumelerineAyir(
         kumeId: `kume-${kumeler.length + 1}`,
         markaIpucu: grup.markaIpucu,
         resmiAlanIpucu: tekMarkaSiteIpucu,
+        tedarikciIpucu: temizMetinVeyaNull(tedarikciAdiIpucu),
         satirlar: grup.satirlar.slice(bas, bas + MAKS_GOOGLE_KUME_SATIRI),
       });
     }
@@ -1511,7 +1530,7 @@ export function googleUreticiKumelerineAyir(
 }
 
 const GOOGLE_URETICI_KUMESI_ISTEMI = [
-  "Aşağıdaki ürün kümesi için önce üreticinin/markanın tek resmî web sitesini (official_domain) belirle ve doğrula.",
+  "Aşağıdaki ürün kümesi için önce üreticinin/markanın tek resmî web sitesini (official_domain) belirle ve doğrula; official_domain_hint veya brand_hint yoksa ya da yetersizse supplier_hint (faturadaki üretici/satıcı unvanı) ipucunu üreticinin resmî web sitesini bulmak için kullan, ancak supplier_hint değerini asla doğrudan ürün başlığına veya vitrin alanına yazma.",
   "brand alanı boşsa model kodlarından ortak üretici/markayı tespit etmek için arama başlıklarından yararlanabilirsin; ancak official_domain, official_product_url, selected_image_url ve image_urls alanlarında Trendyol, Hepsiburada, N11, Amazon, Çiçeksepeti, PttAVM, Akakçe, Cimri, Epey, Sahibinden gibi pazaryeri veya aracı siteler kesinlikle yasaktır.",
   "url_context aracıyla üreticinin resmî sitesini/kataloğunu aç; listedeki her row_id ürününü barkod, kök model/stok kodu (ör. 167-1-3XL -> 167) ve ürün adıyla resmî siteden eşleştirerek tüketici dostu tam adını (title), kategorisini (category), açıklamasını (short_description), doğrulanmış tam https:// official_product_url adresini ve gerçek ürün fotoğraflarını (selected_image_url, image_urls) getir.",
   TURKIYE_FATURA_KISALTMA_TALIMATI,
@@ -1532,11 +1551,12 @@ export async function googleUreticiKumesiInteractionBaslat(
   const kumeGirdisi = {
     official_domain_hint: kume.resmiAlanIpucu ? kural32MetinTemizle(kume.resmiAlanIpucu) : null,
     brand_hint: kume.markaIpucu ? kural32MetinTemizle(kume.markaIpucu) : null,
+    supplier_hint: kume.tedarikciIpucu ? kural32MetinTemizle(kume.tedarikciIpucu) : null,
     items: kume.satirlar.map((satir) => ({
       row_id: satir.row_id,
       product_name: kural32MetinTemizle(satir.raw_product_name),
       brand: satir.brand ? kural32MetinTemizle(satir.brand) : null,
-      model: satir.model ? kural32MetinTemizle(satir.model) : null,
+      model: satir.model ? kural32UrunKoduTemizle(satir.model) : null,
       barcode: guvenliBarkodTemizle(satir.barcode),
       variant: satir.variant ? kural32MetinTemizle(satir.variant) : null,
       size: satir.size ? kural32MetinTemizle(satir.size) : null,
