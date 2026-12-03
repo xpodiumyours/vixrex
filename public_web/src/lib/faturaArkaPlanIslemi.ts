@@ -516,7 +516,15 @@ async function googleArkaPlanFaturaSonucunuAl(
   }
 
   const durum = await googleFaturaInteractionDurumOku(interactionId);
-  if (durum.durum === "in_progress") {
+  if (durum.durum === "in_progress") { 
+    const baslangic = typeof discoveryState.googleInteractionBaslangic === "string"
+      ? Date.parse(discoveryState.googleInteractionBaslangic)
+     : Number.NaN;
+  if (Number.isFinite(baslangic) && Date.now() - baslangic > 10 * 60 * 1000) {
+    await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, discoveryState, "OKUYUCU_ZAMAN_ASIMI");
+    await googleFaturaInteractionSil(interactionId);
+    throw new Error("OKUYUCU_ZAMAN_ASIMI");
+  }
     return bekleyenFaturaYaniti(islemKimligi, "okunuyor");
   }
   if (durum.durum === "failed") {
@@ -636,6 +644,7 @@ export async function faturayiArkaPlanaGonder(
   storeId: string,
   parmakIzi: string,
   goruntu: string | string[],
+  yenidenDene = false,
 ): Promise<string> {
   if (geminiPrizAktifMi()) {
     let acilanInteractionId: string | null = null;
@@ -659,7 +668,7 @@ export async function faturayiArkaPlanaGonder(
       if (
         typeof mevcutIs?.id === "string" &&
         mevcutIs.id &&
-        (mevcutIs.ingest_complete === true ||
+        ((!yenidenDene && mevcutIs.ingest_complete === true) ||
           mevcutGoogleDurumu === "in_progress" ||
           mevcutGoogleDurumu === "queued")
       ) {
@@ -691,17 +700,21 @@ export async function faturayiArkaPlanaGonder(
       };
 
       if (typeof mevcutIs?.id === "string" && mevcutIs.id) {
-        const { data: guncelIs, error: guncellemeHatasi } = await admin
+        let guncellemeSorgusu = admin
           .from("invoice_jobs")
           .update({
             status: "inceleme",
+            ingest_complete: false,
             document_type: "fatura",
             discovery_state: yeniDiscovery,
             updated_at: simdi,
           })
           .eq("id", mevcutIs.id)
-          .eq("store_id", storeId)
-          .eq("ingest_complete", false)
+          .eq("store_id", storeId);
+        if (!yenidenDene) {
+          guncellemeSorgusu = guncellemeSorgusu.eq("ingest_complete", false);
+        }
+        const { data: guncelIs, error: guncellemeHatasi } = await guncellemeSorgusu
           .select("id")
           .maybeSingle();
         if (guncellemeHatasi || typeof guncelIs?.id !== "string" || !guncelIs.id) {
