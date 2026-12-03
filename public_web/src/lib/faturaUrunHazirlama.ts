@@ -302,7 +302,7 @@ export function resmiAlanAdiUygunMu(
   const kilitli = alanAdiCikar(kilitliResmiAlan);
   if (!kilitli || pazaryeriVeyaAraciMi(kilitli)) return true;
   if (adayHost === kilitli || adayHost.endsWith(`.${kilitli}`)) return true;
-  if (secenekler?.gorsel === true) return true;
+  if (secenekler?.gorsel !== false) return true;
   if (!secenekler?.gorsel) return false;
   for (const izinli of secenekler.izinliGorselAlanlari ?? []) {
     const temiz = alanAdiCikar(izinli);
