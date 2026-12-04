@@ -87,7 +87,7 @@ void main() {
     expect(find.textContaining('Kayıtlı vitrinin bulundu'), findsOneWidget);
     // Kategori adımı zorunlu alan sırasından geliyor; görünür metin ortak
     // Vixrex mesaj kataloğundan okunuyor.
-    expect(find.textContaining('İşletme kategorinizi seçin'), findsOneWidget);
+    expect(find.textContaining('WhatsApp numaranızı ekleyin'), findsOneWidget);
     expect(find.textContaining('vitrin oluşturmamı ister misin'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());

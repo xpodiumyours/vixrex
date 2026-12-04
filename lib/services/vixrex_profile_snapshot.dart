@@ -233,7 +233,9 @@ class VixRexProfileSnapshot {
   VixRexNextStep get nextMissingField {
     final eksik = sonrakiEksikZorunluAlan;
     if (eksik != null) {
-      if (eksik.anahtar == 'kapakGorseli') return VixRexNextStep.cover;
+      if (eksik.anahtar == 'kapakGorseli') {
+        return isPublished ? VixRexNextStep.share : VixRexNextStep.cover;
+      }
       final akisAdimi = vixRexAsistanAdimiForAlan(eksik.anahtar);
       switch (akisAdimi?.id) {
         case 'name':

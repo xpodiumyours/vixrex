@@ -196,6 +196,7 @@ void main() {
   ) async {
     final data = StoreData(
       name: 'Kayıtlı Vitrin',
+      shelfImageUrl: 'https://cdn.vixrex.com/cover.jpg',
       kategori: 'Kuaför',
       whatsapp: '905551234567',
       address: 'Moda Caddesi 1',
