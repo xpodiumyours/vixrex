@@ -15,7 +15,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "Keşfet — yayındaki Vixrex vitrinleri",
   description:
-    "Yayındaki işletme vitrinlerini ve kiralanabilir hazır şablonları incele. Beğendiğin şablonu kirala, kendi vitrinin olsun.",
+    "Yayındaki işletme vitrinlerini ve hazır şablonları incele. Sektörünüze uygun hazır şablonla kendi işletme vitrininizi dakikalar içinde kurun.",
   alternates: { canonical: "/kesfet" },
   openGraph: {
     type: "website",
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     locale: "tr_TR",
     title: "Keşfet — yayındaki Vixrex vitrinleri",
     description:
-      "Yayındaki işletme vitrinlerini ve kiralanabilir hazır şablonları incele.",
+      "Yayındaki işletme vitrinlerini ve hazır şablonları incele.",
     url: "/kesfet",
   },
 };
@@ -35,7 +35,7 @@ export default async function KesfetPage() {
     <KesfetIcerik
       vitrinler={vitrinler}
       baslik="Vixrex'leri Keşfet"
-      aciklama="Yayındaki tüm Vixrex vitrinlerini inceleyin. Beğendiğin hazır vitrini kirala, kendi işletmenin vitrini olsun."
+      aciklama="Yayındaki tüm Vixrex vitrinlerini inceleyin. Sektörünüze uygun hazır şablonla kendi işletme vitrininizi dakikalar içinde kurun."
     />
   );
 }

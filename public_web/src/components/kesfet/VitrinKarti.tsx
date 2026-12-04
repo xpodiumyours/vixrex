@@ -108,8 +108,8 @@ export function VitrinKarti({
           </Link>
 
           {vitrin.kiralikMi ? (
-            <span className="kesfet-glass absolute left-2.5 top-2.5 rounded-[6px] border-amber-400/35! px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-              KİRALIK
+            <span className="kesfet-glass absolute left-2.5 top-2.5 rounded-[6px] border-sky-400/35! px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+              HAZIR ŞABLON
             </span>
           ) : (
             <span className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[9px] font-black tracking-[0.5px]">
@@ -184,7 +184,7 @@ export function VitrinKarti({
             {vitrin.kiralikMi ? (
               <p className="flex min-w-0 items-baseline gap-1.5 text-xs">
                 <span className="shrink-0 font-extrabold text-amber-400">Ücretsiz dene</span>
-                <span className="truncate text-[11px] text-slate-300">· Hazır vitrin şablonu</span>
+                <span className="truncate text-[11px] text-slate-300">· Sektöre özel hazır şablon</span>
               </p>
             ) : null}
 
@@ -216,7 +216,7 @@ export function VitrinKarti({
                       <circle cx="8" cy="12" r="3.5" />
                       <path d="M11.5 12H21l-1.5 2.5M17 12v2.5" />
                     </svg>
-                    Kirala
+                    Şablonu Kullan
                   </button>
                 </>
               ) : (
@@ -254,7 +254,7 @@ export function VitrinKarti({
             <button
               type="button"
               onClick={() => kiralaDialogRef.current?.close()}
-              aria-label="Kiralama panelini kapat"
+              aria-label="Kurulum panelini kapat"
               className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lp-muted hover:bg-lp-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary"
             >
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
@@ -280,7 +280,7 @@ export function VitrinKarti({
             {kiralaDurumu === "hata" ? (
               <>
                 <div className="max-w-[85%] rounded-t-xl rounded-br-xl rounded-bl-[4px] border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-[13px] leading-relaxed text-red-300">
-                  {kiralaHatasi || "Vitrin şu anda kiralanamıyor."}
+                  {kiralaHatasi || "Şablon şu anda hazırlanamıyor."}
                 </div>
                 <button
                   type="button"
@@ -298,7 +298,7 @@ export function VitrinKarti({
             {kiralaDurumu === "zatenVitriniVar" ? (
               <>
                 <div className="max-w-[85%] rounded-t-xl rounded-br-xl rounded-bl-[4px] border border-lp-border bg-lp-surface-soft px-3.5 py-3 text-[13px] leading-relaxed text-lp-text-alt">
-                  Bu hesapla ikinci bir vitrin kiralanamaz — zaten bir vitrinin var.
+                  Bu hesapla ikinci bir vitrin oluşturulamaz — zaten bir vitrinin var.
                 </div>
                 {kiralaMevcutSlug ? (
                   <Link

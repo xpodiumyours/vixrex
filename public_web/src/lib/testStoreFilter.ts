@@ -1,4 +1,4 @@
-const TEST_STORE_PATTERN = /(test|deneme|aasd|sssss|dename|mwehba|afasf|sanane|sananr|banane|denersm|denerşm|-mw[a-z0-9]{6,})/i;
+const TEST_STORE_PATTERN = /(test|deneme|aasd|sssss|dename|mwehba|afasf|sanane|sananr|banane|denersm|denerşm|-m[a-z0-9]{7,})/i;
 
 export type TestStoreFilterInput = {
   name?: string | null;

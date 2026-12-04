@@ -253,11 +253,11 @@ void main() {
       );
 
       expect(find.text('İncele'), findsOneWidget);
-      expect(find.text('Kullan'), findsOneWidget);
+      expect(find.text('Şablonu Kullan'), findsOneWidget);
       // Eski tek-buton metni artık görünmemeli.
       expect(find.text('Vitrini İncele'), findsNothing);
 
-      await tester.tap(find.text('Kullan'));
+      await tester.tap(find.text('Şablonu Kullan'));
       await tester.pump();
       expect(kiralandi, isTrue);
       expect(incelendi, isFalse);
@@ -289,7 +289,7 @@ void main() {
       );
 
       expect(find.text('İncele'), findsOneWidget);
-      expect(find.text('Kullan'), findsNothing);
+      expect(find.text('Şablonu Kullan'), findsNothing);
 
       await tester.tap(find.text('İncele'));
       await tester.pump();
@@ -360,7 +360,7 @@ void main() {
 
     // Kiralık kartlarda nötr üyelik bilgisi var, ürün sayısı yok
     expect(find.text('2 ürün'), findsNothing);
-    expect(find.text('Örnek vitrin · şablon olarak kullan'), findsOneWidget);
+    expect(find.text('Sektöre özel hazır vitrin şablonu'), findsOneWidget);
   });
 }
 

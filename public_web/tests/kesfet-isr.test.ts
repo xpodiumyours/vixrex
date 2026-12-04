@@ -126,7 +126,7 @@ async function renderKesfetIcerik(search: string) {
     vitrinler: ORNEK_VITRINLER,
     baslik: "Vixrex'leri Keşfet",
     aciklama:
-      "Yayındaki tüm Vixrex vitrinlerini inceleyin. Beğendiğin hazır vitrini kirala, kendi işletmenin vitrini olsun.",
+      "Yayındaki tüm Vixrex vitrinlerini inceleyin. Sektörünüze uygun hazır şablonla kendi işletme vitrininizi dakikalar içinde kurun.",
   };
 
   m.stateIndex = 0;
@@ -169,21 +169,22 @@ describe("Keşfet gerçek Edge ISR ve istemci query parametreleri", () => {
     expect(kaynak).not.toContain("searchParams");
     expect(kaynak).toContain("Vixrex'leri Keşfet");
     expect(kaynak).toContain("Yayındaki tüm Vixrex vitrinlerini inceleyin");
-    expect(kaynak).toContain("Beğendiğin hazır vitrini");
+    expect(kaynak).toContain("Sektörünüze uygun hazır şablonla");
   });
 
   it("KesfetPage sunucu bileşeni çerez veya searchParams olmadan vitrinleri geçirir", async () => {
     const element = await KesfetPage();
     expect(element.props.vitrinler).toEqual(ORNEK_VITRINLER);
     expect(element.props.baslik).toBe("Vixrex'leri Keşfet");
-    expect(element.props.aciklama).toContain("Beğendiğin hazır vitrini");
+    expect(element.props.aciklama).toContain("Sektörünüze uygun hazır şablonla");
   });
 
   it("?yalniz_kiralik=1 parametresinde kiralık görünümüne ve filtreye geçer", async () => {
     const html = await renderKesfetIcerik("?yalniz_kiralik=1");
 
     expect(html).toContain(hizliSecenekEtiketi("hazir_vitrin_sec"));
-    expect(html).toContain("Beğendiğini kirala, kendi vitrinin olsun");
+    expect(html).toContain("Sektörünüze uygun şablonu seçin, kendi vitrininiz olsun");
+    expect(html).toContain("1 hazır vitrin");
     expect(html).toContain("1 hazır vitrin");
     expect(html).toContain("Kiralık Kafe Şablonu");
     expect(html).not.toContain("Normal Butik Vitrini");
