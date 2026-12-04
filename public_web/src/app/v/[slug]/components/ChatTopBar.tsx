@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { VixrexAvatar } from "./VixrexAvatar";
 import { PublishBar } from "./PublishBar";
 import { GoogleOlcumKarti } from "./GoogleOlcumKarti";
@@ -21,19 +21,32 @@ export interface YayinDegerleri {
   silmeOnayla: () => void;
   setSilmeOnayi: (v: boolean) => void;
   durumMetni?: string;
+  isPublished?: boolean;
+  disOnayAcik?: boolean;
+  onDisOnayDegisti?: (acik: boolean) => void;
 }
 
 interface Props {
   rapor: HazirlikRaporu;
   onKapat: () => void;
   yayin?: YayinDegerleri;
+  hesapRozeti?: ReactNode;
+  mobilPeek?: boolean;
+  onMobilGenislet?: () => void;
 }
 
 // Sahiplik sayfasındaki Vixrex Asistan kabuğunun tek başlığı.
 // Mobilde bu başlık yalnız çekmece yukarı açıldığında görünür; günlük
 // kullanım yüzeyi alttaki compact composer'dır. Maskot telefonda ve
 // masaüstü sağ sütunda SAĞDA kalır; tabletin mevcut yüzen paneli korunur.
-export function ChatTopBar({ rapor, onKapat, yayin }: Props) {
+export function ChatTopBar({
+  rapor,
+  onKapat,
+  yayin,
+  hesapRozeti,
+  mobilPeek: _mobilPeek = false,
+  onMobilGenislet,
+}: Props) {
   const mobilTutamakRef = useRef<number | null>(null);
 
   const tutamakBasla = (olay: ReactPointerEvent<HTMLDivElement>) => {
@@ -46,6 +59,7 @@ export function ChatTopBar({ rapor, onKapat, yayin }: Props) {
     const baslangic = mobilTutamakRef.current;
     mobilTutamakRef.current = null;
     if (baslangic === null) return;
+    if (baslangic - olay.clientY > 28) onMobilGenislet?.();
     // Geçmiş çekmecesini aşağı sürüklemek compact composer'a döndürür.
     if (olay.clientY - baslangic > 28) onKapat();
     if (olay.currentTarget.hasPointerCapture?.(olay.pointerId)) {
@@ -55,7 +69,7 @@ export function ChatTopBar({ rapor, onKapat, yayin }: Props) {
 
   return (
     <>
-      <div className="relative shrink-0 border-b border-white/10 bg-[linear-gradient(180deg,rgba(20,32,54,0.98),rgba(10,17,30,0.98))] px-3.5 py-2.5">
+      <div className="relative shrink-0 border-b border-white/10 bg-[linear-gradient(180deg,rgba(20,32,54,0.98),rgba(10,17,30,0.98))] px-3 py-1.5 sm:px-3.5 sm:py-2.5">
         <div
           role="separator"
           aria-orientation="horizontal"
@@ -71,7 +85,7 @@ export function ChatTopBar({ rapor, onKapat, yayin }: Props) {
           <span className="h-0.5 w-8 rounded-full bg-white/20" />
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5 sm:space-y-2">
           <div className="flex items-center justify-between gap-2.5">
             {/* Sol: Maskot & Başlık */}
             <div className="flex min-w-0 flex-1 items-center justify-between gap-2.5 sm:justify-start lg:justify-between">
@@ -109,8 +123,11 @@ export function ChatTopBar({ rapor, onKapat, yayin }: Props) {
           </div>
 
           {/* Sağ: Kompakt Yayın Barı & Kapat */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/10 pt-2">
-            <GoogleOlcumKarti />
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/10 pt-1.5 sm:pt-2">
+            <div className="flex items-center gap-1.5">
+              <GoogleOlcumKarti />
+              {hesapRozeti}
+            </div>
             {yayin ? <PublishBar {...yayin} yuzde={rapor.yuzde} /> : null}
           </div>
         </div>
@@ -131,18 +148,22 @@ export function ChatTopBar({ rapor, onKapat, yayin }: Props) {
 
         @media (max-width: 639px) {
           .vixrex-owner-assistant-shell {
-            left: 0.75rem !important;
-            right: 0.75rem !important;
+            left: 0.5rem !important;
+            right: 0.5rem !important;
             top: auto !important;
-            bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+            bottom: max(0.5rem, env(safe-area-inset-bottom)) !important;
             width: auto !important;
-            max-height: min(82dvh, 760px) !important;
-            border-radius: 1.5rem 1.5rem 1.25rem 1.25rem !important;
+            max-height: min(80dvh, 720px) !important;
+            border-radius: 1.25rem !important;
+          }
+
+          .vixrex-owner-assistant-shell[data-vixrex-mobile-peek="true"] {
+            max-height: min(48dvh, 390px) !important;
           }
 
           .vixrex-owner-assistant-shell[data-vixrex-mobile-details="true"] {
-            bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
-            max-height: min(82dvh, 760px) !important;
+            bottom: max(0.5rem, env(safe-area-inset-bottom)) !important;
+            max-height: min(80dvh, 720px) !important;
           }
 
           body.vixrex-asistan-acik

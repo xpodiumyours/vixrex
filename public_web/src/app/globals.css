@@ -1667,3 +1667,9 @@ html:has(.owner-shell) {
   }
 }
 
+@media (max-width: 639px) {
+  body.vixrex-asistan-mobil-acik .vixrex-koyu-yuzey {
+    padding-bottom: 48dvh;
+  }
+}
+

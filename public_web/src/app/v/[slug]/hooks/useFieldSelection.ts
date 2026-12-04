@@ -103,7 +103,14 @@ export function useFieldSelection({
       }, 40);
     };
 
-    if (rahatGorunuyorMu(hedef, 88, window.innerHeight * 0.62)) {
+    const mobilGorunum = window.innerWidth < 640;
+    if (
+      rahatGorunuyorMu(
+        hedef,
+        mobilGorunum ? 110 : 88,
+        window.innerHeight * (mobilGorunum ? 0.52 : 0.62),
+      )
+    ) {
       bitir();
       return;
     }
@@ -122,7 +129,10 @@ export function useFieldSelection({
     }
 
     await yumusakKaydir(
-      ogeIcinHedefY(hedef, Math.round(window.innerHeight * 0.28))
+      ogeIcinHedefY(
+        hedef,
+        mobilGorunum ? 120 : Math.round(window.innerHeight * 0.28),
+      ),
     );
     bitir();
   }, []);

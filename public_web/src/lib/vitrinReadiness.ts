@@ -88,6 +88,34 @@ export function doluMu(deger: unknown, bosDegerler?: readonly string[]): boolean
   return true;
 }
 
+const KONUM_SIRASI = ["il", "ilce", "adres"] as const;
+const KONUM_ANAHTARLARI = new Set<string>(KONUM_SIRASI);
+
+function konumUclusunuSirala(alanlar: readonly VitrinField[]): VitrinField[] {
+  const konumHaritasi = new Map<string, VitrinField>();
+  for (const alan of alanlar) {
+    if (KONUM_ANAHTARLARI.has(alan.anahtar)) {
+      konumHaritasi.set(alan.anahtar, alan);
+    }
+  }
+  const siraliKonumlar = KONUM_SIRASI.map((anahtar) =>
+    konumHaritasi.get(anahtar),
+  ).filter((alan): alan is VitrinField => Boolean(alan));
+  const sonuc: VitrinField[] = [];
+  let konumlarEklendi = false;
+  for (const alan of alanlar) {
+    if (!KONUM_ANAHTARLARI.has(alan.anahtar)) {
+      sonuc.push(alan);
+      continue;
+    }
+    if (!konumlarEklendi) {
+      sonuc.push(...siraliKonumlar);
+      konumlarEklendi = true;
+    }
+  }
+  return sonuc;
+}
+
 /**
  * Taslak verisine bakarak hazırlık raporu üretir.
  * @param draftData store_working_drafts.draft_data — kolon adına göre değerler
@@ -105,7 +133,7 @@ export function hazirlikRaporu(
   // üstündendi, isteğe bağlının 32'si hiç sayılmıyordu.
   let islemGormus = 0;
 
-  for (const alan of VITRIN_FIELDS) {
+  for (const alan of konumUclusunuSirala(VITRIN_FIELDS)) {
     const onem = alanOnemi(alan);
     const dolu = doluMu(draftData[alan.kolon], alan.bosDegerler);
     const atlanmisMi = onem === "istege-bagli" && atlanmislar.has(alan.anahtar);
@@ -218,11 +246,11 @@ export function tumAlanlarSayfaSirasi(): VitrinField[] {
 export function rehberSirasi(
   draftData: Record<string, unknown>,
 ): VitrinField[] {
-  const sayfaSirasi = tumAlanlarSayfaSirasi();
-  const eksikZorunlular = sayfaSirasi.filter(
+  const duzenlenmis = konumUclusunuSirala(tumAlanlarSayfaSirasi());
+  const eksikZorunlular = duzenlenmis.filter(
     (alan) => alan.zorunlu && !doluMu(draftData[alan.kolon], alan.bosDegerler),
   );
-  return eksikZorunlular.length > 0 ? eksikZorunlular : sayfaSirasi;
+  return eksikZorunlular.length > 0 ? eksikZorunlular : duzenlenmis;
 }
 
 /** Bir bölümde hâlâ doldurulmamış (ve atlanmamış) alan sayısı. */

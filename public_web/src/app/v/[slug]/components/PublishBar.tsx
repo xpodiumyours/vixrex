@@ -20,6 +20,9 @@ interface Props {
   showPublishButton?: boolean;
   durumMetni?: string;
   yuzde?: number;
+  isPublished?: boolean;
+  disOnayAcik?: boolean;
+  onDisOnayDegisti?: (acik: boolean) => void;
 }
 
 export function PublishBar({
@@ -39,6 +42,9 @@ export function PublishBar({
   showPublishButton = true,
   durumMetni: _durumMetni,
   yuzde = 0,
+  isPublished = true,
+  disOnayAcik,
+  onDisOnayDegisti,
 }: Props) {
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -47,6 +53,8 @@ export function PublishBar({
   const [onayAcik, setOnayAcik] = useState(false);
   const readyToRecord = privacyAcknowledged && termsAccepted && publicationConsent && !yayinlaniyor;
   const showConsentForm = !yasalOnayli || reapproving;
+  const aktifOnayAcik = disOnayAcik !== undefined ? disOnayAcik : onayAcik;
+  const gosterOnayFormu = !yasalOnayli && showConsentForm && aktifOnayAcik;
 
   const premiumGerekli = kiralikVitrinMi && !premiumAktifMi;
   const hazir = yasalOnayli && (temelTamam || premiumGerekli);
@@ -62,86 +70,96 @@ export function PublishBar({
     : `Yayınla — ${eksikTemelSayisi} zorunlu alan eksik`;
 
   return (
-    <div className="ml-auto flex items-center gap-1.5 relative">
-      {silmeOnayi ? (
-        <div className="flex items-center gap-1.5 bg-red-950/80 border border-red-500/40 rounded-lg px-2 py-0.5">
-          <span className="text-[10px] text-red-300">Yaptığın tüm değişiklikler silinecek ve vitrin son yayınlanan hâline dönecek. Emin misin?</span>
-          <button
-            type="button"
-            onClick={() => void sil()}
-            disabled={yayinlaniyor}
-            className="text-[10px] font-bold text-red-400 underline decoration-dotted hover:text-red-300 disabled:opacity-50"
-          >
-            {yayinlaniyor ? "Siliniyor…" : "Evet, sil"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSilmeOnayi(false)}
-            disabled={yayinlaniyor}
-            className="text-[10px] font-semibold text-slate-400 underline decoration-dotted hover:text-slate-200 disabled:opacity-50"
-          >
-            Vazgeç
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={silmeOnayla}
-          disabled={yayinlaniyor}
-          className="text-[10px] font-medium text-slate-500 hover:text-slate-300 underline decoration-dotted disabled:opacity-50 px-1"
-          title="Değişiklikleri bırak"
-        >
-          Değişiklikleri bırak
-        </button>
-      )}
+    <>
+      <div className="ml-auto flex items-center gap-1.5">
+        {isPublished ? (
+          silmeOnayi ? (
+            <div className="flex flex-wrap items-center gap-1.5 bg-red-950/80 border border-red-500/40 rounded-lg px-2 py-0.5">
+              <span className="text-[10px] text-red-300">Yaptığın tüm değişiklikler silinecek ve vitrin son yayınlanan hâline dönecek. Emin misin?</span>
+              <button
+                type="button"
+                onClick={() => void sil()}
+                disabled={yayinlaniyor}
+                className="whitespace-nowrap text-[10px] font-bold text-red-400 underline decoration-dotted hover:text-red-300 disabled:opacity-50"
+              >
+                {yayinlaniyor ? "Siliniyor…" : "Evet, sil"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSilmeOnayi(false)}
+                disabled={yayinlaniyor}
+                className="whitespace-nowrap text-[10px] font-semibold text-[#A9BBDA] underline decoration-dotted hover:text-[#F7FBFF] disabled:opacity-50"
+              >
+                Vazgeç
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={silmeOnayla}
+              disabled={yayinlaniyor}
+              className="whitespace-nowrap text-[10px] font-medium text-[#A9BBDA] hover:text-[#F7FBFF] underline decoration-dotted disabled:opacity-50 px-1"
+              title="Değişiklikleri bırak"
+            >
+              Değişiklikleri bırak
+            </button>
+          )
+        ) : null}
 
-      {showPublishButton ? (
-        <button
-          type="button"
-          onClick={() => (yasalOnayli ? void yayinla() : setOnayAcik((acik) => !acik))}
-          disabled={
-            yayinlaniyor || (yasalOnayli && !premiumGerekli && !temelTamam)
-          }
-          aria-label={yayinEtiketi}
-          aria-expanded={!yasalOnayli ? onayAcik : undefined}
-          title={
-            !yasalOnayli
-              ? "Yayınlamadan önce yasal onay gerekli."
-              : temelTamam || premiumGerekli
-              ? premiumGerekli
-                ? "Bu hazır vitrin premium üyelikle yayınlanır."
-                : undefined
-              : `Yayınlamadan önce ${eksikTemelSayisi} zorunlu alanı doldur.`
-          }
-          className={`relative h-7 shrink-0 overflow-hidden rounded-lg border px-3 text-[11px] font-bold text-white shadow-sm transition disabled:cursor-not-allowed ${
-            hazir
-              ? "border-sky-400/40 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500"
-              : "border-white/15 bg-white/[0.06] hover:bg-white/[0.1]"
-          }`}
-        >
-          {!hazir ? (
-            <span
-              aria-hidden="true"
-              className="absolute inset-y-0 left-0 bg-gradient-to-r from-sky-500/70 to-blue-600/70 transition-all duration-500"
-              style={{ width: `${doluluk}%` }}
-            />
-          ) : null}
-          <span className="relative flex items-center gap-1.5">
-            <span>{yayinlaniyor ? "Yayınlanıyor…" : "Yayınla"}</span>
-            {!hazir && !yayinlaniyor ? (
-              <span className="rounded-md bg-black/30 px-1 py-px text-[9px] font-black tabular-nums text-sky-100">
-                %{doluluk}
-              </span>
+        {showPublishButton ? (
+          <button
+            type="button"
+            onClick={() => {
+              const next = !aktifOnayAcik;
+              if (!yasalOnayli) onDisOnayDegisti?.(next);
+              return yasalOnayli ? void yayinla() : setOnayAcik(next);
+            }}
+            disabled={
+              yayinlaniyor || (yasalOnayli && !premiumGerekli && !temelTamam)
+            }
+            aria-label={yayinEtiketi}
+            aria-expanded={!yasalOnayli ? aktifOnayAcik : undefined}
+            title={
+              !yasalOnayli
+                ? "Yayınlamadan önce yasal onay gerekli."
+                : temelTamam || premiumGerekli
+                ? premiumGerekli
+                  ? "Bu hazır vitrin premium üyelikle yayınlanır."
+                  : undefined
+                : `Yayınlamadan önce ${eksikTemelSayisi} zorunlu alanı doldur.`
+            }
+            className={`relative h-7 shrink-0 overflow-hidden rounded-lg border px-3 text-[11px] font-bold text-[#F7FBFF] shadow-sm transition disabled:cursor-not-allowed ${
+              hazir
+                ? "border-[#57B7FF]/40 bg-gradient-to-r from-[#57B7FF] to-[#147DFF] hover:brightness-110"
+                : "border-[#294D88] bg-[#112448] hover:border-[#147DFF]"
+            }`}
+          >
+            {!hazir ? (
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 left-0 bg-gradient-to-r from-[#57B7FF]/70 to-[#147DFF]/70 transition-all duration-500"
+                style={{ width: `${doluluk}%` }}
+              />
             ) : null}
-          </span>
-        </button>
-      ) : null}
+            <span className="relative flex items-center gap-1.5">
+              <span>{yayinlaniyor ? "Yayınlanıyor…" : "Yayınla"}</span>
+              {!hazir && !yayinlaniyor ? (
+                <span className="rounded-md bg-[#050B1A]/60 px-1 py-px text-[9px] font-black tabular-nums text-[#D9E7FF]">
+                  %{doluluk}
+                </span>
+              ) : null}
+            </span>
+          </button>
+        ) : null}
+      </div>
 
-      {/* Yasal onay açılır formu (yalnızca onay gerekirse açılır) */}
-      {!yasalOnayli && showConsentForm && onayAcik ? (
-        <div className="absolute right-0 top-9 z-30 w-72 max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-sky-400/30 bg-[#0b162a] p-3 text-[10px] leading-relaxed text-slate-300 shadow-2xl backdrop-blur-xl">
-          <p className="font-bold text-white text-[11px]">Yayın Öncesi Yasal Onay</p>
-          <p className="text-slate-400">Aydınlatma, kullanım şartları ve açık rıza birbirinden bağımsız beyanlardır.</p>
+      {gosterOnayFormu ? (
+        <div
+          data-vixrex-legal-card="true"
+          className="basis-full w-full mt-2 space-y-2 rounded-xl border border-[#294D88] bg-[#112448] p-3 text-[11px] leading-relaxed text-[#D9E7FF] shadow-lg"
+        >
+          <p className="font-bold text-[#F7FBFF] text-[11px]">Yayın Öncesi Yasal Onay</p>
+          <p className="text-[#A9BBDA]">Aydınlatma, kullanım şartları ve açık rıza birbirinden bağımsız beyanlardır.</p>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
@@ -149,10 +167,10 @@ export function PublishBar({
               checked={privacyAcknowledged}
               disabled={onayVeriliyor}
               onChange={(e) => setPrivacyAcknowledged(e.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-blue-500"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#147DFF]"
             />
             <span>
-              <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-400 underline">Aydınlatma Metni</a>
+              <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#57B7FF] underline">Aydınlatma Metni</a>
               {"'ni okudum ve bilgilendirildim."}
             </span>
           </label>
@@ -163,10 +181,10 @@ export function PublishBar({
               checked={termsAccepted}
               disabled={onayVeriliyor}
               onChange={(e) => setTermsAccepted(e.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-blue-500"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#147DFF]"
             />
             <span>
-              <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-400 underline">Kullanım Şartları</a>
+              <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#57B7FF] underline">Kullanım Şartları</a>
               {"'nı kabul ediyorum."}
             </span>
           </label>
@@ -177,18 +195,21 @@ export function PublishBar({
               checked={publicationConsent}
               disabled={onayVeriliyor}
               onChange={(e) => setPublicationConsent(e.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-blue-500"
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#147DFF]"
             />
             <span>
-              <a href="/legal/consent" target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-400 underline">Açık Rıza Beyanı</a>
+              <a href="/legal/consent" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#57B7FF] underline">Açık Rıza Beyanı</a>
               {"'nda açıklanan işleme kendi isteğimle rıza veriyorum."}
             </span>
           </label>
-          <div className="flex items-center justify-end gap-2 pt-1 border-t border-white/10">
+          <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#294D88]">
             <button
               type="button"
-              onClick={() => setOnayAcik(false)}
-              className="px-2 py-0.5 text-slate-400 hover:text-white"
+              onClick={() => {
+                setOnayAcik(false);
+                onDisOnayDegisti?.(false);
+              }}
+              className="px-2 py-0.5 text-[#A9BBDA] hover:text-[#F7FBFF]"
             >
               Kapat
             </button>
@@ -201,16 +222,17 @@ export function PublishBar({
                 if (ok) {
                   setReapproving(false);
                   setOnayAcik(false);
+                  onDisOnayDegisti?.(false);
                   if (temelTamam) await yayinla();
                 }
               }}
-              className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1 font-bold text-white transition disabled:opacity-50"
+              className="rounded-lg bg-[#10B981] px-3 py-1 font-bold text-[#06152F] transition hover:brightness-110 disabled:opacity-50"
             >
               {onayVeriliyor ? "Kaydediliyor…" : temelTamam ? "Onayla ve Yayınla" : "Onayı Kaydet"}
             </button>
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

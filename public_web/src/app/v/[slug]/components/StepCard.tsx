@@ -12,6 +12,7 @@ const ONEM_ETIKETI: Record<EksikOnem, { yazi: string; sinif: string }> = {
 
 interface Props {
   seciliAlan: VitrinField | null;
+  isPublished?: boolean;
   giris: string;
   girisRef: React.RefObject<HTMLTextAreaElement | null>;
   kaydediliyor: boolean;
@@ -62,7 +63,7 @@ export function StepCard(props: Props) {
           )}
         </div>
       )}
-      <FieldInputArea {...props} />
+      <FieldInputArea {...props} compact={false} />
     </div>
   );
 }
