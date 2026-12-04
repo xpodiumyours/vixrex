@@ -1602,7 +1602,7 @@ describe("2 Aşamalı Resmi @google/genai Fatura Köprüsü", () => {
       resolveHost: async () => ["93.184.216.34"],
     });
     expect(sonuc).toEqual({ tamam: false, sebep: "erisilemedi" });
-    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(cancelSpy).toHaveBeenCalledTimes(2);
 
     const hamBucketAdaylari = [
       "https://rastgele-kova.s3.amazonaws.com/urun.jpg",

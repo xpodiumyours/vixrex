@@ -34,7 +34,7 @@ describe("faturaSonucunuBekle", () => {
     );
 
     expect(sonuc).toEqual({ tamam: true, satirlar: [{ ad: "Ürün" }] });
-    expect(beklemeler).toEqual([5_000]);
+    expect(beklemeler).toEqual([2_500]);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
   });
@@ -111,7 +111,7 @@ describe("faturaSonucunuBekle", () => {
     );
 
     expect(sonuc).toEqual({ tamam: true, satirlar: [{ ad: "Ürün" }] });
-    expect(beklemeler).toEqual([5_000, 2_000]);
+    expect(beklemeler).toEqual([2_500, 2_000]);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(String(fetcher.mock.calls[1][0])).toBe(
       `/api/fatura-islem?slug=dukkan&islemKimligi=${ISLEM}`,
@@ -131,7 +131,7 @@ describe("faturaSonucunuBekle", () => {
     );
 
     expect(sonuc).toEqual({ tamam: true, satirlar: [] });
-    expect(beklemeler).toEqual([5_000, 5_000]);
+    expect(beklemeler).toEqual([2_500, 2_500]);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
@@ -170,7 +170,7 @@ describe("faturaSonucunuBekle", () => {
     );
 
     expect(beklemeler.slice(0, 13)).toEqual(
-      [5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 10_000],
+      [2_500, 2_500, 2_500, 2_500, 2_500, 2_500, 2_500, 2_500, 2_500, 2_500, 2_500, 2_500, 3_500],
     );
   });
 
@@ -196,7 +196,7 @@ describe("faturaSonucunuBekle", () => {
     );
 
     expect(sonuc).toEqual({ tamam: true, satirlar: [{ ad: "Ürün" }] });
-    expect(beklemeler).toEqual([5_000, 2_000, 4_000, 5_000, 2_000]);
+    expect(beklemeler).toEqual([2_500, 2_000, 4_000, 2_500, 2_000]);
     expect(durumlar).toEqual([
       { hazirKartSayisi: undefined, toplamKartSayisi: undefined },
       { hazirKartSayisi: 3, toplamKartSayisi: 10 },
@@ -218,7 +218,7 @@ describe("faturaSonucunuBekle", () => {
     ).rejects.toThrow("Sunucuyla bağlantı kurulamadı");
 
     expect(fetcher).toHaveBeenCalledTimes(6);
-    expect(beklemeler).toEqual([5_000, 2_000, 4_000, 8_000, 16_000, 30_000]);
+    expect(beklemeler).toEqual([2_500, 2_000, 4_000, 8_000, 16_000, 30_000]);
   });
 
   it("fetcher AbortError fırlattığında yeniden denemeden anında iptal olur", async () => {

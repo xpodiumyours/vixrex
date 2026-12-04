@@ -12,7 +12,7 @@ export type GorselIndirmeHataSebebi = "erisilemedi" | "acilmadi" | "cok-buyuk";
 
 export type GorselIndirmeSonucu =
   | { tamam: true; bayt: Uint8Array }
-  | { tamam: false; sebep: GorselIndirmeHataSebebi };
+  | { tamam: false; sebep: GorselIndirmeHataSebebi; geciciHata?: boolean };
 
 export interface GorselIndirmeSecenekleri {
   fetcher?: (input: string, init?: RequestInit) => Promise<Response>;
@@ -20,6 +20,7 @@ export interface GorselIndirmeSecenekleri {
   kaynakSayfa?: string;
   maksimumBayt?: number;
   zamanAsimiMs?: number;
+  bekle?: (ms: number) => Promise<void>;
 }
 
 function yasakliIpv4OktetleriMi(a: number, b: number): boolean {
@@ -174,7 +175,7 @@ function istekBasliklari(referer?: string): Record<string, string> {
   return headers;
 }
 
-export async function indirUrunGorselBayti(
+async function indirUrunGorselBaytiTekil(
   adres: string,
   secenekler: GorselIndirmeSecenekleri = {},
 ): Promise<GorselIndirmeSonucu> {
@@ -234,7 +235,7 @@ export async function indirUrunGorselBayti(
     }
     if (!yanit || yanit.status >= 500) {
       await yanit?.body?.cancel();
-      return { tamam: false, sebep: "erisilemedi" };
+      return { tamam: false, sebep: "erisilemedi", geciciHata: true };
     }
     if (yanit.status !== 200) {
       await yanit.body?.cancel();
@@ -246,6 +247,25 @@ export async function indirUrunGorselBayti(
     if (okunan.bayt.byteLength > maksimumBayt) return { tamam: false, sebep: "cok-buyuk" };
     return { tamam: true, bayt: okunan.bayt };
   } catch {
-    return { tamam: false, sebep: "erisilemedi" };
+    return { tamam: false, sebep: "erisilemedi", geciciHata: true };
   }
+}
+
+export async function indirUrunGorselBayti(
+  adres: string,
+  secenekler: GorselIndirmeSecenekleri = {},
+): Promise<GorselIndirmeSonucu> {
+  let sonuc = await indirUrunGorselBaytiTekil(adres, secenekler);
+  if (!sonuc.tamam && sonuc.sebep === "erisilemedi" && sonuc.geciciHata === true) {
+    if (secenekler.bekle) {
+      await secenekler.bekle(250);
+    } else {
+      await new Promise<void>((resolve) => setTimeout(resolve, 250));
+    }
+    sonuc = await indirUrunGorselBaytiTekil(adres, secenekler);
+  }
+  if (!sonuc.tamam) {
+    return { tamam: false, sebep: sonuc.sebep };
+  }
+  return sonuc;
 }
