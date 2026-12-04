@@ -12,10 +12,9 @@ const akisAdimlari = (katalog as { akis: { id: string }[] }).akis.map(
 );
 
 describe("kurulum adım makinesi tek kaynaktan beslenir", () => {
-  it("akış sırası ortak katalogla aynı", () => {
+  it("akış sırası ortak katalogla uyumlu ve karşılama akışı kategorisizdir", () => {
     expect(ASISTAN_ADIMLARI.map((adim) => adim.alan)).toEqual([
       "name",
-      "category",
       "whatsapp",
       "location",
       "legal",
@@ -52,7 +51,6 @@ describe("kurulum adım makinesi tek kaynaktan beslenir", () => {
 
     const adimlar: Array<{ ekle: AsistanCevaplari; adim: string }> = [
       { ekle: { name: "Ada Kahve" }, adim: "name" },
-      { ekle: { kategori: "Kafe & Lokanta" }, adim: "category" },
       { ekle: { whatsapp: "905551234567" }, adim: "whatsapp" },
       {
         ekle: {
@@ -66,7 +64,6 @@ describe("kurulum adım makinesi tek kaynaktan beslenir", () => {
       { ekle: {}, adim: "publishing" },
     ];
     const sonrakiAdimlar = [
-      "category",
       "whatsapp",
       "location",
       "legal",
@@ -86,5 +83,21 @@ describe("kurulum adım makinesi tek kaynaktan beslenir", () => {
       expect(handoff.next_step).toBe(sonrakiAdimlar[index]);
       expect(handoff.messages).toHaveLength(1 + beklenen.length * 2);
     }
+  });
+
+  it("opsiyonel kategori verildiğinde ve verilmediğinde handoff doğru üretilir", () => {
+    const kategorisiz = asistanHandoffOlustur({
+      name: "Ada Kahve",
+      whatsapp: "905551234567",
+    });
+    expect(kategorisiz.completed_steps).toEqual(["name", "whatsapp"]);
+    expect(kategorisiz.next_step).toBe("location");
+
+    const kategorili = asistanHandoffOlustur({
+      name: "Ada Kahve",
+      kategori: "Butik",
+    });
+    expect(kategorili.completed_steps).toEqual(["name", "category"]);
+    expect(kategorili.next_step).toBe("whatsapp");
   });
 });

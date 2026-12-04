@@ -370,25 +370,20 @@ export function LandingAsistanSohbeti({
         sartlar: sartlarOnay,
         acikRiza: acikRizaOnay,
       },
-      { yayinlandi: true },
+      { yayinlandi: false },
     );
-    const yayinIstegi = yayinCevaplariHazirla(cevaplar, {
-      aydinlatma: aydinlatmaOnay,
-      sartlar: sartlarOnay,
-      acikRiza: acikRizaOnay,
-    });
 
     try {
       if (taslakSlug) {
         const alanlar: Array<[string, unknown]> = [
-          ["isletmeAdi", yayinIstegi.name],
-          ["kategori", yayinIstegi.kategori],
-          ["whatsapp", yayinIstegi.whatsapp],
-          ["adres", yayinIstegi.address],
-          ["il", yayinIstegi.province_name],
-          ["ilce", yayinIstegi.district_name],
-          ...(yayinIstegi.latitude != null ? [["enlem", yayinIstegi.latitude] as [string, unknown]] : []),
-          ...(yayinIstegi.longitude != null ? [["boylam", yayinIstegi.longitude] as [string, unknown]] : []),
+          ["isletmeAdi", yayinCevaplari.name],
+          ["kategori", yayinCevaplari.kategori],
+          ["whatsapp", yayinCevaplari.whatsapp],
+          ["adres", yayinCevaplari.address],
+          ["il", yayinCevaplari.province_name],
+          ["ilce", yayinCevaplari.district_name],
+          ...(yayinCevaplari.latitude != null ? [["enlem", yayinCevaplari.latitude] as [string, unknown]] : []),
+          ...(yayinCevaplari.longitude != null ? [["boylam", yayinCevaplari.longitude] as [string, unknown]] : []),
         ];
         for (const [anahtar, deger] of alanlar) {
           if (deger == null || String(deger).trim() === "") continue;
@@ -422,24 +417,11 @@ export function LandingAsistanSohbeti({
           setYayinliyor(false);
           return;
         }
-        const pubRes = await fetch("/api/owner-publish", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slug: taslakSlug }),
-        });
-        const pubSonuc = (await pubRes.json().catch(() => ({}))) as { slug?: string; hata?: string };
-        if (!pubRes.ok) {
-          setHata(pubSonuc.hata || HATA_VITRIN_OLUSTURULAMADI);
-          setYayinliyor(false);
-          return;
-        }
-        const finalSlug = pubSonuc.slug || taslakSlug;
-        setOlusturulanSlug(finalSlug);
+        setOlusturulanSlug(taslakSlug);
         setYayinTamamlandi(true);
         setAdim(ASISTAN_ADIMLARI.length);
         taslagiKaydet(yayinCevaplari);
-        router.push(`/v/${encodeURIComponent(finalSlug)}?editor=1`);
+        router.push(`/v/${encodeURIComponent(taslakSlug)}?editor=1`);
         return;
       }
 
@@ -449,13 +431,7 @@ export function LandingAsistanSohbeti({
       if (!session) {
         const { data: anonim, error: anonimHata } = await supabase.auth.signInAnonymously();
         if (anonimHata || !anonim?.session) {
-          taslagiKaydet(
-            yayinCevaplariHazirla(cevaplar, {
-              aydinlatma: aydinlatmaOnay,
-              sartlar: sartlarOnay,
-              acikRiza: acikRizaOnay,
-            }),
-          );
+          taslagiKaydet(yayinCevaplari);
           setHata(HATA_VITRIN_OLUSTURULAMADI);
           setYayinliyor(false);
           return;
@@ -472,12 +448,12 @@ export function LandingAsistanSohbeti({
           Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
-          ...yayinIstegi,
+          ...yayinCevaplari,
           legal_consent: true,
           privacy_notice_acknowledged: aydinlatmaOnay,
           terms_accepted: sartlarOnay,
           publication_consent_accepted: acikRizaOnay,
-          is_published: true,
+          is_published: false,
         }),
       });
 
@@ -1028,7 +1004,7 @@ export function LandingAsistanSohbeti({
               disabled={yayinliyor}
               className="w-full rounded-xl bg-lp-primary px-3 py-2.5 text-[12px] font-black text-lp-on-primary disabled:opacity-50"
             >
-              {yayinliyor ? "Yayınlanıyor…" : "Yayınla"}
+              {yayinliyor ? "Hazırlanıyor…" : "Vitrinime Geç →"}
             </button>
           </div>
         ) : aktif ? (

@@ -32,6 +32,58 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    if (category === "diger") {
+      const satirlar = data ?? [];
+      const { data: seckinKapaklar, error: kapakHatasi } = await supabase
+        .from("category_image_templates")
+        .select("*")
+        .eq("image_type", "cover")
+        .eq("is_active", true)
+        .order("display_order")
+        .limit(24);
+
+      if (kapakHatasi) {
+        console.error("Category cover templates fetch error:", kapakHatasi);
+        return NextResponse.json(
+          { error: "Internal server error" },
+          { status: 500 }
+        );
+      }
+
+      const gorulenUrller = new Set<string>();
+      const tekilKapaklar = [
+        ...satirlar.filter((i) => i.image_type === "cover"),
+        ...(seckinKapaklar ?? []),
+      ]
+        .filter((i) => {
+          const url = typeof i?.image_url === "string" ? i.image_url.trim() : "";
+          if (!url || gorulenUrller.has(url)) return false;
+          gorulenUrller.add(url);
+          return true;
+        })
+        .slice(0, 18);
+
+      const logoPlaceholder = satirlar.filter((i) => i.image_type === "logo_placeholder");
+      const gallery = satirlar.filter((i) => i.image_type === "gallery");
+      const product = satirlar.filter((i) => i.image_type === "product");
+
+      return NextResponse.json({
+        category_key: category,
+        category_label: "Hazır Vitrin Görselleri",
+        images: {
+          cover: tekilKapaklar,
+          logo_placeholder: logoPlaceholder,
+          gallery,
+          product,
+        },
+        total_count:
+          tekilKapaklar.length +
+          logoPlaceholder.length +
+          gallery.length +
+          product.length,
+      });
+    }
+
     // image_type'a gore grupla
     const grouped = {
       category_key: category,

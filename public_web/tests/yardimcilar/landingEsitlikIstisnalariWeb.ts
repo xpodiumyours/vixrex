@@ -408,6 +408,11 @@ export const LANDING_ESITLIK_ISTISNALARI_WEB: Istisna[] = [
     neden:
       "Web karşılama ekranındaki Fatura ile Vitrin Oluştur ağ hatası mesajı; web'e özgü akış.",
   },
+  {
+    metin: "Vitrinime Geç →",
+    neden:
+      "Web karşılama asistanı vitrini doğrudan yayınlamak yerine taslak kurup kapak görseli seçimi için canlı vitrin tezgâhına devreder.",
+  },
 ];
 
 // Blog altbilgi bağlantısı (28 Ağustos) buraya İSTİSNA OLARAK GİRMEDİ ve
