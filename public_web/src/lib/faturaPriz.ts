@@ -509,6 +509,30 @@ function alintiAraliklaOrtusurMu(alinti: GoogleAlinti, aralik: BaytAraligi | nul
   return false;
 }
 
+function regexKacis(metin: string): string {
+  return metin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function urlModelKodunuIceriyorMu(adayUrl: string, modelKodu: string): boolean {
+  let pathname = "";
+  try {
+    pathname = decodeURIComponent(new URL(adayUrl).pathname).toLowerCase();
+  } catch {
+    return false;
+  }
+  const parcalar = modelKodu
+    .trim()
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (!parcalar.length || parcalar.join("").length < 4) return false;
+  const desen = new RegExp(
+    `(?:^|[^a-z0-9])${parcalar.map(regexKacis).join("[-_./]*")}(?:$|[^a-z0-9])`,
+    "i",
+  );
+  return desen.test(pathname);
+}
+
 function birinciTarafGorselKoku(
   imageUrls: readonly string[],
   tespitEdilenAlan: string,
@@ -582,12 +606,29 @@ function googleFaturaHamKartlariCoz(
             webUrller.find((url) =>
               resmiAlanAdiUygunMu(url, tespitEdilenAlan, { gorsel: false }),
             ) ?? null;
+        } else {
+          const satirModeli = temizUrunKoduVeyaNull(temiz.model);
+          if (satirModeli && satirModeli.replace(/[^A-Za-z0-9]/g, "").length >= 5) {
+            dogrulanmisSayfa =
+              webUrller.find(
+                (url) =>
+                  resmiAlanAdiUygunMu(url, tespitEdilenAlan, { gorsel: false }) &&
+                  urlModelKodunuIceriyorMu(url, satirModeli),
+              ) ?? null;
+          }
         }
       }
     }
 
     const hamGorseller = Array.isArray(temiz.image_urls) ? temiz.image_urls : [];
-    const tumAdaylar = cokSatirliMi ? hamGorseller : [...hamGorseller, ...gorselUrller];
+    const satirModelKodu = temizUrunKoduVeyaNull(temiz.model);
+    const eslesenGroundingGorselleri =
+      cokSatirliMi && satirModelKodu && satirModelKodu.replace(/[^A-Za-z0-9]/g, "").length >= 4
+        ? gorselUrller.filter((url) => urlModelKodunuIceriyorMu(url, satirModelKodu))
+        : [];
+    const tumAdaylar = cokSatirliMi
+      ? [...hamGorseller, ...eslesenGroundingGorselleri]
+      : [...hamGorseller, ...gorselUrller];
     const imageUrls = tespitEdilenAlan
       ? gorselAdaylariniSuz({
           adaylar: tumAdaylar,
@@ -1534,7 +1575,7 @@ const GOOGLE_URETICI_KUMESI_ISTEMI = [
   "brand alanı boşsa model kodlarından ortak üretici/markayı tespit etmek için arama başlıklarından yararlanabilirsin; ancak official_domain, official_product_url, selected_image_url ve image_urls alanlarında Trendyol, Hepsiburada, N11, Amazon, Çiçeksepeti, PttAVM, Akakçe, Cimri, Epey, Sahibinden gibi pazaryeri veya aracı siteler kesinlikle yasaktır.",
   "url_context aracıyla üreticinin resmî sitesini/kataloğunu aç; listedeki her row_id ürününü barkod, kök model/stok kodu (ör. 167-1-3XL -> 167) ve ürün adıyla resmî siteden eşleştirerek tüketici dostu tam adını (title), kategorisini (category), açıklamasını (short_description), doğrulanmış tam https:// official_product_url adresini ve gerçek ürün fotoğraflarını (selected_image_url, image_urls) getir.",
   TURKIYE_FATURA_KISALTMA_TALIMATI,
-  "selected_image_url ve image_urls alanlarında logo, favicon, tema görseli, banner, ikon veya SVG/ICO yasaktır; resmî üretici/marka ve kurumsal e-ticaret CDN ürün fotoğrafları korunur.",
+  "selected_image_url ve image_urls alanlarında logo, favicon, tema görseli, banner, ikon veya SVG/ICO yasaktır; doğrulanmış resmî ülke/distribütör ürün sayfasında (ör. makita.com.tr, bosch-professional.com, korkmazstore.com.tr) yer alan tüm gerçek ürün fotoğrafları (sayfanın görsel sunduğu pazaryeri dışı distribütör/medya sunucuları ve kurumsal e-ticaret CDN adresleri dahil) korunur.",
   "Üreticinin gerçekten resmî web sitesi yoksa veya ürün resmî sitede bulunmuyorsa sahte URL üretmeden official_domain, official_product_url ve selected_image_url alanlarını null, image_urls alanını [] döndür.",
   "Girdideki her row_id satırını aynı row_id ile eksiksiz döndür; unit_price ve quantity alanlarını null bırakabilirsin, sunucu belge verisinden birleştirir.",
 ].join("\n");

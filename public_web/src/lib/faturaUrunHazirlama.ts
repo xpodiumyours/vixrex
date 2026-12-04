@@ -321,6 +321,50 @@ export interface AlanAdiUygunlukSecenekleri {
   resmiSayfaDogrulandi?: boolean;
 }
 
+const COK_PARCALI_ULKE_UZANTILARI = new Set([
+  "com.tr", "net.tr", "org.tr", "gen.tr", "biz.tr", "web.tr", "info.tr", "tv.tr",
+  "co.uk", "org.uk", "me.uk", "co.jp", "ne.jp", "or.jp",
+  "com.au", "net.au", "org.au", "com.br", "com.cn", "com.de", "co.kr",
+  "com.mx", "com.pl", "com.ru", "com.ua", "co.za", "co.in", "com.sg",
+  "com.hk", "com.tw", "com.ar", "com.co", "com.es", "com.fr", "com.it",
+]);
+
+const PAYLASIMLI_BARINDIRMA_ALANLARI = new Set([
+  "amazonaws.com", "vercel.app", "netlify.app", "pages.dev", "github.io",
+  "gitlab.io", "firebaseapp.com", "web.app", "blogspot.com", "wordpress.com",
+  "wixsite.com", "myshopify.com", "onrender.com", "railway.app", "fly.dev",
+]);
+
+const RESMI_MAGAZA_EK_DESENI =
+  /^(.*?)(?:-?(?:store|shop|online|official|professional|tools|home|turkiye|magaza|magazalari)|-(?:tr|global))$/;
+
+function kayitliMarkaEtiketiCikar(host: string): string {
+  const temiz = alanAdiCikar(host);
+  if (!temiz || pazaryeriVeyaAraciMi(temiz) || mesruEticaretCdnMi(temiz)) return "";
+  for (const paylasimli of PAYLASIMLI_BARINDIRMA_ALANLARI) {
+    if (temiz === paylasimli || temiz.endsWith(`.${paylasimli}`)) return "";
+  }
+  const parcalar = temiz.split(".").filter(Boolean);
+  if (parcalar.length < 2) return "";
+  const sonIki = `${parcalar[parcalar.length - 2]}.${parcalar[parcalar.length - 1]}`;
+  if (COK_PARCALI_ULKE_UZANTILARI.has(sonIki)) {
+    return parcalar.length >= 3 ? parcalar[parcalar.length - 3] : "";
+  }
+  return parcalar[parcalar.length - 2];
+}
+
+export function ayniResmiMarkaAlaniMi(adayHost: string, kilitliHost: string): boolean {
+  const adayEtiket = kayitliMarkaEtiketiCikar(adayHost);
+  const kilitliEtiket = kayitliMarkaEtiketiCikar(kilitliHost);
+  if (!adayEtiket || !kilitliEtiket || adayEtiket.length < 2 || kilitliEtiket.length < 2) {
+    return false;
+  }
+  if (adayEtiket === kilitliEtiket) return true;
+  const adayKok = RESMI_MAGAZA_EK_DESENI.exec(adayEtiket)?.[1] ?? adayEtiket;
+  const kilitliKok = RESMI_MAGAZA_EK_DESENI.exec(kilitliEtiket)?.[1] ?? kilitliEtiket;
+  return adayKok.length >= 4 && adayKok === kilitliKok;
+}
+
 export function resmiAlanAdiUygunMu(
   adayUrl: unknown,
   kilitliResmiAlan?: string | null,
@@ -339,7 +383,7 @@ export function resmiAlanAdiUygunMu(
   if (secenekler?.gorsel === false && mesruEticaretCdnMi(adayHost)) return false;
   const kilitli = alanAdiCikar(kilitliResmiAlan);
   if (!kilitli || pazaryeriVeyaAraciMi(kilitli)) return true;
-  if (adayHost === kilitli || adayHost.endsWith(`.${kilitli}`)) return true;
+  if (adayHost === kilitli || adayHost.endsWith(`.${kilitli}`) || ayniResmiMarkaAlaniMi(adayHost, kilitli)) return true;
   if (secenekler?.gorsel === false) return false;
   if (mesruEticaretCdnMi(adayHost)) return true;
   if (secenekler?.resmiSayfaDogrulandi !== false) return true;
