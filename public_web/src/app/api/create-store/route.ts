@@ -158,6 +158,8 @@ const RPC_HATA_METNI: Record<string, string> = {
     "Açık Rıza Beyanı sürümü güncellenmiş. Sayfayı yenileyip onay ver.",
   PRODUCT_IMAGE_REQUIRED:
     "Yayına çıkmak için en az bir ürüne fotoğraf ekle.",
+  STORE_COVER_IMAGE_REQUIRED:
+    "Yayınlamak için vitrine bir kapak görseli ekle.",
 };
 
 /** Ham RPC kodunu — varsa — esnafın anlayacağı cümleye çevirir. */
@@ -261,6 +263,11 @@ export async function POST(request: NextRequest) {
     gallery_section_kicker: sektorelPaket.gallery_section_kicker,
     gallery_section_title: sektorelPaket.gallery_section_title,
   };
+  const taslakOlarakKur = govde.is_published === false;
+  if (taslakOlarakKur) {
+    storeData.is_published = false;
+    storeData.status = "draft";
+  }
 
   const latitude = typeof govde.latitude === "number" ? govde.latitude : null;
   const longitude = typeof govde.longitude === "number" ? govde.longitude : null;
@@ -316,11 +323,6 @@ export async function POST(request: NextRequest) {
   // baştan söyleyelim ki kapayıp tamamlasın, tekrar bastığında vitrin
   // anında yayında olsun. Taslak üretip sessizce bırakmak yok.
   const eksik: string[] = [];
-
-  const kategori = String(storeData.kategori ?? "");
-  if (!kategori || ["diğer", "diger"].includes(kategori.toLowerCase())) {
-    eksik.push("kategori");
-  }
 
   const whatsapp = String(storeData.whatsapp ?? "");
   const whatsappRakamlari = whatsapp.replace(/[^0-9]/g, "");
@@ -531,62 +533,59 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const yasalDamga: Record<string, unknown> = belgeler
-    ? {
-        privacy_notice_acknowledged: true,
-        privacy_notice_version: belgeler.privacy.version,
-        privacy_notice_hash: belgeler.privacy.content_hash,
-        terms_accepted: true,
-        terms_version: belgeler.terms.version,
-        terms_hash: belgeler.terms.content_hash,
-        publication_consent_accepted: true,
-        publication_consent_version: belgeler.consent.version,
-        publication_consent_hash: belgeler.consent.content_hash,
-      }
-    : {};
+  if (!taslakOlarakKur) {
+    const yasalDamga: Record<string, unknown> = belgeler
+      ? {
+          privacy_notice_acknowledged: true,
+          privacy_notice_version: belgeler.privacy.version,
+          privacy_notice_hash: belgeler.privacy.content_hash,
+          terms_accepted: true,
+          terms_version: belgeler.terms.version,
+          terms_hash: belgeler.terms.content_hash,
+          publication_consent_accepted: true,
+          publication_consent_version: belgeler.consent.version,
+          publication_consent_hash: belgeler.consent.content_hash,
+        }
+      : {};
 
-  const { error: yayinHatasi } = await supabaseUser.rpc(
-    "update_store_with_token",
-    {
-      p_slug: slug,
-      p_edit_token: editToken,
-      p_store: { ...storeData, ...yasalDamga },
-    },
-  );
-
-  if (yayinHatasi) {
-    console.error("[create-store] yayınlama başarısız:", yayinHatasi.message);
-    return NextResponse.json(
+    const { error: yayinHatasi } = await supabaseUser.rpc(
+      "update_store_with_token",
       {
-        hata: hataMetni(
-          yayinHatasi.message,
-          "Vitrinin oluşturuldu ama yayınlanamadı. " +
-            "Vitrinim sayfasından tekrar yayınlayabilirsin.",
-        ),
-        slug,
-        yonlendir,
-        sebep: yayinHatasi.message,
+        p_slug: slug,
+        p_edit_token: editToken,
+        p_store: { ...storeData, ...yasalDamga },
       },
-      { status: 500 },
     );
-  }
 
-  if (yasalOnay) {
-    try {
-      await taslakYasalOnayiEsitle(slug, sektorelPaket);
-    } catch (esitlemeHatasi) {
-      console.error("[create-store] taslak onay eşitlenemedi:", esitlemeHatasi);
+    if (yayinHatasi) {
+      console.error("[create-store] yayınlama başarısız:", yayinHatasi.message);
+      return NextResponse.json(
+        {
+          hata: hataMetni(
+            yayinHatasi.message,
+            "Vitrinin oluşturuldu ama yayınlanamadı. " +
+              "Vitrinim sayfasından tekrar yayınlayabilirsin.",
+          ),
+          slug,
+          yonlendir,
+          sebep: yayinHatasi.message,
+        },
+        { status: 500 },
+      );
     }
   }
 
   // Yayın bitti. Keşfet listesi 5 dakika saklanıyor; hemen düşürülmezse
   // esnaf kendi vitrinini dakikalarca göremez.
-  kesfetOnbelleginiYenile();
+  if (!taslakOlarakKur) {
+    kesfetOnbelleginiYenile();
+  }
 
   // Sahip oturumu çerezini ve misafir 14 günlük cihaz bağını doğrudan 200 OK
   // yanıtına bas; istemcinin kırılgan redirect:manual ara çağrısına güvenme.
   // İki çerez birbirinden bağımsız kurulur: kısa oturum yedek yönlendirmeye
   // düşse bile 14 günlük misafir cihaz bağı mutlaka yanıt çerezine yazılır.
+  let gecerliOturumToken: string | null = null;
   let dogrudanOturumCerez: string | null = null;
   try {
     const { data: tuketilen, error: tuketimHatasi } = await supabaseUser.rpc(
@@ -598,20 +597,63 @@ export async function POST(request: NextRequest) {
       slug?: string;
       session_token?: string;
     } | null;
+    const temizToken =
+      typeof oturumVeri?.session_token === "string"
+        ? oturumVeri.session_token.trim()
+        : "";
     if (
       !tuketimHatasi &&
       oturumVeri?.store_id &&
-      oturumVeri?.session_token &&
+      temizToken &&
       oturumVeri.slug === slug
     ) {
+      gecerliOturumToken = temizToken;
       dogrudanOturumCerez = signOwnerSession(
         oturumVeri.store_id,
         slug,
-        oturumVeri.session_token,
+        temizToken,
       );
     }
   } catch (cerezHatasi) {
     console.warn("[create-store] doğrudan çerez kurulamadı, yönlendirme yedeği aktif:", cerezHatasi);
+  }
+
+  if (taslakOlarakKur) {
+    if (!gecerliOturumToken) {
+      return NextResponse.json(
+        {
+          hata: "Vitrin oluşturuldu ancak sahip oturumu doğrulanamadı. Lütfen tekrar dene.",
+          slug,
+        },
+        { status: 500 },
+      );
+    }
+
+    const { error: onayHatasi } = await supabaseUser.rpc(
+      "accept_store_legal_consent",
+      { p_session_token: gecerliOturumToken },
+    );
+    if (onayHatasi) {
+      console.error("[create-store] yasal onay kaydı başarısız:", onayHatasi.message);
+      return NextResponse.json(
+        {
+          hata: hataMetni(
+            onayHatasi.message,
+            "Yasal onay kaydedilemedi. Lütfen tekrar dene.",
+          ),
+          slug,
+        },
+        { status: 500 },
+      );
+    }
+  }
+
+  if (yasalOnay) {
+    try {
+      await taslakYasalOnayiEsitle(slug, sektorelPaket);
+    } catch (esitlemeHatasi) {
+      console.error("[create-store] taslak onay eşitlenemedi:", esitlemeHatasi);
+    }
   }
 
   let misafirCihazCerez: string | null = null;
@@ -625,6 +667,7 @@ export async function POST(request: NextRequest) {
 
   const response = NextResponse.json({
     tamam: true,
+    ...(taslakOlarakKur ? { taslak: true } : {}),
     slug,
     yonlendir,
     oturumKuruldu: Boolean(dogrudanOturumCerez),

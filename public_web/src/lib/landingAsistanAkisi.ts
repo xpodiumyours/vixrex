@@ -80,7 +80,7 @@ const CEVAP_ANAHTARLARI: Readonly<Record<string, keyof AsistanCevaplari>> = {
 };
 
 export const ASISTAN_ADIMLARI: AsistanAdimi[] = vixRexAsistanAkisi
-  .filter((adim) => ["name", "category", "whatsapp", "location", "legal", "publish"].includes(adim.id))
+  .filter((adim) => ["name", "whatsapp", "location", "legal", "publish"].includes(adim.id))
   .map((adim) => {
     const alanlar = adim.alanlar.map((anahtar) => FIELD_BY_KEY.get(anahtar));
     if (alanlar.some((alan) => !alan)) {
