@@ -40,8 +40,8 @@ void main() {
   test('vitrin kartı nötr etiket kullanır (KİRALIK/Kirala yok)', () {
     final kaynak =
         File('lib/widgets/vitrin_store_card.dart').readAsStringSync();
-    expect(kaynak, contains('ÖRNEK'));
-    expect(kaynak, contains('Örnek vitrin · şablon olarak kullan'));
-    expect(kaynak, contains("'Kullan'"));
+    expect(kaynak, contains('HAZIR ŞABLON'));
+    expect(kaynak, contains('Sektöre özel hazır vitrin şablonu'));
+    expect(kaynak, contains("'Şablonu Kullan'"));
   });
 }

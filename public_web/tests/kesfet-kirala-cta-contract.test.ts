@@ -55,7 +55,7 @@ describe("Keşfet kartı 'Kirala' CTA'sı", () => {
 
   it("Play Store uyumu: örnek şablon kartında abonelik fiyatı gösterilmez", () => {
     expect(kart).toContain("Ücretsiz dene");
-    expect(kart).toContain("Hazır vitrin şablonu");
+    expect(kart).toContain("Sektöre özel hazır şablon");
     expect(kart).not.toContain("AYLIK_PREMIUM_BEDEL");
     expect(kart).not.toMatch(/\d+\s*TL/);
   });

@@ -267,7 +267,7 @@ export function KesfetIcerik({
     ? hizliSecenekEtiketi("hazir_vitrin_sec")
     : baslik;
   const gosterilenAciklama = sadeceKiralikAktif
-    ? "Beğendiğini kirala, kendi vitrinin olsun"
+    ? "Sektörünüze uygun şablonu seçin, kendi vitrininiz olsun"
     : aciklama;
 
   return (

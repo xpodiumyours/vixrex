@@ -1370,14 +1370,14 @@ export default function VitrinProfileView({
         >
           <div className="max-w-4xl mx-auto px-6 sm:px-8 text-center">
             <p className="text-xs font-bold uppercase tracking-widest text-blue-400">
-              Kiralık vitrin standardı
+              Hazır vitrin şablonu
             </p>
             <h2 className="mt-3 text-[26px] sm:text-4xl lg:text-[30px] font-extrabold text-white">
               Bu hazır {profile.label.toLowerCase()} vitrinini işletmenize göre
               kişiselleştirin
             </h2>
             <p className="mt-3 text-sm text-slate-300 leading-relaxed">
-              Kiraladığınızda bu vitrin sizin olur: adınız, ürünleriniz,
+              Bu şablonla başladığınızda vitrin sizin olur: adınız, ürünleriniz,
               fotoğraflarınız. Vixrex Asistan ile yazıya tıklayıp
               değiştirirsiniz — kod bilmeniz gerekmez.
             </p>

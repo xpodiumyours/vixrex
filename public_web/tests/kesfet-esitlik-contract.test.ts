@@ -40,22 +40,12 @@ describe("Keşfet eşitlik sözleşmesi", () => {
   });
 
   it("web'deki ek açıklama cümlesi korunuyor — BİLİNÇLİ FARK", () => {
-    // Web'de fazladan bir cümle var ve KALMALI:
-    //   "Beğendiğin hazır vitrini kirala, kendi işletmenin vitrini olsun."
-    //
-    // Bu bir ayrışma değil, izleyici farkı. Web'deki Keşfet'i arama
-    // motorundan gelen, Vixrex'i hiç duymamış biri açıyor — kiralama
-    // fikrini orada öğreniyor. Uygulamadaki Keşfet'i açan kişi zaten
-    // uygulamayı indirmiş, o cümleye ihtiyacı yok.
-    //
-    // 2026-08-27'de bir ajan bu cümleyi "eşitlik" adına sildi; Casper
-    // geri koydurdu. Bu iddia aynı silmenin tekrarını engelliyor.
     expect(
       webKaynak,
       "Web Keşfet'indeki açıklama cümlesi silinmiş. Bu cümle bilinçli " +
         "olarak yalnız webde duruyor — arama motorundan gelen ziyaretçi " +
         "kiralama fikrini oradan öğreniyor."
-    ).toContain("Beğendiğin hazır vitrini");
+    ).toContain("Sektörünüze uygun hazır şablonla kendi işletme vitrininizi dakikalar içinde kurun.");
   });
 
   it("premium üst alan Web ve Flutter'da aynı sade yapıyı korur", () => {
@@ -80,20 +70,20 @@ describe("Keşfet eşitlik sözleşmesi", () => {
     expect(AYLIK_PREMIUM_BEDEL).toBe("Aylık 1295 TL");
     expect(kart).not.toMatch(/\\d+\\s*TL/);
     expect(kart).toContain("Ücretsiz dene");
-    expect(kart).toContain("Hazır vitrin şablonu");
+    expect(kart).toContain("Sektöre özel hazır şablon");
   });
 
-  it("KİRALIK rozeti her iki tarafta aynı", () => {
+  it("HAZIR ŞABLON rozeti her iki tarafta aynı", () => {
     const kart = readFileSync(
       resolve(__dirname, "../src/components/kesfet/VitrinKarti.tsx"),
       "utf-8"
     );
-    expect(kart).toContain("KİRALIK");
+    expect(kart).toContain("HAZIR ŞABLON");
     const flutterKart = readFileSync(
       resolve(__dirname, "../../lib/widgets/vitrin_store_card.dart"),
       "utf-8"
     );
-    expect(flutterKart).toContain("KİRALIK");
+    expect(flutterKart).toContain("HAZIR ŞABLON");
   });
 
   it("AÇIK/KAPALI rozeti her iki tarafta aynı", () => {
@@ -119,13 +109,13 @@ describe("Keşfet eşitlik sözleşmesi", () => {
       "utf-8"
     );
     expect(kart).toContain("İncele");
-    expect(kart).toContain("Kirala");
+    expect(kart).toContain("Şablonu Kullan");
     const flutterKart = readFileSync(
       resolve(__dirname, "../../lib/widgets/vitrin_store_card.dart"),
       "utf-8"
     );
     expect(flutterKart).toContain("İncele");
-    expect(flutterKart).toContain("Kirala");
+    expect(flutterKart).toContain("Şablonu Kullan");
   });
 
   it("kategori etiketi her iki tarafta büyük harf", () => {

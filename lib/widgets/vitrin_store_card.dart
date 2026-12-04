@@ -182,7 +182,7 @@ class VitrinStoreCard extends StatelessWidget {
                                         color: Color(0xFFF59E0B),
                                       ),
                                       child: const Text(
-                                        'ÖRNEK',
+                                        'HAZIR ŞABLON',
                                         style: TextStyle(
                                           color: Color(0xFF1C1917),
                                           fontSize: 9,
@@ -336,7 +336,7 @@ class VitrinStoreCard extends StatelessWidget {
                       const Padding(
                         padding: EdgeInsets.only(top: 6),
                         child: Text(
-                          'Örnek vitrin · şablon olarak kullan',
+                          'Sektöre özel hazır vitrin şablonu',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -430,7 +430,7 @@ class VitrinStoreCard extends StatelessWidget {
                                   color: Colors.white,
                                 ),
                                 label: const Text(
-                                  'Kullan',
+                                  'Şablonu Kullan',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w900,

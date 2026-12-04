@@ -86,7 +86,7 @@ test.describe("Keşfet dizini", () => {
     await page.route("**/api/rent-demo", (route) => route.fulfill({ status: 204 }));
     await page.goto("/kesfet", { waitUntil: "domcontentloaded" });
 
-    const kiralaButonu = page.getByRole("button", { name: "Kirala" });
+    const kiralaButonu = page.getByRole("button", { name: "Şablonu Kullan" });
     const adet = await kiralaButonu.count();
     // Kiralık şablon yoksa iddia edilecek bir şey de yok; ama varsa
     // fiyat vaadi, Kirala diyaloğu ve native form POST mutlaka doğru olmalı.
@@ -101,7 +101,7 @@ test.describe("Keşfet dizini", () => {
       // Kirala paneli (kirala-baslik-…). Eski test "dialog" deyip ilkinde
       // kalıyordu — o hep kapalıdır. (2026-09-29: yalnız test düzeltmesi.)
       const kart = page.getByRole("article").filter({
-        has: page.getByRole("button", { name: "Kirala", exact: true }),
+        has: page.getByRole("button", { name: "Şablonu Kullan", exact: true }),
       }).first();
       const hedef = await kart.locator('a[href^="/v/"]').first().getAttribute("href");
       expect(hedef).toBeTruthy();
@@ -114,7 +114,7 @@ test.describe("Keşfet dizini", () => {
       );
       await expect(async () => {
         if (await dialog.isVisible()) return;
-        await kart.getByRole("button", { name: "Kirala", exact: true }).click();
+        await kart.getByRole("button", { name: "Şablonu Kullan", exact: true }).click();
         await expect(dialog).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 20_000 });
       const istek = await postIstegi;
