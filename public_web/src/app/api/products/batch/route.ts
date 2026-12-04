@@ -321,6 +321,7 @@ export async function POST(request: NextRequest) {
       (mevcutGorselKaydi?.gorselKaynaklari.length ?? 0) === 0 && izinliDisGorselVar;
     const depoGorselleriYenidenKullan =
       Boolean(mevcutGorselKaydi) &&
+      (mevcutGorselKaydi?.imageUrls.length ?? 0) > 0 &&
       !yeniEsnafGorseliVar &&
       !mevcutKanitEksikYeniIzinVar;
 

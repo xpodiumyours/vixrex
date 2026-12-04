@@ -5,6 +5,7 @@ export type FaturaBeklemeSatir = {
   birim: string;
   birimFiyat: number | null;
   barkod: string;
+  gorselHazir?: boolean;
 };
 
 export type FaturaBeklemeDurumu = {
@@ -35,20 +36,21 @@ function okunanSatirlariCoz(deger: unknown): FaturaBeklemeSatir[] | undefined {
       birim: typeof item.birim === "string" ? item.birim.trim() : "",
       birimFiyat: typeof item.birimFiyat === "number" && Number.isFinite(item.birimFiyat) ? item.birimFiyat : null,
       barkod: typeof item.barkod === "string" ? item.barkod.trim() : "",
+      ...(item.gorselHazir === true ? { gorselHazir: true } : {}),
     });
   }
   return liste.length ? liste : undefined;
 }
 
-const BEKLEME_ARALIGI_MS = 5_000;
+const BEKLEME_ARALIGI_MS = 2_500;
 const YAVASLAMA_SONRASI_DENEME = 12;
-const YAVAS_BEKLEME_ARALIGI_MS = 10_000;
+const YAVAS_BEKLEME_ARALIGI_MS = 3_500;
 const COK_YAVASLAMA_SONRASI_DENEME = 36;
-const COK_YAVAS_BEKLEME_ARALIGI_MS = 20_000;
+const COK_YAVAS_BEKLEME_ARALIGI_MS = 4_000;
 const BEKLEME_ZAMAN_ASIMI_MS = 70 * 60 * 1_000;
 const YENIDEN_DENEME_ALT_SINIRI_MS = 1_000;
 const YENIDEN_DENEME_UST_SINIRI_MS = 60_000;
-const YENIDEN_DENEME_VARSAYILAN_MS = 5_000;
+const YENIDEN_DENEME_VARSAYILAN_MS = 2_500;
 const YENIDEN_DENEME_SAPMA_MS = 250;
 const EN_FAZLA_ARDISIK_AG_HATASI = 6;
 const AG_HATASI_TABAN_MS = 2_000;

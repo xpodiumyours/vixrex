@@ -30,6 +30,23 @@ function fiyatYaz(n: number | null): string {
  * Arka Plana Al özgürlüğünü ve platformdan 1. aşama bittiğinde dönen gerçek satırları
  * yavaşça birer birer ekrana akıtır.
  */
+function FaturaSureSayaci() {
+  const [gecenSaniye, setGecenSaniye] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setGecenSaniye((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  return (
+    <span className="fatura-sure-sayac text-sky-400 font-mono tabular-nums" aria-label="Geçen süre">
+      {sureBicimle(gecenSaniye)}
+    </span>
+  );
+}
+
 export function FaturaCanliAkisPaneli({
   asama,
   okunanSatirlar,
@@ -40,15 +57,7 @@ export function FaturaCanliAkisPaneli({
   dosyaOzeti,
   onArkaPlanaAl,
 }: FaturaCanliAkisPaneliProps) {
-  const [gecenSaniye, setGecenSaniye] = useState(0);
   const [gorunenAdet, setGorunenAdet] = useState(0);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setGecenSaniye((s) => s + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const etkinAdet = okunanSatirlar.length === 0 ? 0 : Math.min(gorunenAdet, okunanSatirlar.length);
 
@@ -78,7 +87,7 @@ export function FaturaCanliAkisPaneli({
   return (
     <div className="fatura-canli-akis w-full max-w-xl mx-auto flex flex-col gap-5">
       <div className="fatura-canli-ust flex flex-wrap items-center justify-between gap-3">
-        <span className="glass-light fatura-canli-hap inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-xs font-semibold text-slate-200">
+        <span className="fatura-canli-hap inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-xs font-semibold text-slate-200">
           <span className="energy-dot fatura-enerji-nokta" aria-hidden="true" />
           <span>
             {asama === "kartlaniyor"
@@ -86,9 +95,7 @@ export function FaturaCanliAkisPaneli({
               : "Aşama 1 / 2 · Fatura satırları okunuyor"}
           </span>
           <span className="text-slate-500">|</span>
-          <span className="fatura-sure-sayac text-sky-400 font-mono tabular-nums" aria-label="Geçen süre">
-            {sureBicimle(gecenSaniye)}
-          </span>
+          <FaturaSureSayaci />
         </span>
         {onArkaPlanaAl && (
           <button
@@ -105,7 +112,7 @@ export function FaturaCanliAkisPaneli({
       </div>
 
       {/* Yüklenen belge + sürekli ilerleme çubuğu */}
-      <div className="glass rounded-2xl p-4 sm:p-5 text-left w-full fatura-belge-serit-kutu">
+      <div className="fatura-belge-serit-kutu rounded-2xl p-4 sm:p-5 text-left w-full">
         <div className="fatura-belge-serit flex items-center justify-between mb-3">
           <div className="fatura-belge-sol flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-sky-400 shrink-0 fatura-mini-belge" aria-hidden="true">
@@ -181,7 +188,11 @@ export function FaturaCanliAkisPaneli({
                   </div>
                 </div>
                 <span className={`fatura-akan-durum${asama === "kartlaniyor" ? " fatura-akan-durum--eslesiyor" : ""}`}>
-                  {asama === "kartlaniyor" ? "Görsel aranıyor…" : "Satır okundu"}
+                  {satir.gorselHazir === true
+                    ? "Görsel bulundu ✓"
+                    : asama === "kartlaniyor"
+                      ? "Görsel aranıyor…"
+                      : "Satır okundu"}
                 </span>
               </li>
             ))}

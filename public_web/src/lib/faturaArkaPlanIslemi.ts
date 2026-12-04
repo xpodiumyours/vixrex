@@ -65,6 +65,7 @@ export interface FaturaBeklemeSatirOzeti {
   birim: string;
   birimFiyat: number | null;
   barkod: string;
+  gorselHazir?: boolean;
 }
 
 function beklemeSatirOzetiCikar(ham: unknown): FaturaBeklemeSatirOzeti[] | undefined {
@@ -94,6 +95,8 @@ export function bekleyenFaturaYaniti(
   islemKimligi: string,
   asama: "okunuyor" | "kartlaniyor" = "okunuyor",
   okunanSatirlar?: FaturaBeklemeSatirOzeti[],
+  hazirKartSayisi?: number,
+  toplamKartSayisi?: number,
 ) {
   return {
     tamam: false,
@@ -102,6 +105,8 @@ export function bekleyenFaturaYaniti(
     asama,
     mesaj: "Fatura okunuyor ve ürün kartları hazırlanıyor. Aynı faturayı tekrar yüklemene gerek yok.",
     ...(okunanSatirlar && okunanSatirlar.length > 0 ? { okunanSatirlar } : {}),
+    ...(typeof hazirKartSayisi === "number" && Number.isFinite(hazirKartSayisi) ? { hazirKartSayisi } : {}),
+    ...(typeof toplamKartSayisi === "number" && Number.isFinite(toplamKartSayisi) ? { toplamKartSayisi } : {}),
   };
 }
 
@@ -609,7 +614,7 @@ async function googleOpenRouterYedekSigortasinaDevret(args: {
   }
 }
 
-const KUME_POLL_KIRA_SURESI_MS = 30_000;
+const KUME_POLL_KIRA_SURESI_MS = 8_000;
 const KUME_IS_MAKS_SURESI_MS = 8 * 60_000;
 
 interface GoogleKumeIsi {
@@ -621,12 +626,33 @@ interface GoogleKumeIsi {
   kullanim: GoogleFaturaKullanim | null;
 }
 
-function belgeOkumaOzeti(satirlar: readonly GoogleBelgeOkumaSatiri[]): FaturaBeklemeSatirOzeti[] | undefined {
+function gorselHazirRowIdleriBul(kumeler: readonly GoogleKumeIsi[]): Set<string> {
+  const set = new Set<string>();
+  for (const kume of kumeler) {
+    if (kume.status !== "completed" || !Array.isArray(kume.kartlar)) continue;
+    for (const kart of kume.kartlar) {
+      if (
+        kart?.row_id &&
+        Array.isArray(kart.image_urls) &&
+        kart.image_urls.some((u) => typeof u === "string" && u.trim().length > 0)
+      ) {
+        set.add(kart.row_id);
+      }
+    }
+  }
+  return set;
+}
+
+function belgeOkumaOzeti(
+  satirlar: readonly GoogleBelgeOkumaSatiri[],
+  gorselHazirRowIdler?: ReadonlySet<string>,
+): FaturaBeklemeSatirOzeti[] | undefined {
   const ozetler: FaturaBeklemeSatirOzeti[] = [];
   for (const s of satirlar.slice(0, 30)) {
     const ad = s.raw_product_name.trim();
     const model = (s.model ?? "").trim();
     if (!ad && !model) continue;
+    const gorselHazir = Boolean(s.row_id && gorselHazirRowIdler?.has(s.row_id));
     ozetler.push({
       ad: ad || model,
       model,
@@ -634,6 +660,7 @@ function belgeOkumaOzeti(satirlar: readonly GoogleBelgeOkumaSatiri[]): FaturaBek
       birim: (s.unit ?? "").trim(),
       birimFiyat: s.unit_price,
       barkod: (s.barcode ?? "").trim(),
+      ...(gorselHazir ? { gorselHazir: true } : {}),
     });
   }
   return ozetler.length ? ozetler : undefined;
@@ -691,7 +718,7 @@ async function belgeOkumaSonrasiniKontrolEt(
     const satirlar = Array.isArray(guncelDiscovery.belgeSatirlari)
       ? (guncelDiscovery.belgeSatirlari as GoogleBelgeOkumaSatiri[])
       : [];
-    return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", belgeOkumaOzeti(satirlar));
+    return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", belgeOkumaOzeti(satirlar), 0, satirlar.length);
   }
   if (guncelDiscovery?.googleInteractionStatus === "openrouter_tamamlama") {
     return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor");
@@ -807,11 +834,11 @@ async function googleBelgeOkumaAsamasiniIsle(args: {
     await Promise.allSettled(
       basariliKumeler.map((k) => googleFaturaInteractionSil(k.interactionId)),
     );
-    return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti);
+    return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti, 0, durum.satirlar.length);
   }
 
   await googleFaturaInteractionSil(interactionId);
-  return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti);
+  return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti, 0, durum.satirlar.length);
 }
 
 async function googleUreticiEslestirmeAsamasiniIsle(args: {
@@ -836,7 +863,24 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
     throw new Error("OKUYUCU_EKSIK_CEVAP");
   }
 
-  const okunanOzeti = belgeOkumaOzeti(belgeSatirlari);
+  const gorselSet = gorselHazirRowIdleriBul(kumeIsleri);
+  const okunanOzeti = belgeOkumaOzeti(belgeSatirlari, gorselSet);
+  const toplamSayi = belgeSatirlari.length;
+  const hazirSayiHesapla = (kumeler: readonly GoogleKumeIsi[]) =>
+    Math.min(
+      toplamSayi,
+      kumeler.reduce(
+        (toplam, k) =>
+          toplam +
+          (k.status === "completed"
+            ? Array.isArray(k.beklenenRowIdler) && k.beklenenRowIdler.length > 0
+              ? k.beklenenRowIdler.length
+              : (k.kartlar?.length ?? 0)
+            : 0),
+        0,
+      ),
+    );
+  const hazirSayi = hazirSayiHesapla(kumeIsleri);
   const simdiMs = Date.now();
   const mevcutKiraBitis =
     typeof discoveryState.kumePollKiraBitis === "number" &&
@@ -844,7 +888,7 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
       ? discoveryState.kumePollKiraBitis
       : 0;
   if (mevcutKiraBitis > simdiMs) {
-    return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti);
+    return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti, hazirSayi, toplamSayi);
   }
 
   const oncekiKiraToken =
@@ -874,7 +918,7 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
 
   const { data: kiraSatirlari, error: kiraHatasi } = await kiraSorgusu.select("id");
   if (kiraHatasi || !Array.isArray(kiraSatirlari) || kiraSatirlari.length === 0) {
-    return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti);
+    return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti, hazirSayi, toplamSayi);
   }
 
   const baslangicMetni =
@@ -930,6 +974,10 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
       }),
     );
 
+    const guncelGorselSet = gorselHazirRowIdleriBul(guncelKumeIsleri);
+    const guncelOkunanOzeti = belgeOkumaOzeti(belgeSatirlari, guncelGorselSet);
+    const guncelHazirSayi = hazirSayiHesapla(guncelKumeIsleri);
+
     const kirasizDiscovery = {
       ...discoveryState,
       kumePollKiraToken: null,
@@ -954,7 +1002,7 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
       await Promise.allSettled(
         silinecekInteractionIdler.map((id) => googleFaturaInteractionSil(id)),
       );
-      return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", okunanOzeti);
+      return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", guncelOkunanOzeti, guncelHazirSayi, toplamSayi);
     }
 
     const tamamlananKumeler = guncelKumeIsleri.filter((k) => k.status === "completed");

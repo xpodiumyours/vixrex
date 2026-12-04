@@ -98,7 +98,7 @@ export function Fatura3DKristalSahne({
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     const particles: Array<{ x: number; y: number; z: number; r: number; a: number }> = [];
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 50; i++) {
       const s1 = Math.sin(i * 12.9898) * 43758.5453;
       const s2 = Math.sin(i * 78.233) * 24634.6345;
       const s3 = Math.sin(i * 39.425) * 19283.4211;
@@ -118,7 +118,7 @@ export function Fatura3DKristalSahne({
     let height = 0;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
       canvas.width = Math.round(width * dpr);
@@ -254,17 +254,47 @@ export function Fatura3DKristalSahne({
       } else {
         pulseRadius = 0;
       }
-
-      if (!reducedMotion) raf = requestAnimationFrame(draw);
     };
 
-    draw();
+    let lastTime = 0;
+    const FRAME_INTERVAL = 33;
+
+    const frameLoop = (time: number) => {
+      if (typeof document !== "undefined" && document.hidden) {
+        raf = requestAnimationFrame(frameLoop);
+        return;
+      }
+      if (time - lastTime >= FRAME_INTERVAL) {
+        lastTime = time;
+        draw();
+      }
+      if (!reducedMotion) raf = requestAnimationFrame(frameLoop);
+    };
+
+    if (!reducedMotion) {
+      raf = requestAnimationFrame(frameLoop);
+    } else {
+      draw();
+    }
+
+    const onVisibilityChange = () => {
+      if (typeof document !== "undefined" && !document.hidden && !reducedMotion) {
+        lastTime = performance.now();
+        draw();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibilityChange);
+    }
 
     return () => {
       cancelAnimationFrame(raf);
       ro?.disconnect();
       if (typeof window !== "undefined") {
         window.removeEventListener("mousemove", onMouseMove);
+      }
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
       }
     };
   }, []);
