@@ -61,6 +61,7 @@ const HATA_METNI: Record<string, string> = {
   PREMIUM_REQUIRED:
     YAYIN_KAPISI_UYARISI,
   STORE_NAME_REQUIRED: "Yayınlamak için işletme adını doldur.",
+  STORE_COVER_IMAGE_REQUIRED: "Yayınlamak için vitrine bir kapak görseli ekle.",
   STORE_CATEGORY_REQUIRED: "Yayınlamak için işletme kategorisini seç.",
   STORE_WHATSAPP_REQUIRED: "Yayınlamak için WhatsApp numaranı doldur.",
   STORE_WHATSAPP_INVALID:
@@ -83,6 +84,7 @@ const DURUM_MAP: Record<string, number> = {
   TERMS_VERSION_INVALID: 422,
   PUBLICATION_CONSENT_VERSION_INVALID: 422,
   STORE_NAME_REQUIRED: 422,
+  STORE_COVER_IMAGE_REQUIRED: 422,
   STORE_CATEGORY_REQUIRED: 422,
   STORE_WHATSAPP_REQUIRED: 422,
   STORE_WHATSAPP_INVALID: 422,

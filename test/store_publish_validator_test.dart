@@ -6,6 +6,7 @@ import 'package:vixrex/models/store_data.dart';
 StoreData validStore({List<Product>? products}) {
   return StoreData(
     name: 'Test Mağaza',
+    shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
     whatsapp: '05551234567',
     description: 'Test açıklama',
     address: 'Test Sokak No:1',
@@ -32,6 +33,7 @@ StoreData validStore({List<Product>? products}) {
 StoreData validVitrin() {
   return StoreData(
     name: 'Test Vitrin',
+    shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
     whatsapp: '05559876543',
     description: 'Test vitrin açıklama',
     address: 'Test Mahalle',
@@ -108,19 +110,34 @@ void main() {
       expect(validator.validateStore(data), contains('adres'));
     });
 
-    test('missing kategori returns error', () {
+    test('missing shelfImageUrl returns error', () {
       final data = validStore();
-      data.kategori = '';
-      expect(validator.validateStore(data), contains('kategori'));
+      data.shelfImageUrl = '';
+      expect(validator.validateStore(data), contains('kapak'));
     });
 
-    // Faz F (Tek Asistan planı) düzeltmesi: "Diğer" teknik olarak dolu ama
-    // VixRexProfileSnapshot.categoryCompleted onu eksik sayıyor —
-    // bosDegerler şeması iki tarafı burada da tutarlı tutar.
-    test('"Diğer" kategorisi de eksik sayılır (bosDegerler ile tutarlı)', () {
+    test('invalid shelfImageUrl scheme or host returns error', () {
+      for (final invalid in [
+        'javascript:alert(1)',
+        'merhaba',
+        'https:///',
+        'https:///kapak.jpg',
+      ]) {
+        final data = validStore()..shelfImageUrl = invalid;
+        expect(
+          validator.validateStore(data),
+          contains('http veya https'),
+          reason: invalid,
+        );
+      }
+    });
+
+    test('missing or Diğer kategori still passes', () {
       final data = validStore();
+      data.kategori = '';
+      expect(validator.validateStore(data), isNull);
       data.kategori = 'Diğer';
-      expect(validator.validateStore(data), contains('kategori'));
+      expect(validator.validateStore(data), isNull);
     });
 
     test('il ve ilçe kodları yayın şartı değildir', () {

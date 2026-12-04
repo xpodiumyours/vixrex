@@ -23,6 +23,8 @@ class SupabaseErrorMapper {
 
       const publishReadinessMessages = {
         'store_name_required': 'Yayınlamak için işletme adını doldurun.',
+        'store_cover_image_required':
+            'Yayınlamak için vitrine bir kapak görseli ekleyin.',
         'store_category_required':
             'Yayınlamak için işletme kategorisini seçin.',
         'store_whatsapp_required':

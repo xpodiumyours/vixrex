@@ -4,7 +4,7 @@ do $$
 declare
   v_valid jsonb := jsonb_build_object(
     'name', 'Hazır Vitrin',
-    'kategori', 'Danışmanlık',
+    'shelf_image_url', 'https://cdn.vixrex.com/kapak.jpg',
     'whatsapp', '0555 123 45 67',
     'address', 'Örnek Sokak No: 1',
     'province_name', 'İstanbul',
@@ -12,14 +12,21 @@ declare
   );
   v_case record;
   v_phone text;
+  v_cover text;
   v_rejected boolean;
 begin
   perform public.assert_store_publish_ready(v_valid);
+  perform public.assert_store_publish_ready(
+    jsonb_set(v_valid, '{kategori}', to_jsonb(''::text))
+  );
+  perform public.assert_store_publish_ready(
+    jsonb_set(v_valid, '{kategori}', to_jsonb('Diğer'::text))
+  );
 
   for v_case in
     select * from (values
       ('name', 'STORE_NAME_REQUIRED'),
-      ('kategori', 'STORE_CATEGORY_REQUIRED'),
+      ('shelf_image_url', 'STORE_COVER_IMAGE_REQUIRED'),
       ('whatsapp', 'STORE_WHATSAPP_REQUIRED'),
       ('address', 'STORE_ADDRESS_REQUIRED'),
       ('province_name', 'STORE_PROVINCE_REQUIRED'),
@@ -69,21 +76,24 @@ begin
     end if;
   end loop;
 
-  foreach v_phone in array array['Diğer', 'diger'] loop
+  foreach v_cover in array array[
+    '', '   ', 'merhaba', 'javascript:alert(1)',
+    'https://', 'https:///', 'https:///kapak.jpg', 'https://?a', 'https://#a'
+  ] loop
     v_rejected := false;
     begin
       perform public.assert_store_publish_ready(
-        jsonb_set(v_valid, '{kategori}', to_jsonb(v_phone))
+        jsonb_set(v_valid, '{shelf_image_url}', to_jsonb(v_cover))
       );
     exception when others then
-      if sqlerrm like '%STORE_CATEGORY_REQUIRED%' then
+      if sqlerrm like '%STORE_COVER_IMAGE_REQUIRED%' then
         v_rejected := true;
       else
         raise;
       end if;
     end;
     if not v_rejected then
-      raise exception 'Boş kategori kabul edildi: %', v_phone;
+      raise exception 'Geçersiz kapak görseli kabul edildi: %', v_cover;
     end if;
   end loop;
 end;
@@ -134,12 +144,12 @@ begin
 
   -- Hazır ve yasal onayları tam organik vitrin ilk kez yayınlanır.
   insert into public.stores (
-    slug, name, kategori, whatsapp, address, province_name, district_name,
+    slug, name, shelf_image_url, whatsapp, address, province_name, district_name,
     privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash,
     terms_accepted, terms_version, terms_hash,
     publication_consent_accepted, publication_consent_version, publication_consent_hash
   ) values (
-    'zz237-ready', 'Canlı Ad', 'Danışmanlık', '05551234567', 'Adres', 'İstanbul', 'Kadıköy',
+    'zz237-ready', 'Canlı Ad', 'https://cdn.vixrex.com/kapak.jpg', '05551234567', 'Adres', 'İstanbul', 'Kadıköy',
     true, coalesce(v_privacy_version, ''), coalesce(v_privacy_hash, ''),
     true, coalesce(v_terms_version, ''), coalesce(v_terms_hash, ''),
     true, coalesce(v_consent_version, ''), coalesce(v_consent_hash, '')
@@ -191,8 +201,8 @@ begin
 
   -- Kurulu yasal tetikleyici varsa ortak hazırlıktan sonra gerçekten çalışır.
   if v_has_legal_guard then
-    insert into public.stores (slug, name, kategori, whatsapp, address, province_name, district_name)
-    values ('zz237-legal', 'Yasal Test', 'Danışmanlık', '05551234567', 'Adres', 'İstanbul', 'Kadıköy')
+    insert into public.stores (slug, name, shelf_image_url, whatsapp, address, province_name, district_name)
+    values ('zz237-legal', 'Yasal Test', 'https://cdn.vixrex.com/kapak.jpg', '05551234567', 'Adres', 'İstanbul', 'Kadıköy')
     returning id, version into v_legal_id, v_version;
     insert into public.owner_sessions (store_id, code_hash, session_token_hash, expires_at, consumed_at)
     values (v_legal_id, 'test', encode(sha256(v_legal_token::bytea), 'hex'), now() + interval '1 hour', now());

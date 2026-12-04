@@ -163,7 +163,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     kolon: "kategori",
     bolum: "hero",
     maxUzunluk: 40,
-    zorunlu: true,
     dogrulama: "kategori",
     // Tek kaynak businessCategories.ts — ayrı liste tutulmaz.
     secenekler: AKTIF_BUSINESS_CATEGORIES.map((k) => k.label),
@@ -197,7 +196,7 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     neden: "Sayfanın en üstündeki büyük görsel. İlk izlenimin yarısı budur.",
     kolon: "shelf_image_url",
     bolum: "hero",
-    kalite: true,
+    zorunlu: true,
     // Mevcut hazirGorseller/kategori görsel önerisi mekanizmasından
     // doldurulur — gerçek fotoğraf yüklenene kadar makul bir yer tutucu.
     otomatikDoldurulabilir: true,

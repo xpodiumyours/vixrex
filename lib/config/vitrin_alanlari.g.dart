@@ -87,7 +87,6 @@ const List<VitrinAlani> vitrinAlanlari = [
     etiket: 'İşletme Kategorisi',
     kolon: 'kategori',
     bolum: 'hero',
-    zorunlu: true,
     maxUzunluk: 40,
     secenekler: [
       'Giyim',
@@ -122,7 +121,7 @@ const List<VitrinAlani> vitrinAlanlari = [
     etiket: 'Kapak / Hero Görseli',
     kolon: 'shelf_image_url',
     bolum: 'hero',
-    kalite: true,
+    zorunlu: true,
   ),
   VitrinAlani(
     anahtar: 'whatsapp',

@@ -158,6 +158,21 @@ class VixRexOnboardingController extends ChangeNotifier {
         _step = VixRexOnboardingStep.name;
         _onBotMessage(_akisMesaji('name'));
         _onRequestFocus?.call();
+      case VixRexNextStep.cover:
+        if (!snapshot.whatsappCompleted) {
+          _step = VixRexOnboardingStep.whatsapp;
+          _onBotMessage(_akisMesaji('whatsapp'));
+          _onRequestFocus?.call();
+        } else if (!snapshot.addressCompleted) {
+          _step = VixRexOnboardingStep.location;
+          _onBotMessage(_akisMesaji('location'));
+        } else if (!snapshot.legalCompleted) {
+          _step = VixRexOnboardingStep.legal;
+          _onBotMessage(_akisMesaji('legal'));
+        } else {
+          _step = VixRexOnboardingStep.legal;
+          _onBotMessage(_katalogMesaji('improve_cover'));
+        }
       case VixRexNextStep.category:
         _step = VixRexOnboardingStep.category;
         _onBotMessage(_akisMesaji('category'));
@@ -315,14 +330,11 @@ class VixRexOnboardingController extends ChangeNotifier {
     _onUserMessage(name);
     _editor.updateName(name);
     await _editor.saveLocally();
-    _step = VixRexOnboardingStep.category;
+    _step = VixRexOnboardingStep.whatsapp;
     _error = null;
     _notify();
-    // Kategori şemada ZORUNLU (lib/config/vitrin_alanlari.g.dart).
-    // Eskiden hiç sorulmuyordu; sohbetle açılan her vitrin "Diğer" kalıyor,
-    // kategoriye bağlı hiçbir şey (butonlar, bölüm başlıkları, kategoriye
-    // özel hazır görseller) çalışmıyordu.
-    _onBotMessage(_akisMesaji('category'));
+    _onBotMessage(_akisMesaji('whatsapp'));
+    _onRequestFocus?.call();
     return true;
   }
 

@@ -10,13 +10,18 @@ const migrationFiles = readdirSync(migrationsDir).filter((name) => name.endsWith
 // yayındaki vitrinleri kırmıyor, çünkü assert_store_publish_ready ... ") ve
 // bekçi iki dosya bulup on iddiayı birden düşürdü. Kontrol artık tanıma
 // bakıyor; anmak serbest, ikinci kez tanımlamak değil.
-const readinessFiles = migrationFiles.filter((name) =>
-  /create\s+(or\s+replace\s+)?function\s+public\.assert_store_publish_ready\s*\(/i.test(
-    readFileSync(resolve(migrationsDir, name), "utf8"),
-  ),
-);
-const source = readinessFiles.length === 1
+const readinessFiles = migrationFiles
+  .filter((name) =>
+    /create\s+(or\s+replace\s+)?function\s+public\.assert_store_publish_ready\s*\(/i.test(
+      readFileSync(resolve(migrationsDir, name), "utf8"),
+    ),
+  )
+  .sort();
+const coreSource = readinessFiles[0]
   ? readFileSync(resolve(migrationsDir, readinessFiles[0]), "utf8")
+  : "";
+const latestSource = readinessFiles.at(-1)
+  ? readFileSync(resolve(migrationsDir, readinessFiles.at(-1)!), "utf8")
   : "";
 const routeSource = readFileSync(
   resolve(__dirname, "../src/app/api/owner-publish/route.ts"),
@@ -24,40 +29,42 @@ const routeSource = readFileSync(
 );
 
 describe("assert_store_publish_ready DB core", () => {
-  it("tek migration içinde istemciye kapalı bir modüldür", () => {
-    expect(readinessFiles).toHaveLength(1);
-    expect(source).toContain("function public.assert_store_publish_ready(jsonb)");
-    expect(source).toMatch(/revoke execute on function public\.assert_store_publish_ready\(jsonb\) from public/);
-    expect(source).toMatch(/revoke execute on function public\.assert_store_publish_ready\(jsonb\) from anon, authenticated/);
+  it("çekirdek ve güncel kapak kapısı migration'larında istemciye kapalıdır", () => {
+    expect(readinessFiles).toHaveLength(2);
+    expect(latestSource).toContain("function public.assert_store_publish_ready(jsonb)");
+    expect(latestSource).toMatch(/revoke execute on function public\.assert_store_publish_ready\(jsonb\) from public/);
+    expect(latestSource).toMatch(/revoke execute on function public\.assert_store_publish_ready\(jsonb\) from anon, authenticated/);
+    expect(latestSource).not.toContain("STORE_CATEGORY_REQUIRED");
   });
 
   it.each([
     ["name", "STORE_NAME_REQUIRED"],
-    ["kategori", "STORE_CATEGORY_REQUIRED"],
+    ["shelf_image_url", "STORE_COVER_IMAGE_REQUIRED"],
     ["whatsapp", "STORE_WHATSAPP_REQUIRED"],
     ["address", "STORE_ADDRESS_REQUIRED"],
     ["province_name", "STORE_PROVINCE_REQUIRED"],
     ["district_name", "STORE_DISTRICT_REQUIRED"],
   ])("%s eksikliğini %s ile reddeder", (field, errorCode) => {
-    expect(source).toContain(`->> '${field}'`);
-    expect(source).toContain(`raise exception '${errorCode}'`);
+    expect(latestSource).toContain(`->> '${field}'`);
+    expect(latestSource).toContain(`raise exception '${errorCode}'`);
   });
 
-  it("Diğer/diger kategorisini ve geçersiz TR mobil biçimini reddeder", () => {
-    expect(source).toContain("'diğer', 'diger'");
-    expect(source).toContain("raise exception 'STORE_WHATSAPP_INVALID'");
-    expect(source).toContain("^905[0-9]{9}$");
+  it("kapak görseli http/https zorunluluğunu ve geçersiz TR mobil biçimini reddeder", () => {
+    expect(latestSource).toContain("^https?://[^/[:space:]?#]+[^[:space:]]*$");
+    expect(latestSource).toContain("raise exception 'STORE_COVER_IMAGE_REQUIRED'");
+    expect(latestSource).toContain("raise exception 'STORE_WHATSAPP_INVALID'");
+    expect(latestSource).toContain("^905[0-9]{9}$");
   });
 
   it("ilk yayın geçişini tetikler; mevcut yayınlı satırlara dokunmaz", () => {
-    expect(source).toContain("create trigger stores_publish_readiness_guard");
-    expect(source).toContain("old.is_published is true");
-    expect(source).not.toMatch(/update public\.stores[\s\S]{0,80}is_published = false/i);
+    expect(coreSource).toContain("create trigger stores_publish_readiness_guard");
+    expect(coreSource).toContain("old.is_published is true");
+    expect(coreSource).not.toMatch(/update public\.stores[\s\S]{0,80}is_published = false/i);
   });
 
   it("yeniden yayında hazırlık yasal tetikleyiciden ve taslak silmeden önce çalışır", () => {
-    const publishStart = source.indexOf("create or replace function public.publish_working_draft");
-    const publishBlock = source.slice(publishStart);
+    const publishStart = coreSource.indexOf("create or replace function public.publish_working_draft");
+    const publishBlock = coreSource.slice(publishStart);
     const readiness = publishBlock.indexOf("perform public.assert_store_publish_ready");
     const legalTrigger = publishBlock.indexOf("set is_published = true");
     const deleteDraft = publishBlock.indexOf("delete from public.store_working_drafts");
@@ -71,6 +78,7 @@ describe("assert_store_publish_ready DB core", () => {
   it("yeni hata kodlarını Next.js Türkçe mesaja ve 422 durumuna çevirir", () => {
     for (const code of [
       "STORE_NAME_REQUIRED",
+      "STORE_COVER_IMAGE_REQUIRED",
       "STORE_CATEGORY_REQUIRED",
       "STORE_WHATSAPP_REQUIRED",
       "STORE_WHATSAPP_INVALID",

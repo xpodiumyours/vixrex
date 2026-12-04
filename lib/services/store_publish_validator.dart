@@ -46,6 +46,7 @@ class StorePublishValidator {
 
   String? _validateCommonReadiness(StoreData data) {
     final missing = <String>[];
+    String? invalidImageError;
     final payload = payloadBuilder.toStoreUpdateMap(data);
     for (final field in zorunluAlanlar) {
       final value = (payload[field.kolon] ?? '').toString().trim();
@@ -53,10 +54,29 @@ class StorePublishValidator {
           field.bosDegerler?.map((item) => item.trim().toLowerCase()).toSet();
       if (value.isEmpty || emptyValues?.contains(value.toLowerCase()) == true) {
         missing.add(_missingFieldLabel(field.etiket));
+        continue;
+      }
+      if (field.tip == 'gorsel' && !_isValidHttpImageUrl(value)) {
+        invalidImageError ??=
+            '${field.etiket} için geçerli bir http veya https adresi girin.';
       }
     }
-    if (missing.isEmpty) return null;
+    if (missing.isEmpty) return invalidImageError;
     return 'Lütfen şu zorunlu alanları doldurun: ${missing.join(', ')}.';
+  }
+
+  bool _isValidHttpImageUrl(String value) {
+    if (value.contains(' ')) return false;
+    if (!RegExp(
+      r'^https?://[^/\s?#]+\S*$',
+      caseSensitive: false,
+    ).hasMatch(value)) {
+      return false;
+    }
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.trim().isNotEmpty;
   }
 
   String _missingFieldLabel(String label) {

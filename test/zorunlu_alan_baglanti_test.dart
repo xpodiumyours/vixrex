@@ -24,6 +24,7 @@ void main() {
       'sessizce dolu sayılmaz', () {
     final tamStore = StoreData().copyWith(
       name: 'Test Store',
+      shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
       kategori: 'Kuaför',
       whatsapp: '05551234567',
       address: 'Test Adres',
@@ -55,6 +56,8 @@ StoreData _tekAlaniBosalt(StoreData dolu, String anahtar) {
   switch (anahtar) {
     case 'isletmeAdi':
       return dolu.copyWith(name: '');
+    case 'kapakGorseli':
+      return dolu.copyWith(shelfImageUrl: '');
     case 'kategori':
       return dolu.copyWith(kategori: '');
     case 'whatsapp':

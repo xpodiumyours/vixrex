@@ -8,6 +8,7 @@ void main() {
     () {
       const expected = {
         'STORE_NAME_REQUIRED': 'işletme adını',
+        'STORE_COVER_IMAGE_REQUIRED': 'kapak görseli',
         'STORE_CATEGORY_REQUIRED': 'kategorisini',
         'STORE_WHATSAPP_REQUIRED': 'WhatsApp',
         'STORE_WHATSAPP_INVALID': 'Türkiye cep telefonu',

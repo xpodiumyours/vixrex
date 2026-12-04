@@ -57,26 +57,25 @@ void main() {
       },
     );
 
-    // Faz G3 hazırlığı düzeltmesi (2026-08-15): _setupRecommendationFor'un
-    // switch'inde VixRexNextStep.category hiç case olarak yoktu — kategori
-    // eksikken default'a (setup_publish: "hazırsın, yayınla") düşüyordu.
-    // Bu test o boşluğu kapatır.
-    test('yayınlanmamış, ad dolu kategori eksik — setup_category önerilir, '
-        '"hazırsın" denmez', () {
-      final store = StoreData().copyWith(name: 'Test Store');
-      final snapshot = VixRexProfileSnapshot.from(store, null);
-      final rec = VixRexGuidanceService.recommendationFor(
-        snapshot: snapshot,
-        hasShared: false,
-      );
-      expect(rec.id, 'setup_category');
-      expect(rec.action, VixRexAction.openVitrim);
-      expect(rec.title, isNot(contains('yayınla')));
-    });
+    test(
+      'yayınlanmamış, ad dolu kapak eksik — improve_cover önerilir',
+      () {
+        final store = StoreData().copyWith(name: 'Test Store');
+        final snapshot = VixRexProfileSnapshot.from(store, null);
+        final rec = VixRexGuidanceService.recommendationFor(
+          snapshot: snapshot,
+          hasShared: false,
+        );
+        expect(rec.id, 'improve_cover');
+        expect(rec.action, VixRexAction.openCoverTemplatePicker);
+        expect(rec.title, isNot(contains('yayınla')));
+      },
+    );
 
     test('yayınlı ama kategorisi eksikse şablon picker önerisi', () {
       final store = StoreData().copyWith(
         name: 'Test',
+        shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
         whatsapp: '05551234567',
         address: 'Adres',
         provinceName: 'Istanbul',
@@ -113,28 +112,24 @@ void main() {
       expect(snapshot.nextMissingField, VixRexNextStep.name);
     });
 
-    // 2026-08-06: kategori ŞEMADA zorunlu oldu. Sıra artık elle
-    // yazılmıyor, lib/config/vitrin_alanlari.g.dart'tan geliyor.
-    // Addan sonra kategori sorulur; kategorisiz vitrin 'Diğer' kalıyor
-    // ve kategoriye bağlı hiçbir şey (butonlar, başlıklar, hazır
-    // görseller) çalışmıyordu.
-    test('Ad dolu ise sırada KATEGORİ var', () {
+    test('Ad dolu ise sırada kapak görseli var', () {
       final store = StoreData().copyWith(name: 'Test Store');
       final snapshot = VixRexProfileSnapshot.from(store, null);
 
       expect(snapshot.nameCompleted, isTrue);
-      expect(snapshot.categoryCompleted, isFalse);
-      expect(snapshot.nextMissingField, VixRexNextStep.category);
+      expect(snapshot.coverCompleted, isFalse);
+      expect(snapshot.nextMissingField, VixRexNextStep.cover);
     });
 
-    test('Ad ve kategori dolu ise sırada WhatsApp var', () {
+    test('Ad ve kapak dolu ise sırada WhatsApp var', () {
       final store = StoreData().copyWith(
         name: 'Test Store',
-        kategori: 'Kuaför',
+        shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
       );
       final snapshot = VixRexProfileSnapshot.from(store, null);
 
-      expect(snapshot.categoryCompleted, isTrue);
+      expect(snapshot.coverCompleted, isTrue);
+      expect(snapshot.categoryCompleted, isFalse);
       expect(snapshot.nextMissingField, VixRexNextStep.whatsapp);
     });
 
@@ -148,7 +143,7 @@ void main() {
     test('Legal eksik ise legal beklenmeli', () {
       final store = StoreData().copyWith(
         name: 'Test Store',
-        kategori: 'Kuaför',
+        shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
         whatsapp: '05551234567',
         address: 'Test Adres',
         provinceName: 'Istanbul',
@@ -157,6 +152,7 @@ void main() {
       final snapshot = VixRexProfileSnapshot.from(store, null);
 
       expect(snapshot.nameCompleted, isTrue);
+      expect(snapshot.coverCompleted, isTrue);
       expect(snapshot.whatsappCompleted, isTrue);
       expect(snapshot.addressCompleted, isTrue);
       expect(snapshot.legalCompleted, isFalse);
@@ -166,7 +162,7 @@ void main() {
     test('IsReadyToPublish legal dahil her sey tamamsa true olmali', () {
       final store = StoreData().copyWith(
         name: 'Test Store',
-        kategori: 'Kuaför',
+        shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
         whatsapp: '05551234567',
         address: 'Test Adres',
         provinceName: 'Istanbul',
