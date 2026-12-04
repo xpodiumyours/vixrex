@@ -164,6 +164,8 @@ export default function OwnerAssistantPanel({
   // yalnız sohbet geçmişi yukarı çekildiğinde büyüyen çekmece açılır.
   // Masaüstü panel state'i bundan tamamen ayrıdır.
   const [mobilGecmisAcik, setMobilGecmisAcik] = useState(() => yayinBilgiAcilsin);
+  const [mobilTamAcik, setMobilTamAcik] = useState(false);
+  const [disOnayAcik, setDisOnayAcik] = useState(false);
   const [masaustu, setMasaustu] = useState(false);
 
   useEffect(() => {
@@ -194,6 +196,11 @@ export default function OwnerAssistantPanel({
     haritaAcik,
     mobilGecmisAcik,
   });
+  const mobilPanelAcik = !masaustu && (mobilGecmisAcik || haritaAcik);
+  const mobilPeekModu =
+    !masaustu && !genisEkran && !mobilTamAcik && !haritaAcik && !disOnayAcik;
+  const peekMesajSiniri =
+    yayinBilgiAcilsin && !(initialDbMessages && initialDbMessages.length > 0) ? 2 : 1;
 
   // Adım 4 (2026-09-03): pending slot ve sohbet geçmişi artık kalıcı
   // `assistant_conversations` tablosuna (auth.uid() ile) yazılıyor —
@@ -246,6 +253,11 @@ export default function OwnerAssistantPanel({
     document.body.classList.toggle("vixrex-asistan-acik", acik);
     return () => document.body.classList.remove("vixrex-asistan-acik");
   }, [acik]);
+
+  useEffect(() => {
+    document.body.classList.toggle("vixrex-asistan-mobil-acik", mobilPanelAcik);
+    return () => document.body.classList.remove("vixrex-asistan-mobil-acik");
+  }, [mobilPanelAcik]);
 
   const { yerelTaslak, setAlan, rapor, atlanmisAlanlar, alanAtlandi } = useOwnerDraft(
     slug,
@@ -707,6 +719,10 @@ export default function OwnerAssistantPanel({
     );
   };
 
+  const gosterilenMesajlar =
+    mobilPeekModu && mesajlar.length > peekMesajSiniri ? mesajlar.slice(-1) : mesajlar;
+  const gizliMesajSayisi = mesajlar.length - gosterilenMesajlar.length;
+
   return (
     <>
       <OwnerEditorBar
@@ -729,7 +745,7 @@ export default function OwnerAssistantPanel({
         }
         onYasalOnayGerek={() => {
           setAcik(true);
-          setHaritaAcik(true);
+          setDisOnayAcik(true);
         }}
       />
 
@@ -796,7 +812,11 @@ export default function OwnerAssistantPanel({
         // true olur (aşağı bkz. masaustuIlkAcilisRef). Başlık (ChatTopBar) +
         // SIRADA artık `haritaAcik`ten bağımsız, panel açıkken hep çizilir
         // (aşağıda). Mobil davranış hiç değişmedi.
-        <div data-vixrex-mobile-details={haritaAcik ? "true" : "false"} className="vixrex-owner-assistant-shell fixed inset-x-3 bottom-24 z-[75] flex max-h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0B1120] shadow-2xl lg:bg-[#0E1729] sm:inset-x-auto sm:inset-y-auto sm:top-9 sm:bottom-5 sm:right-5 sm:max-h-none sm:w-[460px] lg:bottom-0 lg:right-0 lg:top-[var(--owner-bar-h)] lg:w-[var(--owner-rail-w)] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:shadow-none">
+        <div
+          data-vixrex-mobile-details={haritaAcik ? "true" : "false"}
+          data-vixrex-mobile-peek={mobilPeekModu ? "true" : "false"}
+          className="vixrex-owner-assistant-shell fixed inset-x-3 bottom-24 z-[75] flex max-h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0B1120] shadow-2xl lg:bg-[#0E1729] sm:inset-x-auto sm:inset-y-auto sm:top-9 sm:bottom-5 sm:right-5 sm:max-h-none sm:w-[460px] lg:bottom-0 lg:right-0 lg:top-[var(--owner-bar-h)] lg:w-[var(--owner-rail-w)] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:shadow-none"
+        >
           {/* 2026-09-03 (Casper'ın onayladığı "C" tasarımına sadakat, ikinci
            * tur): tuvalde maskot+"Vixrex Asistan"+%hazır başlığı ve SIRADA
            * listesi panel her açıldığında GÖRÜNÜRDÜ — "☰ Tüm alanlar" gibi
@@ -810,6 +830,13 @@ export default function OwnerAssistantPanel({
            * "sihirbaz kalabalığı kalksın" kararı bunlar için hâlâ geçerli). */}
           <ChatTopBar
             rapor={rapor}
+            hesapRozeti={
+              hesapBagliDegil ? (
+                <HesapBaglaSeridi slug={slug} gorunum="rozet" />
+              ) : null
+            }
+            mobilPeek={mobilPeekModu}
+            onMobilGenislet={() => setMobilTamAcik(true)}
             yayin={{
               yayinlaniyor: actions.yayinlaniyor,
               yayinla: actions.yayinla,
@@ -824,6 +851,9 @@ export default function OwnerAssistantPanel({
               sil: actions.sil,
               silmeOnayla: actions.silmeOnayla,
               setSilmeOnayi: actions.setSilmeOnayi,
+              isPublished,
+              disOnayAcik,
+              onDisOnayDegisti: setDisOnayAcik,
               durumMetni: !isPublished
                 ? "Taslak vitrin — henüz yayında değil."
                 : yayinlanmamisDegisiklik
@@ -833,6 +863,10 @@ export default function OwnerAssistantPanel({
             onKapat={() => {
               if (masaustu) {
                 setAcik(false);
+              } else if (mobilTamAcik || haritaAcik || disOnayAcik) {
+                setMobilTamAcik(false);
+                setHaritaAcik(false);
+                setDisOnayAcik(false);
               } else {
                 setHaritaAcik(false);
                 setMobilGecmisAcik(false);
@@ -845,9 +879,11 @@ export default function OwnerAssistantPanel({
           <div
             ref={akisRef}
             data-vixrex-tek-govde="true"
-            className="vixrex-panel-kaydirici min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3"
+            className="vixrex-panel-kaydirici min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2 sm:px-4 sm:py-3"
           >
-            {hesapBagliDegil ? <HesapBaglaSeridi slug={slug} /> : null}
+            {hesapBagliDegil && yeniYayinlandi ? (
+              <HesapBaglaSeridi slug={slug} gorunum="kart" />
+            ) : null}
 
             {oturumSaniye !== null && oturumSaniye < 300 ? (
               <p className="rounded-lg border border-amber-400/20 bg-amber-500/[0.08] px-3 py-2 text-[10px] font-semibold text-amber-300">
@@ -855,17 +891,19 @@ export default function OwnerAssistantPanel({
               </p>
             ) : null}
 
-            <button
-              type="button"
-              onClick={() => setHaritaAcik((onceki) => !onceki)}
-              aria-expanded={haritaAcik}
-              className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-left text-[11px] font-bold text-slate-300 hover:bg-white/[0.06]"
-            >
-              <span>{haritaAcik ? "Alanları kapat" : "Tüm alanlar ve yayına hazırlık"}</span>
-              <span className="shrink-0 text-[10px] font-semibold text-slate-500">
-                {eksikTemelSayisi > 0 ? `${eksikTemelSayisi} zorunlu eksik` : "Zorunlular tamam"}
-              </span>
-            </button>
+            {!mobilPeekModu ? (
+              <button
+                type="button"
+                onClick={() => setHaritaAcik((onceki) => !onceki)}
+                aria-expanded={haritaAcik}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-2 text-left text-[11px] font-bold text-slate-300 hover:bg-white/[0.06]"
+              >
+                <span>{haritaAcik ? "Alanları kapat" : "Tüm alanlar ve yayına hazırlık"}</span>
+                <span className="shrink-0 text-[10px] font-semibold text-slate-500">
+                  {eksikTemelSayisi > 0 ? `${eksikTemelSayisi} zorunlu eksik` : "Zorunlular tamam"}
+                </span>
+              </button>
+            ) : null}
 
             {haritaAcik ? (
               <div className="space-y-1 rounded-xl border border-white/10 bg-white/[0.02]">
@@ -1046,15 +1084,25 @@ export default function OwnerAssistantPanel({
               </div>
             ) : null}
 
-            {mesajlar.map((m) => (
+            {mobilPeekModu && gizliMesajSayisi > 0 ? (
+              <button
+                type="button"
+                onClick={() => setMobilTamAcik(true)}
+                className="w-full text-center text-[10px] font-semibold text-[#57B7FF] hover:underline"
+              >
+                Önceki mesajları gör ({gizliMesajSayisi}) ↑
+              </button>
+            ) : null}
+            {gosterilenMesajlar.map((m) => (
               <ChatBubble key={m.id} mesaj={m} onHizliCevap={handleHizliCevap} />
             ))}
           </div>
 
           {yuzey.panelKutusu ? (
-            <div className="shrink-0 border-t border-white/10 px-3 py-2.5">
+            <div className="shrink-0 border-t border-white/10 px-3 py-2 sm:py-2.5">
               <FieldInputArea
                 compact
+                isPublished={isPublished}
                 kayitliDeger={seciliAlanKayitliDeger}
                 onHaritaAc={() => setHaritaAcik(true)}
                 seciliAlan={seciliAlan}
@@ -1070,7 +1118,10 @@ export default function OwnerAssistantPanel({
                 gorselYukle={actions.gorselYukle}
                 hazirGorselleriAc={actions.hazirGorselleriAc}
                 hazirGorselSec={actions.hazirGorselSec}
-                gonder={actions.gonder}
+                gonder={async () => {
+                  await actions.gonder();
+                  setMobilTamAcik(false);
+                }}
                 alanAtla={actions.alanAtla}
                 canliyaDondur={fieldRestore.canliyaDondur}
                 sonrayaBirak={sonrayaBirak}
