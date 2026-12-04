@@ -2,8 +2,12 @@
 
 import Image from "next/image";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import BulkProductUpload from "./BulkProductUpload";
-import InvoiceToProducts from "./InvoiceToProducts";
+
+const InvoiceToProducts = dynamic(() => import("./InvoiceToProducts"), {
+  ssr: false,
+});
 import { OwnerCategoryManager } from "./OwnerCategoryManager";
 import { OwnerKatalogAsistani } from "./OwnerKatalogAsistani";
 import { OwnerTopluDuzenle, type TopluAksiyon } from "./OwnerTopluDuzenle";

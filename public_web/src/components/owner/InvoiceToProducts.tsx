@@ -13,144 +13,61 @@ import { FaturaAkisBasligi } from "./FaturaAkisBasligi";
 import { FaturaIslemSonucu, type FaturaSonucKarti, type YazmaSonucu } from "./FaturaIslemSonucu";
 import "./faturaSinematik.css";
 import "./faturaAkis.css";
-import type { ProductAttributeValue } from "@/lib/productRichData";
-import { SUPPLIER_PERMISSION_UUID_RE, sanitizePermissionText } from "@/lib/supplierPermissionRequest";
 import {
   KART_DURUM_ETIKETI,
   durumBilgisi,
   kartDegerlendir,
-  type KartDurumu,
 } from "@/lib/faturaKartDurumu";
-// Faturadan ürün kartına.
-// Esnaf satış fiyatını ve satışa açacağı tam-adet stoku kontrol eder; fatura miktarı öneridir.
-// Alış fiyatı satış fiyatı olmaz. Sunucu fiyatı ve fotoğrafı ayrıca kontrol eder.
+import {
+  GUVEN_ESIGI,
+  MAKS_BAYT,
+  MAKS_SAYFA,
+  TOPLU_UST_SINIR,
+  bekleyenIslemKimliginiOku,
+  bekleyenIslemKimliginiKaydet,
+  bekleyenIslemKimliginiSil,
+  paraYaz,
+  fiyatSayisi,
+  stokSayisi,
+  faturaSatiriDurumunuHazirla,
+  izinAliciAdiCoz,
+  izinTalebiIstekGovdesi,
+  tamIzinBaglantisi,
+  izinWhatsappPaylasimLinki,
+  faturaUrunIstekGirdisi,
+  type CeliskiBilgisi,
+  type FaturaSatiri,
+  type KatalogBilgisi,
+  type AyniAlisverisAdayi,
+  type KayitliSahipDurumu,
+  type FaturaOkumaSatiri,
+  type OncekiIslem,
+  type FaturaOkumaSonucu,
+  type SatirDurumu,
+  type IzinTalebiGonderi,
+} from "./faturaTezgahYardimcilari";
 
-export interface CeliskiBilgisi {
-  dayanak: "kod" | "barkod" | "ad";
-  adaylar: Array<{ ad: string; kaynak: string; gorseller?: string[] }>;
-}
+export type {
+  CeliskiBilgisi,
+  FaturaSatiri,
+  KatalogBilgisi,
+  AyniAlisverisAdayi,
+  KayitliSahipDurumu,
+  FaturaOkumaSatiri,
+  OncekiIslem,
+  FaturaOkumaSonucu,
+  SatirDurumu,
+  IzinTalebiGonderi,
+};
+export {
+  faturaSatiriDurumunuHazirla,
+  izinAliciAdiCoz,
+  izinTalebiIstekGovdesi,
+  tamIzinBaglantisi,
+  izinWhatsappPaylasimLinki,
+};
 
-export interface FaturaSatiri {
-  hamSatir?: string;
-  model: string;
-  ad: string;
-  barkod: string;
-  varyant: string;
-  beden: string;
-  marka?: string;
-  adet: number | null;
-  birim?: string;
-  alisBirimFiyat: number | null;
-  satirToplam: number | null;
-  guven: number;
-  sonuc: KartDurumu;
-  uyari?: string;
-  celiski?: CeliskiBilgisi;
-  katalog: KatalogBilgisi | null;
-  gorsel?: string | null;
-}
-
-export interface KatalogBilgisi {
-  firma: string;
-  kaynakFirma: string;
-  dayanak: "kod" | "barkod" | "ad";
-  izinDurumu: "yok" | "bekliyor" | "var";
-  resmiAd: string;
-  marka: string;
-  aciklama: string;
-  gorseller: string[];
-  gorselAdaylari: string[];
-  kategori?: string;
-  beden?: string;
-  varyant?: string;
-  uretici?: string;
-  gramaj?: string;
-  dogrulamaDurumu?: string;
-  ozellikler?: ProductAttributeValue[];
-  urunVaryantlari?: Array<{ id: string; secenekler: Array<{ key: string; value: string }>; barkod: string; gorseller: string[] }>;
-  varyantlar?: Array<{ ad: string; barkod: string; gorseller: string[] }>;
-  kaynak: string;
-}
-
-interface AyniAlisverisAdayi {
-  islemKimligi: string;
-  iliski: "ayni" | "olasi";
-  sebep: string;
-  belgeTuru: string;
-  belgeNo: string;
-  belgeTarihi: string | null;
-  satirSayisi: number;
-  satirlar: Array<{ kod: string; adet: number | null }>;
-}
-
-interface KayitliSahipDurumu {
-  satisFiyati?: string;
-  stok?: string;
-  stokOnaylandi?: boolean;
-  kategoriId?: string;
-  onayli?: boolean;
-  esnafGorselleri?: string[];
-}
-
-interface FaturaOkumaSatiri extends FaturaSatiri {
-  satirId?: string;
-  sahipDurumu?: KayitliSahipDurumu | null;
-  urunId?: string | null;
-  birlestirmeAdayi?: { id: string; ad: string } | null;
-}
-
-interface OncekiIslem {
-  islemKimligi: string;
-  durum: string;
-  tedarikci: string;
-  olusturma: string;
-  satirSayisi: number;
-}
-
-interface FaturaOkumaSonucu {
-  otomatikTaslakRaporu?: { kaydedildi: number; atlandi: number; bekleyen: number; birlestirmeBekleyen?: number; hatalar: string[] };
-  taslakKayitUyarisi?: string;
-  ozetSatiri?: string;
-  hazirlaniyor?: boolean;
-  asama?: string;
-  maliyetOzeti?: {
-    kayitSayisi: number;
-    gercekUsd: number;
-    tahminiUsd: number;
-    tahminiKayitSayisi: number;
-    ayrilanButceUsd: number;
-  };
-  satirlar: FaturaOkumaSatiri[];
-  belgeToplami: number | null;
-  belgeAdedi: number | null;
-  belge?: { malBedeli?: number | null; kdvTutari?: number | null; indirimTutari?: number | null; odenecekToplam?: number | null };
-  /** Eski kayıtlarda kalabilir. Tutmayan yeni okuma buraya gelmez. */
-  belgeUyarisi?: string;
-  tedarikci: string;
-  tedarikciVergiNo?: string;
-  tedarikciAdres?: string;
-  tedarikciSite?: string;
-  katalogEslesmesi?: number;
-  sonucOzeti?: Record<string, number>;
-  islemKimligi?: string | null;
-  ayniAlisveris?: AyniAlisverisAdayi[];
-  aramaSuruyor?: boolean;
-}
-
-interface SatirDurumu extends FaturaSatiri {
-  satirId?: string;
-  satisFiyati: string;
-  onayli: boolean;
-  kategoriId: string;
-  stok: string;
-  stokOnaylandi: boolean;
-  esnafGorselleri: string[];
-  ayniAlisverisTekrari?: boolean;
-  urunId?: string | null;
-  birlestirmeAdayi?: { id: string; ad: string } | null;
-}
-
-interface InvoiceToProductsProps {
+export interface InvoiceToProductsProps {
   storeSlug: string;
   categories?: Array<{ id: string; name: string; product_template_key?: string | null }>;
   onUploaded: () => Promise<void>;
@@ -158,215 +75,6 @@ interface InvoiceToProductsProps {
   baslangicIslemKimligi?: string;
   okuyucuHazir?: boolean;
   storePublished?: boolean;
-}
-
-/** Bu eşiğin altındaki satır toplu onaya girmez; esnaf ona tek tek bakar. */
-const GUVEN_ESIGI = 0.7;
-const MAKS_BAYT = 4 * 1024 * 1024; // Vercel 4.5 MB request body, multipart payi.
-const MAKS_SAYFA = 3;
-const TOPLU_UST_SINIR = 100;
-const BEKLEYEN_FATURA_ANAHTAR = "vixrex:fatura-bekleyen-islem:";
-
-function bekleyenFaturaAnahtari(storeSlug: string): string {
-  return `${BEKLEYEN_FATURA_ANAHTAR}${encodeURIComponent(storeSlug)}`;
-}
-
-function bekleyenIslemKimliginiOku(storeSlug: string): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const kimlik = window.localStorage.getItem(bekleyenFaturaAnahtari(storeSlug));
-    return kimlik?.trim() || null;
-  } catch {
-    return null;
-  }
-}
-
-function bekleyenIslemKimliginiKaydet(storeSlug: string, islemKimligi: string): void {
-  if (typeof window === "undefined" || !islemKimligi.trim()) return;
-  try {
-    window.localStorage.setItem(bekleyenFaturaAnahtari(storeSlug), islemKimligi);
-  } catch {
-    // Özel tarama modu/localStorage kotası akışı durdurmamalı.
-  }
-}
-
-function bekleyenIslemKimliginiSil(storeSlug: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(bekleyenFaturaAnahtari(storeSlug));
-  } catch {
-    return;
-  }
-}
-
-function paraYaz(n: number | null): string {
-  if (n === null) return "—";
-  return `${n.toLocaleString("tr-TR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} TL`;
-}
-
-function fiyatSayisi(ham: string): number | null {
-  const giris = ham.trim().replace(/\s/g, "");
-  const temiz = giris.includes(",") ? giris.replace(/\./g, "").replace(",", ".") : giris;
-  if (!temiz) return null;
-  const n = Number(temiz);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
-function stokSayisi(ham: string): number | null {
-  const temiz = ham.trim();
-  if (!temiz) return null;
-  const n = Number(temiz);
-  return Number.isSafeInteger(n) && n >= 0 ? n : null;
-}
-
-export function faturaSatiriDurumunuHazirla(
-  satir: FaturaOkumaSatiri,
-  kategoriId: string,
-): SatirDurumu {
-  const kayitli = satir.sahipDurumu;
-  return {
-    ...satir,
-    satisFiyati: kayitli?.satisFiyati ?? "",
-    onayli: kayitli?.onayli === true,
-    kategoriId: kayitli?.kategoriId || kategoriId,
-    stok: kayitli?.stok ?? (satir.adet === null ? "" : String(satir.adet)),
-    stokOnaylandi: kayitli?.stokOnaylandi === true,
-    esnafGorselleri: kayitli?.esnafGorselleri ?? [],
-    urunId: satir.urunId ?? null,
-  };
-}
-
-export interface IzinTalebiGonderi {
-  slug: string;
-  supplierName: string;
-  brand: string;
-  lineIds: string[];
-  productIds: string[];
-}
-
-function izinAliciAdiCoz(
-  tedarikci: string | null | undefined,
-  satirlar: Array<{
-    marka?: string;
-    katalog?: { marka?: string } | null;
-  }>,
-): { temizTedarikci: string; ilkMarka: string; aliciAdi: string } {
-  const temizTedarikci = sanitizePermissionText(tedarikci);
-  const ilkMarka =
-    satirlar
-      .map((satir) => sanitizePermissionText(satir.katalog?.marka || satir.marka))
-      .find(Boolean) ?? "";
-  return {
-    temizTedarikci,
-    ilkMarka,
-    aliciAdi: temizTedarikci || ilkMarka,
-  };
-}
-
-export function izinTalebiIstekGovdesi(
-  storeSlug: string,
-  tedarikci: string | null | undefined,
-  satirlar: Array<{
-    satirId?: string;
-    urunId?: string | null;
-    marka?: string;
-    katalog?: { marka?: string } | null;
-  }>,
-): IzinTalebiGonderi | null {
-  const slug = storeSlug.trim();
-  const { temizTedarikci, ilkMarka, aliciAdi } = izinAliciAdiCoz(tedarikci, satirlar);
-  if (!slug || !aliciAdi) return null;
-
-  const lineIds = [
-    ...new Set(
-      satirlar
-        .map((satir) => (typeof satir.satirId === "string" ? satir.satirId.trim() : ""))
-        .filter((id) => SUPPLIER_PERMISSION_UUID_RE.test(id)),
-    ),
-  ];
-  const productIds = [
-    ...new Set(
-      satirlar
-        .map((satir) => (typeof satir.urunId === "string" ? satir.urunId.trim() : ""))
-        .filter((id) => SUPPLIER_PERMISSION_UUID_RE.test(id)),
-    ),
-  ];
-  if (lineIds.length === 0 && productIds.length === 0) return null;
-
-  return {
-    slug,
-    supplierName: aliciAdi,
-    brand: ilkMarka || temizTedarikci,
-    lineIds,
-    productIds,
-  };
-}
-
-export function tamIzinBaglantisi(urlYolu: string, origin: string): string {
-  const temiz = urlYolu.trim();
-  if (/^https?:\/\//i.test(temiz)) return temiz;
-  const taban = origin.replace(/\/+$/, "");
-  const yol = temiz.startsWith("/") ? temiz : `/${temiz}`;
-  return `${taban}${yol}`;
-}
-
-export function izinWhatsappPaylasimLinki(tedarikci: string, tamUrl: string): string {
-  const temizTedarikci = sanitizePermissionText(tedarikci) || "Yetkili";
-  const mesaj = `Merhaba, ${temizTedarikci} ürünlerinizi Vixrex vitrinimizde resmi görselleriyle sergileyebilmek için tek tıkla görsel kullanım izni onay bağlantımız: ${tamUrl}`;
-  return `https://wa.me/?text=${encodeURIComponent(mesaj)}`;
-}
-
-
-/** Tek hazırlama yolu: otomatik taslak ve esnaf onayında aynı ürün alanları. */
-function faturaUrunIstekGirdisi(
- satir: SatirDurumu,
- sira: number,
- degerlendirme: ReturnType<typeof kartDegerlendir>,
- kaynakBelge: FaturaOkumaSonucu | null,
- categories: Array<{ id: string; name: string; product_template_key?: string | null }>,
- yayinIstegi = false,
-) {
-            const satisFiyati = fiyatSayisi(satir.satisFiyati);
-            const katalog = satir.katalog;
-            return {
-              name: katalog?.resmiAd || satir.ad || satir.model || satir.barkod || satir.hamSatir,
-              description: katalog?.aciklama ?? "",
-              priceText: satisFiyati === null ? "" : `${satisFiyati} TL`,
-              categoryId: satir.kategoriId,
-              imageUrls: degerlendirme.gorseller,
-              gorselKaynagi: katalog?.kaynak || undefined,
-              brand: katalog?.marka || undefined,
-              barcode: satir.barkod || undefined,
-              stockQuantity: stokSayisi(satir.stok),
-              sourceType: "invoice",
-              kartDurumu: satir.sonuc,
-              stokOnaylandi: satir.stokOnaylandi,
-              externalProductId:
-                satir.barkod || satir.model
-                  ? satir.barkod || satir.model
-                  : undefined,
-              islemKimligi: kaynakBelge?.islemKimligi || undefined,
-              satirSirasi: sira,
-              ownerApproved: satir.onayli,
-              yayinIstegi,
-              purchasePriceAmount: satir.alisBirimFiyat ?? undefined,
-              metadata: (() => {
-                return {
-                  ...(satir.model ? { identifiers: { sku: satir.model } } : {}),
-                  ...(katalog ? faturaKatalogMetadatasi(katalog) : {}),
-                };
-              })(),
-              variants: (katalog?.urunVaryantlari ?? []).map((varyant) => ({
-                id: varyant.id,
-                options: Object.fromEntries(varyant.secenekler.map((secenek) => [secenek.key, secenek.value])),
-                barcode: varyant.barkod || undefined,
-                imageUrls: varyant.gorseller,
-              })),
-              sortOrder: sira,
-            };
 }
 
 export default function InvoiceToProducts({
