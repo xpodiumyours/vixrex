@@ -74,7 +74,6 @@ describe("alan şeması — bütünlük", () => {
 describe("alan şeması — kalite sınıflandırması", () => {
   const BEKLENEN_KALITE_ALANLARI = [
     "heroRozet",
-    "kapakGorseli",
     "logo",
     "hakkindaBaslik",
     "hakkindaMetin",
@@ -83,7 +82,7 @@ describe("alan şeması — kalite sınıflandırması", () => {
     "mahalle",
   ];
 
-  it("bilinen 8 kalite alanı şemada kalite:true taşır", () => {
+  it("bilinen 7 kalite alanı şemada kalite:true taşır", () => {
     for (const anahtar of BEKLENEN_KALITE_ALANLARI) {
       const alan = FIELD_BY_KEY.get(anahtar);
       expect(alan, anahtar).toBeDefined();
@@ -255,11 +254,11 @@ describe("F0 contract freeze — tek kaynak alan sayısı ve zorunlu seti", () =
     expect(VITRIN_FIELDS.length).toBe(46);
   });
 
-  it("6 zorunlu alan doğru set (isletmeAdi/kategori/whatsapp/adres/il/ilce)", () => {
+  it("6 zorunlu alan doğru set (isletmeAdi/kapakGorseli/whatsapp/adres/il/ilce)", () => {
     const zorunlu = VITRIN_FIELDS.filter((f) => f.zorunlu).map((f) => f.anahtar);
     expect(zorunlu.length).toBe(6);
     expect(new Set(zorunlu)).toEqual(
-      new Set(["isletmeAdi", "kategori", "whatsapp", "adres", "il", "ilce"]),
+      new Set(["isletmeAdi", "kapakGorseli", "whatsapp", "adres", "il", "ilce"]),
     );
   });
 

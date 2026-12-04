@@ -12,7 +12,16 @@ import 'package:vixrex/utils/whatsapp_link_helper.dart';
 /// hangisinin zorunlu olduğu ve hangi sırayla sorulacağı
 /// lib/config/vitrin_alanlari.g.dart içinde tanımlıdır.
 /// legal / publish / share alan değil, akış aşamasıdır.
-enum VixRexNextStep { name, category, whatsapp, address, legal, publish, share }
+enum VixRexNextStep {
+  name,
+  cover,
+  category,
+  whatsapp,
+  address,
+  legal,
+  publish,
+  share,
+}
 
 /// VixRex'in kullanıcıya göstereceği rehberlik aşaması.
 enum VixRexJourneyPhase { setup, publish, share, improve }
@@ -22,6 +31,8 @@ extension VixRexNextStepLabel on VixRexNextStep {
     switch (this) {
       case VixRexNextStep.name:
         return 'İşletme adı';
+      case VixRexNextStep.cover:
+        return 'Kapak görseli';
       case VixRexNextStep.category:
         return 'İşletme kategorisi';
       case VixRexNextStep.whatsapp:
@@ -203,6 +214,8 @@ class VixRexProfileSnapshot {
       // zorunlu_alan_baglanti_test.dart'ın yakaladığı sapma buydu.
       case 'adres':
         return address.trim().isNotEmpty;
+      case 'kapakGorseli':
+        return coverCompleted;
       case 'kategori':
         return categoryCompleted;
       case 'il':
@@ -220,6 +233,9 @@ class VixRexProfileSnapshot {
   VixRexNextStep get nextMissingField {
     final eksik = sonrakiEksikZorunluAlan;
     if (eksik != null) {
+      if (eksik.anahtar == 'kapakGorseli') {
+        return isPublished ? VixRexNextStep.share : VixRexNextStep.cover;
+      }
       final akisAdimi = vixRexAsistanAdimiForAlan(eksik.anahtar);
       switch (akisAdimi?.id) {
         case 'name':

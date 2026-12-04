@@ -165,18 +165,6 @@ export function FieldInputArea({
         </div>
       ) : null}
 
-      {isGorsel ? (
-        <div className="px-1">
-          <ImagePickerPanel
-            hazirGorseller={hazirGorseller}
-            hazirYukleniyor={hazirYukleniyor}
-            kaydediliyor={kaydediliyor}
-            hazirGorselleriAc={hazirGorselleriAc}
-            hazirGorselSec={hazirGorselSec}
-          />
-        </div>
-      ) : null}
-
       {isGpsAlani && onGpsKonumAl ? (
         <div className="space-y-1">
           <button
@@ -193,129 +181,142 @@ export function FieldInputArea({
         </div>
       ) : null}
 
-      <div className="flex min-w-0 items-center gap-2">
-        {isGorsel ? (
-          <label
-            className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-[#57B7FF]/30 bg-[#147DFF]/15 text-[#57B7FF] shadow-[0_4px_12px_rgba(20,125,255,0.18)] transition hover:bg-[#147DFF]/25 active:scale-95"
-            title="Görsel veya Fotoğraf Yükle"
-            aria-label="Görsel veya Fotoğraf Yükle"
-          >
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              disabled={kaydediliyor}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) void gorselYukle(f);
-              }}
-            />
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <polyline points="21 15 16 10 5 21" />
-            </svg>
-          </label>
-        ) : null}
-        <div
-          className={`flex min-w-0 flex-1 gap-1 overflow-hidden rounded-xl border border-[#294D88] bg-[#0B1730] pl-3 pr-1 focus-within:border-[#147DFF] ${
-            isUzunMetin ? "min-h-[64px] items-end py-1.5" : "h-11 items-center"
-          }`}
-        >
-          {isIl ? (
-            <select
-              aria-label="İl seç"
-              value={seciliIl}
-              onChange={(e) => setGiris(e.target.value)}
-              disabled={kaydediliyor}
-              className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none"
+      {isGorsel ? (
+        <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 items-center gap-2">
+            <label
+              className={`flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#57B7FF]/40 bg-[#147DFF] px-3 py-2.5 text-xs font-bold text-[#F7FBFF] shadow-[0_8px_20px_-6px_rgba(20,125,255,0.65)] transition hover:brightness-110 active:scale-[0.99] ${
+                kaydediliyor ? "pointer-events-none opacity-50" : ""
+              }`}
+              title="Görsel veya Fotoğraf Yükle"
+              aria-label="Görsel veya Fotoğraf Yükle"
             >
-              <option value="" disabled className="bg-[#0B1730] text-[#A9BBDA]">İl seç…</option>
-              {turkeyProvinces.map((p) => (
-                <option key={p.code} value={p.name} className="bg-[#0B1730] text-[#F7FBFF]">{p.name}</option>
-              ))}
-            </select>
-          ) : isIlce ? (
-            <select
-              aria-label="İlçe seç"
-              value={seciliIlce}
-              onChange={(e) => setGiris(e.target.value)}
-              disabled={kaydediliyor || !mevcutIl}
-              className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none disabled:opacity-50"
-            >
-              <option value="" disabled className="bg-[#0B1730] text-[#A9BBDA]">
-                {mevcutIl ? "İlçe seç…" : "Önce il seç"}
-              </option>
-              {getDistrictsForProvince(mevcutIl).map((d) => (
-                <option key={d} value={d} className="bg-[#0B1730] text-[#F7FBFF]">{d}</option>
-              ))}
-            </select>
-          ) : isSecim && seciliAlan?.secenekler ? (
-            <select
-              aria-label={seciliAlan.etiket}
-              value={giris}
-              onChange={(e) => setGiris(e.target.value)}
-              disabled={kaydediliyor}
-              className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none"
-            >
-              <option value="" disabled className="bg-[#0B1730] text-[#A9BBDA]">Kategori seç…</option>
-              {seciliAlan.secenekler.map((secenek) => (
-                <option key={secenek} value={secenek} className="bg-[#0B1730] text-[#F7FBFF]">
-                  {secenek}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <textarea
-              ref={girisRef}
-              value={giris}
-              onChange={(e) => setGiris(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  if (!kaydediliyor) void gonderVeVitriniGoster();
-                }
-              }}
-              rows={isUzunMetin ? 2 : 1}
-              disabled={kaydediliyor}
-              aria-label="Vixrex Asistan'a yaz"
-              placeholder="Mesajını yaz…"
-              className={
-                isUzunMetin
-                  ? "min-h-[48px] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-sm text-[#F7FBFF] outline-none placeholder:text-[#A9BBDA]/60"
-                  : "h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm text-[#F7FBFF] outline-none placeholder:text-[#A9BBDA]/60"
-              }
-            />
-          )}
-          <button
-            type="button"
-            aria-label="Gönder"
-            onClick={() => void gonderVeVitriniGoster()}
-            disabled={gonderEngelli}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-[#57B7FF]/30 bg-[#147DFF] text-[#F7FBFF] shadow-[0_6px_14px_rgba(20,125,255,0.28)] transition hover:brightness-110 disabled:opacity-50"
-          >
-            {kaydediliyor ? (
-              <span className="text-[11px] font-bold">…</span>
-            ) : (
-              <svg
-                viewBox="0 0 24 24"
-                className="h-[15px] w-[15px]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 12h13" />
-                <path d="M12 6l6 6-6 6" />
-              </svg>
-            )}
-          </button>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                disabled={kaydediliyor}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void gorselYukle(f);
+                }}
+              />
+              <span className="truncate">
+                {kaydediliyor ? "Görsel yükleniyor…" : "📷 Cihazından Fotoğraf Yükle"}
+              </span>
+            </label>
+            {trailing}
+          </div>
+          <ImagePickerPanel
+            hazirGorseller={hazirGorseller}
+            hazirYukleniyor={hazirYukleniyor}
+            kaydediliyor={kaydediliyor}
+            hazirGorselleriAc={hazirGorselleriAc}
+            hazirGorselSec={hazirGorselSec}
+          />
         </div>
-        {trailing}
-      </div>
+      ) : (
+        <div className="flex min-w-0 items-center gap-2">
+          <div
+            className={`flex min-w-0 flex-1 gap-1 overflow-hidden rounded-xl border border-[#294D88] bg-[#0B1730] pl-3 pr-1 focus-within:border-[#147DFF] ${
+              isUzunMetin ? "min-h-[64px] items-end py-1.5" : "h-11 items-center"
+            }`}
+          >
+            {isIl ? (
+              <select
+                aria-label="İl seç"
+                value={seciliIl}
+                onChange={(e) => setGiris(e.target.value)}
+                disabled={kaydediliyor}
+                className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none"
+              >
+                <option value="" disabled className="bg-[#0B1730] text-[#A9BBDA]">İl seç…</option>
+                {turkeyProvinces.map((p) => (
+                  <option key={p.code} value={p.name} className="bg-[#0B1730] text-[#F7FBFF]">{p.name}</option>
+                ))}
+              </select>
+            ) : isIlce ? (
+              <select
+                aria-label="İlçe seç"
+                value={seciliIlce}
+                onChange={(e) => setGiris(e.target.value)}
+                disabled={kaydediliyor || !mevcutIl}
+                className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none disabled:opacity-50"
+              >
+                <option value="" disabled className="bg-[#0B1730] text-[#A9BBDA]">
+                  {mevcutIl ? "İlçe seç…" : "Önce il seç"}
+                </option>
+                {getDistrictsForProvince(mevcutIl).map((d) => (
+                  <option key={d} value={d} className="bg-[#0B1730] text-[#F7FBFF]">{d}</option>
+                ))}
+              </select>
+            ) : isSecim && seciliAlan?.secenekler ? (
+              <select
+                aria-label={seciliAlan.etiket}
+                value={giris}
+                onChange={(e) => setGiris(e.target.value)}
+                disabled={kaydediliyor}
+                className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none"
+              >
+                <option value="" disabled className="bg-[#0B1730] text-[#A9BBDA]">Kategori seç…</option>
+                {seciliAlan.secenekler.map((secenek) => (
+                  <option key={secenek} value={secenek} className="bg-[#0B1730] text-[#F7FBFF]">
+                    {secenek}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <textarea
+                ref={girisRef}
+                value={giris}
+                onChange={(e) => setGiris(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!kaydediliyor) void gonderVeVitriniGoster();
+                  }
+                }}
+                rows={isUzunMetin ? 2 : 1}
+                disabled={kaydediliyor}
+                aria-label="Vixrex Asistan'a yaz"
+                placeholder="Mesajını yaz…"
+                className={
+                  isUzunMetin
+                    ? "min-h-[48px] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-sm text-[#F7FBFF] outline-none placeholder:text-[#A9BBDA]/60"
+                    : "h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-sm text-[#F7FBFF] outline-none placeholder:text-[#A9BBDA]/60"
+                }
+              />
+            )}
+            <button
+              type="button"
+              aria-label="Gönder"
+              onClick={() => void gonderVeVitriniGoster()}
+              disabled={gonderEngelli}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-[#57B7FF]/30 bg-[#147DFF] text-[#F7FBFF] shadow-[0_6px_14px_rgba(20,125,255,0.28)] transition hover:brightness-110 disabled:opacity-50"
+            >
+              {kaydediliyor ? (
+                <span className="text-[11px] font-bold">…</span>
+              ) : (
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-[15px] w-[15px]"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 12h13" />
+                  <path d="M12 6l6 6-6 6" />
+                </svg>
+              )}
+            </button>
+          </div>
+          {trailing}
+        </div>
+      )}
     </div>
   );
 }

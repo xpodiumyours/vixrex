@@ -152,7 +152,9 @@ export default function OwnerAssistantPanel({
     typeof flowStateAdimi === "string" && flowStateAdimi.trim()
       ? flowStateAdimi
       : null;
-  const yayinBilgiAcilsin = faturaKurulumModu || (yeniYayinlandi && taslakUrunSayisi > 0);
+  const kurulumHandoffVar = !isPublished && Boolean(assistantHandoff || flowStateAdimi);
+  const yayinBilgiAcilsin =
+    faturaKurulumModu || kurulumHandoffVar || (yeniYayinlandi && taslakUrunSayisi > 0);
   const [acik, setAcik] = useState(() => Boolean(flowStateAdimi) || yayinBilgiAcilsin);
   // Harita = "Tüm alanlar" paneli. Faz 4 (Casper, 2026-08-22): mobilde
   // panel bütün sayfayı kapatıyordu — "sadece Vixrex maskotu olsun,

@@ -148,6 +148,7 @@ void main() {
     sampleStore = StoreData(
       isStore: true,
       name: 'Test Mağazası',
+      shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
       kategori: 'Giyim',
       isEsnafMode: true,
       address: 'Test Adresi',

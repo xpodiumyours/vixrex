@@ -755,7 +755,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
 
     const tamTaslak = {
       name: "Aksakal Ticaret",
-      kategori: "Giyim & Moda",
+      shelf_image_url: "https://cdn.vixrex.com/kapak.jpg",
       whatsapp: "05551112233",
       province_name: "İstanbul",
       district_name: "Kadıköy",
@@ -868,7 +868,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
     const mesajEkle = vi.fn();
     const tamTaslak = {
       name: "Aksakal Ticaret",
-      kategori: "Giyim & Moda",
+      shelf_image_url: "https://cdn.vixrex.com/kapak.jpg",
       whatsapp: "05551112233",
       province_name: "İstanbul",
       district_name: "Kadıköy",
@@ -907,7 +907,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
     } as unknown as Document;
 
     eksikHook.alanaGecVeyaBitir("isletmeAdi", { name: "Aksakal" });
-    expect(hookHarness.stateSetters[0]).toHaveBeenCalledWith(FIELD_BY_KEY.get("kategori"));
+    expect(hookHarness.stateSetters[0]).toHaveBeenCalledWith(FIELD_BY_KEY.get("kapakGorseli"));
     expect(mesajEkle).not.toHaveBeenCalledWith(
       "asistan",
       expect.stringContaining("Zorunlu bilgilerin tamam!"),
@@ -958,7 +958,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
       slug: "taslak-vitrin",
       draftData: {
         name: "Aksakal Ticaret",
-        kategori: "Giyim & Moda",
+        shelf_image_url: "https://cdn.vixrex.com/kapak.jpg",
         whatsapp: "05551112233",
       },
       isPublished: false,

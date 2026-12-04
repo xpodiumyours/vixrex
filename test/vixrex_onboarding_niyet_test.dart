@@ -1,7 +1,10 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vixrex/config/vixrex_mesajlar.g.dart';
 import 'package:vixrex/controllers/store_editor_controller.dart';
 import 'package:vixrex/controllers/vixrex_onboarding_controller.dart';
+import 'package:vixrex/services/store_local_storage_service.dart';
 
 /// Akış 1 paritesi (2026-09-03): "Hazır Vitrin Seç" artık doğrudan Keşfet'e
 /// gitmez — önce niyet sorusu adımı açılır (Web C1 karşılığı). Bu testler
@@ -10,14 +13,19 @@ void main() {
   late List<String> botMessages;
   late List<String> userMessages;
   late List<String?> pickerCalls;
+  late StoreEditorController editor;
   late VixRexOnboardingController onboarding;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    StoreLocalStorageService.resetCache();
     botMessages = [];
     userMessages = [];
     pickerCalls = [];
+    editor = StoreEditorController();
     onboarding = VixRexOnboardingController(
-      editorController: StoreEditorController(),
+      editorController: editor,
       onBotMessage: (text, {publicLink}) => botMessages.add(text),
       onUserMessage: (text) => userMessages.add(text),
       onPersistTranscript: () async {},
@@ -128,4 +136,53 @@ void main() {
     expect(onboarding.baglaniyor, isFalse);
     expect(onboarding.busy, isFalse);
   });
+
+  test('submitName kategoriyi atlayip whatsapp adimina gecer', () async {
+    await onboarding.chooseScratch();
+    expect(onboarding.step, VixRexOnboardingStep.name);
+
+    final ok = await onboarding.submitName('Ada Kahve');
+
+    expect(ok, isTrue);
+    expect(onboarding.step, VixRexOnboardingStep.whatsapp);
+  });
+
+  test(
+    'bootstrap ad dolu kapak ve whatsapp bosken whatsapp adimina gecer',
+    () async {
+      editor.updateName('Ada Kahve');
+
+      await onboarding.bootstrap(
+        sharedInitialization: Future<void>.value(),
+        ownsController: false,
+        initialName: null,
+      );
+
+      expect(onboarding.step, VixRexOnboardingStep.whatsapp);
+      expect(
+        botMessages.last,
+        contains(vixRexMesajlari['setup_whatsapp_baslik']!),
+      );
+    },
+  );
+
+  test(
+    'bootstrap whatsapp dolu kapak ve konum bosken location adimina gecer',
+    () async {
+      editor.updateName('Ada Kahve');
+      editor.updateWhatsapp('905551234567');
+
+      await onboarding.bootstrap(
+        sharedInitialization: Future<void>.value(),
+        ownsController: false,
+        initialName: null,
+      );
+
+      expect(onboarding.step, VixRexOnboardingStep.location);
+      expect(
+        botMessages.last,
+        contains(vixRexMesajlari['setup_address_baslik']!),
+      );
+    },
+  );
 }

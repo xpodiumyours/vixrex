@@ -34,9 +34,10 @@ const ADRES_YER_BELIRTECLERI = [
 
 function guvenliUrlMu(deger: string, sayfaIciCapaSerbest: boolean): boolean {
   if (deger.startsWith("#")) return sayfaIciCapaSerbest;
+  if (!/^https?:\/\/[^/\s?#]+\S*$/i.test(deger)) return false;
   try {
     const parsed = new URL(deger);
-    return URL_PROTOKOLLERI.includes(parsed.protocol);
+    return URL_PROTOKOLLERI.includes(parsed.protocol) && parsed.hostname.trim().length > 0;
   } catch {
     return false;
   }

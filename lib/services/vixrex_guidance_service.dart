@@ -257,6 +257,11 @@ class VixRexGuidanceService {
         phase: VixRexJourneyPhase.setup,
         action: VixRexAction.openVitrim,
       ),
+      VixRexNextStep.cover => _katalogdanOneri(
+        id: 'improve_cover',
+        phase: VixRexJourneyPhase.setup,
+        action: VixRexAction.openCoverTemplatePicker,
+      ),
       // Faz G3 hazırlığı düzeltmesi (2026-08-15): bu case hiç yoktu —
       // kategori eksikken switch default'a (setup_publish: "tüm bilgileri
       // doldurdunuz, yayınlayın") düşüyordu. Gerçek bulgu: kategori

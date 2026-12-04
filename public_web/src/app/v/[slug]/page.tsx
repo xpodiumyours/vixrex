@@ -709,8 +709,7 @@ export default async function StorePage(props: PageProps) {
 
   const siteUrl = getSiteUrl();
   const publicUrl = buildSiteUrl(`/v/${store.slug}`);
-  const heroImage =
-    store.shelf_image_url || store.logo_url || "";
+  const heroImage = store.shelf_image_url || "";
   const hasPhysicalLocation =
     store.address && store.latitude != null && store.longitude != null;
   const isBookingEnabled = bookingSettings?.is_enabled ?? false;

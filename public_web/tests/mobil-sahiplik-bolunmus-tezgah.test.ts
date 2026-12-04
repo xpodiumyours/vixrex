@@ -86,7 +86,7 @@ describe("mobil sahiplik bölünmüş tezgâh davranışı", () => {
     const sirali = rehberSirasi({});
     expect(sirali.map((a) => a.anahtar)).toEqual([
       "isletmeAdi",
-      "kategori",
+      "kapakGorseli",
       "whatsapp",
       "il",
       "ilce",
@@ -96,7 +96,7 @@ describe("mobil sahiplik bölünmüş tezgâh davranışı", () => {
     const sonraki = sonrakiRehberAlan(
       {
         name: "Aksakal Ticaret",
-        kategori: "Giyim & Moda",
+        shelf_image_url: "https://cdn.vixrex.com/kapak.jpg",
         whatsapp: "05551112233",
         province_name: "İstanbul",
       },
@@ -107,7 +107,7 @@ describe("mobil sahiplik bölünmüş tezgâh davranışı", () => {
 
     const rapor = hazirlikRaporu({
       name: "Aksakal",
-      kategori: "Giyim & Moda",
+      shelf_image_url: "https://cdn.vixrex.com/kapak.jpg",
       whatsapp: "905551112233",
     });
     expect(rapor.sonrakiAdim?.startsWith("İl eksik")).toBe(true);

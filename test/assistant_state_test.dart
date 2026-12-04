@@ -68,14 +68,17 @@ void main() {
     expectEsdeger(snapshot, hasShared: false);
   });
 
-  test('yalnız ad dolu — kategori eksik', () {
+  test('yalnız ad dolu — kapak eksik', () {
     final store = StoreData().copyWith(name: 'Test Store');
     final snapshot = VixRexProfileSnapshot.from(store, null);
     expectEsdeger(snapshot, hasShared: false);
   });
 
-  test('ad + kategori dolu — whatsapp eksik', () {
-    final store = StoreData().copyWith(name: 'Test Store', kategori: 'Kuaför');
+  test('ad + kapak dolu — whatsapp eksik', () {
+    final store = StoreData().copyWith(
+      name: 'Test Store',
+      shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
+    );
     final snapshot = VixRexProfileSnapshot.from(store, null);
     expectEsdeger(snapshot, hasShared: false);
   });
@@ -83,7 +86,7 @@ void main() {
   test('zorunlu alanlar tamam, yasal eksik', () {
     final store = StoreData().copyWith(
       name: 'Test Store',
-      kategori: 'Kuaför',
+      shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
       whatsapp: '05551234567',
       address: 'Test Adres',
       provinceName: 'Istanbul',
@@ -96,7 +99,7 @@ void main() {
   test('yayına hazır — henüz yayınlanmamış', () {
     final store = StoreData().copyWith(
       name: 'Test Store',
-      kategori: 'Kuaför',
+      shelfImageUrl: 'https://cdn.vixrex.com/kapak.jpg',
       whatsapp: '05551234567',
       address: 'Test Adres',
       provinceName: 'Istanbul',
