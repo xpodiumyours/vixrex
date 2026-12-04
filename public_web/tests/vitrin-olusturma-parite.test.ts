@@ -157,16 +157,14 @@ describe("vitrin olusturma parite (Flutter referansiyla)", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it("yayina yeterli olmayan kategori ve numara da ayrica soyenilir", async () => {
+  it("yayina yeterli olmayan numara da ayrica soyenilir", async () => {
     const response = await POST(
       istek({ ...TAM_YUK, kategori: "Diğer", whatsapp: "0555ABC1234" }),
     );
 
     expect(response.status).toBe(422);
     const sonuc = await response.json();
-    expect(sonuc.eksik).toEqual(
-      expect.arrayContaining(["kategori", "WhatsApp numarası (05XX XXX XX XX)"]),
-    );
+    expect(sonuc.eksik).toEqual(["WhatsApp numarası (05XX XXX XX XX)"]);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 

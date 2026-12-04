@@ -27,7 +27,7 @@ describe("landing asistanı konuşma aktarımı taze ve eksiksiz", () => {
     const handoff = asistanHandoffOlustur({ name: "Ada Kahve" });
 
     expect(handoff.completed_steps).toEqual(["name"]);
-    expect(handoff.next_step).toBe("category");
+    expect(handoff.next_step).toBe("whatsapp");
     expect(handoff.messages).toHaveLength(3);
     for (const mesaj of handoff.messages) {
       expect(mesaj.text.trim()).not.toBe("");
@@ -95,7 +95,7 @@ describe("landing asistanı konuşma aktarımı taze ve eksiksiz", () => {
     const kaynak = oku("src/components/landing/LandingAsistanSohbeti.tsx");
 
     expect(kaynak).toContain("yayinCevaplariHazirla(");
-    expect(kaynak).toContain("{ yayinlandi: true }");
+    expect(kaynak).toContain("{ yayinlandi: false }");
 
     const hataKapisi = kaynak.indexOf("if (!res.ok)");
     const basariliKayit = kaynak.indexOf("taslagiKaydet(yayinCevaplari)");

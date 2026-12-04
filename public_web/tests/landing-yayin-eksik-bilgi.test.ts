@@ -33,7 +33,7 @@ const editor = oku("src/components/owner/VitrinimEditor.tsx");
 describe("yayinla dediyse eksik bilgi soyenilir, taslak sessiz kalmaz", () => {
   it("rota, eksik alanlari tek tek toplayip 422 donuyor", () => {
     expect(rota).toContain("const eksik: string[] = [];");
-    expect(rota).toContain('eksik.push("kategori")');
+    expect(rota).not.toContain('eksik.push("kategori")');
     expect(rota).toContain('eksik.push("açık adres")');
     expect(rota).toContain('eksik.push("il")');
     expect(rota).toContain('eksik.push("ilçe")');
@@ -73,9 +73,11 @@ describe("yayinla dediyse eksik bilgi soyenilir, taslak sessiz kalmaz", () => {
       "PRIVACY_NOTICE_REQUIRED",
       "PUBLICATION_CONSENT_REQUIRED",
       "PRODUCT_IMAGE_REQUIRED",
+      "STORE_COVER_IMAGE_REQUIRED",
     ]) {
       expect(rota, `${kod} için Türkçe metin yok`).toContain(`${kod}:`);
     }
+    expect(rota).toContain("Yayınlamak için vitrine bir kapak görseli ekle.");
     // Ham kod kullanıcıya yalnız çevrilmiş hâliyle ulaşır.
     expect(rota).toContain("hataMetni(");
   });
