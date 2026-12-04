@@ -57,20 +57,17 @@ void main() {
       },
     );
 
-    test(
-      'yayınlanmamış, ad dolu kapak eksik — improve_cover önerilir',
-      () {
-        final store = StoreData().copyWith(name: 'Test Store');
-        final snapshot = VixRexProfileSnapshot.from(store, null);
-        final rec = VixRexGuidanceService.recommendationFor(
-          snapshot: snapshot,
-          hasShared: false,
-        );
-        expect(rec.id, 'improve_cover');
-        expect(rec.action, VixRexAction.openCoverTemplatePicker);
-        expect(rec.title, isNot(contains('yayınla')));
-      },
-    );
+    test('yayınlanmamış, ad dolu kapak eksik — improve_cover önerilir', () {
+      final store = StoreData().copyWith(name: 'Test Store');
+      final snapshot = VixRexProfileSnapshot.from(store, null);
+      final rec = VixRexGuidanceService.recommendationFor(
+        snapshot: snapshot,
+        hasShared: false,
+      );
+      expect(rec.id, 'improve_cover');
+      expect(rec.action, VixRexAction.openCoverTemplatePicker);
+      expect(rec.title, isNot(contains('yayınla')));
+    });
 
     test('yayınlı ama kategorisi eksikse şablon picker önerisi', () {
       final store = StoreData().copyWith(
