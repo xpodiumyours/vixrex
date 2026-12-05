@@ -82,7 +82,7 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     expect(aracsizSonuc.durum).toBe("completed");
     if (aracsizSonuc.durum === "completed") {
       expect(aracsizSonuc.kartlar[0].official_product_url).toBeNull();
-      expect(aracsizSonuc.kartlar[0].image_urls).toEqual([]);
+      expect(aracsizSonuc.kartlar[0].image_urls).toEqual(["https://www.vestel.com.tr/tv.jpg"]);
     }
 
     const searchVeAnaSayfaYanit = {
@@ -180,7 +180,7 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
         "https://cdn.ideacdn.net/products/639/tutku-0135-ek.jpg",
       ]);
       expect(sonuc.kartlar[1].official_product_url).toBeNull();
-      expect(sonuc.kartlar[1].image_urls).toEqual([]);
+      expect(sonuc.kartlar[1].image_urls).toEqual(["https://www.vestel.com.tr/logo.png"]);
     }
 
     expect(

@@ -739,8 +739,8 @@ describe("Aşama 1 — Fatura Altın Koruma Paketi", () => {
       expect(sonuc.kartlar[1]).toMatchObject({
         row_id: "2",
         official_product_url: null,
-        selected_image_url: null,
-        image_urls: [],
+        selected_image_url: "https://www.korkmazstore.com.tr/img/a1901.jpg",
+        image_urls: ["https://www.korkmazstore.com.tr/img/a1901.jpg"],
         grounding_sources: [],
       });
       expect(sonuc.kullanim.aramaSorguSayisi).toBe(3);

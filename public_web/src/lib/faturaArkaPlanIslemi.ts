@@ -660,7 +660,6 @@ function eksikGorselModelleriniSec(kartlar: readonly GoogleFaturaUrunKarti[]): G
     if (kart.image_urls.length > 0) continue;
     const marka = (kart.brand ?? "").trim().toLocaleLowerCase("tr-TR");
     const mirasAlan = kart.official_domain ?? (marka ? (markaAlanlari.get(marka) ?? null) : null);
-    if (!kart.official_product_url && !mirasAlan) continue;
     const anahtar = `${marka}|${(kart.model ?? kart.title).toLocaleLowerCase("tr-TR")}|${(kart.variant ?? "").toLocaleLowerCase("tr-TR")}`;
     if (gorulenModeller.has(anahtar)) continue;
     gorulenModeller.add(anahtar);

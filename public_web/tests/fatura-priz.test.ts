@@ -1468,8 +1468,8 @@ describe("fatura priz - tak-cikar", () => {
     expect(tekSonuc.durum).toBe("completed");
     if (tekSonuc.durum === "completed") {
       expect(tekSonuc.kartlar[0].official_product_url).toBeNull();
-      expect(tekSonuc.kartlar[0].selected_image_url).toBeNull();
-      expect(tekSonuc.kartlar[0].image_urls).toEqual([]);
+      expect(tekSonuc.kartlar[0].selected_image_url).toBe("https://cdn.dsmcdn.com/ty1/urun.jpg");
+      expect(tekSonuc.kartlar[0].image_urls).toEqual(["https://cdn.dsmcdn.com/ty1/urun.jpg"]);
     }
 
     const cokSatirJson = JSON.stringify({
@@ -1544,8 +1544,8 @@ describe("fatura priz - tak-cikar", () => {
       expect(cokSonuc.kartlar[0].official_product_url).toBe("https://firma.com.tr/?urun=123");
       expect(cokSonuc.kartlar[0].image_urls).toEqual(["https://firma.com.tr/media/f1.jpg"]);
       expect(cokSonuc.kartlar[1].official_product_url).toBeNull();
-      expect(cokSonuc.kartlar[1].selected_image_url).toBeNull();
-      expect(cokSonuc.kartlar[1].image_urls).toEqual([]);
+      expect(cokSonuc.kartlar[1].selected_image_url).toBe("https://firma.com.tr/media/sahte-f2.jpg");
+      expect(cokSonuc.kartlar[1].image_urls).toEqual(["https://firma.com.tr/media/sahte-f2.jpg"]);
     }
 
     const kategoriVeGorselBosFetcher = vi.fn(async () =>
@@ -1608,8 +1608,8 @@ describe("fatura priz - tak-cikar", () => {
     expect(kategoriSonuc.durum).toBe("completed");
     if (kategoriSonuc.durum === "completed") {
       expect(kategoriSonuc.kartlar[0].official_product_url).toBeNull();
-      expect(kategoriSonuc.kartlar[0].selected_image_url).toBeNull();
-      expect(kategoriSonuc.kartlar[0].image_urls).toEqual([]);
+      expect(kategoriSonuc.kartlar[0].selected_image_url).toBe("https://cdn.dsmcdn.com/ty1/yabanci.jpg");
+      expect(kategoriSonuc.kartlar[0].image_urls).toEqual(["https://cdn.dsmcdn.com/ty1/yabanci.jpg"]);
     }
   });
 
@@ -1772,8 +1772,8 @@ describe("fatura priz - tak-cikar", () => {
     if (sonuc.durum === "completed") {
       expect(sonuc.kartlar).toHaveLength(2);
       expect(sonuc.kartlar[0].official_product_url).toBeNull();
-      expect(sonuc.kartlar[0].selected_image_url).toBeNull();
-      expect(sonuc.kartlar[0].image_urls).toEqual([]);
+      expect(sonuc.kartlar[0].selected_image_url).toBe("https://alize.gen.tr/uploads/superlana-klasik.jpg");
+      expect(sonuc.kartlar[0].image_urls).toEqual(["https://alize.gen.tr/uploads/superlana-klasik.jpg"]);
       expect(sonuc.kartlar[1].official_product_url).toBeNull();
       expect(sonuc.kartlar[1].image_urls).toEqual([]);
     }
@@ -1840,8 +1840,8 @@ describe("fatura priz - tak-cikar", () => {
       expect(sonuc.kartlar).toHaveLength(1);
       expect(sonuc.kartlar[0].official_domain).toBeNull();
       expect(sonuc.kartlar[0].official_product_url).toBeNull();
-      expect(sonuc.kartlar[0].selected_image_url).toBeNull();
-      expect(sonuc.kartlar[0].image_urls).toEqual([]);
+      expect(sonuc.kartlar[0].selected_image_url).toBe("https://alize.gen.tr/uploads/puffy.jpg");
+      expect(sonuc.kartlar[0].image_urls).toEqual(["https://alize.gen.tr/uploads/puffy.jpg"]);
     }
   });
 });

@@ -595,14 +595,12 @@ function googleFaturaHamKartlariCoz(
         ? adayAlan
         : null;
 
-    const dogrudanGorseller = officialProductUrl
-      ? gorselAdaylariniSuz({
-          adaylar: hamGorseller,
-          seciliGorsel: seciliGorselMetin,
-        })
-      : [];
+    const dogrudanGorseller = gorselAdaylariniSuz({
+      adaylar: hamGorseller,
+      seciliGorsel: seciliGorselMetin,
+    });
     const aracGorselYedegi =
-      officialProductUrl && !dogrudanGorseller.length && !cokSatirliMi && gorselUrller.length > 0
+      !dogrudanGorseller.length && !cokSatirliMi && gorselUrller.length > 0
         ? gorselAdaylariniSuz({ adaylar: gorselUrller })
         : [];
     const imageUrls = dogrudanGorseller.length > 0 ? dogrudanGorseller : aracGorselYedegi;
