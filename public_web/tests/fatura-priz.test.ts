@@ -507,17 +507,18 @@ describe("fatura priz - tak-cikar", () => {
   });
 
   it("faturayiArkaPlanaGonder geminiPrizAktifMi true iken Interactions API ile arka plan isi baslatir ve arkaPlanFaturaSonucunuAl ile kaydeder", async () => {
-    vi.stubEnv("OPENROUTER_API_KEY", "");
-    vi.stubEnv("FATURA_PRIZ_API_KEY", "");
-    vi.stubEnv("GEMINI_API_KEY", "AIzaSyGeminiDirectFlow");
+    vi.stubEnv("OPENROUTER_API_KEY", "sk-or-yedek");
+    vi.stubEnv("GEMINI_API_KEY", "AIzaSyGeminiArkaPlan");
 
+    let postSirasi = 0;
     let getSirasi = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const method = input instanceof Request ? input.method : String(init?.method ?? "GET");
       if (method === "POST") {
+        postSirasi += 1;
         return new Response(
           JSON.stringify({
-            id: "int_gemini_1",
+            id: postSirasi === 1 ? "int_gemini_1" : "int_gemini_kume_1",
             status: "in_progress",
           }),
           {
@@ -545,9 +546,53 @@ describe("fatura priz - tak-cikar", () => {
           },
         );
       }
+      if (getSirasi === 2) {
+        return new Response(
+          JSON.stringify({
+            id: "int_gemini_1",
+            model: "gemini-4-hydrogen",
+            status: "completed",
+            steps: [
+              {
+                type: "model_output",
+                content: [
+                  {
+                    type: "text",
+                    text: JSON.stringify({
+                      supplier_website_hint: "https://www.bosch-home.com.tr",
+                      supplier_name_hint: "Bosch",
+                      subtotal_amount: 1261.5,
+                      vat_amount: 252.3,
+                      total_amount: 1513.8,
+                      items: [
+                        {
+                          row_id: "1",
+                          raw_product_name: "Bosch TWK7203 Su Isıtıcı",
+                          brand: "Bosch",
+                          model: "TWK7203",
+                          barcode: "4242002975658",
+                          variant: "Inox",
+                          size: "1.7 L",
+                          quantity: 3,
+                          unit: "adet",
+                          unit_price: 420.5,
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            ],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        );
+      }
       return new Response(
         JSON.stringify({
-          id: "int_gemini_1",
+          id: "int_gemini_kume_1",
           model: "gemini-4-hydrogen",
           status: "completed",
           steps: [
@@ -561,6 +606,9 @@ describe("fatura priz - tak-cikar", () => {
                 {
                   type: "text",
                   text: JSON.stringify({
+                    subtotal_amount: null,
+                    vat_amount: null,
+                    total_amount: null,
                     items: [
                       {
                         row_id: "1",
@@ -577,6 +625,7 @@ describe("fatura priz - tak-cikar", () => {
                         short_description: "Paslanmaz çelik su ısıtıcı",
                         official_domain: "bosch-home.com.tr",
                         official_product_url: "https://www.bosch-home.com.tr/urun/TWK7203",
+                        selected_image_url: "https://www.bosch-home.com.tr/media/twk7203.jpg",
                         image_urls: ["https://www.bosch-home.com.tr/media/twk7203.jpg"],
                       },
                     ],
@@ -663,6 +712,14 @@ describe("fatura priz - tak-cikar", () => {
       hazirlaniyor: true,
       islemKimligi: "islem-gemini-1",
       asama: "okunuyor",
+    });
+
+    const kumeGecis = await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-esnaf", "islem-gemini-1");
+    expect(kumeGecis).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      islemKimligi: "islem-gemini-1",
+      asama: "kartlaniyor",
     });
 
     const bekleyen = await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-esnaf", "islem-gemini-1");

@@ -188,6 +188,8 @@ export function googleKanitindanUrunSayfasiSec(args: {
   satirKanitUrlleri?: readonly string[];
   beklenenAlanAdi?: string | null;
   aracKanitiVar?: boolean;
+  hataliUrller?: readonly string[];
+  okunanUrller?: readonly string[];
 }): string | null {
   const hamAdayMetin = typeof args.adaySayfa === "string" ? args.adaySayfa.trim() : "";
   if (!hamAdayMetin) return null;
@@ -197,9 +199,18 @@ export function googleKanitindanUrunSayfasiSec(args: {
     ((args.tumKanitUrlleri?.length ?? 0) > 0 || (args.satirKanitUrlleri?.length ?? 0) > 0);
   if (!kanitVar) return null;
 
+  const okunanAnahtarlar = new Set(
+    (args.okunanUrller ?? []).map((u) => kanonikUrunSayfasiUrl(u)?.anahtar ?? "").filter(Boolean),
+  );
+  const hataliAnahtarlar = new Set(
+    (args.hataliUrller ?? [])
+      .map((u) => kanonikUrunSayfasiUrl(u)?.anahtar ?? "")
+      .filter((k) => Boolean(k) && !okunanAnahtarlar.has(k)),
+  );
+
   const aday = kanonikUrunSayfasiUrl(hamAdayMetin);
   if (aday) {
-    return aday.tamUrl;
+    return hataliAnahtarlar.has(aday.anahtar) ? null : aday.tamUrl;
   }
 
   if (googleYonlendirmeAdresiMi(hamAdayMetin)) {
@@ -252,6 +263,7 @@ export function geminiGroundingBilgileriniCikar(
   okunanUrller: string[];
   gorselUrller: string[];
   aracKanitiVar: boolean;
+  hataliUrller: string[];
 } {
   const webUrller: string[] = [];
   const okunanUrller: string[] = [];
@@ -291,14 +303,20 @@ export function geminiGroundingBilgileriniCikar(
       }
     }
   }
+  const hataliUrller: string[] = [];
   const urlCtx = aday.urlContextMetadata;
   const urlMetaList = urlCtx && typeof urlCtx === "object" ? (urlCtx as { urlMetadata?: unknown }).urlMetadata : null;
   if (Array.isArray(urlMetaList)) {
     for (const kayit of urlMetaList) {
       if (!kayit || typeof kayit !== "object") continue;
       const durum = metinDegeri((kayit as { urlRetrievalStatus?: unknown }).urlRetrievalStatus);
-      if (durum && durum !== "URL_RETRIEVAL_STATUS_SUCCESS") continue;
       const okunan = metinDegeri((kayit as { retrievedUrl?: unknown }).retrievedUrl);
+      if (durum && durum !== "URL_RETRIEVAL_STATUS_SUCCESS") {
+        if (okunan && gecerliHttpsKaynakUrlMi(okunan) && !hataliUrller.includes(okunan)) {
+          hataliUrller.push(okunan);
+        }
+        continue;
+      }
       ekleWeb(okunan);
       if (okunan && gecerliHttpsKaynakUrlMi(okunan) && !okunanUrller.includes(okunan)) {
         okunanUrller.push(okunan);
@@ -311,7 +329,7 @@ export function geminiGroundingBilgileriniCikar(
     okunanUrller.length > 0 ||
     gorselUrller.length > 0 ||
     (Array.isArray(searchQueries) && searchQueries.length > 0);
-  return { webUrller, okunanUrller, gorselUrller, aracKanitiVar };
+  return { webUrller, okunanUrller, gorselUrller, aracKanitiVar, hataliUrller };
 }
 
 export function gorselAdaylariniSuz(args: {

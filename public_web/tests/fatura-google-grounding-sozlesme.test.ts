@@ -98,6 +98,12 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
           result: { search_suggestions: "tutku 0135 erkek cocuk termal tayt" },
         },
         {
+          type: "url_context_result",
+          result: [
+            { url: "https://sehermensucat.com/ter0125-tahmini-404", status: "error" },
+          ],
+        },
+        {
           type: "model_output",
           content: [
             {
@@ -176,6 +182,14 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
       expect(sonuc.kartlar[1].official_product_url).toBeNull();
       expect(sonuc.kartlar[1].image_urls).toEqual([]);
     }
+
+    expect(
+      googleKanitindanUrunSayfasiSec({
+        adaySayfa: "https://sehermensucat.com/ter0125-tahmini-404",
+        aracKanitiVar: true,
+        hataliUrller: ["https://sehermensucat.com/ter0125-tahmini-404"],
+      }),
+    ).toBeNull();
 
     expect(
       googleKanitindanUrunSayfasiSec({

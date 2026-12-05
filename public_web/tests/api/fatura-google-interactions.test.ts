@@ -527,16 +527,18 @@ describe("Google Gemini Interactions API (background: true)", () => {
   });
 
   it("uctan uca akis: baslat -> in_progress poll -> completed -> dogrudan islemKaydet + DELETE", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "AIzaSyEndToEndKey");
-    vi.stubEnv("OPENROUTER_API_KEY", "sk-or-backup");
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-e2e");
 
-    let getSirasi = 0;
     const deleteCagrilari: string[] = [];
+    let postSirasi = 0;
+    let getSirasi = 0;
+
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const bilgi = istekBilgisi(input, init);
       if (bilgi.method === "POST") {
+        postSirasi += 1;
         return jsonResponse({
-          id: "int_e2e_1",
+          id: postSirasi === 1 ? "int_e2e_1" : "int_e2e_kume_1",
           status: "in_progress",
         });
       }
@@ -548,8 +550,51 @@ describe("Google Gemini Interactions API (background: true)", () => {
       if (getSirasi === 1) {
         return jsonResponse({ id: "int_e2e_1", status: "in_progress" });
       }
+      if (getSirasi === 2) {
+        return jsonResponse({
+          id: "int_e2e_1",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          usage: {
+            total_input_tokens: 300,
+            total_output_tokens: 100,
+            total_tokens: 400,
+          },
+          steps: [
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    supplier_website_hint: "https://www.tutku.com.tr",
+                    supplier_name_hint: "Tutku",
+                    subtotal_amount: 400,
+                    vat_amount: 40,
+                    total_amount: 440,
+                    items: [
+                      {
+                        row_id: "1",
+                        raw_product_name: "Tutku Erkek Atlet",
+                        brand: "Tutku",
+                        model: "0101",
+                        barcode: "8691234500101",
+                        variant: "Beyaz",
+                        size: "L",
+                        quantity: 5,
+                        unit: "adet",
+                        unit_price: 80,
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        });
+      }
       return jsonResponse({
-        id: "int_e2e_1",
+        id: "int_e2e_kume_1",
         model: "gemini-4-hydrogen",
         status: "completed",
         usage: {
@@ -568,6 +613,9 @@ describe("Google Gemini Interactions API (background: true)", () => {
               {
                 type: "text",
                 text: JSON.stringify({
+                  subtotal_amount: null,
+                  vat_amount: null,
+                  total_amount: null,
                   items: [
                     {
                       row_id: "1",
@@ -668,6 +716,14 @@ describe("Google Gemini Interactions API (background: true)", () => {
     });
     expect(mockIslemKaydet).not.toHaveBeenCalled();
 
+    const kumePoll = await arkaPlanFaturaSonucunuAl(admin, "store-e2e", "esnaf", jobId);
+    expect(kumePoll).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      islemKimligi: jobId,
+      asama: "kartlaniyor",
+    });
+
     const ikinciPoll = await arkaPlanFaturaSonucunuAl(admin, "store-e2e", "esnaf", jobId);
     expect(ikinciPoll).toMatchObject({
       tamam: false,
@@ -679,6 +735,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
     expect(kayitliDiscovery.googleInteractionStatus).toBe("completed");
     expect(deleteCagrilari).toEqual([
       "https://generativelanguage.googleapis.com/v1beta/interactions/int_e2e_1",
+      "https://generativelanguage.googleapis.com/v1beta/interactions/int_e2e_kume_1",
     ]);
   });
 

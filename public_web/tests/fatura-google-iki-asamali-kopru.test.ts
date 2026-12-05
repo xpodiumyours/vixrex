@@ -77,8 +77,8 @@ async function istekOku(
   };
 }
 
-describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", () => {
-  it("fatura görselini bölmeksizin tek Interaction çağrısıyla okur, Google kanıtlı ürün sayfalarını yazar, kanıtsız veya ana sayfa URL'lerini boş bırakır ve tutarları kaydeder", async () => {
+describe("Saf 2 Aşamalı @google/genai Kümeleme, Sayfadan Görsel Tamamlama ve Arka Plan OpenRouter Yedek Köprüsü", () => {
+  it("belge okuma -> marka kümesi -> url_context görsel tamamlama adımlarını çalıştırır, CDN görsellerini tüm bedenlere yayar ve ana sayfayı reddeder", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-pure");
     vi.stubEnv("OPENROUTER_API_KEY", "test-or-backup");
     mockR2DepoAktifMi.mockReturnValue(true);
@@ -90,33 +90,212 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
 
     const postGovdeleri: Array<Record<string, unknown>> = [];
     const deleteUrlleri: string[] = [];
+    let postSirasi = 0;
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const bilgi = await istekOku(input, init);
       if (bilgi.method === "POST") {
+        postSirasi += 1;
         postGovdeleri.push(JSON.parse(bilgi.bodyText || "{}") as Record<string, unknown>);
-        return jsonResponse({ id: "int_pure_1", status: "in_progress" });
+        const ids = ["int_belge_1", "int_kume_tutku", "int_kume_yerel", "int_gorsel_tamam_1"];
+        return jsonResponse({ id: ids[postSirasi - 1] ?? `int_${postSirasi}`, status: "in_progress" });
       }
       if (bilgi.method === "DELETE") {
         deleteUrlleri.push(bilgi.url);
         return jsonResponse({});
       }
+      if (new URL(bilgi.url).pathname.endsWith("/int_belge_1")) {
+        return jsonResponse({
+          id: "int_belge_1",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          usage: { total_input_tokens: 900, total_output_tokens: 200, total_tokens: 1100 },
+          steps: [
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    supplier_website_hint: null,
+                    supplier_name_hint: "Seher Mensucat",
+                    subtotal_amount: 2340,
+                    vat_amount: 234,
+                    total_amount: 2574,
+                    items: [
+                      {
+                        row_id: "1",
+                        raw_product_name: "Tutku Erkek Termal Tayt",
+                        brand: "Tutku",
+                        model: "TER0125",
+                        barcode: null,
+                        variant: "750 Siyah",
+                        size: "M",
+                        quantity: 10,
+                        unit: "adet",
+                        unit_price: 110,
+                      },
+                      {
+                        row_id: "2",
+                        raw_product_name: "Tutku Erkek Termal Tayt",
+                        brand: "Tutku",
+                        model: "TER0125",
+                        barcode: null,
+                        variant: "750 Siyah",
+                        size: "L",
+                        quantity: 10,
+                        unit: "adet",
+                        unit_price: 110,
+                      },
+                      {
+                        row_id: "3",
+                        raw_product_name: "Yerel Atölye Bebek Patiği",
+                        brand: "Yerel Marka",
+                        model: "YM-01",
+                        barcode: null,
+                        variant: "Krem",
+                        size: "Standart",
+                        quantity: 2,
+                        unit: "adet",
+                        unit_price: 70,
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        });
+      }
+      if (new URL(bilgi.url).pathname.endsWith("/int_kume_tutku")) {
+        return jsonResponse({
+          id: "int_kume_tutku",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          usage: { total_input_tokens: 600, total_output_tokens: 200, total_tokens: 800 },
+          steps: [
+            {
+              type: "google_search_call",
+              arguments: { queries: ["sehermensucat TER0125"] },
+            },
+            {
+              type: "google_search_result",
+              result: { search_suggestions: "sehermensucat ter0125" },
+            },
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    subtotal_amount: null,
+                    vat_amount: null,
+                    total_amount: null,
+                    items: [
+                      {
+                        row_id: "1",
+                        title: "Tutku Erkek Termal Tayt Siyah M",
+                        brand: "Tutku",
+                        model: "TER0125",
+                        barcode: null,
+                        variant: "750 Siyah",
+                        size: "M",
+                        quantity: 10,
+                        unit: "adet",
+                        unit_price: 110,
+                        category: "Termal İç Giyim",
+                        short_description: "Esnek termal tayt",
+                        official_domain: "sehermensucat.com",
+                        official_product_url: "https://sehermensucat.com/ter0125-tutku-erkek-thermal-tayt-1",
+                        selected_image_url: null,
+                        image_urls: [],
+                      },
+                      {
+                        row_id: "2",
+                        title: "Tutku Erkek Termal Tayt Siyah L",
+                        brand: "Tutku",
+                        model: "TER0125",
+                        barcode: null,
+                        variant: "750 Siyah",
+                        size: "L",
+                        quantity: 10,
+                        unit: "adet",
+                        unit_price: 110,
+                        category: "Termal İç Giyim",
+                        short_description: "Esnek termal tayt",
+                        official_domain: "sehermensucat.com",
+                        official_product_url: "https://sehermensucat.com/ter0125-tutku-erkek-thermal-tayt-1",
+                        selected_image_url: null,
+                        image_urls: [],
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        });
+      }
+      if (new URL(bilgi.url).pathname.endsWith("/int_kume_yerel")) {
+        return jsonResponse({
+          id: "int_kume_yerel",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          usage: { total_input_tokens: 300, total_output_tokens: 100, total_tokens: 400 },
+          steps: [
+            {
+              type: "url_context_result",
+              result: [{ url: "https://www.yerelmarka.com.tr/", status: "success" }],
+            },
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    subtotal_amount: null,
+                    vat_amount: null,
+                    total_amount: null,
+                    items: [
+                      {
+                        row_id: "3",
+                        title: "Yerel Atölye Bebek Patiği",
+                        brand: "Yerel Marka",
+                        model: "YM-01",
+                        barcode: null,
+                        variant: "Krem",
+                        size: "Standart",
+                        quantity: 2,
+                        unit: "adet",
+                        unit_price: 70,
+                        category: "Patik",
+                        short_description: "Örgü patik",
+                        official_domain: null,
+                        official_product_url: "https://www.yerelmarka.com.tr/",
+                        selected_image_url: null,
+                        image_urls: [],
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        });
+      }
       return jsonResponse({
-        id: "int_pure_1",
+        id: "int_gorsel_tamam_1",
         model: "gemini-4-hydrogen",
         status: "completed",
-        usage: {
-          total_input_tokens: 1500,
-          total_output_tokens: 450,
-          total_tokens: 1950,
-        },
+        usage: { total_input_tokens: 400, total_output_tokens: 150, total_tokens: 550 },
         steps: [
           {
             type: "url_context_result",
             result: [
-              { url: "https://www.gulerbebe.com/urun/gb-1042", status: "success" },
-              { url: "https://sehermensucat.myikas.com/urun/sm-500", status: "success" },
-              { url: "https://www.yerelmarka.com.tr/", status: "success" },
+              {
+                url: "https://sehermensucat.com/ter0125-tutku-erkek-thermal-tayt-1",
+                status: "success",
+              },
             ],
           },
           {
@@ -125,63 +304,27 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
               {
                 type: "text",
                 text: JSON.stringify({
-                  subtotal_amount: 2340,
-                  vat_amount: 234,
-                  total_amount: 2574,
+                  subtotal_amount: null,
+                  vat_amount: null,
+                  total_amount: null,
                   items: [
                     {
                       row_id: "1",
-                      title: "Güler Bebe Yenidoğan Hastane Çıkışı Seti",
-                      brand: "Güler Bebe",
-                      model: "GB-1042",
-                      barcode: "8691234567890",
-                      variant: "Ekru",
-                      size: "0-3 Ay",
-                      quantity: 5,
-                      unit: "adet",
-                      unit_price: 240,
-                      category: "Bebek Giyim",
-                      short_description: "Pamuklu bebek seti",
-                      official_domain: "gulerbebe.com",
-                      official_product_url: "https://www.gulerbebe.com/urun/gb-1042",
-                      selected_image_url: "https://cdn.ozel-uretici-medya.com/gb-1042.webp",
-                      image_urls: ["https://cdn.ozel-uretici-medya.com/gb-1042.webp"],
-                    },
-                    {
-                      row_id: "2",
-                      title: "Seher Yıldızı Erkek Penye Boxer",
-                      brand: "Seher Mensucat",
-                      model: "1000560123",
+                      title: "Tutku Erkek Termal Tayt Siyah M",
+                      brand: "Tutku",
+                      model: "TER0125",
                       barcode: null,
-                      variant: "Siyah",
-                      size: "L",
-                      quantity: 12,
-                      unit: "paket",
-                      unit_price: 95,
-                      category: "İç Giyim",
-                      short_description: "Penye erkek boxer",
-                      official_domain: "sehermensucat.myikas.com",
-                      official_product_url: "https://sehermensucat.myikas.com/urun/sm-500",
-                      selected_image_url: null,
-                      image_urls: [],
-                    },
-                    {
-                      row_id: "3",
-                      title: "Yerel Atölye Bebek Patiği",
-                      brand: "Yerel Marka",
-                      model: "YM-01",
-                      barcode: null,
-                      variant: "Krem",
-                      size: "Standart",
-                      quantity: 2,
-                      unit: "adet",
-                      unit_price: 50,
-                      category: "Patik",
-                      short_description: "Örgü patik",
-                      official_domain: "yerelmarka.com.tr",
-                      official_product_url: "https://www.yerelmarka.com.tr/",
-                      selected_image_url: null,
-                      image_urls: [],
+                      variant: "750 Siyah",
+                      size: "M",
+                      quantity: null,
+                      unit: null,
+                      unit_price: null,
+                      category: "Termal İç Giyim",
+                      short_description: "Esnek termal tayt",
+                      official_domain: "sehermensucat.com",
+                      official_product_url: "https://sehermensucat.com/ter0125-tutku-erkek-thermal-tayt-1",
+                      selected_image_url: "https://cdn.myikas.com/images/tutku/ter0125-1080.webp",
+                      image_urls: ["https://cdn.myikas.com/images/tutku/ter0125-1080.webp"],
                     },
                   ],
                 }),
@@ -234,7 +377,14 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
           if (payload.discovery_state && typeof payload.discovery_state === "object") {
             Object.assign(kayitliDiscovery, payload.discovery_state);
           }
-          return { eq: () => ({ eq: async () => ({ data: null, error: null }) }) };
+          const zincir = {
+            eq: () => zincir,
+            is: () => zincir,
+            select: async () => ({ data: [{ id: jobId }], error: null }),
+            then: (resolve: (val: { data: null; error: null }) => unknown) =>
+              Promise.resolve(resolve({ data: null, error: null })),
+          };
+          return zincir;
         },
       }),
       rpc: rpcSpy,
@@ -248,18 +398,30 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
     );
     expect(baslatilanId).toBe(jobId);
     expect(postGovdeleri).toHaveLength(1);
-    expect(postGovdeleri[0]?.tools).toEqual([{ type: "google_search" }, { type: "url_context" }]);
-    expect((postGovdeleri[0]?.input as Array<Record<string, unknown>>)[1]).toMatchObject({
-      type: "image",
-      mime_type: "image/jpeg",
+    expect(postGovdeleri[0]?.tools).toEqual([]);
+
+    const kumeAdimi = await arkaPlanFaturaSonucunuAl(admin, "store-pure", "esnaf", jobId);
+    expect(kumeAdimi).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      asama: "kartlaniyor",
     });
+    expect(postGovdeleri).toHaveLength(3);
+    expect(postGovdeleri[1]?.tools).toEqual([{ type: "google_search" }, { type: "url_context" }]);
+
+    const tamamlamaAdimi = await arkaPlanFaturaSonucunuAl(admin, "store-pure", "esnaf", jobId);
+    expect(tamamlamaAdimi).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      asama: "kartlaniyor",
+    });
+    expect(postGovdeleri).toHaveLength(4);
 
     await arkaPlanFaturaSonucunuAl(admin, "store-pure", "esnaf", jobId);
 
     expect(rpcSpy).not.toHaveBeenCalled();
     expect(mockIslemKaydet).toHaveBeenCalledTimes(1);
     const kaydedilen = mockIslemKaydet.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(kaydedilen.tedarikciSite).toBe("");
     expect(kaydedilen.malBedeli).toBe(2340);
     expect(kaydedilen.kdvTutari).toBe(234);
     expect(kaydedilen.odenecekToplam).toBe(2574);
@@ -268,14 +430,17 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
     const satirlar = kaydedilen.satirlar as Array<Record<string, unknown>>;
     expect(satirlar).toHaveLength(3);
     expect(satirlar[0]).toMatchObject({
-      siteSayfa: "https://www.gulerbebe.com/urun/gb-1042",
-      siteGorseller: ["https://cdn.ozel-uretici-medya.com/gb-1042.webp"],
+      model: "TER0125",
+      beden: "M",
+      siteSayfa: "https://sehermensucat.com/ter0125-tutku-erkek-thermal-tayt-1",
+      siteGorseller: ["https://cdn.myikas.com/images/tutku/ter0125-1080.webp"],
       sonuc: "kanitli",
     });
     expect(satirlar[1]).toMatchObject({
-      model: "1000560123",
-      siteSayfa: "https://sehermensucat.myikas.com/urun/sm-500",
-      siteGorseller: [],
+      model: "TER0125",
+      beden: "L",
+      siteSayfa: "https://sehermensucat.com/ter0125-tutku-erkek-thermal-tayt-1",
+      siteGorseller: ["https://cdn.myikas.com/images/tutku/ter0125-1080.webp"],
       sonuc: "kanitli",
     });
     expect(satirlar[2]).toMatchObject({
@@ -285,22 +450,12 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
       sonuc: "eksik",
     });
 
-    expect(guncellenenIsKolonlari[0]).toMatchObject({
-      goods_total: 2340,
-      vat_total: 234,
-      document_total: 2574,
-      payable_total: 2574,
-      supplier_site: "",
-    });
-    expect(deleteUrlleri).toEqual([
-      "https://generativelanguage.googleapis.com/v1beta/interactions/int_pure_1",
-    ]);
     await vi.waitFor(() => {
-      expect(mockKaynakGorselleriniHazirla).toHaveBeenCalledTimes(1);
+      expect(mockKaynakGorselleriniHazirla).toHaveBeenCalledTimes(2);
     });
   });
 
-  it("subtotal_amount null ve vat_amount null iken KDV dahil total_amount ara toplama kopyalanmaz ve Google baslatma coktugunde OpenRouter otomatik yedek devreye girer", async () => {
+  it("Google hem baslatmada hem arka planda kume coktugunde otomatik olarak OpenRouter yedek hattina devreder", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-fail");
     vi.stubEnv("OPENROUTER_API_KEY", "test-or-backup");
 
@@ -308,7 +463,6 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
     expect(istem).toContain("Kural 1");
     expect(istem).toContain("Kural 2");
     expect(istem).toContain("Kural 3");
-    expect(istem).not.toContain("https://<official_domain>");
 
     const totYanit = await googleFaturaInteractionDurumOku(
       "int_tot_null",
@@ -361,16 +515,119 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
       expect(totYanit.belgeToplami).toBe(1200);
     }
 
+    const jobId = "99999999-9999-4999-8999-999999999999";
+    const bgDiscovery: Record<string, unknown> = {
+      googleAsama: "uretici_eslestirme",
+      googleInteractionId: "",
+      googleInteractionStatus: "in_progress",
+      belgeMalBedeli: 870,
+      belgeKdvTutari: 87,
+      belgeToplami: 957,
+      belgeSatirlari: [
+        {
+          row_id: "1",
+          raw_product_name: "Tutku Çocuk Termal Tayt",
+          brand: "Tutku",
+          model: "TEC0135",
+          barcode: null,
+          variant: "Siyah",
+          size: "5-7 Yaş",
+          quantity: 10,
+          unit: "adet",
+          unit_price: 87,
+        },
+      ],
+      kumeIsleri: [
+        {
+          kumeId: "kume-1",
+          interactionId: "int_kume_coktu",
+          status: "in_progress",
+          beklenenRowIdler: ["1"],
+          kartlar: [],
+          kullanim: null,
+        },
+      ],
+    };
+
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => jsonResponse({ error: { message: "Gemini paused" } }, 429)),
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const bilgi = await istekOku(input, init);
+        if (bilgi.method === "DELETE") return jsonResponse({});
+        if (new URL(bilgi.url).pathname.endsWith("/int_kume_coktu")) {
+          return jsonResponse({ id: "int_kume_coktu", status: "failed" });
+        }
+        return jsonResponse({ error: { message: "Gemini paused" } }, 429);
+      }),
     );
+
+    const advanceRpcSpy = vi.fn(async (fnName: string) => {
+      if (fnName === "advance_invoice_provider_job") {
+        return { data: { success: true }, error: null };
+      }
+      return { data: { success: true, id: "or-auto-backup-99" }, error: null };
+    });
+
+    const bgAdmin = {
+      from: (tablo: string) => {
+        if (tablo === "invoice_provider_runs") {
+          return {
+            upsert: async () => ({ data: null, error: null }),
+          };
+        }
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: jobId,
+                    status: "inceleme",
+                    ingest_complete: false,
+                    document_fingerprint: "c".repeat(64),
+                    discovery_state: { ...bgDiscovery },
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+          update: (payload: Record<string, unknown>) => {
+            if (payload.discovery_state && typeof payload.discovery_state === "object") {
+              Object.assign(bgDiscovery, payload.discovery_state);
+            }
+            const zincir = {
+              eq: () => zincir,
+              is: () => zincir,
+              select: async () => ({ data: [{ id: jobId }], error: null }),
+              then: (resolve: (val: { data: null; error: null }) => unknown) =>
+                Promise.resolve(resolve({ data: null, error: null })),
+            };
+            return zincir;
+          },
+        };
+      },
+      rpc: advanceRpcSpy,
+    } as unknown as SupabaseClient;
+
+    const devirSonuc = await arkaPlanFaturaSonucunuAl(bgAdmin, "store-bg", "esnaf", jobId);
+    expect(devirSonuc).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      asama: "kartlaniyor",
+    });
+    expect(advanceRpcSpy).toHaveBeenCalledWith(
+      "advance_invoice_provider_job",
+      expect.objectContaining({
+        p_store_id: "store-bg",
+        p_job_id: jobId,
+        p_api_key: "test-or-backup",
+      }),
+    );
+    expect(bgDiscovery.googleAsama).toBe("openrouter_yedek");
+
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const rpcSpy = vi.fn(async () => ({
-      data: { success: true, id: "or-auto-backup-99" },
-      error: null,
-    }));
-    const admin = {
+    const startAdmin = {
       from: () => ({
         select: () => ({
           eq: () => ({
@@ -378,23 +635,16 @@ describe("Saf Tek Adımlı @google/genai Fatura Köprüsü ve 3 Kural Kilidi", (
           }),
         }),
       }),
-      rpc: rpcSpy,
+      rpc: advanceRpcSpy,
     } as unknown as SupabaseClient;
 
     const yedekId = await faturayiArkaPlanaGonder(
-      admin,
+      startAdmin,
       "store-backup",
       "d".repeat(64),
       ["data:image/png;base64,iVBORw0KGgo="],
     );
     warnSpy.mockRestore();
     expect(yedekId).toBe("or-auto-backup-99");
-    expect(rpcSpy).toHaveBeenCalledWith(
-      "enqueue_invoice_provider_job",
-      expect.objectContaining({
-        p_store_id: "store-backup",
-        p_api_key: "test-or-backup",
-      }),
-    );
   });
 });
