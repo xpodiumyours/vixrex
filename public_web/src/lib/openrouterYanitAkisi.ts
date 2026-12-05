@@ -62,9 +62,7 @@ export async function openrouterYanitiniOku(response: Response): Promise<OpenRou
     if (pending.trim()) event(pending);
     if (!doneEvent || !finish) throw new Error("OKUYUCU_EKSIK_CEVAP");
     return { id, model, usage, choices: [{ finish_reason: finish, message: {
-      content,
-      ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
-      ...(refusal ? { refusal } : {}),
+      content, ...(toolCalls.length ? { tool_calls: toolCalls } : {}), ...(refusal ? { refusal } : {}),
     } }] };
   } finally { reader.releaseLock(); }
 }

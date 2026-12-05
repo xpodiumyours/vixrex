@@ -2,6 +2,7 @@ import { GoogleGenAI, type GoogleGenAIRequestOptions, type Interactions } from "
 import { VARSAYILAN_FATURA_PRESET } from "@/lib/faturaPresetSozlesmesi";
 import {
   alanAdiCikar,
+  alanAdiEslesirMi,
   gecerliHttpsKaynakUrlMi,
   geminiGroundingBilgileriniCikar,
   googleKanitindanUrunSayfasiSec,
@@ -522,6 +523,7 @@ function googleFaturaHamKartlariCoz(
   gorselUrller: string[],
   alintilar: readonly GoogleAlinti[] = [],
   okunanUrller: readonly string[] = [],
+  gorselKaynakAlanlari: Readonly<Record<string, string>> = {},
 ): {
   kartlar: GoogleFaturaUrunKarti[];
   malBedeli: number | null;
@@ -543,6 +545,7 @@ function googleFaturaHamKartlariCoz(
     ? jsonItemsBaytAraliklari(cozum.jsonMetin, cozum.jsonBasBayt)
     : [];
   const kanitliAlanlar = new Set(webUrller.map((u) => alanAdiCikar(u)).filter(Boolean));
+  const gorselKanitSeti = new Set(gorselUrller);
   const kartlar: GoogleFaturaUrunKarti[] = [];
 
   hamItems.forEach((hamItem, sira) => {
@@ -562,32 +565,52 @@ function googleFaturaHamKartlariCoz(
         ]
       : [];
 
+    const hamGorseller = Array.isArray(temiz.image_urls) ? temiz.image_urls : [];
+    const seciliGorselMetin = temizMetinVeyaNull(temiz.selected_image_url);
     const adayAlan = alanAdiCikar(temiz.official_domain);
+    const satirAlintiAktif =
+      Boolean(adayAlan) ||
+      Boolean(temizMetinVeyaNull(temiz.official_product_url)) ||
+      Boolean(seciliGorselMetin) ||
+      hamGorseller.length > 0;
+    const gecerliSatirAlintilari = satirAlintiAktif ? satirAlintiUrlleri : [];
     const tekSatirOkunanKanitlar =
-      !cokSatirliMi && satirAlintiUrlleri.length === 0
-        ? okunanUrller.filter((u) => !adayAlan || alanAdiCikar(u) === adayAlan)
+      !cokSatirliMi && gecerliSatirAlintilari.length === 0 && Boolean(adayAlan)
+        ? okunanUrller.filter((u) => alanAdiEslesirMi(alanAdiCikar(u), adayAlan))
         : [];
     const officialProductUrl = googleKanitindanUrunSayfasiSec({
       adaySayfa: temiz.official_product_url,
       tumKanitUrlleri: webUrller,
-      satirKanitUrlleri: [...satirAlintiUrlleri, ...tekSatirOkunanKanitlar],
+      satirKanitUrlleri: [...gecerliSatirAlintilari, ...tekSatirOkunanKanitlar],
+      beklenenAlanAdi: adayAlan,
     });
     const officialDomain = officialProductUrl
       ? alanAdiCikar(officialProductUrl)
-      : adayAlan && kanitliAlanlar.has(adayAlan)
+      : adayAlan && Array.from(kanitliAlanlar).some((k) => alanAdiEslesirMi(k, adayAlan))
         ? adayAlan
         : null;
 
-    const platformKanitiVar =
-      Boolean(officialProductUrl) || webUrller.length > 0 || gorselUrller.length > 0;
-    const hamGorseller = Array.isArray(temiz.image_urls) ? temiz.image_urls : [];
-    const tumAdaylar = cokSatirliMi ? hamGorseller : [...hamGorseller, ...gorselUrller];
-    const imageUrls = platformKanitiVar
-      ? gorselAdaylariniSuz({
-          adaylar: tumAdaylar,
-          seciliGorsel: temiz.selected_image_url,
+    const uygunZarfGorselleri = officialDomain
+      ? gorselUrller.filter((u) => {
+          const kaynakAlan = gorselKaynakAlanlari[u];
+          return !kaynakAlan || alanAdiEslesirMi(kaynakAlan, officialDomain);
         })
       : [];
+    const birlesikGorselAdaylari =
+      !cokSatirliMi && Boolean(officialProductUrl)
+        ? [...hamGorseller, ...uygunZarfGorselleri]
+        : hamGorseller;
+    const suzulenGorseller = gorselAdaylariniSuz({
+      adaylar: birlesikGorselAdaylari,
+      seciliGorsel: seciliGorselMetin,
+    });
+    const imageUrls = officialProductUrl
+      ? suzulenGorseller
+      : suzulenGorseller.filter(
+          (u) =>
+            gorselKanitSeti.has(u) ||
+            (Boolean(officialDomain) && alanAdiEslesirMi(alanAdiCikar(u), officialDomain ?? "")),
+        );
 
     const groundingSources = officialProductUrl
       ? [
@@ -651,8 +674,16 @@ function googleFaturaYanitiniCoz(veri: unknown): GoogleFaturaUrunKarti[] {
     )
     .map((p) => String(p.text))
     .join("");
-  const { webUrller, okunanUrller, gorselUrller } = geminiGroundingBilgileriniCikar(adayKaydi);
-  return googleFaturaHamKartlariCoz(hamMetin, webUrller, gorselUrller, [], okunanUrller).kartlar;
+  const { webUrller, okunanUrller, gorselUrller, gorselKaynakAlanlari } =
+    geminiGroundingBilgileriniCikar(adayKaydi);
+  return googleFaturaHamKartlariCoz(
+    hamMetin,
+    webUrller,
+    gorselUrller,
+    [],
+    okunanUrller,
+    gorselKaynakAlanlari,
+  ).kartlar;
 }
 
 function guvenliTokenSayisi(deger: unknown): number {
@@ -831,12 +862,12 @@ function googleInteractionMetniniCikar(veri: Record<string, unknown>): string {
 function googleInteractionUrlTopla(
   deger: unknown,
   ekleWeb: (ham: unknown) => void,
-  ekleGorsel: (ham: unknown) => void,
+  ekleGorsel: (ham: unknown, kaynakSayfa?: unknown) => void,
   urlContextMi = false,
 ): void {
   if (typeof deger === "string") {
     if (/\.(?:png|jpe?g|webp|avif|gif|svg|ico)(?:\?.*)?$/i.test(deger)) {
-      if (/\.(?:png|jpe?g|webp|avif|gif)(?:\?.*)?$/i.test(deger)) ekleGorsel(deger);
+      if (/\.(?:png|jpe?g|webp|avif|gif)(?:\?.*)?$/i.test(deger)) ekleGorsel(deger, deger);
     } else {
       ekleWeb(deger);
     }
@@ -856,13 +887,15 @@ function googleInteractionUrlTopla(
       if (durum !== "success" && durum !== "url_retrieval_status_success") return;
     }
   }
+  const satirKaynakSayfa =
+    o.sourceUri ?? o.source_url ?? o.retrievedUrl ?? o.retrieved_url ?? o.url ?? o.uri;
   for (const alan of ["url", "uri", "retrieved_url", "retrievedUrl", "source_url", "sourceUri"]) {
     if (typeof o[alan] === "string") {
       googleInteractionUrlTopla(o[alan], ekleWeb, ekleGorsel, urlContextMi);
     }
   }
   for (const alan of ["image_url", "imageUrl", "imageUri"]) {
-    if (typeof o[alan] === "string") ekleGorsel(o[alan]);
+    if (typeof o[alan] === "string") ekleGorsel(o[alan], satirKaynakSayfa);
   }
   for (const alan of ["result", "results", "urls", "items"]) {
     if (o[alan] !== undefined) googleInteractionUrlTopla(o[alan], ekleWeb, ekleGorsel, urlContextMi);
@@ -905,11 +938,13 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
   okunanUrller: string[];
   gorselUrller: string[];
   alintilar: GoogleAlinti[];
+  gorselKaynakAlanlari: Record<string, string>;
 } {
   const webUrller: string[] = [];
   const okunanUrller: string[] = [];
   const gorselUrller: string[] = [];
   const alintilar: GoogleAlinti[] = [];
+  const gorselKaynakAlanlari: Record<string, string> = {};
   const ekleWeb = (ham: unknown) => {
     const uri = metinVeyaNull(ham);
     if (uri && gecerliHttpsKaynakUrlMi(uri) && !webUrller.includes(uri)) {
@@ -923,16 +958,22 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
       okunanUrller.push(uri);
     }
   };
-  const ekleGorsel = (ham: unknown) => {
+  const ekleGorsel = (ham: unknown, kaynakSayfa?: unknown) => {
     const uri = metinVeyaNull(ham);
-    if (uri && gecerliHttpsKaynakUrlMi(uri) && !gorselUrller.includes(uri)) {
-      gorselUrller.push(uri);
+    if (uri && gecerliHttpsKaynakUrlMi(uri)) {
+      if (!gorselUrller.includes(uri)) {
+        gorselUrller.push(uri);
+      }
+      const kaynakAlan = alanAdiCikar(kaynakSayfa);
+      if (kaynakAlan && !gorselKaynakAlanlari[uri]) {
+        gorselKaynakAlanlari[uri] = kaynakAlan;
+      }
     }
   };
   const kokGrounding = geminiGroundingBilgileriniCikar(veri);
   kokGrounding.webUrller.forEach(ekleWeb);
   kokGrounding.okunanUrller.forEach(ekleOkunan);
-  kokGrounding.gorselUrller.forEach(ekleGorsel);
+  kokGrounding.gorselUrller.forEach((u) => ekleGorsel(u, kokGrounding.gorselKaynakAlanlari[u]));
 
   const steps = Array.isArray(veri.steps) ? veri.steps : [];
   const outputs = Array.isArray(veri.outputs) ? veri.outputs : [];
@@ -945,7 +986,7 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
     const altGrounding = geminiGroundingBilgileriniCikar(kayit);
     altGrounding.webUrller.forEach(ekleWeb);
     altGrounding.okunanUrller.forEach(ekleOkunan);
-    altGrounding.gorselUrller.forEach(ekleGorsel);
+    altGrounding.gorselUrller.forEach((u) => ekleGorsel(u, altGrounding.gorselKaynakAlanlari[u]));
     const tip = typeof kayit.type === "string" ? kayit.type : "";
     if (tip === "model_output" && Array.isArray(kayit.content)) {
       for (const icerikBlogu of kayit.content) {
@@ -982,7 +1023,7 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
     const altGrounding = geminiGroundingBilgileriniCikar(kayit);
     altGrounding.webUrller.forEach(ekleWeb);
     altGrounding.okunanUrller.forEach(ekleOkunan);
-    altGrounding.gorselUrller.forEach(ekleGorsel);
+    altGrounding.gorselUrller.forEach((u) => ekleGorsel(u, altGrounding.gorselKaynakAlanlari[u]));
     const tip = typeof kayit.type === "string" ? kayit.type : "";
     if (!stepsMetinBulundu && tip === "text" && typeof kayit.text === "string") {
       metinBloguAlintilariniTopla(kayit, outputsBaytOfseti, ekleWeb, alintilar);
@@ -1004,7 +1045,7 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
       );
     }
   }
-  return { webUrller, okunanUrller, gorselUrller, alintilar };
+  return { webUrller, okunanUrller, gorselUrller, alintilar, gorselKaynakAlanlari };
 }
 
 function googleSearchCallSorgulariniSay(bloklar: unknown[]): { bulundu: boolean; sayi: number } {
@@ -1251,8 +1292,16 @@ export async function googleFaturaInteractionDurumOku(
   if (sonuc.durum !== "completed") return sonuc;
 
   const hamMetin = googleInteractionMetniniCikar(sonuc.veri);
-  const { webUrller, okunanUrller, gorselUrller, alintilar } = googleInteractionGroundingCikar(sonuc.veri);
-  const cozulmus = googleFaturaHamKartlariCoz(hamMetin, webUrller, gorselUrller, alintilar, okunanUrller);
+  const { webUrller, okunanUrller, gorselUrller, alintilar, gorselKaynakAlanlari } =
+    googleInteractionGroundingCikar(sonuc.veri);
+  const cozulmus = googleFaturaHamKartlariCoz(
+    hamMetin,
+    webUrller,
+    gorselUrller,
+    alintilar,
+    okunanUrller,
+    gorselKaynakAlanlari,
+  );
   const kullanim = googleInteractionKullaniminiCoz(sonuc.veri);
   return {
     durum: "completed",

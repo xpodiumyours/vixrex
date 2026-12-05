@@ -1351,6 +1351,142 @@ describe("fatura priz - tak-cikar", () => {
     }
   });
 
+  it("denetci regresyonu: official_product_url null iken arama/kategori kaniti yapistirilmaz, image_urls [] iken gorselUrller zorlanmaz ve ?utm/?urun parametresi dogru islenir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    const tekSatirJson = JSON.stringify({
+      items: [
+        {
+          row_id: "1",
+          title: "Bulunamayan Özel Ürün",
+          brand: "Özel Marka",
+          model: "OZ-99",
+          barcode: null,
+          variant: null,
+          size: null,
+          quantity: 1,
+          unit: "adet",
+          unit_price: 100,
+          category: "Genel",
+          short_description: null,
+          official_domain: null,
+          official_product_url: null,
+          selected_image_url: null,
+          image_urls: [],
+        },
+      ],
+    });
+    const tekSatirFetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_null_guard",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          steps: [
+            {
+              type: "url_context_result",
+              result: [
+                {
+                  url: "https://www.trendyol.com/ozel-marka/urun-p-12345",
+                  status: "success",
+                  image_url: "https://cdn.dsmcdn.com/ty1/urun.jpg",
+                },
+              ],
+            },
+            {
+              type: "model_output",
+              content: [{ type: "text", text: tekSatirJson }],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const tekSonuc = await googleFaturaInteractionDurumOku("int_null_guard", tekSatirFetcher);
+    expect(tekSonuc.durum).toBe("completed");
+    if (tekSonuc.durum === "completed") {
+      expect(tekSonuc.kartlar[0].official_product_url).toBeNull();
+      expect(tekSonuc.kartlar[0].selected_image_url).toBeNull();
+      expect(tekSonuc.kartlar[0].image_urls).toEqual([]);
+    }
+
+    const cokSatirJson = JSON.stringify({
+      items: [
+        {
+          row_id: "1",
+          title: "Kanıtlı Sorgu Ürünü",
+          brand: "Firma",
+          model: "F-1",
+          barcode: null,
+          variant: null,
+          size: null,
+          quantity: 2,
+          unit: "adet",
+          unit_price: 50,
+          category: "Kategori",
+          short_description: "Açıklama",
+          official_domain: "firma.com.tr",
+          official_product_url: "https://firma.com.tr/?urun=123",
+          selected_image_url: "https://firma.com.tr/media/f1.jpg",
+          image_urls: ["https://firma.com.tr/media/f1.jpg"],
+        },
+        {
+          row_id: "2",
+          title: "Kanıtsız İkinci Ürün",
+          brand: "Firma",
+          model: "F-2",
+          barcode: null,
+          variant: null,
+          size: null,
+          quantity: 1,
+          unit: "adet",
+          unit_price: 75,
+          category: "Kategori",
+          short_description: null,
+          official_domain: "firma.com.tr",
+          official_product_url: "https://firma.com.tr/?utm_source=google",
+          selected_image_url: "https://uydurma.example/sahte.jpg",
+          image_urls: ["https://uydurma.example/sahte.jpg"],
+        },
+      ],
+    });
+    const cokSatirFetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_query_guard",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          steps: [
+            {
+              type: "url_context_result",
+              result: [
+                {
+                  url: "https://www.firma.com.tr/?urun=123&utm_source=google&srsltid=abc",
+                  status: "success",
+                },
+              ],
+            },
+            {
+              type: "model_output",
+              content: [{ type: "text", text: cokSatirJson }],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const cokSonuc = await googleFaturaInteractionDurumOku("int_query_guard", cokSatirFetcher);
+    expect(cokSonuc.durum).toBe("completed");
+    if (cokSonuc.durum === "completed") {
+      expect(cokSonuc.kartlar[0].official_product_url).toBe("https://firma.com.tr/?urun=123");
+      expect(cokSonuc.kartlar[0].image_urls).toEqual(["https://firma.com.tr/media/f1.jpg"]);
+      expect(cokSonuc.kartlar[1].official_product_url).toBeNull();
+      expect(cokSonuc.kartlar[1].selected_image_url).toBeNull();
+      expect(cokSonuc.kartlar[1].image_urls).toEqual([]);
+    }
+  });
+
   it("negatif 4: url_context_result is_error:true fail-closed atlanir, URL_RETRIEVAL_STATUS_SUCCESS kabul edilir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
     const urlCtxFetcher = vi.fn(async () =>
