@@ -56,7 +56,7 @@ export default function YardimPage() {
           </h2>
           <div className="mt-4 space-y-3">
             {SORULAR.map((item) => (
-              <details key={item.soru} className="group rounded-2xl border border-lp-border bg-white px-5 py-1 shadow-sm open:border-lp-primary/50">
+              <details key={item.soru} className="group rounded-2xl border border-lp-border bg-lp-surface px-5 py-1 shadow-sm open:border-lp-primary/50">
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-sm font-black text-lp-text marker:content-none sm:text-base">
                   {item.soru}
                   <span className="text-xl text-lp-primary transition-transform group-open:rotate-45" aria-hidden="true">+</span>
