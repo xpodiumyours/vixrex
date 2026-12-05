@@ -42,39 +42,38 @@ describe("kaynak görseli doğrulama", () => {
     expect(sonuc.genislik).toBe(1200);
   });
 
-  it("erişim hatası ve firma logosu reddedilir; diğer geçerli görseller kabul edilir", async () => {
+  it("erişim hatası ve SVG/ICO vektör dosyaları reddedilir; gerçek fotoğraflar dosya adından bağımsız kabul edilir", async () => {
     const kirik = "https://firma.example/yok.jpg";
     const kucuk = "https://firma.example/kucuk.jpg";
     const bos = "https://firma.example/beyaz.jpg";
-    const logo = "https://firma.example/assets/logo.jpg";
+    const urunLogoAdi = "https://firma.example/products/tisort-logo.jpg";
+    const vektor = "https://firma.example/assets/favicon.ico";
     const fetcher = fetcherIle({
       [kucuk]: { govde: await fotograf(200, 200) },
       [bos]: { govde: await duzRenk(1200, 1200) },
-      [logo]: { govde: await fotograf(900, 900) },
+      [urunLogoAdi]: { govde: await fotograf(900, 900) },
     });
 
     expect((await kaynakGorseliniDogrula(kirik, { fetcher, resolveHost })).sebep).toBe("acilmadi");
     expect((await kaynakGorseliniDogrula(kucuk, { fetcher, resolveHost })).tamam).toBe(true);
     expect((await kaynakGorseliniDogrula(bos, { fetcher, resolveHost })).tamam).toBe(true);
-    expect(await kaynakGorseliniDogrula(logo, { fetcher, resolveHost })).toEqual({
+    expect((await kaynakGorseliniDogrula(urunLogoAdi, { fetcher, resolveHost })).tamam).toBe(true);
+    expect(await kaynakGorseliniDogrula(vektor, { fetcher, resolveHost })).toEqual({
       tamam: false,
       sebep: "logo-veya-yer-tutucu",
     });
   });
 
-  it("görsel olmayan içerik ve aşırı en-boy oranlı banner reddedilir", async () => {
+  it("görsel olmayan içerik reddedilir, ince-uzun gerçek ürün fotoğrafı silinmez", async () => {
     const html = "https://firma.example/sayfa.jpg";
-    const banner = "https://firma.example/kapak.jpg";
+    const inceUzunUrun = "https://firma.example/kornis.jpg";
     const fetcher = fetcherIle({
       [html]: { govde: "<html>merhaba dunya bu bir gorsel degil</html>" },
-      [banner]: { govde: await fotograf(4800, 1200) },
+      [inceUzunUrun]: { govde: await fotograf(4800, 1200) },
     });
 
     expect((await kaynakGorseliniDogrula(html, { fetcher, resolveHost })).sebep).toBe("gorsel-degil");
-    expect(await kaynakGorseliniDogrula(banner, { fetcher, resolveHost })).toEqual({
-      tamam: false,
-      sebep: "logo-veya-yer-tutucu",
-    });
+    expect((await kaynakGorseliniDogrula(inceUzunUrun, { fetcher, resolveHost })).tamam).toBe(true);
   });
 
   it("ağ hatası 'erişilemedi' olur; içerik hatasıyla karıştırılmaz", async () => {
@@ -343,7 +342,7 @@ describe("paylaşımlı R2 üretici görsel önbelleği", () => {
       adaylar: [
         "https://127.0.0.1/secret.jpg",
         "https://localhost/internal.jpg",
-        "https://firma.example/assets/logo.png",
+        "https://firma.example/assets/logo.svg",
         "http://firma.example/http-only.jpg",
       ],
       bagimliliklar: { fetcher, resolveHost },

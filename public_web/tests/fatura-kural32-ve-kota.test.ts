@@ -66,8 +66,8 @@ vi.mock("react", async (importOriginal) => {
 import {
   kural32MetinTemizle,
   kural32NesneTemizle,
-  resmiUrunSayfasiGroundingIleBul,
 } from "@/lib/faturaUrunHazirlama";
+import { googleFaturaInteractionBaslat } from "@/lib/faturaPriz";
 import { arkaPlanFaturaSonucunuAl } from "@/lib/faturaArkaPlanIslemi";
 import { islemYaniti, islemiYukle } from "@/lib/faturaIslemOku";
 import InvoiceToProducts from "@/components/owner/InvoiceToProducts";
@@ -149,7 +149,7 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
     }
   });
 
-  it("resmiUrunSayfasiGroundingIleBul API anahtarını URL yerine x-goog-api-key başlığında gönderir", async () => {
+  it("googleFaturaInteractionBaslat API anahtarını URL yerine x-goog-api-key başlığında gönderir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyGroundingHeaderKey");
     let yakalananUrl = "";
     let yakalananHeaders = new Headers();
@@ -159,30 +159,14 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
       return new Response(
         JSON.stringify({
           id: "int_grounding_hdr_1",
-          status: "completed",
-          steps: [
-            {
-              type: "model_output",
-              content: [
-                {
-                  type: "text",
-                  text: JSON.stringify({
-                    official_domain: "vestel.com.tr",
-                    official_product_url: "https://www.vestel.com.tr/tv",
-                    official_name: "Vestel TV",
-                    image_urls: ["https://www.vestel.com.tr/tv.jpg"],
-                  }),
-                },
-              ],
-            },
-          ],
+          status: "in_progress",
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
     }) as unknown as typeof fetch;
 
-    const sonuc = await resmiUrunSayfasiGroundingIleBul({ urunAdi: "Vestel TV" }, fetcher);
-    expect(sonuc).not.toBeNull();
+    const sonuc = await googleFaturaInteractionBaslat("data:image/png;base64,iVBORw0KGgo=", fetcher);
+    expect(sonuc.interactionId).toBe("int_grounding_hdr_1");
     expect(yakalananUrl).toBe(
       "https://generativelanguage.googleapis.com/v1beta/interactions",
     );

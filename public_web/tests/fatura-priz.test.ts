@@ -263,7 +263,7 @@ describe("fatura priz - tak-cikar", () => {
                           official_domain: "vestel.com.tr",
                           official_product_url: "https://www.vestel.com.tr/vestel-55ua9600",
                           image_urls: [
-                            "https://cdn.dsmcdn.com/korsan.jpg",
+                            "https://www.vestel.com.tr/media/ikon.svg",
                             "https://www.vestel.com.tr/media/55ua9600-front.jpg",
                           ],
                         },
@@ -436,6 +436,14 @@ describe("fatura priz - tak-cikar", () => {
                 },
               ],
             },
+            urlContextMetadata: {
+              urlMetadata: [
+                {
+                  retrievedUrl: "https://www.vestel.com.tr/v-10",
+                  urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS",
+                },
+              ],
+            },
           },
         ],
       }),
@@ -498,15 +506,13 @@ describe("fatura priz - tak-cikar", () => {
     vi.stubEnv("FATURA_PRIZ_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyGeminiDirectFlow");
 
-    let postSirasi = 0;
     let getSirasi = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const method = input instanceof Request ? input.method : String(init?.method ?? "GET");
       if (method === "POST") {
-        postSirasi += 1;
         return new Response(
           JSON.stringify({
-            id: postSirasi === 1 ? "int_gemini_1" : "int_gemini_kume_1",
+            id: "int_gemini_1",
             status: "in_progress",
           }),
           {
@@ -526,35 +532,7 @@ describe("fatura priz - tak-cikar", () => {
         return new Response(
           JSON.stringify({
             id: "int_gemini_1",
-            model: "gemini-4-hydrogen",
-            status: "completed",
-            steps: [
-              {
-                type: "model_output",
-                content: [
-                  {
-                    type: "text",
-                    text: JSON.stringify({
-                      supplier_website_hint: "https://www.bosch-home.com.tr",
-                      items: [
-                        {
-                          row_id: "1",
-                          raw_product_name: "Bosch TWK7203 Su Isıtıcı",
-                          brand: "Bosch",
-                          model: "TWK7203",
-                          barcode: "4242002975658",
-                          variant: "Inox",
-                          size: "1.7 L",
-                          quantity: 3,
-                          unit: "adet",
-                          unit_price: 420.5,
-                        },
-                      ],
-                    }),
-                  },
-                ],
-              },
-            ],
+            status: "in_progress",
           }),
           {
             status: 200,
@@ -564,7 +542,7 @@ describe("fatura priz - tak-cikar", () => {
       }
       return new Response(
         JSON.stringify({
-          id: "int_gemini_kume_1",
+          id: "int_gemini_1",
           model: "gemini-4-hydrogen",
           status: "completed",
           steps: [
@@ -679,7 +657,7 @@ describe("fatura priz - tak-cikar", () => {
       tamam: false,
       hazirlaniyor: true,
       islemKimligi: "islem-gemini-1",
-      asama: "kartlaniyor",
+      asama: "okunuyor",
     });
 
     const bekleyen = await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-esnaf", "islem-gemini-1");
@@ -767,7 +745,7 @@ describe("fatura priz - tak-cikar", () => {
     expect(String(yakalananHata?.cause ?? "")).not.toContain("AIzaSyGizliKey999999");
   });
 
-  it("varsayilan googleFaturaUrunKartlariUret cagrisinda 4 yeni kurali eksiksiz gonderir", async () => {
+  it("varsayilan googleFaturaUrunKartlariUret cagrisinda 3 temel kanit kuralini eksiksiz gonderir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyRulesKey");
     vi.stubEnv("GEMINI_FATURA_TALIMAT", "");
     vi.stubEnv("GEMINI_FATURA_EK_TALIMAT", "");
@@ -787,16 +765,11 @@ describe("fatura priz - tak-cikar", () => {
 
     await googleFaturaUrunKartlariUret("data:image/png;base64,AA==", fetcher);
 
-    expect(gonderilenIstekMetni).toContain("1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla)");
-    expect(gonderilenIstekMetni).toContain("3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme)");
-    expect(gonderilenIstekMetni).toContain("Hangi sektör olursa olsun faturadaki kısaltmaları, renk/beden/ölçü kodlarını ve sektörel terimleri faturanın bağlamından otomatik çözümleyip tam tüketici diline aç.");
-    expect(gonderilenIstekMetni).not.toContain("RB/RİB");
-    expect(gonderilenIstekMetni).not.toContain("G.ASK=");
-    expect(gonderilenIstekMetni).toContain("167-1-3XL");
-    expect(gonderilenIstekMetni).toContain("kök model numarası");
-    expect(gonderilenIstekMetni).toContain("ortak üretici/markayı tespit edip ilgili tüm satırların brand alanına uygula");
-    expect(gonderilenIstekMetni).toContain("official_domain, official_product_url, selected_image_url ve image_urls");
-    expect(gonderilenIstekMetni).toContain("pazaryeri veya toptancı sayfalarındaki ürün başlıklarından yararlanabilirsin");
+    expect(gonderilenIstekMetni).toContain("Kural 1");
+    expect(gonderilenIstekMetni).toContain("Kural 2");
+    expect(gonderilenIstekMetni).toContain("Kural 3");
+    expect(gonderilenIstekMetni).toContain("ortak üreticiyi tespit edip ilgili satırların brand alanına yaz");
+    expect(gonderilenIstekMetni).toContain("Blog, rakip dükkân, toptancı, fiyat karşılaştırma sitesi veya pazaryeri sitelerini kesinlikle reddet");
   });
 
   it("GEMINI_FATURA_EK_TALIMAT temel talimati koruyarak ek kurali yeni satirla ekler", async () => {
@@ -805,8 +778,7 @@ describe("fatura priz - tak-cikar", () => {
     vi.stubEnv("GEMINI_FATURA_EK_TALIMAT", "  İç giyim paket içi adedini kısa açıklamaya yaz.  ");
 
     const istem = googleFaturaUrunKartiIstemi();
-    expect(istem).toContain("Hangi sektör olursa olsun faturadaki kısaltmaları");
-    expect(istem).toContain("ortak üretici/markayı tespit edip");
+    expect(istem).toContain("Kural 1");
     expect(istem.endsWith("\nİç giyim paket içi adedini kısa açıklamaya yaz.")).toBe(true);
 
     let yakalananMetin = "";
@@ -830,7 +802,7 @@ describe("fatura priz - tak-cikar", () => {
     expect(googleFaturaUrunKartiIstemi()).not.toContain("İç giyim paket içi adedini");
   });
 
-  it("GEMINI_FATURA_TALIMAT ile dis talimat verilse bile Kural 32 ve pazaryeri link/gorsel engeli calisir, brand korunur", async () => {
+  it("GEMINI_FATURA_TALIMAT ile dis talimat verilse bile Kural 32 ve Google kanit kilidi calisir, brand korunur", async () => {
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyDisTalimatKey");
     vi.stubEnv("GEMINI_FATURA_TALIMAT", "  Özel harici fatura okuma talimatı  ");
     vi.stubEnv("GEMINI_FATURA_EK_TALIMAT", "Ek kural satırı");
@@ -864,25 +836,16 @@ describe("fatura priz - tak-cikar", () => {
                           unit_price: 95,
                           category: "İç Giyim",
                           short_description: "Pamuklu atlet TR330006100519786457841326 %15 iskonto 60 gün vade",
-                          official_domain: "trendyol.com",
-                          official_product_url: "https://www.trendyol.com/berrak/bayan-atlet-167-p-12345",
-                          selected_image_url: "https://cdn.dsmcdn.com/ty100/product/media/images/berrak-167.jpg",
-                          image_urls: [
-                            "https://cdn.dsmcdn.com/ty100/product/media/images/berrak-167.jpg",
-                            "https://www.trendyol.com/img/berrak-167-2.jpg",
-                          ],
+                          official_domain: "berrak.com.tr",
+                          official_product_url: "https://www.berrak.com.tr/kanitsiz-uydurma-link",
+                          selected_image_url: null,
+                          image_urls: [],
                           vkn: "1234567890",
                           iban: "TR330006100519786457841326",
                         },
                       ],
                     }),
                   },
-                ],
-              },
-              groundingMetadata: {
-                groundingChunks: [
-                  { web: { uri: "https://www.trendyol.com/berrak/bayan-atlet-167-p-12345" } },
-                  { image: { imageUri: "https://cdn.dsmcdn.com/ty100/product/media/images/berrak-167.jpg" } },
                 ],
               },
             },
@@ -903,9 +866,6 @@ describe("fatura priz - tak-cikar", () => {
     expect(kartlar[0].short_description).not.toContain("vade");
     expect(kartlar[0].official_domain).toBeNull();
     expect(kartlar[0].official_product_url).toBeNull();
-    expect(kartlar[0].selected_image_url).toBeNull();
-    expect(kartlar[0].image_urls).toEqual([]);
-    expect(kartlar[0].grounding_sources).toEqual([]);
   });
 
   it("usage dolu Gemini Interaction yanitinda islemKaydet aramaDurumu.presetCevabi.asamaKullanimlari.okuma tum alanlari ve kart:null ile yazar", async () => {
@@ -1111,7 +1071,7 @@ describe("fatura priz - tak-cikar", () => {
     });
   });
 
-  it("googleFaturaUrunKartlariUret yalniz logo URL'i geldiginde selected_image_url null ve image_urls bos dondurur, urun fotografini korur", async () => {
+  it("googleFaturaUrunKartlariUret yalniz SVG/ICO vektor URL'i geldiginde bos dondurur, dosya adinda logo gecen gercek urun fotografini korur", async () => {
     vi.stubEnv("GEMINI_API_KEY", "AIzaSyLogoFilterKey");
     const logoFetcher = vi.fn(async () => ({
       ok: true,
@@ -1125,7 +1085,7 @@ describe("fatura priz - tak-cikar", () => {
                     items: [
                       {
                         row_id: "1",
-                        title: "Sadece Logolu Urun",
+                        title: "Sadece Vektor Ikonlu Urun",
                         brand: "Berrak",
                         model: "2001",
                         barcode: null,
@@ -1138,10 +1098,8 @@ describe("fatura priz - tak-cikar", () => {
                         short_description: "Aciklama",
                         official_domain: "berrak.com.tr",
                         official_product_url: "https://www.berrak.com.tr/urun/2001",
-                        selected_image_url: "https://www.berrak.com.tr/theme-images/site-logo.png",
+                        selected_image_url: "https://www.berrak.com.tr/favicon.ico",
                         image_urls: [
-                          "https://www.berrak.com.tr/theme-images/site-logo.png",
-                          "https://www.berrak.com.tr/assets/berrak-logo-dark.png",
                           "https://www.berrak.com.tr/favicon.ico",
                           "https://www.berrak.com.tr/media/marka.svg",
                         ],
@@ -1161,13 +1119,25 @@ describe("fatura priz - tak-cikar", () => {
                         short_description: "Pamuklu tişört",
                         official_domain: "mavi.com",
                         official_product_url: "https://www.mavi.com/urun/065123",
-                        selected_image_url: "https://www.mavi.com/theme-images/header-logo.png",
+                        selected_image_url: "https://www.mavi.com/assets/ikon.svg",
                         image_urls: [
                           "https://www.mavi.com/products/mavi-logo-baskili-tisort-065123.jpg",
                         ],
                       },
                     ],
                   }),
+                },
+              ],
+            },
+            urlContextMetadata: {
+              urlMetadata: [
+                {
+                  retrievedUrl: "https://www.berrak.com.tr/urun/2001",
+                  urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS",
+                },
+                {
+                  retrievedUrl: "https://www.mavi.com/urun/065123",
+                  urlRetrievalStatus: "URL_RETRIEVAL_STATUS_SUCCESS",
                 },
               ],
             },
@@ -1184,15 +1154,15 @@ describe("fatura priz - tak-cikar", () => {
     expect(kartlar[1].image_urls).toEqual(["https://www.mavi.com/products/mavi-logo-baskili-tisort-065123.jpg"]);
   });
 
-  it("negatif 1: sema description alanlari ve istemin official_product_url kurali eksiksizdir", () => {
+  it("negatif 1: sema description alanlari ve istemin 3 kurali eksiksizdir", () => {
     const props = GOOGLE_FATURA_URUN_KARTI_SEMASI.properties.items.items.properties;
-    expect(props.official_domain.description).toContain("resmî üretici/marka alan adı");
+    expect(props.official_domain.description).toContain("resmî üretici alan adı");
     expect(props.official_product_url.description).toContain("vertexaisearch.cloud.google.com");
     expect(props.selected_image_url.description).toContain("SVG/ICO yasak");
-    expect(props.image_urls.description).toContain("doğrulanmış gerçek ürün fotoğraflarının");
+    expect(props.image_urls.description).toContain("gerçek ürün fotoğraflarının");
     const istem = googleFaturaUrunKartiIstemi();
-    expect(istem).toContain("vertexaisearch.cloud.google.com");
-    expect(istem).toContain("official_product_url alanına yaz");
+    expect(istem).toContain("Kural 1");
+    expect(istem).toContain("firmanın ana sayfasını");
   });
 
   it("negatif 2: cok satirli faturada global web/gorsel URL baska satira sizmaz ve official_product_url uydurulmaz", async () => {
@@ -1350,7 +1320,7 @@ describe("fatura priz - tak-cikar", () => {
                     },
                     {
                       type: "url_citation",
-                      url: "https://www.trendyol.com/alize/igne-seti",
+                      url: "https://www.alize.gen.tr/",
                       start_index: ikinciBasBayt,
                       end_index: ikinciBitisBayt,
                     },
@@ -1462,7 +1432,7 @@ describe("fatura priz - tak-cikar", () => {
     }
   });
 
-  it("canli olcum kurali 1: cok satirli yanitta gercek fotografli satir url_context ile acilan resmi sayfayi alir, fotografsiz satir null kalir", async () => {
+  it("canli olcum kurali 1: url_context yalniz kok ana sayfayi actiginda karta ana sayfa yazilmaz, official_product_url null kalir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
     const fetcher = vi.fn(async () =>
       new Response(
@@ -1502,7 +1472,7 @@ describe("fatura priz - tak-cikar", () => {
                         category: "El Örgü İpi",
                         short_description: "Klasik örgü ipi",
                         official_domain: "alize.gen.tr",
-                        official_product_url: null,
+                        official_product_url: "https://alize.gen.tr/",
                         selected_image_url: "https://alize.gen.tr/uploads/superlana-klasik.jpg",
                         image_urls: ["https://alize.gen.tr/uploads/superlana-klasik.jpg"],
                       },
@@ -1539,16 +1509,14 @@ describe("fatura priz - tak-cikar", () => {
     expect(sonuc.durum).toBe("completed");
     if (sonuc.durum === "completed") {
       expect(sonuc.kartlar).toHaveLength(2);
-      expect(sonuc.kartlar[0].official_domain).toBe("alize.gen.tr");
-      expect(sonuc.kartlar[0].official_product_url).toBe("https://alize.gen.tr");
+      expect(sonuc.kartlar[0].official_product_url).toBeNull();
       expect(sonuc.kartlar[0].image_urls).toEqual(["https://alize.gen.tr/uploads/superlana-klasik.jpg"]);
-      expect(sonuc.kartlar[1].official_domain).toBe("alize.gen.tr");
       expect(sonuc.kartlar[1].official_product_url).toBeNull();
       expect(sonuc.kartlar[1].image_urls).toEqual([]);
     }
   });
 
-  it("canli olcum kurali 2: webUrller bosken birinci-taraf uretici gorsel origin baglanir, dis CDN ve fotografsiz satir null kalir", async () => {
+  it("canli olcum kurali 2: Google kaniti bosken ne ana sayfa ne de kanitsiz gorsel uydurulur, tum URL alanlari bos kalir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
     const fetcher = vi.fn(async () =>
       new Response(
@@ -1592,42 +1560,6 @@ describe("fatura priz - tak-cikar", () => {
                         selected_image_url: "https://alize.gen.tr/uploads/puffy.jpg",
                         image_urls: ["https://alize.gen.tr/uploads/puffy.jpg"],
                       },
-                      {
-                        row_id: "2",
-                        title: "Mavi Slim Jean",
-                        brand: "Mavi",
-                        model: "MV-02",
-                        barcode: null,
-                        variant: "İndigo",
-                        size: "32",
-                        quantity: 2,
-                        unit: "adet",
-                        unit_price: 550,
-                        category: "Pantolon",
-                        short_description: "Denim jean",
-                        official_domain: "mavi.com",
-                        official_product_url: null,
-                        selected_image_url: "https://img-mavi.akinoncdn.com/products/jean.jpg",
-                        image_urls: ["https://img-mavi.akinoncdn.com/products/jean.jpg"],
-                      },
-                      {
-                        row_id: "3",
-                        title: "Alize Cotton Gold",
-                        brand: "Alize",
-                        model: "CG-03",
-                        barcode: null,
-                        variant: "Siyah",
-                        size: null,
-                        quantity: 3,
-                        unit: "adet",
-                        unit_price: 55,
-                        category: "El Örgü İpi",
-                        short_description: "Pamuklu örgü ipi",
-                        official_domain: "alize.gen.tr",
-                        official_product_url: null,
-                        selected_image_url: null,
-                        image_urls: [],
-                      },
                     ],
                   }),
                 },
@@ -1642,16 +1574,11 @@ describe("fatura priz - tak-cikar", () => {
     const sonuc = await googleFaturaInteractionDurumOku("int_live_no_web", fetcher);
     expect(sonuc.durum).toBe("completed");
     if (sonuc.durum === "completed") {
-      expect(sonuc.kartlar).toHaveLength(3);
-      expect(sonuc.kartlar[0].official_domain).toBe("alize.gen.tr");
-      expect(sonuc.kartlar[0].official_product_url).toBe("https://alize.gen.tr");
-      expect(sonuc.kartlar[0].image_urls).toEqual(["https://alize.gen.tr/uploads/puffy.jpg"]);
-      expect(sonuc.kartlar[1].official_domain).toBe("mavi.com");
-      expect(sonuc.kartlar[1].official_product_url).toBe("https://mavi.com");
-      expect(sonuc.kartlar[1].image_urls).toEqual(["https://img-mavi.akinoncdn.com/products/jean.jpg"]);
-      expect(sonuc.kartlar[2].official_domain).toBe("alize.gen.tr");
-      expect(sonuc.kartlar[2].official_product_url).toBeNull();
-      expect(sonuc.kartlar[2].image_urls).toEqual([]);
+      expect(sonuc.kartlar).toHaveLength(1);
+      expect(sonuc.kartlar[0].official_domain).toBeNull();
+      expect(sonuc.kartlar[0].official_product_url).toBeNull();
+      expect(sonuc.kartlar[0].selected_image_url).toBeNull();
+      expect(sonuc.kartlar[0].image_urls).toEqual([]);
     }
   });
 });

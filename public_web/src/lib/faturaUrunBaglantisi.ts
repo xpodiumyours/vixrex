@@ -5,9 +5,8 @@ import { updateRichCoreProduct } from "@/lib/productCoreServer";
 import { gorselHakKayitlariniDerle, type GorselHakDurumu } from "@/lib/faturaGorselHakDenetimi";
 import {
   alanAdiCikar,
-  kilitliResmiAlanAdiSec,
+  kanonikUrunSayfasiUrl,
   kural32NesneTemizle,
-  pazaryeriVeyaAraciMi,
 } from "@/lib/faturaUrunHazirlama";
 
 const KIMLIK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,28 +85,20 @@ export async function satiriDogrula(
     satir.data.catalog_snapshot && typeof satir.data.catalog_snapshot === "object"
       ? kural32NesneTemizle(satir.data.catalog_snapshot as Record<string, unknown>)
       : null;
-  if (hamKatalog && typeof hamKatalog.kaynak === "string" && hamKatalog.kaynak.trim() && pazaryeriVeyaAraciMi(hamKatalog.kaynak)) {
-    hamKatalog.kaynak = "";
+  if (hamKatalog && typeof hamKatalog.kaynak === "string" && hamKatalog.kaynak.trim()) {
+    const gecerliSayfa = kanonikUrunSayfasiUrl(hamKatalog.kaynak);
+    hamKatalog.kaynak = gecerliSayfa ? gecerliSayfa.tamUrl : "";
   }
   const isVerisi = is.data as Record<string, unknown>;
   const satirVerisi = satir.data as Record<string, unknown>;
   const tedarikci = String(isVerisi.supplier_name ?? "");
   const tedarikciSite = typeof isVerisi.supplier_site === "string" ? isVerisi.supplier_site.trim() : "";
   const marka = String(satirVerisi.brand ?? "");
-  const markaAnahtari = harfKatla(marka);
-  const tedarikciAnahtari = harfKatla(tedarikci);
-  const siteAnahtari = harfKatla(alanAdiCikar(tedarikciSite));
-  const tedarikciMarkaUyumlu =
-    !markaAnahtari ||
-    tedarikciAnahtari.includes(markaAnahtari) ||
-    markaAnahtari.includes(tedarikciAnahtari) ||
-    siteAnahtari.includes(markaAnahtari.replace(/\s+/g, ""));
-  const resmiAlanAdi = kilitliResmiAlanAdiSec([
-    hamKatalog?.official_domain,
-    hamKatalog?.resmiAlanAdi,
-    hamKatalog?.kaynak,
-    tedarikciMarkaUyumlu ? tedarikciSite : null,
-  ]);
+  const resmiAlanAdi =
+    alanAdiCikar(hamKatalog?.kaynak) ||
+    alanAdiCikar(hamKatalog?.official_domain) ||
+    alanAdiCikar(hamKatalog?.resmiAlanAdi) ||
+    null;
 
   return {
     katalog: hamKatalog,
