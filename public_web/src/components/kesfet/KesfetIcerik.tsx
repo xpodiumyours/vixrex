@@ -449,7 +449,7 @@ export function KesfetIcerik({
           </div>
         ) : (
           <ul
-            className="grid grid-cols-1 gap-3 p-3 sm:gap-4 min-[700px]:grid-cols-3 min-[1000px]:grid-cols-4 min-[1000px]:gap-5"
+            className="grid grid-cols-1 gap-3 p-3 sm:gap-4 min-[700px]:grid-cols-3 min-[901px]:pb-28 min-[1000px]:grid-cols-4 min-[1000px]:gap-5"
             aria-label="Vitrinler"
           >
             {filtreliVitrinler.map((vitrin, index) => (

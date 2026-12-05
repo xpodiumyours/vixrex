@@ -55,7 +55,7 @@ function CamKartGorunumu({
 }) {
   return (
     <div
-      className={`${animasyonSinifi} flex w-full max-w-[180px] items-center gap-2.5 rounded-[18px] border border-white/[0.16] bg-[#09152E]/88 px-3 py-2.5 shadow-[0_14px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl`}
+      className={`${animasyonSinifi} flex w-full max-w-[196px] items-center gap-2.5 rounded-[18px] border border-white/[0.16] bg-[#09152E]/88 px-3 py-2.5 shadow-[0_14px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl`}
     >
       <span
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full shadow-md ${kart.renk}`}
@@ -66,7 +66,7 @@ function CamKartGorunumu({
         <span className="block truncate text-[11.5px] font-extrabold text-white">
           {kart.baslik}
         </span>
-        <span className="block truncate text-[10px] font-semibold text-slate-300">
+        <span className="block text-[10px] font-semibold leading-snug text-slate-300">
           {kart.alt}
         </span>
       </span>
@@ -175,7 +175,7 @@ export function HeroTelefonSahnesi({
         </div>
       </div>
 
-      <div className="z-20 mt-4 grid w-full max-w-[340px] grid-cols-2 gap-2.5 xl:hidden">
+      <div className="z-20 mt-4 grid w-full max-w-[356px] grid-cols-2 gap-2.5 xl:hidden">
         {tumKartlar.map((kart) => (
           <div
             key={kart.baslik}
@@ -190,7 +190,7 @@ export function HeroTelefonSahnesi({
               <span className="block truncate text-[11px] font-extrabold text-white">
                 {kart.baslik}
               </span>
-              <span className="block truncate text-[9.5px] text-slate-300">
+              <span className="block text-[9.5px] leading-snug text-slate-300">
                 {kart.alt}
               </span>
             </span>

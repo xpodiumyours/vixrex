@@ -30,10 +30,6 @@ import {
   fiyatSayisi,
   stokSayisi,
   faturaSatiriDurumunuHazirla,
-  izinAliciAdiCoz,
-  izinTalebiIstekGovdesi,
-  tamIzinBaglantisi,
-  izinWhatsappPaylasimLinki,
   faturaUrunIstekGirdisi,
   type CeliskiBilgisi,
   type FaturaSatiri,
@@ -59,13 +55,13 @@ export type {
   SatirDurumu,
   IzinTalebiGonderi,
 };
+export { faturaSatiriDurumunuHazirla };
 export {
-  faturaSatiriDurumunuHazirla,
   izinAliciAdiCoz,
   izinTalebiIstekGovdesi,
   tamIzinBaglantisi,
   izinWhatsappPaylasimLinki,
-};
+} from "./faturaTezgahYardimcilari";
 
 export interface InvoiceToProductsProps {
   storeSlug: string;
@@ -113,10 +109,6 @@ export default function InvoiceToProducts({
 
   const [beklemeAsamasi, setBeklemeAsamasi] = useState<"okunuyor" | "kartlaniyor">("okunuyor");
   const [yuklenenBelge, setYuklenenBelge] = useState<{ sayfa: number; bayt: number; pdf: boolean } | null>(null);
-  const [izinYukleniyor, setIzinYukleniyor] = useState(false);
-  const [izinLinki, setIzinLinki] = useState<string | null>(null);
-  const [izinKopyalandi, setIzinKopyalandi] = useState(false);
-  const [izinHata, setIzinHata] = useState<string | null>(null);
   const [okunanOnizlemeSatirlar, setOkunanOnizlemeSatirlar] = useState<FaturaBeklemeSatir[]>([]);
   const [kartFiltre, setKartFiltre] = useState<"tumu" | "hazir" | "kontrol" | "onayli">("tumu");
   const [arkaPlanda, setArkaPlanda] = useState(false);
@@ -319,9 +311,6 @@ export default function InvoiceToProducts({
 
   async function islemiAc(islemKimligi: string) {
     setHata(null);
-    setIzinLinki(null);
-    setIzinKopyalandi(false);
-    setIzinHata(null);
     setYukleniyor(true);
     try {
       const cevap = await fetch(
@@ -479,9 +468,6 @@ export default function InvoiceToProducts({
   const dosyaSecildi = useCallback(
     async (dosyalar: File[]) => {
       setHata(null);
-      setIzinLinki(null);
-      setIzinKopyalandi(false);
-      setIzinHata(null);
       setOtomatikTaslakRaporu(null);
       if (!dosyalar.length || dosyalar.length > MAKS_SAYFA) {
         setHata("Bir faturaya ait en fazla 3 sayfa fotoğrafı seç.");
@@ -589,51 +575,6 @@ export default function InvoiceToProducts({
       setBaglantiKopyalandi(true);
     } catch {
       setBaglantiKopyalandi(false);
-    }
-  }
-
-  async function ureticiIzniTalepEt() {
-    if (izinYukleniyor || adim === "yaziliyor") return;
-    setIzinHata(null);
-    setIzinKopyalandi(false);
-    const govde = izinTalebiIstekGovdesi(storeSlug, belge?.tedarikci, satirlar);
-    if (!govde) {
-      setIzinHata("İzin talebi için kayıtlı ürün veya fatura satırı bulunamadı.");
-      return;
-    }
-
-    setIzinYukleniyor(true);
-    try {
-      const cevap = await fetch("/api/izin-talebi", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(govde),
-      });
-      const yanit = await cevap.json().catch(() => null);
-      if (!cevap.ok || !yanit || typeof yanit.url !== "string" || !yanit.url.trim()) {
-        throw new Error(
-          yanit && typeof yanit.hata === "string"
-            ? yanit.hata
-            : "İzin talebi bağlantısı oluşturulamadı.",
-        );
-      }
-      const origin = typeof window !== "undefined" ? window.location.origin : "";
-      setIzinLinki(tamIzinBaglantisi(yanit.url, origin));
-    } catch (err) {
-      setIzinHata(err instanceof Error ? err.message : "İzin talebi oluşturulamadı.");
-    } finally {
-      setIzinYukleniyor(false);
-    }
-  }
-
-  async function izinLinkiniKopyala() {
-    if (!izinLinki) return;
-    try {
-      await navigator.clipboard.writeText(izinLinki);
-      setIzinKopyalandi(true);
-    } catch {
-      setIzinKopyalandi(false);
-      setIzinHata("Bağlantı panoya kopyalanamadı.");
     }
   }
 
@@ -860,9 +801,6 @@ export default function InvoiceToProducts({
     setOtomatikTaslakRaporu(null);
     setYuklenenBelge(null);
     setHata(null);
-    setIzinLinki(null);
-    setIzinKopyalandi(false);
-    setIzinHata(null);
     if (dosyaRef.current) dosyaRef.current.value = "";
   }
 
@@ -988,7 +926,7 @@ export default function InvoiceToProducts({
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                   </svg>
                   <p className="leading-relaxed">
-                    <strong className="text-slate-300 font-semibold">Sıfır İhlal Güvencesi:</strong> Alış fiyatı, VKN, iskonto ve ETTN yalnızca senin kontrolün içindir; tüketici vitrininde veya üretici izin bağlantısında asla paylaşılmaz.
+                    <strong className="text-slate-300 font-semibold">Sıfır İhlal Güvencesi:</strong> Alış fiyatı, VKN, iskonto ve ETTN yalnızca senin kontrolün içindir; tüketici vitrininde asla paylaşılmaz.
                   </p>
                 </div>
                 <p id="fatura-veri-aktarim-bilgisi" className="text-[11px] text-slate-400/90 leading-relaxed pl-8">
@@ -1152,7 +1090,6 @@ export default function InvoiceToProducts({
   const onayliSayisi = satirlar.filter((satir) => satir.onayli).length;
   const bekleyenSatir = satirlar.length - hazirSayisi;
   const ozet = belge?.sonucOzeti;
-  const izinAliciAdi = izinAliciAdiCoz(belge?.tedarikci, satirlar).aliciAdi;
 
   const gorunenSatirlar = satirlar
     .map((satir, index) => ({ satir, index }))
@@ -1628,62 +1565,6 @@ export default function InvoiceToProducts({
           })
         )}
       </div>
-
-      {/* Üretici İzin Köprüsü */}
-      {satirlar.length > 0 && Boolean(izinAliciAdi) && (
-        <section className="fatura-izin-paneli" aria-label="Üretici İzin Köprüsü">
-          <div>
-            <h4>Üretici İzin Köprüsü</h4>
-            <p className="fatura-aciklama" style={{ marginTop: "0.25rem" }}>
-              Faturadaki ürünler için tek tıkla görsel kullanım izni bağlantısı oluşturun. Alış fiyatı, VKN, iskonto ve ETTN paylaşılmaz.
-            </p>
-          </div>
-          {izinHata && <p className="fatura-hata" role="alert">{izinHata}</p>}
-          {!izinLinki ? (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="fatura-birincil"
-                onClick={() => void ureticiIzniTalepEt()}
-                disabled={yaziliyor || izinYukleniyor}
-              >
-                {izinYukleniyor ? "Bağlantı hazırlanıyor…" : "Üretici İzni Talep Et (WhatsApp / Link)"}
-              </button>
-            </div>
-          ) : (
-            <div className="grid gap-2">
-              <p role="status" className="fatura-aciklama">
-                <strong>Onay Linki Hazır</strong>
-              </p>
-              <input
-                type="text"
-                readOnly
-                aria-label="Üretici onay bağlantısı"
-                value={izinLinki}
-                className="w-full rounded-xl border border-white/10 bg-[#040A18] px-3 py-2 text-xs text-sky-300 font-mono"
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="fatura-ikincil"
-                  onClick={() => void izinLinkiniKopyala()}
-                  disabled={yaziliyor}
-                >
-                  {izinKopyalandi ? "Link Kopyalandı" : "Linki Kopyala"}
-                </button>
-                <a
-                  className="fatura-birincil"
-                  href={izinWhatsappPaylasimLinki(izinAliciAdi, izinLinki)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  WhatsApp ile Üreticiye İlet
-                </a>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
 
       {belge?.aramaSuruyor && (
         <button
