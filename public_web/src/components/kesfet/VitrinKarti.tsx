@@ -197,10 +197,10 @@ export function VitrinKarti({
               </p>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className={vitrin.kiralikMi ? "grid grid-cols-[minmax(0,1fr)_auto] gap-1.5" : "grid grid-cols-1 gap-2"}>
               {vitrin.kiralikMi ? (
                 <>
-                  <Link href={`/v/${vitrin.slug}`} className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-white/[0.06] px-3 text-xs font-bold text-slate-100 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary">
+                  <Link href={`/v/${vitrin.slug}`} className="flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/[0.06] px-2.5 text-[11.5px] font-bold text-slate-100 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary">
                     <DukkanIkonu />
                     İncele
                   </Link>
@@ -210,7 +210,7 @@ export function VitrinKarti({
                       kiralaDialogRef.current?.showModal();
                       kiralaBaslat();
                     }}
-                    className="kesfet-btn-primary flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary focus-visible:ring-offset-2"
+                    className="kesfet-btn-primary flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[11.5px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary focus-visible:ring-offset-2"
                   >
                     <svg className="shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <circle cx="8" cy="12" r="3.5" />
@@ -220,7 +220,7 @@ export function VitrinKarti({
                   </button>
                 </>
               ) : (
-                <Link href={`/v/${vitrin.slug}`} className="col-span-2 flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-white/[0.06] px-3 text-xs font-bold text-slate-100 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary">
+                <Link href={`/v/${vitrin.slug}`} className="flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-white/[0.06] px-3 text-xs font-bold text-slate-100 transition-colors hover:bg-white/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary">
                   <DukkanIkonu />
                   İncele
                 </Link>

@@ -122,7 +122,7 @@ it("hazırlama ekranı canlı akışta yakalanan satır sayacını gösterir ve 
     0: "okunuyor",
     1: null,
     2: [],
-    19: [{ model: "M-1", ad: "Örnek ürün", adet: 2, birim: "adet", birimFiyat: 50, barkod: "" }],
+    15: [{ model: "M-1", ad: "Örnek ürün", adet: 2, birim: "adet", birimFiyat: 50, barkod: "" }],
   };
   const okumaHtml = renderToStaticMarkup(createElement(InvoiceToProducts, {
     storeSlug: "offline-test", onUploaded: async () => {},

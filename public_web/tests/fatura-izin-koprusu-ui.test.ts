@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -14,6 +16,7 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
+import { HeroTelefonSahnesi } from "@/components/landing/HeroTelefonSahnesi";
 import InvoiceToProducts, {
   faturaSatiriDurumunuHazirla,
   izinTalebiIstekGovdesi,
@@ -57,8 +60,6 @@ function renderEkran(args: {
   adim: string;
   tedarikci: string;
   satirlar: ReturnType<typeof ornekSatir>[];
-  izinLinki?: string | null;
-  izinHata?: string | null;
 }) {
   state.index = 0;
   state.values = {
@@ -71,8 +72,6 @@ function renderEkran(args: {
       tedarikciVergiNo: "1234567890",
     },
     2: args.satirlar,
-    ...(args.izinLinki !== undefined ? { 16: args.izinLinki } : {}),
-    ...(args.izinHata !== undefined ? { 18: args.izinHata } : {}),
   };
   return renderToStaticMarkup(
     createElement(InvoiceToProducts, {
@@ -82,60 +81,37 @@ function renderEkran(args: {
   );
 }
 
-describe("InvoiceToProducts Üretici İzin Köprüsü UI", () => {
-  it("urunler adiminda tedarikci ve satirlar varken ilk izin talep butonunu gosterir", () => {
-    const html = renderEkran({
-      adim: "urunler",
-      tedarikci: "Örnek Toptancı A.Ş.",
-      satirlar: [ornekSatir()],
-    });
-    expect(html).toContain("Üretici İzin Köprüsü");
-    expect(html).toContain("Üretici İzni Talep Et (WhatsApp / Link)");
-    expect(html).not.toContain("Onay Linki Hazır");
-    const kopru = html.match(/<section[^>]*aria-label="Üretici İzin Köprüsü"[\s\S]*?<\/section>/)?.[0] ?? "";
-    expect(kopru).not.toBe("");
-    expect(kopru).not.toContain("1234567890");
+describe("InvoiceToProducts WhatsApp izin kutusu temizligi ve arayuz hizalamasi", () => {
+  it("urunler adiminda tedarikci veya marka dolu olsa bile WhatsApp izin kutusunu gostermez", () => {
+    const satirMarkali = {
+      ...ornekSatir(),
+      marka: "Tutku",
+      katalog: { ...ornekSatir().katalog!, marka: "Tutku" },
+    };
+
+    for (const tedarikci of ["Örnek Toptancı A.Ş.", ""]) {
+      const html = renderEkran({
+        adim: "urunler",
+        tedarikci,
+        satirlar: [satirMarkali],
+      });
+      expect(html).not.toContain("Üretici İzin Köprüsü");
+      expect(html).not.toContain("Üretici İzni Talep Et");
+      expect(html).not.toContain("WhatsApp ile Üreticiye İlet");
+      expect(html).not.toContain("Onay Linki Hazır");
+      expect(html).not.toContain("https://wa.me/?text=");
+      expect(html).not.toContain("1234567890");
+    }
   });
 
-  it("link olustugunda Onay Linki Hazir, Linki Kopyala ve WhatsApp linkini gosterir", () => {
-    const url = "https://www.vixrex.com/izin-talebi/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    const html = renderEkran({
-      adim: "urunler",
-      tedarikci: "Tutku İç Giyim",
-      satirlar: [ornekSatir()],
-      izinLinki: url,
-    });
-    expect(html).toContain("Onay Linki Hazır");
-    expect(html).toContain("Linki Kopyala");
-    expect(html).toContain("WhatsApp ile Üreticiye İlet");
-    expect(html).toContain("https://wa.me/?text=");
-    expect(html).toContain(url);
-    expect(html).not.toContain("Üretici İzni Talep Et (WhatsApp / Link)");
-  });
-
-  it("negatif uc durum: tedarikci bos veya satirlar bossa kutu gosterilmez", () => {
-    const tedarikciBos = renderEkran({
-      adim: "urunler",
-      tedarikci: "   ",
-      satirlar: [ornekSatir()],
-    });
-    expect(tedarikciBos).not.toContain("Üretici İzin Köprüsü");
-
-    const satirlarBos = renderEkran({
-      adim: "urunler",
-      tedarikci: "Tutku İç Giyim",
-      satirlar: [],
-    });
-    expect(satirlarBos).not.toContain("Üretici İzin Köprüsü");
-  });
-
-  it("negatif uc durum: sec veya okunuyor adiminda kutu gosterilmez", () => {
+  it("sec ve okunuyor adimlarinda da uretici izin baglantisi metni veya kutusu gosterilmez", () => {
     const secHtml = renderEkran({
       adim: "sec",
       tedarikci: "Tutku İç Giyim",
       satirlar: [ornekSatir()],
     });
     expect(secHtml).not.toContain("Üretici İzin Köprüsü");
+    expect(secHtml).not.toContain("üretici izin bağlantısında");
 
     const okunuyorHtml = renderEkran({
       adim: "okunuyor",
@@ -143,48 +119,6 @@ describe("InvoiceToProducts Üretici İzin Köprüsü UI", () => {
       satirlar: [ornekSatir()],
     });
     expect(okunuyorHtml).not.toContain("Üretici İzin Köprüsü");
-  });
-
-  it("negatif uc durum: hata durumunda alert basar ve sahte Onay Linki Hazir gostermez", () => {
-    const html = renderEkran({
-      adim: "urunler",
-      tedarikci: "Tutku İç Giyim",
-      satirlar: [ornekSatir()],
-      izinLinki: null,
-      izinHata: "İzin talebi bağlantısı oluşturulamadı.",
-    });
-    expect(html).toContain('role="alert"');
-    expect(html).toContain("İzin talebi bağlantısı oluşturulamadı.");
-    expect(html).not.toContain("Onay Linki Hazır");
-  });
-
-  it("belge.tedarikci bos iken satir markasindan Uretici Izin Koprusunu gosterir ve marka ile link paylasir", () => {
-    const satirMarkali = {
-      ...ornekSatir(),
-      marka: "Tutku",
-      katalog: { ...ornekSatir().katalog!, marka: "Tutku" },
-    };
-    const ilkHtml = renderEkran({
-      adim: "urunler",
-      tedarikci: "",
-      satirlar: [satirMarkali],
-    });
-    expect(ilkHtml).toContain("Üretici İzin Köprüsü");
-    expect(ilkHtml).toContain("Üretici İzni Talep Et (WhatsApp / Link)");
-
-    const url = "https://www.vixrex.com/izin-talebi/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-    const linkHtml = renderEkran({
-      adim: "urunler",
-      tedarikci: "",
-      satirlar: [satirMarkali],
-      izinLinki: url,
-    });
-    const waHref = linkHtml.match(/href="(https:\/\/wa\.me\/\?text=[^"]+)"/)?.[1] ?? "";
-    expect(waHref).not.toBe("");
-    const decoded = decodeURIComponent(waHref.replace("https://wa.me/?text=", ""));
-    expect(decoded).toContain("Tutku");
-    expect(decoded).not.toContain("Yetkili");
-    expect(decoded).not.toContain("1234567890");
   });
 
   it("sec adiminda tedarikci bos gelen onceki islemlerde Firma okunamadi yazmaz", () => {
@@ -210,6 +144,42 @@ describe("InvoiceToProducts Üretici İzin Köprüsü UI", () => {
     );
     expect(html).toContain("Fatura kaydı");
     expect(html).not.toContain("Firma okunamadı");
+  });
+
+  it("KesfetIcerik masaustunde MascotFab ile cakisamayan alt bosluk ve VitrinKarti tek satir buton hizasi tasir", () => {
+    const kesfetKaynak = readFileSync(
+      resolve(__dirname, "../src/components/kesfet/KesfetIcerik.tsx"),
+      "utf-8",
+    );
+    expect(kesfetKaynak).toContain("text-lp-text min-[901px]:pb-28");
+    expect(kesfetKaynak).toContain("min-[1200px]:grid-cols-4");
+    expect(kesfetKaynak).not.toContain("min-[1000px]:grid-cols-4");
+
+    const faturaCss = readFileSync(
+      resolve(__dirname, "../src/components/owner/faturaAkis.css"),
+      "utf-8",
+    );
+    expect(faturaCss).not.toContain("fatura-izin-paneli");
+
+    const kartKaynak = readFileSync(
+      resolve(__dirname, "../src/components/kesfet/VitrinKarti.tsx"),
+      "utf-8",
+    );
+    expect(kartKaynak).toContain("grid-cols-[minmax(0,1fr)_auto]");
+    expect(kartKaynak).toContain("whitespace-nowrap");
+    expect(kartKaynak).toContain("Şablonu Kullan");
+  });
+
+  it("HeroTelefonSahnesi Instagram alt aciklamasini kesmeden tam metin olarak render eder", () => {
+    state.index = 0;
+    state.values = {};
+    const html = renderToStaticMarkup(
+      createElement(HeroTelefonSahnesi, {
+        profiller: [],
+      }),
+    );
+    expect(html).toContain("Sosyal medyada seni keşfetsinler");
+    expect(html).not.toMatch(/<span class="block truncate[^"]*">Sosyal medyada seni keşfetsinler<\/span>/);
   });
 });
 

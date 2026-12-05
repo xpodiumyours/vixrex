@@ -1037,17 +1037,6 @@
 .fatura-adaylar { margin: 0.45rem 0 0; padding-left: 1rem; display: grid; gap: 0.35rem; font-size: 0.72rem; }
 .fatura-adaylar a { color: #7DD3FC; text-decoration: underline; }
 
-/* ─── Üretici İzin Köprüsü Cam Paneli ──────────────────────────── */
-.fatura-izin-paneli {
-  display: grid;
-  gap: 0.85rem;
-  padding: 1.15rem 1.25rem;
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(14, 30, 58, 0.72) 0%, rgba(7, 17, 34, 0.88) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
-}
-.fatura-izin-paneli h4 { margin: 0; font-size: 0.95rem; font-weight: 800; color: #FFFFFF; }
-
 /* ─── Yüzen Alt Yayın Kapsülü ─────────────────────────────────── */
 .owner-shell .fatura-alt-cubuk {
   position: sticky;
@@ -1086,7 +1075,6 @@
   font-variant-numeric: tabular-nums;
 }
 .fatura-yayin-sag { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-shrink: 0; }
-.fatura-izin-paneli { margin-bottom: 1.5rem; }
 
 /* ─── Ortak Düğmeler ──────────────────────────────────────────── */
 .owner-shell .fatura-birincil {
