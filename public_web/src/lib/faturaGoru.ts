@@ -1,6 +1,6 @@
 import { FATURA_JSON_ISTEGI } from "@/lib/faturaPresetSozlesmesi";
 import { faturaOkumaPresetReferansi, faturaPrizIstegiGonder } from "@/lib/faturaPriz";
-import { openrouterYanitiniOku } from "@/lib/openrouterYanitAkisi";
+import { openrouterPlatformKanitUrlleri, openrouterYanitiniOku } from "@/lib/openrouterYanitAkisi";
 import { normalizeProductMetadata, type ProductAttributeValue } from "@/lib/productRichData";
 import { barkodDenetimi, belgeAritmetigiDenetimi, satirAritmetigiDenetimi } from "@/lib/faturaKapiDenetimi";
 export { VARSAYILAN_FATURA_PRESET } from "@/lib/faturaPresetSozlesmesi";
@@ -208,6 +208,7 @@ export async function faturaYanitMetniniOku(cevap: Response) {
   const usage = ham?.usage;
   return {
     icerik,
+    platformKanitUrlleri: openrouterPlatformKanitUrlleri(ham),
     generationId: typeof ham?.id === "string" ? ham.id : null,
     model: typeof ham?.model === "string" ? ham.model : null,
     maliyet: sayi(usage?.cost), gercekMaliyet: sayi(usage?.cost),
@@ -219,6 +220,7 @@ export async function faturaYanitMetniniOku(cevap: Response) {
 
 /** Fatura okuyucusunun JSON biçimini, kart preset'inden bağımsız çözümler. */
 export async function faturaYanitiniOku(cevap: Response): Promise<GoruSonucu> {
-  const { icerik, ...kullanim } = await faturaYanitMetniniOku(cevap);
+  const { icerik, platformKanitUrlleri, ...kullanim } = await faturaYanitMetniniOku(cevap);
+ void platformKanitUrlleri;
   return { ...katalogJsonunuOku(icerik), ...kullanim };
 }
