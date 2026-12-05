@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { faturaIstekGovdesi, faturaYanitiniOku, type GoruSatiri, type GoruSonucu } from "@/lib/faturaGoru";
 import {
@@ -34,7 +35,8 @@ import {
 } from "@/lib/faturaKartPreset";
 import { faturaBaslangicZamani, faturaOzetSatiri, faturaOzetiniKaydet, gecenSaniye } from "@/lib/faturaOzeti";
 import { alanAdiCikar, kural32MetinTemizle, resmiAlanAdiUygunMu } from "@/lib/faturaUrunHazirlama";
-import { logoVeyaTemaGorseliMi } from "@/lib/faturaGorsel";
+import { kaynakGorselleriniHazirla, logoVeyaTemaGorseliMi } from "@/lib/faturaGorsel";
+import { r2DepoAktifMi } from "@/lib/gorselDepo";
 
 export const OKUMA_PRESET = "@preset/vixrex-qwen-fatura-okuma-suzme";
 export const OTOMATIK_FATURA_PRESET = URUN_KART_PRESET;
@@ -155,22 +157,78 @@ function ortakGoogleResmiAlani(kartlar: GoogleFaturaUrunKarti[]): string {
   return resmiAlanAdiUygunMu(`https://${tekAlan}`, null, { gorsel: false }) ? `https://${tekAlan}` : "";
 }
 
-function googleOkumaKur(kartlar: GoogleFaturaUrunKarti[]): GoruSonucu {
+function gecerliBelgeTutari(deger: unknown): number | null {
+  return typeof deger === "number" && Number.isFinite(deger) && deger >= 0 ? deger : null;
+}
+
+function ipucuResmiSitesi(deger: unknown): string {
+  const alan = alanAdiCikar(typeof deger === "string" ? deger : null);
+  if (!alan) return "";
+  const aday = `https://${alan}`;
+  return resmiAlanAdiUygunMu(aday, null, { gorsel: false }) ? aday : "";
+}
+
+function kumeGorselleriniArkaPlandaIsit(
+  admin: SupabaseClient,
+  slug: string,
+  kartlar: readonly GoogleFaturaUrunKarti[],
+): void {
+  if (!r2DepoAktifMi() || !kartlar.length) return;
+  const isler = kartlar
+    .map((kart) => {
+      const adaylar = (kart.image_urls ?? [])
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter((u) => u.startsWith("https://") && !logoVeyaTemaGorseliMi(u));
+      const kaynakSayfa =
+        typeof kart.official_product_url === "string" ? kart.official_product_url.trim() : "";
+      return { adaylar, kaynakSayfa };
+    })
+    .filter((is) => is.adaylar.length > 0);
+  if (!isler.length) return;
+  const calistir = async () => {
+    await Promise.allSettled(
+      isler.map((is) =>
+        kaynakGorselleriniHazirla({
+          admin,
+          slug,
+          kaynakSayfa: is.kaynakSayfa,
+          adaylar: is.adaylar,
+        }),
+      ),
+    );
+  };
+  try {
+    after(() => calistir());
+  } catch {
+    void calistir();
+  }
+}
+
+function googleOkumaKur(
+  kartlar: GoogleFaturaUrunKarti[],
+  discoveryState?: Record<string, unknown>,
+): GoruSonucu {
+  const tedarikci = kural32MetinTemizle(
+    typeof discoveryState?.tedarikciAdiIpucu === "string" ? discoveryState.tedarikciAdiIpucu : "",
+  );
+  const malBedeli = gecerliBelgeTutari(discoveryState?.belgeMalBedeli);
+  const odenecekToplam = gecerliBelgeTutari(discoveryState?.belgeToplami);
+  const belgeToplami = odenecekToplam ?? malBedeli;
   return {
-    tedarikci: "",
+    tedarikci,
     tedarikciVergiNo: "",
     tedarikciAdres: "",
     tedarikciSite: ortakGoogleResmiAlani(kartlar),
     satirlar: googleKartlariniGoruSatirlarinaCevir(kartlar),
     belgeAdedi: googleKartlariBelgeAdedi(kartlar),
-    belgeToplami: null,
+    belgeToplami,
     belgeTuru: "fatura",
     belgeNo: "",
     belgeTarihi: "",
-    malBedeli: null,
+    malBedeli,
     kdvTutari: null,
     indirimTutari: null,
-    odenecekToplam: null,
+    odenecekToplam,
     maliyet: null,
     gercekMaliyet: null,
     girdiToken: 0,
@@ -346,24 +404,32 @@ async function googleKartlariniDogrudanKaydet(args: {
     },
   };
 
+  const tedarikci = kural32MetinTemizle(
+    typeof discoveryState.tedarikciAdiIpucu === "string" ? discoveryState.tedarikciAdiIpucu : "",
+  );
+  const tedarikciSite = ortakGoogleResmiAlani(kartlar) || ipucuResmiSitesi(discoveryState.tedarikciSiteIpucu);
+  const malBedeli = gecerliBelgeTutari(discoveryState.belgeMalBedeli);
+  const odenecekToplam = gecerliBelgeTutari(discoveryState.belgeToplami);
+  const belgeToplami = odenecekToplam ?? malBedeli;
+
   const id = await islemKaydet({
     slug,
     parmakIzi,
     belgeAdedi,
-    belgeToplami: null,
-    tedarikci: "",
+    belgeToplami,
+    tedarikci,
     tedarikciVergiNo: "",
     tedarikciAdres: "",
-    tedarikciSite: "",
+    tedarikciSite,
     tedarikciIz: null,
     satirlar,
     belgeTuru: "fatura",
     belgeNo: "",
     belgeTarihi: "",
-    malBedeli: null,
+    malBedeli,
     kdvTutari: null,
     indirimTutari: null,
-    odenecekToplam: null,
+    odenecekToplam,
     aramaDurumu,
   });
   if (!id || id !== islemKimligi) throw new Error("FATURA_KAYDI_EKSIK");
@@ -386,6 +452,14 @@ async function googleKartlariniDogrudanKaydet(args: {
 
   await googleFaturaInteractionSil(interactionId);
   if (guncellemeHatasi) throw new Error("FATURA_KAYDI_EKSIK");
+  try {
+    const kayit = await islemiYukle(admin, storeId, islemKimligi);
+    if (kayit?.satirlar?.length) {
+      return await faturaTaslakYanitiniHazirla(admin, storeId, slug, kayit);
+    }
+  } catch {
+    void 0;
+  }
   return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", beklemeSatirOzetiCikar({ satirlar }));
 }
 
@@ -534,7 +608,7 @@ async function googleOpenRouterYedekSigortasinaDevret(args: {
     });
   }
 
-  const googleOkuma = googleOkumaKur(kartlar);
+  const googleOkuma = googleOkumaKur(kartlar, discoveryState);
   const islemAkisi = akis();
   const paketler: number[][] = [];
   for (
@@ -815,6 +889,9 @@ async function googleBelgeOkumaAsamasiniIsle(args: {
         belgeSatirlari: durum.satirlar,
         belgeKullanim: durum.kullanim,
         tedarikciSiteIpucu: durum.tedarikciSiteIpucu,
+        tedarikciAdiIpucu: durum.tedarikciAdiIpucu ?? null,
+        belgeMalBedeli: durum.malBedeli ?? null,
+        belgeToplami: durum.belgeToplami ?? null,
         kumeIsleri,
       },
       updated_at: new Date().toISOString(),
@@ -930,6 +1007,7 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
   let kiraTemizlendi = false;
   try {
     const silinecekInteractionIdler: string[] = [];
+    const yeniTamamlananKartlar: GoogleFaturaUrunKarti[] = [];
     const guncelKumeIsleri = await Promise.all(
       kumeIsleri.map(async (kume): Promise<GoogleKumeIsi> => {
         if (kume.status !== "in_progress") return kume;
@@ -945,11 +1023,13 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
             silinecekInteractionIdler.push(kume.interactionId);
           }
           if (kumeDurum.durum === "completed") {
+            const izoleKartlar = kumeKartlariniIzoleEt(kumeDurum.kartlar, beklenenRowIdler);
+            yeniTamamlananKartlar.push(...izoleKartlar);
             return {
               ...kume,
               beklenenRowIdler,
               status: "completed",
-              kartlar: kumeKartlariniIzoleEt(kumeDurum.kartlar, beklenenRowIdler),
+              kartlar: izoleKartlar,
               kullanim: kumeDurum.kullanim,
             };
           }
@@ -1002,6 +1082,9 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
       await Promise.allSettled(
         silinecekInteractionIdler.map((id) => googleFaturaInteractionSil(id)),
       );
+      if (yeniTamamlananKartlar.length > 0) {
+        kumeGorselleriniArkaPlandaIsit(admin, slug, yeniTamamlananKartlar);
+      }
       return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", guncelOkunanOzeti, guncelHazirSayi, toplamSayi);
     }
 
