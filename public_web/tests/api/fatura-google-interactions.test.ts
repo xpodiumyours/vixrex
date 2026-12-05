@@ -134,8 +134,8 @@ describe("Google Gemini Interactions API (background: true)", () => {
     const input = yakalananGovde.input as Array<Record<string, unknown>>;
     expect(input[0]).toEqual({ type: "text", text: expect.stringContaining("unit_price") });
     const istemMetni = String(input[0].text ?? "");
-    expect(istemMetni).toContain("1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla)");
-    expect(istemMetni).toContain("3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme)");
+    expect(istemMetni).toContain("Kural 1");
+    expect(istemMetni).toContain("Kural 2");
     expect(istemMetni).toContain("VKN/TCKN, IBAN");
     expect(input[1]).toEqual({ type: "image", data: "/9j/4AAQ", mime_type: "image/jpeg" });
     expect(input[2]).toEqual({
@@ -314,7 +314,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
                 status: "success",
               },
               {
-                url: "https://www.mavi.com/theme-images/site-logo.png",
+                url: "https://www.mavi.com/theme-images/site-logo.svg",
                 status: "success",
               },
               {
@@ -348,8 +348,8 @@ describe("Google Gemini Interactions API (background: true)", () => {
                       official_product_url: "https://www.mavi.com/urun/m-100",
                       selected_image_url: "https://www.mavi.com/media/m-100-front.jpg",
                       image_urls: [
-                        "https://cdn.dsmcdn.com/korsan.jpg",
-                        "https://www.mavi.com/theme-images/site-logo.png",
+                        "https://vertexaisearch.cloud.google.com/grounding-api-redirect/1",
+                        "https://www.mavi.com/theme-images/site-logo.svg",
                         "https://www.mavi.com/media/m-100-front.jpg",
                       ],
                     },
@@ -374,7 +374,6 @@ describe("Google Gemini Interactions API (background: true)", () => {
         selected_image_url: "https://www.mavi.com/media/m-100-front.jpg",
         image_urls: [
           "https://www.mavi.com/media/m-100-front.jpg",
-          "https://www.mavi.com/media/m-100-side.jpg",
         ],
         grounding_sources: ["https://www.mavi.com/urun/m-100"],
       });
@@ -527,13 +526,13 @@ describe("Google Gemini Interactions API (background: true)", () => {
     await expect(googleFaturaInteractionSil("int_del", failDelete)).resolves.toBeUndefined();
   });
 
-  it("uctan uca akis: baslat -> in_progress poll -> belge_okuma -> uretici_eslestirme -> islemKaydet + DELETE + kartlaniyor", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "AIzaSyEndToEndKey");
-    vi.stubEnv("OPENROUTER_API_KEY", "sk-or-backup");
+  it("uctan uca akis: baslat -> in_progress poll -> completed -> dogrudan islemKaydet + DELETE", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-e2e");
 
+    const deleteCagrilari: string[] = [];
     let postSirasi = 0;
     let getSirasi = 0;
-    const deleteCagrilari: string[] = [];
+
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const bilgi = istekBilgisi(input, init);
       if (bilgi.method === "POST") {
@@ -557,9 +556,9 @@ describe("Google Gemini Interactions API (background: true)", () => {
           model: "gemini-4-hydrogen",
           status: "completed",
           usage: {
-            total_input_tokens: 400,
-            total_output_tokens: 150,
-            total_tokens: 550,
+            total_input_tokens: 300,
+            total_output_tokens: 100,
+            total_tokens: 400,
           },
           steps: [
             {
@@ -569,6 +568,10 @@ describe("Google Gemini Interactions API (background: true)", () => {
                   type: "text",
                   text: JSON.stringify({
                     supplier_website_hint: "https://www.tutku.com.tr",
+                    supplier_name_hint: "Tutku",
+                    subtotal_amount: 400,
+                    vat_amount: 40,
+                    total_amount: 440,
                     items: [
                       {
                         row_id: "1",
@@ -601,11 +604,18 @@ describe("Google Gemini Interactions API (background: true)", () => {
         },
         steps: [
           {
+            type: "url_context_result",
+            result: [{ url: "https://www.tutku.com.tr/urun/0101", status: "success" }],
+          },
+          {
             type: "model_output",
             content: [
               {
                 type: "text",
                 text: JSON.stringify({
+                  subtotal_amount: null,
+                  vat_amount: null,
+                  total_amount: null,
                   items: [
                     {
                       row_id: "1",
@@ -615,9 +625,9 @@ describe("Google Gemini Interactions API (background: true)", () => {
                       barcode: "8691234500101",
                       variant: "Beyaz",
                       size: "L",
-                      quantity: null,
-                      unit: null,
-                      unit_price: null,
+                      quantity: 5,
+                      unit: "adet",
+                      unit_price: 80,
                       category: "İç Giyim",
                       short_description: "Pamuklu atlet",
                       official_domain: "tutku.com.tr",
@@ -694,7 +704,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
       ["data:image/jpeg;base64,/9j/4AAQ"],
     );
     expect(olusanId).toBe(jobId);
-    expect(kayitliDiscovery.googleAsama).toBe("belge_okuma");
+    expect(kayitliDiscovery.googleInteractionId).toBe("int_e2e_1");
     expect(rpcSpy).not.toHaveBeenCalled();
 
     const ilkPoll = await arkaPlanFaturaSonucunuAl(admin, "store-e2e", "esnaf", jobId);
@@ -706,6 +716,14 @@ describe("Google Gemini Interactions API (background: true)", () => {
     });
     expect(mockIslemKaydet).not.toHaveBeenCalled();
 
+    const kumePoll = await arkaPlanFaturaSonucunuAl(admin, "store-e2e", "esnaf", jobId);
+    expect(kumePoll).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      islemKimligi: jobId,
+      asama: "kartlaniyor",
+    });
+
     const ikinciPoll = await arkaPlanFaturaSonucunuAl(admin, "store-e2e", "esnaf", jobId);
     expect(ikinciPoll).toMatchObject({
       tamam: false,
@@ -713,26 +731,12 @@ describe("Google Gemini Interactions API (background: true)", () => {
       islemKimligi: jobId,
       asama: "kartlaniyor",
     });
-    expect(Array.isArray(ikinciPoll.okunanSatirlar)).toBe(true);
-    expect(kayitliDiscovery.googleAsama).toBe("uretici_eslestirme");
-    expect(mockIslemKaydet).not.toHaveBeenCalled();
-
-    const ucuncuPoll = await arkaPlanFaturaSonucunuAl(admin, "store-e2e", "esnaf", jobId);
-    expect(ucuncuPoll).toMatchObject({
-      tamam: false,
-      hazirlaniyor: true,
-      islemKimligi: jobId,
-      asama: "kartlaniyor",
-    });
     expect(mockIslemKaydet).toHaveBeenCalledTimes(1);
     expect(kayitliDiscovery.googleInteractionStatus).toBe("completed");
-
-    await vi.waitFor(() => {
-      expect(deleteCagrilari).toEqual([
-        "https://generativelanguage.googleapis.com/v1beta/interactions/int_e2e_1",
-        "https://generativelanguage.googleapis.com/v1beta/interactions/int_e2e_kume_1",
-      ]);
-    });
+    expect(deleteCagrilari).toEqual([
+      "https://generativelanguage.googleapis.com/v1beta/interactions/int_e2e_1",
+      "https://generativelanguage.googleapis.com/v1beta/interactions/int_e2e_kume_1",
+    ]);
   });
 
   it("Google baslatma hatasinda OpenRouter yedek hattina duser ve failed durumunda temiz hata firlatir", async () => {
@@ -1084,10 +1088,9 @@ describe("Google Gemini Interactions API (background: true)", () => {
     ]);
   });
 
-  it("negatif 5 (Senaryo A): Google eksik satirlari yalniz OpenRouter ile tamamlar, ortak tek domaini tedarikciSite tasir", async () => {
+  it("negatif 5: Google tamamlandiginda eksik gorselli veya sayfasi bulunamayan satirlar OpenRouter ile ezilmez ve tedarikciSite uydurulmaz", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
     vi.stubEnv("OPENROUTER_API_KEY", "test-or-key");
-    vi.stubEnv("PRESET_AKIS", "yeni");
 
     const silinenler: string[] = [];
     vi.stubGlobal(
@@ -1099,11 +1102,18 @@ describe("Google Gemini Interactions API (background: true)", () => {
           return jsonResponse({});
         }
         return jsonResponse({
-          id: "int_hybrid_1",
+          id: "int_pure_save_1",
           model: "gemini-4-hydrogen",
           status: "completed",
           usage: { total_input_tokens: 500, total_output_tokens: 200, total_tokens: 700 },
           steps: [
+            {
+              type: "url_context_result",
+              result: [
+                { url: "https://www.alize.gen.tr/urun/a-1", status: "success" },
+                { url: "https://www.alize.gen.tr/urun/a-2", status: "success" },
+              ],
+            },
             {
               type: "model_output",
               content: [
@@ -1162,8 +1172,8 @@ describe("Google Gemini Interactions API (background: true)", () => {
                         short_description: "Angora ip",
                         official_domain: "alize.gen.tr",
                         official_product_url: null,
-                        selected_image_url: "https://cdn.akinoncdn.com/alize/a-3.jpg",
-                        image_urls: ["https://cdn.akinoncdn.com/alize/a-3.jpg"],
+                        selected_image_url: null,
+                        image_urls: [],
                       },
                     ],
                   }),
@@ -1176,393 +1186,8 @@ describe("Google Gemini Interactions API (background: true)", () => {
     );
 
     const jobId = "77777777-7777-4777-8777-777777777777";
-    const upsertSpy = vi.fn(async () => ({ data: null, error: null }));
-    const jobUpdateSpy = vi.fn();
-    const rpcSpy = vi.fn(async (_ad: string, _param?: unknown) => {
-      void _ad;
-      void _param;
-      return {
-        data: { success: true, state: "queued", stage: "cards", id: jobId },
-        error: null,
-      };
-    });
-    const admin = {
-      from: (tablo: string) => {
-        if (tablo === "invoice_provider_runs") {
-          return { upsert: upsertSpy };
-        }
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({
-                  data: {
-                    document_fingerprint: "h".repeat(64),
-                    ingest_complete: false,
-                    discovery_state: {
-                      googleInteractionId: "int_hybrid_1",
-                      googleInteractionStatus: "in_progress",
-                    },
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          }),
-          update: (payload: Record<string, unknown>) => {
-            jobUpdateSpy(payload);
-            return { eq: () => ({ eq: async () => ({ data: null, error: null }) }) };
-          },
-        };
-      },
-      rpc: rpcSpy,
-    } as unknown as SupabaseClient;
-
-    const sonuc = await arkaPlanFaturaSonucunuAl(admin, "store-h", "esnaf", jobId);
-    expect(sonuc).toMatchObject({ tamam: false, hazirlaniyor: true, islemKimligi: jobId, asama: "kartlaniyor" });
-    expect(mockIslemKaydet).not.toHaveBeenCalled();
-    expect(upsertSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        job_id: jobId,
-        store_id: "store-h",
-        stage: "reading",
-        state: "received",
-        request_id: null,
-      }),
-      { onConflict: "job_id", ignoreDuplicates: true },
-    );
-    expect(rpcSpy).toHaveBeenCalledWith(
-      "advance_invoice_provider_job",
-      expect.objectContaining({
-        p_store_id: "store-h",
-        p_job_id: jobId,
-        p_api_key: "test-or-key",
-        p_read_result: expect.objectContaining({
-          paketKaynagi: "google_tamamlama",
-          paketler: [[2]],
-          paketIndeksi: 0,
-          tedarikciSite: "https://alize.gen.tr",
-        }),
-      }),
-    );
-    const orGovde = (rpcSpy.mock.calls[0]?.[1] as { p_body: { messages: Array<{ content: string }> } }).p_body;
-    const mesaj = orGovde.messages[0].content;
-    const jsonParca = JSON.parse(mesaj.slice(mesaj.lastIndexOf("\n") + 1)) as {
-      supplier: { website: string };
-      groups: Array<{ rows: Array<{ row_id: string }> }>;
-    };
-    expect(jsonParca.supplier.website).toBe("https://alize.gen.tr");
-    expect(jsonParca.groups.flatMap((g) => g.rows.map((r) => r.row_id))).toEqual(["2"]);
-    expect(jobUpdateSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        discovery_state: expect.objectContaining({ googleInteractionStatus: "openrouter_tamamlama" }),
-      }),
-    );
-    expect(silinenler).toEqual(["https://generativelanguage.googleapis.com/v1beta/interactions/int_hybrid_1"]);
-  });
-
-  it("negatif 6 (Senaryo A): OPENROUTER_API_KEY yoksa veya staging/advance hata verirse Google kartlari kaybolmaz", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
-    vi.stubEnv("OPENROUTER_API_KEY", "test-or-fail");
-
-    const googleTekEksik = () =>
-      jsonResponse({
-        id: "int_stage_err",
-        model: "gemini-4-hydrogen",
-        status: "completed",
-        steps: [
-          {
-            type: "model_output",
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  items: [
-                    {
-                      row_id: "1",
-                      title: "Alize Klasik",
-                      brand: "Alize",
-                      model: "A-1",
-                      barcode: null,
-                      variant: null,
-                      size: null,
-                      quantity: 2,
-                      unit: "adet",
-                      unit_price: 40,
-                      category: "İp",
-                      short_description: "İp",
-                      official_domain: "alize.gen.tr",
-                      official_product_url: "https://www.alize.gen.tr/urun/a-1",
-                      selected_image_url: null,
-                      image_urls: [],
-                    },
-                    {
-                      row_id: "2",
-                      title: "Nako Lüks",
-                      brand: "Nako",
-                      model: "N-2",
-                      barcode: null,
-                      variant: null,
-                      size: null,
-                      quantity: 1,
-                      unit: "adet",
-                      unit_price: 50,
-                      category: "İp",
-                      short_description: "İp",
-                      official_domain: "nako.com.tr",
-                      official_product_url: "https://www.nako.com.tr/urun/n-2",
-                      selected_image_url: "https://www.nako.com.tr/img/n-2.jpg",
-                      image_urls: ["https://www.nako.com.tr/img/n-2.jpg"],
-                    },
-                  ],
-                }),
-              },
-            ],
-          },
-        ],
-      });
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const bilgi = istekBilgisi(input, init);
-        if (bilgi.method === "DELETE") return jsonResponse({});
-        return googleTekEksik();
-      }),
-    );
-
-    const jobId = "88888888-8888-4888-8888-888888888888";
     mockIslemKaydet.mockResolvedValue(jobId);
-    let yakalananTedarikciSite: unknown = null;
-    const rpcSpy = vi.fn(async () => ({ data: null, error: { message: "pg_net unavailable" } }));
-    const admin = {
-      from: (tablo: string) => {
-        if (tablo === "invoice_provider_runs") {
-          return {
-            upsert: async (payload: { read_result?: { tedarikciSite?: string } }) => {
-              yakalananTedarikciSite = payload.read_result?.tedarikciSite;
-              return { data: null, error: null };
-            },
-          };
-        }
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({
-                  data: {
-                    document_fingerprint: "k".repeat(64),
-                    ingest_complete: false,
-                    discovery_state: {
-                      googleInteractionId: "int_stage_err",
-                      googleInteractionStatus: "in_progress",
-                    },
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          }),
-          update: () => ({ eq: () => ({ eq: async () => ({ data: null, error: null }) }) }),
-        };
-      },
-      rpc: rpcSpy,
-    } as unknown as SupabaseClient;
-
-    const sonuc = await arkaPlanFaturaSonucunuAl(admin, "store-s", "esnaf", jobId);
-    expect(yakalananTedarikciSite).toBe("");
-    expect(sonuc).toMatchObject({ tamam: false, hazirlaniyor: true, islemKimligi: jobId, asama: "kartlaniyor" });
-    expect(mockIslemKaydet).toHaveBeenCalledTimes(1);
-    expect(mockIslemKaydet.mock.calls[0]?.[0]?.satirlar).toHaveLength(2);
-  });
-
-  it("negatif 7: google_tamamlama monotonik birlestirmede fatura alanlari, dolu gorsel/sayfa korunur; pazaryeri, logo ve Kural 32 temizlenir", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
-    vi.stubEnv("OPENROUTER_API_KEY", "test-or-mono");
-
-    const jobId = "99999999-9999-4999-8999-999999999999";
-    mockIslemKaydet.mockResolvedValue(jobId);
-    mockIslemiYukle.mockImplementation(async () => ({
-      islemKimligi: jobId,
-      satirlar: mockIslemKaydet.mock.calls[0]?.[0]?.satirlar ?? [],
-    }));
-    mockTaslakYanitiHazirla.mockImplementation(async (_a, _s, _sl, kayit) => ({
-      tamam: true,
-      islemKimligi: kayit.islemKimligi,
-      satirlar: kayit.satirlar,
-    }));
-
-    const readResult = {
-      tedarikci: "",
-      tedarikciVergiNo: "",
-      tedarikciAdres: "",
-      tedarikciSite: "https://alize.gen.tr",
-      belgeAdedi: 7,
-      belgeToplami: null,
-      belgeTuru: "fatura",
-      belgeNo: "",
-      belgeTarihi: "",
-      malBedeli: null,
-      kdvTutari: null,
-      indirimTutari: null,
-      odenecekToplam: null,
-      maliyet: null,
-      gercekMaliyet: null,
-      girdiToken: 0,
-      ciktiToken: 0,
-      akilToken: 0,
-      gruplar: [],
-      uyarilar: [],
-      presetAkis: "yeni",
-      paketKaynagi: "google_tamamlama",
-      paketler: [[2, 3]],
-      paketIndeksi: 0,
-      tamamlananSatirlar: {},
-      googleKullanim: {
-        saglayici: "gemini",
-        model: "gemini-4-hydrogen",
-        generationId: "int_mono",
-        maliyet: null,
-        gercekMaliyet: null,
-        girdiToken: 300,
-        ciktiToken: 100,
-        akilToken: 0,
-        aracGirdiToken: 0,
-        toplamToken: 400,
-      },
-      kartKullanimlari: [],
-      satirlar: [
-        {
-          satirNo: 1,
-          hamSatir: "Alize 1",
-          model: "M-1",
-          ad: "Alize Superlana",
-          barkod: "8690001000001",
-          varyant: "Beyaz",
-          beden: "STD",
-          marka: "Alize",
-          adet: 2,
-          birim: "adet",
-          birimFiyat: 40,
-          tutar: 80,
-          okumaGuveni: 1,
-          dogrulamaDurumu: "Doğrulandı",
-          siteSayfa: "https://www.alize.gen.tr/urun/m-1",
-          siteGorsel: "https://www.alize.gen.tr/img/m-1.jpg",
-          siteGorseller: ["https://www.alize.gen.tr/img/m-1.jpg"],
-          siteKategori: "İp",
-          siteAciklama: "Google açıklama 1",
-          siteMarka: "Alize",
-          siteVaryant: "Beyaz",
-          kaynaklar: ["https://www.alize.gen.tr/urun/m-1"],
-        },
-        {
-          satirNo: 2,
-          hamSatir: "Alize 2",
-          model: "M-2",
-          ad: "Alize Cotton",
-          barkod: "8690001000002",
-          varyant: "Siyah",
-          beden: "L",
-          marka: "Alize",
-          adet: 3,
-          birim: "paket",
-          birimFiyat: 50,
-          tutar: 150,
-          okumaGuveni: 1,
-          dogrulamaDurumu: "Doğrulandı",
-          siteSayfa: "https://www.alize.gen.tr/urun/m-2",
-          siteGorsel: "",
-          siteGorseller: [],
-          siteKategori: "İp",
-          siteAciklama: "",
-          siteMarka: "Alize",
-          siteVaryant: "Siyah",
-          kaynaklar: [],
-        },
-        {
-          satirNo: 3,
-          hamSatir: "Alize 3",
-          model: "M-3",
-          ad: "Alize Angora",
-          barkod: "8690001000003",
-          varyant: "Krem",
-          beden: "M",
-          marka: "Alize",
-          adet: 2,
-          birim: "adet",
-          birimFiyat: 60,
-          tutar: 120,
-          okumaGuveni: 1,
-          dogrulamaDurumu: "Araştırılamadı",
-          siteSayfa: "",
-          siteGorsel: "https://www.alize.gen.tr/img/m-3-google.jpg",
-          siteGorseller: ["https://www.alize.gen.tr/img/m-3-google.jpg"],
-          siteKategori: "",
-          siteAciklama: "",
-          siteMarka: "Alize",
-          siteVaryant: "Krem",
-          kaynaklar: [],
-        },
-      ],
-    };
-
-    const orYaniti = JSON.stringify({
-      items: [
-        {
-          row_id: "2",
-          code: "BOZUK-MODEL",
-          barcode: "9999999999999",
-          invoice_data: { quantity: 99, unit: "koli", unit_price: 999, total_amount: 9999 },
-          vixrex_product_json: {
-            title: "Alize Cotton VKN 1234567890",
-            brand: "Alize",
-            category_suggestion: "İp",
-            variant: "Kırmızı",
-            short_description: "Pamuklu ip TR330006100519786457841326 %20 iskonto",
-          },
-          validation: {
-            status: "verified",
-            official_domain: "alize.gen.tr",
-            official_product_url: "https://www.alize.gen.tr/urun/baska-sayfa",
-            matched_attributes: ["code"],
-            unmatched_attributes: [],
-          },
-          media: {
-            image_url: "https://www.alize.gen.tr/img/m-2-gercek.jpg",
-            source_url: "https://www.alize.gen.tr/urun/m-2",
-            verification_status: "verified",
-          },
-          sources: [{ url: "https://www.alize.gen.tr/urun/m-2", fetched_at: "2026-12-01", snippet: "ok" }],
-        },
-        {
-          row_id: "3",
-          code: "BOZUK-3",
-          vixrex_product_json: {
-            title: "Alize Angora Gold 1234567890",
-            brand: "Alize",
-            category_suggestion: "El Örgü İpi",
-            variant: "Pembe",
-            short_description: "Yumuşak angora ipi",
-          },
-          validation: {
-            status: "verified",
-            official_domain: "alize.gen.tr",
-            official_product_url: "https://www.alize.gen.tr/urun/m-3",
-            matched_attributes: ["code"],
-            unmatched_attributes: [],
-          },
-          media: {
-            image_url: "https://www.alize.gen.tr/theme-images/site-logo.png",
-            source_url: "https://www.alize.gen.tr/urun/m-3",
-            verification_status: "verified",
-          },
-          sources: [{ url: "https://www.alize.gen.tr/urun/m-3", fetched_at: "2026-12-01", snippet: "ok" }],
-        },
-      ],
-    });
-
-    const jobUpdates: Array<Record<string, unknown>> = [];
+    const rpcSpy = vi.fn();
     const admin = {
       from: () => ({
         select: () => ({
@@ -1570,11 +1195,11 @@ describe("Google Gemini Interactions API (background: true)", () => {
             eq: () => ({
               maybeSingle: async () => ({
                 data: {
-                  document_fingerprint: "m".repeat(64),
+                  document_fingerprint: "h".repeat(64),
                   ingest_complete: false,
                   discovery_state: {
-                    googleInteractionId: "int_mono",
-                    googleInteractionStatus: "openrouter_tamamlama",
+                    googleInteractionId: "int_pure_save_1",
+                    googleInteractionStatus: "in_progress",
                   },
                 },
                 error: null,
@@ -1582,266 +1207,23 @@ describe("Google Gemini Interactions API (background: true)", () => {
             }),
           }),
         }),
-        update: (payload: Record<string, unknown>) => {
-          jobUpdates.push(payload);
-          return { eq: () => ({ eq: async () => ({ data: null, error: null }) }) };
-        },
+        update: () => ({ eq: () => ({ eq: async () => ({ data: null, error: null }) }) }),
       }),
-      rpc: vi.fn(async () => ({
-        data: {
-          stage: "cards",
-          state: "received",
-          httpStatus: 200,
-          contentType: "application/json",
-          body: JSON.stringify({ choices: [{ message: { content: orYaniti }, finish_reason: "stop" }] }),
-          fingerprint: "m".repeat(64),
-          readResult,
-        },
-        error: null,
-      })),
-    } as unknown as SupabaseClient;
-
-    const sonuc = await arkaPlanFaturaSonucunuAl(admin, "store-m", "esnaf", jobId);
-    expect(sonuc.tamam).toBe(true);
-    expect(mockIslemKaydet).toHaveBeenCalledTimes(1);
-    const kayitGirdisi = mockIslemKaydet.mock.calls[0]?.[0];
-    expect(kayitGirdisi.providerJobId).toBe(jobId);
-    expect(kayitGirdisi.satirlar[1]).toMatchObject({
-      model: "M-2",
-      barkod: "8690001000002",
-      varyant: "Siyah",
-      beden: "L",
-      adet: 3,
-      birim: "paket",
-      alisBirimFiyat: 50,
-      satirToplam: 150,
-      siteSayfa: "https://www.alize.gen.tr/urun/m-2",
-      siteGorseller: ["https://www.alize.gen.tr/img/m-2-gercek.jpg"],
-      sonuc: "kanitli",
-    });
-    expect(kayitGirdisi.satirlar[1].siteAciklama).not.toContain("TR330006100519786457841326");
-    expect(kayitGirdisi.satirlar[1].siteAciklama).not.toContain("iskonto");
-    expect(kayitGirdisi.satirlar[2]).toMatchObject({
-      model: "M-3",
-      adet: 2,
-      alisBirimFiyat: 60,
-      siteSayfa: "https://www.alize.gen.tr/urun/m-3",
-      siteGorseller: ["https://www.alize.gen.tr/img/m-3-google.jpg"],
-      sonuc: "kanitli",
-    });
-    expect(kayitGirdisi.satirlar[2].ad).not.toContain("1234567890");
-    expect(jobUpdates[0]?.discovery_state).toMatchObject({
-      googleInteractionStatus: "completed",
-    });
-  });
-
-  it("negatif 8: google_tamamlama sirasinda state:failed veya bozuk JSON catch durumunda fail-safe Google kartlarini kaydeder", async () => {
-    const jobId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    const googlePaket = {
-      tedarikci: "",
-      tedarikciVergiNo: "",
-      tedarikciAdres: "",
-      tedarikciSite: "https://alize.gen.tr",
-      belgeAdedi: 4,
-      belgeToplami: null,
-      belgeTuru: "fatura",
-      belgeNo: "",
-      belgeTarihi: "",
-      malBedeli: null,
-      kdvTutari: null,
-      indirimTutari: null,
-      odenecekToplam: null,
-      maliyet: null,
-      gercekMaliyet: null,
-      girdiToken: 0,
-      ciktiToken: 0,
-      akilToken: 0,
-      gruplar: [],
-      uyarilar: [],
-      presetAkis: "yeni",
-      paketKaynagi: "google_tamamlama",
-      paketler: [[2]],
-      paketIndeksi: 0,
-      tamamlananSatirlar: {},
-      googleKullanim: null,
-      kartKullanimlari: [],
-      satirlar: [
-        {
-          satirNo: 1,
-          hamSatir: "Alize 1",
-          model: "M-1",
-          ad: "Alize 1",
-          barkod: "",
-          varyant: "",
-          beden: "",
-          marka: "Alize",
-          adet: 2,
-          birim: "adet",
-          birimFiyat: 40,
-          tutar: 80,
-          okumaGuveni: 1,
-          dogrulamaDurumu: "Doğrulandı",
-          siteSayfa: "https://www.alize.gen.tr/urun/1",
-          siteGorsel: "https://www.alize.gen.tr/img/1.jpg",
-          siteGorseller: ["https://www.alize.gen.tr/img/1.jpg"],
-        },
-        {
-          satirNo: 2,
-          hamSatir: "Alize 2",
-          model: "M-2",
-          ad: "Alize 2",
-          barkod: "",
-          varyant: "",
-          beden: "",
-          marka: "Alize",
-          adet: 2,
-          birim: "adet",
-          birimFiyat: 50,
-          tutar: 100,
-          okumaGuveni: 1,
-          dogrulamaDurumu: "Araştırılamadı",
-          siteSayfa: "",
-          siteGorsel: "",
-          siteGorseller: [],
-        },
-      ],
-    };
-
-    for (const durumPayload of [
-      {
-        stage: "cards",
-        state: "failed",
-        error: "OKUYUCU_ZAMAN_ASIMI",
-        fingerprint: "f".repeat(64),
-        readResult: googlePaket,
-      },
-      {
-        stage: "cards",
-        state: "received",
-        httpStatus: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ choices: [{ message: { content: "{bozuk-json" }, finish_reason: "stop" }] }),
-        fingerprint: "f".repeat(64),
-        readResult: googlePaket,
-      },
-    ]) {
-      mockIslemKaydet.mockReset();
-      mockIslemiYukle.mockReset();
-      mockTaslakYanitiHazirla.mockReset();
-      mockIslemKaydet.mockResolvedValue(jobId);
-      mockIslemiYukle.mockResolvedValue({
-        islemKimligi: jobId,
-        satirlar: [{ ad: "Alize 1" }, { ad: "Alize 2" }],
-      });
-      mockTaslakYanitiHazirla.mockResolvedValue({ tamam: true, islemKimligi: jobId });
-
-      const runUpdates: Array<Record<string, unknown>> = [];
-      const rpcSpy = vi.fn(async (ad: string) => {
-        if (ad === "get_invoice_provider_response") return { data: durumPayload, error: null };
-        return { data: null, error: null };
-      });
-      const admin = {
-        from: (tablo: string) => {
-          if (tablo === "invoice_provider_runs") {
-            return {
-              update: (payload: Record<string, unknown>) => {
-                runUpdates.push(payload);
-                return { eq: () => ({ eq: async () => ({ data: null, error: null }) }) };
-              },
-            };
-          }
-          return {
-            select: () => ({
-              eq: () => ({
-                eq: () => ({
-                  maybeSingle: async () => ({
-                    data: {
-                      document_fingerprint: "f".repeat(64),
-                      ingest_complete: false,
-                      discovery_state: {
-                        googleInteractionId: "int_fs",
-                        googleInteractionStatus: "openrouter_tamamlama",
-                      },
-                    },
-                    error: null,
-                  }),
-                }),
-              }),
-            }),
-            update: () => ({ eq: () => ({ eq: async () => ({ data: null, error: null }) }) }),
-          };
-        },
-        rpc: rpcSpy,
-      } as unknown as SupabaseClient;
-
-      const sonuc = await arkaPlanFaturaSonucunuAl(admin, "store-fs", "esnaf", jobId);
-      expect(sonuc).toEqual({ tamam: true, islemKimligi: jobId });
-      expect(mockIslemKaydet).toHaveBeenCalledTimes(1);
-      expect(mockIslemKaydet.mock.calls[0]?.[0]?.providerJobId).toBeUndefined();
-      expect(runUpdates[0]).toMatchObject({ state: "processed", error_code: null, response_body: null });
-      expect(rpcSpy).not.toHaveBeenCalledWith("fail_invoice_provider_job", expect.anything());
-    }
-  });
-
-  it("negatif 9: openrouter_tamamlama aktifken yeniden yukleme 2. Google POST atmaz ve GET OpenRouter yoluna devam eder", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
-
-    const jobId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-    const rpcSpy = vi.fn(async () => ({
-      data: { state: "queued", stage: "cards", readResult: { satirlar: [{ ad: "Ürün 1", model: "M-1" }] } },
-      error: null,
-    }));
-    const admin = {
-      from: (tablo: string) => {
-        if (tablo === "invoice_provider_runs") {
-          return {
-            select: () => ({
-              eq: () => ({
-                eq: () => ({
-                  maybeSingle: async () => ({ data: { state: "queued" }, error: null }),
-                }),
-              }),
-            }),
-          };
-        }
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => ({
-                maybeSingle: async () => ({
-                  data: {
-                    id: jobId,
-                    status: "inceleme",
-                    ingest_complete: false,
-                    document_fingerprint: "r".repeat(64),
-                    discovery_state: {
-                      googleInteractionId: "int_active_or",
-                      googleInteractionStatus: "openrouter_tamamlama",
-                    },
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          }),
-        };
-      },
       rpc: rpcSpy,
     } as unknown as SupabaseClient;
 
-    const id = await faturayiArkaPlanaGonder(admin, "store-r", "r".repeat(64), ["data:image/jpeg;base64,AA=="]);
-    expect(id).toBe(jobId);
-    expect(fetchSpy).not.toHaveBeenCalled();
-
-    const poll = await arkaPlanFaturaSonucunuAl(admin, "store-r", "esnaf", jobId);
-    expect(poll).toMatchObject({ tamam: false, hazirlaniyor: true, islemKimligi: jobId, asama: "kartlaniyor" });
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(rpcSpy).toHaveBeenCalledWith("get_invoice_provider_response", {
-      p_store_id: "store-r",
-      p_job_id: jobId,
-    });
+    const sonuc = await arkaPlanFaturaSonucunuAl(admin, "store-h", "esnaf", jobId);
+    expect(sonuc).toMatchObject({ tamam: false, hazirlaniyor: true, islemKimligi: jobId, asama: "kartlaniyor" });
+    expect(rpcSpy).not.toHaveBeenCalled();
+    expect(mockIslemKaydet).toHaveBeenCalledTimes(1);
+    const kaydedilen = mockIslemKaydet.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(kaydedilen.tedarikciSite).toBe("");
+    const satirlar = kaydedilen.satirlar as Array<Record<string, unknown>>;
+    expect(satirlar).toHaveLength(3);
+    expect(satirlar[0]).toMatchObject({ siteSayfa: "https://www.alize.gen.tr/urun/a-1", sonuc: "kanitli" });
+    expect(satirlar[1]).toMatchObject({ siteSayfa: "https://www.alize.gen.tr/urun/a-2", siteGorseller: [], sonuc: "kanitli" });
+    expect(satirlar[2]).toMatchObject({ siteSayfa: "", siteGorseller: [], sonuc: "eksik" });
+    expect(silinenler).toEqual(["https://generativelanguage.googleapis.com/v1beta/interactions/int_pure_save_1"]);
   });
 
   it("negatif 10: atomik Postgres CAS yarisinda kaybeden GET advance cagirmaz ve yarim kalan gecis (reading/received body:null) kurtarilir", async () => {
@@ -2011,11 +1393,10 @@ describe("Google Gemini Interactions API (background: true)", () => {
     vi.stubEnv("GEMINI_FATURA_EK_TALIMAT", "");
 
     const istem = googleFaturaUrunKartiIstemi();
-    expect(istem).toContain("1. Aşama (Faturayı Oku ve Üreticiye Göre Grupla)");
-    expect(istem).toContain("3. Aşama (Kendi Resmî Sitesinden Esnek Toplu Eşleştirme)");
-    expect(istem).toContain("çok markalı toptancı faturasında her üretici ayrı grup");
-    expect(istem).toContain("ilk markadan sonraki markaları asla atlama");
-    expect(istem).toContain("benzer seri veya ölçüleri model koduna göre ayır");
+    expect(istem).toContain("Kural 1");
+    expect(istem).toContain("Kural 2");
+    expect(istem).toContain("Kural 3");
+    expect(istem).toContain("ilk markadan sonraki markaları ve satırları asla atlama");
 
     const stepsVeOutputsFetcher = vi.fn(async () =>
       jsonResponse({

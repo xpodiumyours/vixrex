@@ -65,61 +65,14 @@ export interface GorselHazirlamaSonucu {
 
 const ZAMAN_ASIMI_MS = 6000;
 
-const LOGO_VEYA_TEMA_SEGMENTLERI = new Set([
-  "theme-images",
-  "theme_images",
-  "site-images",
-  "favicons",
-  "favicon",
-  "icons",
-  "sprites",
-  "branding",
-  "brand-logos",
-  "site-logos",
-  "header-logos",
-  "footer-logos",
-  "logos",
-  "logo",
-  "banners",
-  "placeholders",
-  "no-image",
-  "default-image",
-]);
-
-const TAM_LOGO_DOSYA_ADI =
-  /^(?:site|header|footer|brand|company|store|main|dark|light|white|black)?[-_]?logo(?:[-_](?:dark|light|white|black|mobile|desktop|header|footer|main|tr|en|new|v\d+|\d+x\d+))?$/;
-
-const SON_EK_LOGO_DOSYA_ADI = /[-_]logo(?:[-_](?:dark|light|white|black|tr|en|\d+x\d+))?$/;
-
-const YER_TUTUCU_DOSYA_ADI = /favicon|apple-touch-icon|placeholder|no[-_]?image|watermark/;
-
-export function logoVeyaTemaGorseliMi(adayUrl: unknown): boolean {
-  if (typeof adayUrl !== "string") return false;
-  const ham = adayUrl.trim();
-  if (!ham) return false;
-  let url: URL;
-  try {
-    url = new URL(ham);
-  } catch {
-    return false;
-  }
+function vektorDosyaUzantisiMi(url: URL): boolean {
   let pathname: string;
   try {
     pathname = decodeURIComponent(url.pathname).toLowerCase();
   } catch {
     pathname = url.pathname.toLowerCase();
   }
-  if (/\.(?:svg|ico)$/.test(pathname)) return true;
-  const segmentler = pathname.split("/").filter(Boolean);
-  if (segmentler.some((segment) => LOGO_VEYA_TEMA_SEGMENTLERI.has(segment))) return true;
-  const sonSegment = segmentler.at(-1) ?? "";
-  const dosyaAdi = sonSegment.replace(/\.[^.]+$/, "");
-  if (!dosyaAdi) return false;
-  return (
-    TAM_LOGO_DOSYA_ADI.test(dosyaAdi) ||
-    SON_EK_LOGO_DOSYA_ADI.test(dosyaAdi) ||
-    YER_TUTUCU_DOSYA_ADI.test(dosyaAdi)
-  );
+  return /\.(?:svg|ico)$/.test(pathname);
 }
 
 export async function kaynakGorseliniDogrula(
@@ -135,7 +88,7 @@ export async function kaynakGorseliniDogrula(
   if (url.protocol !== "https:" || url.username || url.password || url.port) {
     return { tamam: false, sebep: "acilmadi" };
   }
-  if (logoVeyaTemaGorseliMi(adres)) {
+  if (vektorDosyaUzantisiMi(url)) {
     return { tamam: false, sebep: "logo-veya-yer-tutucu" };
   }
 
@@ -154,7 +107,6 @@ export async function kaynakGorseliniDogrula(
   }
 
   let tur: string;
-
   let genislik: number;
   let yukseklik: number;
   try {
@@ -168,9 +120,16 @@ export async function kaynakGorseliniDogrula(
     genislik = bilgi.width ?? 0;
     yukseklik = bilgi.height ?? 0;
     if (!tur) {
-      const donusum = await goruntu.rotate().resize({
-        width: UZUN_KENAR, height: UZUN_KENAR, fit: "inside", withoutEnlargement: true,
-      }).webp().toBuffer({ resolveWithObject: true });
+      const donusum = await goruntu
+        .rotate()
+        .resize({
+          width: UZUN_KENAR,
+          height: UZUN_KENAR,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .webp()
+        .toBuffer({ resolveWithObject: true });
       bayt = new Uint8Array(donusum.data);
       genislik = donusum.info.width;
       yukseklik = donusum.info.height;
@@ -181,9 +140,6 @@ export async function kaynakGorseliniDogrula(
   }
 
   if (genislik <= 0 || yukseklik <= 0) return { tamam: false, sebep: "gorsel-degil" };
-  if (genislik > 0 && yukseklik > 0 && Math.max(genislik / yukseklik, yukseklik / genislik) > 3.2) {
-    return { tamam: false, sebep: "logo-veya-yer-tutucu" };
-  }
 
   return { tamam: true, genislik, yukseklik, tur, bayt };
 }
@@ -196,7 +152,7 @@ function alanAdiUyuyorMu(hostname: string, izinli: string[]): boolean {
 const GORSEL_ESZAMANLILIK = 3;
 const TEK_MB = 1024 * 1024;
 
-function adayUrlNormalizeEt(aday: string): { normalized: string; hostname: string } | null {
+function adayUrlNormalizeEt(aday: string): { normalized: string; hostname: string; url: URL } | null {
   let url: URL;
   try {
     url = new URL(aday.trim());
@@ -206,7 +162,7 @@ function adayUrlNormalizeEt(aday: string): { normalized: string; hostname: strin
   if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
   url.hash = "";
   url.hostname = url.hostname.toLowerCase();
-  return { normalized: url.toString(), hostname: url.hostname };
+  return { normalized: url.toString(), hostname: url.hostname, url };
 }
 
 async function kanonikWebpHazirla(bayt: Uint8Array, tur: string): Promise<Uint8Array> {
@@ -257,7 +213,11 @@ export async function kaynakGorselleriniHazirla(args: {
     }
     if (izinli.length > 0) {
       let adayHost = "";
-      try { adayHost = new URL(aday).hostname.toLowerCase().replace(/^www\./, ""); } catch { adayHost = ""; }
+      try {
+        adayHost = new URL(aday).hostname.toLowerCase().replace(/^www\./, "");
+      } catch {
+        adayHost = "";
+      }
       if (!adayHost || !alanAdiUyuyorMu(adayHost, izinli)) {
         return { durum: "red", red: { kaynakGorsel: aday, sebep: "kaynak-uyumsuz" }, altyapi: false };
       }
@@ -266,7 +226,7 @@ export async function kaynakGorselleriniHazirla(args: {
     if (!normal) {
       return { durum: "red", red: { kaynakGorsel: aday, sebep: "acilmadi" }, altyapi: false };
     }
-    if (logoVeyaTemaGorseliMi(aday)) {
+    if (vektorDosyaUzantisiMi(normal.url)) {
       return { durum: "red", red: { kaynakGorsel: aday, sebep: "logo-veya-yer-tutucu" }, altyapi: false };
     }
     if (!hostGuvenliMi(normal.hostname) || !(await hostCozumlenipGuvenliMi(normal.hostname, resolveHost))) {

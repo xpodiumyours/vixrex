@@ -27,14 +27,14 @@ it("üretici alan adı dışındaki görsel kaynak-uyumsuz diye reddedilir", asy
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-it("resmiSayfaDogrulandi true oldugunda ozel uretici CDN kabul edilir, dsmcdn.com pazaryeri reddedilir", () => {
+it("gorselAdaylariniSuz gecerli https urun gorsellerini korur, vertex yonlendirme ve vektor dosyalarini eler", () => {
   const suzulen = gorselAdaylariniSuz({
     adaylar: [
       "https://cdn.ozel-uretici.com/urun.webp",
-      "https://cdn.dsmcdn.com/mnresize/1200/1800/urun.jpg",
+      "https://vertexaisearch.cloud.google.com/grounding-api-redirect/1",
+      "https://cdn.ozel-uretici.com/ikon.svg",
+      "http://cdn.ozel-uretici.com/guvensiz.jpg",
     ],
-    tespitEdilenAlan: "ozel-uretici.com.tr",
-    resmiSayfaDogrulandi: true,
   });
   expect(suzulen).toEqual(["https://cdn.ozel-uretici.com/urun.webp"]);
 });

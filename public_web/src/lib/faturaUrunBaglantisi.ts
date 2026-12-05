@@ -5,9 +5,8 @@ import { updateRichCoreProduct } from "@/lib/productCoreServer";
 import { gorselHakKayitlariniDerle, type GorselHakDurumu } from "@/lib/faturaGorselHakDenetimi";
 import {
   alanAdiCikar,
-  kilitliResmiAlanAdiSec,
+  kanonikUrunSayfasiUrl,
   kural32NesneTemizle,
-  pazaryeriVeyaAraciMi,
 } from "@/lib/faturaUrunHazirlama";
 
 const KIMLIK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,7 +16,6 @@ export interface DogrulanmisSatir {
   sonuc: KartDurumu;
   urunId: string | null;
   izinliGorseller: Set<string>;
-  /** Görsel hak durumları: taslak kanıtına yazılır ve SQL yayın kapısında (`publish_invoice_product`) vitrin görünürlüğünü belirler. */
   gorselHakDurumlari?: ReadonlyMap<string, GorselHakDurumu>;
   katalog: Record<string, unknown> | null;
   alisBirimFiyati: number | null;
@@ -61,17 +59,11 @@ export async function satiriDogrula(
     .maybeSingle();
   if (!satir.data?.id) return null;
 
-  // Kullanım izni: kümeye yalnızca açıkça `denied` işaretlenmemiş görseller girer.
-  // `unknown` taslak kart hazırlığında kalır; vitrine çıkışta SQL yayın kapısı
-  // (`publish_invoice_product`) doğrulanmış izin arar.
-  // Süzgeç Dart/TS tarafında, `.neq()` ile değil: SQL'de `usage_status <> 'denied'`
-  // NULL satırı da düşürür; yazılmamış usage_status 'denied' sayılmamalı.
   const gorseller = await admin
     .from("invoice_image_rights")
     .select("image_url,usage_status")
     .eq("line_id", satir.data.id);
   const hakKayitlari = Array.isArray(gorseller.data) ? gorseller.data : [];
-  // Mevcut davranis korunur: unknown karta girebilir, acik ret engellenir.
   const izinli = new Set<string>(
     hakKayitlari
       .filter((kayit) => String(kayit.usage_status ?? "") !== "denied")
@@ -86,28 +78,20 @@ export async function satiriDogrula(
     satir.data.catalog_snapshot && typeof satir.data.catalog_snapshot === "object"
       ? kural32NesneTemizle(satir.data.catalog_snapshot as Record<string, unknown>)
       : null;
-  if (hamKatalog && typeof hamKatalog.kaynak === "string" && hamKatalog.kaynak.trim() && pazaryeriVeyaAraciMi(hamKatalog.kaynak)) {
-    hamKatalog.kaynak = "";
+  if (hamKatalog && typeof hamKatalog.kaynak === "string" && hamKatalog.kaynak.trim()) {
+    const gecerliSayfa = kanonikUrunSayfasiUrl(hamKatalog.kaynak);
+    hamKatalog.kaynak = gecerliSayfa ? gecerliSayfa.tamUrl : "";
   }
   const isVerisi = is.data as Record<string, unknown>;
   const satirVerisi = satir.data as Record<string, unknown>;
   const tedarikci = String(isVerisi.supplier_name ?? "");
   const tedarikciSite = typeof isVerisi.supplier_site === "string" ? isVerisi.supplier_site.trim() : "";
   const marka = String(satirVerisi.brand ?? "");
-  const markaAnahtari = harfKatla(marka);
-  const tedarikciAnahtari = harfKatla(tedarikci);
-  const siteAnahtari = harfKatla(alanAdiCikar(tedarikciSite));
-  const tedarikciMarkaUyumlu =
-    !markaAnahtari ||
-    tedarikciAnahtari.includes(markaAnahtari) ||
-    markaAnahtari.includes(tedarikciAnahtari) ||
-    siteAnahtari.includes(markaAnahtari.replace(/\s+/g, ""));
-  const resmiAlanAdi = kilitliResmiAlanAdiSec([
-    hamKatalog?.official_domain,
-    hamKatalog?.resmiAlanAdi,
-    hamKatalog?.kaynak,
-    tedarikciMarkaUyumlu ? tedarikciSite : null,
-  ]);
+  const resmiAlanAdi =
+    alanAdiCikar(hamKatalog?.kaynak) ||
+    alanAdiCikar(hamKatalog?.official_domain) ||
+    alanAdiCikar(hamKatalog?.resmiAlanAdi) ||
+    null;
 
   return {
     katalog: hamKatalog,
@@ -352,7 +336,6 @@ function metadataMiktari(kayit: Record<string, unknown>): string | null {
   return null;
 }
 
-/** Ad yazmıyorsa "Gramaj / hacim" alanından; ikisi de yoksa null. */
 function urunMiktari(kayit: Record<string, unknown>): string | null {
   return miktarImzasi(kayit.name) ?? metadataMiktari(kayit);
 }
@@ -375,13 +358,6 @@ function govdeDigeriniKapsiyor(bir: string, iki: string): boolean {
   return true;
 }
 
-/**
- * "Aynı ürün olabilir" sorusunun kuralı. Bu fonksiyon KART BİRLEŞTİRMEZ;
- * yalnız esnafa sorulacak bir aday üretir. Tahminle birleştirme yapılmaz.
- *
- * Soru yalnız barkodsuz satırda sorulur. Aynı marka + aynı miktar + farklı ad
- * yazımı gerekir; iki farklı barkod asla aday olmaz.
- */
 export function ayniUrunOlabilirMi(
   mevcut: Record<string, unknown>,
   girdi: Record<string, unknown>,
@@ -398,12 +374,9 @@ export function ayniUrunOlabilirMi(
   const miktarGirdi = urunMiktari(girdi);
   const miktarMevcut = urunMiktari(mevcut);
 
-  // Miktar iki tarafta da yazıyorsa aynı olmalı: 250 ml ile 330 ml ayrı üründür.
   if (miktarGirdi && miktarMevcut && miktarGirdi !== miktarMevcut) return false;
 
   const ayniOlcu = Boolean(miktarGirdi && miktarMevcut) && ortakKelimeVar(govdeGirdi, govdeMevcut);
-  // Miktar yazmıyorsa daha dar bir kapı: biri diğerinin kelimelerini kapsamalı
-  // (ör. "kristal toz şeker" / "toz şeker polietilen ambalaj").
   const kapsananAd = govdeDigeriniKapsiyor(govdeGirdi, govdeMevcut);
   if (!ayniOlcu && !kapsananAd) return false;
 
@@ -453,7 +426,6 @@ async function urunKimligiyleOku(
   return data as Record<string, unknown>;
 }
 
-/** Var olan karta bağlar: stok toplanır, mevcut fiyat korunur, fotoğraflar birleşir. */
 async function mevcudaBagla(
   admin: SupabaseClient,
   args: KayitGirdisi,
@@ -532,7 +504,6 @@ export async function faturaUrununuKaydet(
     .select("product_id,merge_candidate_product_id,merge_decision")
     .eq("id", args.satirId)
     .maybeSingle();
-  // Kolonlar henüz yoksa (migration sırası): satır kaydı durmaz, yalnız kilit kapalı kalır.
   if (satirDurumu.error) {
     satirDurumu = await admin
       .from("invoice_job_lines")
@@ -548,8 +519,6 @@ export async function faturaUrununuKaydet(
       if (baglanan) return baglanan;
     }
 
-    // Barkodsuz satır: ad yazımı farklıysa aynı ürün olup olmadığı makinece
-    // kanıtlanamaz. Kart sessizce açılmaz; aday gösterilip esnafa sorulur.
     if (!String(guvenliGirdi.barcode ?? "").trim()) {
       const karar = String(satirDurumu.data?.merge_decision ?? "");
       if (karar !== "ayri") {
