@@ -647,15 +647,24 @@ function kaliciKumeHatasiMi(hata: unknown, isBaslangicMs: number, simdiMs: numbe
 }
 
 function eksikGorselModelleriniSec(kartlar: readonly GoogleFaturaUrunKarti[]): GoogleFaturaUrunKarti[] {
+  const markaAlanlari = new Map<string, string>();
+  for (const kart of kartlar) {
+    const marka = (kart.brand ?? "").trim().toLocaleLowerCase("tr-TR");
+    if (marka && kart.official_domain && !markaAlanlari.has(marka)) {
+      markaAlanlari.set(marka, kart.official_domain);
+    }
+  }
   const secilenler: GoogleFaturaUrunKarti[] = [];
   const gorulenModeller = new Set<string>();
   for (const kart of kartlar) {
     if (kart.image_urls.length > 0) continue;
-    if (!kart.official_product_url && !kart.official_domain) continue;
-    const anahtar = `${(kart.brand ?? "").toLocaleLowerCase("tr-TR")}|${(kart.model ?? kart.title).toLocaleLowerCase("tr-TR")}|${(kart.variant ?? "").toLocaleLowerCase("tr-TR")}`;
+    const marka = (kart.brand ?? "").trim().toLocaleLowerCase("tr-TR");
+    const mirasAlan = kart.official_domain ?? (marka ? (markaAlanlari.get(marka) ?? null) : null);
+    if (!kart.official_product_url && !mirasAlan) continue;
+    const anahtar = `${marka}|${(kart.model ?? kart.title).toLocaleLowerCase("tr-TR")}|${(kart.variant ?? "").toLocaleLowerCase("tr-TR")}`;
     if (gorulenModeller.has(anahtar)) continue;
     gorulenModeller.add(anahtar);
-    secilenler.push(kart);
+    secilenler.push(mirasAlan && !kart.official_domain ? { ...kart, official_domain: mirasAlan } : kart);
     if (secilenler.length >= MAKS_GORSEL_TAMAMLAMA_MODELI) break;
   }
   return secilenler;
