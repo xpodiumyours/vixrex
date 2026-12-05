@@ -403,10 +403,22 @@ async function googleKartlariniDogrudanKaydet(args: {
   parmakIzi: string;
   discoveryState: Record<string, unknown>;
   interactionId: string;
+  ekSilinecekInteractionIdler?: readonly string[];
   kartlar: GoogleFaturaUrunKarti[];
   kullanim: GoogleFaturaKullanim;
 }): Promise<Record<string, unknown>> {
-  const { admin, storeId, slug, islemKimligi, parmakIzi, discoveryState, interactionId, kartlar, kullanim } = args;
+  const {
+    admin,
+    storeId,
+    slug,
+    islemKimligi,
+    parmakIzi,
+    discoveryState,
+    interactionId,
+    ekSilinecekInteractionIdler,
+    kartlar,
+    kullanim,
+  } = args;
   const satirlar = googleKartlariniSatirlaraCevir(kartlar);
   const belgeAdedi = googleKartlariBelgeAdedi(kartlar);
   const beklemeVar = satirlar.some((satir) => satir.sonuc !== "kanitli");
@@ -467,8 +479,11 @@ async function googleKartlariniDogrudanKaydet(args: {
     .eq("id", islemKimligi)
     .eq("store_id", storeId);
 
-  await googleFaturaInteractionSil(interactionId);
   if (guncellemeHatasi) throw new Error("FATURA_KAYDI_EKSIK");
+  const silinecekler = [interactionId, ...(ekSilinecekInteractionIdler ?? [])].filter(Boolean);
+  if (silinecekler.length > 0) {
+    await Promise.allSettled(silinecekler.map((silId) => googleFaturaInteractionSil(silId)));
+  }
   try {
     const kayit = await islemiYukle(admin, storeId, islemKimligi);
     if (kayit?.satirlar?.length) {
@@ -614,10 +629,22 @@ async function googleOpenRouterYedekSigortasinaDevret(args: {
   parmakIzi: string;
   discoveryState: Record<string, unknown>;
   interactionId: string;
+  ekSilinecekInteractionIdler?: readonly string[];
   kartlar: GoogleFaturaUrunKarti[];
   kullanim: GoogleFaturaKullanim;
 }): Promise<Record<string, unknown>> {
-  const { admin, storeId, slug, islemKimligi, parmakIzi, discoveryState, interactionId, kartlar, kullanim } = args;
+  const {
+    admin,
+    storeId,
+    slug,
+    islemKimligi,
+    parmakIzi,
+    discoveryState,
+    interactionId,
+    ekSilinecekInteractionIdler,
+    kartlar,
+    kullanim,
+  } = args;
   const eksikSatirlar = kartlar
     .map((kart, sira) => (!kart.image_urls.length || !kart.official_product_url ? sira + 1 : 0))
     .filter((satirNo) => satirNo > 0);
@@ -632,6 +659,7 @@ async function googleOpenRouterYedekSigortasinaDevret(args: {
       parmakIzi,
       discoveryState,
       interactionId,
+      ekSilinecekInteractionIdler,
       kartlar,
       kullanim,
     });
@@ -700,7 +728,10 @@ async function googleOpenRouterYedekSigortasinaDevret(args: {
       .eq("store_id", storeId);
     if (durumHatasi) throw new Error("DISCOVERY_HATASI");
 
-    await googleFaturaInteractionSil(interactionId);
+    const silinecekler = [interactionId, ...(ekSilinecekInteractionIdler ?? [])].filter(Boolean);
+    if (silinecekler.length > 0) {
+      await Promise.allSettled(silinecekler.map((silId) => googleFaturaInteractionSil(silId)));
+    }
     return bekleyenFaturaYaniti(islemKimligi, "kartlaniyor", beklemeSatirOzetiCikar(googleOkuma));
   } catch {
     return googleKartlariniDogrudanKaydet({
@@ -711,6 +742,7 @@ async function googleOpenRouterYedekSigortasinaDevret(args: {
       parmakIzi,
       discoveryState,
       interactionId,
+      ekSilinecekInteractionIdler,
       kartlar,
       kullanim,
     });
@@ -1131,9 +1163,6 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
       ...tamamlananKumeler.map((k) => k.kullanim),
     ]);
 
-    await Promise.allSettled(
-      silinecekInteractionIdler.map((id) => googleFaturaInteractionSil(id)),
-    );
     const sonuc =
       !tamamlananKumeler.length && openRouterPrizAnahtari()
         ? await googleOpenRouterYedekSigortasinaDevret({
@@ -1148,6 +1177,7 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
               kumeIsleri: guncelKumeIsleri,
             },
             interactionId: "",
+            ekSilinecekInteractionIdler: silinecekInteractionIdler,
             kartlar: birlesikKartlar,
             kullanim: toplamKullanim,
           })
@@ -1163,6 +1193,7 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
               kumeIsleri: guncelKumeIsleri,
             },
             interactionId: "",
+            ekSilinecekInteractionIdler: silinecekInteractionIdler,
             kartlar: birlesikKartlar,
             kullanim: toplamKullanim,
           });

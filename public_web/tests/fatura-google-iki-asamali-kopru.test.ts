@@ -1908,6 +1908,9 @@ describe("2 Aşamalı Resmi @google/genai Fatura Köprüsü", () => {
         }),
         update: (payload: Record<string, unknown>) => {
           updatePayloads.push(payload);
+          if (payload.status === "eslestirme") {
+            olaylar.push("db_eslestirme_yazildi");
+          }
           if (payload.discovery_state && typeof payload.discovery_state === "object") {
             for (const anahtar of Object.keys(discoveryState)) {
               delete discoveryState[anahtar];
@@ -1944,7 +1947,8 @@ describe("2 Aşamalı Resmi @google/genai Fatura Köprüsü", () => {
     );
     expect(kumeMetin).toContain("ocak üstü ile elektrikli ürün");
     expect(kumeMetin).toContain("kategori/koleksiyon sayfası yerine tekil ürün detay sayfasını");
-    expect(kumeMetin).toContain("yalnızca o varyantın farklı açı fotoğraflarını image_urls dizisine ekle");
+    expect(kumeMetin).toContain("farklı model/stok koduna ait başka ürünler");
+    expect(kumeMetin).toContain("selected_image_url alanında o varyantı gösteren fotoğrafı seç");
     expect(kumeMetin).toContain("\nSeri numarasını başlığa ekleme.\n");
     expect(kumeMetin).toContain('"supplier_hint":"Anadolu Teknik Dağıtım A.Ş. VKN"');
     expect(kumeMetin).not.toContain("Kural 32");
@@ -1961,6 +1965,7 @@ describe("2 Aşamalı Resmi @google/genai Fatura Köprüsü", () => {
     });
     expect(olaylar).toEqual([
       "delete:int_doc_fast",
+      "db_eslestirme_yazildi",
       "delete:int_kume_fast",
       "taslak_hazirla",
     ]);

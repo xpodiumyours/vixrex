@@ -1553,7 +1553,7 @@ const GOOGLE_URETICI_KUMESI_ISTEMI = [
   "Aynı model veya stok kodunu paylaşan farklı ürün cinslerini (ör. ocak üstü ile elektrikli ürün) birbirine karıştırma; faturadaki ürün cinsi ve özel seri adıyla birebir örtüşen ürünü seç, faturadaki gerçek seri adını başka bir seri adıyla değiştirme ve kategori/koleksiyon sayfası yerine tekil ürün detay sayfasını (alt sayfa çözümlenemiyorsa doğrulanan https://<official_domain> kök adresini) official_product_url alanına yaz.",
   TURKIYE_FATURA_KISALTMA_TALIMATI,
   "selected_image_url ve image_urls alanlarında logo, favicon, tema görseli, banner, ikon veya SVG/ICO yasaktır; resmî üretici/marka ve kurumsal e-ticaret CDN ürün fotoğrafları korunur.",
-  "Sayfada farklı alt kodlu ürünler veya satırdaki açık variant değeriyle çelişen başka renk seçenekleri varsa bunları karıştırma; satırda belirli bir variant yazılıysa yalnızca o varyantın farklı açı fotoğraflarını image_urls dizisine ekle.",
+  "Sayfada farklı model/stok koduna ait başka ürünler, aksesuarlar veya farklı seriler yer alıyorsa bunların fotoğraflarını image_urls dizisine karıştırma; satırda variant doluysa selected_image_url alanında o varyantı gösteren fotoğrafı seç.",
   "Üreticinin gerçekten resmî web sitesi yoksa veya ürün resmî sitede bulunmuyorsa sahte URL üretmeden official_domain, official_product_url ve selected_image_url alanlarını null, image_urls alanını [] döndür.",
   "Girdideki her row_id satırını aynı row_id ile eksiksiz döndür; unit_price ve quantity alanlarını null bırakabilirsin, sunucu belge verisinden birleştirir.",
 ].join("\n");
