@@ -21,7 +21,11 @@ import {
 import { faturaSatiriniAktar } from "@/lib/faturaPresetAktarimi";
 import { islemKaydet } from "@/lib/faturaIslemKaydi";
 import { islemiYukle } from "@/lib/faturaIslemOku";
-import { faturaTaslakYanitiniHazirla } from "@/lib/faturaOtomatikTaslakKaydi";
+import {
+  faturaArkaPlanTaslakKirasiAl,
+  faturaArkaPlanTaslakKirasiniBirak,
+  faturaTaslakYanitiniHazirla,
+} from "@/lib/faturaOtomatikTaslakKaydi";
 import {
   akis,
   kartPresetIstekGovdesi,
@@ -157,15 +161,24 @@ function ortakGoogleResmiAlani(kartlar: GoogleFaturaUrunKarti[]): string {
   return resmiAlanAdiUygunMu(`https://${tekAlan}`, null, { gorsel: false }) ? `https://${tekAlan}` : "";
 }
 
+const ESZAMANLI_R2_ISITMA = 4;
+const R2_ISITMA_SURESI_MS = 45_000;
+
 function gecerliBelgeTutari(deger: unknown): number | null {
   return typeof deger === "number" && Number.isFinite(deger) && deger >= 0 ? deger : null;
 }
 
-function ipucuResmiSitesi(deger: unknown): string {
-  const alan = alanAdiCikar(typeof deger === "string" ? deger : null);
-  if (!alan) return "";
-  const aday = `https://${alan}`;
-  return resmiAlanAdiUygunMu(aday, null, { gorsel: false }) ? aday : "";
+function belgeTutarlariniCoz(discoveryState?: Record<string, unknown> | null): {
+  malBedeli: number | null;
+  kdvTutari: number | null;
+  odenecekToplam: number | null;
+  belgeToplami: number | null;
+} {
+  const malBedeli = gecerliBelgeTutari(discoveryState?.belgeMalBedeli);
+  const kdvTutari = gecerliBelgeTutari(discoveryState?.belgeKdvTutari);
+  const odenecekToplam = gecerliBelgeTutari(discoveryState?.belgeToplami);
+  const belgeToplami = kdvTutari !== null ? (odenecekToplam ?? malBedeli) : malBedeli;
+  return { malBedeli, kdvTutari, odenecekToplam, belgeToplami };
 }
 
 function kumeGorselleriniArkaPlandaIsit(
@@ -186,15 +199,24 @@ function kumeGorselleriniArkaPlandaIsit(
     .filter((is) => is.adaylar.length > 0);
   if (!isler.length) return;
   const calistir = async () => {
+    const sonTarih = Date.now() + R2_ISITMA_SURESI_MS;
+    let sira = 0;
+    const isciSayisi = Math.min(ESZAMANLI_R2_ISITMA, isler.length);
     await Promise.allSettled(
-      isler.map((is) =>
-        kaynakGorselleriniHazirla({
-          admin,
-          slug,
-          kaynakSayfa: is.kaynakSayfa,
-          adaylar: is.adaylar,
-        }),
-      ),
+      Array.from({ length: isciSayisi }, async () => {
+        while (sira < isler.length) {
+          const i = sira;
+          sira += 1;
+          if (Date.now() >= sonTarih) break;
+          await kaynakGorselleriniHazirla({
+            admin,
+            slug,
+            kaynakSayfa: isler[i].kaynakSayfa,
+            adaylar: isler[i].adaylar,
+            sonTarih,
+          });
+        }
+      }),
     );
   };
   try {
@@ -208,14 +230,9 @@ function googleOkumaKur(
   kartlar: GoogleFaturaUrunKarti[],
   discoveryState?: Record<string, unknown>,
 ): GoruSonucu {
-  const tedarikci = kural32MetinTemizle(
-    typeof discoveryState?.tedarikciAdiIpucu === "string" ? discoveryState.tedarikciAdiIpucu : "",
-  );
-  const malBedeli = gecerliBelgeTutari(discoveryState?.belgeMalBedeli);
-  const odenecekToplam = gecerliBelgeTutari(discoveryState?.belgeToplami);
-  const belgeToplami = odenecekToplam ?? malBedeli;
+  const { malBedeli, kdvTutari, odenecekToplam, belgeToplami } = belgeTutarlariniCoz(discoveryState);
   return {
-    tedarikci,
+    tedarikci: "",
     tedarikciVergiNo: "",
     tedarikciAdres: "",
     tedarikciSite: ortakGoogleResmiAlani(kartlar),
@@ -226,7 +243,7 @@ function googleOkumaKur(
     belgeNo: "",
     belgeTarihi: "",
     malBedeli,
-    kdvTutari: null,
+    kdvTutari,
     indirimTutari: null,
     odenecekToplam,
     maliyet: null,
@@ -404,20 +421,15 @@ async function googleKartlariniDogrudanKaydet(args: {
     },
   };
 
-  const tedarikci = kural32MetinTemizle(
-    typeof discoveryState.tedarikciAdiIpucu === "string" ? discoveryState.tedarikciAdiIpucu : "",
-  );
-  const tedarikciSite = ortakGoogleResmiAlani(kartlar) || ipucuResmiSitesi(discoveryState.tedarikciSiteIpucu);
-  const malBedeli = gecerliBelgeTutari(discoveryState.belgeMalBedeli);
-  const odenecekToplam = gecerliBelgeTutari(discoveryState.belgeToplami);
-  const belgeToplami = odenecekToplam ?? malBedeli;
+  const tedarikciSite = ortakGoogleResmiAlani(kartlar);
+  const { malBedeli, kdvTutari, odenecekToplam, belgeToplami } = belgeTutarlariniCoz(discoveryState);
 
   const id = await islemKaydet({
     slug,
     parmakIzi,
     belgeAdedi,
     belgeToplami,
-    tedarikci,
+    tedarikci: "",
     tedarikciVergiNo: "",
     tedarikciAdres: "",
     tedarikciSite,
@@ -427,7 +439,7 @@ async function googleKartlariniDogrudanKaydet(args: {
     belgeNo: "",
     belgeTarihi: "",
     malBedeli,
-    kdvTutari: null,
+    kdvTutari,
     indirimTutari: null,
     odenecekToplam,
     aramaDurumu,
@@ -440,6 +452,11 @@ async function googleKartlariniDogrudanKaydet(args: {
       status: beklemeVar ? "inceleme" : "eslestirme",
       document_adet: belgeAdedi,
       document_type: "fatura",
+      goods_total: malBedeli,
+      vat_total: kdvTutari,
+      document_total: belgeToplami,
+      payable_total: odenecekToplam,
+      supplier_site: tedarikciSite,
       discovery_state: {
         ...discoveryState,
         googleInteractionStatus: "completed",
@@ -455,7 +472,14 @@ async function googleKartlariniDogrudanKaydet(args: {
   try {
     const kayit = await islemiYukle(admin, storeId, islemKimligi);
     if (kayit?.satirlar?.length) {
-      return await faturaTaslakYanitiniHazirla(admin, storeId, slug, kayit);
+      const kira = await faturaArkaPlanTaslakKirasiAl(admin, storeId, islemKimligi);
+      if (kira.alindi) {
+        try {
+          return await faturaTaslakYanitiniHazirla(admin, storeId, slug, kayit);
+        } finally {
+          await faturaArkaPlanTaslakKirasiniBirak(admin, storeId, islemKimligi, kira.token);
+        }
+      }
     }
   } catch {
     void 0;
@@ -528,6 +552,11 @@ async function googleTamamlamaFailSafeKaydet(args: {
         status: beklemeVar ? "inceleme" : "eslestirme",
         document_adet: belgeAdedi,
         document_type: paketDurumu.belgeTuru || "fatura",
+        goods_total: paketDurumu.malBedeli ?? null,
+        vat_total: paketDurumu.kdvTutari ?? null,
+        document_total: paketDurumu.belgeToplami ?? null,
+        payable_total: paketDurumu.odenecekToplam ?? null,
+        supplier_site: paketDurumu.tedarikciSite ?? "",
         discovery_state: {
           ...(discoveryState ?? {}),
           googleInteractionStatus: "completed",
@@ -872,7 +901,13 @@ async function googleBelgeOkumaAsamasiniIsle(args: {
       slug,
       islemKimligi,
       parmakIzi,
-      discoveryState: { ...discoveryState, googleAsama: "tamamlandi" },
+      discoveryState: {
+        ...discoveryState,
+        googleAsama: "tamamlandi",
+        belgeMalBedeli: durum.malBedeli ?? null,
+        belgeKdvTutari: durum.kdvTutari ?? null,
+        belgeToplami: durum.belgeToplami ?? null,
+      },
       interactionId,
       kartlar: birlesikKartlar,
       kullanim: durum.kullanim,
@@ -889,8 +924,8 @@ async function googleBelgeOkumaAsamasiniIsle(args: {
         belgeSatirlari: durum.satirlar,
         belgeKullanim: durum.kullanim,
         tedarikciSiteIpucu: durum.tedarikciSiteIpucu,
-        tedarikciAdiIpucu: durum.tedarikciAdiIpucu ?? null,
         belgeMalBedeli: durum.malBedeli ?? null,
+        belgeKdvTutari: durum.kdvTutari ?? null,
         belgeToplami: durum.belgeToplami ?? null,
         kumeIsleri,
       },
@@ -1096,6 +1131,9 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
       ...tamamlananKumeler.map((k) => k.kullanim),
     ]);
 
+    await Promise.allSettled(
+      silinecekInteractionIdler.map((id) => googleFaturaInteractionSil(id)),
+    );
     const sonuc =
       !tamamlananKumeler.length && openRouterPrizAnahtari()
         ? await googleOpenRouterYedekSigortasinaDevret({
@@ -1129,9 +1167,6 @@ async function googleUreticiEslestirmeAsamasiniIsle(args: {
             kullanim: toplamKullanim,
           });
     kiraTemizlendi = true;
-    await Promise.allSettled(
-      silinecekInteractionIdler.map((id) => googleFaturaInteractionSil(id)),
-    );
     return sonuc;
   } finally {
     if (!kiraTemizlendi) {

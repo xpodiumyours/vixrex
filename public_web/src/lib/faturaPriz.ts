@@ -1270,7 +1270,7 @@ export interface GoogleBelgeOkumaSatiri {
 export const GOOGLE_FATURA_BELGE_OKUMA_SEMASI = {
   type: "object",
   additionalProperties: false,
-  required: ["supplier_website_hint", "supplier_name_hint", "subtotal_amount", "total_amount", "items"],
+  required: ["supplier_website_hint", "supplier_name_hint", "subtotal_amount", "vat_amount", "total_amount", "items"],
   properties: {
     supplier_website_hint: {
       type: ["string", "null"],
@@ -1279,6 +1279,9 @@ export const GOOGLE_FATURA_BELGE_OKUMA_SEMASI = {
       type: ["string", "null"],
     },
     subtotal_amount: {
+      type: ["number", "null"],
+    },
+    vat_amount: {
       type: ["number", "null"],
     },
     total_amount: {
@@ -1327,7 +1330,7 @@ const GOOGLE_FATURA_BELGE_OKUMA_ISTEMI = [
   "Fatura başlığında veya satıcı/tedarikçi bölümünde geçen üretici veya firma adını (VKN, TCKN, IBAN, adres ve telefon olmadan yalnızca unvan/marka adı olarak) supplier_name_hint alanına yaz (yoksa null döndür).",
   "Üretici/toptancı ve esnaf VKN, TCKN, IBAN, ETTN, fatura numarası, seri, cari kodu, adres, özel iskonto ve vade/çek gibi ticari sırları kesinlikle yok say ve hiçbir alanda yer verme.",
   "Ürünün birim alış fiyatını sayısal değer olarak unit_price alanına yaz (okunamıyorsa null); raw_product_name alanına kesinlikle alış fiyatı veya tutar yazma.",
-  "Belgede KDV hariç mal/hizmet ara toplamı açıkça yazıyorsa sayısal değer olarak subtotal_amount alanına, vergiler dahil ödenecek genel toplam yazıyorsa sayısal değer olarak total_amount alanına yaz (yazmıyorsa null döndür).",
+  "Belgede KDV hariç mal/hizmet ara toplamı açıkça yazıyorsa subtotal_amount alanına, toplam KDV tutarı yazıyorsa vat_amount alanına, vergiler dahil ödenecek genel toplam yazıyorsa total_amount alanına sayısal değer olarak yaz (ilgili alan belgede açıkça yazmıyorsa null döndür).",
 ].join("\n");
 
 export type GoogleBelgeOkumaDurum =
@@ -1339,6 +1342,7 @@ export type GoogleBelgeOkumaDurum =
       tedarikciSiteIpucu: string | null;
       tedarikciAdiIpucu: string | null;
       malBedeli: number | null;
+      kdvTutari: number | null;
       belgeToplami: number | null;
       kullanim: GoogleFaturaKullanim;
     };
@@ -1417,6 +1421,13 @@ export async function googleFaturaBelgeOkumaDurumOku(
     cozum.cozulen.subtotal_amount >= 0
       ? cozum.cozulen.subtotal_amount
       : null;
+  const kdvTutari =
+    cozum &&
+    typeof cozum.cozulen.vat_amount === "number" &&
+    Number.isFinite(cozum.cozulen.vat_amount) &&
+    cozum.cozulen.vat_amount >= 0
+      ? cozum.cozulen.vat_amount
+      : null;
   const belgeToplami =
     cozum &&
     typeof cozum.cozulen.total_amount === "number" &&
@@ -1466,7 +1477,7 @@ export async function googleFaturaBelgeOkumaDurumOku(
   });
 
   const kullanim = googleInteractionKullaniminiCoz(sonuc.veri);
-  return { durum: "completed", satirlar, tedarikciSiteIpucu, tedarikciAdiIpucu, malBedeli, belgeToplami, kullanim };
+  return { durum: "completed", satirlar, tedarikciSiteIpucu, tedarikciAdiIpucu, malBedeli, kdvTutari, belgeToplami, kullanim };
 }
 
 export const MAKS_GOOGLE_KUME_SATIRI = 15;
@@ -1542,7 +1553,7 @@ const GOOGLE_URETICI_KUMESI_ISTEMI = [
   "Aynı model veya stok kodunu paylaşan farklı ürün cinslerini (ör. ocak üstü ile elektrikli ürün) birbirine karıştırma; faturadaki ürün cinsi ve özel seri adıyla birebir örtüşen ürünü seç, faturadaki gerçek seri adını başka bir seri adıyla değiştirme ve kategori/koleksiyon sayfası yerine tekil ürün detay sayfasını (alt sayfa çözümlenemiyorsa doğrulanan https://<official_domain> kök adresini) official_product_url alanına yaz.",
   TURKIYE_FATURA_KISALTMA_TALIMATI,
   "selected_image_url ve image_urls alanlarında logo, favicon, tema görseli, banner, ikon veya SVG/ICO yasaktır; resmî üretici/marka ve kurumsal e-ticaret CDN ürün fotoğrafları korunur.",
-  "Ürün sayfasında birden fazla renk, desen veya alt model yer alıyorsa selected_image_url ve image_urls alanlarına diğer renk veya alt modellerin fotoğraflarını karıştırma; yalnızca satırdaki ürüne ve varyanta ait fotoğrafları al.",
+  "Sayfada farklı alt kodlu ürünler veya satırdaki açık variant değeriyle çelişen başka renk seçenekleri varsa bunları karıştırma; satırda belirli bir variant yazılıysa yalnızca o varyantın farklı açı fotoğraflarını image_urls dizisine ekle.",
   "Üreticinin gerçekten resmî web sitesi yoksa veya ürün resmî sitede bulunmuyorsa sahte URL üretmeden official_domain, official_product_url ve selected_image_url alanlarını null, image_urls alanını [] döndür.",
   "Girdideki her row_id satırını aynı row_id ile eksiksiz döndür; unit_price ve quantity alanlarını null bırakabilirsin, sunucu belge verisinden birleştirir.",
 ].join("\n");
