@@ -271,7 +271,7 @@ export function KesfetIcerik({
     : aciklama;
 
   return (
-    <main className="kesfet-ambient min-h-full min-w-0 bg-lp-bg-editor text-lp-text">
+    <main className="kesfet-ambient min-h-full min-w-0 bg-lp-bg-editor text-lp-text min-[901px]:pb-28">
       <MascotFab mesajGoster={false} onToggle={() => router.push("/app/vixrex")} />
 
       <section className="pb-[84px] min-[901px]:pb-0" aria-labelledby="kesfet-baslik">
@@ -449,7 +449,7 @@ export function KesfetIcerik({
           </div>
         ) : (
           <ul
-            className="grid grid-cols-1 gap-3 p-3 sm:gap-4 min-[700px]:grid-cols-3 min-[901px]:pb-28 min-[1000px]:grid-cols-4 min-[1000px]:gap-5"
+            className="grid grid-cols-1 gap-3 p-3 sm:gap-4 min-[700px]:grid-cols-3 min-[1200px]:grid-cols-4 min-[1200px]:gap-5"
             aria-label="Vitrinler"
           >
             {filtreliVitrinler.map((vitrin, index) => (

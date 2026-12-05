@@ -151,7 +151,15 @@ describe("InvoiceToProducts WhatsApp izin kutusu temizligi ve arayuz hizalamasi"
       resolve(__dirname, "../src/components/kesfet/KesfetIcerik.tsx"),
       "utf-8",
     );
-    expect(kesfetKaynak).toContain("min-[901px]:pb-28");
+    expect(kesfetKaynak).toContain("text-lp-text min-[901px]:pb-28");
+    expect(kesfetKaynak).toContain("min-[1200px]:grid-cols-4");
+    expect(kesfetKaynak).not.toContain("min-[1000px]:grid-cols-4");
+
+    const faturaCss = readFileSync(
+      resolve(__dirname, "../src/components/owner/faturaAkis.css"),
+      "utf-8",
+    );
+    expect(faturaCss).not.toContain("fatura-izin-paneli");
 
     const kartKaynak = readFileSync(
       resolve(__dirname, "../src/components/kesfet/VitrinKarti.tsx"),
