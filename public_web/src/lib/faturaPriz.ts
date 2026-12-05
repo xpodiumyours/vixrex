@@ -509,22 +509,7 @@ function alintiAraliklaOrtusurMu(alinti: GoogleAlinti, aralik: BaytAraligi | nul
   return false;
 }
 
-function birinciTarafGorselKoku(
-  imageUrls: readonly string[],
-  tespitEdilenAlan: string,
-): string | null {
-  for (const url of imageUrls) {
-    try {
-      const origin = new URL(url).origin;
-      if (resmiAlanAdiUygunMu(origin, tespitEdilenAlan, { gorsel: false })) {
-        return origin;
-      }
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
+
 
 function googleFaturaHamKartlariCoz(
   hamMetin: string,
@@ -562,48 +547,46 @@ function googleFaturaHamKartlariCoz(
     const fallbackAlan = cokSatirliMi
       ? kilitliResmiAlanAdiSec(satirAlintiUrlleri)
       : kilitliResmiAlanAdiSec(webUrller);
-    const tespitEdilenAlan =
-      kilitliResmiAlanAdiSec([temiz.official_domain, temiz.official_product_url]) ?? fallbackAlan;
 
+    const adaySayfa = metinVeyaNull(temiz.official_product_url);
     let dogrulanmisSayfa: string | null = null;
-    if (tespitEdilenAlan) {
-      const adaySayfa = metinVeyaNull(temiz.official_product_url);
-      if (adaySayfa && resmiAlanAdiUygunMu(adaySayfa, tespitEdilenAlan, { gorsel: false })) {
-        dogrulanmisSayfa = adaySayfa;
-      } else {
-        const satirAlintiSayfa =
-          satirAlintiUrlleri.find((url) =>
-            resmiAlanAdiUygunMu(url, tespitEdilenAlan, { gorsel: false }),
-          ) ?? null;
-        if (satirAlintiSayfa) {
-          dogrulanmisSayfa = satirAlintiSayfa;
-        } else if (!cokSatirliMi) {
-          dogrulanmisSayfa =
-            webUrller.find((url) =>
-              resmiAlanAdiUygunMu(url, tespitEdilenAlan, { gorsel: false }),
-            ) ?? null;
-        }
-      }
+    if (adaySayfa && resmiAlanAdiUygunMu(adaySayfa, null, { gorsel: false })) {
+      dogrulanmisSayfa = adaySayfa;
+    } else {
+      dogrulanmisSayfa =
+        satirAlintiUrlleri.find((url) =>
+          resmiAlanAdiUygunMu(url, null, { gorsel: false }),
+        ) ??
+        (!cokSatirliMi
+          ? webUrller.find((url) =>
+              resmiAlanAdiUygunMu(url, null, { gorsel: false }),
+            ) ?? null
+          : null);
     }
+
+    const tespitEdilenAlan =
+      kilitliResmiAlanAdiSec([dogrulanmisSayfa, temiz.official_domain, temiz.official_product_url]) ?? fallbackAlan;
 
     const hamGorseller = Array.isArray(temiz.image_urls) ? temiz.image_urls : [];
     const tumAdaylar = cokSatirliMi ? hamGorseller : [...hamGorseller, ...gorselUrller];
-    const imageUrls = tespitEdilenAlan
-      ? gorselAdaylariniSuz({
-          adaylar: tumAdaylar,
-          seciliGorsel: temiz.selected_image_url,
-          tespitEdilenAlan,
-          resmiSayfaDogrulandi: Boolean(dogrulanmisSayfa),
-        })
-      : [];
+    const imageUrls = gorselAdaylariniSuz({
+      adaylar: tumAdaylar,
+      seciliGorsel: temiz.selected_image_url,
+      tespitEdilenAlan,
+    });
 
     let officialProductUrl: string | null = dogrulanmisSayfa;
-    if (tespitEdilenAlan && !officialProductUrl && imageUrls.length > 0) {
+    if (!officialProductUrl && tespitEdilenAlan && imageUrls.length > 0) {
       officialProductUrl =
         webUrller.find((url) =>
           resmiAlanAdiUygunMu(url, tespitEdilenAlan, { gorsel: false }),
         ) ??
-        birinciTarafGorselKoku(imageUrls, tespitEdilenAlan);
+        (!cokSatirliMi
+          ? webUrller.find((url) =>
+              resmiAlanAdiUygunMu(url, null, { gorsel: false }),
+            ) ?? null
+          : null) ??
+        `https://${tespitEdilenAlan}`;
     }
 
     const officialDomain = tespitEdilenAlan

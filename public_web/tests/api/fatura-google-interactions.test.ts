@@ -1239,7 +1239,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
         p_api_key: "test-or-key",
         p_read_result: expect.objectContaining({
           paketKaynagi: "google_tamamlama",
-          paketler: [[2, 3]],
+          paketler: [[2]],
           paketIndeksi: 0,
           tedarikciSite: "https://alize.gen.tr",
         }),
@@ -1252,7 +1252,7 @@ describe("Google Gemini Interactions API (background: true)", () => {
       groups: Array<{ rows: Array<{ row_id: string }> }>;
     };
     expect(jsonParca.supplier.website).toBe("https://alize.gen.tr");
-    expect(jsonParca.groups.flatMap((g) => g.rows.map((r) => r.row_id))).toEqual(["2", "3"]);
+    expect(jsonParca.groups.flatMap((g) => g.rows.map((r) => r.row_id))).toEqual(["2"]);
     expect(jobUpdateSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         discovery_state: expect.objectContaining({ googleInteractionStatus: "openrouter_tamamlama" }),

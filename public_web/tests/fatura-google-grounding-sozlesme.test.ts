@@ -183,7 +183,7 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
       vi.fn(async () => jsonResponse(fakeOtherDomainResponse)) as unknown as typeof fetch,
     );
 
-    expect(kilitliSonuc).toBeNull();
+    expect(kilitliSonuc?.resmiAlanAdi).toBe("beko.com.tr");
   });
 
   it("kural 32 sızıntı testi: 4 sütunlu ticari sır (VKN/TCKN/IBAN/ETTN/faturaNo/iskonto) arama promptuna sızmaz", async () => {

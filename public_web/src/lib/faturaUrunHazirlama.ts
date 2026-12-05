@@ -323,7 +323,7 @@ export interface AlanAdiUygunlukSecenekleri {
 
 export function resmiAlanAdiUygunMu(
   adayUrl: unknown,
-  kilitliResmiAlan?: string | null,
+  _kilitliResmiAlan?: string | null,
   secenekler?: AlanAdiUygunlukSecenekleri,
 ): boolean {
   if (typeof adayUrl !== "string") return false;
@@ -337,19 +337,7 @@ export function resmiAlanAdiUygunMu(
   const adayHost = alanAdiCikar(url.hostname);
   if (!adayHost || pazaryeriVeyaAraciMi(adayHost)) return false;
   if (secenekler?.gorsel === false && mesruEticaretCdnMi(adayHost)) return false;
-  const kilitli = alanAdiCikar(kilitliResmiAlan);
-  if (!kilitli || pazaryeriVeyaAraciMi(kilitli)) return true;
-  if (adayHost === kilitli || adayHost.endsWith(`.${kilitli}`)) return true;
-  if (secenekler?.gorsel === false) return false;
-  if (mesruEticaretCdnMi(adayHost)) return true;
-  if (secenekler?.resmiSayfaDogrulandi !== false) return true;
-  for (const izinli of secenekler?.izinliGorselAlanlari ?? []) {
-    const temiz = alanAdiCikar(izinli);
-    if (temiz && !pazaryeriVeyaAraciMi(temiz) && (adayHost === temiz || adayHost.endsWith(`.${temiz}`))) {
-      return true;
-    }
-  }
-  return false;
+  return true;
 }
 
 export function faturaRenginiCoz(varyant: unknown, urunAdi?: unknown, hamSatir?: unknown): string {

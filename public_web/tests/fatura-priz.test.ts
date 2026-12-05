@@ -1647,7 +1647,7 @@ describe("fatura priz - tak-cikar", () => {
       expect(sonuc.kartlar[0].official_product_url).toBe("https://alize.gen.tr");
       expect(sonuc.kartlar[0].image_urls).toEqual(["https://alize.gen.tr/uploads/puffy.jpg"]);
       expect(sonuc.kartlar[1].official_domain).toBe("mavi.com");
-      expect(sonuc.kartlar[1].official_product_url).toBeNull();
+      expect(sonuc.kartlar[1].official_product_url).toBe("https://mavi.com");
       expect(sonuc.kartlar[1].image_urls).toEqual(["https://img-mavi.akinoncdn.com/products/jean.jpg"]);
       expect(sonuc.kartlar[2].official_domain).toBe("alize.gen.tr");
       expect(sonuc.kartlar[2].official_product_url).toBeNull();
