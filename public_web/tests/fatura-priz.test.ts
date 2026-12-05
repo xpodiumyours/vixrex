@@ -331,7 +331,6 @@ describe("fatura priz - tak-cikar", () => {
       selected_image_url: "https://www.vestel.com.tr/media/55ua9600-front.jpg",
       image_urls: [
         "https://www.vestel.com.tr/media/55ua9600-front.jpg",
-        "https://www.vestel.com.tr/media/55ua9600-side.webp",
       ],
       grounding_sources: ["https://www.vestel.com.tr/vestel-55ua9600"],
     });
@@ -1445,8 +1444,8 @@ describe("fatura priz - tak-cikar", () => {
           short_description: null,
           official_domain: "firma.com.tr",
           official_product_url: "https://firma.com.tr/?utm_source=google",
-          selected_image_url: "https://uydurma.example/sahte.jpg",
-          image_urls: ["https://uydurma.example/sahte.jpg"],
+          selected_image_url: "https://firma.com.tr/media/sahte-f2.jpg",
+          image_urls: ["https://firma.com.tr/media/sahte-f2.jpg"],
         },
       ],
     });
@@ -1484,6 +1483,70 @@ describe("fatura priz - tak-cikar", () => {
       expect(cokSonuc.kartlar[1].official_product_url).toBeNull();
       expect(cokSonuc.kartlar[1].selected_image_url).toBeNull();
       expect(cokSonuc.kartlar[1].image_urls).toEqual([]);
+    }
+
+    const kategoriVeGorselBosFetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_cat_null_guard",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          steps: [
+            {
+              type: "url_context_result",
+              result: [
+                {
+                  url: "https://www.alize.gen.tr/kategori/el-orgu-ipleri",
+                  status: "success",
+                },
+                {
+                  image_url: "https://cdn.dsmcdn.com/ty1/yabanci.jpg",
+                  status: "success",
+                },
+              ],
+            },
+            {
+              type: "model_output",
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    items: [
+                      {
+                        row_id: "1",
+                        title: "Alize Bulunamayan Seri",
+                        brand: "Alize",
+                        model: "YOK-1",
+                        barcode: null,
+                        variant: null,
+                        size: null,
+                        quantity: 1,
+                        unit: "adet",
+                        unit_price: 50,
+                        category: "İp",
+                        short_description: null,
+                        official_domain: "alize.gen.tr",
+                        official_product_url: null,
+                        selected_image_url: null,
+                        image_urls: [],
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const kategoriSonuc = await googleFaturaInteractionDurumOku("int_cat_null_guard", kategoriVeGorselBosFetcher);
+    expect(kategoriSonuc.durum).toBe("completed");
+    if (kategoriSonuc.durum === "completed") {
+      expect(kategoriSonuc.kartlar[0].official_product_url).toBeNull();
+      expect(kategoriSonuc.kartlar[0].selected_image_url).toBeNull();
+      expect(kategoriSonuc.kartlar[0].image_urls).toEqual([]);
     }
   });
 
@@ -1543,9 +1606,9 @@ describe("fatura priz - tak-cikar", () => {
                         category: "İp",
                         short_description: "Açıklama",
                         official_domain: "alize.gen.tr",
-                        official_product_url: null,
-                        selected_image_url: null,
-                        image_urls: [],
+                        official_product_url: "https://www.alize.gen.tr/urun/gercek-urun",
+                        selected_image_url: "https://www.alize.gen.tr/img/gercek-urun.jpg",
+                        image_urls: ["https://www.alize.gen.tr/img/gercek-urun.jpg"],
                       },
                     ],
                   }),
@@ -1646,7 +1709,8 @@ describe("fatura priz - tak-cikar", () => {
     if (sonuc.durum === "completed") {
       expect(sonuc.kartlar).toHaveLength(2);
       expect(sonuc.kartlar[0].official_product_url).toBeNull();
-      expect(sonuc.kartlar[0].image_urls).toEqual(["https://alize.gen.tr/uploads/superlana-klasik.jpg"]);
+      expect(sonuc.kartlar[0].selected_image_url).toBeNull();
+      expect(sonuc.kartlar[0].image_urls).toEqual([]);
       expect(sonuc.kartlar[1].official_product_url).toBeNull();
       expect(sonuc.kartlar[1].image_urls).toEqual([]);
     }

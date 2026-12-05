@@ -374,7 +374,6 @@ describe("Google Gemini Interactions API (background: true)", () => {
         selected_image_url: "https://www.mavi.com/media/m-100-front.jpg",
         image_urls: [
           "https://www.mavi.com/media/m-100-front.jpg",
-          "https://www.mavi.com/media/m-100-side.jpg",
         ],
         grounding_sources: ["https://www.mavi.com/urun/m-100"],
       });

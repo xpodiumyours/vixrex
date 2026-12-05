@@ -544,8 +544,9 @@ function googleFaturaHamKartlariCoz(
   const itemAraliklari = alintilar.length
     ? jsonItemsBaytAraliklari(cozum.jsonMetin, cozum.jsonBasBayt)
     : [];
+  void gorselUrller;
+  void okunanUrller;
   const kanitliAlanlar = new Set(webUrller.map((u) => alanAdiCikar(u)).filter(Boolean));
-  const gorselKanitSeti = new Set(gorselUrller);
   const kartlar: GoogleFaturaUrunKarti[] = [];
 
   hamItems.forEach((hamItem, sira) => {
@@ -568,20 +569,10 @@ function googleFaturaHamKartlariCoz(
     const hamGorseller = Array.isArray(temiz.image_urls) ? temiz.image_urls : [];
     const seciliGorselMetin = temizMetinVeyaNull(temiz.selected_image_url);
     const adayAlan = alanAdiCikar(temiz.official_domain);
-    const satirAlintiAktif =
-      Boolean(adayAlan) ||
-      Boolean(temizMetinVeyaNull(temiz.official_product_url)) ||
-      Boolean(seciliGorselMetin) ||
-      hamGorseller.length > 0;
-    const gecerliSatirAlintilari = satirAlintiAktif ? satirAlintiUrlleri : [];
-    const tekSatirOkunanKanitlar =
-      !cokSatirliMi && gecerliSatirAlintilari.length === 0 && Boolean(adayAlan)
-        ? okunanUrller.filter((u) => alanAdiEslesirMi(alanAdiCikar(u), adayAlan))
-        : [];
     const officialProductUrl = googleKanitindanUrunSayfasiSec({
       adaySayfa: temiz.official_product_url,
       tumKanitUrlleri: webUrller,
-      satirKanitUrlleri: [...gecerliSatirAlintilari, ...tekSatirOkunanKanitlar],
+      satirKanitUrlleri: satirAlintiUrlleri,
       beklenenAlanAdi: adayAlan,
     });
     const officialDomain = officialProductUrl
@@ -590,27 +581,18 @@ function googleFaturaHamKartlariCoz(
         ? adayAlan
         : null;
 
-    const uygunZarfGorselleri = officialDomain
-      ? gorselUrller.filter((u) => {
+    const suzulenGorseller = officialProductUrl
+      ? gorselAdaylariniSuz({
+          adaylar: hamGorseller,
+          seciliGorsel: seciliGorselMetin,
+        })
+      : [];
+    const imageUrls = officialDomain
+      ? suzulenGorseller.filter((u) => {
           const kaynakAlan = gorselKaynakAlanlari[u];
           return !kaynakAlan || alanAdiEslesirMi(kaynakAlan, officialDomain);
         })
       : [];
-    const birlesikGorselAdaylari =
-      !cokSatirliMi && Boolean(officialProductUrl)
-        ? [...hamGorseller, ...uygunZarfGorselleri]
-        : hamGorseller;
-    const suzulenGorseller = gorselAdaylariniSuz({
-      adaylar: birlesikGorselAdaylari,
-      seciliGorsel: seciliGorselMetin,
-    });
-    const imageUrls = officialProductUrl
-      ? suzulenGorseller
-      : suzulenGorseller.filter(
-          (u) =>
-            gorselKanitSeti.has(u) ||
-            (Boolean(officialDomain) && alanAdiEslesirMi(alanAdiCikar(u), officialDomain ?? "")),
-        );
 
     const groundingSources = officialProductUrl
       ? [

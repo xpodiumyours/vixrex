@@ -638,8 +638,8 @@ describe("Aşama 1 — Fatura Altın Koruma Paketi", () => {
       unit_price: 420,
       category: "Sahan",
       short_description: "Paslanmaz çelik omlet sahanı",
-      official_domain: null,
-      official_product_url: null,
+      official_domain: "korkmazstore.com.tr",
+      official_product_url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/1",
       selected_image_url: "https://www.korkmazstore.com.tr/img/a1901.jpg",
       image_urls: ["https://www.korkmazstore.com.tr/img/a1901.jpg"],
     };
@@ -658,8 +658,8 @@ describe("Aşama 1 — Fatura Altın Koruma Paketi", () => {
       short_description: "Paslanmaz çelik omlet sahanı",
       official_domain: "korkmazstore.com.tr",
       official_product_url: null,
-      selected_image_url: null,
-      image_urls: [],
+      selected_image_url: "https://www.korkmazstore.com.tr/img/a1901.jpg",
+      image_urls: ["https://www.korkmazstore.com.tr/img/a1901.jpg"],
     };
     const onEk = '{"items":[';
     const satir1Json = JSON.stringify(satir1);

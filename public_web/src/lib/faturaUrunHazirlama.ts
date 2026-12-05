@@ -188,6 +188,9 @@ export function googleKanitindanUrunSayfasiSec(args: {
   satirKanitUrlleri?: readonly string[];
   beklenenAlanAdi?: string | null;
 }): string | null {
+  const hamAdayMetin = typeof args.adaySayfa === "string" ? args.adaySayfa.trim() : "";
+  if (!hamAdayMetin) return null;
+
   const kanitHaritasi = new Map<string, string>();
   for (const kanit of args.tumKanitUrlleri) {
     const cozulmus = kanonikUrunSayfasiUrl(kanit);
@@ -196,23 +199,20 @@ export function googleKanitindanUrunSayfasiSec(args: {
     }
   }
 
-  const hamAdayMetin = typeof args.adaySayfa === "string" ? args.adaySayfa.trim() : "";
   const aday = kanonikUrunSayfasiUrl(hamAdayMetin);
   if (aday) {
     return kanitHaritasi.has(aday.anahtar) ? aday.tamUrl : null;
   }
-  if (hamAdayMetin && !googleYonlendirmeAdresiMi(hamAdayMetin)) {
-    return null;
-  }
 
-  const hedefAlan = alanAdiCikar(args.beklenenAlanAdi);
-  for (const satirKaniti of args.satirKanitUrlleri ?? []) {
-    const cozulmus = kanonikUrunSayfasiUrl(satirKaniti);
-    if (!cozulmus) continue;
-    if (hedefAlan && !alanAdiEslesirMi(cozulmus.alanAdi, hedefAlan)) {
-      continue;
+  if (googleYonlendirmeAdresiMi(hamAdayMetin)) {
+    const hedefAlan = alanAdiCikar(args.beklenenAlanAdi);
+    if (!hedefAlan) return null;
+    for (const satirKaniti of args.satirKanitUrlleri ?? []) {
+      const cozulmus = kanonikUrunSayfasiUrl(satirKaniti);
+      if (!cozulmus) continue;
+      if (!alanAdiEslesirMi(cozulmus.alanAdi, hedefAlan)) continue;
+      return cozulmus.tamUrl;
     }
-    return cozulmus.tamUrl;
   }
 
   return null;
