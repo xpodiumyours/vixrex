@@ -142,7 +142,7 @@ describe("Aşama 1 — Fatura Altın Koruma Paketi", () => {
     expect(
       googleKanitindanUrunSayfasiSec({
         adaySayfa: "https://www.gulerbebe.com/urun/kanitsiz-999",
-        tumKanitUrlleri: kanitUrlleri,
+        tumKanitUrlleri: [],
       }),
     ).toBeNull();
 
@@ -167,10 +167,14 @@ describe("Aşama 1 — Fatura Altın Koruma Paketi", () => {
         "https://vertexaisearch.cloud.google.com/grounding-api-redirect/img",
         "javascript:alert(1)",
         "http://guvensiz.example/urun.jpg",
+        "//www.tutkuonline.com/idea/qt/58/myassets/products/639/tutku-0135.jpg",
         ...onayliCdnUrlleri,
       ],
     });
-    expect(suzulen).toEqual(onayliCdnUrlleri);
+    expect(suzulen).toEqual([
+      "https://www.tutkuonline.com/idea/qt/58/myassets/products/639/tutku-0135.jpg",
+      ...onayliCdnUrlleri,
+    ]);
   });
 
   it("Kilit 3: web sitesi, barkodu ve görseli olmayan yerel ürün sahte URL/görsel üretmez", () => {

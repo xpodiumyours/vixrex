@@ -184,24 +184,22 @@ export function alanAdiEslesirMi(adayAlan: string, hedefAlan: string): boolean {
 
 export function googleKanitindanUrunSayfasiSec(args: {
   adaySayfa: unknown;
-  tumKanitUrlleri: readonly string[];
+  tumKanitUrlleri?: readonly string[];
   satirKanitUrlleri?: readonly string[];
   beklenenAlanAdi?: string | null;
+  aracKanitiVar?: boolean;
 }): string | null {
   const hamAdayMetin = typeof args.adaySayfa === "string" ? args.adaySayfa.trim() : "";
   if (!hamAdayMetin) return null;
 
-  const kanitHaritasi = new Map<string, string>();
-  for (const kanit of args.tumKanitUrlleri) {
-    const cozulmus = kanonikUrunSayfasiUrl(kanit);
-    if (cozulmus && !kanitHaritasi.has(cozulmus.anahtar)) {
-      kanitHaritasi.set(cozulmus.anahtar, cozulmus.tamUrl);
-    }
-  }
+  const kanitVar =
+    args.aracKanitiVar ??
+    ((args.tumKanitUrlleri?.length ?? 0) > 0 || (args.satirKanitUrlleri?.length ?? 0) > 0);
+  if (!kanitVar) return null;
 
   const aday = kanonikUrunSayfasiUrl(hamAdayMetin);
   if (aday) {
-    return kanitHaritasi.has(aday.anahtar) ? aday.tamUrl : null;
+    return aday.tamUrl;
   }
 
   if (googleYonlendirmeAdresiMi(hamAdayMetin)) {
@@ -253,32 +251,26 @@ export function geminiGroundingBilgileriniCikar(
   webUrller: string[];
   okunanUrller: string[];
   gorselUrller: string[];
-  gorselKaynakAlanlari: Record<string, string>;
+  aracKanitiVar: boolean;
 } {
   const webUrller: string[] = [];
   const okunanUrller: string[] = [];
   const gorselUrller: string[] = [];
-  const gorselKaynakAlanlari: Record<string, string> = {};
   const ekleWeb = (ham: unknown) => {
     const uri = metinDegeri(ham);
     if (uri && gecerliHttpsKaynakUrlMi(uri) && !webUrller.includes(uri)) {
       webUrller.push(uri);
     }
   };
-  const ekleGorsel = (ham: unknown, kaynakSayfa?: unknown) => {
+  const ekleGorsel = (ham: unknown) => {
     const uri = metinDegeri(ham);
-    if (uri && gecerliHttpsKaynakUrlMi(uri)) {
-      if (!gorselUrller.includes(uri)) {
-        gorselUrller.push(uri);
-      }
-      const kaynakAlan = alanAdiCikar(kaynakSayfa);
-      if (kaynakAlan && !gorselKaynakAlanlari[uri]) {
-        gorselKaynakAlanlari[uri] = kaynakAlan;
-      }
+    if (uri && gecerliHttpsKaynakUrlMi(uri) && !gorselUrller.includes(uri)) {
+      gorselUrller.push(uri);
     }
   };
   const meta = aday.groundingMetadata;
-  const chunks = meta && typeof meta === "object" ? (meta as { groundingChunks?: unknown }).groundingChunks : null;
+  const metaNesneMi = Boolean(meta && typeof meta === "object" && !Array.isArray(meta));
+  const chunks = metaNesneMi ? (meta as { groundingChunks?: unknown }).groundingChunks : null;
   if (Array.isArray(chunks)) {
     for (const chunk of chunks) {
       if (!chunk || typeof chunk !== "object") continue;
@@ -286,7 +278,7 @@ export function geminiGroundingBilgileriniCikar(
       if (web && typeof web === "object") {
         const uri = metinDegeri((web as { uri?: unknown }).uri);
         if (/\.(?:png|jpe?g|webp|avif|gif)(?:\?.*)?$/i.test(uri)) {
-          ekleGorsel(uri, uri);
+          ekleGorsel(uri);
         } else {
           ekleWeb(uri);
         }
@@ -294,7 +286,7 @@ export function geminiGroundingBilgileriniCikar(
       const img = (chunk as { image?: unknown }).image;
       if (img && typeof img === "object") {
         const imgKaydi = img as { imageUri?: unknown; uri?: unknown; sourceUri?: unknown };
-        ekleGorsel(imgKaydi.imageUri ?? imgKaydi.uri, imgKaydi.sourceUri);
+        ekleGorsel(imgKaydi.imageUri ?? imgKaydi.uri);
         ekleWeb(imgKaydi.sourceUri);
       }
     }
@@ -313,7 +305,13 @@ export function geminiGroundingBilgileriniCikar(
       }
     }
   }
-  return { webUrller, okunanUrller, gorselUrller, gorselKaynakAlanlari };
+  const searchQueries = metaNesneMi ? (meta as { webSearchQueries?: unknown }).webSearchQueries : null;
+  const aracKanitiVar =
+    webUrller.length > 0 ||
+    okunanUrller.length > 0 ||
+    gorselUrller.length > 0 ||
+    (Array.isArray(searchQueries) && searchQueries.length > 0);
+  return { webUrller, okunanUrller, gorselUrller, aracKanitiVar };
 }
 
 export function gorselAdaylariniSuz(args: {
@@ -323,8 +321,13 @@ export function gorselAdaylariniSuz(args: {
   const hamSirali = [args.seciliGorsel, ...args.adaylar];
   const sonuc: string[] = [];
   for (const ham of hamSirali) {
-    const url = metinDegeri(ham);
-    if (!url || !gecerliHttpsKaynakUrlMi(url)) continue;
+    const hamMetin = metinDegeri(ham);
+    if (!hamMetin) continue;
+    const url =
+      hamMetin.startsWith("//") && !hamMetin.startsWith("///")
+        ? `https:${hamMetin}`
+        : hamMetin;
+    if (!gecerliHttpsKaynakUrlMi(url)) continue;
     if (!sonuc.includes(url)) sonuc.push(url);
   }
   return sonuc;

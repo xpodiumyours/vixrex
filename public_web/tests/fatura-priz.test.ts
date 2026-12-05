@@ -196,6 +196,12 @@ describe("fatura priz - tak-cikar", () => {
   });
 
   it("GOOGLE_FATURA_URUN_KARTI_SEMASI Kural 32 geregi 4 sutunlu ticari sir alanlarini icermez, unit_price alanini kar marji verisi olarak acar", () => {
+    expect(GOOGLE_FATURA_URUN_KARTI_SEMASI.required).toEqual([
+      "subtotal_amount",
+      "vat_amount",
+      "total_amount",
+      "items",
+    ]);
     const itemProps = GOOGLE_FATURA_URUN_KARTI_SEMASI.properties.items.items.properties;
     const keys = Object.keys(itemProps);
     expect(keys).toEqual([

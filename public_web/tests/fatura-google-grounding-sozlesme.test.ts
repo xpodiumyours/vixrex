@@ -34,21 +34,20 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     process.env.GEMINI_API_KEY = originalApiKey;
   });
 
-  it("Google kanitinda yer almayan veya kok ana sayfa olan official_product_url kesinlikle null yapilir", async () => {
-    const kanitsizYanit = {
-      id: "int_ungrounded_1",
+  it("arac kaniti olmayan veya kok ana sayfa olan official_product_url kesinlikle null yapilir; google_search adimi calistiginda CDN ve // gorseller korunur", async () => {
+    const aracsizYanit = {
+      id: "int_ungrounded_0",
       status: "completed",
       steps: [
-        {
-          type: "url_context_result",
-          result: [{ url: "https://www.vestel.com.tr/", status: "success" }],
-        },
         {
           type: "model_output",
           content: [
             {
               type: "text",
               text: JSON.stringify({
+                subtotal_amount: null,
+                vat_amount: null,
+                total_amount: null,
                 items: [
                   {
                     row_id: "1",
@@ -65,8 +64,69 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
                     short_description: "4K TV",
                     official_domain: "vestel.com.tr",
                     official_product_url: "https://www.vestel.com.tr/olmayan-sayfa",
-                    selected_image_url: null,
-                    image_urls: [],
+                    selected_image_url: "https://www.vestel.com.tr/tv.jpg",
+                    image_urls: ["https://www.vestel.com.tr/tv.jpg"],
+                  },
+                ],
+              }),
+            },
+          ],
+        },
+      ],
+    };
+
+    const aracsizSonuc = await googleFaturaInteractionDurumOku(
+      "int_ungrounded_0",
+      vi.fn(async () => jsonResponse(aracsizYanit)) as unknown as typeof fetch,
+    );
+    expect(aracsizSonuc.durum).toBe("completed");
+    if (aracsizSonuc.durum === "completed") {
+      expect(aracsizSonuc.kartlar[0].official_product_url).toBeNull();
+      expect(aracsizSonuc.kartlar[0].image_urls).toEqual([]);
+    }
+
+    const searchVeAnaSayfaYanit = {
+      id: "int_search_tutku_1",
+      status: "completed",
+      steps: [
+        {
+          type: "google_search_call",
+          arguments: { queries: ["Tutku TEC0135", "Tutku 0135 termal tayt"] },
+        },
+        {
+          type: "google_search_result",
+          result: { search_suggestions: "tutku 0135 erkek cocuk termal tayt" },
+        },
+        {
+          type: "model_output",
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                subtotal_amount: 3613,
+                vat_amount: 361.3,
+                total_amount: 3974.3,
+                items: [
+                  {
+                    row_id: "1",
+                    title: "Tutku Çocuk Erkek Termal Tayt Siyah 5-7 Yaş",
+                    brand: "Tutku",
+                    model: "TEC0135",
+                    barcode: null,
+                    variant: "750 Siyah",
+                    size: "5-7 Yaş",
+                    quantity: 1,
+                    unit: "adet",
+                    unit_price: 87,
+                    category: "Termal İç Giyim",
+                    short_description: "Çocuk erkek termal tayt",
+                    official_domain: "tutkuonline.com",
+                    official_product_url: "https://www.tutkuonline.com/urun/tutku-0135-erkek-cocuk-termal-tayt",
+                    selected_image_url: "//www.tutkuonline.com/idea/qt/58/myassets/products/639/tutku-0135.jpg?revision=1791447577",
+                    image_urls: [
+                      "//www.tutkuonline.com/idea/qt/58/myassets/products/639/tutku-0135.jpg?revision=1791447577",
+                      "https://cdn.ideacdn.net/products/639/tutku-0135-ek.jpg",
+                    ],
                   },
                   {
                     row_id: "2",
@@ -83,8 +143,8 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
                     short_description: "4K TV",
                     official_domain: "vestel.com.tr",
                     official_product_url: "https://www.vestel.com.tr/",
-                    selected_image_url: null,
-                    image_urls: [],
+                    selected_image_url: "https://www.vestel.com.tr/logo.png",
+                    image_urls: ["https://www.vestel.com.tr/logo.png"],
                   },
                 ],
               }),
@@ -95,13 +155,26 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
     };
 
     const sonuc = await googleFaturaInteractionDurumOku(
-      "int_ungrounded_1",
-      vi.fn(async () => jsonResponse(kanitsizYanit)) as unknown as typeof fetch,
+      "int_search_tutku_1",
+      vi.fn(async () => jsonResponse(searchVeAnaSayfaYanit)) as unknown as typeof fetch,
     );
     expect(sonuc.durum).toBe("completed");
     if (sonuc.durum === "completed") {
-      expect(sonuc.kartlar[0].official_product_url).toBeNull();
+      expect(sonuc.malBedeli).toBe(3613);
+      expect(sonuc.kdvTutari).toBe(361.3);
+      expect(sonuc.belgeToplami).toBe(3974.3);
+      expect(sonuc.kartlar[0].official_product_url).toBe(
+        "https://www.tutkuonline.com/urun/tutku-0135-erkek-cocuk-termal-tayt",
+      );
+      expect(sonuc.kartlar[0].selected_image_url).toBe(
+        "https://www.tutkuonline.com/idea/qt/58/myassets/products/639/tutku-0135.jpg?revision=1791447577",
+      );
+      expect(sonuc.kartlar[0].image_urls).toEqual([
+        "https://www.tutkuonline.com/idea/qt/58/myassets/products/639/tutku-0135.jpg?revision=1791447577",
+        "https://cdn.ideacdn.net/products/639/tutku-0135-ek.jpg",
+      ]);
       expect(sonuc.kartlar[1].official_product_url).toBeNull();
+      expect(sonuc.kartlar[1].image_urls).toEqual([]);
     }
 
     expect(

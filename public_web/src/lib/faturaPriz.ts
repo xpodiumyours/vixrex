@@ -233,11 +233,21 @@ export interface GoogleFaturaUrunKartlariSonucu {
 export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
   type: "object",
   additionalProperties: false,
-  required: ["items"],
+  required: ["subtotal_amount", "vat_amount", "total_amount", "items"],
   properties: {
-    subtotal_amount: { type: ["number", "null"] },
-    vat_amount: { type: ["number", "null"] },
-    total_amount: { type: ["number", "null"] },
+    subtotal_amount: {
+      type: ["number", "null"],
+      description:
+        "Belgede basılı KDV hariç mal/hizmet ara toplamı (mal bedeli); belgede açıkça yazmıyorsa null.",
+    },
+    vat_amount: {
+      type: ["number", "null"],
+      description: "Belgede basılı toplam KDV tutarı; belgede açıkça yazmıyorsa null.",
+    },
+    total_amount: {
+      type: ["number", "null"],
+      description: "Belgede basılı KDV dahil ödenecek genel toplam; belgede açıkça yazmıyorsa null.",
+    },
     items: {
       type: "array",
       items: {
@@ -277,22 +287,22 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
           official_domain: {
             type: ["string", "null"],
             description:
-              "Ürünün Google araması ve sayfa okumasıyla doğrulandığı resmî üretici alan adı (www. olmadan, ör. alize.gen.tr); doğrulanamadıysa null.",
+              "Ürünün Google araması ve sayfa okumasıyla doğrulandığı resmî üretici alan adı veya markanın kendi resmî tek-marka online mağaza alan adı (www. olmadan, ör. alize.gen.tr); doğrulanamadıysa null.",
           },
           official_product_url: {
             type: ["string", "null"],
             description:
-              "Google arama ve url_context okuma kanıtından alınan gerçek üretici ürün detay sayfasının tam https:// adresi. Ana sayfa, blog, rakip dükkân, pazaryeri veya vertexaisearch.cloud.google.com adresi yazılmaz; ürün sayfası bulunamazsa null döndür.",
+              "Google arama ve url_context kanıtından alınan gerçek üretici/marka ürün detay sayfasının tam https:// adresi. Ana sayfa, blog, çok markalı rakip dükkân, pazaryeri veya vertexaisearch.cloud.google.com adresi yazılmaz; ürün sayfası bulunamazsa null döndür.",
           },
           selected_image_url: {
             type: ["string", "null"],
             description:
-              "Doğrulanan üretici ürün sayfasındaki birincil gerçek ürün fotoğrafının tam https:// URL'si (logo, favicon, banner, ikon, SVG/ICO yasak); yoksa null.",
+              "Doğrulanan üretici/marka ürün sayfasındaki birincil gerçek ürün fotoğrafının tam https:// URL'si (e-ticaret CDN adresleri korunur, // ile başlayan adresler https:// olarak tamamlanır; logo, favicon, banner, ikon, SVG/ICO yasak); yoksa null.",
           },
           image_urls: {
             type: "array",
             description:
-              "Doğrulanan üretici ürün sayfasındaki gerçek ürün fotoğraflarının tam https:// URL dizisi; yoksa [].",
+              "Doğrulanan üretici/marka ürün sayfasındaki gerçek ürün fotoğraflarının tam https:// URL dizisi (e-ticaret CDN adresleri korunur); yoksa [].",
             items: { type: "string" },
           },
         },
@@ -303,12 +313,12 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
 
 const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
   "Fatura/irsaliye görsellerindeki veya PDF belgesindeki tüm satılabilir ürün kalemlerini eksiksiz çıkar ve her ürün için Google Search, urlContext ve varsa fileSearch araçlarını kullanarak üretici ürün kartını tek seferde oluştur.",
-  "Çok markalı faturalarda ilk markadan sonraki markaları ve satırları asla atlama; faturada açık marka adı basılı değilse model kodlarının işaret ettiği ortak üreticiyi tespit edip ilgili satırların brand alanına yaz.",
-  "Faturadaki sektörel kısaltmaları, renk/beden/ölçü kodlarını ve kök/ekli model numaralarını bağlamından çözümleyerek tüketici dostu tam Türkçe ürün adını (title), varyantını (variant), ölçüsünü (size) ve açıklamasını (short_description) oluştur.",
+  "Çok markalı faturalarda ilk markadan sonraki markaları ve satırları asla atlama; faturada açık marka adı basılı değilse fatura başlığındaki üretici unvanı veya model kodlarının işaret ettiği ortak üreticiyi tespit edip ilgili satırların brand alanına yaz.",
+  "Faturadaki sektörel kısaltmaları, renk/beden/ölçü kodlarını ve önekli/sonekli toptan stok kodlarının kök model numaralarını (ör. TEC0135 -> hem TEC0135 hem 0135, 167-1-3XL -> 167) bağlamından çözümleyerek Google Search ve urlContext ile ara; tüketici dostu tam Türkçe ürün adını (title), varyantını (variant), ölçüsünü (size) ve açıklamasını (short_description) oluştur.",
   "Üretici/toptancı ve esnaf VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarası, seri, saat, özel iskonto ve vade/çek/dipnot gibi ticari sırları kesinlikle yok say ve çıktıda yer verme.",
-  "Ürünün birim alış fiyatını faturadan kâr marjı verisi olarak okuyup sayısal değerle unit_price alanına yaz (okunamazsa null); varsa KDV hariç ara toplamı subtotal_amount, KDV tutarını vat_amount ve genel toplamı total_amount alanına yaz; alış fiyatını title veya short_description alanlarına yazma.",
-  "Kural 1 (Yalnızca Google Kanıtı ve Gerçek Üretici): official_domain, official_product_url, selected_image_url ve image_urls alanlarını yalnızca Google Search ve urlContext ile gerçekten açıp doğruladığın resmî üretici/marka ürün sayfasından seç. Blog, rakip dükkân, toptancı, fiyat karşılaştırma sitesi veya pazaryeri sitelerini kesinlikle reddet.",
-  "Kural 2 (Kanıt Yoksa Uydurma Yok, Ana Sayfa Yazılmaz): Ürünün kendi detay sayfası üretici sitesinde doğrulanamazsa tahmin yürütme ve karta kesinlikle firmanın ana sayfasını (https://firma.com/) veya kategori sayfasını yazma; official_product_url alanını null bırak.",
+  "Ürünün birim alış fiyatını faturadan kâr marjı verisi olarak okuyup sayısal değerle unit_price alanına yaz (okunamazsa null); belgede basılı KDV hariç mal/hizmet ara toplamını subtotal_amount, KDV tutarını vat_amount ve genel toplamı total_amount alanına sayısal değerle yaz (belgede yazmıyorsa null); alış fiyatını title veya short_description alanlarına yazma.",
+  "Kural 1 (Yalnızca Google Kanıtı ve Gerçek Üretici/Marka Mağazası): official_domain, official_product_url, selected_image_url ve image_urls alanlarını yalnızca Google Search ve urlContext ile gerçekten doğruladığın resmî üretici sitesinden veya markanın kendi resmî tek-marka online satış mağazasından (üreticinin kurumsal tanıtım sitesinde ürün kataloğu yoksa markanın kendi resmî tek-marka online mağazası kabul edilir) seç; bu resmî ürün sayfasının kullandığı e-ticaret CDN/medya ürün fotoğrafı URL'lerini (og:image, Product JSON-LD image ve ürün galerisi; // ile başlayanları https:// yaparak) aynen koru. Blog, rakip dükkân, toptancı, fiyat karşılaştırma sitesi veya pazaryeri sitelerini kesinlikle reddet. Faturada aynı model ve rengin farklı beden/ölçü (size) satırları varsa doğrulanan aynı resmî ürün sayfasını ve ürün fotoğraflarını tüm beden satırlarına eksiksiz yaz.",
+  "Kural 2 (Kanıt Yoksa Uydurma Yok, Ana Sayfa Yazılmaz): Ürünün kendi detay sayfası üretici/marka sitesinde doğrulanamazsa tahmin yürütme ve karta kesinlikle firmanın ana sayfasını (https://firma.com/) veya kategori sayfasını yazma; official_product_url alanını null bırak.",
   "Kural 3 (Fotoğraf Yoksa Uydurma Yok): selected_image_url ve image_urls alanlarına yalnızca doğrulanan ürünün gerçek ürün fotoğraflarını yaz; logo, favicon, tema görseli, banner, ikon, SVG/ICO veya başka modelin fotoğrafını seçme. Gerçek ürün fotoğrafı bulunamazsa selected_image_url alanını null ve image_urls alanını [] döndür.",
 ].join("\n");
 
@@ -523,7 +533,7 @@ function googleFaturaHamKartlariCoz(
   gorselUrller: string[],
   alintilar: readonly GoogleAlinti[] = [],
   okunanUrller: readonly string[] = [],
-  gorselKaynakAlanlari: Readonly<Record<string, string>> = {},
+  aracKanitiVar = false,
 ): {
   kartlar: GoogleFaturaUrunKarti[];
   malBedeli: number | null;
@@ -567,13 +577,16 @@ function googleFaturaHamKartlariCoz(
       : [];
 
     const hamGorseller = Array.isArray(temiz.image_urls) ? temiz.image_urls : [];
-    const seciliGorselMetin = temizMetinVeyaNull(temiz.selected_image_url);
+    const seciliGorselMetin = metinVeyaNull(temiz.selected_image_url);
     const adayAlan = alanAdiCikar(temiz.official_domain);
+    const satirKanitAktif =
+      aracKanitiVar || webUrller.length > 0 || okunanUrller.length > 0 || satirAlintiUrlleri.length > 0;
     const officialProductUrl = googleKanitindanUrunSayfasiSec({
       adaySayfa: temiz.official_product_url,
       tumKanitUrlleri: webUrller,
       satirKanitUrlleri: satirAlintiUrlleri,
       beklenenAlanAdi: adayAlan,
+      aracKanitiVar: satirKanitAktif,
     });
     const officialDomain = officialProductUrl
       ? alanAdiCikar(officialProductUrl)
@@ -581,16 +594,10 @@ function googleFaturaHamKartlariCoz(
         ? adayAlan
         : null;
 
-    const suzulenGorseller = officialProductUrl
+    const imageUrls = officialProductUrl
       ? gorselAdaylariniSuz({
           adaylar: hamGorseller,
           seciliGorsel: seciliGorselMetin,
-        })
-      : [];
-    const imageUrls = officialDomain
-      ? suzulenGorseller.filter((u) => {
-          const kaynakAlan = gorselKaynakAlanlari[u];
-          return !kaynakAlan || alanAdiEslesirMi(kaynakAlan, officialDomain);
         })
       : [];
 
@@ -656,7 +663,7 @@ function googleFaturaYanitiniCoz(veri: unknown): GoogleFaturaUrunKarti[] {
     )
     .map((p) => String(p.text))
     .join("");
-  const { webUrller, okunanUrller, gorselUrller, gorselKaynakAlanlari } =
+  const { webUrller, okunanUrller, gorselUrller, aracKanitiVar } =
     geminiGroundingBilgileriniCikar(adayKaydi);
   return googleFaturaHamKartlariCoz(
     hamMetin,
@@ -664,7 +671,7 @@ function googleFaturaYanitiniCoz(veri: unknown): GoogleFaturaUrunKarti[] {
     gorselUrller,
     [],
     okunanUrller,
-    gorselKaynakAlanlari,
+    aracKanitiVar,
   ).kartlar;
 }
 
@@ -920,13 +927,13 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
   okunanUrller: string[];
   gorselUrller: string[];
   alintilar: GoogleAlinti[];
-  gorselKaynakAlanlari: Record<string, string>;
+  aracKanitiVar: boolean;
 } {
   const webUrller: string[] = [];
   const okunanUrller: string[] = [];
   const gorselUrller: string[] = [];
   const alintilar: GoogleAlinti[] = [];
-  const gorselKaynakAlanlari: Record<string, string> = {};
+  let aracAdimiGoruldu = false;
   const ekleWeb = (ham: unknown) => {
     const uri = metinVeyaNull(ham);
     if (uri && gecerliHttpsKaynakUrlMi(uri) && !webUrller.includes(uri)) {
@@ -940,27 +947,28 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
       okunanUrller.push(uri);
     }
   };
-  const ekleGorsel = (ham: unknown, kaynakSayfa?: unknown) => {
+  const ekleGorsel = (ham: unknown) => {
     const uri = metinVeyaNull(ham);
-    if (uri && gecerliHttpsKaynakUrlMi(uri)) {
-      if (!gorselUrller.includes(uri)) {
-        gorselUrller.push(uri);
-      }
-      const kaynakAlan = alanAdiCikar(kaynakSayfa);
-      if (kaynakAlan && !gorselKaynakAlanlari[uri]) {
-        gorselKaynakAlanlari[uri] = kaynakAlan;
-      }
+    if (uri && gecerliHttpsKaynakUrlMi(uri) && !gorselUrller.includes(uri)) {
+      gorselUrller.push(uri);
     }
   };
   const kokGrounding = geminiGroundingBilgileriniCikar(veri);
   kokGrounding.webUrller.forEach(ekleWeb);
   kokGrounding.okunanUrller.forEach(ekleOkunan);
-  kokGrounding.gorselUrller.forEach((u) => ekleGorsel(u, kokGrounding.gorselKaynakAlanlari[u]));
+  kokGrounding.gorselUrller.forEach(ekleGorsel);
+  if (kokGrounding.aracKanitiVar) aracAdimiGoruldu = true;
 
   const steps = Array.isArray(veri.steps) ? veri.steps : [];
   const outputs = Array.isArray(veri.outputs) ? veri.outputs : [];
   let stepsMetinBulundu = false;
   let stepsBaytOfseti = 0;
+
+  const aracTipiKanitMi = (tip: string, kayit: Record<string, unknown>): boolean =>
+    tip === "google_search_call" ||
+    (tip === "google_search_result" && kayit.is_error !== true) ||
+    tip === "file_search_call" ||
+    (tip === "file_search_result" && kayit.is_error !== true);
 
   for (const blok of steps) {
     if (!blok || typeof blok !== "object") continue;
@@ -968,8 +976,10 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
     const altGrounding = geminiGroundingBilgileriniCikar(kayit);
     altGrounding.webUrller.forEach(ekleWeb);
     altGrounding.okunanUrller.forEach(ekleOkunan);
-    altGrounding.gorselUrller.forEach((u) => ekleGorsel(u, altGrounding.gorselKaynakAlanlari[u]));
+    altGrounding.gorselUrller.forEach(ekleGorsel);
+    if (altGrounding.aracKanitiVar) aracAdimiGoruldu = true;
     const tip = typeof kayit.type === "string" ? kayit.type : "";
+    if (aracTipiKanitMi(tip, kayit)) aracAdimiGoruldu = true;
     if (tip === "model_output" && Array.isArray(kayit.content)) {
       for (const icerikBlogu of kayit.content) {
         if (!icerikBlogu || typeof icerikBlogu !== "object") continue;
@@ -1005,8 +1015,10 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
     const altGrounding = geminiGroundingBilgileriniCikar(kayit);
     altGrounding.webUrller.forEach(ekleWeb);
     altGrounding.okunanUrller.forEach(ekleOkunan);
-    altGrounding.gorselUrller.forEach((u) => ekleGorsel(u, altGrounding.gorselKaynakAlanlari[u]));
+    altGrounding.gorselUrller.forEach(ekleGorsel);
+    if (altGrounding.aracKanitiVar) aracAdimiGoruldu = true;
     const tip = typeof kayit.type === "string" ? kayit.type : "";
+    if (aracTipiKanitMi(tip, kayit)) aracAdimiGoruldu = true;
     if (!stepsMetinBulundu && tip === "text" && typeof kayit.text === "string") {
       metinBloguAlintilariniTopla(kayit, outputsBaytOfseti, ekleWeb, alintilar);
       outputsBaytOfseti += Buffer.byteLength(kayit.text, "utf8");
@@ -1027,7 +1039,13 @@ function googleInteractionGroundingCikar(veri: Record<string, unknown>): {
       );
     }
   }
-  return { webUrller, okunanUrller, gorselUrller, alintilar, gorselKaynakAlanlari };
+  const aracKanitiVar =
+    aracAdimiGoruldu ||
+    webUrller.length > 0 ||
+    okunanUrller.length > 0 ||
+    gorselUrller.length > 0 ||
+    alintilar.length > 0;
+  return { webUrller, okunanUrller, gorselUrller, alintilar, aracKanitiVar };
 }
 
 function googleSearchCallSorgulariniSay(bloklar: unknown[]): { bulundu: boolean; sayi: number } {
@@ -1274,7 +1292,7 @@ export async function googleFaturaInteractionDurumOku(
   if (sonuc.durum !== "completed") return sonuc;
 
   const hamMetin = googleInteractionMetniniCikar(sonuc.veri);
-  const { webUrller, okunanUrller, gorselUrller, alintilar, gorselKaynakAlanlari } =
+  const { webUrller, okunanUrller, gorselUrller, alintilar, aracKanitiVar } =
     googleInteractionGroundingCikar(sonuc.veri);
   const cozulmus = googleFaturaHamKartlariCoz(
     hamMetin,
@@ -1282,7 +1300,7 @@ export async function googleFaturaInteractionDurumOku(
     gorselUrller,
     alintilar,
     okunanUrller,
-    gorselKaynakAlanlari,
+    aracKanitiVar,
   );
   const kullanim = googleInteractionKullaniminiCoz(sonuc.veri);
   return {
