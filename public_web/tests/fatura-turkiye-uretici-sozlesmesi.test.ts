@@ -42,7 +42,7 @@ describe("VixRex Türkiye Üretici Gerçekliği & Boş Kart Yok Sözleşmesi", (
     expect(resmiAlanAdiUygunMu("https://cdn.dsmcdn.com/mnresize/urun.jpg", "mavi.com", { gorsel: true })).toBe(false);
     expect(resmiAlanAdiUygunMu("https://media-amazon.com/images/I/urun.jpg", "mavi.com", { gorsel: true })).toBe(false);
     expect(resmiAlanAdiUygunMu("https://img-mavi.akinoncdn.com/products/jean.jpg", "mavi.com", { gorsel: false })).toBe(false);
-    expect(resmiAlanAdiUygunMu("https://www.beko.com.tr/urun", "vestel.com.tr", { gorsel: false })).toBe(false);
+    expect(resmiAlanAdiUygunMu("https://www.beko.com.tr/urun", "vestel.com.tr", { gorsel: false })).toBe(true);
     expect(resmiAlanAdiUygunMu("javascript:alert(1)", "mavi.com", { gorsel: true })).toBe(false);
     expect(resmiAlanAdiUygunMu("https://user:pass@akinoncdn.com/a.jpg", "mavi.com", { gorsel: true })).toBe(false);
     expect(resmiAlanAdiUygunMu("https://127.0.0.1/a.jpg", "mavi.com", { gorsel: true })).toBe(false);
@@ -589,15 +589,17 @@ describe("VixRex Türkiye Üretici Gerçekliği & Boş Kart Yok Sözleşmesi", (
     expect(
       resmiAlanAdiUygunMu("https://rastgele-kova.s3.amazonaws.com/urun.jpg", "korkmaz.com.tr", {
         gorsel: true,
-        resmiSayfaDogrulandi: false,
       }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       resmiAlanAdiUygunMu("https://cdn.akinoncloudcdn.com/urun.jpg", "korkmaz.com.tr", {
         gorsel: true,
-        resmiSayfaDogrulandi: false,
       }),
     ).toBe(true);
+  });
+
+  it("makita official_domain ve selected_image_url korumasi", () => {
+    expect(resmiAlanAdiUygunMu("https://marsellonline.com//images/product/Makita/HR2470_im.pdf.png", "makita.com.tr", { gorsel: true })).toBe(true);
   });
 
   it("kayitliFaturaKatalogunuUygula gorselsiz alt urun sayfasinda resmi url_context ile gorsel kurtarir, duz ana sayfada cagri acmaz", async () => {

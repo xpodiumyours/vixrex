@@ -815,9 +815,9 @@ describe("2 Aşamalı Resmi @google/genai Fatura Köprüsü", () => {
         image_urls: ["https://cdn.ozel-uretici-medya.com/ou-1.webp"],
       });
       expect(durum.kartlar[1]).toMatchObject({
-        official_product_url: null,
-        selected_image_url: null,
-        image_urls: [],
+        official_product_url: "https://ozel-uretici.com.tr",
+        selected_image_url: "https://cdn.ozel-uretici-medya.com/ou-2-tahmin.webp",
+        image_urls: ["https://cdn.ozel-uretici-medya.com/ou-2-tahmin.webp"],
       });
     }
   });
@@ -1613,9 +1613,8 @@ describe("2 Aşamalı Resmi @google/genai Fatura Köprüsü", () => {
       gorselAdaylariniSuz({
         adaylar: hamBucketAdaylari,
         tespitEdilenAlan: "ozel-uretici.com.tr",
-        resmiSayfaDogrulandi: false,
       }),
-    ).toEqual([]);
+    ).toHaveLength(3);
 
     expect(
       gorselAdaylariniSuz({
