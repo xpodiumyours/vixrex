@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mockIslemKaydet = vi.hoisted(() => vi.fn());
 const mockIslemiYukle = vi.hoisted(() => vi.fn());
 const mockTaslakYanitiHazirla = vi.hoisted(() => vi.fn());
+const mockKaynakGorselleriniHazirla = vi.hoisted(() => vi.fn());
+const mockR2DepoAktifMi = vi.hoisted(() => vi.fn(() => false));
 
 vi.mock("@/lib/faturaIslemKaydi", async (original) => ({
   ...(await original<typeof import("@/lib/faturaIslemKaydi")>()),
@@ -18,6 +20,16 @@ vi.mock("@/lib/faturaIslemOku", async (original) => ({
 vi.mock("@/lib/faturaOtomatikTaslakKaydi", async (original) => ({
   ...(await original<typeof import("@/lib/faturaOtomatikTaslakKaydi")>()),
   faturaTaslakYanitiniHazirla: mockTaslakYanitiHazirla,
+}));
+
+vi.mock("@/lib/faturaGorsel", async (original) => ({
+  ...(await original<typeof import("@/lib/faturaGorsel")>()),
+  kaynakGorselleriniHazirla: mockKaynakGorselleriniHazirla,
+}));
+
+vi.mock("@/lib/gorselDepo", async (original) => ({
+  ...(await original<typeof import("@/lib/gorselDepo")>()),
+  r2DepoAktifMi: mockR2DepoAktifMi,
 }));
 
 import {
@@ -44,6 +56,9 @@ afterEach(() => {
   mockIslemKaydet.mockReset();
   mockIslemiYukle.mockReset();
   mockTaslakYanitiHazirla.mockReset();
+  mockKaynakGorselleriniHazirla.mockReset();
+  mockR2DepoAktifMi.mockReset();
+  mockR2DepoAktifMi.mockReturnValue(false);
 });
 
 function jsonResponse(veri: unknown, status = 200): Response {
@@ -1761,6 +1776,538 @@ describe("2 Aşamalı Resmi @google/genai Fatura Köprüsü", () => {
     );
     await expect(arkaPlanFaturaSonucunuAl(admin, "store-fail", "esnaf", jobId)).rejects.toThrow(
       "OKUMA_COZULEMEDI",
+    );
+  });
+
+  it("Aşama 1 ara/KDV/genel toplamı invoice_jobs kolonlarına yazar, toptancı unvanını Kural 32 ile gizler, kira kilidiyle aynı turda taslak döndürür ve DELETE işlemini taslaktan önce yapar", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-fast-finish");
+    vi.stubEnv("GEMINI_FATURA_EK_TALIMAT", "  Seri numarasını başlığa ekleme.  ");
+
+    const postGovdeleri: Array<Record<string, unknown>> = [];
+    const olaylar: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const bilgi = await istekOku(input, init);
+        if (bilgi.method === "POST") {
+          postGovdeleri.push(JSON.parse(bilgi.bodyText || "{}") as Record<string, unknown>);
+          return jsonResponse({ id: "int_kume_fast", status: "in_progress" });
+        }
+        if (bilgi.method === "DELETE") {
+          olaylar.push(`delete:${new URL(bilgi.url).pathname.split("/").pop()}`);
+          return jsonResponse({});
+        }
+        const pathname = new URL(bilgi.url).pathname;
+        if (pathname.endsWith("/int_doc_fast")) {
+          return jsonResponse({
+            id: "int_doc_fast",
+            model: "gemini-4-hydrogen",
+            status: "completed",
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  supplier_website_hint: "https://www.anadolutoptan.com.tr",
+                  supplier_name_hint: "Anadolu Teknik Dağıtım A.Ş. VKN 1234567890",
+                  subtotal_amount: 40290,
+                  vat_amount: 8058,
+                  total_amount: 48348,
+                  items: [
+                    {
+                      row_id: "1",
+                      raw_product_name: "Ocak Üstü Tombik Çaydanlık Takımı",
+                      brand: "Örnek Marka",
+                      model: "A331",
+                      barcode: "8691607331001",
+                      variant: "Inox",
+                      size: null,
+                      quantity: 6,
+                      unit: "Adet",
+                      unit_price: 1450,
+                    },
+                  ],
+                }),
+              },
+            ],
+          });
+        }
+        return jsonResponse({
+          id: "int_kume_fast",
+          model: "gemini-4-hydrogen",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                items: [
+                  {
+                    row_id: "1",
+                    title: "Örnek Marka Tombik Paslanmaz Çelik Çaydanlık Takımı A331",
+                    brand: "Örnek Marka",
+                    model: "A331",
+                    barcode: "8691607331001",
+                    variant: "Inox",
+                    size: null,
+                    quantity: null,
+                    unit: null,
+                    unit_price: null,
+                    category: "Mutfak > Çaydanlık",
+                    short_description: "Ocak üstü çelik çaydanlık takımı",
+                    official_domain: "ornekmarka.com.tr",
+                    official_product_url: "https://www.ornekmarka.com.tr/urun/tombik-a331",
+                    selected_image_url: "https://www.ornekmarka.com.tr/img/tombik-a331-inox.jpg",
+                    image_urls: ["https://www.ornekmarka.com.tr/img/tombik-a331-inox.jpg"],
+                  },
+                ],
+              }),
+            },
+          ],
+        });
+      }),
+    );
+
+    const jobId = "abababab-abab-4bab-8bab-abababababab";
+    const discoveryState: Record<string, unknown> = {
+      googleAsama: "belge_okuma",
+      googleInteractionId: "int_doc_fast",
+      googleInteractionStatus: "in_progress",
+    };
+    const updatePayloads: Array<Record<string, unknown>> = [];
+
+    mockIslemKaydet.mockResolvedValue(jobId);
+    mockIslemiYukle.mockResolvedValue({
+      islemKimligi: jobId,
+      satirlar: [{ satirId: "line-1", ad: "Örnek Marka Tombik Paslanmaz Çelik Çaydanlık Takımı A331" }],
+    });
+    mockTaslakYanitiHazirla.mockImplementation(async () => {
+      olaylar.push("taslak_hazirla");
+      return {
+        tamam: true,
+        hazirlaniyor: false,
+        islemKimligi: jobId,
+        satirlar: [{ satirId: "line-1" }],
+      };
+    });
+
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: jobId,
+                  document_fingerprint: "d".repeat(64),
+                  ingest_complete: false,
+                  discovery_state: { ...discoveryState },
+                },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+        update: (payload: Record<string, unknown>) => {
+          updatePayloads.push(payload);
+          if (payload.status === "eslestirme") {
+            olaylar.push("db_eslestirme_yazildi");
+          }
+          if (payload.discovery_state && typeof payload.discovery_state === "object") {
+            for (const anahtar of Object.keys(discoveryState)) {
+              delete discoveryState[anahtar];
+            }
+            Object.assign(discoveryState, payload.discovery_state);
+          }
+          const selectSonucu = {
+            maybeSingle: async () => ({ data: { id: jobId }, error: null }),
+            then: (resolve: (val: { data: Array<{ id: string }>; error: null }) => unknown) =>
+              Promise.resolve(resolve({ data: [{ id: jobId }], error: null })),
+          };
+          const zincir = {
+            eq: () => zincir,
+            is: () => zincir,
+            select: () => selectSonucu,
+            then: (resolve: (val: { data: null; error: null }) => unknown) =>
+              Promise.resolve(resolve({ data: null, error: null })),
+          };
+          return zincir;
+        },
+      }),
+      rpc: vi.fn(),
+    } as unknown as SupabaseClient;
+
+    const asama1Sonuc = await arkaPlanFaturaSonucunuAl(admin, "store-fast", "esnaf", jobId);
+    expect(asama1Sonuc).toMatchObject({ tamam: false, hazirlaniyor: true, asama: "kartlaniyor" });
+    expect(discoveryState).not.toHaveProperty("tedarikciAdiIpucu");
+    expect(discoveryState.belgeMalBedeli).toBe(40290);
+    expect(discoveryState.belgeKdvTutari).toBe(8058);
+    expect(discoveryState.belgeToplami).toBe(48348);
+
+    const kumeMetin = String(
+      ((postGovdeleri[0]?.input as Array<{ text?: string }>) ?? [])[0]?.text ?? "",
+    );
+    expect(kumeMetin).toContain("ocak üstü ile elektrikli ürün");
+    expect(kumeMetin).toContain("kategori/koleksiyon sayfası yerine tekil ürün detay sayfasını");
+    expect(kumeMetin).toContain("farklı model/stok koduna ait başka ürünler");
+    expect(kumeMetin).toContain("selected_image_url alanında o varyantı gösteren fotoğrafı seç");
+    expect(kumeMetin).toContain("\nSeri numarasını başlığa ekleme.\n");
+    expect(kumeMetin).toContain('"supplier_hint":"Anadolu Teknik Dağıtım A.Ş. VKN"');
+    expect(kumeMetin).not.toContain("Kural 32");
+    expect(kumeMetin).not.toContain("mankenli");
+    const sonSatirJson = JSON.parse(kumeMetin.slice(kumeMetin.lastIndexOf("\n") + 1)) as Record<string, unknown>;
+    expect(sonSatirJson).toHaveProperty("items");
+
+    const asama2Sonuc = await arkaPlanFaturaSonucunuAl(admin, "store-fast", "esnaf", jobId);
+    expect(asama2Sonuc).toEqual({
+      tamam: true,
+      hazirlaniyor: false,
+      islemKimligi: jobId,
+      satirlar: [{ satirId: "line-1" }],
+    });
+    expect(olaylar).toEqual([
+      "delete:int_doc_fast",
+      "db_eslestirme_yazildi",
+      "delete:int_kume_fast",
+      "taslak_hazirla",
+    ]);
+    expect(discoveryState.taslakKiraToken).toBeUndefined();
+    const kaydedilen = mockIslemKaydet.mock.calls[0]?.[0];
+    expect(kaydedilen).toMatchObject({
+      tedarikci: "",
+      tedarikciSite: "https://ornekmarka.com.tr",
+      malBedeli: 40290,
+      kdvTutari: 8058,
+      belgeToplami: 48348,
+      odenecekToplam: 48348,
+    });
+    const dbTamamGuncellemesi = updatePayloads.find((p) => p.status === "eslestirme");
+    expect(dbTamamGuncellemesi).toMatchObject({
+      goods_total: 40290,
+      vat_total: 8058,
+      document_total: 48348,
+      payable_total: 48348,
+      supplier_site: "https://ornekmarka.com.tr",
+    });
+  });
+
+  it("subtotal_amount null ve vat_amount null iken KDV dahil total_amount ara toplama (document_total) kopyalanmaz ve çok markalı faturada toptancı sitesi sızmaz", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-kdv-koruma");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const bilgi = await istekOku(input, init);
+        if (bilgi.method === "DELETE") return jsonResponse({});
+        const pathname = new URL(bilgi.url).pathname;
+        if (pathname.endsWith("/int_k1_m")) {
+          return jsonResponse({
+            id: "int_k1_m",
+            status: "completed",
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  items: [
+                    {
+                      row_id: "1",
+                      title: "Marka Bir Ürün",
+                      brand: "Marka Bir",
+                      model: "MB-1",
+                      barcode: null,
+                      variant: null,
+                      size: null,
+                      quantity: null,
+                      unit: null,
+                      unit_price: null,
+                      category: "Kat",
+                      short_description: "Açıklama",
+                      official_domain: "markabir.com.tr",
+                      official_product_url: "https://www.markabir.com.tr/urun/mb-1",
+                      selected_image_url: "https://www.markabir.com.tr/mb-1.jpg",
+                      image_urls: ["https://www.markabir.com.tr/mb-1.jpg"],
+                    },
+                  ],
+                }),
+              },
+            ],
+          });
+        }
+        return jsonResponse({
+          id: "int_k2_m",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                items: [
+                  {
+                    row_id: "2",
+                    title: "Marka İki Ürün",
+                    brand: "Marka İki",
+                    model: "MI-2",
+                    barcode: null,
+                    variant: null,
+                    size: null,
+                    quantity: null,
+                    unit: null,
+                    unit_price: null,
+                    category: "Kat",
+                    short_description: "Açıklama",
+                    official_domain: "markaiki.com.tr",
+                    official_product_url: "https://www.markaiki.com.tr/urun/mi-2",
+                    selected_image_url: "https://www.markaiki.com.tr/mi-2.jpg",
+                    image_urls: ["https://www.markaiki.com.tr/mi-2.jpg"],
+                  },
+                ],
+              }),
+            },
+          ],
+        });
+      }),
+    );
+
+    const jobId = "efefefef-efef-4fef-8fef-efefefefefef";
+    const updatePayloads: Array<Record<string, unknown>> = [];
+    const discoveryState: Record<string, unknown> = {
+      googleAsama: "uretici_eslestirme",
+      googleInteractionStatus: "in_progress",
+      tedarikciSiteIpucu: "toptancigizli.com.tr",
+      belgeMalBedeli: null,
+      belgeKdvTutari: null,
+      belgeToplami: 48348,
+      belgeSatirlari: [
+        {
+          row_id: "1",
+          raw_product_name: "Marka Bir Ürün",
+          brand: "Marka Bir",
+          model: "MB-1",
+          barcode: null,
+          variant: null,
+          size: null,
+          quantity: 1,
+          unit: "adet",
+          unit_price: 20000,
+        },
+        {
+          row_id: "2",
+          raw_product_name: "Marka İki Ürün",
+          brand: "Marka İki",
+          model: "MI-2",
+          barcode: null,
+          variant: null,
+          size: null,
+          quantity: 1,
+          unit: "adet",
+          unit_price: 20290,
+        },
+      ],
+      kumeIsleri: [
+        { kumeId: "kume-1", interactionId: "int_k1_m", status: "in_progress", beklenenRowIdler: ["1"], kartlar: [], kullanim: null },
+        { kumeId: "kume-2", interactionId: "int_k2_m", status: "in_progress", beklenenRowIdler: ["2"], kartlar: [], kullanim: null },
+      ],
+    };
+    mockIslemKaydet.mockResolvedValue(jobId);
+
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: jobId,
+                  document_fingerprint: "k".repeat(64),
+                  ingest_complete: false,
+                  discovery_state: { ...discoveryState },
+                },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+        update: (payload: Record<string, unknown>) => {
+          updatePayloads.push(payload);
+          const zincir = {
+            eq: () => zincir,
+            is: () => zincir,
+            select: async () => ({ data: [{ id: jobId }], error: null }),
+            then: (resolve: (val: { data: null; error: null }) => unknown) =>
+              Promise.resolve(resolve({ data: null, error: null })),
+          };
+          return zincir;
+        },
+      }),
+      rpc: vi.fn(),
+    } as unknown as SupabaseClient;
+
+    await arkaPlanFaturaSonucunuAl(admin, "store-kdv", "esnaf", jobId);
+    const dbGuncelleme = updatePayloads.find((p) => p.status === "eslestirme");
+    expect(dbGuncelleme).toMatchObject({
+      goods_total: null,
+      vat_total: null,
+      document_total: null,
+      payable_total: 48348,
+      supplier_site: "",
+    });
+  });
+
+  it("erken tamamlanan küme, diğer kümeler in_progress iken R2 görsellerini 4'lü eşzamanlılık sınırı ve sonTarih ile ısıtır", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-r2-prewarm");
+    mockR2DepoAktifMi.mockReturnValue(true);
+    let aktifCalisan = 0;
+    let enYuksekEszamanli = 0;
+    mockKaynakGorselleriniHazirla.mockImplementation(async () => {
+      aktifCalisan += 1;
+      enYuksekEszamanli = Math.max(enYuksekEszamanli, aktifCalisan);
+      await new Promise((r) => setTimeout(r, 10));
+      aktifCalisan -= 1;
+      return { gorseller: [], reddedilenler: [], altyapiSorunu: false };
+    });
+
+    const erkenItems = Array.from({ length: 6 }, (_, idx) => ({
+      row_id: String(idx + 1),
+      title: `Erken Marka Ürün ${idx + 1}`,
+      brand: "Erken",
+      model: `E-${idx + 1}`,
+      barcode: null,
+      variant: null,
+      size: null,
+      quantity: null,
+      unit: null,
+      unit_price: null,
+      category: "Genel",
+      short_description: "Açıklama",
+      official_domain: "erken.com.tr",
+      official_product_url: `https://www.erken.com.tr/urun/e-${idx + 1}`,
+      selected_image_url: `https://cdn.erken.com.tr/e-${idx + 1}.webp`,
+      image_urls: [
+        `https://cdn.erken.com.tr/e-${idx + 1}.webp`,
+        "https://www.erken.com.tr/logo.svg",
+      ],
+    }));
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const bilgi = await istekOku(input, init);
+        if (bilgi.method === "DELETE") return jsonResponse({});
+        const pathname = new URL(bilgi.url).pathname;
+        if (pathname.endsWith("/int_erken")) {
+          return jsonResponse({
+            id: "int_erken",
+            model: "gemini-4-hydrogen",
+            status: "completed",
+            outputs: [{ type: "text", text: JSON.stringify({ items: erkenItems }) }],
+          });
+        }
+        return jsonResponse({ id: "int_yavas", status: "in_progress" });
+      }),
+    );
+
+    const jobId = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd";
+    const belgeSatirlari: GoogleBelgeOkumaSatiri[] = [
+      ...Array.from({ length: 6 }, (_, idx) => ({
+        row_id: String(idx + 1),
+        raw_product_name: `Erken Ürün ${idx + 1}`,
+        brand: "Erken",
+        model: `E-${idx + 1}`,
+        barcode: null,
+        variant: null,
+        size: null,
+        quantity: 2,
+        unit: "adet",
+        unit_price: 100,
+      })),
+      {
+        row_id: "7",
+        raw_product_name: "Yavaş Ürün",
+        brand: "Yavaş",
+        model: "Y-1",
+        barcode: null,
+        variant: null,
+        size: null,
+        quantity: 3,
+        unit: "adet",
+        unit_price: 200,
+      },
+    ];
+    const discoveryState: Record<string, unknown> = {
+      googleAsama: "uretici_eslestirme",
+      googleInteractionId: "int_doc_prewarm",
+      googleInteractionStatus: "in_progress",
+      belgeSatirlari,
+      kumeIsleri: [
+        {
+          kumeId: "kume-1",
+          interactionId: "int_erken",
+          status: "in_progress",
+          beklenenRowIdler: ["1", "2", "3", "4", "5", "6"],
+          kartlar: [],
+          kullanim: null,
+        },
+        {
+          kumeId: "kume-2",
+          interactionId: "int_yavas",
+          status: "in_progress",
+          beklenenRowIdler: ["7"],
+          kartlar: [],
+          kullanim: null,
+        },
+      ],
+    };
+
+    const admin = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  id: jobId,
+                  document_fingerprint: "e".repeat(64),
+                  ingest_complete: false,
+                  discovery_state: { ...discoveryState },
+                },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+        update: (payload: Record<string, unknown>) => {
+          if (payload.discovery_state && typeof payload.discovery_state === "object") {
+            Object.assign(discoveryState, payload.discovery_state);
+          }
+          const zincir = {
+            eq: () => zincir,
+            is: () => zincir,
+            select: async () => ({ data: [{ id: jobId }], error: null }),
+            then: (resolve: (val: { data: null; error: null }) => unknown) =>
+              Promise.resolve(resolve({ data: null, error: null })),
+          };
+          return zincir;
+        },
+      }),
+      rpc: vi.fn(),
+    } as unknown as SupabaseClient;
+
+    const araYanit = await arkaPlanFaturaSonucunuAl(admin, "store-prewarm", "esnaf-slug", jobId);
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(araYanit).toMatchObject({
+      tamam: false,
+      hazirlaniyor: true,
+      asama: "kartlaniyor",
+      hazirKartSayisi: 6,
+      toplamKartSayisi: 7,
+    });
+    expect(mockKaynakGorselleriniHazirla).toHaveBeenCalledTimes(6);
+    expect(enYuksekEszamanli).toBeLessThanOrEqual(4);
+    expect(mockKaynakGorselleriniHazirla).toHaveBeenCalledWith(
+      expect.objectContaining({
+        slug: "esnaf-slug",
+        kaynakSayfa: "https://www.erken.com.tr/urun/e-1",
+        adaylar: ["https://cdn.erken.com.tr/e-1.webp"],
+        sonTarih: expect.any(Number),
+      }),
     );
   });
 });
