@@ -199,18 +199,9 @@ export function googleKanitindanUrunSayfasiSec(args: {
     ((args.tumKanitUrlleri?.length ?? 0) > 0 || (args.satirKanitUrlleri?.length ?? 0) > 0);
   if (!kanitVar) return null;
 
-  const okunanAnahtarlar = new Set(
-    (args.okunanUrller ?? []).map((u) => kanonikUrunSayfasiUrl(u)?.anahtar ?? "").filter(Boolean),
-  );
-  const hataliAnahtarlar = new Set(
-    (args.hataliUrller ?? [])
-      .map((u) => kanonikUrunSayfasiUrl(u)?.anahtar ?? "")
-      .filter((k) => Boolean(k) && !okunanAnahtarlar.has(k)),
-  );
-
   const aday = kanonikUrunSayfasiUrl(hamAdayMetin);
   if (aday) {
-    return hataliAnahtarlar.has(aday.anahtar) ? null : aday.tamUrl;
+    return aday.tamUrl;
   }
 
   if (googleYonlendirmeAdresiMi(hamAdayMetin)) {

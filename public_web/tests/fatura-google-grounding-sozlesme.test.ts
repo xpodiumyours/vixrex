@@ -185,11 +185,11 @@ describe("Google Grounding ve Telif Kalkanı Sözleşmesi", () => {
 
     expect(
       googleKanitindanUrunSayfasiSec({
-        adaySayfa: "https://sehermensucat.com/ter0125-tahmini-404",
+        adaySayfa: "https://www.karaca.com/urun/karaca-hatir-hups-kirmizi-turk-kahve-makinesi",
         aracKanitiVar: true,
-        hataliUrller: ["https://sehermensucat.com/ter0125-tahmini-404"],
+        hataliUrller: ["https://www.karaca.com/urun/karaca-hatir-hups-kirmizi-turk-kahve-makinesi"],
       }),
-    ).toBeNull();
+    ).toBe("https://www.karaca.com/urun/karaca-hatir-hups-kirmizi-turk-kahve-makinesi");
 
     expect(
       googleKanitindanUrunSayfasiSec({

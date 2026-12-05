@@ -1759,10 +1759,10 @@ export function googleUreticiKumelerineAyir(
 
 const GOOGLE_URETICI_KUMESI_ISTEMI = [
   "Aşağıdaki ürün kümesi için önce üreticinin resmî web sitesini veya markanın kendi resmî tek-marka online satış mağazasını (official_domain) Google Search ile belirle; supplier_hint ipucunu üreticiyi bulmak için kullanabilirsin ama asla ürün başlığına yazma.",
-  "Kümedeki her farklı model/stok kodu için Google Search sorgusunu ayrı ayrı çalıştır (hem tam stok kodunu hem kök model numarasını, ör. TEC0135 ve 0135, TER0125 ve 0125, 167-1-3XL ve 167 ara); bir modelin URL yapısına bakarak başka modelin URL adresini asla tahmin etme.",
-  "Bulduğun her tekil ürün detay sayfasını urlContext aracıyla açıp doğrula; sayfadaki gerçek ürün fotoğraflarını (e-ticaret CDN/medya adresleri dahil; // ile başlayanları https:// yaparak) selected_image_url ve image_urls alanlarına yaz. Aynı model ve rengin farklı beden (size) satırlarına doğrulanan aynı resmî sayfa ve fotoğrafları eksiksiz kopyala.",
+  "Kümedeki her farklı ürün için Google Search sorgusunu hem barkod/stok kodu (tam kod ve kök model numarası, ör. TEC0135 ve 0135, TER0125 ve 0125) hem de marka + tam ürün adı + seri + renk/ölçü (product_name ve variant) ile çalıştır; stok kodu sitede indeksli değilse ürün adı ve serisiyle resmî sitedeki tekil ürün detay sayfasını bul. Bir modelin URL yapısına bakarak başka modelin URL adresini asla tahmin etme.",
+  "Google Search ile bulduğun tekil resmî ürün detay sayfasını urlContext ile de açarak sayfadaki ve Google Search indeksindeki gerçek ürün fotoğraflarını (e-ticaret CDN/medya adresleri dahil, ör. akinoncloudcdn, myikas, ticimax, ideacdn, karaca cdn; // ile başlayanları https:// yaparak) selected_image_url ve image_urls alanlarına yaz. Site güvenlik duvarı (Cloudflare vb.) urlContext erişimini engellese bile Google Search sonucunda açıkça doğrulanan resmî tekil ürün detay sayfasını ve resmî CDN ürün fotoğrafını koru; aynı model ve rengin farklı beden (size) satırlarına aynı resmî sayfa ve fotoğrafları eksiksiz kopyala.",
   "Blog, çok markalı rakip dükkân, toptancı, fiyat karşılaştırma sitesi veya pazaryeri sitelerini kesinlikle reddet.",
-  "Ürünün kendi detay sayfası doğrulanamazsa karta kesinlikle firmanın ana sayfasını (https://firma.com/), kategori sayfasını veya açılmayan tahmini linki yazma; official_product_url alanını null bırak. Gerçek ürün fotoğrafı yoksa selected_image_url alanını null ve image_urls alanını [] döndür.",
+  "Ürünün kendi detay sayfası Google Search veya urlContext ile doğrulanamazsa karta kesinlikle firmanın ana sayfasını (https://firma.com/) veya kategori sayfasını yazma; official_product_url alanını null bırak. Gerçek ürün fotoğrafı yoksa selected_image_url alanını null ve image_urls alanını [] döndür.",
   "Girdideki her row_id satırını aynı row_id ile eksiksiz döndür; subtotal_amount, vat_amount, total_amount, unit_price ve quantity alanlarını null bırakabilirsin.",
 ].join("\n");
 
@@ -1814,9 +1814,9 @@ export async function googleUreticiKumesiInteractionBaslat(
 }
 
 const GOOGLE_GORSEL_TAMAMLAMA_ISTEMI = [
-  "Aşağıdaki ürünlerin resmî ürün sayfası ve gerçek ürün fotoğrafları ilk turda eksik kaldı.",
-  "Her ürün için verilen official_product_url adresini (veya açılmazsa official_domain / marka resmî mağazasında model kodunu Google Search ile bularak gerçek ürün detay sayfasını) urlContext aracıyla aç.",
-  "Doğrulanan gerçek ürün detay sayfasının tam https:// adresini official_product_url alanına, o sayfadaki birincil ve ek gerçek ürün fotoğraflarını (e-ticaret CDN adresleri dahil; // ile başlayanları https:// yaparak; logo/banner/ikon/SVG/ICO hariç) selected_image_url ve image_urls alanlarına yaz.",
+  "Aşağıdaki ürünlerin resmî ürün sayfası veya gerçek ürün fotoğrafları ilk turda eksik kaldı.",
+  "Her ürün için Google Search (hem model kodu hem marka + ürün adı + varyant ile site:<official_domain> ve markanın resmî online mağazasında) ve urlContext araçlarını kullanarak gerçek tekil ürün detay sayfasını bul ve aç.",
+  "Doğrulanan gerçek ürün detay sayfasının tam https:// adresini official_product_url alanına, sayfadaki veya Google Search sonucundaki gerçek ürün fotoğraflarını (e-ticaret CDN adresleri dahil; // ile başlayanları https:// yaparak; logo/banner/ikon/SVG/ICO hariç) selected_image_url ve image_urls alanlarına yaz.",
   "Blog, rakip dükkân, toptancı, fiyat karşılaştırma sitesi veya pazaryeri siteleri yasaktır; gerçek ürün sayfası veya fotoğraf doğrulanamazsa ilgili alanı null / [] bırak.",
 ].join("\n");
 
@@ -1849,7 +1849,7 @@ export async function googleGorselTamamlamaInteractionBaslat(
         { type: "text", text: `${GOOGLE_GORSEL_TAMAMLAMA_ISTEMI}\n${JSON.stringify(girdi)}` },
       ],
       tools: [{ type: "google_search" }, { type: "url_context" }],
-      thinkingLevel: "low",
+      thinkingLevel: "medium",
       schema: GOOGLE_FATURA_URUN_KARTI_SEMASI,
     },
     opsiyonlar?.fetcher,
