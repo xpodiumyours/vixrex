@@ -116,7 +116,7 @@ export function BolumEksikleri({
   const alanlar = seritAlanlari(bolum, taslak);
   if (alanlar.length === 0) return null;
 
-  return (
+  const icerik = (
     <div
       className={
         sade
@@ -153,6 +153,16 @@ export function BolumEksikleri({
       </div>
     </div>
   );
+
+  if (bolum === "hero" && !sade) {
+    return (
+      <div className="z-10 w-full max-w-7xl mx-auto px-4 pb-4 sm:px-6 lg:px-8">
+        {icerik}
+      </div>
+    );
+  }
+
+  return icerik;
 }
 
 /** Müşteriye hiç görünmeyen bir bölümün sahip modundaki ince iskeleti.

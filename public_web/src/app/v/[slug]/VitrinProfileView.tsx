@@ -466,7 +466,7 @@ export default function VitrinProfileView({
       {/* ===== HERO ===== */}
       <section
         id="ust-bolum"
-        className={`relative w-full min-h-[380px] sm:min-h-[440px] flex items-end overflow-hidden ${isPreviewMode ? "pt-[112px] lg:pt-0" : "pt-[76px] lg:pt-0"} lg:min-h-[420px] xl:min-h-[440px]`}
+        className={`relative w-full min-h-[380px] sm:min-h-[440px] flex flex-col justify-end overflow-hidden ${isPreviewMode ? "pt-[112px] lg:pt-0" : "pt-[76px] lg:pt-0"} lg:min-h-[420px] xl:min-h-[440px]`}
       >
         {/* Kapak yoksa SAHTE FOTOĞRAF BASILMAZ.
             Eskiden burada sabit bir Unsplash adresi vardı: kapak

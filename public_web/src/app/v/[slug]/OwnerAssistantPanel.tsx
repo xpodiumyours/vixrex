@@ -907,6 +907,18 @@ export default function OwnerAssistantPanel({
               </button>
             ) : null}
 
+            {!mobilPeekModu ? (
+              <Link
+                href="/app/urunler?fatura=1"
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#147DFF]/35 bg-[#10233D] px-3 py-2 text-left text-[11px] font-bold text-slate-100 transition hover:border-[#147DFF]/65 hover:bg-[#142C4C]"
+              >
+                <span>📄 Faturadan Ürün Ekle</span>
+                <span className="shrink-0 text-[10px] font-bold text-sky-400">
+                  Fatura yükle →
+                </span>
+              </Link>
+            ) : null}
+
             {haritaAcik ? (
               <div className="space-y-1 rounded-xl border border-white/10 bg-white/[0.02]">
                 <UpNextList
@@ -1041,6 +1053,13 @@ export default function OwnerAssistantPanel({
                     İçerik düzenleme
                   </p>
                   <div className="space-y-1">
+                    <Link
+                      href="/app/urunler?fatura=1"
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] font-semibold text-sky-300 hover:bg-white/5"
+                    >
+                      <span className="flex-1">📄 Faturadan Ürün Ekle</span>
+                      <span className="text-[9px] text-sky-400">Aç →</span>
+                    </Link>
                     <button
                       type="button"
                       onClick={() => setAboutAcik(true)}
