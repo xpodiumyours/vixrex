@@ -40,7 +40,7 @@ const YAPTIKLARIMIZ = [
 ];
 
 const YAPMADIKLARIMIZ = [
-  "Vixrex ödeme almaz. Vitrinlerde sepet veya kart ekranı yoktur.",
+  "Vixrex ödeme veya kart bilgisi almaz; vitrinde seçilen ürünler doğrudan işletmenin WhatsApp hattına sipariş mesajı olarak iletilir.",
   "Vixrex kargo göndermez, iade almaz. Bu işlemler ilgili işletmeye aittir.",
   "Vixrex ürünlerin fiyatını, stoğunu veya içeriğini belirlemez; bilgiler işletme tarafından girilir.",
 ];

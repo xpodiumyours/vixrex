@@ -228,6 +228,22 @@ export interface WhatsappOrderUrlOptions {
   orderSummaryUrl?: string | null;
 }
 
+export function normalizeWhatsappBaseUrl(rawUrl: string | null | undefined): string | null {
+  const trimmed = String(rawUrl ?? "").trim();
+  if (!trimmed) return null;
+  if (/^whatsapp:\/\/send/i.test(trimmed)) {
+    const match = trimmed.match(/[?&]phone=([0-9+]+)/i);
+    const digits = match ? match[1].replace(/\D/g, "") : "";
+    return digits ? `https://wa.me/${digits}` : null;
+  }
+  const waMatch = trimmed.match(/^https?:\/\/(?:api\.whatsapp\.com\/send\/?\?phone=|wa\.me\/)([0-9+]+)/i);
+  if (waMatch) {
+    const digits = waMatch[1].replace(/\D/g, "");
+    return digits ? `https://wa.me/${digits}` : trimmed;
+  }
+  return trimmed;
+}
+
 export function buildWhatsappOrderUrl(
   baseUrl: string | null | undefined,
   storeName: string,
@@ -235,7 +251,8 @@ export function buildWhatsappOrderUrl(
   orderKey?: string | null,
   options?: WhatsappOrderUrlOptions,
 ): string | null {
-  if (!baseUrl || items.length === 0) return null;
+  const normalizedBase = normalizeWhatsappBaseUrl(baseUrl);
+  if (!normalizedBase || items.length === 0) return null;
   const rawSummaryUrl = String(options?.orderSummaryUrl ?? "").trim();
   const safeSummaryUrl =
     rawSummaryUrl.startsWith("https://") || rawSummaryUrl.startsWith("http://")
@@ -285,11 +302,11 @@ export function buildWhatsappOrderUrl(
     .join("\n");
 
   try {
-    const parsed = new URL(baseUrl);
+    const parsed = new URL(normalizedBase);
     parsed.searchParams.set("text", message);
     return parsed.toString();
   } catch {
-    const separator = baseUrl.includes("?") ? "&" : "?";
-    return `${baseUrl}${separator}text=${encodeURIComponent(message)}`;
+    const separator = normalizedBase.includes("?") ? "&" : "?";
+    return `${normalizedBase}${separator}text=${encodeURIComponent(message)}`;
   }
 }

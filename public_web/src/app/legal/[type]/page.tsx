@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
@@ -56,7 +57,7 @@ const YEDEK_KULLANIM_SARTLARI_BELGESI = {
   sections: [
     {
       title: "Taraflar ve Hizmet",
-      body: "Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret (Furkan Aksakal, Ümraniye Vergi Dairesi, Vergi No: 0340472476) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir yazılım hizmetidir. Vixrex bir pazaryeri değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasındadır.",
+      body: "Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret — destek@vixrex.com (Furkan Aksakal) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir yazılım hizmetidir. Vixrex bir pazaryeri değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasındadır.",
     },
     {
       title: "Hesap ve Kullanım",
@@ -154,7 +155,12 @@ export default async function LegalTypePage({ params }: Params) {
     sections?: LegalSection[];
   };
   const sections = Array.isArray(gosterilecekBelge.sections)
-    ? (gosterilecekBelge.sections as LegalSection[])
+    ? (gosterilecekBelge.sections as LegalSection[]).map((sec) => ({
+        ...sec,
+        body: sec.body
+          ? sec.body.replace(/,\s*[^,()]*Vergi Dairesi,\s*Vergi No:\s*\d+/gi, " — destek@vixrex.com")
+          : sec.body,
+      }))
     : [];
 
   return (
@@ -162,10 +168,17 @@ export default async function LegalTypePage({ params }: Params) {
       style={{
         maxWidth: 720,
         margin: "0 auto",
-        padding: "40px 20px",
+        padding: "24px 20px 48px",
         color: "#EDEDED",
       }}
     >
+      <nav aria-label="Üst gezinme" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, paddingBottom: 16, marginBottom: 24, borderBottom: "1px solid rgba(255,255,255,0.12)" }}>
+        <Link href="/" style={{ color: "#FFFFFF", fontWeight: 800, textDecoration: "none", fontSize: 18 }}>Vixrex</Link>
+        <div style={{ display: "flex", gap: 16, fontSize: 14 }}>
+          <Link href="/kesfet" style={{ color: "#93C5FD", textDecoration: "none", fontWeight: 600 }}>Keşfet</Link>
+          <Link href="/privacy" style={{ color: "#93C5FD", textDecoration: "none", fontWeight: 600 }}>Gizlilik</Link>
+        </div>
+      </nav>
       <h1>{gosterilecekBelge.title || BASLIK[type]}</h1>
       {gosterilecekBelge.subtitle ? <p>{gosterilecekBelge.subtitle}</p> : null}
 

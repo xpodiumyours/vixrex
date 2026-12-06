@@ -73,12 +73,6 @@ export async function TemplateCatalog() {
                           Hazır görseller →
                         </span>
                       </span>
-                      <span
-                        aria-hidden="true"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-sm font-black text-sky-300 transition-all duration-300 group-hover:translate-x-0.5 group-hover:bg-[#147DFF] group-hover:text-white"
-                      >
-                        →
-                      </span>
                     </span>
                   </Link>
                 </TiltCard>

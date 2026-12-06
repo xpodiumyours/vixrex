@@ -74,8 +74,8 @@ export function FieldInputArea({
   gonder,
   alanAtla,
   canliyaDondur,
-  onIlDegisti: _onIlDegisti,
-  onIlceDegisti: _onIlceDegisti,
+  onIlDegisti,
+  onIlceDegisti,
   sonrayaBirak,
   onGpsKonumAl,
   gpsLoading = false,
@@ -227,7 +227,11 @@ export function FieldInputArea({
               <select
                 aria-label="İl seç"
                 value={seciliIl}
-                onChange={(e) => setGiris(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setGiris(val);
+                  if (!compact) onIlDegisti?.(val);
+                }}
                 disabled={kaydediliyor}
                 className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none"
               >
@@ -240,7 +244,11 @@ export function FieldInputArea({
               <select
                 aria-label="İlçe seç"
                 value={seciliIlce}
-                onChange={(e) => setGiris(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setGiris(val);
+                  if (!compact) onIlceDegisti?.(val);
+                }}
                 disabled={kaydediliyor || !mevcutIl}
                 className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none disabled:opacity-50"
               >

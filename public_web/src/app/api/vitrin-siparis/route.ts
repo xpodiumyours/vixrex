@@ -189,14 +189,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Eksik veya geçersiz sipariş verisi" }, { status: 400 });
   }
 
+  if (payload.totalAmount != null && payload.totalAmount !== "") {
+    const checkAmount = Number(payload.totalAmount);
+    if (!Number.isFinite(checkAmount) || checkAmount < 0) {
+      return NextResponse.json({ error: "Geçersiz sipariş tutarı" }, { status: 400 });
+    }
+  }
+  if (
+    Array.isArray(payload.items) &&
+    payload.items.some((entry) => {
+      if (!entry || typeof entry !== "object") return false;
+      const rec = entry as Record<string, unknown>;
+      if (rec.unit_price == null || rec.unit_price === "") return false;
+      const num = Number(rec.unit_price);
+      return !Number.isFinite(num) || num < 0;
+    })
+  ) {
+    return NextResponse.json({ error: "Geçersiz ürün birim fiyatı" }, { status: 400 });
+  }
+
   const rawQty = Number(payload.totalQuantity);
   const totalQuantity = Number.isFinite(rawQty)
     ? Math.max(1, Math.min(99999, Math.round(rawQty)))
     : items.reduce((acc, item) => acc + item.quantity, 0);
 
   const rawAmount = payload.totalAmount == null ? null : Number(payload.totalAmount);
-  const totalAmount =
-    rawAmount != null && Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : null;
+  let totalAmount =
+    rawAmount != null && Number.isFinite(rawAmount) && rawAmount >= 0 ? rawAmount : null;
 
   let admin;
   try {
@@ -267,12 +286,63 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
+  let verifiedItems = items;
+  const productSlugs = Array.from(
+    new Set(items.map((item) => item.product_slug).filter(Boolean)),
+  );
+  if (productSlugs.length > 0 && typeof admin.from === "function") {
+    try {
+      const productsQuery = admin
+        .from("products")
+        .select("slug,price_amount")
+        .eq("store_id", store.id)
+        .eq("is_active", true);
+      const { data: dbProducts } =
+        typeof productsQuery.in === "function"
+          ? await productsQuery.in("slug", productSlugs)
+          : { data: null };
+      if (Array.isArray(dbProducts) && dbProducts.length > 0) {
+        const priceBySlug = new Map<string, number | null>();
+        for (const row of dbProducts as Array<{ slug?: unknown; price_amount?: unknown }>) {
+          const slugKey = typeof row.slug === "string" ? row.slug.trim() : "";
+          if (!slugKey) continue;
+          const dbPrice = row.price_amount == null ? null : Number(row.price_amount);
+          priceBySlug.set(
+            slugKey,
+            dbPrice != null && Number.isFinite(dbPrice) && dbPrice >= 0 ? dbPrice : null,
+          );
+        }
+        verifiedItems = items.map((item) => {
+          if (!item.product_slug || !priceBySlug.has(item.product_slug)) return item;
+          const dbPrice = priceBySlug.get(item.product_slug) ?? null;
+          return {
+            ...item,
+            unit_price: dbPrice !== null ? dbPrice : item.unit_price,
+          };
+        });
+        let computedSum = 0;
+        let hasPriced = false;
+        for (const item of verifiedItems) {
+          if (item.unit_price != null && Number.isFinite(item.unit_price) && item.unit_price >= 0) {
+            hasPriced = true;
+            computedSum += item.unit_price * item.quantity;
+          }
+        }
+        totalAmount = hasPriced ? Math.round(computedSum * 100) / 100 : null;
+      }
+    } catch {
+      // Ürün tablosu okunamazsa veritabanı RPC fiyat doğrulaması devreye girer.
+    }
+  }
+
+  const verifiedQuantity = verifiedItems.reduce((acc, item) => acc + item.quantity, 0) || totalQuantity;
+
   const { error: rpcError } = await admin.rpc("record_vitrin_whatsapp_order", {
     p_store_slug: storeSlug,
     p_session_key: sessionKey,
     p_order_key: orderKey,
-    p_items: items,
-    p_total_quantity: totalQuantity,
+    p_items: verifiedItems,
+    p_total_quantity: verifiedQuantity,
     p_total_amount: totalAmount,
   });
 

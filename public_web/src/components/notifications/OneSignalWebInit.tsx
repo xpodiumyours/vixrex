@@ -28,7 +28,7 @@ export function oneSignalBaslatilabilirMi(
   appId: string | undefined,
   consent: CookieConsent | null,
 ): boolean {
-  return Boolean(appId?.trim()) && consent !== null;
+  return Boolean(appId?.trim()) && consent !== null && (consent.marketing === true || consent.analytics === true);
 }
 
 export type OneSignalKimlikKarari =

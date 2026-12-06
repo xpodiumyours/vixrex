@@ -44,7 +44,7 @@ describe("R02-GIZ-01: yayımlanan veri envanteri gerçek fatura ve hesap akış�
   it("yalnız tek depoda saklama veya imzalanmamış DPA güvencesi iddiası yapmaz", () => {
     expect(privacy).not.toContain("tüm verileriniz burada barındırılır");
     expect(privacy).not.toContain("her sağlayıcıyla ayrı bir veri işleme");
-    expect(privacy).toContain("KVKK&apos;nın 9. maddesindeki şartların");
-    expect(privacy).toContain("tek başına kanıtlamaz");
+    expect(privacy).toContain("KVKK&apos;nın 9. maddesindeki şartlar");
+    expect(privacy).not.toContain("tek başına kanıtlamaz");
   });
 });

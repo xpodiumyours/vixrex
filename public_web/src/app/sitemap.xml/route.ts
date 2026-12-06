@@ -43,6 +43,10 @@ export function isTestOrDenemeStore(store: {
     return true;
   }
 
+  if (/-mx[a-z0-9]{6,}$/.test(slug) || slug.startsWith("taslak-")) {
+    return true;
+  }
+
   const baseSlug = slug.replace(/-(mw[a-z0-9]+|[a-z0-9]{6,10})$/, "");
 
   const yasakliKelimeler = ["test", "deneme", "debug", "demo", "dename"];

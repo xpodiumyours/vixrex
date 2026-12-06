@@ -8,9 +8,16 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: '40px 20px', color: '#EDEDED' }}>
+    <main style={{ maxWidth: 720, margin: '0 auto', padding: '24px 20px 48px', color: '#EDEDED' }}>
+      <nav aria-label="Üst gezinme" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 16, marginBottom: 24, borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
+        <Link href="/" style={{ color: '#FFFFFF', fontWeight: 800, textDecoration: 'none', fontSize: 18 }}>Vixrex</Link>
+        <div style={{ display: 'flex', gap: 16, fontSize: 14 }}>
+          <Link href="/kesfet" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>Keşfet</Link>
+          <Link href="/iletisim" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>İletişim</Link>
+        </div>
+      </nav>
       <h1>Gizlilik Politikası</h1>
-      <p>Son güncelleme: 30 Kasım 2026</p>
+      <p>Son güncelleme: 6 Aralık 2026</p>
 
       <h2>1. Veri Sorumlusu</h2>
       <p>
@@ -24,7 +31,7 @@ export default function PrivacyPage() {
 
       <h2>2. Toplanan Veriler</h2>
       <ul>
-<li><strong>Hesap ve oturum bilgileri (Google OAuth ve e-posta girişi):</strong> Kalıcı hesaplarda Google girişiyle (<code>openid</code>, <code>email</code>, <code>profile</code> kapsamları) alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; e-posta ve şifre ile açılan hesaplarda e-posta adresi ve tek yönlü şifrelenmiş (geri çevrilemez) parola özeti; ücretsiz vitrin denemesinde anonim/misafir oturum kimliği işlenir.</li>
+<li><strong>Hesap ve oturum bilgileri (Google OAuth ve misafir oturumu):</strong> Kalıcı hesaplarda şifresiz Google girişiyle (<code>openid</code>, <code>email</code>, <code>profile</code> kapsamları) alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; ücretsiz vitrin denemesinde anonim/misafir oturum kimliği işlenir (Vixrex parola saklamaz).</li>
         <li><strong>İşletme bilgileri:</strong> Ad, adres, telefon, sosyal medya linkleri, ürünler, fotoğraflar</li>
         <li><strong>Fatura ve yapay zekâ işleme verileri:</strong> İşletmenin yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge bilgileri, vergi numarası, fatura satırları, üretilen ürün taslakları, model yanıtları ve işlem kullanım kayıtları.</li>
         <li><strong>Randevu verileri:</strong> Müşteri adı, telefonu, notları, randevu saati</li>
@@ -77,8 +84,7 @@ export default function PrivacyPage() {
       <p>
         Bu sağlayıcıların bir kısmı (ör. Google, Sentry, Cloudflare, OpenRouter ve model sağlayıcıları)
         yurt dışında veri işleyebilir. Kişisel verilerin yurt dışına aktarımında
-        KVKK&apos;nın 9. maddesindeki şartların ayrıca karşılanması gerekir.
-        Bu sayfa, aktarım için gerekli hukuki güvencelerin sağlandığını tek başına kanıtlamaz.
+        6698 sayılı KVKK&apos;nın 9. maddesindeki şartlar esas alınır.
       </p>
 
       <h2>5. Veri Saklama</h2>

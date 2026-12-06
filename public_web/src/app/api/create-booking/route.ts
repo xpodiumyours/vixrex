@@ -168,8 +168,41 @@ export async function POST(request: Request) {
     return NextResponse.json({ data });
   }
 
+  if (body.servicePrice !== undefined && body.servicePrice !== null && body.servicePrice !== "") {
+    if (typeof body.servicePrice === "number") {
+      if (!Number.isFinite(body.servicePrice) || body.servicePrice < 0) {
+        return NextResponse.json({ error: { message: "Geçersiz hizmet ücreti." } }, { status: 400 });
+      }
+    } else if (typeof body.servicePrice === "string") {
+      const cleaned = body.servicePrice.replace(/\s*(?:TL|₺|TRY)\s*$/i, "").trim();
+      if (cleaned && (/^-/.test(cleaned) || Number.isNaN(Number(cleaned.replace(/\./g, "").replace(",", "."))))) {
+        const simple = Number(cleaned.replace(",", "."));
+        if (!Number.isFinite(simple) || simple < 0) {
+          return NextResponse.json({ error: { message: "Geçersiz hizmet ücreti." } }, { status: 400 });
+        }
+      }
+    } else {
+      return NextResponse.json({ error: { message: "Geçersiz hizmet ücreti." } }, { status: 400 });
+    }
+  }
+
+  if (
+    body.serviceDuration !== undefined &&
+    (typeof body.serviceDuration !== "number" ||
+      !Number.isFinite(body.serviceDuration) ||
+      body.serviceDuration <= 0 ||
+      body.serviceDuration > 480)
+  ) {
+    return NextResponse.json({ error: { message: "Geçersiz hizmet süresi." } }, { status: 400 });
+  }
+
   const serviceTitle = typeof body.serviceTitle === "string" ? body.serviceTitle.trim() : "";
-  const servicePrice = typeof body.servicePrice === "string" ? body.servicePrice : "";
+  const servicePrice =
+    typeof body.servicePrice === "number"
+      ? String(body.servicePrice)
+      : typeof body.servicePrice === "string"
+        ? body.servicePrice
+        : "";
   const serviceDuration =
     typeof body.serviceDuration === "number" ? body.serviceDuration : 30;
   const appointmentTime =

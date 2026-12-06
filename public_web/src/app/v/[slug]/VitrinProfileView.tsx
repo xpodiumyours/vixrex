@@ -19,7 +19,7 @@ const EYLEM_ALANI: Record<string, string> = {
   maps: "adres",
 };
 import Link from "next/link";
-import { Suspense, type ReactNode, useState } from "react";
+import { Suspense, type ReactNode, useEffect, useState } from "react";
 import type { VitrinCategoryProfile } from "@/lib/vitrinProfile";
 import { normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import {
@@ -250,6 +250,19 @@ export default function VitrinProfileView({
   isDemo = false,
 }: VitrinProfileViewProps) {
   const [copied, setCopied] = useState(false);
+  const [liveCatalogCount, setLiveCatalogCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    const onCount = (event: Event) => {
+      const detail = (event as CustomEvent<{ storeSlug?: string; count?: number }>).detail;
+      if (detail?.storeSlug === storeSlug && typeof detail.count === "number") {
+        setLiveCatalogCount(detail.count);
+      }
+    };
+    window.addEventListener("vixrex-catalog-count", onCount);
+    return () => window.removeEventListener("vixrex-catalog-count", onCount);
+  }, [storeSlug]);
 
   const displayAddress = normalizeAddressDisplay(address);
   // Faz F (Tek Asistan planı): il/ilçe artık şemada zorunlu alan
@@ -331,8 +344,23 @@ export default function VitrinProfileView({
   );
   const showCategories = bolumGorunur("categories", collections.length > 0);
   const showProducts = bolumGorunur("products", productCount > 0);
-  const telForVcard = displayPhone || "";
-  const vcardContent = `BEGIN:VCARD\nVERSION:3.0\nFN:${storeName}\nTEL:${telForVcard}\nEMAIL:${displayEmail}\nEND:VCARD`;
+  const trimmedGalleryHref = galleryActionHref ? galleryActionHref.trim() : "";
+  const safeGalleryActionHref =
+    trimmedGalleryHref &&
+    (/^https:\/\//i.test(trimmedGalleryHref) ||
+      /^(\/[a-zA-Z0-9]|#[a-zA-Z0-9_-])/.test(trimmedGalleryHref))
+      ? trimmedGalleryHref
+      : null;
+  const canDownloadVcard = Boolean(displayPhone || displayEmail);
+  const vcardLines = [
+    "BEGIN:VCARD",
+    "VERSION:3.0",
+    `FN;CHARSET=UTF-8:${storeName.replace(/[\r\n;]/g, " ")}`,
+    ...(displayPhone ? [`TEL;TYPE=WORK,VOICE:${displayPhone}`] : []),
+    ...(displayEmail ? [`EMAIL;CHARSET=UTF-8:${displayEmail}`] : []),
+    "END:VCARD",
+  ];
+  const vcardContent = `${vcardLines.join("\r\n")}\r\n`;
   const vcardHref = `data:text/vcard;charset=utf-8,${encodeURIComponent(vcardContent)}`;
 
   // Hero butonları kategori profiline göre üretilir (vitrinHeroActions).
@@ -541,8 +569,8 @@ export default function VitrinProfileView({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <span className="text-blue-400 font-extrabold text-xl sm:text-2xl uppercase">
-                    {storeName.charAt(0)}
+                  <span className="text-blue-400 font-extrabold text-xl sm:text-2xl">
+                    {(storeName.trim().charAt(0) || "V").toLocaleUpperCase("tr-TR")}
                   </span>
                 )}
               </div>
@@ -552,7 +580,7 @@ export default function VitrinProfileView({
                   {...editableProps("isletmeAdi", ownerMode)}
                   className="text-3xl sm:text-5xl lg:text-[40px] lg:leading-[1.05] font-extrabold tracking-tight bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent"
                 >
-                  {storeName.toUpperCase()}
+                  {storeName.toLocaleUpperCase("tr-TR")}
                 </h1>
 
                 {/* Kategori ve kısa konum TEK satırda. Eskiden ikisi ayrı
@@ -794,7 +822,7 @@ export default function VitrinProfileView({
             <h2 {...editableProps("urunBolumBaslik", ownerMode)} className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
               {productSectionTitle || (isServiceStore ? "Tüm Hizmetler" : "Tüm Ürünler")}
             </h2>
-            <span className="text-sm font-semibold text-slate-400">{productCount} {isServiceStore ? "Hizmet" : "Ürün"} Listeleniyor</span>
+            <span className="text-sm font-semibold text-slate-400">{liveCatalogCount ?? productCount} {isServiceStore ? "Hizmet" : "Ürün"} Listeleniyor</span>
           </div>
 
           <Suspense fallback={<div className="h-64 flex items-center justify-center text-slate-400">Ürünler yükleniyor...</div>}>
@@ -895,12 +923,12 @@ export default function VitrinProfileView({
                 {galleryTitle}
               </h2>
             </div>
-            {galleryActionLabel && galleryActionHref ? (
+            {galleryActionLabel && safeGalleryActionHref ? (
               // Tek elemanda iki alan birden işaretlenemez (issue #215):
               // görünen asıl metin galeriAksiyonMetni — href (galeriAksiyonLinki)
               // panelin "Tüm alanlar" listesinden düzenlenmeye devam eder.
               <a
-                href={galleryActionHref}
+                href={safeGalleryActionHref}
                 {...editableProps("galeriAksiyonMetni", ownerMode)}
                 className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition shrink-0"
               >
@@ -1263,9 +1291,11 @@ export default function VitrinProfileView({
                   <VitrinIkon ad="harita" className="mr-1 inline h-4 w-4 align-[-3px]" /> Yol Tarifi Al
                 </TrackedDirectionsLink>
               )}
-              <a href={vcardHref} download={`${storeSlug}.vcf`} className="flex-1 py-3 px-4 rounded-xl text-xs font-bold text-center bg-white/5 border border-blue-500/20 text-white hover:bg-white/10 transition">
-                <VitrinIkon ad="cihaz" className="mr-1 inline h-4 w-4 align-[-3px]" /> Rehbere Ekle
-              </a>
+              {canDownloadVcard ? (
+                <a href={vcardHref} download={`${storeSlug}.vcf`} className="flex-1 py-3 px-4 rounded-xl text-xs font-bold text-center bg-white/5 border border-blue-500/20 text-white hover:bg-white/10 transition">
+                  <VitrinIkon ad="cihaz" className="mr-1 inline h-4 w-4 align-[-3px]" /> Rehbere Ekle
+                </a>
+              ) : null}
             </div>
           </div>
           )}

@@ -49,6 +49,14 @@ function tuketiciMetni(value: string): string {
     .trim();
 }
 
+function bedenVeyaOlcuEtiketi(key: string, label: string, degerler: string[]): string {
+  if (key !== "size" && label !== "Beden") return label;
+  const hacimVeyaOlcuMu = degerler.some((d) =>
+    /\d\s*(ml|lt|l|cl|cc|gr|g|kg|kilo|cm|mm|m|adet|paket|koli)\b/iu.test(d),
+  );
+  return hacimVeyaOlcuMu ? "Ölçü" : label;
+}
+
 const PRICE_MODE_LABELS = {
   fixed: "Sabit fiyat",
   starting_from: "Başlangıç fiyatı",
@@ -229,9 +237,10 @@ function metadataAttributeFacts(args: {
       attribute.key === "category"
         ? kategoriBirlestir(okunur).ad || okunur
         : tuketiciMetni(okunur);
+    const temelEtiket = attribute.label || definition?.label || attribute.key;
     facts.push({
       key: attribute.key,
-      label: attribute.label || definition?.label || attribute.key,
+      label: bedenVeyaOlcuEtiketi(attribute.key, temelEtiket, [deger]),
       value: deger,
     });
   }
@@ -389,11 +398,15 @@ export function buildVariantOptionGroups(
     }
   }
 
-  return Array.from(valuesByKey.entries()).map(([key, values]) => ({
-    key,
-    label: definitionByKey.get(key)?.label || key,
-    values: Array.from(values),
-  }));
+  return Array.from(valuesByKey.entries()).map(([key, values]) => {
+    const arr = Array.from(values);
+    const temelEtiket = definitionByKey.get(key)?.label || key;
+    return {
+      key,
+      label: bedenVeyaOlcuEtiketi(key, temelEtiket, arr),
+      values: arr,
+    };
+  });
 }
 
 export function findMatchingVariant(

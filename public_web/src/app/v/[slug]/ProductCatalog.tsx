@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -282,6 +284,14 @@ export default function ProductCatalog({
   }, [products, currentCategory, currentQuery, isOwnerSession]);
 
   const totalCount = filteredProducts.length;
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
+    window.dispatchEvent(
+      new CustomEvent("vixrex-catalog-count", {
+        detail: { storeSlug, count: totalCount },
+      }),
+    );
+  }, [storeSlug, totalCount]);
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
   const safePage = Math.min(currentPage, Math.max(1, totalPages));
   const from = (safePage - 1) * PAGE_SIZE;
@@ -333,8 +343,9 @@ export default function ProductCatalog({
     <section className="@container/katalog">
       {birlesikCipler.length > 1 && (
         <div className="vitrin-drag vitrin-no-scrollbar mb-8 flex items-center gap-2.5 overflow-x-auto pb-2 pr-6 scrollbar-none">
-          <a
+          <Link
             href={buildCategoryUrl("")}
+            scroll={false}
             className={`inline-flex shrink-0 items-center justify-center rounded-full px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
               currentCategory === ""
                 ? "border border-blue-400/40 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 font-extrabold text-white shadow-lg shadow-blue-500/25"
@@ -342,11 +353,12 @@ export default function ProductCatalog({
             }`}
           >
             Tümü
-          </a>
+          </Link>
           {birlesikCipler.map((cat) => (
-            <a
+            <Link
               key={cat.id}
               href={buildCategoryUrl(cat.id)}
+              scroll={false}
               className={`inline-flex shrink-0 items-center justify-center rounded-full px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
                 currentCategory === cat.id
                   ? "border border-blue-400/40 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 font-extrabold text-white shadow-lg shadow-blue-500/25"
@@ -354,7 +366,7 @@ export default function ProductCatalog({
               }`}
             >
               {cat.name}
-            </a>
+            </Link>
           ))}
         </div>
       )}

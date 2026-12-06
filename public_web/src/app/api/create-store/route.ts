@@ -160,6 +160,8 @@ const RPC_HATA_METNI: Record<string, string> = {
     "Yayına çıkmak için en az bir ürüne fotoğraf ekle.",
   STORE_COVER_IMAGE_REQUIRED:
     "Yayınlamak için vitrine bir kapak görseli ekle.",
+  ALREADY_OWNS_STORE:
+    "Bu hesabın zaten bir vitrini var. Bir hesap yalnızca bir vitrin yönetebilir.",
 };
 
 /** Ham RPC kodunu — varsa — esnafın anlayacağı cümleye çevirir. */
@@ -388,6 +390,12 @@ export async function POST(request: NextRequest) {
 
   if (error) {
     console.error("[create-store] RPC failed:", error.message);
+    if (error.message.includes("ALREADY_OWNS_STORE")) {
+      return NextResponse.json(
+        { hata: RPC_HATA_METNI.ALREADY_OWNS_STORE, sebep: "ALREADY_OWNS_STORE" },
+        { status: 409 },
+      );
+    }
     return NextResponse.json(
       {
         hata: hataMetni(
@@ -431,6 +439,26 @@ export async function POST(request: NextRequest) {
         (sahiplikSonucu as { reason?: string } | null)?.reason ??
         "BILINMEYEN";
       console.error("[create-store] claim_store_for_user başarısız:", sebep);
+      if (sebep === "ALREADY_OWNS_STORE" || sebep.includes("ALREADY_OWNS_STORE")) {
+        try {
+          const admin = getSupabaseAdmin();
+          await admin.from("stores").delete().eq("slug", slug).is("user_id", null);
+        } catch {
+          // Eşzamanlı temizlik hatası 409 yanıtını engellemez.
+        }
+        const rpcSlug =
+          typeof (sahiplikSonucu as { slug?: unknown } | null)?.slug === "string"
+            ? ((sahiplikSonucu as { slug: string }).slug).trim()
+            : "";
+        return NextResponse.json(
+          {
+            hata: RPC_HATA_METNI.ALREADY_OWNS_STORE,
+            ...(rpcSlug ? { slug: rpcSlug } : {}),
+            sebep: "ALREADY_OWNS_STORE",
+          },
+          { status: 409 },
+        );
+      }
       return NextResponse.json(
         {
           hata:
