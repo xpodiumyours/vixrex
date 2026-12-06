@@ -40,6 +40,11 @@ export default function VixrexPage() {
 
   useEffect(() => {
     let aktif = true;
+    const emniyetZamanlayici = setTimeout(() => {
+      if (aktif) {
+        setGorunum((onceki) => (onceki === "kontrol" ? "asistan" : onceki));
+      }
+    }, 6000);
 
     async function sahipligiCoz() {
       try {
@@ -128,8 +133,24 @@ export default function VixrexPage() {
       }
     }
 
-    void sahipligiCoz();
-    return () => { aktif = false; };
+    void sahipligiCoz().finally(() => {
+      clearTimeout(emniyetZamanlayici);
+    });
+    const geriDonusteKontrol = () => {
+      if (typeof window !== "undefined" && window.location.pathname === "/app/vixrex") {
+        void sahipligiCoz();
+      }
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("popstate", geriDonusteKontrol);
+    }
+    return () => {
+      aktif = false;
+      clearTimeout(emniyetZamanlayici);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("popstate", geriDonusteKontrol);
+      }
+    };
   }, [router]);
 
   if (gorunum === "kontrol") {

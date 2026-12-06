@@ -20,7 +20,23 @@ export type FiltrelenebilirVitrin = {
 };
 
 function aramaMetni(deger: string): string {
-  return deger.trim().toLocaleLowerCase("tr-TR");
+  return deger
+    .trim()
+    .replace(/İ/g, "i")
+    .replace(/I/g, "ı")
+    .toLocaleLowerCase("tr-TR");
+}
+
+function aramaAsciiMetni(deger: string): string {
+  return aramaMetni(deger)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ı/g, "i")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c");
 }
 
 export function kesfetVitrinleriniFiltrele<T extends FiltrelenebilirVitrin>(
@@ -53,12 +69,17 @@ export function kesfetVitrinleriniFiltrele<T extends FiltrelenebilirVitrin>(
     }
     if (!aranan) return true;
 
+    const arananAscii = aramaAsciiMetni(filtreler.sorgu);
     return [
       vitrin.ad,
       vitrin.aciklama,
       vitrin.kategoriEtiketi,
       vitrin.konum,
       ...vitrin.urunAdlari,
-    ].some((deger) => aramaMetni(deger).includes(aranan));
+    ].some(
+      (deger) =>
+        aramaMetni(deger).includes(aranan) ||
+        (arananAscii.length > 0 && aramaAsciiMetni(deger).includes(arananAscii)),
+    );
   });
 }

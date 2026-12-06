@@ -112,6 +112,10 @@ const securityHeaders = [
     value: "max-age=63072000; includeSubDomains; preload",
   },
   {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), browsing-topics=()",
+  },
+  {
     key: "Content-Security-Policy",
     value: CSP,
   },
@@ -156,6 +160,7 @@ const SHARP_ROUTES = [
 ];
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   outputFileTracingIncludes: {
     ...Object.fromEntries(
       SHARP_ROUTES.map((route) => [route, SHARP_TRACE]),

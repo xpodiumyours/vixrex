@@ -14,6 +14,7 @@ export default function AyarlarPage() {
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState("");
   const [eposta, setEposta] = useState("");
+  const [kaliciHesap, setKaliciHesap] = useState(false);
   const [cikisiliyor, setCikisiliyor] = useState(false);
   const [cikisHata, setCikisHata] = useState("");
 
@@ -33,7 +34,9 @@ export default function AyarlarPage() {
           return;
         }
       }
-      setEposta(session?.user.email ?? "");
+      const kalici = Boolean(session?.user && session.user.is_anonymous !== true);
+      setKaliciHesap(kalici);
+      setEposta(kalici ? (session?.user.email ?? "") : "");
       setYukleniyor(false);
     }
     init();
@@ -141,7 +144,7 @@ export default function AyarlarPage() {
           <Link href="/app/profil" className="group flex items-center justify-between no-underline">
             <div>
               <h2 className="text-lg font-bold text-[var(--owner-text)] group-hover:text-[var(--owner-secondary)]">Profil</h2>
-              <p className="text-sm text-[var(--owner-muted)]">E-posta, şifre ve vitrin bağlantısı</p>
+              <p className="text-sm text-[var(--owner-muted)]">E-posta, QR kod ve vitrin bağlantısı</p>
             </div>
             <span className="text-[var(--owner-muted)]">→</span>
           </Link>
@@ -161,21 +164,18 @@ export default function AyarlarPage() {
         <section className="owner-card p-5 sm:p-6">
           <h2 className="text-lg font-bold text-[var(--owner-text)]">Hesap</h2>
           <p className="mt-1 text-sm text-[var(--owner-muted)]">
-            {eposta ? "Giriş yapmış hesap" : "Misafir oturum (giriş yapılmamış)"}
+            {kaliciHesap ? "Giriş yapmış hesap" : "Misafir oturum (giriş yapılmamış)"}
           </p>
-          {eposta ? (
+          {kaliciHesap ? (
             <>
-              <p className="mt-3 break-all text-sm font-semibold text-[var(--owner-text-alt)]">{eposta}</p>
+              {eposta ? (
+                <p className="mt-3 break-all text-sm font-semibold text-[var(--owner-text-alt)]">{eposta}</p>
+              ) : null}
               {cikisHata ? (
                 <p role="alert" className="mt-3 rounded-xl border border-[var(--owner-error)]/40 bg-[var(--owner-error)]/10 p-3 text-sm text-[var(--owner-error)]">
                   {cikisHata}
                 </p>
-              ) : (
-            <div className="mt-4 flex flex-wrap gap-2.5">
-              <Link href="/giris" className="owner-button-primary inline-flex px-4 py-2 text-xs">Hesap oluştur veya giriş yap</Link>
-              <Link href="/app" className="owner-button-secondary inline-flex px-4 py-2 text-xs">Vitrinime dön</Link>
-            </div>
-          )}
+              ) : null}
               <button
                 type="button"
                 className="owner-button-secondary mt-4 w-full"
@@ -185,7 +185,12 @@ export default function AyarlarPage() {
                 {cikisiliyor ? "Çıkılıyor…" : "Çıkış yap"}
               </button>
             </>
-          ) : null}
+          ) : (
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <Link href="/giris" className="owner-button-primary inline-flex px-4 py-2 text-xs">Hesap oluştur veya giriş yap</Link>
+              <Link href="/app" className="owner-button-secondary inline-flex px-4 py-2 text-xs">Vitrinime dön</Link>
+            </div>
+          )}
         </section>
 
         {/* Verilerimi İndir */}

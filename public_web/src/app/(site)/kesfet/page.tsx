@@ -25,6 +25,21 @@ export const metadata: Metadata = {
     description:
       "Yayındaki işletme vitrinlerini ve hazır şablonları incele.",
     url: "/kesfet",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Keşfet — yayındaki Vixrex vitrinleri",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Keşfet — yayındaki Vixrex vitrinleri",
+    description:
+      "Yayındaki işletme vitrinlerini ve hazır şablonları incele.",
+    images: ["/opengraph-image"],
   },
 };
 

@@ -21,6 +21,14 @@ describe("OneSignalWebInit — çerez onayı ve oturum senkronu", () => {
         marketing: false,
         updatedAt: "2026-12-01",
       }),
+    ).toBe(false);
+    expect(
+      oneSignalBaslatilabilirMi("app-123", {
+        necessary: true,
+        analytics: false,
+        marketing: true,
+        updatedAt: "2026-12-01",
+      }),
     ).toBe(true);
   });
 

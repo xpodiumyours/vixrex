@@ -41,12 +41,15 @@ export function VitrinPaylasimKarti({
   yayinaKaydir: () => void;
 }) {
   const [qrAcik, setQrAcik] = useState(false);
+  const [kopyalandi, setKopyalandi] = useState(false);
   const linkVar = adVar && !olusturmaModu && slug !== "taslak";
   const gorunenLink = linkVar ? `vixrex.com/v/${slug}` : null;
 
   async function kopyala() {
     if (!linkVar) return;
     await navigator.clipboard.writeText(`${window.location.origin}/v/${slug}`);
+    setKopyalandi(true);
+    window.setTimeout(() => setKopyalandi(false), 2000);
   }
 
   function onizle() {
@@ -90,7 +93,7 @@ export function VitrinPaylasimKarti({
 
       {linkVar ? (
         <div className="mt-2.5 flex flex-wrap gap-2">
-          <Aksiyon etiket="Kopyala" onClick={() => void kopyala()} />
+          <Aksiyon etiket={kopyalandi ? "Kopyalandı ✓" : "Kopyala"} onClick={() => void kopyala()} />
           <Aksiyon etiket="Önizle" onClick={onizle} />
           {yayinda ? <Aksiyon etiket="Paylaş" onClick={() => void paylas()} /> : null}
           {yayinda ? <Aksiyon etiket="QR Göster" onClick={() => setQrAcik(true)} /> : null}

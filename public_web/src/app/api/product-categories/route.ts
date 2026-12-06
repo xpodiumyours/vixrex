@@ -155,6 +155,13 @@ export async function DELETE(request: NextRequest) {
   try { govde = await request.json(); } catch { return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 }); }
   const slug = typeof govde.slug === "string" ? govde.slug.trim() : "";
   const categoryId = typeof govde.categoryId === "string" ? govde.categoryId.trim() : "";
+  if (
+    govde.replacementId !== undefined &&
+    govde.replacementId !== null &&
+    typeof govde.replacementId !== "string"
+  ) {
+    return NextResponse.json({ hata: "Geçersiz hedef kategori." }, { status: 422 });
+  }
   const replacementId = typeof govde.replacementId === "string" ? govde.replacementId.trim() : "";
   if (!slug || !categoryId) return NextResponse.json({ hata: "Vitrin ve kategori zorunludur." }, { status: 422 });
 
@@ -166,6 +173,9 @@ export async function DELETE(request: NextRequest) {
   if (!all || all.length <= 1) return NextResponse.json({ hata: "En az bir kategori kalmalı." }, { status: 422 });
 
   if (replacementId) {
+    if (replacementId === categoryId || !all.some((c) => c.id === replacementId)) {
+      return NextResponse.json({ hata: "Geçersiz hedef kategori." }, { status: 422 });
+    }
     const { error: moveErr } = await admin.from("products").update({ category_id: replacementId }).eq("store_id", store.id).eq("category_id", categoryId);
     if (moveErr) return NextResponse.json({ hata: "Ürünler taşınamadı." }, { status: 500 });
   } else {

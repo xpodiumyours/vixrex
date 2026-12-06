@@ -973,7 +973,7 @@ export default function InvoiceToProducts({
                       onClick={() => void islemiAc(islem.islemKimligi)}
                       disabled={yukleniyor}
                     >
-                      Aç →
+                      {yukleniyor ? "Açılıyor…" : "Aç →"}
                     </button>
                   </li>
                 ))}

@@ -463,10 +463,6 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   // müşteri vitrinleriyle yarışırlarsa hem kullanıcıyı yanıltır hem de
   // aynı içeriği çoğaltmış oluruz. `follow` açık bırakılıyor: sayfadaki
   // gerçek ürün/yazı bağlantıları değerini taşımaya devam etsin.
-  if (store.is_demo) {
-    return { robots: { index: false, follow: true } };
-  }
-
   const title = `${store.name} - Vixrex`;
   const description =
     store.description || store.corporate_bio || `${store.name} Dijital Vitrini`;
@@ -475,12 +471,12 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const canonicalUrl = buildSiteUrl(canonicalPath);
   const ogImages = image
     ? [{ url: image.startsWith("http") ? image : buildSiteUrl(image) }]
-    : [];
+    : [{ url: buildSiteUrl("/opengraph-image"), width: 1200, height: 630, alt: title }];
 
   return {
     title,
     description,
-    robots: { index: true, follow: true },
+    ...(store.is_demo ? { robots: { index: false, follow: true } } : { robots: { index: true, follow: true } }),
     alternates: {
       canonical: canonicalPath,
     },

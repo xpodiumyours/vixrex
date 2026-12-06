@@ -3,10 +3,42 @@ import {
   nominatimAdresiniCoz,
   type NominatimYaniti,
 } from "@/lib/konumCozumleme";
+import { getClientIp } from "@/lib/rentDemoSecurity";
 
 const DEFAULT_NOMINATIM_URL = "https://nominatim.openstreetmap.org";
+const REVERSE_GEOCODE_LIMIT = 30;
+const REVERSE_GEOCODE_WINDOW_MS = 60_000;
+const ipBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkReverseGeocodeRateLimit(request: NextRequest): number | null {
+  const nowMs = Date.now();
+  if (ipBuckets.size > 2_000) {
+    for (const [k, v] of ipBuckets) {
+      if (v.resetAt <= nowMs) ipBuckets.delete(k);
+    }
+  }
+  const ip = getClientIp(request);
+  if (ip === "unknown") return null;
+  const entry = ipBuckets.get(ip);
+  if (!entry || entry.resetAt <= nowMs) {
+    ipBuckets.set(ip, { count: 1, resetAt: nowMs + REVERSE_GEOCODE_WINDOW_MS });
+    return null;
+  }
+  if (entry.count >= REVERSE_GEOCODE_LIMIT) {
+    return Math.max(1, Math.ceil((entry.resetAt - nowMs) / 1000));
+  }
+  entry.count += 1;
+  return null;
+}
 
 export async function GET(request: NextRequest) {
+  const retryAfter = checkReverseGeocodeRateLimit(request);
+  if (retryAfter !== null) {
+    return NextResponse.json(
+      { hata: "Çok fazla adres çözümleme isteği. Lütfen biraz sonra tekrar deneyin." },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } },
+    );
+  }
   const latitudeParam = request.nextUrl.searchParams.get("lat");
   const longitudeParam = request.nextUrl.searchParams.get("lng");
   const latitude = Number(latitudeParam);

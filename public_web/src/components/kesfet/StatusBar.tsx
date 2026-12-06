@@ -101,8 +101,7 @@ export function StatusBar() {
     };
   }, [statusVersion, setHasOwnerStore]);
 
-  if (!slug) return null;
-  if (yayinda === null && !yukleniyor) return null;
+  if (!slug || yayinda === null) return null;
 
   async function linkiKopyala() {
     if (!slug) return;

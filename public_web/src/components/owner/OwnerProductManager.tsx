@@ -367,7 +367,24 @@ export function OwnerProductManager({
   }, [acikMenuId]);
 
   const filteredProducts = useMemo(() => {
-    const q = filterText.trim().toLowerCase();
+    const trKatla = (s: string) =>
+      s
+        .trim()
+        .replace(/İ/g, "i")
+        .replace(/I/g, "ı")
+        .toLocaleLowerCase("tr-TR");
+    const asciiKatla = (s: string) =>
+      trKatla(s)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ı/g, "i")
+        .replace(/ğ/g, "g")
+        .replace(/ü/g, "u")
+        .replace(/ş/g, "s")
+        .replace(/ö/g, "o")
+        .replace(/ç/g, "c");
+    const q = trKatla(filterText);
+    const qAscii = asciiKatla(filterText);
     const seciliKategoriIdleri = filterCategory
       ? normalizedCategories.find((kat) => kat.id === filterCategory)?.idler ?? [
           filterCategory,
@@ -383,10 +400,9 @@ export function OwnerProductManager({
       }
       if (!q) return true;
       return (
-        p.name.toLowerCase().includes(q) ||
-        (p.description || "").toLowerCase().includes(q) ||
-        (p.price_text || "").toLowerCase().includes(q) ||
-        (p.badge_tag || "").toLowerCase().includes(q)
+        [p.name, p.description || "", p.price_text || "", p.badge_tag || "", p.brand || ""].some(
+          (alan) => trKatla(alan).includes(q) || (qAscii.length > 0 && asciiKatla(alan).includes(qAscii)),
+        )
       );
     });
   }, [products, filterText, filterCategory, yalnizTaslak, normalizedCategories]);
@@ -1030,6 +1046,17 @@ export function OwnerProductManager({
                         ) : null}
                         {product.badge_tag && <span className="rounded-full border border-blue-400/40 bg-[#091226]/80 px-2.5 py-[3px] text-[10px] font-bold text-blue-300 backdrop-blur">{product.badge_tag}</span>}
                       </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditProduct(product);
+                        }}
+                        className="absolute right-3 top-3 rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)]/95 px-2.5 py-1 text-xs font-semibold text-[var(--owner-text)] shadow-sm backdrop-blur transition hover:border-[var(--owner-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Düzenle
+                      </button>
                     </div>
                   ) : (
                     <div className="h-[72px] w-full flex items-center justify-between gap-3 bg-[var(--owner-bg-soft)] px-4 border-b border-[var(--owner-border)]/60">

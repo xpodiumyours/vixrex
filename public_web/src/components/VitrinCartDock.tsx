@@ -194,7 +194,7 @@ export default function VitrinCartDock({
             setOrderUrl(null);
             setOpen(true);
           }}
-          className={`fixed bottom-5 left-4 z-[80] min-h-12 rounded-full border border-blue-400/30 bg-slate-950/95 px-4 text-sm font-extrabold text-white shadow-2xl backdrop-blur ${odakHalkasi}`}
+          className={`fixed bottom-5 right-4 z-[80] min-h-12 rounded-full border border-blue-400/30 bg-slate-950/95 px-4 text-sm font-extrabold text-white shadow-2xl backdrop-blur ${odakHalkasi}`}
           aria-label={`Sepeti aç, ${totalQuantity} ürün`}
         >
           Sepet · {totalQuantity}

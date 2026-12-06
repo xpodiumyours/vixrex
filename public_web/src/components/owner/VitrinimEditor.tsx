@@ -56,6 +56,12 @@ const SECTIONS: Array<{ title: string; required?: boolean; fields: FieldSpec[] }
     required: true,
     fields: [
       { key: "isletmeAdi", placeholder: "Örn: Aymira Butik", required: true },
+      {
+        key: "kategori",
+        kind: "select",
+        required: true,
+        options: FIELD_BY_KEY.get("kategori")?.secenekler ?? [],
+      },
       { key: "isletmeTuru", placeholder: "Örn: Butik" },
       { key: "kisaTanitim", placeholder: "Bugün vitrinde ne var? Kısa bir tanıtım yaz.", kind: "textarea" },
       { key: "heroRozet", placeholder: "Örn: Atölye / Mağaza" },
@@ -93,12 +99,6 @@ const SECTIONS: Array<{ title: string; required?: boolean; fields: FieldSpec[] }
   {
     title: "Görseller",
     fields: [
-      {
-        key: "kategori",
-        kind: "select",
-        required: true,
-        options: FIELD_BY_KEY.get("kategori")?.secenekler ?? [],
-      },
       { key: "kapakGorseli", placeholder: "Görsel bağlantısı", kind: "url" },
       { key: "galeriUstBaslik", placeholder: "Örn: İşlerimizden" },
       { key: "galeriBaslik", placeholder: "Örn: Galerimiz" },
@@ -195,16 +195,15 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
       return filled(draft[column]);
     }).length;
     const counts = [
-      { done: count(["isletmeAdi", "kategori", "isletmeTuru", "kisaTanitim", "heroRozet", "logo", "puanGoster"]), total: 7 },
+      { done: count(["isletmeAdi", "kategori", "isletmeTuru", "kisaTanitim", "heroRozet", "logo"]) + (draft.show_storefront_rating === true ? 1 : 0), total: 7 },
       { done: count(["whatsapp", "telefon", "eposta", "instagram", "website"]), total: 5 },
-      { done: count(["adres", "il", "ilce", "mahalle", "konumMetni", "haritaEtiketi", "calismaSaatleri", "yolTarifiGoster", "enlem", "boylam"]), total: 10 },
+      { done: count(["adres", "il", "ilce", "mahalle", "konumMetni", "haritaEtiketi", "calismaSaatleri"]) + (draft.show_directions_link === true ? 1 : 0), total: 8 },
       { done: count(["kapakGorseli", "gallery_items", "galeriUstBaslik", "galeriBaslik", "galeriAksiyonMetni", "galeriAksiyonLinki"]), total: 6 },
       {
         done:
           count(["hakkindaUstBaslik", "hakkindaBaslik", "hakkindaMetin", "hakkindaGorsel", "hakkindaGorselAlt", "bantEtiket", "bantBaslik", "bantAciklama", "bantGorsel", "bantFiyat", "faq_items", "blogUstBaslik", "blogBaslik", "haritaLinki", "marketplace_links", "referansLinki", "kategoriBolumBaslik", "urunBolumBaslik"])
-          + (store.products?.length ? 1 : 0)
-          + 1,
-        total: 20,
+          + (store.products?.length ? 1 : 0),
+        total: 19,
       },
     ];
     const done = counts.reduce((sum, item) => sum + item.done, 0);
@@ -486,7 +485,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
               <span className="text-[13px] font-black text-lp-secondary">%{progress.percent} bilgi doluluğu</span>
             </div>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-lp-surface-soft"><div className="h-full rounded-full bg-lp-primary transition-all" style={{ width: `${progress.percent}%` }} /></div>
-            <p className="mt-3 text-[12px] font-medium text-lp-muted">{store.is_published ? "Vitrinin yayında. Buradan bilgilerini düzenleyebilirsin." : missing.length ? `Yayına çıkmak için ${missing.join(", ")} ve Yasal onay alanları kaldı.` : "Temel bilgiler hazır. Yasal onaydan sonra yayınlayabilirsin."}</p>
+            <p className="mt-3 text-[12px] font-medium text-lp-muted">{store.is_published ? "Vitrinin yayında. Buradan bilgilerini düzenleyebilirsin." : missing.length ? `Yayına çıkmak için ${missing.join(", ")}${legalReady || explicitDeclarationsReady ? "" : " ve Yasal onay"} alanları kaldı.` : legalReady || explicitDeclarationsReady ? "Temel bilgiler ve yasal onay hazır. Yayınlayabilirsin." : "Temel bilgiler hazır. Yasal onaydan sonra yayınlayabilirsin."}</p>
           </div>
 
           {message ? <p className="mx-6 mt-4 rounded-xl border border-lp-border bg-lp-bg-light px-4 py-3 text-[12px] text-lp-text" role="status">{message}</p> : null}
