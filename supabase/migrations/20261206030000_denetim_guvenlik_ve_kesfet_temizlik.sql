@@ -356,34 +356,34 @@ SET image_urls = eslesme.gorseller
 FROM public.stores s,
 (VALUES
   ('haftalık-sebze-sepeti', jsonb_build_array(
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/product-1-c718d1.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/cover-2-736af8.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/gallery-1-6c3427.jpg'
+    'https://cdn.vixrex.com/category-templates/gida/product-1-c718d1.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/cover-2-736af8.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/gallery-1-6c3427.jpg'
   )),
   ('organik-domates', jsonb_build_array(
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/cover-2-736af8.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/product-1-c718d1.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/cover-4-5bc8a3.jpg'
+    'https://cdn.vixrex.com/category-templates/gida/cover-2-736af8.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/product-1-c718d1.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/cover-4-5bc8a3.jpg'
   )),
   ('koy-peyniri', jsonb_build_array(
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/gallery-5-35b6e3.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/cover-1-cc7904.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/cover-4-5bc8a3.jpg'
+    'https://cdn.vixrex.com/category-templates/gida/gallery-5-35b6e3.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/cover-1-cc7904.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/cover-4-5bc8a3.jpg'
   )),
   ('yoresel-zeytin-karma', jsonb_build_array(
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/product-3-f0e6dc.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/gallery-3-7b46e4.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/gallery-5-35b6e3.jpg'
+    'https://cdn.vixrex.com/category-templates/gida/product-3-f0e6dc.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/gallery-3-7b46e4.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/gallery-5-35b6e3.jpg'
   )),
   ('cilek-receli', jsonb_build_array(
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/cover-5-7510f9.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/gallery-1-6c3427.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/product-1-c718d1.jpg'
+    'https://cdn.vixrex.com/category-templates/gida/cover-5-7510f9.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/gallery-1-6c3427.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/product-1-c718d1.jpg'
   )),
   ('kuru-domates-zeytinyagi', jsonb_build_array(
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/cover-4-5bc8a3.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/gallery-5-35b6e3.jpg',
-    'https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/gida/cover-2-736af8.jpg'
+    'https://cdn.vixrex.com/category-templates/gida/cover-4-5bc8a3.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/gallery-5-35b6e3.jpg',
+    'https://cdn.vixrex.com/category-templates/gida/cover-2-736af8.jpg'
   ))
 ) AS eslesme(urun_slug, gorseller)
 WHERE p.store_id = s.id
