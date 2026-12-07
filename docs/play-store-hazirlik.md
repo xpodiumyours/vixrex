@@ -80,7 +80,7 @@ Klasör: `android/store-assets/`
 
 - `icon-512x512.png` — 512×512, 32-bit RGBA (alpha), ≤ 1024 KB
 - `feature-graphic-1024x500.png` — 1024×500, 24-bit RGB (alfa yok), `#050B1A` zemin + `#147DFF` marka vurgusu
-- `screenshot-01..04.png` — 1080×1920, 24-bit RGB (alfa yok), uygulamanın gerçek ekranlarından alınmış
+- `screenshot-01..06.png` — 1080×1920, 24-bit RGB (alfa yok), üçüncü taraf marka içermeyen gerçek mobil ekranlar (Karşılama, Vixrex Asistan Sohbetle Kurulum, Faturadan Otomatik Ürün Kartı, Açık Adres ve Rafta Ayırt Vitrini, Vixrex Asistan + Tek Tık Google Haritalar, Hazır Şablon Keşfet)
 
 Doğrulama (depa kökünden):
 
@@ -91,6 +91,22 @@ python tool/play_store_asset_dogrula.py
 Betik PNG IHDR başlığından genişlik/yükseklik/bit derinliği/renk kanalını okur, dosya
 boyutunu kontrol eder ve en az 4 ekran görüntüsü arar. Çıktı "TAMAM" değilse Play Console
 yüklemesine geçmeyin.
+
+### 3.1) Play Console Mağaza Girişi Metinleri (Kopyala-Yapıştır)
+
+- **Uygulama Adı (`<= 30` karakter):** `Vixrex: Dijital Esnaf Vitrini` (29 karakter)
+- **Kısa Açıklama (`<= 80` karakter):** `Sohbetle dijital vitrin kur, faturadan ürün diz, Google Haritalar ile bağla.` (76 karakter)
+- **Tam Açıklama (`<= 4000` karakter):**
+
+```text
+Yerel esnaf ve işletmeler için kod veya form karmaşası olmadan çalışan dijital vitrin platformu:
+
+1) Vixrex Asistan ile Sohbetle Kurulum: İşletme adı, WhatsApp, GPS ile açık adres ve çalışma saatlerini konuşarak dakikalar içinde tamamlama, vixrex.com/v/isletmeniz ve QR kod.
+2) Faturadan Otomatik Ürün Kartı: Toptancı faturasının fotoğrafından ürün adı, model, stok adedi ve alış/satış kâr marjı kartlarını otomatik çıkarma; alış fiyatları ve tedarikçi bilgileri müşteriye asla gösterilmez.
+3) Açık Sokak Adresi ve Rafta Ayırt: Her ürün kartında dükkanın açık sokak adresi, Rafta Ayırt ve doğrudan WhatsApp sipariş bağlantısı.
+4) Tek Tık Google Haritalar / İşletme Profili Eşitleme: Google İşletme Profilindeki adres ve saatleri Vixrex'e çekme veya Vixrex vitrinindeki açıklama, telefon, çalışma saatleri ve vitrin bağlantısını tek tıkla Google Haritalar kaydına gönderme.
+5) Sektöre Özel Hazır Şablonlar: Butik, giyim, kafe/lokanta, kuaför, gıda ve teknik servis şablonlarıyla hızlı başlangıç.
+```
 
 ## 4) App Links / assetlinks.json — Play App Signing sonrası
 
