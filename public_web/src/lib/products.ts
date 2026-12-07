@@ -114,19 +114,35 @@ export function safeParseJson<T>(value: unknown): T[] {
   return [];
 }
 
+const TURKISH_SLUG_CHAR_MAP: Record<string, string> = {
+  İ: "i",
+  I: "i",
+  ı: "i",
+  Ç: "c",
+  ç: "c",
+  Ğ: "g",
+  ğ: "g",
+  Ö: "o",
+  ö: "o",
+  Ş: "s",
+  ş: "s",
+  Ü: "u",
+  ü: "u",
+  Â: "a",
+  â: "a",
+  Î: "i",
+  î: "i",
+  Û: "u",
+  û: "u",
+};
+
 export function slugifyTR(value: string): string {
   const normalized = value
     .trim()
-    .toLowerCase()
-    .replaceAll("ç", "c")
-    .replaceAll("ğ", "g")
-    .replaceAll("ı", "i")
-    .replaceAll("ö", "o")
-    .replaceAll("ş", "s")
-    .replaceAll("ü", "u")
-    .replaceAll("â", "a")
-    .replaceAll("î", "i")
-    .replaceAll("û", "u");
+    .replace(/[İIıÇçĞğÖöŞşÜüÂâÎîÛû]/g, (c) => TURKISH_SLUG_CHAR_MAP[c] ?? c)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 
   return normalized
     .replace(/[^a-z0-9\s-]/g, "")

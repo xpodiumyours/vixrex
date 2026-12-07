@@ -47,6 +47,7 @@ interface StoreRow {
   province_name?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  google_business_link?: string | null;
   logo_url?: string;
   shelf_image_url?: string;
   is_published?: boolean;
@@ -89,7 +90,7 @@ async function _getProductData(slug: string, productSlug: string) {
   const { data: store, error } = await supabase
     .from("stores")
     .select(
-      "id,slug,name,description,corporate_bio,whatsapp,instagram,website,address,district_name,neighborhood_name,province_name,latitude,longitude,logo_url,shelf_image_url,is_published,is_demo,product_storage_version",
+      "id,slug,name,description,corporate_bio,whatsapp,instagram,website,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,is_published,is_demo,product_storage_version",
     )
     .eq("slug", slug)
     .eq("is_published", true)
@@ -282,6 +283,13 @@ export default async function ProductDetailPage(props: PageProps) {
   const siteUrl = getSiteUrl();
   const publicUrl = buildSiteUrl(`/v/${store.slug}/urun/${productSlug}`);
   const storeUrl = `/v/${store.slug}`;
+  const resolvedStoreMapsUrl =
+    normalizeExternalUrl(store.google_business_link) ||
+    (typeof store.latitude === "number" && typeof store.longitude === "number"
+      ? `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`
+      : store.address
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
+        : null);
   const storeLocation: SellerLocation = {
     url: buildSiteUrl(storeUrl),
     address: store.address || null,
@@ -289,6 +297,8 @@ export default async function ProductDetailPage(props: PageProps) {
     region: store.province_name || null,
     latitude: store.latitude ?? null,
     longitude: store.longitude ?? null,
+    branchCode: `VIXREX-${store.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+    mapsUrl: resolvedStoreMapsUrl,
   };
   const phoneDigits = normalizeWhatsappDigits(store.whatsapp);
   const itemAccusative = isService ? "hizmeti" : "ürünü";
@@ -436,11 +446,7 @@ export default async function ProductDetailPage(props: PageProps) {
         storeDistrictName={store.district_name || null}
         storeNeighborhoodName={store.neighborhood_name || null}
         storeProvinceName={store.province_name || null}
-        storeMapsUrl={
-          typeof store.latitude === "number" && typeof store.longitude === "number"
-            ? `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`
-            : null
-        }
+        storeMapsUrl={resolvedStoreMapsUrl}
         isOwner={isOwner}
       />
 

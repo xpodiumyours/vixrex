@@ -410,7 +410,31 @@ export default function OwnerAssistantPanel({
   const [marketplaceAcik, setMarketplaceAcik] = useState(false);
   const [galeriAcik, setGaleriAcik] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [googleIsletmeLoading, setGoogleIsletmeLoading] = useState(false);
   const router = useRouter();
+  const alanSecRef = useRef(alanSec);
+  const masaustuRef = useRef(masaustu);
+
+  useEffect(() => {
+    alanSecRef.current = alanSec;
+  }, [alanSec]);
+
+  useEffect(() => {
+    masaustuRef.current = masaustu;
+  }, [masaustu]);
+
+  useEffect(() => {
+    const onKonumAc = () => {
+      setAcik(true);
+      setHaritaAcik(false);
+      if (!masaustuRef.current) {
+        setMobilGecmisAcik(true);
+      }
+      alanSecRef.current("adres");
+    };
+    window.addEventListener("vixrex:konum-ac", onKonumAc);
+    return () => window.removeEventListener("vixrex:konum-ac", onKonumAc);
+  }, []);
 
   const guncelAboutSection = {
     kicker: String(yerelTaslak.about_kicker ?? aboutSection?.kicker ?? "").trim(),
@@ -733,6 +757,122 @@ export default function OwnerAssistantPanel({
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  };
+
+  const handleGoogleIsletmeBagla = async () => {
+    setGoogleIsletmeLoading(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session && session.user && !session.user.is_anonymous && session.provider_token) {
+        const res = await fetch("/api/account/google-business-sync", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            slug,
+            providerToken: session.provider_token,
+          }),
+        });
+        const payload = (await res.json().catch(() => null)) as {
+          tamam?: boolean;
+          sebep?: string;
+          status?: number;
+          address?: string | null;
+          provinceName?: string | null;
+          districtName?: string | null;
+          googleBusinessLink?: string | null;
+        } | null;
+
+        if (res.ok && payload?.tamam === true) {
+          if (payload.address) setAlan("address", payload.address);
+          if (payload.provinceName) setAlan("province_name", payload.provinceName);
+          if (payload.districtName) setAlan("district_name", payload.districtName);
+          if (payload.googleBusinessLink) {
+            setAlan("google_business_link", payload.googleBusinessLink);
+          }
+          mesajEkle("asistan", "Google Haritalar dükkân açık adresin tüm ürün kartlarına işlendi.");
+          router.refresh();
+          setGoogleIsletmeLoading(false);
+          return;
+        }
+
+        const scopeEksikMi =
+          payload?.tamam === false &&
+          payload.sebep === "GBP_UNAVAILABLE" &&
+          (payload.status === 401 || payload.status === 403) &&
+          new URLSearchParams(window.location.search).get("gbp") !== "1";
+
+        if (scopeEksikMi) {
+          const { error: scopeOauthError } = await supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              scopes: "https://www.googleapis.com/auth/business.manage",
+              queryParams: { include_granted_scopes: "true" },
+              redirectTo: `${window.location.origin}/hesap-bagla?slug=${encodeURIComponent(slug)}&gbp=1`,
+            },
+          });
+          if (scopeOauthError) {
+            mesajEkle(
+              "asistan",
+              "Google bağlantısı başlatılamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
+            );
+            setGoogleIsletmeLoading(false);
+          }
+          return;
+        }
+
+        mesajEkle(
+          "asistan",
+          "Google hesabında eşleşen İşletme Profili bulunamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
+        );
+        setGoogleIsletmeLoading(false);
+        return;
+      }
+
+      let activeSession = session;
+      if (!activeSession) {
+        const { data: anonData, error: anonError } = await supabase.auth.signInAnonymously();
+        if (anonError) {
+          mesajEkle(
+            "asistan",
+            "Google bağlantısı başlatılamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
+          );
+          setGoogleIsletmeLoading(false);
+          return;
+        }
+        activeSession = anonData?.session ?? null;
+      }
+
+      const oauthOptions = {
+        scopes: "https://www.googleapis.com/auth/business.manage",
+        queryParams: { include_granted_scopes: "true" },
+        redirectTo: `${window.location.origin}/hesap-bagla?slug=${encodeURIComponent(slug)}&gbp=1`,
+      };
+
+      const isAnonymous = !activeSession || activeSession.user?.is_anonymous === true;
+      const { error: oauthError } = isAnonymous
+        ? await supabase.auth.linkIdentity({ provider: "google", options: oauthOptions })
+        : await supabase.auth.signInWithOAuth({ provider: "google", options: oauthOptions });
+
+      if (oauthError) {
+        mesajEkle(
+          "asistan",
+          "Google bağlantısı başlatılamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
+        );
+        setGoogleIsletmeLoading(false);
+      }
+    } catch {
+      mesajEkle(
+        "asistan",
+        "Google bağlantısı sırasında hata oluştu; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
+      );
+      setGoogleIsletmeLoading(false);
+    }
   };
 
   const gosterilenMesajlar =
@@ -1164,6 +1304,8 @@ export default function OwnerAssistantPanel({
                 onIlceDegisti={handleIlceDegisti}
                 onGpsKonumAl={handleGpsKonumAl}
                 gpsLoading={gpsLoading}
+                onGoogleIsletmeBagla={() => void handleGoogleIsletmeBagla()}
+                googleIsletmeLoading={googleIsletmeLoading}
               />
             </div>
           ) : null}

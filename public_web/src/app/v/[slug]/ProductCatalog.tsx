@@ -226,6 +226,7 @@ export default function ProductCatalog({
   storeProvinceName = null,
   trackingEnabled = true,
   isOwner = false,
+  isOwnerMode = false,
 }: ProductCatalogProps) {
   const searchParams = useSearchParams();
   const [quickView, setQuickView] = useState<QuickViewSelection | null>(null);
@@ -622,34 +623,60 @@ export default function ProductCatalog({
               </a>
 
               <div className="mt-auto">
-              {cardFacts.location?.ilceIlMetni ? (
-                <div className="px-2.5 pb-1">
-                  {cardFacts.location.mapsUrl ? (
-                    <TrackedDirectionsLink
-                      href={cardFacts.location.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      storeSlug={storeSlug}
-                      clickLocation="product_card"
-                      productSlug={productSlug}
-                      trackingEnabled={trackingEnabled}
-                      onClick={(event) => event.stopPropagation()}
-                      className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/25 bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:text-[10px]"
-                      title="Google Maps ile yol tarifi al"
-                    >
-                      <MapPinIcon className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
-                      <span className="min-w-0 truncate text-left leading-tight">
-                        {cardFacts.location.rozetMetni ?? cardFacts.location.ilceIlMetni}
+              {cardFacts.location?.acikAdresMetni || cardFacts.location?.ilceIlMetni ? (() => {
+                const konumMetni =
+                  cardFacts.location.rozetMetni ??
+                  cardFacts.location.acikAdresMetni ??
+                  cardFacts.location.ilceIlMetni;
+                return (
+                  <div className="px-2.5 pb-1">
+                    {cardFacts.location.mapsUrl ? (
+                      <TrackedDirectionsLink
+                        href={cardFacts.location.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        storeSlug={storeSlug}
+                        clickLocation="product_card"
+                        productSlug={productSlug}
+                        trackingEnabled={trackingEnabled}
+                        onClick={(event) => event.stopPropagation()}
+                        className="inline-flex max-w-full min-w-0 items-start gap-1 rounded-xl border border-blue-400/25 bg-blue-500/10 px-2 py-1 text-[9px] font-bold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:text-[10px]"
+                        title={konumMetni ?? "Google Maps ile yol tarifi al"}
+                      >
+                        <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
+                          {konumMetni}
+                        </span>
+                      </TrackedDirectionsLink>
+                    ) : (
+                      <span
+                        className="inline-flex max-w-full min-w-0 items-start gap-1 rounded-xl border border-blue-400/20 bg-blue-500/10 px-2 py-1 text-[9px] font-bold text-blue-200 sm:text-[10px]"
+                        title={konumMetni ?? "Google Maps ile yol tarifi al"}
+                      >
+                        <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
+                          {konumMetni}
+                        </span>
                       </span>
-                    </TrackedDirectionsLink>
-                  ) : (
-                    <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-200 sm:text-[10px]">
-                      <MapPinIcon className="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" aria-hidden="true" />
-                      <span className="min-w-0 truncate text-left leading-tight">
-                        {cardFacts.location.rozetMetni ?? cardFacts.location.ilceIlMetni}
-                      </span>
-                    </span>
-                  )}
+                    )}
+                  </div>
+                );
+              })() : !cardFacts.location && isOwnerMode && !isService ? (
+                <div data-vixrex-sahip-serit="true" className="px-2.5 pb-1">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (typeof window !== "undefined") {
+                        window.dispatchEvent(new CustomEvent("vixrex:konum-ac"));
+                      }
+                    }}
+                    className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-500/20"
+                  >
+                    <MapPinIcon className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
+                    <span className="truncate">Dükkân açık adresini ekle →</span>
+                  </button>
                 </div>
               ) : null}
 

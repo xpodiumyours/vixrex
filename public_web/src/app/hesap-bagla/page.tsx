@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 export default function HesapBaglaPage() {
   const router = useRouter();
   const [hata, setHata] = useState("");
+  const gbpSyncAttemptedRef = useRef(false);
 
   useEffect(() => {
     let iptal = false;
@@ -45,7 +46,26 @@ export default function HesapBaglaPage() {
         return;
       }
 
-      router.replace(`/v/${encodeURIComponent(slug)}?owner=true`);
+      if (session.provider_token && !gbpSyncAttemptedRef.current) {
+        gbpSyncAttemptedRef.current = true;
+        try {
+          await fetch("/api/account/google-business-sync", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({
+              slug,
+              providerToken: session.provider_token,
+            }),
+          });
+        } catch {
+        }
+      }
+
+      if (iptal) return;
+      router.replace(`/v/${encodeURIComponent(slug)}?editor=1`);
     }
 
     void tamamla();

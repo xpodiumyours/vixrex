@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { slugifyTR } from "@/lib/products";
 
 const SLUG_FK_TABLOLARI = [
   "appointments",
@@ -9,13 +10,8 @@ const SLUG_FK_TABLOLARI = [
   "store_instagram_imports",
 ] as const;
 
-function slugUret(ad: string): string {
-  const temel = ad
-    .toLowerCase()
-    .replace(/[çğıöşü]/g, (c) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" }[c] ?? c))
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
+export function slugUret(ad: string): string {
+  const temel = slugifyTR(ad).slice(0, 40).replace(/-+$/g, "");
   const ek = Date.now().toString(36);
   return `${temel || "vitrin"}-${ek}`.slice(0, 60);
 }

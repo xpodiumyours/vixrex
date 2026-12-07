@@ -8,6 +8,17 @@ const CODE_FILE_RE = /\.(ts|tsx|js|mjs|jsx)$/;
 const SELECT_STAR_RE = /\.select\(\s*["'`]\s*\*(?:\s*,|\s*["'`])/;
 const DIRECT_STORAGE_UPLOAD_RE = /\.storage\s*\.from\([\s\S]{0,120}?\)\s*\.upload\s*\(/;
 const CACHE_SECONDS_RE = /\bONBELLEK_SANIYE\s*=\s*["']31536000["']/;
+const PAID_GOOGLE_MAPS_API_HOSTS = [
+  "maps.googleapis.com/maps/api/js",
+  "maps.googleapis.com/maps/api/place",
+  "maps.googleapis.com/maps/api/geocode",
+  "places.googleapis.com/v1",
+];
+const EXTERNAL_GOOGLE_BUSINESS_API_HOSTS = [
+  "mybusinessaccountmanagement.googleapis.com",
+  "mybusinessbusinessinformation.googleapis.com",
+  "merchantapi.googleapis.com",
+];
 
 function toPosix(filePath) {
   return filePath.split(path.sep).join("/");
@@ -181,6 +192,29 @@ function checkCacheSecondsConstant(errors) {
   }
 }
 
+function checkPaidMapsAndExternalGoogleTimeout(errors) {
+  for (const file of walkCodeFiles(SRC)) {
+    const content = fs.readFileSync(file, "utf8");
+    const relPath = toPosix(path.relative(ROOT, file));
+    if (PAID_GOOGLE_MAPS_API_HOSTS.some((host) => content.includes(host))) {
+      errors.push(`Yasak ucretli Google Maps/Places API kullanimi: ${relPath}`);
+    }
+  }
+
+  const apiDir = path.join(SRC, "app", "api");
+  for (const file of walkCodeFiles(apiDir)) {
+    const content = fs.readFileSync(file, "utf8");
+    if (
+      EXTERNAL_GOOGLE_BUSINESS_API_HOSTS.some((host) => content.includes(host)) &&
+      !content.includes("AbortSignal.timeout(")
+    ) {
+      errors.push(
+        `Dis Google API cagrisinda AbortSignal.timeout zorunludur: ${toPosix(path.relative(ROOT, file))}`,
+      );
+    }
+  }
+}
+
 function main() {
   const errors = [];
 
@@ -200,6 +234,7 @@ function main() {
     checkPageThresholds(["app", "v", "[slug]", "yazilar", "[articleSlug]", "page.tsx"], 900, true, errors);
     checkStorageAdapterLock(errors);
     checkCacheSecondsConstant(errors);
+    checkPaidMapsAndExternalGoogleTimeout(errors);
   }
 
   if (errors.length > 0) {
