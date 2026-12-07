@@ -15,7 +15,11 @@ import {
   parmakIzindenIslemBul,
   type KayitliIslem,
 } from "@/lib/faturaIslemOku";
-import { faturayiArkaPlanaGonder, bekleyenFaturaYaniti, arkaPlanFaturaHatasi, basarisizKartIsiniTekrarDene } from "@/lib/faturaArkaPlanIslemi";
+import {
+  arkaPlanFaturaHatasi,
+  bekleyenFaturaYaniti,
+  faturayiArkaPlanaGonder,
+} from "@/lib/faturaArkaPlanIslemi";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -115,15 +119,22 @@ async function kotaDenetle(
 
 export async function POST(request: NextRequest) {
   let form: FormData;
-  try { form = await request.formData(); }
-  catch { return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 }); }
+  try {
+    form = await request.formData();
+  } catch {
+    return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 });
+  }
   const slug = String(form.get("slug") ?? "").trim();
   const dosyalar = form.getAll("dosya");
   const editToken = String(form.get("editToken") ?? "").trim();
   const yenidenOku = String(form.get("yenidenOku") ?? "").trim() === "1";
   if (!slug) return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
-  if (!dosyalar.length || dosyalar.some((d) => !(d instanceof File))) return NextResponse.json({ hata: "Fatura fotoğrafı bulunamadı." }, { status: 400 });
-  if (dosyalar.length > MAKS_SAYFA) return NextResponse.json({ hata: "Tek faturada en fazla 3 sayfa fotoğrafı yüklenebilir." }, { status: 413 });
+  if (!dosyalar.length || dosyalar.some((d) => !(d instanceof File))) {
+    return NextResponse.json({ hata: "Fatura fotoğrafı bulunamadı." }, { status: 400 });
+  }
+  if (dosyalar.length > MAKS_SAYFA) {
+    return NextResponse.json({ hata: "Tek faturada en fazla 3 sayfa fotoğrafı yüklenebilir." }, { status: 413 });
+  }
   const secilen = dosyalar as File[];
 
   const yetki = await sahipYetkisi(slug, editToken);
@@ -142,7 +153,6 @@ export async function POST(request: NextRequest) {
   const storeId = magaza.data?.id;
   if (!storeId) return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
 
-  // Dosya boyutu, biçimi ve sayfa doğrulaması ücretli kota düşülmeden önce yapılır.
   if (secilen.reduce((sum, f) => sum + f.size, 0) > MAKS_BAYT) {
     return oturumCereziniEkle(
       NextResponse.json({ hata: "Sayfa fotoğraflarının toplamı en fazla 4 MB olabilir." }, { status: 413 }),
@@ -168,11 +178,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Aynı belge parmak izi tekrar yüklendiyse mevcut sonuç kota düşmeden döner.
-  const ozet = Buffer.concat(baytlar.map((b) => {
-    const uzunluk = Buffer.alloc(4); uzunluk.writeUInt32BE(b.length, 0);
-    return Buffer.concat([uzunluk, Buffer.from(b)]);
-  }));
+  const ozet = Buffer.concat(
+    baytlar.map((b) => {
+      const uzunluk = Buffer.alloc(4);
+      uzunluk.writeUInt32BE(b.length, 0);
+      return Buffer.concat([uzunluk, Buffer.from(b)]);
+    }),
+  );
   const parmakIzi = belgeParmakIzi(ozet);
   const eskiId = await parmakIzindenIslemBul(admin, storeId, parmakIzi);
   const onceki = eskiId ? await islemiYukle(admin, storeId, eskiId) : null;
@@ -183,22 +195,18 @@ export async function POST(request: NextRequest) {
     if (!sifirlanmali) {
       const sonuc = await faturaTaslakYanitiniHazirla(admin, storeId, ownerSlug, onceki);
       return oturumCereziniEkle(
-        NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
+        NextResponse.json(sonuc, {
+          status: sonuc.hazirlaniyor ? 202 : 200,
+          headers: { "Cache-Control": "private, no-store" },
+        }),
         yeniOturumCerez,
       );
     }
     sifirlanacakOnceki = onceki;
-  } else if (eskiId && await basarisizKartIsiniTekrarDene(admin, storeId, eskiId)) {
-    return oturumCereziniEkle(
-      NextResponse.json(bekleyenFaturaYaniti(eskiId), { status: 202, headers: { "Cache-Control": "private, no-store" } }),
-      yeniOturumCerez,
-    );
   }
   const oluYarimId = eskiId ? null : await basarisizYarimIslemBul(admin, storeId, parmakIzi);
   const haricTutulacakId = sifirlanacakOnceki?.islemKimligi ?? oluYarimId;
 
-  // Yayınlanmamış misafir taslaklar için sıkı maliyet ve bot koruması:
-  // en fazla 2 farklı fatura + IP kotası + sistem geneli tavan.
   const yayinlanmamisMisafir = magaza.data?.is_published === false && !magaza.data?.user_id;
   if (yayinlanmamisMisafir) {
     const faturaSayisiSorgusu = admin
@@ -299,7 +307,10 @@ export async function POST(request: NextRequest) {
   try {
     const id = await faturayiArkaPlanaGonder(admin, storeId, parmakIzi, fotograflar);
     return oturumCereziniEkle(
-      NextResponse.json(bekleyenFaturaYaniti(id), { status: 202, headers: { "Cache-Control": "private, no-store" } }),
+      NextResponse.json(bekleyenFaturaYaniti(id), {
+        status: 202,
+        headers: { "Cache-Control": "private, no-store" },
+      }),
       yeniOturumCerez,
     );
   } catch (err) {

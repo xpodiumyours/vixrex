@@ -171,13 +171,10 @@ $health['AGENTS harita kurali'] = $false
 if (Test-Path -LiteralPath $agentsPath) {
     $health['AGENTS harita kurali'] = ((Get-Content -LiteralPath $agentsPath -Raw) -match '(?i)graphify')
 }
-$health['Preset dosyalari'] = ((Test-Path -LiteralPath (Join-Path $repoRoot 'openrouter/preset-okuma.json')) -and (Test-Path -LiteralPath (Join-Path $repoRoot 'openrouter/preset-kart.json')) -and (Test-Path -LiteralPath (Join-Path $repoRoot 'openrouter/preset-gorsel-secim.json')))
 $hookPath = Join-Path $repoRoot '.git/hooks/post-commit'
 $hookOk = $false
 if (Test-Path -LiteralPath $hookPath) { $hookOk = ((Get-Content -LiteralPath $hookPath -Raw) -match '(?i)graphify') }
 if (-not $hookOk) { $warns.Add('Graphify git kancasi yok (yeni makinede: graphify hook install)') }
-$health['README tarihsel etiket'] = $false
-if (Test-Path -LiteralPath $readmePath) { $health['README tarihsel etiket'] = ((Get-Content -LiteralPath $readmePath -Raw) -match '(?i)tarihsel') }
 
 $docAge = $null
 if ($health['AJAN-BASLANGIC belgesi']) {
@@ -205,7 +202,7 @@ if (Test-Path -LiteralPath $graphPath) {
         $cnt = & node -e "const g=require(process.argv[1]);const n=(g.nodes||[]).length;const e=(g.links||g.edges||[]).length;console.log(n+' '+e)" $graphPath 2>$null
         if ($cnt) { $c = ([string]$cnt).Trim().Split(' '); $graphNode = $c[0]; $graphEdge = $c[1] }
     } catch { }
-    $lc = & git log -1 --format=%ct -- lib public_web shared supabase openrouter tool .github .mcp.json .gitignore AGENTS.md README.md .cursorrules 2>$null
+    $lc = & git log -1 --format=%ct -- lib public_web shared supabase tool .github .mcp.json .gitignore AGENTS.md README.md .cursorrules 2>$null
     $lcEpoch = 0
     if ($lc) { try { $lcEpoch = [int64]([string]$lc).Trim() } catch { } }
     if ($lcEpoch -gt 0) {
@@ -329,17 +326,12 @@ $platforms = [ordered]@{
     github = [ordered]@{ durum = $ghStatus; kullanici = $ghUser }
     vercel = [ordered]@{ durum = $vercelStatus; kullanici = $vercelWho; mcp = (Probe-Durum 'vercel_mcp'); mcp_http = (Probe-Http 'vercel_mcp') }
     supabase = [ordered]@{ durum = (Probe-Durum 'supabase_rest'); http = (Probe-Http 'supabase_rest'); mcp = (Probe-Durum 'supabase_mcp'); mcp_http = (Probe-Http 'supabase_mcp') }
-    openrouter = [ordered]@{ durum = (Probe-Durum 'openrouter_models'); http = (Probe-Http 'openrouter_models'); presets = (Probe-Durum 'openrouter_presets'); presets_http = (Probe-Http 'openrouter_presets') }
 }
 
 $pLines = @()
 $pLines += ('GitHub     : ' + (Durum-Tr $ghStatus) + $(if ($ghUser) { ' (' + $ghUser + ')' } else { '' }))
 $pLines += ('Vercel     : ' + (Durum-Tr $vercelStatus) + $(if ($vercelWho) { ' (CLI: ' + $vercelWho + ')' } else { '' }) + ' · MCP ' + (Durum-Tr (Probe-Durum 'vercel_mcp')))
 $pLines += ('Supabase   : ' + (Durum-Tr (Probe-Durum 'supabase_rest')) + ' (REST ' + (Probe-Http 'supabase_rest') + ') · MCP ' + (Durum-Tr (Probe-Durum 'supabase_mcp')))
-$presetFiles = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'openrouter') -Filter 'preset-*.json' -ErrorAction SilentlyContinue)
-$presetLine = 'YOK'
-if ($presetFiles.Count -gt 0) { $presetLine = 'depoda (' + $presetFiles.Count + ' dosya)' }
-$pLines += ('OpenRouter : ' + (Durum-Tr (Probe-Durum 'openrouter_models')) + ' (modeller ' + (Probe-Http 'openrouter_models') + ') · preset ' + $presetLine + ' · API ' + (Durum-Tr (Probe-Durum 'openrouter_presets')))
 
 $missing = @($health.Keys | Where-Object { -not $health[$_] })
 
@@ -466,7 +458,7 @@ $prLine = 'ÖLÇÜLEMEDİ'
 if ($null -ne $prTotal) { $prLine = ('{0} acik · {1} taslak' -f $prTotal, $prDraft) }
 $keyLine = 'env.local YOK'
 if ($envKeys.Count -gt 0) {
-    $req = @('OPENROUTER_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY')
+    $req = @('GEMINI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY')
     $reqLine = ($req | ForEach-Object { if ($envKeys -contains $_) { $_ + ':var' } else { $_ + ':yok' } }) -join ' · '
     $keyLine = ('{0} ad · {1}' -f $envKeys.Count, $reqLine)
 }
@@ -490,7 +482,7 @@ $out += ('Anahtarlar : ' + $keyLine)
 $out += ('MCP        : ' + $mcpLine)
 $out += ('Graphify   : ' + $graphLineFull)
 $out += $pLines
-$out += ('Sınır      : salt okunur ölçüm; yazma/deploy/migration/preset yalnız açık onayla')
+$out += ('Sınır      : salt okunur ölçüm; yazma/deploy/migration yalnız açık onayla')
 $out += ('Belge tarihi: ' + $docLine)
 $out += ('Sistem     : ' + $healthLine)
 $out += ('Önceki     : ' + $prevLine)

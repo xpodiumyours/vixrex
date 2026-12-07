@@ -19,7 +19,6 @@ export interface KayitliSatir extends EslesmisFaturaSatiri {
   gorsel?: string | null;
   sahipDurumu: SahipDurumu | null;
   urunId: string | null;
-  /** Barkodsuz satır aynı ürün olabilir mi; karar beklenirken dolu. */
   birlestirmeAdayi: { id: string; ad: string } | null;
 }
 
@@ -122,7 +121,6 @@ export async function islemiYukle(
     .select(`${satirAlanlari},merge_candidate_product_id,merge_decision`)
     .eq("job_id", islemKimligi)
     .order("line_index", { ascending: true })) as unknown as SatirSorgusu;
-  // Kolonlar henüz yoksa (migration sırası) liste bozulmaz; birleştirme sorusu kapalı kalır.
   if (satirlar.error) {
     satirlar = (await admin
       .from("invoice_job_lines")
@@ -148,9 +146,11 @@ export async function islemiYukle(
     }
   }
   const urunGorselleri = new Map<string, string>();
-  const urunKimlikleri = [...new Set(
-    kayitlar.map((kayit) => (kayit.product_id ? String(kayit.product_id) : "")).filter(Boolean),
-  )];
+  const urunKimlikleri = [
+    ...new Set(
+      kayitlar.map((kayit) => (kayit.product_id ? String(kayit.product_id) : "")).filter(Boolean),
+    ),
+  ];
   if (urunKimlikleri.length > 0) {
     const urunler = await admin.from("products").select("id,image_urls").in("id", urunKimlikleri);
     for (const urun of Array.isArray(urunler.data) ? urunler.data : []) {
@@ -407,12 +407,6 @@ export async function parmakIzindenIslemBul(
   return (say.count ?? 0) > 0 ? String(is.data.id) : null;
 }
 
-const KART_TEKRAR_DENENEBILIR_KODLARI = new Set([
-  "KART_YANITI_COZULEMEDI",
-  "KART_SATIRLARI_ESLESMEDI",
-  "KART_KAPSAMI_EKSIK",
-]);
-
 export async function basarisizYarimIslemBul(
   admin: SupabaseClient,
   storeId: string,
@@ -445,23 +439,17 @@ export async function basarisizYarimIslemBul(
   }
   const runIlk = admin
     .from("invoice_provider_runs")
-    .select("state,stage,error_code,response_body")
+    .select("state")
     .eq("store_id", storeId) as unknown as {
     eq?: (col: string, val: unknown) => {
-      maybeSingle?: () => Promise<{ data?: { state?: unknown; stage?: unknown; error_code?: unknown; response_body?: unknown } | null }>;
+      maybeSingle?: () => Promise<{ data?: { state?: unknown } | null }>;
     };
   };
   if (typeof runIlk?.eq !== "function") return null;
   const runIkinci = runIlk.eq("job_id", yarim.id);
   if (typeof runIkinci?.maybeSingle !== "function") return null;
   const { data: run } = await runIkinci.maybeSingle();
-  if (!run || run.state !== "failed") return null;
-  const tekrarKartDenenebilir =
-    run.stage === "cards" &&
-    KART_TEKRAR_DENENEBILIR_KODLARI.has(String(run.error_code ?? "")) &&
-    typeof run.response_body === "string" &&
-    run.response_body.trim().length > 0;
-  return tekrarKartDenenebilir ? null : String(yarim.id);
+  return run?.state === "failed" ? String(yarim.id) : null;
 }
 
 export function oncekiIslemSaglikliMi(onceki: KayitliIslem): boolean {
@@ -472,15 +460,6 @@ export function oncekiIslemSaglikliMi(onceki: KayitliIslem): boolean {
     if (toplamAdet !== onceki.belgeAdedi) return false;
   }
   if (onceki.aramaDurumu?.sinirDoldu === true) return false;
-  const kumeIsleri = (onceki.aramaDurumu as { kumeIsleri?: unknown } | undefined)?.kumeIsleri;
-  if (
-    Array.isArray(kumeIsleri) &&
-    kumeIsleri.some(
-      (kume) => !kume || typeof kume !== "object" || (kume as { status?: unknown }).status !== "completed",
-    )
-  ) {
-    return false;
-  }
   if (onceki.satirlar.some((satir) => satir.sonuc === "iz-yok" || !satir.katalog?.kaynak?.trim())) {
     return false;
   }

@@ -66,10 +66,9 @@ export default function PrivacyPage() {
         amacıyla üçüncü taraflara aktarılmaz.
       </p>
       <ul>
-        <li><strong>Supabase:</strong> veritabanı, kimlik doğrulama ve dosya depolama altyapısı. Fatura işlemleri için gerekli içerikler ayrıca OpenRouter ve yapay zekâ hizmet sağlayıcılarına iletilir.</li>
+        <li><strong>Supabase:</strong> veritabanı, kimlik doğrulama ve dosya depolama altyapısı.</li>
         <li><strong>Vercel:</strong> web sitemizi barındıran sunucu sağlayıcısı.</li>
-        <li><strong>Google Gemini API:</strong> İşletmenin başlattığı fatura okuma, belge analizi ve ürün kartı oluşturma işlemlerinde birincil yapay zekâ motoru olarak belge ve ürün bilgileri işlenir; ürün doğrulama ve eşleştirme amacıyla Google Arama temellendirme araçları kullanılabilir.</li>
-        <li><strong>OpenRouter ve seçilen yapay zekâ model sağlayıcıları:</strong> İşletmenin başlattığı fatura okuma ve ürün kartı oluşturma işleminde belge ve ürün bilgileri işlenir. Ürün eşleştirme amacıyla OpenRouter web arama/erişim araçları ve bunların altyapı sağlayıcıları kullanılabilir.</li>
+        <li><strong>Google Gemini API:</strong> İşletmenin başlattığı fatura okuma, belge analizi ve ürün kartı oluşturma işlemlerinde yapay zekâ motoru olarak belge ve ürün bilgileri işlenir; ürün doğrulama ve eşleştirme amacıyla Google Arama temellendirme araçları kullanılabilir.</li>
         <li><strong>Google Analytics:</strong> yalnızca çerez onayı verdiyseniz, kullanım istatistikleri için (IP adresi anonimleştirilir).</li>
         <li><strong>Google reCAPTCHA:</strong> otomatik/kötüye kullanım (bot) girişlerini engellemek için.</li>
         <li><strong>Cloudflare Turnstile:</strong> bazı formlarda (ör. içerik bildirimi) bot koruması için.</li>
@@ -82,7 +81,7 @@ export default function PrivacyPage() {
         <li><strong>OneSignal:</strong> abonelik/randevu hatırlatma bildirimleri gönderebilmemiz için.</li>
       </ul>
       <p>
-        Bu sağlayıcıların bir kısmı (ör. Google, Sentry, Cloudflare, OpenRouter ve model sağlayıcıları)
+        Bu sağlayıcıların bir kısmı (ör. Google, Sentry, Cloudflare)
         yurt dışında veri işleyebilir. Kişisel verilerin yurt dışına aktarımında
         6698 sayılı KVKK&apos;nın 9. maddesindeki şartlar esas alınır.
       </p>

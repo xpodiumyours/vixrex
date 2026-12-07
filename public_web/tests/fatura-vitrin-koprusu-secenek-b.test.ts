@@ -208,8 +208,7 @@ import { useOwnerChat } from "@/app/v/[slug]/hooks/useOwnerChat";
 import { ownerChatInitialMessages } from "@/lib/assistantHandoff";
 import { FIELD_BY_KEY } from "@/lib/vitrinFieldSchema";
 import { hazirlikRaporu } from "@/lib/vitrinReadiness";
-import { katalogJsonunuOku } from "@/lib/faturaGoru";
-import { faturaSatiriniAktar } from "@/lib/faturaPresetAktarimi";
+import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 import { signOwnerSession } from "@/lib/ownerSession";
 
 function resetHarness(mode: "passthrough" | "state-override" | "manual", values: Record<number, unknown> = {}) {
@@ -236,22 +235,37 @@ function textContent(node: ReactNode): string {
 }
 
 function ornekFaturaKarti(overrides: Record<string, unknown> = {}) {
-  const parsed = katalogJsonunuOku(
-    JSON.stringify({
-      satirlar: [
-        {
-          ad: "Örnek ürün",
-          uretici: "Test Üretici",
-          adet: 3,
-          birim: "adet",
-          dogrulama_durumu: "✓ Doğrulandı",
-          site_sayfa: "https://manufacturer.example/item",
-          ozellikler: [],
-        },
-      ],
-    }),
-  );
-  const base = faturaSatiriDurumunuHazirla(faturaSatiriniAktar(parsed.satirlar[0], "Test Tedarikçi"), "");
+  const satir: EslesmisFaturaSatiri = {
+    hamSatir: "Örnek ürün",
+    model: "",
+    ad: "Örnek ürün",
+    barkod: "",
+    varyant: "",
+    beden: "",
+    marka: "Test Üretici",
+    adet: 3,
+    birim: "adet",
+    alisBirimFiyat: null,
+    satirToplam: null,
+    guven: 1,
+    sonuc: "eksik",
+    katalog: {
+      firma: "",
+      kaynakFirma: "Test Üretici",
+      uretici: "Test Üretici",
+      dogrulamaDurumu: "✓ Doğrulandı",
+      dayanak: "ad",
+      izinDurumu: "yok",
+      resmiAd: "Örnek ürün",
+      marka: "Test Üretici",
+      aciklama: "",
+      gorseller: [],
+      gorselAdaylari: [],
+      kaynak: "https://manufacturer.example/item",
+      ozellikler: [],
+    },
+  };
+  const base = faturaSatiriDurumunuHazirla(satir, "");
   return {
     ...base,
     satisFiyati: "199,90",

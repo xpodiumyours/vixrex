@@ -1,0 +1,297 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  GEMINI_INTERACTIONS_REVIZYON,
+  GOOGLE_ARAMA_SORGU_BIRIM_USD,
+  googleFaturaInteractionBaslat,
+  googleFaturaInteractionDurumOku,
+  googleFaturaInteractionSil,
+} from "@/lib/faturaPriz";
+import { googleKartlariniSatirlaraCevir } from "@/lib/faturaArkaPlanIslemi";
+import { kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
+import {
+  gorselHakKaydiniRaporla,
+  gorselHakKayitlariniDerle,
+  gorselIzinBekliyorMu,
+} from "@/lib/faturaGorselHakDenetimi";
+import { CatalogProductImage } from "@/app/v/[slug]/ProductCatalog";
+import { TELIF_ANAHTARI } from "@/components/ProductDetailExperienceBase";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("Resmi @google/genai SDK fatura motoru", () => {
+  it("tek interactions.create çağrısında system_instruction, google_search, url_context ve file_search gönderir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-sdk-key");
+    let yakalananUrl = "";
+    let yakalananHeaders = new Headers();
+    let yakalananGovde: Record<string, unknown> = {};
+
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      yakalananUrl = input instanceof Request ? input.url : String(input);
+      yakalananHeaders = new Headers(input instanceof Request ? input.headers : init?.headers);
+      yakalananGovde =
+        input instanceof Request
+          ? ((await input.clone().json()) as Record<string, unknown>)
+          : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({ id: "int_resmi_sdk_1", status: "in_progress" }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const sonuc = await googleFaturaInteractionBaslat(
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      fetcher,
+      { fileSearchStoreNames: ["fileSearchStores/ornek-depo"] },
+    );
+
+    expect(sonuc).toEqual({ interactionId: "int_resmi_sdk_1", status: "in_progress" });
+    expect(yakalananUrl).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
+    expect(yakalananHeaders.get("x-goog-api-key")).toBe("unit-test-sdk-key");
+    expect(yakalananHeaders.get("Api-Revision")).toBe(GEMINI_INTERACTIONS_REVIZYON);
+    expect(yakalananGovde.background).toBe(true);
+    expect(yakalananGovde.store).toBe(true);
+    expect(typeof yakalananGovde.system_instruction).toBe("string");
+    expect(yakalananGovde.generation_config).toEqual({ thinking_level: "medium" });
+    expect(yakalananGovde.tools).toEqual([
+      { type: "google_search" },
+      { type: "url_context" },
+      { type: "file_search", file_search_store_names: ["fileSearchStores/ornek-depo"] },
+    ]);
+  });
+
+  it("yerleşik @google/genai SDK retry motoru geçici 429 ve 503 hatalarını kurtarır, kalıcı 400 hatasında tekrar denemez", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-sdk-retry-key");
+
+    let geciciDeneme = 0;
+    const geciciFetcher = vi.fn(async () => {
+      geciciDeneme += 1;
+      if (geciciDeneme === 1) {
+        return new Response(JSON.stringify({ error: { message: "Resource exhausted" } }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "0" },
+        });
+      }
+      if (geciciDeneme === 2) {
+        return new Response(JSON.stringify({ error: { message: "Service unavailable" } }), {
+          status: 503,
+          headers: { "Content-Type": "application/json", "Retry-After": "0" },
+        });
+      }
+      return new Response(
+        JSON.stringify({ id: "int_kurtarildi_1", status: "in_progress" }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const kurtarilan = await googleFaturaInteractionBaslat(
+      "data:image/png;base64,iVBORw0KGgo=",
+      geciciFetcher,
+    );
+    expect(kurtarilan.interactionId).toBe("int_kurtarildi_1");
+    expect(geciciDeneme).toBe(3);
+
+    let kaliciDeneme = 0;
+    const kaliciFetcher = vi.fn(async () => {
+      kaliciDeneme += 1;
+      return new Response(JSON.stringify({ error: { message: "Invalid argument" } }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+
+    await expect(
+      googleFaturaInteractionBaslat("data:image/png;base64,iVBORw0KGgo=", kaliciFetcher),
+    ).rejects.toThrow("OKUYUCU_CEVAP_VERMEDI");
+    expect(kaliciDeneme).toBe(1);
+  });
+
+  it("interactions.get resmi usage.grounding_tool_count üzerinden arama sayısını ve aşım maliyetini hesaplar, interactions.delete uzak kaydı siler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-usage-key");
+
+    let silmeMetodu = "";
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+      if (method === "DELETE") {
+        silmeMetodu = method;
+        return new Response("", { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          id: "int_altin_23",
+          status: "completed",
+          model: "gemini-3-flash-preview",
+          usage: {
+            total_input_tokens: 4500,
+            total_output_tokens: 1800,
+            total_thought_tokens: 600,
+            total_tool_use_tokens: 900,
+            total_tokens: 7800,
+            grounding_tool_count: [{ type: "google_search", count: 23 }],
+          },
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                subtotal_amount: 2400,
+                vat_amount: 240,
+                total_amount: 2640,
+                items: [
+                  {
+                    row_id: "1",
+                    title: "Alize Puffy El Örgü İpliği TR330006100519786457841326 1234567890 %10 iskonto 45 gün vade",
+                    brand: "Alize",
+                    model: "PUFFY-310",
+                    barcode: "8697678065312",
+                    variant: "Bal Köpüğü",
+                    size: "100 g",
+                    quantity: 20,
+                    unit: "adet",
+                    unit_price: 55.5,
+                    category: "Tuhafiye",
+                    short_description: "İlmekli yumuşak el örgü ipliği",
+                    official_domain: "alize.gen.tr",
+                    official_product_url: "https://alize.gen.tr/urunler/puffy-el-orgu-ipligi",
+                    selected_image_url: "//alize.gen.tr/images/puffy-310.jpg",
+                    image_urls: ["//alize.gen.tr/images/puffy-310.jpg"],
+                  },
+                  {
+                    row_id: "2",
+                    title: "Titiz Plastik Deterjan Hazneli Bulaşık Fırçası",
+                    brand: "Titiz",
+                    model: "TP-142",
+                    barcode: null,
+                    variant: "Mavi",
+                    size: null,
+                    quantity: 12,
+                    unit: "adet",
+                    unit_price: 42.25,
+                    category: "Ev Gereçleri",
+                    short_description: "Deterjan hazneli pratik fırça",
+                    official_domain: "titizplastik.com",
+                    official_product_url: null,
+                    selected_image_url: "https://titizplastik.com/uploads/tp-142.jpg",
+                    image_urls: ["https://titizplastik.com/uploads/tp-142.jpg"],
+                  },
+                  {
+                    row_id: "3",
+                    title: "Yerel Atölye Dökme Çamaşır Mandalı",
+                    brand: null,
+                    model: "YRL-01",
+                    barcode: null,
+                    variant: null,
+                    size: null,
+                    quantity: 5,
+                    unit: "paket",
+                    unit_price: 18,
+                    category: "Ev Gereçleri",
+                    short_description: null,
+                    official_domain: null,
+                    official_product_url: "https://firma.com/",
+                    selected_image_url: null,
+                    image_urls: [],
+                  },
+                ],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const durum = await googleFaturaInteractionDurumOku("int_altin_23", fetcher);
+    expect(durum.durum).toBe("completed");
+    if (durum.durum !== "completed") return;
+
+    expect(durum.kullanim.aramaSorguSayisi).toBe(23);
+    expect(durum.kullanim.aramaAsimMaliyetiUsd).toBe(Number((23 * GOOGLE_ARAMA_SORGU_BIRIM_USD).toFixed(6)));
+    expect(durum.malBedeli).toBe(2400);
+    expect(durum.kdvTutari).toBe(240);
+    expect(durum.belgeToplami).toBe(2640);
+
+    const satirlar = googleKartlariniSatirlaraCevir(durum.kartlar);
+    expect(satirlar).toHaveLength(3);
+
+    expect(satirlar[0].ad).toBe("Alize Puffy El Örgü İpliği");
+    expect(satirlar[0].alisBirimFiyat).toBe(55.5);
+    expect(satirlar[0].sonuc).toBe("kanitli");
+    expect(satirlar[0].siteGorsel).toBe("https://alize.gen.tr/images/puffy-310.jpg");
+    expect(satirlar[0].katalog?.izinDurumu).toBe("bekliyor");
+
+    expect(satirlar[1].sonuc).toBe("kanitli");
+    expect(satirlar[1].siteSayfa).toBe("https://titizplastik.com/uploads/tp-142.jpg");
+    expect(satirlar[1].katalog?.kaynak).toBe("https://titizplastik.com/uploads/tp-142.jpg");
+    expect(satirlar[1].katalog?.izinDurumu).toBe("bekliyor");
+
+    expect(satirlar[2].sonuc).toBe("eksik");
+    expect(satirlar[2].siteSayfa).toBe("");
+    expect(satirlar[2].siteGorseller).toEqual([]);
+    expect(satirlar[2].katalog?.izinDurumu).toBe("yok");
+
+    await googleFaturaInteractionSil("int_altin_23", fetcher);
+    expect(silmeMetodu).toBe("DELETE");
+  });
+});
+
+describe("Kanıt adresi ve fail-closed telif kalkanı", () => {
+  it("kök ana sayfayı, http adresini ve Google iç yönlendirmesini reddeder; seri alt sayfasını korur", () => {
+    expect(kanonikUrunSayfasiUrl("https://firma.com/")).toBeNull();
+    expect(kanonikUrunSayfasiUrl("http://alize.gen.tr/urun/puffy")).toBeNull();
+    expect(kanonikUrunSayfasiUrl("https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc")).toBeNull();
+    expect(kanonikUrunSayfasiUrl("https://www.alize.gen.tr/koleksiyon/puffy?utm_source=google")?.tamUrl).toBe(
+      "https://www.alize.gen.tr/koleksiyon/puffy",
+    );
+  });
+
+  it("üretici görsel izni doğrulanmadıkça fail-closed kalır; tüketici vitrininde görsel gizlenir, esnaf önizlemesinde görünür", () => {
+    const gorselUrl = "https://cdn.vixrex.com/magaza/urun-1.webp";
+    const kaynakUrl = "https://titizplastik.com/uploads/tp-142.jpg";
+
+    const derlenen = gorselHakKayitlariniDerle([
+      { image_url: kaynakUrl, usage_status: "unknown" },
+    ]);
+    const rapor = gorselHakKaydiniRaporla(kaynakUrl, derlenen);
+    expect(rapor).toEqual({ hakKayitDurumu: "unknown", hakIncelemeGerekiyor: true });
+    expect(gorselIzinBekliyorMu({ gorselKaynaklari: [rapor] })).toBe(true);
+
+    const reddedilen = gorselHakKayitlariniDerle([
+      { image_url: kaynakUrl, usage_status: "verified_supplier_permission" },
+      { image_url: kaynakUrl, usage_status: "denied" },
+    ]);
+    expect(gorselHakKaydiniRaporla(kaynakUrl, reddedilen).hakIncelemeGerekiyor).toBe(true);
+
+    const izinli = gorselHakKayitlariniDerle([
+      { image_url: kaynakUrl, usage_status: "verified_supplier_permission" },
+    ]);
+    const izinliRapor = gorselHakKaydiniRaporla(kaynakUrl, izinli);
+    expect(izinliRapor.hakIncelemeGerekiyor).toBe(false);
+    expect(gorselIzinBekliyorMu({ gorselKaynaklari: [izinliRapor] })).toBe(false);
+
+    const tuketiciHtml = renderToStaticMarkup(
+      createElement(CatalogProductImage, {
+        src: gorselUrl,
+        alt: "Titiz Fırça",
+        isOwner: false,
+        [TELIF_ANAHTARI]: true,
+      }),
+    );
+    expect(tuketiciHtml).not.toContain(gorselUrl);
+    expect(tuketiciHtml).not.toContain(encodeURIComponent(gorselUrl));
+    expect(tuketiciHtml).toContain("Telif");
+
+    const esnafHtml = renderToStaticMarkup(
+      createElement(CatalogProductImage, {
+        src: gorselUrl,
+        alt: "Titiz Fırça",
+        isOwner: true,
+        [TELIF_ANAHTARI]: true,
+      }),
+    );
+    expect(esnafHtml).toContain(encodeURIComponent(gorselUrl));
+  });
+});

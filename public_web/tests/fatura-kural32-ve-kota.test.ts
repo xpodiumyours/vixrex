@@ -89,6 +89,7 @@ function sahtePdf(sayfaSayisi: number, sikistirilmisObjStm = false): Uint8Array 
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
@@ -150,7 +151,7 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
   });
 
   it("googleFaturaInteractionBaslat API anahtarını URL yerine x-goog-api-key başlığında gönderir", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "AIzaSyGroundingHeaderKey");
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-gemini-header-key");
     let yakalananUrl = "";
     let yakalananHeaders = new Headers();
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -171,124 +172,116 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
       "https://generativelanguage.googleapis.com/v1beta/interactions",
     );
     expect(yakalananUrl).not.toContain("key=");
-    expect(yakalananHeaders.get("x-goog-api-key")).toBe("AIzaSyGroundingHeaderKey");
+    expect(yakalananHeaders.get("x-goog-api-key")).toBe("unit-test-gemini-header-key");
   });
 
-  it("OpenRouter yedek hattı islemKaydet çağrısında 4 sütunlu ticari sırları boş/null kaydeder ve birimFiyat korur", async () => {
-    vi.stubEnv("PRESET_AKIS", "yeni");
+  it("Google Interactions arkaPlanFaturaSonucunuAl islemKaydet çağrısında 4 sütunlu ticari sırları boş/null kaydeder ve alisBirimFiyat korur", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-gemini-key");
     mocks.islemKaydet.mockResolvedValue(ISLEM_ID);
 
-    const admin = {
-      rpc: vi.fn(async (fn: string) => {
-        if (fn === "get_invoice_provider_response") {
-          return {
-            data: {
-              state: "received",
-              stage: "cards",
-              httpStatus: 200,
-              contentType: "application/json",
-              fingerprint: "fp-1",
-              readResult: {
-                tedarikci: "Gizli Toptancı A.Ş.",
-                tedarikciVergiNo: "1234567890",
-                tedarikciAdres: "Merter Tekstil Merkezi",
-                tedarikciSite: "https://mavi.com",
-                belgeTuru: "e-fatura",
-                belgeNo: "GIB2026000012345",
-                belgeTarihi: "2026-11-19",
-                malBedeli: 1000,
-                kdvTutari: 100,
-                indirimTutari: 150,
-                odenecekToplam: 950,
-                belgeEkleri: { iban: "TR330006100519786457841326", ettn: "550e8400-e29b-41d4-a716-446655440000" },
-                belgeAdedi: 2,
-                belgeToplami: 1000,
-                satirlar: [
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+      if (method === "DELETE") {
+        return new Response("", { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          id: "int_kural32_1",
+          status: "completed",
+          model: "gemini-3-flash-preview",
+          usage: {
+            total_input_tokens: 1200,
+            total_output_tokens: 300,
+            total_thought_tokens: 100,
+            total_tool_use_tokens: 200,
+            total_tokens: 1800,
+            grounding_tool_count: [{ type: "google_search", count: 4 }],
+          },
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                subtotal_amount: 1000,
+                vat_amount: 100,
+                total_amount: 1100,
+                items: [
                   {
-                    satirNo: 1,
-                    hamSatir: "MAVI JEAN 2 ADET 500",
+                    row_id: "1",
+                    title: "Mavi Jake Jean TR330006100519786457841326 1234567890 %15 iskonto 60 gün vade",
+                    brand: "Mavi",
                     model: "004222",
-                    ad: "Mavi Jean",
-                    barkod: "8691234567890",
-                    varyant: "SYH",
-                    beden: "M",
-                    marka: "Mavi",
-                    adet: 2,
-                    birim: "adet",
-                    birimFiyat: 500,
-                    tutar: 1000,
-                    okumaGuveni: 0.98,
-                  },
-                ],
-              },
-              body: JSON.stringify({
-                choices: [
-                  {
-                    finish_reason: "stop",
-                    message: {
-                      content: JSON.stringify({
-                        items: [
-                          {
-                            row_id: "1",
-                            vixrex_product_json: {
-                              title: "Mavi Jake Jean",
-                              brand: "Mavi",
-                              category_suggestion: "Pantolon",
-                              variant: "SYH",
-                              short_description: "Denim pantolon",
-                            },
-                            validation: {
-                              status: "verified",
-                              official_domain: "mavi.com",
-                              official_product_url: "https://www.mavi.com/jake",
-                            },
-                            media: {
-                              selected_image_url: "https://img-mavi.akinoncdn.com/products/jake.jpg",
-                              image_urls: ["https://img-mavi.akinoncdn.com/products/jake.jpg"],
-                            },
-                            sources: [{ url: "https://www.mavi.com/jake" }],
-                          },
-                        ],
-                      }),
-                    },
+                    barcode: "8691234567890",
+                    variant: "SYH",
+                    size: "M",
+                    quantity: 2,
+                    unit: "adet",
+                    unit_price: 500,
+                    category: "Pantolon",
+                    short_description: "Denim pantolon 550e8400-e29b-41d4-a716-446655440000",
+                    official_domain: "mavi.com",
+                    official_product_url: "https://www.mavi.com/jake",
+                    selected_image_url: "https://img-mavi.akinoncdn.com/products/jake.jpg",
+                    image_urls: ["https://img-mavi.akinoncdn.com/products/jake.jpg"],
                   },
                 ],
               }),
             },
-            error: null,
-          };
-        }
-        return { data: null, error: null };
-      }),
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    let guncellendi = false;
+    const admin = {
+      rpc: vi.fn(async () => ({ data: null, error: null })),
       from: (tablo: string) => {
         const z: Record<string, unknown> = {};
         z.select = () => z;
         z.eq = () => z;
         z.in = () => z;
         z.order = () => z;
-        z.update = () => z;
         z.is = () => z;
+        z.update = () => {
+          guncellendi = true;
+          return z;
+        };
         z.maybeSingle = async () => {
           if (tablo === "invoice_jobs") {
+            if (!guncellendi) {
+              return {
+                data: {
+                  id: ISLEM_ID,
+                  document_fingerprint: "fp-1",
+                  ingest_complete: false,
+                  discovery_state: {
+                    googleInteractionId: "int_kural32_1",
+                    googleInteractionStatus: "in_progress",
+                  },
+                },
+                error: null,
+              };
+            }
             return {
               data: {
                 id: ISLEM_ID,
-                status: "inceleme",
+                status: "eslestirme",
                 supplier_name: "",
                 supplier_tax_id: "",
                 supplier_address: "",
-                supplier_site: "https://mavi.com",
+                supplier_site: "",
                 supplier_trace: null,
                 document_adet: 2,
-                document_total: 1000,
+                document_total: 1100,
                 document_warning: "",
-                document_type: "e-fatura",
+                document_type: "fatura",
                 document_no: "",
                 document_date: null,
                 goods_total: 1000,
                 vat_total: 100,
                 discount_total: null,
-                payable_total: 950,
+                payable_total: 1100,
                 same_purchase_of: null,
               },
               error: null,
@@ -300,13 +293,16 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
           return { data: null, error: null };
         };
         z.then = (basari: never, alici: never) => {
+          if (tablo === "invoice_jobs") {
+            return Promise.resolve({ data: null, error: null }).then(basari, alici);
+          }
           if (tablo === "invoice_job_lines") {
             return Promise.resolve({
               data: [
                 {
                   id: "satir-1",
                   line_index: 0,
-                  raw_line: "MAVI JEAN",
+                  raw_line: "Mavi Jake Jean",
                   model: "004222",
                   product_name: "Mavi Jake Jean",
                   barcode: "8691234567890",
@@ -317,7 +313,7 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
                   qty_unit: "adet",
                   unit_price: 500,
                   line_total: 1000,
-                  confidence: 0.98,
+                  confidence: 1,
                   outcome: "kanitli",
                   catalog_snapshot: {},
                   owner_state: {
@@ -353,7 +349,8 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
     expect(kaydedilen.belgeNo).toBe("");
     expect(kaydedilen.belgeTarihi).toBe("");
     expect(kaydedilen.indirimTutari).toBeNull();
-    expect(kaydedilen.aramaDurumu.presetCevabi.belgeEkleri).toEqual({});
+    expect(kaydedilen.satirlar[0].ad).toBe("Mavi Jake Jean");
+    expect(kaydedilen.satirlar[0].siteAciklama).toBe("Denim pantolon");
     expect(kaydedilen.satirlar[0].alisBirimFiyat).toBe(500);
     expect(kaydedilen.satirlar[0].katalog.firma).toBe("");
   });
@@ -520,7 +517,7 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
 
 describe("fatura-oku PDF sayfa sınırı (B1)", () => {
   beforeEach(() => {
-    vi.stubEnv("GEMINI_API_KEY", "AIzaSyPdfTestKey");
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-pdf-gemini-key");
     mocks.cookies.mockResolvedValue({ get: () => ({ value: "session-cookie" }) });
     mocks.verifyOwnerSession.mockReturnValue({ slug: "ornek-vitrin" });
     mocks.ownerSessionStillActive.mockResolvedValue(true);

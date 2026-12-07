@@ -7,13 +7,6 @@
 
 import type { ProductAttributeValue } from "@/lib/productRichData";
 
-export interface FotografKaniti {
-  kaynakSayfa: string;
-  kaynakGorsel: string;
-  kaynakAlintisi: string;
-  lunaGerekcesi: string;
-}
-
 export interface HamFaturaSatiri {
   hamSatir?: string;
   model: string;
@@ -48,7 +41,6 @@ export interface HamFaturaSatiri {
   siteEslesti?: boolean;
   siteAd?: string;
   siteDayanak?: "kod" | "barkod" | "ad";
-  siteFotografKaniti?: FotografKaniti;
   sayfaDogrulandi?: boolean;
 }
 
@@ -84,7 +76,6 @@ export interface KatalogBilgisi {
   canonicalRowId?: string | null;
   kaynaklar?: Array<string | Record<string, unknown>>;
   urunVaryantlari?: Array<{ id: string; secenekler: Array<{ key: string; value: string }>; barkod: string; gorseller: string[] }>;
-  fotografKaniti?: FotografKaniti;
   varyantlar?: Array<{ ad: string; barkod: string; gorseller: string[] }>;
   kaynak: string;
 }
@@ -117,12 +108,65 @@ export function eslesmeyenSatir(satir: HamFaturaSatiri): EslesmisFaturaSatiri {
   return { ...satir, katalog: null, sonuc: "eksik" };
 }
 
+function gecerliHttpsUrl(hamDeger: unknown): URL | null {
+  if (typeof hamDeger !== "string") return null;
+  const ham = hamDeger.trim();
+  if (!ham || /\s/.test(ham)) return null;
+  let url: URL;
+  try {
+    url = new URL(ham);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  const host = url.hostname.toLocaleLowerCase("tr-TR").replace(/^www\./, "").replace(/\.$/, "");
+  if (
+    !host ||
+    !host.includes(".") ||
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+    host.includes(":") ||
+    host === "vertexaisearch.cloud.google.com" ||
+    host.endsWith(".vertexaisearch.cloud.google.com")
+  ) {
+    return null;
+  }
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(url.pathname).toLowerCase();
+  } catch {
+    pathname = url.pathname.toLowerCase();
+  }
+  if (/\.(?:svg|ico)$/.test(pathname)) return null;
+  return url;
+}
+
+function kanonikSiteSayfasi(hamDeger: unknown): string {
+  const url = gecerliHttpsUrl(hamDeger);
+  if (!url) return "";
+  url.hash = "";
+  if (url.pathname.replace(/\/+$/, "") === "" && url.search === "") return "";
+  return url.toString();
+}
+
+function safGorselListesi(seciliGorsel: unknown, adaylar: readonly unknown[]): string[] {
+  const sonuc: string[] = [];
+  for (const ham of [seciliGorsel, ...adaylar]) {
+    const metin = typeof ham === "string" ? ham.trim() : "";
+    if (!metin) continue;
+    const adayUrl = metin.startsWith("//") && !metin.startsWith("///") ? `https:${metin}` : metin;
+    if (!gecerliHttpsUrl(adayUrl)) continue;
+    if (!sonuc.includes(adayUrl)) sonuc.push(adayUrl);
+  }
+  return sonuc;
+}
+
 export function siteKartiniUygula(satir: EslesmisFaturaSatiri): EslesmisFaturaSatiri {
-  const sayfa = (satir.siteSayfa ?? "").trim();
+  const sayfa = kanonikSiteSayfasi(satir.siteSayfa);
   const resmiAd = (satir.siteAd ?? "").trim();
-  const gorseller = [...new Set([satir.siteGorsel ?? "", ...(satir.siteGorseller ?? [])]
-    .map((url) => url.trim()).filter((url) => url.startsWith("https://")))];
-  if (satir.siteEslesti !== true || !resmiAd || !sayfa.startsWith("https://"))
+  const gorseller = safGorselListesi(satir.siteGorsel, satir.siteGorseller ?? []);
+  if (satir.siteEslesti !== true || !resmiAd || !sayfa)
     return satir.sonuc === "kanitli" ? { ...satir, sonuc: "eksik" } : satir;
   // Luna has decided the official product identity; technical transport never grades the match.
   return {
@@ -140,42 +184,6 @@ export function siteKartiniUygula(satir: EslesmisFaturaSatiri): EslesmisFaturaSa
       urunVaryantlari: satir.siteUrunVaryantlari ?? [],
       kaynak: sayfa,
     },
-  };
-}
-
-/**
- * Resmî sayfa / kod araştırması bir fotoğraf adayı döndürmüş olabilir.
- * Görsel doğrulanmadan "kanitli" etiketi verilmez. Buna rağmen araştırma
- * adayı ve kaynak URL'si kaybolmaz; sonraki denemede aynı kaynak incelenebilir.
- * Buradaki katalog, ONAYLANMIŞ ürün kimliği veya yayın izni değildir.
- */
-export function siteAdayiniKoru(satir: EslesmisFaturaSatiri): EslesmisFaturaSatiri {
-  if (satir.sonuc === "kanitli") return satir;
-  const kaynak = (satir.siteSayfa ?? "").trim();
-  const resmiAd = (satir.siteAd ?? "").trim();
-  const dayanak = satir.siteDayanak;
-  if (!kaynak.startsWith("https://") || !resmiAd || !dayanak) return satir;
-  const gorselAdayi = (satir.siteGorsel ?? "").trim();
-  const gorselListesi = [...new Set([gorselAdayi, ...(satir.siteGorseller ?? [])].filter((adres) => adres.startsWith("https://")))];
-  return {
-    ...satir,
-    sonuc: "eksik",
-    katalog: {
-      firma: satir.katalog?.firma ?? "",
-      kaynakFirma: satir.siteMarka || satir.katalog?.kaynakFirma || "",
-      dayanak,
-      izinDurumu: satir.katalog?.izinDurumu ?? "yok",
-      resmiAd,
-      marka: satir.siteMarka || satir.marka || "",
-      aciklama: (satir.siteAciklama ?? "").trim(),
-      gorseller: gorselListesi,
-      gorselAdaylari: gorselListesi,
-      kategori: satir.siteKategori ?? "",
-      ozellikler: satir.siteOzellikler ?? [],
-      urunVaryantlari: satir.siteUrunVaryantlari ?? [],
-      kaynak,
-    },
-    uyari: satir.uyari || "Ürün sayfası adayı bulundu; fotoğraf kartta.",
   };
 }
 

@@ -4,7 +4,7 @@
 > tek yerde cevaplamak ve ezbere konuşmayı ölçülebilir bir yasak yapmak. Kural kitabı
 > [AGENTS.md](../AGENTS.md)'de; bu belge **harita**dır.
 >
-> Son doğrulama: 2026-11-22 · Temel SHA: `41c272d` (ana dal = canlı; `tool/ajan-baslangic.ps1` 2026-11-22 ölçümü)
+> Son doğrulama: 2026-12-07 · Temel SHA: `afefab3` (resmî `@google/genai` SDK tek hat temizliği)
 
 ## 0. Oturum açılışı — 4 adım
 
@@ -42,9 +42,8 @@ Kapı ölçüm kaydı: `.olcum/ajan/acilis.log` — bu makinede tutulur, depoya 
 | Açık PR | GitHub | `gh pr list --state open --limit 200` | açık ve taslak işleri | işin canlıda olduğunu |
 | Yerel kopya | git (yerel) | `git log --oneline -1` · `git status` | yalnız bu makineyi | uzaktaki gerçeği; yerel ref bayat olabilir |
 | Veritabanı satırı | Supabase (proje `chfulefxczbgurtgavtp`) | Supabase MCP (okuma) veya SQL editör çıktısı | gerçek satırı | kodu |
-| OpenRouter preset içeriği | OpenRouter paneli | panel + `OPENROUTER_API_KEY` (yeri §2) | yayındaki preset metnini | kodun hangi preseti seçtiğini tek başına |
 | Görsel hakkı / ürün kartı | kod + DB | `public_web/src/lib/fatura*` · `usage_status` | kuralın kodda ne yaptığını | canlı davranışı (ekran/DB ölçümü ayrı) |
-| Kod ilişkisi / etki | Graphify (yerel CLI ya da MCP) | `graphify affected "X"` · `graphify query "..."` · MCP: `graphify_impact` | kod bağımlılıklarını | canlıyı, DB'yi, preset içeriğini |
+| Kod ilişkisi / etki | Graphify (yerel CLI ya da MCP) | `graphify affected "X"` · `graphify query "..."` · MCP: `graphify_impact` | kod bağımlılıklarını | canlıyı ve DB'yi |
 
 Not: her satır tek başına yeterli değildir. "Canlıda" cümlesi için canlı satırı,
 "düzeldi" cümlesi için test çıktısı şarttır. Yerel `git` ref'i kanıt sayılmaz.
@@ -53,9 +52,8 @@ Not: her satır tek başına yeterli değildir. "Canlıda" cümlesi için canlı
 
 | Anahtar türü | Yeri | Not |
 |---|---|---|
-| Google Gemini (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_FATURA_MODEL`, `GEMINI_FILE_SEARCH_STORE_NAMES`) | `public_web/.env.local` · Vercel `vixrex-public` | Birincil fatura okuma + Google Search / URL Context / File Search değişken **adları** (değer yazılmaz) |
-| Fatura Priz & Yedek Hat (`FATURA_PRIZ_URL`, `FATURA_PRIZ_API_KEY`, `OPENROUTER_FATURA_TIMEOUT_MS`, `PRESET_AKIS`) | `public_web/.env.local` · Vercel `vixrex-public` | Priz yönlendirme, zaman aşımı ve `mevcut`/`yeni` preset akışı değişken **adları** |
-| OpenRouter, Supabase, Instagram, Turnstile, reCAPTCHA, OneSignal | `public_web/.env.local` | depo dışı; değer sohbete yapıştırılmaz |
+| Google Gemini (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_FATURA_MODEL`, `GEMINI_FATURA_TIMEOUT_MS`, `GEMINI_FILE_SEARCH_STORE_NAMES`) | `public_web/.env.local` · Vercel `vixrex-public` | Tek resmî `@google/genai` fatura okuma + Google Search / URL Context / File Search değişken **adları** (değer yazılmaz) |
+| Supabase, Cloudflare R2, Instagram, Turnstile, reCAPTCHA, OneSignal | `public_web/.env.local` | depo dışı; değer sohbete yapıştırılmaz |
 | Canlı ortam | Vercel `vixrex-public` ortam değişkenleri | panelden yönetilir; depoya girmez |
 | Flutter panel | `dart_defines.local.json` | depo dışı; örneği `dart_defines.example.json` |
 | CLI oturumları | `gh` (xpodiumyours), `vercel` (xpodiumyours) | kuruluysa hazır; yoksa ajan "yok" der |
@@ -65,61 +63,44 @@ Kural: ajan **anahtar istemez**. Anahtar yoksa "yok" der, okuma/ölçümle devam
 canlıya/veritabanına yazmaz. Depo herkese açıktır; hiçbir anahtar veya kişisel not
 commit edilmez.
 
-## 2.5 Platform bağlantıları — canlı kanıt (2026-11-03)
+## 2.5 Platform bağlantıları — canlı kanıt (2026-12-07)
 
 Kapı her açılışta bunları **salt okunur** ölçer; değer uydurulmaz.
 
 | Platform | Kanıt komutu | Bugünkü ölçüm | Yazma sınırı |
 |---|---|---|---|
 | GitHub | `gh auth status` | BAĞLI (xpodiumyours) | okuma serbest; push/merge onayla |
-| Vercel | `vercel whoami` + MCP ucu | MCP BAĞLI (kayıtlı oturum, 246 araç; yazma araçları yalnız açık onayla) | deploy/rollback onayla |
-| Supabase | REST okuma + MCP ucu | BAĞLI (REST 200) · MCP yazma yetkisi ister; salt okunur ilkesi gereği yalnız REST okunur | migration/veri yazma onayla |
-| OpenRouter | `GET /api/v1/models` + preset dosyaları | BAĞLI (modeller 200) · preset depoda (`openrouter/`, 3 dosya); preset API ucu 401 | preset düzenleme onayla |
-| Graphify | yerel `graphify` + MCP ucu | YEREL HAZIR · BULUT MCP BAĞLI · bulut indeks ana dalla eşitlenir (kapı yazar) · git kancası varsa tazelenir | harita okuma serbest; `remember`/`set_workspace` onayla |
+| Vercel | `vercel whoami` + MCP ucu | MCP BAĞLI | deploy/rollback onayla |
+| Supabase | REST okuma + MCP ucu | BAĞLI (REST 200) · salt okunur ilkesi gereği yalnız REST okunur | migration/veri yazma onayla |
+| Graphify | yerel `graphify` + MCP ucu | YEREL / BULUT MCP | harita okuma serbest; `remember`/`set_workspace` onayla |
 
 MCP uçları `https://api.graphify.com/mcp`, `https://mcp.vercel.com`,
 `https://mcp.supabase.com/mcp?project_ref=chfulefxczbgurtgavtp` ve `.mcp.json`'da tanımlıdır.
-Her ölçüm yalnız o servisin kendi oturumunu kullanır (oturum dosyası uç adresinin özetiyle
-eşleşir); bir servisin jetonu başka servise gönderilmez. Oturum süresi dolunca kapı
-**GRAF OTURUM ESKİ** yazar; köprü bir kez çalıştırılır:
-`npx -y mcp-remote https://api.graphify.com/mcp` (tarayıcı bir kez onaylar, oturum yenilenir).
-OAuth oturumu bir kez açılır: Claude Code `/mcp` → Authenticate; Codex
-`codex mcp login graphify`; Cursor MCP ayarları. Oturum yokken durum **YETKİSİZ** yazılır,
-tahmin yürütülmez. Anahtar/adres istenmez; harita ve bağlantılar buradadır.
+Her ölçüm yalnız o servisin kendi oturumunu kullanır; bir servisin jetonu başka servise gönderilmez.
 
-Graphify oturumu 2026-11-03'te tarayıcıda onaylandı; kayıt `~/.mcp-auth` altında.
-`mcp-remote` köprüsü bu oturumu paylaşır (`.mcp.json` / `.cursor/mcp.json`). 2026-11-03'te
-yaşanan hesap çakışması, GitHub uygulaması kaldırılıp yeniden bağlanarak çözüldü; bulut
-harita 2026-11-04'te açıldı: `xpodiumyours/vixrex` **queryable**, 11.336 düğüm / 19.195
-bağlantı / 580 bölge, indeks commit'i `341919d`. Ajan `list_repositories` → `graph_stats`
-ile bu commit'i ve yaşı doğrular; indeks çalışılan commit'ten eskiyse "harita güncel değil"
-der. Bulut harita varsayılan dalın son indeksidir; canlı davranış ve DB kanıtı yerine geçmez.
+## 2.6 Platformlar arası bağlantı navigasyonu (2026-12-07)
 
-## 2.6 Platformlar arası bağlantı navigasyonu (2026-11-20)
+Google Gemini (`@google/genai` Interactions API), Vercel, Supabase, Cloudflare R2, API anahtarlarının **adları** ve yetkiler, MCP, B2B izin köprüsü ve telif yayın kapısı için [Platform Bağlantı Haritası](PLATFORM-BAGLANTI-HARITASI.md) ile [makinece okunabilir ilişki grafiği](platform-baglanti-haritasi.json) birlikte okunur.
 
-Google Gemini (birincil), Vercel, Supabase, OpenRouter (yedek hat), API anahtarlarının **adları** ve yetkiler, MCP, B2B izin köprüsü, yayın kapısı, fatura RPC'leri ve callback için [Platform Bağlantı Haritası](PLATFORM-BAGLANTI-HARITASI.md) ile [makinece okunabilir ilişki grafiği](platform-baglanti-haritasi.json) birlikte okunur.
+Bu iki kayıt canlı anahtar içermez. `main`, PR ve canlı bağımsız doğrulanır; sunucu sırları asla GitHub'a çıkarılmaz.
 
-Bu iki kayıt canlı anahtar veya canlı preset içermez. `main`, PR ve canlı bağımsız doğrulanır; sunucu sırları asla GitHub'a çıkarılmaz. Ajanın ilk görevi bu bağlantıları tekrar tahmin etmek değil, ilgili platformun kendi salt-okunur ölçümüyle teyit etmektir. Bağlantı **tanımlı** olması bağlantı **çalışıyor** demek değildir.
-
-## 3. Hangi belge tarihsel — hangisi güncel (2026-11-03)
+## 3. Hangi belge tarihsel — hangisi güncel (2026-12-07)
 
 | Belge | Sınıf | Not |
 |---|---|---|
-| [AGENTS.md](../AGENTS.md) | kural (tek adres) | çalışma tarzı; harita değil |
+| [AGENTS.md](../AGENTS.md) | kural (tek adres) | çalışma tarzı; kurucunun aktif sohbet talimatı en üsttedir |
 | [DESIGN.md](../DESIGN.md) | kural (görsel anayasa, kilitli 22 Kasım 2026) | 6 çekirdek tasarım kararı, renk tokenları, tek logo kaynağı, kesin yasaklar; `node tool/baslangic-kontrol.mjs` denetler |
 | [README.md](../README.md) | tanıtım | depo mimarisi; durum kaynağı değil |
-| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-11-20 bağlantı envanteri (`63ad4287`) | 10 adımlı zincir, Gemini birincil / OpenRouter failover, SPOF, kırmızı-yeşil bölge, anahtar ADLARI; canlı çalışma kanıtı değil |
+| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-07 bağlantı envanteri (`afefab3`) | 9 adımlı saf `@google/genai` zinciri, Kural 32 ve Telif Kalkanı sınırları, anahtar ADLARI |
 | `docs/ANA-DENETIM-KAYDI.md` | yerel kayıt | bu makinede var, depoda **değil**; yoksa yok say |
-| [FATURA-KART-HATTI-KARARLARI.md](FATURA-KART-HATTI-KARARLARI.md) | aktüel karar kaydı | fatura → ürün kartı hattının tek güncel karar belgesi |
-| `docs/PRESET-TEMIZLIK-PLANI.md` | plan | uygulanmış |
+| `docs/FATURA-KART-HATTI-KARARLARI.md`, `docs/PRESET-TEMIZLIK-PLANI.md`, `openrouter/*` | **kaldırıldı** | eski el yapımı kümeleme, adres süzgeci ve OpenRouter preset kalıntıları söküldü; geri getirilmez |
 | `FATURADAN-VITRINE-MASTER-PLAN.md`, `FATURA-URUN-KARTI-PLAN.md`, `URUN-EKLE-FATURA-DURUM.md`, `vixrex_faturadan_vitrin_HEDEF-ve-tasarim-plani.md` | **kaldırıldı** | tarihi geçmiş/çelişkili eski ajan plan ve ölçüm kalıntıları temizlendi |
 | `docs/vitrin-gorunum-referans.md` | aktüel referans | — |
 | `docs/vitrin-kart-standardi.md` | aktüel standart | — |
 | `docs/esnaf-yolculugu-kurumsal-kalite-tespit.md` | aktüel ölçüm | T1–T4, K1–K6, F1 |
 | `TAKIP.md`, `VIXREX_RULES.md`, `control-map-system/` | **kaldırıldı** | Eski/bölünmüş kural ve takip kalıntıları; tek kural adresi [AGENTS.md](../AGENTS.md), canlı iş takibi `CALISMA-DEFTERI.md` (depo dışı), harita burasıdır; geri getirilmez |
 
-Kural: tarihsel belge okunabilir; **güncel iş listesi yerine geçmez**. Bir belge kendini
-"tarihsel" ilan etmiyorsa ve bu tabloda yoksa, önce bu tabloya eklenir.
+Kural: tarihsel belge okunabilir; **güncel iş listesi yerine geçmez** ve kurucunun aktif sohbet talimatının önüne geçemez.
 
 ## 4. Ezbere konuşma yasağı — ölçülebilir tanım
 
@@ -135,8 +116,7 @@ uydurmak yasaktır. Başka ajanın raporu kanıt değildir.
 
 ## 5. Değişiklikten önce (cerrahi sıra)
 
-[AGENTS.md](../AGENTS.md) kural 4 aynen geçerlidir: önce tespit, onay, yalnız onaylanan
-satırlar, yayılma alanı, kapılar, görsel kanıt, dal/canlı ayrımı ve geri alma.
+[AGENTS.md](../AGENTS.md) kural 4 aynen geçerlidir.
 
 Bu belgeden gelen ek:
 - Etki listesi: Graphify bağlıysa `graphify_impact`; değilse `grep` + `dosya:satır`.
@@ -154,18 +134,12 @@ Bu belgeden gelen ek:
   depoya girmez; `.gitignore`'da).
 - Sorgu: `graphify query "<soru>" --budget 1200` · `graphify affected "Sembol"` ·
   `graphify path "A" "B"` · `graphify explain "Sembol"`. Her sonuç dosya:satır verir.
-- Tazeleme: kod değişince `graphify update .` (LLM gerekmez). Yerel harita ayrıca git
-  kancasıyla kendiliğinden tazelenir: her commit/checkout/merge sonrası `graphify hook install`
-  kancası çalışır (yeni makinede bir kez `graphify hook install`). Harita son kod commit'inden
-  eskiyse kapı "YEREL BAYAT" yazar ve `-Kod` ile kod değişikliğini engeller.
+- Tazeleme: kod değişince `graphify update .` (LLM gerekmez).
 
 **Hosted MCP (bulut haritası):**
 - Adres `https://api.graphify.com/mcp`; OAuth ile bir kez oturum açılır (API anahtarı yok).
-- İlk çağrı `list_repositories`, sonra `graph_stats` ile indeks commit'i ve yaşı alınır;
-  indeks commit'i çalışılan commit değilse "harita güncel değil" denir.
+- İlk çağrı `list_repositories`, sonra `graph_stats` ile indeks commit'i ve yaşı alınır.
 - Değişiklik öncesi `graphify_impact`, `impact_and_risk`, `graphify_tests_for`.
-- Sınır: hosted harita varsayılan dalın son indeksidir; PR dalı ve canlı davranış
-  grafikten kanıtlanmaz.
 
 **İkisi de yoksa:** dosyayı oku, `grep` + dosya:satır kullan ve "harita yok" de; iş durmaz,
 ölçümsüz cümle kurulmaz.
