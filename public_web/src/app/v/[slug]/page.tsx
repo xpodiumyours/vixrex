@@ -744,12 +744,15 @@ export default async function StorePage(props: PageProps) {
   })();
   const websiteUrl = normalizeExternalUrl(store.website);
   const referencesUrl = normalizeExternalUrl(store.references_link);
+  const googleBusinessUrl = normalizeExternalUrl(store.google_business_link);
   const mapsUrl = showDirectionsLink
-    ? hasPhysicalLocation
-      ? `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`
-      : store.address
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
-        : null
+    ? googleBusinessUrl
+      ? googleBusinessUrl
+      : hasPhysicalLocation
+        ? `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`
+        : store.address
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
+          : null
     : null;
   const mapsEmbedUrl =
     store.latitude != null && store.longitude != null

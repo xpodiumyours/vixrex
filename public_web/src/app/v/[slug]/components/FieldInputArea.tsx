@@ -3,6 +3,7 @@ import type { VitrinField } from "@/lib/vitrinFieldSchema";
 import { alanOnemi } from "@/lib/vitrinReadiness";
 import { ImagePickerPanel } from "./ImagePickerPanel";
 import { turkeyProvinces, getDistrictsForProvince } from "@/lib/turkeyCities";
+import { GoogleIcon } from "@/lib/vitrinBrandIcons";
 import type { HazirGorsel } from "../hooks/useOwnerActions";
 
 // TEK giriş bileşeni — metin/uzunMetin/görsel/seçim/il/ilçe/GPS hepsi
@@ -50,6 +51,8 @@ interface Props {
   /** GPS: adres/enlem/boylam için konum al */
   onGpsKonumAl?: () => void;
   gpsLoading?: boolean;
+  onGoogleIsletmeBagla?: () => void;
+  googleIsletmeLoading?: boolean;
 }
 
 export function FieldInputArea({
@@ -79,6 +82,8 @@ export function FieldInputArea({
   sonrayaBirak,
   onGpsKonumAl,
   gpsLoading = false,
+  onGoogleIsletmeBagla,
+  googleIsletmeLoading = false,
 }: Props) {
   // "Boş geç" yalnız isteğe bağlı alanlarda çıkar — temel/kalite alanlar
   // rehberli akışta atlanamaz (ADR 0002).
@@ -165,19 +170,40 @@ export function FieldInputArea({
         </div>
       ) : null}
 
-      {isGpsAlani && onGpsKonumAl ? (
+      {isGpsAlani && (onGpsKonumAl || onGoogleIsletmeBagla) ? (
         <div className="space-y-1">
-          <button
-            type="button"
-            onClick={onGpsKonumAl}
-            disabled={gpsLoading || kaydediliyor}
-            className="w-full rounded-xl border border-[#57B7FF]/40 bg-[#147DFF] px-3 py-2 text-xs font-bold text-[#F7FBFF] shadow-[0_8px_20px_-6px_rgba(20,125,255,0.65)] transition hover:brightness-110 disabled:opacity-50"
-          >
-            {gpsLoading ? "Konum alınıyor…" : "📍 GPS ile konumumu al (İl · İlçe · Adres Tek Tık)"}
-          </button>
-          <p className="px-1 text-[10px] text-[#A9BBDA]">
-            GPS kapalıysa aşağıdan elle seçebilirsin:
-          </p>
+          {onGoogleIsletmeBagla ? (
+            <button
+              type="button"
+              onClick={onGoogleIsletmeBagla}
+              disabled={googleIsletmeLoading || gpsLoading || kaydediliyor}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#294D88] bg-[#112448] px-3 py-2 text-xs font-bold text-[#F7FBFF] transition hover:border-[#147DFF] disabled:opacity-50"
+            >
+              <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white text-[#147DFF]">
+                <GoogleIcon size={11} />
+              </span>
+              <span>
+                {googleIsletmeLoading
+                  ? "Google dükkân bilgisi alınıyor…"
+                  : "Google ile Dükkân Konumumu Bağla"}
+              </span>
+            </button>
+          ) : null}
+          {onGpsKonumAl ? (
+            <>
+              <button
+                type="button"
+                onClick={onGpsKonumAl}
+                disabled={gpsLoading || googleIsletmeLoading || kaydediliyor}
+                className="w-full rounded-xl border border-[#57B7FF]/40 bg-[#147DFF] px-3 py-2 text-xs font-bold text-[#F7FBFF] shadow-[0_8px_20px_-6px_rgba(20,125,255,0.65)] transition hover:brightness-110 disabled:opacity-50"
+              >
+                {gpsLoading ? "Konum alınıyor…" : "📍 GPS ile konumumu al (İl · İlçe · Adres Tek Tık)"}
+              </button>
+              <p className="px-1 text-[10px] text-[#A9BBDA]">
+                GPS kapalıysa aşağıdan elle seçebilirsin:
+              </p>
+            </>
+          ) : null}
         </div>
       ) : null}
 

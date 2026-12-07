@@ -56,6 +56,7 @@ describe("buildProductCardFacts resmi kaynak, GTIN ve konum sözleşmesi", () =>
     expect(kart.resmiKatalogRozeti).toBe("Resmi Üretici Kataloğu / GS1");
     expect(kart.location).toEqual({
       ilceIlMetni: "Kadıköy, İstanbul",
+      acikAdresMetni: "Kadıköy, İstanbul",
       mapsUrl: "https://www.google.com/maps/search/?api=1&query=Kadikoy",
       raftaHazirMi: true,
       rozetMetni: "Kadıköy, İstanbul · Rafta Hazır",
@@ -108,10 +109,11 @@ describe("buildProductCardFacts resmi kaynak, GTIN ve konum sözleşmesi", () =>
 
     expect(kart.location).toEqual({
       ilceIlMetni: "Kadıköy, İstanbul",
+      acikAdresMetni: "Bağdat Cad. No:120, Kadıköy, İstanbul",
       mapsUrl:
         "https://www.google.com/maps/search/?api=1&query=Ba%C4%9Fdat%20Cad.%20No%3A120%2C%20Kad%C4%B1k%C3%B6y%2C%20%C4%B0stanbul",
       raftaHazirMi: true,
-      rozetMetni: "Kadıköy, İstanbul · Rafta Hazır",
+      rozetMetni: "Bağdat Cad. No:120, Kadıköy, İstanbul · Rafta Hazır",
     });
   });
 
@@ -126,6 +128,7 @@ describe("buildProductCardFacts resmi kaynak, GTIN ve konum sözleşmesi", () =>
 
     expect(kart.location).toEqual({
       ilceIlMetni: "İstanbul",
+      acikAdresMetni: "İstanbul",
       mapsUrl: null,
       raftaHazirMi: true,
       rozetMetni: "İstanbul · Rafta Hazır",
@@ -309,7 +312,7 @@ describe("ProductCatalog kart konumu ve Material görünüm render doğrulaması
     expect(html).not.toContain("aspect-[4/3]");
     expect(html).toContain("249,00 ₺");
     expect(html).toContain("Resmi Üretici Kataloğu / GS1");
-    expect(html).toContain("Kadıköy, İstanbul · Rafta Hazır");
+    expect(html).toContain("Bağdat Cad. No:120, Kadıköy, İstanbul · Rafta Hazır");
     expect(html).toContain("alt=\"Tutku Pamuklu Fanila - Örnek Mağaza - Kadıköy\"");
     expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=Kadikoy"');
     expect(html).toContain('target="_blank"');

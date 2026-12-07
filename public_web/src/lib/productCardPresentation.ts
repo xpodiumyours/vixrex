@@ -185,6 +185,18 @@ function kural32NormalizeMetin(deger: string): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
+export function diakritiksizMetin(deger: string): string {
+  return kural32NormalizeMetin(deger);
+}
+
+export function diakritiksizParcaIceriyorMu(metin: string, parca: string): boolean {
+  const temizParca = kural32NormalizeMetin(parca).trim();
+  if (!temizParca) return false;
+  const temizMetin = kural32NormalizeMetin(metin);
+  const escaped = temizParca.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(temizMetin);
+}
+
 export function kural32HassasAlanMi(
   key: string,
   label: string | undefined,
@@ -467,6 +479,7 @@ export interface ProductCardStoreLocationInput {
 
 export interface ProductCardLocationFact {
   ilceIlMetni: string | null;
+  acikAdresMetni: string | null;
   mapsUrl: string | null;
   raftaHazirMi: boolean;
   rozetMetni: string | null;
@@ -482,9 +495,9 @@ export interface ProductCardFacts {
 }
 
 const KURAL32_KONUM_DESENI =
-  /\b(?:vkn|vergi\s*no|vergi\s*numara(?:sı|si)?|tckn|alış\s*fiyat(?:ı|i)?|alis\s*fiyat(?:ı|i)?|toptan\s*(?:alış\s*)?fiyat(?:ı|i)?|fatura\s*alış|purchase\s*price|wholesale\s*price|tax\s*id)\b/iu;
+  /\b(?:vkn|iban|vergi\s*no|vergi\s*numara(?:sı|si)?|tckn|alış\s*fiyat(?:ı|i)?|alis\s*fiyat(?:ı|i)?|toptan\s*(?:alış\s*)?fiyat(?:ı|i)?|fatura\s*alış|purchase\s*price|wholesale\s*price|tax\s*id)\b/iu;
 
-function kural32TemizKonumMetni(value: unknown): string | null {
+export function kural32TemizKonumMetni(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const cleaned = value.replace(/\s+/g, " ").trim();
   if (!cleaned || KURAL32_KONUM_DESENI.test(cleaned)) return null;
@@ -567,7 +580,7 @@ function urunRaftaHazirMi(args: {
   ].some((token) => status.includes(token));
 }
 
-function guvenliMapsUrl(value: unknown): string | null {
+export function guvenliMapsUrl(value: unknown): string | null {
   const parsed = guvenliHttpUrl(value);
   if (!parsed) return null;
   let decoded = parsed.toString();
@@ -613,14 +626,28 @@ function buildProductCardLocationFact(args: {
     else ilceIlMetni = adres;
   }
 
+  let acikAdresMetni: string | null = null;
+  if (adres) {
+    let tam = adres;
+    if (ilce && !diakritiksizParcaIceriyorMu(tam, ilce)) {
+      tam = `${tam}, ${ilce}`;
+    }
+    if (il && !diakritiksizParcaIceriyorMu(tam, il)) {
+      tam = `${tam}, ${il}`;
+    }
+    acikAdresMetni = tam;
+  } else {
+    acikAdresMetni = ilceIlMetni;
+  }
+
   let mapsUrl: string | null = null;
   if (raw.mapsUrl !== undefined) {
     mapsUrl = guvenliMapsUrl(raw.mapsUrl);
-  } else if (adres || ilceIlMetni) {
-    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adres || ilceIlMetni || "")}`;
+  } else if (acikAdresMetni || ilceIlMetni) {
+    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(acikAdresMetni || ilceIlMetni || "")}`;
   }
 
-  if (!ilceIlMetni && !mapsUrl) return null;
+  if (!ilceIlMetni && !acikAdresMetni && !mapsUrl) return null;
 
   const raftaHazirMi = urunRaftaHazirMi({
     isService: args.isService,
@@ -629,13 +656,14 @@ function buildProductCardLocationFact(args: {
   });
 
   const rozetMetni = raftaHazirMi
-    ? ilceIlMetni
-      ? `${ilceIlMetni} · Rafta Hazır`
+    ? acikAdresMetni
+      ? `${acikAdresMetni} · Rafta Hazır`
       : "Rafta Hazır"
     : null;
 
   return {
     ilceIlMetni,
+    acikAdresMetni,
     mapsUrl,
     raftaHazirMi,
     rozetMetni,

@@ -120,4 +120,33 @@ describe("maliyet-egress-bekcisi", () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("ONBELLEK_SANIYE");
   });
+
+  it("src icinde ucretli Google Maps/Places API adresi kullanilirsa reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    const target = path.join(tempRoot, "src", "lib", "paidMapsLeak.ts");
+    fs.writeFileSync(
+      target,
+      'export const endpoint = "https://places.googleapis.com/v1/places:searchText";\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Yasak ucretli Google Maps/Places API kullanimi");
+  });
+
+  it("api rotasinda dis Google API cagrisinda AbortSignal.timeout yoksa reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    const apiDir = path.join(tempRoot, "src", "app", "api", "gbp-test");
+    fs.mkdirSync(apiDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(apiDir, "route.ts"),
+      'export async function GET() { return fetch("https://mybusinessbusinessinformation.googleapis.com/v1/accounts"); }\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("AbortSignal.timeout");
+  });
 });

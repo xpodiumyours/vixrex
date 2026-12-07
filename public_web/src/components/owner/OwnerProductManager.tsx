@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import BulkProductUpload from "./BulkProductUpload";
@@ -33,6 +34,8 @@ import {
 import { parseProductPriceNumber } from "@/lib/productPrice";
 import { fiyatUygula } from "@/lib/topluAlanGuncelle";
 import { eksikZorunluAlanlar, eksikZorunluAlanMesaji } from "@/lib/productRequiredFields";
+import { buildProductCardFacts } from "@/lib/productCardPresentation";
+import { MapPinIcon } from "@/lib/vitrinBrandIcons";
 
 export interface OwnerProductCategory {
   id: string;
@@ -71,6 +74,10 @@ interface OwnerProductManagerProps {
   varsayilanUrunTipi?: string;
   storeName?: string | null;
   storePublished?: boolean;
+  storeAddress?: string | null;
+  storeDistrictName?: string | null;
+  storeProvinceName?: string | null;
+  storeGoogleBusinessLink?: string | null;
   onRefresh: () => Promise<void>;
   onClose?: () => void;
 }
@@ -178,6 +185,10 @@ export function OwnerProductManager({
   varsayilanUrunTipi = "generic",
   storeName,
   storePublished = true,
+  storeAddress = null,
+  storeDistrictName = null,
+  storeProvinceName = null,
+  storeGoogleBusinessLink = null,
   onRefresh,
   onClose,
 }: OwnerProductManagerProps) {
@@ -994,6 +1005,32 @@ export function OwnerProductManager({
             const satirIslemde = satirGuncellenenId === product.id;
             const taslakMi = product.is_visible === false;
             const anaAksiyon = kartAnaAksiyonu(product);
+            const hasStoreLocation = Boolean(
+              storeAddress || storeDistrictName || storeProvinceName || storeGoogleBusinessLink,
+            );
+            const cardFacts = !isService
+              ? buildProductCardFacts({
+                  brand: product.brand,
+                  barcode: product.barcode,
+                  metadata: product.metadata,
+                  variants: product.variants,
+                  stockStatus: product.stock_status,
+                  stockQuantity: product.stock_quantity,
+                  storeLocation: hasStoreLocation
+                    ? {
+                        address: storeAddress,
+                        district_name: storeDistrictName,
+                        province_name: storeProvinceName,
+                        mapsUrl: storeGoogleBusinessLink ?? undefined,
+                      }
+                    : null,
+                })
+              : null;
+            const konumRozeti =
+              cardFacts?.location?.rozetMetni ??
+              cardFacts?.location?.acikAdresMetni ??
+              cardFacts?.location?.ilceIlMetni ??
+              null;
             return (
               <article
                 key={product.id}
@@ -1102,6 +1139,29 @@ export function OwnerProductManager({
                         {product.old_price_amount != null && <span className="text-[11px] line-through text-[var(--owner-muted)]">{product.old_price_amount} TL</span>}
                         {product.fulfillment_region && <span className="text-[10px] text-[var(--owner-muted)]">• {product.fulfillment_region}</span>}
                       </div>
+                    ) : null}
+                    {!isService ? (
+                      konumRozeti ? (
+                        <div className="mt-1.5">
+                          <span className="inline-flex max-w-full min-w-0 items-start gap-1 rounded-xl border border-blue-400/25 bg-blue-500/10 px-2 py-1 text-[10px] font-bold text-blue-200">
+                            <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
+                              {konumRozeti}
+                            </span>
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="mt-1.5">
+                          <Link
+                            href={`/v/${encodeURIComponent(storeSlug)}?editor=1`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-500/20"
+                          >
+                            <MapPinIcon className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
+                            <span className="truncate">Dükkân açık adresini ekle →</span>
+                          </Link>
+                        </div>
+                      )
                     ) : null}
                   </div>
 

@@ -1,6 +1,10 @@
 import type { RichProductItem } from "./richProductItem";
 import { productAttributesForTemplate } from "./productAttributeSchema";
-import { kural32HassasAlanMi } from "./productCardPresentation";
+import {
+  guvenliMapsUrl,
+  kural32HassasAlanMi,
+  kural32TemizKonumMetni,
+} from "./productCardPresentation";
 import { normalizeProductMetadata, normalizeProductVariants } from "./productRichData";
 import { parseProductPriceString } from "./productPrice";
 
@@ -128,14 +132,15 @@ export interface SellerLocation {
   region?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  branchCode?: string | null;
+  mapsUrl?: string | null;
 }
 
 export function buildLocalBusinessSeller(storeName: string, storeLocation?: SellerLocation) {
   const url = typeof storeLocation?.url === "string" ? storeLocation.url.trim() : "";
-  const address = typeof storeLocation?.address === "string" ? storeLocation.address.trim() : "";
-  const locality =
-    typeof storeLocation?.locality === "string" ? storeLocation.locality.trim() : "";
-  const region = typeof storeLocation?.region === "string" ? storeLocation.region.trim() : "";
+  const address = kural32TemizKonumMetni(storeLocation?.address) ?? "";
+  const locality = kural32TemizKonumMetni(storeLocation?.locality) ?? "";
+  const region = kural32TemizKonumMetni(storeLocation?.region) ?? "";
   const latitude = storeLocation?.latitude;
   const longitude = storeLocation?.longitude;
   return {
@@ -159,6 +164,43 @@ export function buildLocalBusinessSeller(storeName: string, storeLocation?: Sell
   };
 }
 
+export function buildAvailableAtOrFrom(storeName: string, storeLocation?: SellerLocation) {
+  if (!storeLocation) return undefined;
+  const address = kural32TemizKonumMetni(storeLocation.address) ?? "";
+  const locality = kural32TemizKonumMetni(storeLocation.locality) ?? "";
+  const region = kural32TemizKonumMetni(storeLocation.region) ?? "";
+  const latitude = storeLocation.latitude;
+  const longitude = storeLocation.longitude;
+  const hasCoords = typeof latitude === "number" && typeof longitude === "number";
+  if (!address && !locality && !region && !hasCoords) {
+    return undefined;
+  }
+  const url = typeof storeLocation.url === "string" ? storeLocation.url.trim() : "";
+  const branchCode = kural32TemizKonumMetni(storeLocation.branchCode) ?? "";
+  const hasMap = guvenliMapsUrl(storeLocation.mapsUrl) ?? "";
+  return {
+    "@type": "Store",
+    name: storeName,
+    ...(branchCode ? { branchCode } : {}),
+    ...(url ? { url } : {}),
+    ...(hasMap ? { hasMap } : {}),
+    ...(address || locality || region
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            ...(address ? { streetAddress: address } : {}),
+            ...(locality ? { addressLocality: locality } : {}),
+            ...(region ? { addressRegion: region } : {}),
+            addressCountry: "TR",
+          },
+        }
+      : {}),
+    ...(hasCoords
+      ? { geo: { "@type": "GeoCoordinates", latitude, longitude } }
+      : {}),
+  };
+}
+
 function offer(args: {
   url: string;
   price?: number | string | null;
@@ -170,6 +212,7 @@ function offer(args: {
   itemCondition?: string;
 }) {
   if (args.price == null || String(args.price).trim() === "") return undefined;
+  const availableAtOrFrom = buildAvailableAtOrFrom(args.storeName, args.storeLocation);
   return {
     "@type": "Offer",
     url: args.url,
@@ -181,6 +224,7 @@ function offer(args: {
     itemCondition: args.itemCondition,
     priceValidUntil: `${new Date().getUTCFullYear()}-12-31`,
     seller: buildLocalBusinessSeller(args.storeName, args.storeLocation),
+    ...(availableAtOrFrom ? { availableAtOrFrom } : {}),
   };
 }
 

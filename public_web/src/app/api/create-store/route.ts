@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { yayinSahiplikKarari } from "@/lib/yayinSahiplikKarari";
 import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { slugifyTR } from "@/lib/products";
 import { sektorelPaketUret, type SektorelVitrinPaketi } from "@/lib/sektorelSablonlar";
 import {
   GUEST_DEVICE_COOKIE,
@@ -37,17 +38,10 @@ import {
 export const dynamic = "force-dynamic";
 
 function generateSlug(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[çğıöşü]/g, (c) =>
-      ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" }[c] ?? c)
-    )
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40);
+  const base = slugifyTR(name).slice(0, 40).replace(/-+$/g, "");
 
   const timestamp = Date.now().toString(36);
-  return `${base}-${timestamp}`.slice(0, 60);
+  return `${base || "vitrin"}-${timestamp}`.slice(0, 60);
 }
 
 function generateEditToken(): string {

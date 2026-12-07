@@ -14,8 +14,31 @@ interface Store {
   kategori: string | null;
   business_type: string | null;
   is_published?: boolean;
+  address?: string | null;
+  district_name?: string | null;
+  province_name?: string | null;
+  google_business_link?: string | null;
   products: OwnerProduct[];
   product_categories: OwnerProductCategory[];
+}
+
+function mergeStoreDraftLocation(
+  storeData: Store,
+  draftData?: Record<string, unknown> | null,
+): Store {
+  if (!draftData) return storeData;
+  const pickString = (key: string) =>
+    typeof draftData[key] === "string" && draftData[key].trim()
+      ? draftData[key].trim()
+      : null;
+  return {
+    ...storeData,
+    address: pickString("address") ?? storeData.address ?? null,
+    district_name: pickString("district_name") ?? storeData.district_name ?? null,
+    province_name: pickString("province_name") ?? storeData.province_name ?? null,
+    google_business_link:
+      pickString("google_business_link") ?? storeData.google_business_link ?? null,
+  };
 }
 
 export const dynamic = "force-dynamic";
@@ -61,7 +84,7 @@ export default function UrunlerPage() {
           if (!slug) throw new Error("Vitrin bilgileri okunamadı. Lütfen tekrar dene.");
           const { data, error } = await supabase
             .from("stores")
-            .select("id, slug, name, kategori, business_type, is_published, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
+            .select("id, slug, name, kategori, business_type, is_published, address, district_name, province_name, google_business_link, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
             .eq("slug", slug)
             .maybeSingle();
           if (error || !data) throw new Error("Ürünler yüklenemedi. Lütfen tekrar dene.");
@@ -71,9 +94,13 @@ export default function UrunlerPage() {
       }
 
       const response = await fetch("/api/owner-workspace/current", { cache: "no-store" });
-      const workspace = await response.json() as { store?: Store; sebep?: string };
+      const workspace = await response.json() as {
+        store?: Store;
+        sebep?: string;
+        working_draft?: { draft_data?: Record<string, unknown> };
+      };
       if (response.ok && workspace.store?.slug) {
-        setStore(workspace.store);
+        setStore(mergeStoreDraftLocation(workspace.store, workspace.working_draft?.draft_data));
         return;
       }
       if (response.status === 401 || response.status === 403) {
@@ -104,9 +131,12 @@ export default function UrunlerPage() {
           });
           if (draftRes.ok) {
             const retryRes = await fetch("/api/owner-workspace/current", { cache: "no-store" });
-            const retryBody = (await retryRes.json()) as { store?: Store };
+            const retryBody = (await retryRes.json()) as {
+              store?: Store;
+              working_draft?: { draft_data?: Record<string, unknown> };
+            };
             if (retryRes.ok && retryBody.store?.slug) {
-              setStore(retryBody.store);
+              setStore(mergeStoreDraftLocation(retryBody.store, retryBody.working_draft?.draft_data));
               return;
             }
           } else {
@@ -201,7 +231,7 @@ export default function UrunlerPage() {
           </div>
         </div>
         {hata && <p role="alert" className="owner-error text-sm">{hata}</p>}
-        <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} onRefresh={yukle} />
+        <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} storeAddress={store.address ?? null} storeDistrictName={store.district_name ?? null} storeProvinceName={store.province_name ?? null} storeGoogleBusinessLink={store.google_business_link ?? null} onRefresh={yukle} />
       </div>
     </div>
   );
