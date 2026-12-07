@@ -159,12 +159,44 @@ export default function UrunlerPage() {
   return (
     <div className="owner-shell p-4 sm:p-6">
       <div className="mx-auto max-w-7xl space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[22px] font-black text-white">{faturaModu ? "Faturadan ürün kartı" : "Ürünlerim"}</h1>
             <p className="text-sm text-white/60">{store.name}</p>
           </div>
-          <Link href="/app" className="owner-button-secondary">← Pano</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1">
+              <Link
+                href="/app/urunler"
+                onClick={() => {
+                  setFaturaModu(false);
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("vixrex:fatura-modu", { detail: { fatura: false } }));
+                  }
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  !faturaModu ? "bg-white/15 text-white" : "text-white/65 hover:text-white"
+                }`}
+              >
+                Ürünlerim
+              </Link>
+              <Link
+                href="/app/urunler?fatura=1"
+                onClick={() => {
+                  setFaturaModu(true);
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent("vixrex:fatura-modu", { detail: { fatura: true } }));
+                  }
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  faturaModu ? "bg-white/15 text-white" : "text-white/65 hover:text-white"
+                }`}
+              >
+                Faturadan Ürün Ekle
+              </Link>
+            </div>
+            <Link href={`/v/${encodeURIComponent(store.slug)}?editor=1`} className="owner-button-secondary">← Vitrinime Dön</Link>
+          </div>
         </div>
         {hata && <p role="alert" className="owner-error text-sm">{hata}</p>}
         <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} onRefresh={yukle} />

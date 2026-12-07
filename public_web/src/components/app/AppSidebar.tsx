@@ -194,56 +194,66 @@ export function AppSidebar() {
         })}
 
         {yonetimMenusuGoster ? (
-          <div className="mt-4 border-t border-lp-border/70 pt-3">
-            <p className="px-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-lp-muted">
+          <div className="mt-4 rounded-2xl border border-lp-border/80 bg-lp-bg-editor/50 p-1.5">
+            <p className="px-3 pb-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-[0.1em] text-lp-muted">
               Mağaza Yönetimi
             </p>
             <Link
               href="/app/urunler?fatura=1"
               aria-current={faturaSekmesiAktif ? "page" : undefined}
               onClick={() => faturaSekmesiniBildir(true)}
-              className={`my-1 flex min-h-10 items-center gap-2.5 rounded-xl border px-3 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
+              className={`relative my-[2px] flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
                 faturaSekmesiAktif
-                  ? "border-lp-primary/60 bg-lp-primary/20 font-extrabold text-lp-text"
-                  : "border-lp-primary/25 bg-lp-primary/10 font-bold text-lp-text/90 hover:bg-lp-primary/20"
+                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
+                  : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}
             >
-              <span className="text-lp-secondary"><FaturaIkonu boyut={18} /></span>
+              <span className={faturaSekmesiAktif ? "text-lp-secondary" : "text-current"}>
+                <FaturaIkonu boyut={20} />
+              </span>
               Faturadan Ürün Ekle
             </Link>
             <Link
               href="/app/urunler"
               aria-current={urunlerSekmesiAktif ? "page" : undefined}
               onClick={() => faturaSekmesiniBildir(false)}
-              className={`my-[2px] flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
+              className={`relative my-[2px] flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
                 urunlerSekmesiAktif
-                  ? "font-extrabold text-lp-text bg-lp-surface-soft"
+                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
                   : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}
             >
-              <span className="text-current"><UrunlerIkonu boyut={18} /></span>
+              <span className={urunlerSekmesiAktif ? "text-lp-secondary" : "text-current"}>
+                <UrunlerIkonu boyut={20} />
+              </span>
               Ürünlerim
             </Link>
             <Link
               href="/app/bildirimler"
-              className={`my-[2px] flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
+              aria-current={pathname.startsWith("/app/bildirimler") ? "page" : undefined}
+              className={`relative my-[2px] flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
                 pathname.startsWith("/app/bildirimler")
-                  ? "font-extrabold text-lp-text bg-lp-surface-soft"
+                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
                   : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}
             >
-              <span className="text-current"><BildirimIkonu boyut={18} /></span>
+              <span className={pathname.startsWith("/app/bildirimler") ? "text-lp-secondary" : "text-current"}>
+                <BildirimIkonu boyut={20} />
+              </span>
               Bildirimler
             </Link>
             <Link
               href="/app/ayarlar"
-              className={`my-[2px] flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
+              aria-current={pathname.startsWith("/app/ayarlar") || pathname.startsWith("/app/hesap") ? "page" : undefined}
+              className={`relative my-[2px] flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
                 pathname.startsWith("/app/ayarlar") || pathname.startsWith("/app/hesap")
-                  ? "font-extrabold text-lp-text bg-lp-surface-soft"
+                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
                   : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}
             >
-              <span className="text-current"><AyarIkonu boyut={18} /></span>
+              <span className={pathname.startsWith("/app/ayarlar") || pathname.startsWith("/app/hesap") ? "text-lp-secondary" : "text-current"}>
+                <AyarIkonu boyut={20} />
+              </span>
               Ayarlar
             </Link>
           </div>
