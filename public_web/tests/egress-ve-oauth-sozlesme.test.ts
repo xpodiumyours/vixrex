@@ -763,25 +763,22 @@ describe("Google OAuth yasal link ve gizlilik politikası sözleşmesi", () => {
     expect(html).toContain("text-[var(--owner-muted)]");
   });
 
-  it("privacy/page.tsx Bölüm 4 içinde Google Gemini API, OpenRouter ve Aksakal Ticaret bilgilerini barındırır", () => {
+  it("privacy/page.tsx Bölüm 4 içinde Google Gemini API ve Aksakal Ticaret bilgilerini barındırır", () => {
     const html = renderToStaticMarkup(createElement(PrivacyPage));
 
     expect(html).toContain("Google Gemini API");
-    expect(html).toContain("OpenRouter");
+    expect(html).not.toContain("OpenRouter");
     expect(html).toContain("Aksakal Ticaret");
     expect(html).toContain("Furkan Aksakal");
     expect(html).toContain("destek@vixrex.com");
     expect(html).toContain("KVKK");
 
     const geminiIdx = html.indexOf("Google Gemini API");
-    const openRouterIdx = html.indexOf("OpenRouter");
     const bolum4Idx = html.indexOf("4. Verilerin Paylaşılması");
     const bolum5Idx = html.indexOf("5. Veri Saklama");
 
     expect(bolum4Idx).toBeGreaterThan(-1);
     expect(geminiIdx).toBeGreaterThan(bolum4Idx);
     expect(geminiIdx).toBeLessThan(bolum5Idx);
-    expect(openRouterIdx).toBeGreaterThan(bolum4Idx);
-    expect(openRouterIdx).toBeLessThan(bolum5Idx);
   });
 });

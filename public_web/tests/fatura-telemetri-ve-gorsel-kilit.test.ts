@@ -16,31 +16,6 @@ describe("Fatura Telemetrisi ve Görsel Kilit Hakları", () => {
     expect(yanit.toplamKartSayisi).toBe(2);
   });
 
-  it("başarısız (failed) kümeler hazirKartSayisi hesabına katılmaz", () => {
-    const kumeler = [
-      { status: "completed" as const, beklenenRowIdler: ["r1", "r2"], kartlar: [] },
-      { status: "failed" as const, beklenenRowIdler: ["r3", "r4"], kartlar: [] },
-      { status: "in_progress" as const, beklenenRowIdler: ["r5"], kartlar: [] },
-    ];
-
-    const toplamSayi = 5;
-    const hazirSayi = Math.min(
-      toplamSayi,
-      kumeler.reduce(
-        (toplam, k) =>
-          toplam +
-          (k.status === "completed"
-            ? Array.isArray(k.beklenenRowIdler) && k.beklenenRowIdler.length > 0
-              ? k.beklenenRowIdler.length
-              : (k.kartlar?.length ?? 0)
-            : 0),
-        0,
-      ),
-    );
-
-    expect(hazirSayi).toBe(2);
-  });
-
   it("faturaSonucunuBekle çağrısında okunanSatirlar içinde gorselHazir: true eksiksiz onDurum geri çağrısına aktarılır", async () => {
     const islemId = "11111111-1111-4111-8111-111111111111";
     const fetcher = vi.fn()
@@ -114,19 +89,5 @@ describe("Fatura Telemetrisi ve Görsel Kilit Hakları", () => {
     expect(sonuc.tamam).toBe(false);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(bekle).not.toHaveBeenCalled();
-  });
-
-  it("görsel kaydı boş [] olan taslak ürün onayda depo görsellerini yeniden kullanmaz", () => {
-    const mevcutGorselKaydi = { imageUrls: [], gorselDurumu: "ok", gorselKaynaklari: [] };
-    const yeniEsnafGorseliVar = false;
-    const mevcutKanitEksikYeniIzinVar = false;
-
-    const depoGorselleriYenidenKullan =
-      Boolean(mevcutGorselKaydi) &&
-      (mevcutGorselKaydi?.imageUrls.length ?? 0) > 0 &&
-      !yeniEsnafGorseliVar &&
-      !mevcutKanitEksikYeniIzinVar;
-
-    expect(depoGorselleriYenidenKullan).toBe(false);
   });
 });

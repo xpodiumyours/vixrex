@@ -32,7 +32,7 @@ const SITEMAP_DISI_SLUGLAR = new Set([
   "denersm-mx28ehwv",
 ]);
 
-export function isTestOrDenemeStore(store: {
+function isTestOrDenemeStore(store: {
   slug?: string | null;
   name?: string | null;
 }): boolean {
