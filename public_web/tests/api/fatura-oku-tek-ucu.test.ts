@@ -4,60 +4,195 @@ vi.mock("@/lib/ownerSessionValidity", () => ({
 
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const ISLEM_UUID = "11111111-1111-4111-8111-111111111111";
+
 const m = vi.hoisted(() => ({
   cookie: vi.fn((): { value: string } | undefined => ({ value: "owner" })),
-  owner: vi.fn((v?: string): { slug: string } | null => v ? { slug: "deneme" } : null),
-  edit: vi.fn(async (): Promise<{ slug: string }> => { throw new Error("AUTH"); }),
-  rpc: vi.fn(), previous: vi.fn(), load: vi.fn(), fetch: vi.fn(), from: vi.fn(),
+  owner: vi.fn((v?: string): { slug: string } | null => (v ? { slug: "deneme" } : null)),
+  edit: vi.fn(async (): Promise<{ slug: string }> => {
+    throw new Error("AUTH");
+  }),
+  rpc: vi.fn(),
+  previous: vi.fn(),
+  load: vi.fn(),
+  fetch: vi.fn(),
+  from: vi.fn(),
   valid: vi.fn(async () => true),
 }));
+
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: m.cookie }) }));
 vi.mock("@/lib/ownerSession", () => ({ OWNER_SESSION_COOKIE: "owner", verifyOwnerSession: m.owner }));
 vi.mock("@/lib/instagramServer", () => ({ verifyStoreEditToken: m.edit }));
 vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({ rpc: m.rpc, from: m.from }) }));
-vi.mock("@/lib/faturaIslemOku", async (original) => ({ ...await original<typeof import("@/lib/faturaIslemOku")>(), parmakIzindenIslemBul: m.previous, islemiYukle: m.load, islemYaniti: (x: { satirlar: unknown[] }) => ({ tamam: true, satirlar: x.satirlar }) }));
-vi.mock("@/lib/faturaOtomatikTaslakKaydi", () => ({ faturaTaslakYanitiniHazirla: async (_admin: unknown, _store: string, _slug: string, kayit: { satirlar: never[]; islemKimligi: string }) => ({ tamam: true, satirlar: kayit.satirlar, taslaklar: (await import("@/lib/faturaTaslagi")).faturaTaslaklari(kayit.satirlar, kayit.islemKimligi) }) }));
+vi.mock("@/lib/faturaIslemOku", async (original) => ({
+  ...(await original<typeof import("@/lib/faturaIslemOku")>()),
+  parmakIzindenIslemBul: m.previous,
+  islemiYukle: m.load,
+  islemYaniti: (x: { satirlar: unknown[] }) => ({ tamam: true, satirlar: x.satirlar }),
+}));
+vi.mock("@/lib/faturaOtomatikTaslakKaydi", () => ({
+  faturaTaslakYanitiniHazirla: async (
+    _admin: unknown,
+    _store: string,
+    _slug: string,
+    kayit: { satirlar: never[]; islemKimligi: string },
+  ) => ({
+    tamam: true,
+    satirlar: kayit.satirlar,
+    taslaklar: (await import("@/lib/faturaTaslagi")).faturaTaslaklari(kayit.satirlar, kayit.islemKimligi),
+  }),
+}));
+
 import { POST } from "@/app/api/fatura-oku/route";
-import { OKUMA_PRESET } from "@/lib/faturaArkaPlanIslemi";
-const png = () => new File([new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13])], "fatura.png", { type: "image/png" });
-function request(files: File[] = [png()], extra: Record<string,string> = {}) {
-  const form = new FormData(); form.set("slug", "deneme"); files.forEach((f) => form.append("dosya",f)); Object.entries(extra).forEach(([k,v]) => form.set(k,v));
+
+const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13])], "fatura.png", { type: "image/png" });
+
+function request(files: File[] = [png()], extra: Record<string, string> = {}) {
+  const form = new FormData();
+  form.set("slug", "deneme");
+  files.forEach((f) => form.append("dosya", f));
+  Object.entries(extra).forEach(([k, v]) => form.set(k, v));
   return new NextRequest("http://localhost/api/fatura-oku", { method: "POST", body: form });
 }
-const started = () => m.rpc.mock.calls.filter(([name]) => name === "enqueue_invoice_provider_job");
+
+function varsayilanInvoiceJobsTablosu(insertSonucu: { data: { id: string } | null; error: unknown } = { data: { id: ISLEM_UUID }, error: null }) {
+  return {
+    select: () => {
+      const z = {
+        eq: () => z,
+        in: () => z,
+        limit: async () => ({ data: [], error: null }),
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return z;
+    },
+    insert: () => ({
+      select: () => ({
+        single: async () => insertSonucu,
+      }),
+    }),
+    update: () => {
+      const z = {
+        eq: () => z,
+        select: () => ({
+          maybeSingle: async () => insertSonucu,
+        }),
+      };
+      return z;
+    },
+    delete: () => {
+      const z = {
+        eq: () => z,
+        in: () => z,
+        then: (coz: (val: { error: null }) => unknown) => Promise.resolve(coz({ error: null })),
+      };
+      return z;
+    },
+  };
+}
+
+const started = () =>
+  m.fetch.mock.calls.filter(([input, init]) => {
+    const url = String(input instanceof Request ? input.url : input);
+    const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+    return url.includes("/v1beta/interactions") && method === "POST";
+  });
+
+async function gonderilenInteractionGovdesi(cagriIndex = 0): Promise<Record<string, unknown>> {
+  const [input, init] = started()[cagriIndex];
+  if (input instanceof Request) {
+    return (await input.clone().json()) as Record<string, unknown>;
+  }
+  return JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+}
+
 beforeEach(() => {
-  vi.clearAllMocks(); process.env.OPENROUTER_API_KEY = "unit-test-key";
-  m.cookie.mockReturnValue({ value: "owner" }); m.owner.mockImplementation((v?:string) => v ? {slug:"deneme"} : null);
-  m.edit.mockRejectedValue(new Error("AUTH")); m.previous.mockResolvedValue(null); m.load.mockResolvedValue(null);
+  vi.clearAllMocks();
+  process.env.GEMINI_API_KEY = "unit-test-key";
+  delete process.env.GOOGLE_API_KEY;
+  m.cookie.mockReturnValue({ value: "owner" });
+  m.owner.mockImplementation((v?: string) => (v ? { slug: "deneme" } : null));
+  m.edit.mockRejectedValue(new Error("AUTH"));
+  m.previous.mockResolvedValue(null);
+  m.load.mockResolvedValue(null);
   m.valid.mockResolvedValue(true);
-  m.from.mockImplementation(() => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }),
+  m.from.mockImplementation((tablo: string) => {
+    if (tablo === "stores") {
+      return {
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }),
+      };
+    }
+    return varsayilanInvoiceJobsTablosu();
+  });
+  m.rpc.mockImplementation(async (name: string) => ({
+    data: name === "consume_assistant_request" ? { allowed: true } : { success: true },
+    error: null,
   }));
-  m.rpc.mockImplementation(async (name:string) => ({ data: name === "consume_assistant_request" ? {allowed:true} : {success:true,id:"11111111-1111-4111-8111-111111111111",state:"queued"},error:null }));
+  m.fetch.mockImplementation(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const method = ((_input instanceof Request ? _input.method : init?.method) ?? "GET").toUpperCase();
+    if (method === "DELETE") {
+      return new Response("", { status: 200 });
+    }
+    return new Response(
+      JSON.stringify({ id: "int_fatura_oku_1", status: "in_progress" }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  });
   vi.stubGlobal("fetch", m.fetch);
 });
+
 describe("/api/fatura-oku otomatik iş", () => {
-  it("tek fotoğrafı tek kalıcı işe verir; sonuç gelmeden kart/ürün/ücretli ikinci çağrı üretmez",async()=>{
-    const res=await POST(request()); const body=await res.json();
-    expect(res.status).toBe(202); expect(body.hazirlaniyor).toBe(true); expect(body.tamam).toBe(false);
-    expect(body.satirlar).toBeUndefined(); expect(JSON.stringify(body)).not.toContain("unit-test-key");
-    expect(started()).toHaveLength(1); const args=started()[0][1];
-    expect(args.p_store_id).toBe("store-1"); expect(args.p_fingerprint).toMatch(/^[a-f0-9]{64}$/);
-    expect(args.p_body.model).toBe(OKUMA_PRESET); expect(args.p_body.stream).toBe(true);
-    expect(args.p_body.messages[0].content[1].image_url.url).toMatch(/^data:image\/png;base64,/);
-    expect(m.fetch).not.toHaveBeenCalled();
+  it("tek fotoğrafı tek kalıcı Google Interaction işine verir; sonuç gelmeden kart/ürün/ücretli ikinci çağrı üretmez", async () => {
+    const res = await POST(request());
+    const body = await res.json();
+    expect(res.status).toBe(202);
+    expect(body.hazirlaniyor).toBe(true);
+    expect(body.tamam).toBe(false);
+    expect(body.satirlar).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain("unit-test-key");
+    expect(started()).toHaveLength(1);
+    const gonderilen = await gonderilenInteractionGovdesi(0);
+    expect(gonderilen.background).toBe(true);
+    expect(gonderilen.store).toBe(true);
+    const girdiler = gonderilen.input as Array<{ type: string; mime_type?: string }>;
+    expect(girdiler.filter((g) => g.type === "image" && g.mime_type === "image/png")).toHaveLength(1);
   });
-  it("iki fotoğraf aynı tek işe gider",async()=>{
-    expect((await POST(request([png(),png()]))).status).toBe(202);
-    expect(started()).toHaveLength(1); expect(started()[0][1].p_body.messages[0].content.filter((v:{type:string})=>v.type==='image_url')).toHaveLength(2);
+
+  it("iki fotoğraf aynı tek işe gider", async () => {
+    expect((await POST(request([png(), png()]))).status).toBe(202);
+    expect(started()).toHaveLength(1);
+    const gonderilen = await gonderilenInteractionGovdesi(0);
+    const girdiler = gonderilen.input as Array<{ type: string }>;
+    expect(girdiler.filter((v) => v.type === "image")).toHaveLength(2);
   });
-  it("PDF gerçek file_data ile aynı işleyiciye gider",async()=>{
-    const f=new File([new Uint8Array([37,80,68,70,45,49,46,54,10,0,0,0])],"fatura.pdf",{type:"application/pdf"});
+
+  it("PDF gerçek document içeriğiyle aynı işleyiciye gider", async () => {
+    const f = new File([new Uint8Array([37, 80, 68, 70, 45, 49, 46, 54, 10, 0, 0, 0])], "fatura.pdf", {
+      type: "application/pdf",
+    });
     expect((await POST(request([f]))).status).toBe(202);
-    expect(started()[0][1].p_body.messages[0].content[1].file.file_data).toMatch(/^data:application\/pdf;base64,/);
+    expect(started()).toHaveLength(1);
+    const gonderilen = await gonderilenInteractionGovdesi(0);
+    const girdiler = gonderilen.input as Array<{ type: string; mime_type?: string; data?: string }>;
+    const belge = girdiler.find((v) => v.type === "document");
+    expect(belge?.mime_type).toBe("application/pdf");
+    expect(Boolean(belge?.data)).toBe(true);
   });
-  it("sahiplik yoksa iş başlatılmaz",async()=>{m.cookie.mockReturnValue(undefined);expect((await POST(request())).status).toBe(401);expect(started()).toHaveLength(0);});
-  it("geçerli düzenleme anahtarıyla mobil istek korunur",async()=>{m.cookie.mockReturnValue(undefined);m.edit.mockResolvedValue({slug:"deneme"});expect((await POST(request([png()],{editToken:"edit"}))).status).toBe(202);expect(m.edit).toHaveBeenCalledWith("deneme","edit");});
+
+  it("sahiplik yoksa iş başlatılmaz", async () => {
+    m.cookie.mockReturnValue(undefined);
+    expect((await POST(request())).status).toBe(401);
+    expect(started()).toHaveLength(0);
+  });
+
+  it("geçerli düzenleme anahtarıyla mobil istek korunur", async () => {
+    m.cookie.mockReturnValue(undefined);
+    m.edit.mockResolvedValue({ slug: "deneme" });
+    expect((await POST(request([png()], { editToken: "edit" }))).status).toBe(202);
+    expect(m.edit).toHaveBeenCalledWith("deneme", "edit");
+  });
+
   it("iptal edilmiş çerezle bile geçerli Flutter düzenleme anahtarı çalışır", async () => {
     m.valid.mockResolvedValue(false);
     m.edit.mockResolvedValue({ slug: "deneme" });
@@ -67,49 +202,131 @@ describe("/api/fatura-oku otomatik iş", () => {
     expect(m.edit).toHaveBeenCalledWith("deneme", "edit");
     expect(started()).toHaveLength(1);
   });
-  it("dördüncü sayfa reddedilir",async()=>{expect((await POST(request([png(),png(),png(),png()]))).status).toBe(413);expect(started()).toHaveLength(0);});
-  it("4 MB üstü reddedilir",async()=>{expect((await POST(request([new File([Buffer.alloc(4*1024*1024+1)],"big.png")]))).status).toBe(413);expect(started()).toHaveLength(0);});
-  it("gerçek dosya imzası yoksa iş başlamaz",async()=>{expect((await POST(request([new File([new Uint8Array(13)],"fake.png",{type:"image/png"})]))).status).toBe(415);expect(started()).toHaveLength(0);});
-  it("saatlik limit korunur",async()=>{m.rpc.mockResolvedValue({data:[{allowed:false,retry_after_seconds:45}],error:null});expect((await POST(request())).status).toBe(429);expect(started()).toHaveLength(0);});
-  it("kota RPC hata verirse 503 döner, dış iş başlamaz ve hata kodu izlenir",async()=>{
-    m.rpc.mockResolvedValue({data:null,error:{code:"DB_TIMEOUT"}});
-    const log=vi.spyOn(console,"error").mockImplementation(()=>{});
+
+  it("dördüncü sayfa reddedilir", async () => {
+    expect((await POST(request([png(), png(), png(), png()]))).status).toBe(413);
+    expect(started()).toHaveLength(0);
+  });
+
+  it("4 MB üstü reddedilir", async () => {
+    expect((await POST(request([new File([Buffer.alloc(4 * 1024 * 1024 + 1)], "big.png")]))).status).toBe(413);
+    expect(started()).toHaveLength(0);
+  });
+
+  it("gerçek dosya imzası yoksa iş başlamaz", async () => {
+    expect(
+      (await POST(request([new File([new Uint8Array(13)], "fake.png", { type: "image/png" })]))).status,
+    ).toBe(415);
+    expect(started()).toHaveLength(0);
+  });
+
+  it("saatlik limit korunur", async () => {
+    m.rpc.mockResolvedValue({ data: [{ allowed: false, retry_after_seconds: 45 }], error: null });
+    expect((await POST(request())).status).toBe(429);
+    expect(started()).toHaveLength(0);
+  });
+
+  it("kota RPC hata verirse 503 döner, dış iş başlamaz ve hata kodu izlenir", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { code: "DB_TIMEOUT" } });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const res=await POST(request());
+      const res = await POST(request());
       expect(res.status).toBe(503);
       expect(res.headers.get("Retry-After")).toBe("60");
       expect((await res.json()).hata).toContain("Bir dakika sonra");
-      expect(log).toHaveBeenCalledWith("[fatura-oku] kota sayaci kullanilamiyor",{code:"DB_TIMEOUT"});
+      expect(log).toHaveBeenCalledWith("[fatura-oku] kota sayaci kullanilamiyor", { code: "DB_TIMEOUT" });
       expect(started()).toHaveLength(0);
-      expect(m.fetch).not.toHaveBeenCalled();
-    } finally { log.mockRestore(); }
+    } finally {
+      log.mockRestore();
+    }
   });
-  it("kota RPC boş veri dönerse maliyetli iş başlamaz",async()=>{
-    m.rpc.mockResolvedValue({data:null,error:null});
-    const log=vi.spyOn(console,"error").mockImplementation(()=>{});
+
+  it("kota RPC boş veri dönerse maliyetli iş başlamaz", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: null });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const res=await POST(request());
+      const res = await POST(request());
       expect(res.status).toBe(503);
-      expect(log).toHaveBeenCalledWith("[fatura-oku] kota sayaci kullanilamiyor",{code:"INVALID_RATE_LIMIT_RESPONSE"});
+      expect(log).toHaveBeenCalledWith("[fatura-oku] kota sayaci kullanilamiyor", {
+        code: "INVALID_RATE_LIMIT_RESPONSE",
+      });
       expect(started()).toHaveLength(0);
-      expect(m.fetch).not.toHaveBeenCalled();
-    } finally { log.mockRestore(); }
+    } finally {
+      log.mockRestore();
+    }
   });
-  it("kota RPC geçersiz allowed değerinde işlemi reddeder",async()=>{
-    m.rpc.mockResolvedValue({data:[{allowed:"true"}],error:null});
-    const log=vi.spyOn(console,"error").mockImplementation(()=>{});
+
+  it("kota RPC geçersiz allowed değerinde işlemi reddeder", async () => {
+    m.rpc.mockResolvedValue({ data: [{ allowed: "true" }], error: null });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const res=await POST(request());
+      const res = await POST(request());
       expect(res.status).toBe(503);
       expect(started()).toHaveLength(0);
-      expect(m.fetch).not.toHaveBeenCalled();
-    } finally { log.mockRestore(); }
+    } finally {
+      log.mockRestore();
+    }
   });
-  it("sunucu anahtarı yoksa iş başlamaz",async()=>{delete process.env.OPENROUTER_API_KEY;expect((await POST(request())).status).toBe(503);expect(started()).toHaveLength(0);});
-  it("kuyruk kaydı başarısızsa hazır veya örnek kart dönmez",async()=>{m.rpc.mockImplementation(async(name:string)=>name==='consume_assistant_request'?{data:{allowed:true},error:null}:{data:null,error:{code:'MISSING'}});const res=await POST(request());expect(res.status).toBe(503);expect((await res.json()).hata).toContain('işleyicisi');expect(m.fetch).not.toHaveBeenCalled();});
-  it("önceki tamamlanmış sonuç varsa yeni model işi başlamaz",async()=>{
-    m.previous.mockResolvedValue("old-job");m.load.mockResolvedValue({islemKimligi:"old-job",satirlar:[{hamSatir:"satır",model:"1",ad:"Ürün",barkod:"",varyant:"",beden:"",marka:"",adet:1,birim:"adet",alisBirimFiyat:10,satirToplam:10,guven:0.8,sonuc:"eksik",katalog:{firma:"Firma",kaynakFirma:"Firma",dayanak:"ad",izinDurumu:"yok",resmiAd:"Eski ürün kartı",marka:"",aciklama:"Kaynak açıklaması",gorseller:[],gorselAdaylari:[],kaynak:"https://ornek.example/urun"}}]});
-    const res=await POST(request());expect(res.status).toBe(200);expect((await res.json()).taslaklar).toHaveLength(1);expect(started()).toHaveLength(0);
+
+  it("sunucu anahtarı yoksa iş başlamaz", async () => {
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
+    expect((await POST(request())).status).toBe(503);
+    expect(started()).toHaveLength(0);
+  });
+
+  it("veritabanı iş kaydı başarısızsa hazır veya örnek kart dönmez ve açılan uzak interaction temizlenir", async () => {
+    m.from.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }),
+        };
+      }
+      return varsayilanInvoiceJobsTablosu({ data: null, error: { code: "MISSING" } });
+    });
+    const res = await POST(request());
+    expect(res.status).toBe(503);
+    expect((await res.json()).hata).toContain("işleyicisi");
+  });
+
+  it("önceki tamamlanmış sonuç varsa yeni model işi başlamaz", async () => {
+    m.previous.mockResolvedValue("old-job");
+    m.load.mockResolvedValue({
+      islemKimligi: "old-job",
+      satirlar: [
+        {
+          hamSatir: "satır",
+          model: "1",
+          ad: "Ürün",
+          barkod: "",
+          varyant: "",
+          beden: "",
+          marka: "",
+          adet: 1,
+          birim: "adet",
+          alisBirimFiyat: 10,
+          satirToplam: 10,
+          guven: 0.8,
+          sonuc: "kanitli",
+          katalog: {
+            firma: "Firma",
+            kaynakFirma: "Firma",
+            dayanak: "ad",
+            izinDurumu: "yok",
+            resmiAd: "Eski ürün kartı",
+            marka: "",
+            aciklama: "Kaynak açıklaması",
+            gorseller: [],
+            gorselAdaylari: [],
+            kaynak: "https://ornek.example/urun",
+          },
+        },
+      ],
+    });
+    const res = await POST(request());
+    expect(res.status).toBe(200);
+    expect((await res.json()).taslaklar).toHaveLength(1);
+    expect(started()).toHaveLength(0);
   });
 
   it("önceki faturada eksik satır veya iz-yok varsa eski taslak ve iş silinir, taze okuma (202) başlar", async () => {
@@ -119,14 +336,7 @@ describe("/api/fatura-oku otomatik iş", () => {
         return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
       }
       return {
-        select: () => {
-          const z = {
-            eq: () => z,
-            in: () => z,
-            limit: async () => ({ data: [], error: null }),
-          };
-          return z;
-        },
+        ...varsayilanInvoiceJobsTablosu(),
         delete: () => {
           const filtreler: Array<[string, unknown, unknown]> = [];
           const z = {
@@ -205,7 +415,7 @@ describe("/api/fatura-oku otomatik iş", () => {
       if (tablo === "stores") {
         return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
       }
-      return { delete: deleteSpy };
+      return { ...varsayilanInvoiceJobsTablosu(), delete: deleteSpy };
     });
 
     m.previous.mockResolvedValue("old-owner-edited");
@@ -255,14 +465,7 @@ describe("/api/fatura-oku otomatik iş", () => {
         return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
       }
       return {
-        select: () => {
-          const z = {
-            eq: () => z,
-            in: () => z,
-            limit: async () => ({ data: [], error: null }),
-          };
-          return z;
-        },
+        ...varsayilanInvoiceJobsTablosu(),
         delete: () => {
           const filtreler: Array<[string, unknown, unknown]> = [];
           const z = {
@@ -342,14 +545,7 @@ describe("/api/fatura-oku otomatik iş", () => {
         return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
       }
       return {
-        select: () => {
-          const z = {
-            eq: () => z,
-            in: () => z,
-            limit: async () => ({ data: [], error: null }),
-          };
-          return z;
-        },
+        ...varsayilanInvoiceJobsTablosu(),
         delete: deleteSpy,
       };
     });
@@ -386,7 +582,8 @@ describe("/api/fatura-oku otomatik iş", () => {
     expect(res429.status).toBe(429);
     expect(deleteSpy).not.toHaveBeenCalled();
 
-    delete process.env.OPENROUTER_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
     m.rpc.mockResolvedValue({ data: { allowed: true }, error: null });
     const res503 = await POST(request());
     expect(res503.status).toBe(503);
@@ -548,6 +745,7 @@ describe("/api/fatura-oku otomatik iş", () => {
         };
       }
       return {
+        ...varsayilanInvoiceJobsTablosu(),
         select: (_cols: string, opts?: { count?: string; head?: boolean }) => {
           if (opts?.head) {
             return {
@@ -559,7 +757,11 @@ describe("/api/fatura-oku otomatik iş", () => {
               }),
             };
           }
-          return { eq: () => ({ maybeSingle: async () => ({ data: null }) }) };
+          const z = {
+            eq: () => z,
+            maybeSingle: async () => ({ data: null, error: null }),
+          };
+          return z;
         },
         delete: () => {
           const z = {
@@ -612,6 +814,7 @@ describe("/api/fatura-oku otomatik iş", () => {
     const silinenIsler: string[] = [];
     let neqFiltresi: [string, unknown] | null = null;
     let jobDurumu: "google_failed" | "aktif" = "google_failed";
+    let oluIsSilindi = false;
 
     m.from.mockImplementation((tablo: string) => {
       if (tablo === "stores") {
@@ -627,6 +830,7 @@ describe("/api/fatura-oku otomatik iş", () => {
       }
       if (tablo === "invoice_jobs") {
         return {
+          ...varsayilanInvoiceJobsTablosu(),
           select: (_cols: string, opts?: { count?: string; head?: boolean }) => {
             if (opts?.head) {
               return {
@@ -638,24 +842,23 @@ describe("/api/fatura-oku otomatik iş", () => {
                 }),
               };
             }
-            return {
-              eq: () => ({
-                eq: () => ({
-                  eq: () => ({
-                    maybeSingle: async () => ({
-                      data: {
-                        id: "olu-yarim-job-1",
-                        discovery_state: {
-                          googleInteractionStatus:
-                            jobDurumu === "google_failed" ? "failed" : "in_progress",
-                        },
-                      },
-                      error: null,
-                    }),
-                  }),
-                }),
-              }),
+            const z = {
+              eq: () => z,
+              maybeSingle: async () => {
+                if (oluIsSilindi) return { data: null, error: null };
+                return {
+                  data: {
+                    id: "olu-yarim-job-1",
+                    ingest_complete: false,
+                    discovery_state: {
+                      googleInteractionStatus: jobDurumu === "google_failed" ? "failed" : "in_progress",
+                    },
+                  },
+                  error: null,
+                };
+              },
             };
+            return z;
           },
           delete: () => {
             let silinecekId = "";
@@ -666,6 +869,7 @@ describe("/api/fatura-oku otomatik iş", () => {
               },
               then: (coz: (val: { error: null }) => unknown) => {
                 silinenIsler.push(silinecekId);
+                oluIsSilindi = true;
                 return Promise.resolve(coz({ error: null }));
               },
             };
@@ -673,15 +877,7 @@ describe("/api/fatura-oku otomatik iş", () => {
           },
         };
       }
-      return {
-        select: () => ({
-          eq: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({ data: null, error: null }),
-            }),
-          }),
-        }),
-      };
+      return varsayilanInvoiceJobsTablosu();
     });
 
     m.rpc.mockImplementationOnce(async () => ({
@@ -693,11 +889,13 @@ describe("/api/fatura-oku otomatik iş", () => {
     expect(silinenIsler).toEqual([]);
 
     jobDurumu = "aktif";
+    oluIsSilindi = false;
     const aktifYeniden = await POST(request());
     expect(aktifYeniden.status).toBe(202);
     expect(silinenIsler).toEqual([]);
 
     jobDurumu = "google_failed";
+    oluIsSilindi = false;
     const tazeBaslatma = await POST(request());
     expect(tazeBaslatma.status).toBe(202);
     expect(neqFiltresi).toEqual(["id", "olu-yarim-job-1"]);

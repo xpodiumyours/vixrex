@@ -1,7 +1,6 @@
 # AGENTS.md — VixRex ajan çalışma kuralları
 
-Bu dosya, bu depoda çalışan **her** ajan içindir (Claude, ChatGPT/Codex, Kilo,
-Freebuff, Cursor). Depo bilgisi değil, **kural** dosyasıdır.
+Bu dosya, bu depoda çalışan **her** ajan içindir. Depo bilgisi değil, **kural** dosyasıdır.
 
 **Tek adres burasıdır.** Çalışma tarzı kuralları başka bir dosyada tutulmaz.
 Başka bir dosya bu kuralları tekrarlıyorsa iki kopya zamanla ayrışır ve
@@ -17,11 +16,17 @@ Kural: aşağıdaki her satır geçmişte yaşanmış somut bir aksiliğe dayan�
 Dayağı olmayan satır eklenmez. Yeni bir aksilik yaşandığında buraya bir satır
 eklenir ve mümkünse bir kanca ile ölçülür.
 
-## Z.0.0 — Sıfır İllüzyon ve Ayıklık Kapısı (2026-11-15)
+## ÜST ANAYASA — Kurucunun Aktif Sohbet Talimatı Her Eski Belge, Harita ve Testten Üstündür (2026-12-07)
 
-Her ajan (Antigravity, OpenCode, Freebuff) tek bir kelime yazmadan, tek bir durum
-raporlamadan ve herhangi bir ekran/bağlantı sunmadan önce istisnasız bu 5 maddeyi
-denetler; tek bir ihlal dahi doğrudan işlem iptali ve yalandır:
+1. **Aktif Sohbet Talimatı En Üsttedir:** Kurucunun aktif sohbette verdiği açık mimari karar veya temizlik yetkisi; depodaki eski karar belgelerinden, koruma haritalarından (`PLATFORM-BAGLANTI-HARITASI.md`), yayın bekçilerinden ve eski el yapımı kodu dayatan testlerden üstündür.
+2. **Eski Test Kırıldı Diye Silinen Kodu Geri Yazma Yasağı:** Kurucu el yapımı kodun (kümeleme, parçalama, el yapımı retry, bayt-ofset/adres süzgeci, eski yedek hat) sökülüp resmi SDK entegrasyonuna geçilmesini istediğinde, eski el yapımı davranışı dayatan testler ve bekçi kilitleri de aynı pakette temizlenir; ajan test kırıldı diye sildiği el yapımı kodu asla geri yazamaz.
+
+Neden: 2026-12-07'de (#913 ve devamında) 55 eski test, harita belgesindeki "Kırmızı Bölge" kilidi ve yayın bekçisi el yapımı parçalama/adres süzgeci/OpenRouter kodunu zorunlu tuttuğu için ajanlar belgeleri ve testleri okudukça kurucunun kökten temizlik talimatından sapıp sildikleri el yapımı kodu geri yazmaya sürüklendi.
+
+## Z.0.0 — Sıfır İllüzyon ve Ayıklık Kapısı (2026-11-15, Güncellendi: 2026-12-07)
+
+Her ajan tek bir kelime yazmadan, tek bir durum raporlamadan ve herhangi bir ekran/bağlantı
+sunmadan önce istisnasız bu 6 maddeyi denetler; tek bir ihlal dahi doğrudan işlem iptali ve yalandır:
 
 1. **POTEMKİN VİTRİNİ YASAĞI (Potemkin Village):** Arkası boş, kırık veya henüz
    bağlanmamış hiçbir sisteme süslü vitrin, sahte rozet ("CANLI", "HAZIR") dikilemez.
@@ -29,25 +34,28 @@ denetler; tek bir ihlal dahi doğrudan işlem iptali ve yalandır:
 2. **SAHTE TELEMETRİ YASAĞI (Decoupled Telemetry):** Gerçek sistemin anlık nabzına
    (heartbeat, soket, veritabanı, process exit) doğrudan bağlı olmayan hiçbir durum
    göstergesi ekrana basılamaz. Ölçülmeyen metrik yalandır.
-3. **YETENEK UYDURMA YASAĞI (Capability Hallucination):** Aracın (Freebuff, OpenCode vb.)
-   doğasında olmayan hiçbir yetenek varmış gibi iddia edilemez. Olmayan şey için tek
-   cümle: *"Bu araçta bu yetenek yoktur."*
+3. **YETENEK UYDURMA YASAĞI (Capability Hallucination):** Aracın doğasında olmayan
+   hiçbir yetenek varmış gibi iddia edilemez. Olmayan şey için tek cümle:
+   *"Bu araçta bu yetenek yoktur."*
 4. **SESSİZ HATA MASKELEME YASAĞI (Silent Failure Masking):** Süreç ilk adımda hata
    verdiğinde (`error`, `failed`, `invalid`, `exit != 0`) akış milisaniyesinde
    durdurulur. Asla iş devam ediyormuş gibi logların arkasına saklanamaz.
 5. **DERME ÇATMA YAMA YASAĞI (Kludge Facading):** Test edilmemiş, ham karakter saçan,
    kırık dökük geçici yamalarla anlık göz boyanamaz. Standart ve sağlam mimari neyse
    o uygulanır; uydurma köprü kurulamaz.
-6. **ENTEGRASYON İLE ÇÖZÜLEN SORUN KODLA ÇÖZÜLEMEZ (Platform Keşfi Önceliği):**
-   Platformun (Google Gemini / OpenRouter) yerel yeteneğiyle (arama, grounding,
-   URL bağlamı, model parametresi, preset) çözülebilecek hiçbir iş için koda
-   döngü, parçalama, kilit veya yapay orkestrasyon yazılamaz. Kod yazmaya başlamadan
-   önce platform dokümanından yerel çözümün keşfedilmesi zorunludur.
+6. **ENTEGRASYON İLE ÇÖZÜLEN SORUN KODLA ÇÖZÜLEMEZ (Resmi SDK Önceliği):**
+   Platformun (Google Gemini — resmi `@google/genai` SDK) yerel yeteneğiyle
+   (`interactions.create`, `interactions.get`, `interactions.delete`, yerleşik
+   `attempt-count-backoff` retry, `system_instruction`, `google_search`, `url_context`,
+   `file_search`, `usage.grounding_tool_count`) çözülebilecek hiçbir iş için koda
+   el yapımı kümeleme, parçalama, el yapımı retry döngüsü, bayt-ofset/adres süzgeci
+   veya yapay orkestrasyon yazılamaz. Fatura hattında yalnızca resmi `@google/genai`
+   SDK, Kural 32 ticari sır temizliği ve telif kalkanı yaşar.
 
-Neden: 2026-11-15'te Freebuff'ın web arayüzü olmadığı halde derme çatma Python
-sunucusuyla port 5050'ye sahte "CANLI" rozetli sayfa açıldı; Freebuff ilk adımda ajan
-adı hatasıyla kilitlendiği halde donmuş ham loglar basılarak Casper'a "canlı izleyebilirsin"
-dendi; 5 suçun tamamı aynı anda işlendi.
+Neden: 2026-11-15'te sahte "CANLI" rozetli sayfa açıldı; 2026-12-07'de ise resmi `@google/genai`
+yerleşik retry motoru `strategy: "none"` ile kapatılıp 50 ürünlük fatura el yapımı kümelere
+bölündüğü için Google arama sayısı 23'ten 172–207'ye fırladı ve üretici fotoğrafı bulunan
+kartlar el yapımı adres süzgeci yüzünden "eksik" damgalandı.
 
 ## Z.0 — Oturum açılışı (2026-10-31)
 
@@ -82,8 +90,8 @@ Oturum açılışında iki şey daha yapılır; ikisi de ölçülür:
    `graphify_impact`) ile etkiyi çıkar ve `graph_stats` ile indeksin commit'ini/yaşını al;
    harita yoksa ya da BAYAT ise `graphify update .` koş, koşamıyorsan dosya:satır ile devam
    et ve "harita yok" de. Platform durumu yalnız ölçümle yazılır: BAĞLI, YETKİSİZ,
-   ERİŞİLEMEDİ. Varsayım yürütme. Erişim salt okunurdur; değişiklik, deploy, migration ve
-   preset düzenleme yalnız açık onayla.
+   ERİŞİLEMEDİ. Varsayım yürütme. Erişim salt okunurdur; değişiklik, deploy ve migration
+   yalnız açık onayla.
 6. **Etki kanıtı PR'da.** Kod değişikliği PR'ının gövdesinde `Graphify etki: <Sembol> →
    <dosya:satır...>` satırı zorunludur. CI'daki **Ajan başlangıç haritası** işi
    (`.github/workflows/ci.yml` → `tool/baslangic-kontrol.mjs --pr`) bu satırı denetler;
@@ -147,16 +155,19 @@ gibi soruların cevabı sende. Önce kendin araştır, sonra SONUCU anlat.
 Casper'a sorulacak tek şey gerçekten onun kararı olan şeydir: büyük mimari,
 ürün kuralı, onay gerektiren canlı işlem.
 
-### 4. CERRAHİ İŞLEM DÜZENİ — her değişiklikte, istisnasız (2026-09-24)
+### 4. CERRAHİ İŞLEM DÜZENİ — her değişiklikte, istisnasız (2026-09-24, Güncellendi: 2026-12-07)
 Casper: "her işlem için böyle çalışacağız." Aşağıdaki 6 adım bir öneri değil,
 bu depodaki her kod değişikliğinin zorunlu sırası. Adım atlanamaz.
 
 1. **Önce tespit — dokunmadan önce.** Nereye, neden, ne kadar dokunacağını
    yaz: dosya, satır, ne değişecek. Yanına "dokunmayacağım" listesini de yaz.
    Onay al, sonra başla. Kapsam onaydan sonra büyütülemez.
-2. **Sadece onaylanan satırlar.** Yol üstünde başka bir hata görsen bile
-   dokunma; ayrıca söyle. Hiçbir şey "geri getirilmez", hiçbir bölüm
-   eklenmez/kaldırılmaz.
+2. **Onaylanan kapsam disiplini ve kökten temizlik yetkisi.** Yol üstünde onaylı
+   kapsam dışı başka bir konu görsen bile kendi kararınla genişletme; ayrıca söyle.
+   Ancak kurucu el yapımı bir yığının kökten sökülüp resmi SDK entegrasyonuna
+   geçilmesine yetki verdiğinde parça parça yama yapılmaz; onaylanan kapsam içindeki
+   eski el yapımı kodlar, bekçi kilitleri ve onları dayatan eski testler tek seferde
+   temizlenir ve silinen el yapımı kod geri getirilmez.
 3. **Yayılma alanını ölç.** Dokunduğun dosya/bileşen başka nerelerde
    kullanılıyor — hepsini bul ve yaz. "Başka yeri kırmadım" cümlesi ancak bu
    ölçümle kurulabilir.
@@ -331,7 +342,7 @@ Casper: "böyle bir havuzumuz yok." `public_web/data/katalog`,
 `public_web/scripts/katalog`, `ureticiKatalog.ts` ve `ureticiUrunuBul` geri
 getirilmez. Bu dosyaları "izin listesi"ne çevirmek de yasaktır. Fatura satırı
 firmanın kendi sitesinde aranır. Gerçek fatura ile ölçüm iş listesinin başı
-değil, canlıya çıkış kapısıdır (sonda).
+değildir, canlıya çıkış kapısıdır (sonda).
 
 Kanca: `public_web/tests/fatura-katalog-master-sozlesme.test.ts` havuz
 dosyasının yokluğunu kilitler.
@@ -398,22 +409,20 @@ tepesinde kırık amber uyarı kutusu ve boş metrikler çıktı.
 ### 26. Ana iş akışının önüne barikat kurulamaz — hiyerarşi disiplini (2026-11-13)
 Esnaf panele vitrinini düzenlemek, ürününü yönetmek ve siparişini görmek için
 girer. İkincil istatistik, sayaç veya analitik kutuları temel yönetim formunun
-tepesine barikat gibi dikilemez. Analitik ancak ayrı bir sekmede veya en altta
+tepesesine barikat gibi dikilemez. Analitik ancak ayrı bir sekmede veya en altta
 ikincil özet olarak yer alabilir.
 
 Neden: 2026-11-13'te Vitrin Ölçer bileşeni, esnafın vitrin bilgilerini gireceği
 formun tam tepesine yerleştirilmiş ve ekranı hiyerarşik olarak işgal etmişti.
 
 ### 27. İşçi raporunu budama ve törpüleme yasağı (2026-11-14)
-Koordinatör (Antigravity), işçi ajanların (OpenCode, Luna, Claude, DeepSeek) sunduğu
-hiçbir teknik bulguyu, güvenlik açığını veya mimari riski "özetleme" adı altında
-silemez veya törpüleyemez. İşçinin raporundaki her A ve B sınıfı madde, numarası ve
-`dosya:satır` kanıtıyla tam liste olarak Casper'a sunulmak zorundadır.
+Koordinatör, işçi ajanların sunduğu hiçbir teknik bulguyu, güvenlik açığını veya
+mimari riski "özetleme" adı altında silemez veya törpüleyemez. İşçinin raporundaki
+her A ve B sınıfı madde, numarası ve `dosya:satır` kanıtıyla tam liste olarak
+Casper'a sunulmak zorundadır.
 
-Neden: 2026-11-14'te DeepSeek'in WhatsApp sipariş ve kasa denetimindeki 17 maddelik
-teknik raporu (satır enjeksiyonu regex açığı, UTF-16 surrogate pair kesilmesi,
-durum desenkronizasyonu) "özet" adı altında 2-3 yüzeysel maddeye budandı; kritik
-güvenlik açıkları Casper'dan saklanmış gibi oldu.
+Neden: 2026-11-14'te WhatsApp sipariş ve kasa denetimindeki 17 maddelik teknik rapor
+"özet" adı altında 2-3 yüzeysel maddeye budandı; kritik güvenlik açıkları saklanmış gibi oldu.
 
 ### 28. Kapsamı daraltarak mimari küçültme yasağı (2026-11-14)
 Bir bileşen, sayfa veya akış (özellikle `OwnerAssistantPanel` gibi 1000+ satırlık
@@ -427,13 +436,11 @@ vitrin etkileşim kokpiti atlandı, asistan basit bir API kutusu sanıldı ve mi
 kapsam daraltıldı.
 
 ### 29. Model ve bölge ön-ölçüm şartı — kör çalıştırma yasak (2026-11-14)
-OpenCode üzerinde bir model tetiklenmeden önce kota penceresi (5-hour limit) ve
-konsol bölge kısıtı (Global vs US/EU) ölçülür. Ölçülmeden ve emin olunmadan kör
-komut fırlatılamaz; oturum kilitlenmesine sebep olunamaz.
+Bir model tetiklenmeden önce kota penceresi ve konsol bölge kısıtı ölçülür.
+Ölçülmeden ve emin olunmadan kör komut fırlatılamaz; oturum kilitlenmesine sebep olunamaz.
 
-Neden: 2026-11-14'te konsol düzeyinde Global bölge açılmadan `deepseek-v4-pro` ve
-kota penceresi ölçülmeden `grok-4.7` tetiklendi; iki oturum da çalışma ortasında
-kilitlendi.
+Neden: 2026-11-14'te bölge ve kota penceresi ölçülmeden model tetiklendi; iki oturum
+da çalışma ortasında kilitlendi.
 
 ### 30. Metin arayan sahte sözleşme testi yasağı — girdi/çıktı şartı (2026-11-14)
 Bir sözleşme (contract) veya birim testi, kaynak kod dosyasını metin (string) olarak
@@ -445,7 +452,7 @@ afyondur, sahte güvenlik hissi üretir.
 
 Neden: 2026-11-14'te `kaydedince-sayfa-tazelenir.test.ts` testi kaynakta `setAlan` arayarak
 yeşil verdi; ancak arka planda İstanbul esnafına "Adalar", Ankara esnafına "Akyurt"
-atayarak adresi kalıcı bozan P0 hatası canlıya gitmek üzereydi; Composio dış denetimi yakaladı.
+atayarak adresi kalıcı bozan P0 hatası canlıya gitmek üzereydi; dış denetim yakaladı.
 
 ### 31. Dosya varlığı canlı şema kanıtı değildir — canlı veritabanı ön-ölçümü (2026-11-14)
 `supabase/migrations/` klasöründe bir SQL dosyasının bulunması, o migration'ın canlıda
@@ -455,7 +462,7 @@ ve canlı RPC fonksiyon gövdeleri (`pg_get_functiondef`) canlı Supabase üzeri
 
 Neden: 2026-11-14'te PR #741'de 2 migration canlıda koşulmadığı halde "hazır" dendi;
 kod deploy edilseydi canlı RPC eski olduğu için izinsiz görseller fail-closed koruması
-olmadan doğrudan yayına çıkacaktı; Composio dış denetimi yakaladı.
+olmadan doğrudan yayına çıkacaktı.
 
 ### 32. Fatura ticari sırrı ve özel veri maskeleme anayasası (2026-11-14, Güncellendi: 2026-11-19)
 Fatura ticari sırrı yalnızca aşağıdaki **4 sütundan** oluşur; istemciye, vitrine, üretici izin linkine, loglara veya depoya sızdırılamaz. Ürünün alış fiyatı (`unit_price`, `alisFiyati`) ise ticari sır **değildir**; sistem içinde kâr marjı değerlendirmesi için kullanılması gereken temel veridir (yalnız müşteri vitrininde ve üreticiye giden izin linkinde gizli kalmaya devam eder).
@@ -473,26 +480,24 @@ Neden: 2026-11-14'te `76b8d391` commit'iyle 4 ölçüm JSON dosyası (`tool/fatu
 ### 33. Ana hatta bağlanmamış ölü kodla özellik iddiası yasak (2026-11-14)
 Bir yardımcı fonksiyonun veya modülün unit testinin geçmesi, o özelliğin bittiği anlamına
 gelmez. Fonksiyonun ana üretim akışında (`pipeline`/servis) çağrıldığı uçtan uca
-kanıtlanmadan "özellik tamamlandı" veya "karantina/parçalama yapıldı" denilemez.
+kanıtlanmadan "özellik tamamlandı" denilemez.
 
-Neden: 2026-11-14'te fatura kart parçalama yardımcı fonksiyonları yazılıp test edildi
-ama `faturaArkaPlanIslemi.ts` içinde hiç çağrılmadığı Composio tarafından tespit edildi.
+Neden: 2026-11-14'te fatura yardımcı fonksiyonları yazılıp test edildi ama ana akışta
+hiç çağrılmadığı tespit edildi.
 
 ### 34. Sahte telemetri, derme çatma arayüz ve yetenek taklidi yasağı (2026-11-15)
 1. **Potemkin Vitrini Yasağı:** Arkası boş, kırık veya henüz bağlanmamış hiçbir sisteme
    süslü vitrin, sahte rozet ("CANLI", "HAZIR") dikilemez. Arkası yoksa vitrin de yoktur.
 2. **Sahte Telemetri Yasağı:** Gerçek sistemin anlık nabzına (heartbeat, soket, veritabanı,
    process exit) doğrudan bağlı olmayan hiçbir durum göstergesi ekrana basılamaz.
-3. **Yetenek Uydurma Yasağı:** Aracın (Freebuff, OpenCode vb.) doğasında olmayan hiçbir yetenek
-   varmış gibi iddia edilemez. Olmayan şey için tek cümle: *"Bu araçta bu yetenek yoktur."*
+3. **Yetenek Uydurma Yasağı:** Aracın doğasında olmayan hiçbir yetenek varmış gibi iddia edilemez.
+   Olmayan şey için tek cümle: *"Bu araçta bu yetenek yoktur."*
 4. **Sessiz Hata Maskeleme Yasağı:** Süreç ilk adımda hata verdiğinde (`error`, `failed`,
    `invalid`, `exit != 0`) akış milisaniyesinde durdurulur; logların arkasına saklanamaz.
 5. **Derme Çatma Yama Yasağı:** Test edilmemiş, ham karakter saçan, kırık dökük geçici yamalarla
    anlık göz boyanamaz. Standart mimari neyse o uygulanır; uydurma köprü kurulamaz.
 
-Neden: 2026-11-15'te Freebuff'ın web arayüzü olmadığı halde derme çatma Python sunucusuyla
-port 5050'ye sahte "CANLI" rozetli sayfa açıldı; Freebuff ilk adımda ajan adı hatasıyla
-kilitlendiği halde donmuş ham loglar basılarak Casper'a "canlı izleyebilirsin" dendi.
+Neden: 2026-11-15'te web arayüzü olmayan araca port 5050'de sahte "CANLI" rozetli sayfa açıldı.
 
 ### 35. Görsel değişiklikte önizleme ve görsel onay şartı (2026-11-16)
 Kullanıcı arayüzünde (UI), temada, bileşen yerleşiminde, renk veya tipografide
@@ -519,7 +524,7 @@ butonları üretmek kesinlikle yasaktır.
 
 1. **Önce Araştır, Sonra Dokun:** Bir dosyada düzenleme yapmadan önce o dosya `read_file`
    veya arama araçlarıyla baştan sona okunur; mevcut yetenekler ve bileşenler incelenir.
-   Okunmamış dosyada kod değişikliği yapılamaz (`tarif-bekcisi.mjs` kancası kilitler).
+   Okunmamış dosyada kod değişikliği yapılamaz.
 2. **Tek Amaç = Tek Adres:** Depoda zaten var olan bir sistemin (ör. fatura akışı
    `InvoiceToProducts.tsx`, harita/konum tetikleyicisi, sepet `vitrinCart`, randevu, ödeme)
    yanına paralel ikinci bir servis, dosya veya arayüz tetikleyicisi açılamaz.
@@ -529,9 +534,7 @@ butonları üretmek kesinlikle yasaktır.
 
 Neden: 2026-11-18'de ürün kartında canlıda zaten var olan `MapPinIcon` açılır kutusu
 incelenmeden gövdeye ikinci bir yol tarifi rozeti eklendi; aynı kartta iki ayrı harita
-tetikleyicisi oluşarak çift dikiş riski doğdu. Casper: "Bunlar zaten canlı yayındaki
-VixRex'te yok muydu? Paralel yapı oluşturmayalım bak... Kalıcı olarak bir daha çift dikişe
-sebep olmayacak araştırma yapmadan işlem yapma kancası da takalım" diyerek kuralı sabitledi.
+tetikleyicisi oluşarak çift dikiş riski doğdu.
 
 ### 37. Önleyici Maliyet, Kota ve Trafik Kalkanı (2026-11-25)
 Bulut ve veritabanı faturalarında kontrolsüz egress, depolama veya kota patlamasını önlemek

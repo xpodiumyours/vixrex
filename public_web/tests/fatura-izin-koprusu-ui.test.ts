@@ -23,33 +23,44 @@ import InvoiceToProducts, {
   izinWhatsappPaylasimLinki,
   tamIzinBaglantisi,
 } from "@/components/owner/InvoiceToProducts";
-import { faturaSatiriniAktar } from "@/lib/faturaPresetAktarimi";
-import { katalogJsonunuOku } from "@/lib/faturaGoru";
+import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 
 const LINE_UUID_1 = "11111111-1111-4111-8111-111111111111";
 const LINE_UUID_2 = "22222222-2222-4222-8222-222222222222";
 const PRODUCT_UUID_1 = "33333333-3333-4333-8333-333333333333";
 
 function ornekSatir() {
-  const parsed = katalogJsonunuOku(
-    JSON.stringify({
-      satirlar: [
-        {
-          ad: "Örnek Erkek Fanila",
-          uretici: "Tutku İç Giyim",
-          adet: 10,
-          birim: "adet",
-          alis_birim_fiyat: 85.5,
-          satir_toplam: 855,
-          site_sayfa: "https://manufacturer.example/fanila",
-        },
-      ],
-    }),
-  );
-  const aktarilan = faturaSatiriniAktar(parsed.satirlar[0], "Örnek Toptancı A.Ş.");
+  const satir: EslesmisFaturaSatiri = {
+    hamSatir: "Örnek Erkek Fanila",
+    model: "",
+    ad: "Örnek Erkek Fanila",
+    barkod: "",
+    varyant: "",
+    beden: "",
+    marka: "Tutku İç Giyim",
+    adet: 10,
+    birim: "adet",
+    alisBirimFiyat: 85.5,
+    satirToplam: 855,
+    guven: 1,
+    sonuc: "eksik",
+    katalog: {
+      firma: "",
+      kaynakFirma: "Tutku İç Giyim",
+      uretici: "Tutku İç Giyim",
+      dayanak: "ad",
+      izinDurumu: "yok",
+      resmiAd: "Örnek Erkek Fanila",
+      marka: "Tutku İç Giyim",
+      aciklama: "",
+      gorseller: [],
+      gorselAdaylari: [],
+      kaynak: "https://manufacturer.example/fanila",
+    },
+  };
   return {
     ...faturaSatiriDurumunuHazirla(
-      { ...aktarilan, satirId: LINE_UUID_1, urunId: PRODUCT_UUID_1 },
+      { ...satir, satirId: LINE_UUID_1, urunId: PRODUCT_UUID_1 },
       "",
     ),
     satirId: LINE_UUID_1,

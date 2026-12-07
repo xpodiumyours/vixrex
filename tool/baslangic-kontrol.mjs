@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
-const root = process.cwd();
 const errors = [];
 const warnings = [];
 
@@ -36,7 +35,6 @@ must(/Graphify etki/i.test(agents), "AGENTS.md 'Graphify etki' kanıt kuralını
 
 const readme = read("README.md");
 must(/docs\/AJAN-BASLANGIC\.md/.test(readme), "README.md başlangıç haritasına bağlantı vermiyor");
-must(/docs\/FATURA-KART-HATTI-KARARLARI\.md/.test(readme), "README.md güncel fatura karar belgesine bağlantı vermiyor");
 
 const design = read("DESIGN.md");
 must(/Durum:\*\*\s*Kilitli/.test(design), "DESIGN.md kurucu kararıyla kilitli değil ('Durum: Kilitli' satırı yok)");
@@ -88,9 +86,6 @@ try {
 } catch {
   errors.push(".mcp.json geçerli JSON değil");
 }
-
-const presets = ["openrouter/preset-okuma.json", "openrouter/preset-kart.json", "openrouter/preset-gorsel-secim.json"];
-for (const file of presets) must(fs.existsSync(file), "eksik preset dosyası: " + file);
 
 const gitignore = read(".gitignore");
 must(/graphify-out\//.test(gitignore), ".gitignore graphify-out/ dizinini dışlamıyor");

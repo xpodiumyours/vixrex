@@ -187,15 +187,6 @@ probes.push(await graphifyProbe());
 probes.push(await authProbe("supabase_mcp", "https://mcp.supabase.com/mcp?project_ref=chfulefxczbgurtgavtp"));
 probes.push(await authProbe("vercel_mcp", "https://mcp.vercel.com"));
 
-const orKey = env.OPENROUTER_API_KEY || "";
-if (orKey) {
-  probes.push(await probe("openrouter_models", "https://openrouter.ai/api/v1/models", { headers: { authorization: "Bearer " + orKey } }));
-  probes.push(await probe("openrouter_presets", "https://openrouter.ai/api/v1/presets", { headers: { authorization: "Bearer " + orKey } }));
-} else {
-  probes.push({ ad: "openrouter_models", durum: "ANAHTAR_YOK", http: 0 });
-  probes.push({ ad: "openrouter_presets", durum: "ANAHTAR_YOK", http: 0 });
-}
-
 const sbUrl = env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || "";
 const sbKey = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_PUBLISHABLE_KEY || "";
 if (sbUrl && sbKey) {

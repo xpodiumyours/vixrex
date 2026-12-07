@@ -30,11 +30,6 @@ vi.mock("@/lib/supabaseAdmin", () => ({
   }),
 }));
 vi.mock("@/lib/faturaYetki", () => ({ sahipYetkisi: m.yetki }));
-vi.mock("@/lib/faturaGoru", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/faturaGoru")>(),
-  satirSitesindeAra: m.siteSearch,
-  lunaGorseliniDogrula: m.imageCheck,
-}));
 vi.mock("@/lib/faturaGorsel", () => ({
   sayfaGorselAlanAdlari: async () => [],
   kaynakGorseliniDogrula: m.imgFetch,
@@ -118,7 +113,6 @@ describe("satır düzeltme kartı site kaydından kurar", () => {
     expect(govde.satir.katalog.resmiAd).toBe("Faturadaki fanila");
   });
 
-
   it("ürün kimliği değişince eski kart kararını taşımayız", async () => {
     const cevap = await POST(istek({ model: "BASKA-MODEL", marka: "Baska Marka" }));
     const govde = await cevap.json();
@@ -159,6 +153,7 @@ describe("satır düzeltme kartı site kaydından kurar", () => {
     expect(govde.satir.katalog).toBeNull();
     expect(govde.satir.sonuc).toBe("eksik");
   });
+
   it("kimlik duzeltmesinde eski kart kaniti tasinmaz ve arastirma baslatilmaz", async () => {
     const cevap = await POST(istek({ model: "ELT1002" }));
     const govde = await cevap.json();
@@ -178,5 +173,4 @@ describe("satır düzeltme kartı site kaydından kurar", () => {
     expect(m.siteSearch).not.toHaveBeenCalled();
     expect(m.imageCheck).not.toHaveBeenCalled();
   });
-
 });

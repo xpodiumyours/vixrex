@@ -4,7 +4,7 @@
 
 > **Ajanlar için:** Çalışmaya başlamadan önce [çalışma kurallarını](AGENTS.md) okuyun.
 
-Fatura → ürün kartı hattının güncel karar kaydı: **[Fatura Kart Hattı Kararları](docs/FATURA-KART-HATTI-KARARLARI.md)**. Ajan başlangıcı, güncel durum ve platform haritası: **[Ajan Başlangıç Haritası](docs/AJAN-BASLANGIC.md)**.
+Ajan başlangıcı, güncel durum ve platform haritası: **[Ajan Başlangıç Haritası](docs/AJAN-BASLANGIC.md)**.
 
 VixRex, küçük işletmelerin kod bilmeden dijital bir vitrin sahibi olmasını sağlar. İki ayrı, birbirinden bağımsız yayınlanan uygulamadan oluşur ve ikisi de aynı Supabase (PostgreSQL) veritabanını paylaşır.
 
@@ -252,6 +252,8 @@ SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SERVICE_ROLE_KEY=       # yalnız sunucu tarafı, NEXT_PUBLIC_ ÖNEKİ ASLA ALMAZ
 
 # Sunucu-yalnız sırlar
+GEMINI_API_KEY=
+GEMINI_FATURA_MODEL=
 TURNSTILE_SECRET_KEY=
 RECAPTCHA_SECRET_KEY=
 OWNER_SESSION_SECRET=            # sahip önizleme çerezini imzalar, en az 32 karakter

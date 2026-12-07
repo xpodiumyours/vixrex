@@ -25,7 +25,6 @@ describe("R02-AI-01: fatura dosyası dış AI sağlayıcısına aktarılmadan ö
   it("bilgilendirme gerçekten çalışan belge gönderim yolundadır", () => {
     expect(route).toContain('form.getAll("dosya")');
     expect(route).toContain("faturayiArkaPlanaGonder");
-    expect(provider).toContain("faturaIstekGovdesi");
-    expect(provider).toContain("enqueue_invoice_provider_job");
+    expect(provider).toContain("googleFaturaInteractionBaslat");
   });
 });

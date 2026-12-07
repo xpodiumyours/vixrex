@@ -17,37 +17,92 @@ vi.mock("react", async (importOriginal) => {
 import InvoiceToProducts, { faturaSatiriDurumunuHazirla } from "@/components/owner/InvoiceToProducts";
 import { FaturaCanliAkisPaneli } from "@/components/owner/FaturaCanliAkisPaneli";
 import { FaturaDetayCekmecesi } from "@/components/owner/FaturaDetayCekmecesi";
-import { katalogJsonunuOku } from "@/lib/faturaGoru";
-import { faturaSatiriniAktar } from "@/lib/faturaPresetAktarimi";
+import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
+import type { ProductAttributeValue } from "@/lib/productRichData";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 
-const cases = [
+const cases: Array<{
+  sector: string;
+  row: EslesmisFaturaSatiri;
+  visible: string[];
+}> = [
   {
     sector: "Gıda",
-    product: {
-      ad: "Örnek gıda ürünü", uretici: "Test Gıda Üreticisi", gramaj: "175 g",
-      adet: 2, birim: "adet", dogrulama_durumu: "? Belirsiz",
-      site_sayfa: "https://manufacturer.example/food",
-      ozellikler: [
-        { key: "ingredients", label: "İçindekiler", value: "Örnek içerik" },
-        { key: "energy", label: "Enerji", value: 125, unit: "kcal" },
-        { key: "allergens", label: "Alerjenler", value: ["Buğday", "Süt"] },
-      ],
+    row: {
+      hamSatir: "Örnek gıda ürünü",
+      model: "",
+      ad: "Örnek gıda ürünü",
+      barkod: "",
+      varyant: "",
+      beden: "",
+      marka: "Test Gıda Üreticisi",
+      adet: 2,
+      birim: "adet",
+      alisBirimFiyat: null,
+      satirToplam: null,
+      guven: 1,
+      sonuc: "eksik",
+      katalog: {
+        firma: "",
+        kaynakFirma: "Test Gıda Üreticisi",
+        uretici: "Test Gıda Üreticisi",
+        gramaj: "175 g",
+        dogrulamaDurumu: "? Belirsiz",
+        dayanak: "ad",
+        izinDurumu: "yok",
+        resmiAd: "Örnek gıda ürünü",
+        marka: "Test Gıda Üreticisi",
+        aciklama: "",
+        gorseller: [],
+        gorselAdaylari: [],
+        kaynak: "https://manufacturer.example/food",
+        ozellikler: [
+          { key: "ingredients", label: "İçindekiler", value: "Örnek içerik" },
+          { key: "energy", label: "Enerji", value: 125, unit: "kcal" },
+          { key: "allergens", label: "Alerjenler", value: ["Buğday", "Süt"] },
+        ] as ProductAttributeValue[],
+      },
     },
     visible: ["175 g", "Test Gıda Üreticisi", "Örnek içerik", "125 kcal", "Buğday, Süt"],
   },
   {
     sector: "Tekstil",
-    product: {
-      ad: "Örnek tekstil ürünü", uretici: "Test Tekstil Üreticisi", beden: "L", varyant: "Lacivert",
-      adet: 2, birim: "adet", dogrulama_durumu: "? Belirsiz",
-      site_sayfa: "https://manufacturer.example/textile",
-      ozellikler: [
-        { key: "fabric", label: "Kumaş içeriği", value: "%100 pamuk (örnek)" },
-        { key: "care", label: "Yıkama / bakım", value: "Örnek kaynak bakım bilgisi" },
-        { key: "fit", label: "Kesim", value: "Regular (örnek)" },
-      ],
+    row: {
+      hamSatir: "Örnek tekstil ürünü",
+      model: "",
+      ad: "Örnek tekstil ürünü",
+      barkod: "",
+      varyant: "Lacivert",
+      beden: "L",
+      marka: "Test Tekstil Üreticisi",
+      adet: 2,
+      birim: "adet",
+      alisBirimFiyat: null,
+      satirToplam: null,
+      guven: 1,
+      sonuc: "eksik",
+      katalog: {
+        firma: "",
+        kaynakFirma: "Test Tekstil Üreticisi",
+        uretici: "Test Tekstil Üreticisi",
+        beden: "L",
+        varyant: "Lacivert",
+        dogrulamaDurumu: "? Belirsiz",
+        dayanak: "ad",
+        izinDurumu: "yok",
+        resmiAd: "Örnek tekstil ürünü",
+        marka: "Test Tekstil Üreticisi",
+        aciklama: "",
+        gorseller: [],
+        gorselAdaylari: [],
+        kaynak: "https://manufacturer.example/textile",
+        ozellikler: [
+          { key: "fabric", label: "Kumaş içeriği", value: "%100 pamuk (örnek)" },
+          { key: "care", label: "Yıkama / bakım", value: "Örnek kaynak bakım bilgisi" },
+          { key: "fit", label: "Kesim", value: "Regular (örnek)" },
+        ] as ProductAttributeValue[],
+      },
     },
     visible: ["Test Tekstil Üreticisi", "%100 pamuk (örnek)", "Örnek kaynak bakım bilgisi", "Lacivert", "Beden"],
   },
@@ -69,8 +124,7 @@ function akisEkrani(adim: string, satirlar: unknown[], sonuc?: unknown, beklemeA
 }
 
 function ornekKart() {
-  const parsed = katalogJsonunuOku(JSON.stringify({ satirlar: [cases[0].product] }));
-  return faturaSatiriDurumunuHazirla(faturaSatiriniAktar(parsed.satirlar[0], "Test toptancı"), "");
+  return faturaSatiriDurumunuHazirla(cases[0].row, "");
 }
 
 it("fiyatı yazılmış kart açık onay verilmeden hazır sayılmaz", () => {
@@ -172,15 +226,12 @@ it("taslak kaydından sonra yayınlama ve kartlara dönüş ayrı kalır", () =>
   expect(html).not.toContain('href="/v/offline-test"');
 });
 
-it.each(cases)("$sector: gelen alanlar esnaf ve tüketici kartına taşınır", ({ sector, product, visible }) => {
-  const input = { satirlar: [product] };
-  const parsed = katalogJsonunuOku(JSON.stringify(input));
-  const row = faturaSatiriniAktar(parsed.satirlar[0], "Test toptancı");
+it.each(cases)("$sector: gelen alanlar esnaf ve tüketici kartına taşınır", ({ sector, row, visible }) => {
   const ownerRow = faturaSatiriDurumunuHazirla(row, "");
   state.index = 0;
   state.values = {
     0: "urunler",
-    1: { satirlar: [row], belgeAdedi: 2, belgeToplami: null, tedarikci: "Test toptancı" },
+    1: { satirlar: [row], belgeAdedi: 2, belgeToplami: null, tedarikci: "" },
     2: [ownerRow],
   };
   const html = renderToStaticMarkup(createElement(InvoiceToProducts, {
