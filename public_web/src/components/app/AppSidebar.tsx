@@ -102,9 +102,7 @@ export function AppSidebar() {
   const { globalSearch, setGlobalSearch, hasOwnerStore } = useAppShell();
   const kesfetSayfasi = pathname.startsWith("/kesfet");
   const yonetimMenusuGoster = !kesfetSayfasi || hasOwnerStore;
-  const [faturaModu, setFaturaModu] = useState(
-    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fatura") === "1",
-  );
+  const [faturaModu, setFaturaModu] = useState(false);
 
   useEffect(() => {
     const guncelle = () => {

@@ -102,12 +102,19 @@ vi.mock("next/link", () => ({
     children,
     className,
     onClick,
+    "aria-current": ariaCurrent,
   }: {
     href: string;
     children: ReactNode;
     className?: string;
     onClick?: () => void;
-  }) => createElement("a", { href, className, onClick }, children),
+    "aria-current"?: "page" | "step" | "location" | "date" | "time" | boolean;
+  }) =>
+    createElement(
+      "a",
+      { href, className, onClick, "aria-current": ariaCurrent },
+      children,
+    ),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -586,5 +593,91 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       type: "vixrex:fatura-modu",
       detail: { fatura: false },
     });
+  });
+
+  it("AppSidebar SSR ve ilk hydration renderinda faturaModu=false ile eslesir, mount ve UrunlerPage vixrex:fatura-modu sonrasi ?fatura=1 sekmesini aktif eder", () => {
+    hookHarness.pathname = "/app/urunler";
+
+    resetHarness("passthrough");
+    const ssrHtml = renderToStaticMarkup(createElement(AppSidebar));
+
+    const listeners = new Map<string, Set<(e: Event) => void>>();
+    const mockWindow = {
+      location: { search: "?fatura=1" },
+      addEventListener: vi.fn((type: string, cb: (e: Event) => void) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(cb);
+      }),
+      removeEventListener: vi.fn((type: string, cb: (e: Event) => void) => {
+        listeners.get(type)?.delete(cb);
+      }),
+      dispatchEvent: vi.fn((event: Event) => {
+        for (const cb of listeners.get(event.type) ?? []) cb(event);
+        return true;
+      }),
+    };
+    vi.stubGlobal("window", mockWindow);
+
+    resetHarness("manual");
+    const ilkHydrationHtml = renderToStaticMarkup(createElement(AppSidebar));
+    expect(ilkHydrationHtml).toBe(ssrHtml);
+
+    const faturaLinkMatchIlk = ilkHydrationHtml.match(
+      /<a[^>]*href="\/app\/urunler\?fatura=1"[^>]*>/,
+    );
+    expect(faturaLinkMatchIlk).not.toBeNull();
+    expect(faturaLinkMatchIlk![0]).not.toContain('aria-current="page"');
+    expect(faturaLinkMatchIlk![0]).not.toContain("vixrex-app-sidebar-item-active");
+
+    const urunlerLinkMatchIlk = ilkHydrationHtml.match(
+      /<a[^>]*href="\/app\/urunler"[^>]*>/,
+    );
+    expect(urunlerLinkMatchIlk).not.toBeNull();
+    expect(urunlerLinkMatchIlk![0]).toContain('aria-current="page"');
+    expect(urunlerLinkMatchIlk![0]).toContain("vixrex-app-sidebar-item-active");
+
+    const sidebarCleanups: Array<() => void> = [];
+    for (const effect of hookHarness.effects) {
+      const cleanup = effect();
+      if (typeof cleanup === "function") sidebarCleanups.push(cleanup);
+    }
+
+    const sidebarSetter = hookHarness.stateSetters[0];
+    expect(sidebarSetter).toHaveBeenCalledWith(true);
+
+    sidebarSetter.mockClear();
+    hookHarness.stateValues[0] = false;
+    hookHarness.stateIndex = 0;
+    hookHarness.effects = [];
+    renderToStaticMarkup(createElement(UrunlerPage));
+    for (const effect of hookHarness.effects) effect();
+
+    expect(sidebarSetter).toHaveBeenCalledWith(true);
+
+    resetHarness("state-override", { 0: true });
+    const guncelSidebarHtml = renderToStaticMarkup(createElement(AppSidebar));
+
+    const faturaLinkMatchSon = guncelSidebarHtml.match(
+      /<a[^>]*href="\/app\/urunler\?fatura=1"[^>]*>/,
+    );
+    expect(faturaLinkMatchSon).not.toBeNull();
+    expect(faturaLinkMatchSon![0]).toContain('aria-current="page"');
+    expect(faturaLinkMatchSon![0]).toContain("vixrex-app-sidebar-item-active");
+
+    const urunlerLinkMatchSon = guncelSidebarHtml.match(
+      /<a[^>]*href="\/app\/urunler"[^>]*>/,
+    );
+    expect(urunlerLinkMatchSon).not.toBeNull();
+    expect(urunlerLinkMatchSon![0]).not.toContain('aria-current="page"');
+    expect(urunlerLinkMatchSon![0]).not.toContain("vixrex-app-sidebar-item-active");
+
+    mockWindow.location.search = "";
+    hookHarness.effects = [];
+    resetHarness("manual");
+    renderToStaticMarkup(createElement(UrunlerPage));
+    for (const effect of hookHarness.effects) effect();
+    expect(sidebarSetter).toHaveBeenCalledWith(false);
+
+    for (const cleanup of sidebarCleanups) cleanup();
   });
 });

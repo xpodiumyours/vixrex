@@ -25,17 +25,19 @@ export default function UrunlerPage() {
   const [store, setStore] = useState<Store | null>(null);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState("");
-  const [faturaModu, setFaturaModu] = useState(
-    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fatura") === "1",
-  );
+  const [faturaModu, setFaturaModu] = useState(false);
 
   useEffect(() => {
-    const sync = () => setFaturaModu(new URLSearchParams(window.location.search).get("fatura") === "1");
+    const sync = () => {
+      const aktif = new URLSearchParams(window.location.search).get("fatura") === "1";
+      setFaturaModu(aktif);
+      window.dispatchEvent(new CustomEvent("vixrex:fatura-modu", { detail: { fatura: aktif } }));
+    };
     const onEvent = (e: Event) => {
       const detay = (e as CustomEvent<{ fatura?: boolean }>).detail;
       if (typeof detay?.fatura === "boolean") setFaturaModu(detay.fatura);
-      else sync();
     };
+    sync();
     window.addEventListener("popstate", sync);
     window.addEventListener("vixrex:fatura-modu", onEvent);
     return () => {
