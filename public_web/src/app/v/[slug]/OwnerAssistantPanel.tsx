@@ -257,6 +257,20 @@ export default function OwnerAssistantPanel({
   }, [acik]);
 
   useEffect(() => {
+    const masaustuOnizleme = masaustu && !acik;
+    document.body.classList.toggle("vixrex-owner-onizleme", masaustuOnizleme);
+    if (masaustuOnizleme) {
+      document.documentElement.style.setProperty("--owner-rail-w", "0px");
+    } else {
+      document.documentElement.style.removeProperty("--owner-rail-w");
+    }
+    return () => {
+      document.body.classList.remove("vixrex-owner-onizleme");
+      document.documentElement.style.removeProperty("--owner-rail-w");
+    };
+  }, [masaustu, acik]);
+
+  useEffect(() => {
     document.body.classList.toggle("vixrex-asistan-mobil-acik", mobilPanelAcik);
     return () => document.body.classList.remove("vixrex-asistan-mobil-acik");
   }, [mobilPanelAcik]);
@@ -753,7 +767,7 @@ export default function OwnerAssistantPanel({
 
       {/* Sayfada dolaşan rehber — panel açık ve bir alan seçiliyken,
        * hedef alanın üzerinde/yanında görünür (bkz. SpotlightGuide). */}
-      {seciliAlan && !(!masaustu && haritaAcik) && (
+      {seciliAlan && !(!masaustu && haritaAcik) && !(masaustu && !acik) && (
         <SpotlightGuide
           seciliAlan={seciliAlan}
           geriAliniyor={fieldRestore.geriAliniyor}

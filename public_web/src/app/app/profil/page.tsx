@@ -35,6 +35,18 @@ function YardimIkonu() {
 function KalkanIkonu() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6l-7-3Z" /></svg>;
 }
+function VitrinIkonu() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 9 5 4h14l2 5" /><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" /><path d="M5 12v8h14v-8" /></svg>;
+}
+function FaturaIkonu() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 2-1.3V8Z" /><path d="M14 2v6h6M8 13h8M8 9h4" /></svg>;
+}
+function UrunlerIkonu() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5" /><rect x="14" y="4" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>;
+}
+function BildirimIkonu() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>;
+}
 function OkIkonu() {
   return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>;
 }
@@ -158,6 +170,13 @@ export default function ProfilPage() {
           </div>
 
           <div className="space-y-2.5">
+            <p className="px-1 text-[11px] font-extrabold uppercase tracking-[0.1em] text-lp-muted">Mağaza Yönetimi</p>
+            {storeSlug ? (
+              <Link href={`/v/${encodeURIComponent(storeSlug)}?editor=1`} className="flex items-center gap-3.5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-lp-muted hover:bg-lp-surface-soft"><VitrinIkonu /><span className="flex-1 text-[14px] font-bold text-lp-text">Vitrinimi Düzenle</span><OkIkonu /></Link>
+            ) : null}
+            <Link href="/app/urunler?fatura=1" className="flex items-center gap-3.5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-lp-muted hover:bg-lp-surface-soft"><FaturaIkonu /><span className="flex-1 text-[14px] font-bold text-lp-text">Faturadan Ürün Ekle</span><OkIkonu /></Link>
+            <Link href="/app/urunler" className="flex items-center gap-3.5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-lp-muted hover:bg-lp-surface-soft"><UrunlerIkonu /><span className="flex-1 text-[14px] font-bold text-lp-text">Ürünlerim</span><OkIkonu /></Link>
+            <Link href="/app/bildirimler" className="flex items-center gap-3.5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-lp-muted hover:bg-lp-surface-soft"><BildirimIkonu /><span className="flex-1 text-[14px] font-bold text-lp-text">Bildirimler</span><OkIkonu /></Link>
             <Link href="/app/ayarlar" className="flex items-center gap-3.5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-lp-muted hover:bg-lp-surface-soft"><AyarIkonu /><span className="flex-1 text-[14px] font-bold text-lp-text">Uygulama Ayarları</span><OkIkonu /></Link>
             <Link href="/yardim" className="flex items-center gap-3.5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-lp-muted hover:bg-lp-surface-soft"><YardimIkonu /><span className="flex-1 text-[14px] font-bold text-lp-text">Kullanım Bilgisi & Destek</span><OkIkonu /></Link>
             <Link href="/legal/privacy" className="flex items-center gap-3.5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-lp-muted hover:bg-lp-surface-soft"><KalkanIkonu /><span className="flex-1 text-[14px] font-bold text-lp-text">Gizlilik ve Güvenlik politikası</span><OkIkonu /></Link>

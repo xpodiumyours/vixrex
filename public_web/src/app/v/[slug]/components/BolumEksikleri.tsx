@@ -116,8 +116,11 @@ export function BolumEksikleri({
   const alanlar = seritAlanlari(bolum, taslak);
   if (alanlar.length === 0) return null;
 
+  const heroSarmalayicili = bolum === "hero" && !sade;
+
   const icerik = (
     <div
+      {...(heroSarmalayicili ? {} : { "data-vixrex-sahip-serit": "true" })}
       className={
         sade
           ? "mt-2"
@@ -154,10 +157,12 @@ export function BolumEksikleri({
     </div>
   );
 
-  if (bolum === "hero" && !sade) {
+  if (heroSarmalayicili) {
     return (
-      <div className="z-10 w-full max-w-7xl mx-auto px-4 pb-4 sm:px-6 lg:px-8">
-        {icerik}
+      <div data-vixrex-sahip-serit="true" className="z-10 w-full">
+        <div className="z-10 w-full max-w-7xl mx-auto px-4 pb-4 sm:px-6 lg:px-8">
+          {icerik}
+        </div>
       </div>
     );
   }
@@ -187,6 +192,7 @@ export function BolumIskeleti({ bolum, taslak, ownerMode }: Props) {
     // bölümle iskelet asla birlikte çizilmez, kimlik çakışmaz.
     <section
       id={SECTION_DOM_ID[bolum]}
+      data-vixrex-sahip-serit="true"
       className={
         oneCikanKenarIsareti
           ? "max-w-7xl mx-auto px-6 sm:px-8 py-4 lg:relative lg:h-0 lg:py-0"

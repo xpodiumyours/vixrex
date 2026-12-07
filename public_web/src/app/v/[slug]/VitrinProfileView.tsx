@@ -466,7 +466,7 @@ export default function VitrinProfileView({
       {/* ===== HERO ===== */}
       <section
         id="ust-bolum"
-        className={`relative w-full min-h-[380px] sm:min-h-[440px] flex flex-col justify-end overflow-hidden ${isPreviewMode ? "pt-[112px] lg:pt-0" : "pt-[76px] lg:pt-0"} lg:min-h-[420px] xl:min-h-[440px]`}
+        className={`relative w-full min-h-[380px] sm:min-h-[440px] flex flex-col justify-end overflow-hidden ${isPreviewMode ? "pt-[112px]" : "pt-[76px]"} ${ownerMode ? "lg:pt-[88px]" : "lg:pt-0"} lg:min-h-[420px] xl:min-h-[440px]`}
       >
         {/* Kapak yoksa SAHTE FOTOĞRAF BASILMAZ.
             Eskiden burada sabit bir Unsplash adresi vardı: kapak
@@ -625,7 +625,7 @@ export default function VitrinProfileView({
                 detay arkada. Kısa konum yukarı taşındı (kimlik satırına),
                 burada yalnız TAM adres kaldı. */}
             {(displayAddress || displayEmail || workingHoursToday || showRating) && (
-              <div style={camStil} className="vitrin-glass flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2 text-xs text-slate-400/90 sm:px-4">
+              <div style={camStil} className="vitrin-glass inline-flex w-fit max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2 text-xs text-slate-400/90 sm:px-4">
                 {displayAddress && (
                   <span {...editableProps("adres", ownerMode)} className="flex items-center gap-1.5">
                     <VitrinIkon ad="konum" className="h-3.5 w-3.5 shrink-0" /> {displayAddress}
