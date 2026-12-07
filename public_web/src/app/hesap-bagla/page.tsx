@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { resolveHesapBaglaGbpAction } from "@/lib/googleBusinessProfileSync";
 
 export default function HesapBaglaPage() {
   const router = useRouter();
@@ -14,9 +15,9 @@ export default function HesapBaglaPage() {
     let iptal = false;
 
     async function tamamla() {
-      const slug = new URLSearchParams(window.location.search)
-        .get("slug")
-        ?.trim();
+      const searchParams = new URLSearchParams(window.location.search);
+      const slug = searchParams.get("slug")?.trim();
+      const gbpMode = searchParams.get("gbp")?.trim() ?? "";
       if (!slug) {
         setHata("Vitrin bilgisi eksik.");
         return;
@@ -46,7 +47,11 @@ export default function HesapBaglaPage() {
         return;
       }
 
-      if (session.provider_token && !gbpSyncAttemptedRef.current) {
+      const gbpAction = resolveHesapBaglaGbpAction(
+        gbpMode,
+        Boolean(session.provider_token),
+      );
+      if (gbpAction.shouldSyncOnCallback && !gbpSyncAttemptedRef.current) {
         gbpSyncAttemptedRef.current = true;
         try {
           await fetch("/api/account/google-business-sync", {
@@ -65,7 +70,7 @@ export default function HesapBaglaPage() {
       }
 
       if (iptal) return;
-      router.replace(`/v/${encodeURIComponent(slug)}?editor=1`);
+      router.replace(`/v/${encodeURIComponent(slug)}?${gbpAction.redirectQuery}`);
     }
 
     void tamamla();

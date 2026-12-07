@@ -12,6 +12,11 @@ import {
   diakritiksizParcaIceriyorMu,
   kural32TemizKonumMetni,
 } from "@/lib/productCardPresentation";
+import {
+  buildGbpLocationPatchPayload,
+  mapGbpWriteErrorToShopkeeperMessage,
+  normalizeGbpLocationResourceName,
+} from "@/lib/googleBusinessProfileSync";
 
 export const dynamic = "force-dynamic";
 
@@ -53,12 +58,17 @@ interface StoreSyncRow {
   name: string;
   user_id: string | null;
   is_demo: boolean | null;
+  is_published?: boolean | null;
   phone: string | null;
   whatsapp: string | null;
   address: string | null;
   province_name: string | null;
   district_name: string | null;
+  description?: string | null;
+  corporate_bio?: string | null;
+  working_hours?: unknown;
   google_business_link: string | null;
+  google_business_location_name?: string | null;
   business_verified_at: string | null;
 }
 
@@ -184,10 +194,328 @@ function resolveGbpMapsUri(
   return null;
 }
 
-export async function POST(request: NextRequest) {
-  let govde: { slug?: unknown; providerToken?: unknown };
+type RateLimitOutcome =
+  | { allowed: true }
+  | { allowed: false; status: 429 | 503; sebep: "RATE_LIMITED" | "RATE_LIMIT_UNAVAILABLE" };
+
+async function checkSyncRateLimit(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  clientKey: string,
+): Promise<RateLimitOutcome> {
+  let limitData: unknown;
+  let limitError: { message: string } | null = null;
   try {
-    govde = (await request.json()) as { slug?: unknown; providerToken?: unknown };
+    const rpcResult = await admin.rpc("consume_assistant_request", {
+      p_client_key: clientKey,
+      p_max_requests: 5,
+      p_window_seconds: 3600,
+    });
+    limitData = rpcResult.data;
+    limitError = rpcResult.error;
+  } catch {
+    return { allowed: false, status: 503, sebep: "RATE_LIMIT_UNAVAILABLE" };
+  }
+
+  if (limitError) {
+    return { allowed: false, status: 503, sebep: "RATE_LIMIT_UNAVAILABLE" };
+  }
+
+  const limitRow = (Array.isArray(limitData) ? limitData[0] : limitData) as
+    | boolean
+    | { allowed?: unknown }
+    | null
+    | undefined;
+  const allowed =
+    typeof limitRow === "boolean"
+      ? limitRow
+      : limitRow && typeof limitRow.allowed === "boolean"
+        ? limitRow.allowed
+        : null;
+
+  if (allowed === null) {
+    return { allowed: false, status: 503, sebep: "RATE_LIMIT_UNAVAILABLE" };
+  }
+  if (!allowed) {
+    return { allowed: false, status: 429, sebep: "RATE_LIMITED" };
+  }
+  return { allowed: true };
+}
+
+type GbpLocationLookupResult =
+  | { ok: true; location: GbpLocation }
+  | { ok: false; sebep: "GBP_UNAVAILABLE"; status: number }
+  | { ok: false; sebep: "NO_LOCATION" | "MULTIPLE_LOCATIONS" };
+
+async function fetchMatchingGbpLocation(
+  providerToken: string,
+  store: Pick<StoreSyncRow, "phone" | "whatsapp">,
+): Promise<GbpLocationLookupResult> {
+  let accountsRes: Response;
+  try {
+    accountsRes = await fetch(
+      "https://mybusinessaccountmanagement.googleapis.com/v1/accounts",
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${providerToken}` },
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+  } catch {
+    return { ok: false, sebep: "GBP_UNAVAILABLE", status: 0 };
+  }
+
+  if (!accountsRes.ok) {
+    return { ok: false, sebep: "GBP_UNAVAILABLE", status: accountsRes.status };
+  }
+
+  const accountsPayload = (await accountsRes.json().catch(() => ({}))) as {
+    accounts?: GbpAccount[];
+  };
+  const accounts = (Array.isArray(accountsPayload.accounts) ? accountsPayload.accounts : [])
+    .map((acc) => ({
+      name: typeof acc?.name === "string" ? acc.name.trim() : "",
+    }))
+    .filter((acc) => GBP_ACCOUNT_NAME_RE.test(acc.name))
+    .slice(0, 3);
+
+  if (accounts.length === 0) {
+    return { ok: false, sebep: "NO_LOCATION" };
+  }
+
+  const locations: GbpLocation[] = [];
+  let failedStatus: number | null = null;
+  for (const account of accounts) {
+    try {
+      const locRes = await fetch(
+        `https://mybusinessbusinessinformation.googleapis.com/v1/${account.name}/locations?readMask=name,title,storeCode,storefrontAddress,latlng,phoneNumbers,metadata&pageSize=50`,
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${providerToken}` },
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+      if (!locRes.ok) {
+        failedStatus = locRes.status;
+        continue;
+      }
+      const locPayload = (await locRes.json().catch(() => ({}))) as {
+        locations?: GbpLocation[];
+      };
+      if (Array.isArray(locPayload.locations)) {
+        locations.push(...locPayload.locations);
+      }
+    } catch {
+      failedStatus = failedStatus ?? 0;
+    }
+  }
+
+  if (locations.length === 0 && failedStatus !== null) {
+    return { ok: false, sebep: "GBP_UNAVAILABLE", status: failedStatus };
+  }
+
+  const matchResult = selectMatchingLocation(locations, store);
+  if (!matchResult.selected || !matchResult.selected.name) {
+    return { ok: false, sebep: matchResult.reason ?? "NO_LOCATION" };
+  }
+
+  return { ok: true, location: matchResult.selected };
+}
+
+function pickDraftOrStoreText(
+  draftValue: unknown,
+  storeValue: string | null | undefined,
+): string | null {
+  if (typeof draftValue === "string" && draftValue.trim().length > 0) {
+    return draftValue;
+  }
+  return storeValue ?? null;
+}
+
+async function handleGbpPush(args: {
+  admin: ReturnType<typeof getSupabaseAdmin>;
+  store: StoreSyncRow;
+  providerToken: string;
+}) {
+  const { admin, store, providerToken } = args;
+  if (!providerToken) {
+    return NextResponse.json(
+      {
+        tamam: false,
+        sebep: "NO_PROVIDER_TOKEN",
+        hata: "Google İşletme Profili bağlantısı gerekli.",
+      },
+      { status: 401 },
+    );
+  }
+
+  const rateLimit = await checkSyncRateLimit(admin, `gbp-push:${store.id}`);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      {
+        tamam: false,
+        sebep: rateLimit.sebep,
+        hata:
+          rateLimit.status === 429
+            ? "Çok sık Google Haritalar güncellemesi yaptın. Lütfen bir saat sonra tekrar dene."
+            : "Hız sınırı servisi şu an yanıt vermiyor. Lütfen biraz sonra tekrar dene.",
+      },
+      { status: rateLimit.status },
+    );
+  }
+
+  const bookingQuery = admin.from("booking_settings");
+  const hasBookingSelect =
+    Boolean(bookingQuery) &&
+    typeof (bookingQuery as unknown as { select?: unknown }).select === "function";
+
+  const [draftRes, bookingRes] = await Promise.all([
+    admin
+      .from("store_working_drafts")
+      .select("draft_data")
+      .eq("store_id", store.id)
+      .maybeSingle<{ draft_data?: Record<string, unknown> | null }>(),
+    hasBookingSelect
+      ? bookingQuery
+          .select("working_hours")
+          .eq("store_id", store.id)
+          .maybeSingle<{ working_hours?: unknown }>()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const draftData =
+    draftRes.data?.draft_data && typeof draftRes.data.draft_data === "object"
+      ? draftRes.data.draft_data
+      : null;
+
+  const { patchBody, updateMask, updatedLabels, websiteSkippedDraft } =
+    buildGbpLocationPatchPayload({
+      storeId: store.id,
+      slug: store.slug,
+      isPublished: store.is_published === true,
+      isDemo: store.is_demo === true,
+      description: pickDraftOrStoreText(draftData?.description, store.description),
+      corporateBio: pickDraftOrStoreText(draftData?.corporate_bio, store.corporate_bio),
+      phone: pickDraftOrStoreText(draftData?.phone, store.phone),
+      whatsapp: pickDraftOrStoreText(draftData?.whatsapp, store.whatsapp),
+      storeWorkingHours: draftData?.working_hours ?? store.working_hours ?? null,
+      bookingWorkingHours: bookingRes.data?.working_hours ?? null,
+    });
+
+  if (updateMask.length === 0) {
+    return NextResponse.json(
+      {
+        tamam: false,
+        sebep: "NOTHING_TO_SYNC",
+        hata: "Google Haritalar'a gönderilecek açıklama, telefon, çalışma saati veya yayınlanmış vitrin adresi bulunamadı.",
+      },
+      { status: 400 },
+    );
+  }
+
+  let normalizedLocation = store.google_business_location_name
+    ? normalizeGbpLocationResourceName(store.google_business_location_name)
+    : null;
+
+  if (!normalizedLocation) {
+    const locLookup = await fetchMatchingGbpLocation(providerToken, store);
+    if (!locLookup.ok) {
+      if (locLookup.sebep === "GBP_UNAVAILABLE") {
+        const mapped = mapGbpWriteErrorToShopkeeperMessage(locLookup.status);
+        return NextResponse.json(
+          { tamam: false, sebep: mapped.sebep, status: locLookup.status, hata: mapped.hata },
+          { status: mapped.httpStatus },
+        );
+      }
+      return NextResponse.json(
+        {
+          tamam: false,
+          sebep: "NO_GBP_LOCATION",
+          hata:
+            locLookup.sebep === "MULTIPLE_LOCATIONS"
+              ? "Google hesabında birden fazla İşletme Profili bulundu; önce vitrin adresini Google ile eşleştir."
+              : "Google hesabında bu vitrinle eşleşen doğrulanmış bir İşletme Profili bulunamadı.",
+        },
+        { status: 404 },
+      );
+    }
+    normalizedLocation = normalizeGbpLocationResourceName(
+      String(locLookup.location.name ?? ""),
+    );
+  }
+
+  if (!normalizedLocation) {
+    return NextResponse.json(
+      {
+        tamam: false,
+        sebep: "NO_GBP_LOCATION",
+        hata: "Google hesabında bu vitrinle eşleşen doğrulanmış bir İşletme Profili bulunamadı.",
+      },
+      { status: 404 },
+    );
+  }
+
+  let patchRes: Response;
+  try {
+    patchRes = await fetch(
+      `https://mybusinessbusinessinformation.googleapis.com/v1/${normalizedLocation}?updateMask=${encodeURIComponent(updateMask.join(","))}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${providerToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(patchBody),
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+  } catch {
+    const mapped = mapGbpWriteErrorToShopkeeperMessage(0);
+    return NextResponse.json(
+      { tamam: false, sebep: mapped.sebep, status: 0, hata: mapped.hata },
+      { status: mapped.httpStatus },
+    );
+  }
+
+  if (!patchRes.ok) {
+    const rawBody = await patchRes.text().catch(() => "");
+    const mapped = mapGbpWriteErrorToShopkeeperMessage(patchRes.status, rawBody);
+    return NextResponse.json(
+      { tamam: false, sebep: mapped.sebep, status: patchRes.status, hata: mapped.hata },
+      { status: mapped.httpStatus },
+    );
+  }
+
+  if (!store.google_business_location_name) {
+    await admin
+      .from("stores")
+      .update({ google_business_location_name: normalizedLocation })
+      .eq("id", store.id);
+  }
+
+  const baseMesaj = `Google Haritalar kaydın güncellendi (${updatedLabels.join(", ")}).`;
+  const mesaj = websiteSkippedDraft
+    ? `${baseMesaj} Vitrin yayınlandığında web sitesi adresin de otomatik eklenecek.`
+    : baseMesaj;
+
+  return NextResponse.json({
+    tamam: true,
+    direction: "push",
+    updatedFields: updateMask,
+    updatedLabels,
+    websiteSkippedDraft,
+    locationName: normalizedLocation,
+    mesaj,
+  });
+}
+
+export async function POST(request: NextRequest) {
+  let govde: { slug?: unknown; providerToken?: unknown; direction?: unknown };
+  try {
+    govde = (await request.json()) as {
+      slug?: unknown;
+      providerToken?: unknown;
+      direction?: unknown;
+    };
   } catch {
     return NextResponse.json({ tamam: false, hata: "Geçersiz istek." }, { status: 400 });
   }
@@ -195,6 +523,7 @@ export async function POST(request: NextRequest) {
   const slug = typeof govde.slug === "string" ? govde.slug.trim() : "";
   const providerToken =
     typeof govde.providerToken === "string" ? govde.providerToken.trim() : "";
+  const direction = govde.direction === "push" ? "push" : "pull";
   const bearerToken = request.headers
     .get("authorization")
     ?.replace(/^Bearer\s+/i, "")
@@ -247,7 +576,7 @@ export async function POST(request: NextRequest) {
   const { data: store, error: storeError } = await admin
     .from("stores")
     .select(
-      "id, slug, name, user_id, is_demo, phone, whatsapp, address, province_name, district_name, google_business_link, business_verified_at",
+      "id, slug, name, user_id, is_demo, is_published, phone, whatsapp, address, province_name, district_name, description, corporate_bio, working_hours, google_business_link, google_business_location_name, business_verified_at",
     )
     .eq("slug", slug)
     .maybeSingle<StoreSyncRow>();
@@ -293,6 +622,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (direction === "push") {
+    return handleGbpPush({ admin, store, providerToken });
+  }
+
   if (!providerToken) {
     return NextResponse.json({
       tamam: false,
@@ -301,147 +634,32 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  let limitData: unknown;
-  let limitError: { message: string } | null = null;
-  try {
-    const rpcResult = await admin.rpc("consume_assistant_request", {
-      p_client_key: `gbp-sync:${store.id}`,
-      p_max_requests: 5,
-      p_window_seconds: 3600,
-    });
-    limitData = rpcResult.data;
-    limitError = rpcResult.error;
-  } catch {
+  const rateLimit = await checkSyncRateLimit(admin, `gbp-sync:${store.id}`);
+  if (!rateLimit.allowed) {
     return NextResponse.json(
-      { tamam: false, sebep: "RATE_LIMIT_UNAVAILABLE", yedek: "gps" },
-      { status: 503 },
+      { tamam: false, sebep: rateLimit.sebep, yedek: "gps" },
+      { status: rateLimit.status },
     );
   }
 
-  if (limitError) {
-    return NextResponse.json(
-      { tamam: false, sebep: "RATE_LIMIT_UNAVAILABLE", yedek: "gps" },
-      { status: 503 },
-    );
-  }
-
-  const limitRow = (Array.isArray(limitData) ? limitData[0] : limitData) as
-    | boolean
-    | { allowed?: unknown }
-    | null
-    | undefined;
-  const allowed =
-    typeof limitRow === "boolean"
-      ? limitRow
-      : limitRow && typeof limitRow.allowed === "boolean"
-        ? limitRow.allowed
-        : null;
-
-  if (allowed === null) {
-    return NextResponse.json(
-      { tamam: false, sebep: "RATE_LIMIT_UNAVAILABLE", yedek: "gps" },
-      { status: 503 },
-    );
-  }
-  if (!allowed) {
-    return NextResponse.json(
-      { tamam: false, sebep: "RATE_LIMITED", yedek: "gps" },
-      { status: 429 },
-    );
-  }
-
-  let accountsRes: Response;
-  try {
-    accountsRes = await fetch(
-      "https://mybusinessaccountmanagement.googleapis.com/v1/accounts",
-      {
-        method: "GET",
-        headers: { Authorization: `Bearer ${providerToken}` },
-        signal: AbortSignal.timeout(5000),
-      },
-    );
-  } catch {
-    return NextResponse.json({
-      tamam: false,
-      sebep: "GBP_UNAVAILABLE",
-      status: 0,
-      yedek: "gps",
-    });
-  }
-
-  if (!accountsRes.ok) {
-    return NextResponse.json({
-      tamam: false,
-      sebep: "GBP_UNAVAILABLE",
-      status: accountsRes.status,
-      yedek: "gps",
-    });
-  }
-
-  const accountsPayload = (await accountsRes.json().catch(() => ({}))) as {
-    accounts?: GbpAccount[];
-  };
-  const accounts = (Array.isArray(accountsPayload.accounts) ? accountsPayload.accounts : [])
-    .map((acc) => ({
-      name: typeof acc?.name === "string" ? acc.name.trim() : "",
-    }))
-    .filter((acc) => GBP_ACCOUNT_NAME_RE.test(acc.name))
-    .slice(0, 3);
-
-  if (accounts.length === 0) {
-    return NextResponse.json({
-      tamam: false,
-      sebep: "NO_LOCATION",
-      yedek: "gps",
-    });
-  }
-
-  const locations: GbpLocation[] = [];
-  let failedStatus: number | null = null;
-  for (const account of accounts) {
-    try {
-      const locRes = await fetch(
-        `https://mybusinessbusinessinformation.googleapis.com/v1/${account.name}/locations?readMask=name,title,storeCode,storefrontAddress,latlng,phoneNumbers,metadata&pageSize=50`,
-        {
-          method: "GET",
-          headers: { Authorization: `Bearer ${providerToken}` },
-          signal: AbortSignal.timeout(5000),
-        },
-      );
-      if (!locRes.ok) {
-        failedStatus = locRes.status;
-        continue;
-      }
-      const locPayload = (await locRes.json().catch(() => ({}))) as {
-        locations?: GbpLocation[];
-      };
-      if (Array.isArray(locPayload.locations)) {
-        locations.push(...locPayload.locations);
-      }
-    } catch {
-      failedStatus = failedStatus ?? 0;
+  const locLookup = await fetchMatchingGbpLocation(providerToken, store);
+  if (!locLookup.ok) {
+    if (locLookup.sebep === "GBP_UNAVAILABLE") {
+      return NextResponse.json({
+        tamam: false,
+        sebep: "GBP_UNAVAILABLE",
+        status: locLookup.status,
+        yedek: "gps",
+      });
     }
-  }
-
-  if (locations.length === 0 && failedStatus !== null) {
     return NextResponse.json({
       tamam: false,
-      sebep: "GBP_UNAVAILABLE",
-      status: failedStatus,
+      sebep: locLookup.sebep,
       yedek: "gps",
     });
   }
 
-  const matchResult = selectMatchingLocation(locations, store);
-  if (!matchResult.selected || !matchResult.selected.name) {
-    return NextResponse.json({
-      tamam: false,
-      sebep: matchResult.reason ?? "NO_LOCATION",
-      yedek: "gps",
-    });
-  }
-
-  const selected = matchResult.selected;
+  const selected = locLookup.location;
   const selectedLocationName = String(selected.name ?? "").trim();
   if (!GBP_LOCATION_NAME_RE.test(selectedLocationName)) {
     return NextResponse.json({

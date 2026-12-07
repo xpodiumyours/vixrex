@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { blogYayindaMi } from "@/data/blogYazilari";
 import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
+import { GOOGLE_PLAY_APP_URL } from "@/lib/jsonLd";
 
 /**
  * Platform altbilgisi (envanter §2.11) — aynı zamanda #346'nın çözümü.
@@ -86,6 +87,25 @@ export function SiteFooter() {
             Hesap ve Veri Silme
           </Link>
         </nav>
+
+        <a
+          href={GOOGLE_PLAY_APP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Vixrex Android uygulamasını Google Play'den İndir"
+          className="inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-lp-primary/45 bg-lp-surface-soft px-4 py-2 text-[13px] font-bold text-lp-text transition-colors hover:border-lp-primary hover:bg-lp-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-secondary"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            focusable="false"
+            className="h-4 w-4 shrink-0 text-lp-secondary"
+            fill="currentColor"
+          >
+            <path d="M4.5 3.65a1.25 1.25 0 0 1 1.9-.1l13.2 7.6a1 1 0 0 1 0 1.73l-13.2 7.6A1.25 1.25 0 0 1 4.5 19.4V3.65Z" />
+          </svg>
+          <span>{"Google Play'den İndir"}</span>
+        </a>
       </div>
     </footer>
   );
