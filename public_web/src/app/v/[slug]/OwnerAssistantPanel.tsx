@@ -34,6 +34,7 @@ import { yonetimOnerileriUret } from "@/lib/yonetimOnerileri";
 import { supabase } from "@/lib/supabase";
 import { ensureAnonymousSession } from "@/lib/assistantConversation";
 import { safeParseJson } from "@/lib/products";
+import { shouldStartGbpOAuthRedirect } from "@/lib/googleBusinessProfileSync";
 import OwnerEditorBar from "./components/OwnerEditorBar";
 
 // Vixrex Asistan — sahip paneli (implementation_plan.md Commit 9;
@@ -411,6 +412,8 @@ export default function OwnerAssistantPanel({
   const [galeriAcik, setGaleriAcik] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [googleIsletmeLoading, setGoogleIsletmeLoading] = useState(false);
+  const [googlePushYukleniyor, setGooglePushYukleniyor] = useState(false);
+  const gbpPushOtoTetiklendiRef = useRef(false);
   const router = useRouter();
   const alanSecRef = useRef(alanSec);
   const masaustuRef = useRef(masaustu);
@@ -759,6 +762,42 @@ export default function OwnerAssistantPanel({
     );
   };
 
+  const startGoogleBusinessOAuth = useCallback(
+    async (
+      gbpMode: "1" | "push",
+      existingSession: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"],
+      fallbackErrorMessage: string,
+    ): Promise<boolean> => {
+      let activeSession = existingSession;
+      if (!activeSession) {
+        const { data: anonData, error: anonError } = await supabase.auth.signInAnonymously();
+        if (anonError) {
+          mesajEkle("asistan", fallbackErrorMessage);
+          return false;
+        }
+        activeSession = anonData?.session ?? null;
+      }
+
+      const oauthOptions = {
+        scopes: "https://www.googleapis.com/auth/business.manage",
+        queryParams: { include_granted_scopes: "true" },
+        redirectTo: `${window.location.origin}/hesap-bagla?slug=${encodeURIComponent(slug)}&gbp=${gbpMode}`,
+      };
+
+      const isAnonymous = !activeSession || activeSession.user?.is_anonymous === true;
+      const { error: oauthError } = isAnonymous
+        ? await supabase.auth.linkIdentity({ provider: "google", options: oauthOptions })
+        : await supabase.auth.signInWithOAuth({ provider: "google", options: oauthOptions });
+
+      if (oauthError) {
+        mesajEkle("asistan", fallbackErrorMessage);
+        return false;
+      }
+      return true;
+    },
+    [slug, mesajEkle],
+  );
+
   const handleGoogleIsletmeBagla = async () => {
     setGoogleIsletmeLoading(true);
     try {
@@ -808,19 +847,12 @@ export default function OwnerAssistantPanel({
           new URLSearchParams(window.location.search).get("gbp") !== "1";
 
         if (scopeEksikMi) {
-          const { error: scopeOauthError } = await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-              scopes: "https://www.googleapis.com/auth/business.manage",
-              queryParams: { include_granted_scopes: "true" },
-              redirectTo: `${window.location.origin}/hesap-bagla?slug=${encodeURIComponent(slug)}&gbp=1`,
-            },
-          });
-          if (scopeOauthError) {
-            mesajEkle(
-              "asistan",
-              "Google bağlantısı başlatılamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
-            );
+          const started = await startGoogleBusinessOAuth(
+            "1",
+            session,
+            "Google bağlantısı başlatılamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
+          );
+          if (!started) {
             setGoogleIsletmeLoading(false);
           }
           return;
@@ -834,36 +866,12 @@ export default function OwnerAssistantPanel({
         return;
       }
 
-      let activeSession = session;
-      if (!activeSession) {
-        const { data: anonData, error: anonError } = await supabase.auth.signInAnonymously();
-        if (anonError) {
-          mesajEkle(
-            "asistan",
-            "Google bağlantısı başlatılamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
-          );
-          setGoogleIsletmeLoading(false);
-          return;
-        }
-        activeSession = anonData?.session ?? null;
-      }
-
-      const oauthOptions = {
-        scopes: "https://www.googleapis.com/auth/business.manage",
-        queryParams: { include_granted_scopes: "true" },
-        redirectTo: `${window.location.origin}/hesap-bagla?slug=${encodeURIComponent(slug)}&gbp=1`,
-      };
-
-      const isAnonymous = !activeSession || activeSession.user?.is_anonymous === true;
-      const { error: oauthError } = isAnonymous
-        ? await supabase.auth.linkIdentity({ provider: "google", options: oauthOptions })
-        : await supabase.auth.signInWithOAuth({ provider: "google", options: oauthOptions });
-
-      if (oauthError) {
-        mesajEkle(
-          "asistan",
-          "Google bağlantısı başlatılamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
-        );
+      const started = await startGoogleBusinessOAuth(
+        "1",
+        session,
+        "Google bağlantısı başlatılamadı; hemen aşağıdaki GPS düğmesiyle açık adresini tek tıkla alabilirsin.",
+      );
+      if (!started) {
         setGoogleIsletmeLoading(false);
       }
     } catch {
@@ -874,6 +882,131 @@ export default function OwnerAssistantPanel({
       setGoogleIsletmeLoading(false);
     }
   };
+
+  const handleGoogleIsletmePush = useCallback(
+    async (initialGbpParam?: string) => {
+      setGooglePushYukleniyor(true);
+      try {
+        const gbpParam =
+          initialGbpParam ??
+          (typeof window !== "undefined" && window.location?.search
+            ? new URLSearchParams(window.location.search).get("gbp")
+            : null);
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (session && session.user && !session.user.is_anonymous && session.provider_token) {
+          const res = await fetch("/api/account/google-business-sync", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({
+              slug,
+              providerToken: session.provider_token,
+              direction: "push",
+            }),
+          });
+          const payload = (await res.json().catch(() => null)) as {
+            tamam?: boolean;
+            sebep?: string;
+            mesaj?: string;
+            hata?: string;
+          } | null;
+
+          if (res.ok && payload?.tamam === true) {
+            mesajEkle(
+              "asistan",
+              payload.mesaj || "Google Haritalar kaydın Vixrex vitrin bilgilerinle güncellendi.",
+            );
+            router.refresh();
+            setGooglePushYukleniyor(false);
+            return;
+          }
+
+          if (
+            shouldStartGbpOAuthRedirect({
+              status: res.status,
+              sebep: payload?.sebep,
+              gbpParam,
+              hasProviderToken: true,
+            })
+          ) {
+            const started = await startGoogleBusinessOAuth(
+              "push",
+              session,
+              "Google İşletme Profili yazma izni başlatılamadı. Lütfen tekrar dene.",
+            );
+            if (!started) {
+              setGooglePushYukleniyor(false);
+            }
+            return;
+          }
+
+          mesajEkle(
+            "asistan",
+            payload?.hata ||
+              "Google Haritalar kaydı şu an güncellenemedi. Lütfen bilgilerini kontrol edip tekrar dene.",
+          );
+          setGooglePushYukleniyor(false);
+          return;
+        }
+
+        if (
+          !shouldStartGbpOAuthRedirect({
+            gbpParam,
+            hasProviderToken: false,
+          })
+        ) {
+          mesajEkle(
+            "asistan",
+            "Google İşletme Profili yazma izni alınamadı. Google hesabını yeniden bağlayıp tekrar dene.",
+          );
+          setGooglePushYukleniyor(false);
+          return;
+        }
+
+        const started = await startGoogleBusinessOAuth(
+          "push",
+          session,
+          "Google İşletme Profili bağlantısı başlatılamadı. Lütfen tekrar dene.",
+        );
+        if (!started) {
+          setGooglePushYukleniyor(false);
+        }
+      } catch {
+        mesajEkle(
+          "asistan",
+          "Google Haritalar güncellemesi sırasında bir hata oluştu. Lütfen tekrar dene.",
+        );
+        setGooglePushYukleniyor(false);
+      }
+    },
+    [slug, mesajEkle, router, startGoogleBusinessOAuth],
+  );
+
+  useEffect(() => {
+    if (gbpPushOtoTetiklendiRef.current) return;
+    if (typeof window === "undefined" || !window.location?.search) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("gbp") !== "push") return;
+    gbpPushOtoTetiklendiRef.current = true;
+    params.delete("gbp");
+    const remainingQuery = params.toString();
+    const cleanedUrl = `${window.location.pathname ?? ""}${remainingQuery ? `?${remainingQuery}` : ""}${window.location.hash ?? ""}`;
+    if (typeof window.history?.replaceState === "function") {
+      window.history.replaceState(null, "", cleanedUrl);
+    }
+    void (async () => {
+      setAcik(true);
+      if (!masaustuRef.current) {
+        setMobilGecmisAcik(true);
+      }
+      await handleGoogleIsletmePush("push");
+    })();
+  }, [handleGoogleIsletmePush]);
 
   const gosterilenMesajlar =
     mobilPeekModu && mesajlar.length > peekMesajSiniri ? mesajlar.slice(-1) : mesajlar;
@@ -1071,6 +1204,24 @@ export default function OwnerAssistantPanel({
                   Fatura yükle →
                 </span>
               </Link>
+            ) : null}
+
+            {!mobilPeekModu ? (
+              <button
+                type="button"
+                onClick={() => void handleGoogleIsletmePush()}
+                disabled={googlePushYukleniyor}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#294D88] bg-[#112448] px-3 py-2 text-left text-[11px] font-bold text-[#F7FBFF] transition hover:border-[#147DFF] disabled:opacity-60"
+              >
+                <span className="min-w-0 truncate">
+                  {googlePushYukleniyor
+                    ? "Google Haritalar güncelleniyor…"
+                    : "Google Haritalar Kaydımı Vixrex ile Doldur"}
+                </span>
+                <span className="shrink-0 text-[10px] font-bold text-sky-400">
+                  {googlePushYukleniyor ? "…" : "Gönder →"}
+                </span>
+              </button>
             ) : null}
 
             {haritaAcik ? (

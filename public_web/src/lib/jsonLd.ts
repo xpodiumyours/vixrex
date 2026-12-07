@@ -13,6 +13,29 @@
  * doğru ayrıştırır — ama artık HTML parser'ı tarafından `</script` olarak
  * okunamaz.
  */
+export const GOOGLE_PLAY_APP_URL =
+  "https://play.google.com/store/apps/details?id=com.vixrex.app" as const;
+
+function normalizeJsonLdSiteOrigin(siteUrl: string): string {
+  const trimmed = siteUrl.trim();
+  if (!trimmed) {
+    throw new Error("JSON-LD siteUrl boş olamaz.");
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Geçersiz JSON-LD siteUrl: ${siteUrl}`);
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Desteklenmeyen JSON-LD siteUrl protokolü: ${parsed.protocol}`);
+  }
+
+  return parsed.origin.replace(/\/+$/, "");
+}
+
 export function safeJsonLdHtml(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
@@ -30,12 +53,13 @@ export function safeJsonLdHtml(data: unknown): string {
  * yokken beyan etmek boş sinyaldir.
  */
 export function organizationJsonLd(siteUrl: string) {
+  const cleanSiteUrl = normalizeJsonLdSiteOrigin(siteUrl);
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Vixrex",
-    url: siteUrl,
-    logo: `${siteUrl}/icon-512.png`,
+    url: cleanSiteUrl,
+    logo: `${cleanSiteUrl}/icon-512.png`,
     description:
       "İşletmelerin bilgilerini, ürünlerini, adresini ve WhatsApp iletişimini tek linkte toplayan dijital vitrin platformu.",
     areaServed: "TR",
@@ -46,16 +70,38 @@ export function organizationJsonLd(siteUrl: string) {
     },
     duns: "751147069",
     iso6523Code: "0060:751147069",
+    sameAs: [GOOGLE_PLAY_APP_URL],
   };
 }
 
 export function webSiteJsonLd(siteUrl: string) {
+  const cleanSiteUrl = normalizeJsonLdSiteOrigin(siteUrl);
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Vixrex",
-    url: siteUrl,
+    url: cleanSiteUrl,
     inLanguage: "tr-TR",
-    publisher: { "@type": "Organization", name: "Vixrex", url: siteUrl },
+    publisher: { "@type": "Organization", name: "Vixrex", url: cleanSiteUrl },
+  };
+}
+
+export function mobileApplicationJsonLd(siteUrl: string) {
+  const cleanSiteUrl = normalizeJsonLdSiteOrigin(siteUrl);
+  return {
+    "@context": "https://schema.org",
+    "@type": "MobileApplication",
+    name: "Vixrex",
+    operatingSystem: "ANDROID",
+    applicationCategory: "BusinessApplication",
+    installUrl: GOOGLE_PLAY_APP_URL,
+    url: cleanSiteUrl,
+    inLanguage: "tr-TR",
+    publisher: { "@type": "Organization", name: "Vixrex", url: cleanSiteUrl },
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "TRY",
+    },
   };
 }

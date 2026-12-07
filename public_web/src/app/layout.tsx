@@ -6,7 +6,12 @@ import { CookieConsentRoot } from "@/components/cookie-consent/CookieConsentRoot
 import { RecaptchaProvider } from "@/components/recaptcha/RecaptchaProvider";
 import { AppShellBoundary } from "@/components/app/AppShellBoundary";
 import { OneSignalWebInit } from "@/components/notifications/OneSignalWebInit";
-import { organizationJsonLd, safeJsonLdHtml, webSiteJsonLd } from "@/lib/jsonLd";
+import {
+  mobileApplicationJsonLd,
+  organizationJsonLd,
+  safeJsonLdHtml,
+  webSiteJsonLd,
+} from "@/lib/jsonLd";
 import "./globals.css";
 import "./vixrex-app-ui.css";
 
@@ -108,6 +113,12 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: safeJsonLdHtml(webSiteJsonLd(getSiteUrl())),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: safeJsonLdHtml(mobileApplicationJsonLd(getSiteUrl())),
           }}
         />
         <Sentry.ErrorBoundary fallback={<p>Bir hata oluştu.</p>}>
