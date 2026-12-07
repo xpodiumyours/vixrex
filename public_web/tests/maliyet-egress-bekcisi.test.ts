@@ -149,4 +149,129 @@ describe("maliyet-egress-bekcisi", () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("AbortSignal.timeout");
   });
+
+  it("src icinde openrouter veya invoice_provider_ready zombi kodu yazilirsa non-zero cikisla reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "zombieLeak.ts"),
+      'export const provider = "openrouter";\nexport const readyKey = "invoice_provider_ready";\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Yasak zombi kod");
+  });
+
+  it("src icinde interactions.create cagrisinda retries strategy none kullanilirsa non-zero cikisla reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "retryLeak.ts"),
+      'export async function run(client: any) { return client.interactions.create({ model: "gemini" }, { retries: { strategy: "none" } }); }\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('strategy: "none"');
+  });
+
+  it("src icinde yalniz interactions.delete temizliginde retries strategy none kullanildiginda exit 0 verir", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "deleteCleanup.ts"),
+      'export async function cleanup(client: any, id: string) { await client.interactions.delete(id, undefined, { timeout_ms: 10000, retries: { strategy: "none" } }); }\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("OK:");
+  });
+
+  it("tests altina src kodunu readFileSync ile okuyan yeni bir test dosyasi eklenirse non-zero cikisla reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    const testsDir = path.join(tempRoot, "tests");
+    fs.mkdirSync(testsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(testsDir, "sahte-sozlesme.test.ts"),
+      'import fs from "node:fs";\nimport { describe, expect, it } from "vitest";\ndescribe("sahte", () => { it("okur", () => { const c = fs.readFileSync("src/lib/faturaPriz.ts", "utf8"); expect(c).toContain("x"); }); });\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Kural 30 ihlali");
+  });
+
+  it("tests altina supabase/migrations SQL dosyasini okuyan veya gercek fonksiyon import eden yeni bir test dosyasi eklendiginde exit 0 verir", () => {
+    const tempRoot = createTempPublicWebCopy();
+    const testsDir = path.join(tempRoot, "tests");
+    fs.mkdirSync(testsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(testsDir, "migration-ve-gercek-mantik.test.ts"),
+      'import fs from "node:fs";\nimport { kural32MetinTemizle } from "../src/lib/faturaUrunHazirlama";\nimport { describe, expect, it } from "vitest";\ndescribe("gercek", () => { it("calisir", () => { const sql = fs.readFileSync("../supabase/migrations/20260101_init.sql", "utf8"); expect(sql).toBeTypeOf("string"); expect(kural32MetinTemizle("abc")).toBe("abc"); }); });\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("OK:");
+  });
+
+  it("ayni dosyada hem interactions.delete hem interactions.create icinde retries strategy none varsa reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "mixedRetryLeak.ts"),
+      'export async function run(client: any, id: string) {\n  await client.interactions.delete(id, undefined, { retries: { strategy: "none" } });\n  return client.interactions.create({ model: "gemini" }, { retries: { attempts: 0, strategy: "none" } });\n}\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('strategy: "none"');
+  });
+
+  it("import { readFile } from node:fs/promises ve Windows public_web\\src yolu kullanan yeni testi reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    const testsDir = path.join(tempRoot, "tests");
+    fs.mkdirSync(testsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(testsDir, "promises-windows-sahte.test.ts"),
+      'import { readFile } from "node:fs/promises";\nimport path from "node:path";\nimport { describe, expect, it } from "vitest";\ndescribe("sahte", () => { it("okur", async () => { const c = await readFile(path.join(process.cwd(), "public_web\\\\src", "app", "page.ts"), "utf8"); expect(c).toContain("x"); }); });\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Kural 30 ihlali");
+  });
+
+  it("fixture html okuyup src=https URL icerigini dogrulayan mesru testte exit 0 verir", () => {
+    const tempRoot = createTempPublicWebCopy();
+    const testsDir = path.join(tempRoot, "tests");
+    fs.mkdirSync(testsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(testsDir, "mail-fixture.test.ts"),
+      'import fs from "node:fs";\nimport { describe, expect, it } from "vitest";\ndescribe("mail", () => { it("html kontrolu", () => { const html = fs.readFileSync("tests/fixtures/mail.html", "utf8"); expect(html).toContain(\'src="https://cdn.vixrex.com/a.webp"\'); }); });\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("OK:");
+  });
+
+  it("src/lib/invoiceScraper.ts icinde cheerio veya og:image kullanildiginda reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "invoiceScraper.ts"),
+      'import * as cheerio from "cheerio";\nexport function parse(html: string) { const $ = cheerio.load(html); return $(\'meta[property="og:image"]\').attr("content"); }\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("invoiceScraper.ts");
+  });
 });

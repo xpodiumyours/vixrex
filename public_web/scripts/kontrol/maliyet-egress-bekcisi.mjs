@@ -19,6 +19,96 @@ const EXTERNAL_GOOGLE_BUSINESS_API_HOSTS = [
   "mybusinessbusinessinformation.googleapis.com",
   "merchantapi.googleapis.com",
 ];
+const ZOMBIE_RE = /\b(?:openrouter|OPENROUTER_[A-Z0-9_]*|invoice_provider_ready|faturaKumeleri|kumelereBol|faturaAlisveris|siteAdayiniKoru)\b/i;
+const RETRY_STRATEGY_NONE_RE = /\bretries\s*:\s*\{[^}]*\bstrategy\s*:\s*["'`]none["'`]/;
+const SCRAPER_LIB_RE = /\b(?:cheerio|puppeteer|playwright|tesseract)\b/;
+const FATURA_DOM_OR_REDIRECT_RE = /\bnew\s+DOMParser\b|property\s*=\s*["']og:image["']|redirect\s*:\s*["']manual["']/;
+const TEST_FILE_RE = /\.(?:test|spec)\.(ts|tsx|js|mjs|jsx)$/;
+const RAW_FILE_READ_RE = /\b(?:readFileSync|readFile|readAsStringSync|readAsString)\s*\(/;
+const APP_SOURCE_TARGET_RE = /(?:(?:["'`/]|\\{1,2})(?:src|lib)(?:\/|\\{1,2})|\.\.(?:\/|\\{1,2})(?:src|lib)(?:\/|\\{1,2}|["'`])|["'`](?:public_web(?:\/|\\{1,2})src|src|lib)["'`]|\.(?:tsx|dart)["'`])/;
+const JS_IMPORT_LINE_RE = /^\s*import\s+(?:type\s+)?(?:[A-Za-z0-9_$\s{},*]+?\s+from\s+)?["'][^"']+["']\s*;?/gm;
+const GUARD_SELF_TEST_ALLOWLIST = new Set([
+  "tests/maliyet-egress-bekcisi.test.ts",
+  "tests/baslangic-kontrol.test.ts",
+]);
+const LEGACY_WEB_TEXT_READ_ALLOWLIST = new Set([
+  "tests/asistan-parite.test.ts",
+  "tests/assistant-owner-polling-continuity.test.ts",
+  "tests/blog-editor-page-contract.test.ts",
+  "tests/blog-kesif-ve-yayin-ilkeleri.test.ts",
+  "tests/business-categories.test.ts",
+  "tests/composio-kalan-aciklar.test.ts",
+  "tests/cookie-consent-withdrawal-contract.test.ts",
+  "tests/create-store-anonim-sahiplik.test.ts",
+  "tests/depo-temizleme.test.ts",
+  "tests/eylem-butonlari-duzenlenebilir.test.ts",
+  "tests/fatura-gorsel-izin-etiketi.test.ts",
+  "tests/fatura-izin-koprusu-ui.test.ts",
+  "tests/fatura-katalog-master-sozlesme.test.ts",
+  "tests/fatura-onizleme-gorseli.test.ts",
+  "tests/faz-e-yonetim-modu.test.ts",
+  "tests/flutter-assistant-canonical-write-contract.test.ts",
+  "tests/gorsel-depo-r2.test.ts",
+  "tests/gorsel-sikistirma.test.ts",
+  "tests/gps-adres-cozumleme.test.ts",
+  "tests/hesap-baglama-cta-erisilebilir.test.ts",
+  "tests/hizli-secenek-tek-kaynak.test.ts",
+  "tests/ikon-tek-kaynak.test.ts",
+  "tests/iletisim-parite.test.ts",
+  "tests/json-ld-xss.test.ts",
+  "tests/kapak-gorseli-yayin-kapisi.test.ts",
+  "tests/kesfet-esitlik-contract.test.ts",
+  "tests/kesfet-isr.test.ts",
+  "tests/kesfet-veri-contract.test.ts",
+  "tests/kiralik-vitrin-slug-ve-foto-sozlesmesi.test.ts",
+  "tests/landing-asistan-tek-kaynak.test.ts",
+  "tests/landing-demo-preview-contract.test.ts",
+  "tests/landing-hesap-baglama-paritesi.test.ts",
+  "tests/landing-port-metin-contract.test.ts",
+  "tests/manifest-kurulabilirlik.test.ts",
+  "tests/marketplace-link-scheme.test.ts",
+  "tests/misafir-cihaz-sahiplik-bagi.test.ts",
+  "tests/mp-cer-preview-db-isolation.test.ts",
+  "tests/notification-inbox-contract.test.ts",
+  "tests/owner-assistant-real-undo-contract.test.ts",
+  "tests/owner-draft-batch-contract.test.ts",
+  "tests/owner-field-restore-contract.test.ts",
+  "tests/owner-preview-baseline-contract.test.ts",
+  "tests/owner-session-cookie-contract.test.ts",
+  "tests/owner-workspace-shell-behavior.test.ts",
+  "tests/postgis-konum-indeksi.test.ts",
+  "tests/premium-yayin-kapisi-contract.test.ts",
+  "tests/product-core-slug-contract.test.ts",
+  "tests/renk-tek-kaynak.test.ts",
+  "tests/rent-demo-hesap-contract.test.ts",
+  "tests/rent-demo-internal-test-bypass-contract.test.ts",
+  "tests/revalidation-secret-kablosu.test.ts",
+  "tests/serbest-metin-cikarim.test.ts",
+  "tests/shared-vixrex-assistant-contract.test.ts",
+  "tests/sss-parite.test.ts",
+  "tests/store-publish-readiness-contract.test.ts",
+  "tests/supplier-permission-request-contract.test.ts",
+  "tests/taslak-cakismasi-soft-contract.test.ts",
+  "tests/taslak-tazeleme.test.ts",
+  "tests/tek-kaynak-baseline.test.ts",
+  "tests/tum-alanlar-erisim.test.ts",
+  "tests/urun-ayirtma-rezervasyon.test.ts",
+  "tests/urun-gorsel-yayin-kapisi-contract.test.ts",
+  "tests/vitrin-field-schema-render.test.ts",
+  "tests/vitrin-field-schema.test.ts",
+  "tests/vitrin-gorunum-kartela.test.ts",
+  "tests/vitrin-siparis-ozet.test.ts",
+  "tests/vitrin-tikla-duzenle-kapsam.test.ts",
+  "tests/vixrex-46-alan-yayin-yasal-kapi.test.ts",
+  "tests/vixrex-esnaf-dili-kabul.test.ts",
+  "tests/vixrex-general-fallback-parity.test.ts",
+  "tests/vixrex-validation-parity.test.ts",
+  "tests/working-draft-isolation.test.ts",
+  "tests/yardimcilar/landingMetinleri.ts",
+  "tests/yardimcilar/landingMetinleriWeb.ts",
+  "tests/yol1-kalici-vitrin-ve-hiz.test.ts",
+  "tests/yumusak-gecis.test.ts",
+]);
 
 function toPosix(filePath) {
   return filePath.split(path.sep).join("/");
@@ -46,9 +136,8 @@ function readRequired(filePath, relLabel, errors) {
   return fs.readFileSync(filePath, "utf8");
 }
 
-function extractCallBlocks(content, fnName) {
-  const blocks = [];
-  const pattern = new RegExp(`\\b${fnName}\\s*\\(`, "g");
+function findCallRanges(content, pattern) {
+  const ranges = [];
   let match;
   while ((match = pattern.exec(content))) {
     const start = match.index + match[0].length - 1;
@@ -78,13 +167,31 @@ function extractCallBlocks(content, fnName) {
       } else if (ch === ")") {
         depth -= 1;
         if (depth === 0) {
-          blocks.push(content.slice(match.index, i + 1));
+          ranges.push([match.index, i + 1]);
           break;
         }
       }
     }
   }
-  return blocks;
+  return ranges;
+}
+
+function extractCallBlocks(content, fnName) {
+  const pattern = new RegExp(`\\b${fnName}\\s*\\(`, "g");
+  return findCallRanges(content, pattern).map(([start, end]) => content.slice(start, end));
+}
+
+function stripInteractionsDeleteCalls(content) {
+  const ranges = findCallRanges(content, /\.interactions\.delete\s*\(/g);
+  if (ranges.length === 0) return content;
+  let result = "";
+  let cursor = 0;
+  for (const [start, end] of ranges) {
+    result += content.slice(cursor, start);
+    cursor = end;
+  }
+  result += content.slice(cursor);
+  return result;
 }
 
 function checkSelectStar(errors) {
@@ -215,6 +322,90 @@ function checkPaidMapsAndExternalGoogleTimeout(errors) {
   }
 }
 
+function stripJsComments(content) {
+  let out = "";
+  let quote = null;
+  let escaped = false;
+  let i = 0;
+  while (i < content.length) {
+    const ch = content[i];
+    const next = content[i + 1];
+    if (quote) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      i += 2;
+      while (i < content.length && content[i] !== "\n") {
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < content.length && !(content[i] === "*" && content[i + 1] === "/")) {
+        i += 1;
+      }
+      i += 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function checkTombstoneAndOfficialSdkLock(errors) {
+  for (const file of walkCodeFiles(SRC)) {
+    const relPath = toPosix(path.relative(ROOT, file));
+    const content = fs.readFileSync(file, "utf8");
+    const codeOnly = stripJsComments(content);
+    const zombieMatch = ZOMBIE_RE.exec(content);
+    if (zombieMatch) {
+      errors.push(`Yasak zombi kod / sokulen yigin kalintisi (${zombieMatch[0]}): ${relPath}`);
+    }
+    if (RETRY_STRATEGY_NONE_RE.test(content) && RETRY_STRATEGY_NONE_RE.test(stripInteractionsDeleteCalls(content))) {
+      errors.push(`@google/genai yerlesik retry motoru strategy: "none" ile kapatilamaz: ${relPath}`);
+    }
+    if (SCRAPER_LIB_RE.test(codeOnly)) {
+      errors.push(`Yasak kaziyici/tarayici kutuphanesi kullanimi: ${relPath}`);
+    }
+    if (/(?:fatura|invoice)/i.test(relPath) && FATURA_DOM_OR_REDIRECT_RE.test(codeOnly)) {
+      errors.push(`Fatura hattinda el yapimi kaziyici / yonlendirme cozucu yasak: ${relPath}`);
+    }
+  }
+}
+
+function checkSourceTextTestFreeze(errors) {
+  const testsDir = path.join(ROOT, "tests");
+  const candidates = new Set([
+    ...(fs.existsSync(testsDir) ? walkCodeFiles(testsDir) : []),
+    ...walkCodeFiles(SRC).filter((file) => TEST_FILE_RE.test(file)),
+  ]);
+  for (const file of candidates) {
+    const relPath = toPosix(path.relative(ROOT, file));
+    if (GUARD_SELF_TEST_ALLOWLIST.has(relPath)) continue;
+    const content = fs.readFileSync(file, "utf8");
+    if (!RAW_FILE_READ_RE.test(content)) continue;
+    const contentWithoutImports = content.replace(JS_IMPORT_LINE_RE, "");
+    if (!APP_SOURCE_TARGET_RE.test(contentWithoutImports)) continue;
+    if (!LEGACY_WEB_TEXT_READ_ALLOWLIST.has(relPath)) {
+      errors.push(`Kural 30 ihlali — kaynak kodu metin olarak okuyan yeni sahte sozlesme testi yasaktir: ${relPath}`);
+    }
+  }
+}
+
 function main() {
   const errors = [];
 
@@ -235,6 +426,8 @@ function main() {
     checkStorageAdapterLock(errors);
     checkCacheSecondsConstant(errors);
     checkPaidMapsAndExternalGoogleTimeout(errors);
+    checkTombstoneAndOfficialSdkLock(errors);
+    checkSourceTextTestFreeze(errors);
   }
 
   if (errors.length > 0) {

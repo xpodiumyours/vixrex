@@ -1,8 +1,54 @@
 import fs from "node:fs";
+import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 const errors = [];
 const warnings = [];
+const LEGACY_DART_TEXT_READ_ALLOWLIST = new Set([
+  "test/architecture_routing_contract_test.dart",
+  "test/asistan_tek_yuz_test.dart",
+  "test/bolumler_ilk_yayinda_test.dart",
+  "test/gps_adres_test.dart",
+  "test/hayalet_vitrin_test.dart",
+  "test/hesap_baglama_test.dart",
+  "test/kimlik_anonim_oturum_test.dart",
+  "test/kiralama_kopru_contract_test.dart",
+  "test/kurulum_akisi_contract_test.dart",
+  "test/owner_preview_baseline_contract_test.dart",
+  "test/play_store_etiket_temizlik_test.dart",
+  "test/premium_service_contract_test.dart",
+  "test/store_authorization_contract_test.dart",
+  "test/tek_agiz_contract_test.dart",
+  "test/tek_yazi_tipi_test.dart",
+  "test/vitrin_alan_tek_kaynak_test.dart",
+  "test/vitrin_silme_test.dart",
+  "test/vixrex_tab_owner_workspace_test.dart",
+  "test/vixrex_yayin_yasal_kapi_test.dart",
+]);
+const DART_RAW_READ_RE = /\b(?:readAsStringSync|readAsString)\s*\(/;
+const DART_LIB_TARGET_RE = /(?:["'`/\\]lib[/\\]|["'`]lib["'`]|\.dart["'`])/;
+const DART_IMPORT_LINE_RE = /^\s*import\s+["'][^"']+["'][^;]*;/gm;
+const PR_TEST_FILE_EXCLUDE = new Set([
+  "public_web/tests/maliyet-egress-bekcisi.test.ts",
+  "public_web/tests/baslangic-kontrol.test.ts",
+]);
+const PR_RAW_READ_RE = /\b(?:readFileSync|readFile|readAsStringSync|readAsString)\s*\(/;
+const PR_APP_TARGET_RE = /(?:(?:["'`/]|\\{1,2})(?:src|lib)(?:\/|\\{1,2})|\.\.(?:\/|\\{1,2})(?:src|lib)(?:\/|\\{1,2}|["'`])|["'`](?:public_web(?:\/|\\{1,2})src|src|lib)["'`]|\.(?:tsx|dart)["'`])/;
+const JS_OR_DART_IMPORT_LINE_RE = /^\s*import\s+(?:type\s+)?(?:[A-Za-z0-9_$\s{},*]+?\s+from\s+)?["'][^"']+["'][^;]*;?/gm;
+
+function walkDartTests(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkDartTests(fullPath));
+    } else if (entry.isFile() && entry.name.endsWith("_test.dart")) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
 
 function read(rel) {
   try {
@@ -32,6 +78,14 @@ for (const file of requiredFiles) must(fs.existsSync(file), "eksik dosya: " + fi
 const agents = read("AGENTS.md");
 must(/tool\/ajan-baslangic\.ps1/.test(agents), "AGENTS.md açılış kapısı satırını içermiyor");
 must(/Graphify etki/i.test(agents), "AGENTS.md 'Graphify etki' kanıt kuralını içermiyor");
+must(
+  /ÜST ANAYASA/.test(agents) && /Eski Test Kırıldı Diye Silinen Kodu Geri Yazma Yasağı/.test(agents),
+  "AGENTS.md üst anayasa (silinen el yapımı kodu geri yazma yasağı) bölümünü içermiyor",
+);
+must(
+  /maliyet-egress-bekcisi\.mjs/.test(agents) && /Kural 30|Metin arayan sahte sözleşme testi yasağı/.test(agents),
+  "AGENTS.md Kural 30 makine kancası kaydını içermiyor",
+);
 
 const readme = read("README.md");
 must(/docs\/AJAN-BASLANGIC\.md/.test(readme), "README.md başlangıç haritasına bağlantı vermiyor");
@@ -90,6 +144,16 @@ try {
 const gitignore = read(".gitignore");
 must(/graphify-out\//.test(gitignore), ".gitignore graphify-out/ dizinini dışlamıyor");
 
+for (const filePath of walkDartTests("test")) {
+  const relPath = filePath.split(path.sep).join("/");
+  const content = read(filePath);
+  if (!DART_RAW_READ_RE.test(content)) continue;
+  const contentWithoutImports = content.replace(DART_IMPORT_LINE_RE, "");
+  if (DART_LIB_TARGET_RE.test(contentWithoutImports) && !LEGACY_DART_TEXT_READ_ALLOWLIST.has(relPath)) {
+    errors.push("Kural 30 ihlali — kaynak kodu metin olarak okuyan yeni Dart testi yasaktır: " + relPath);
+  }
+}
+
 const isPrMode = process.argv.includes("--pr");
 if (isPrMode) {
   const prAuthor = (process.env.PR_AUTHOR || "").toLowerCase();
@@ -139,6 +203,49 @@ if (isPrMode) {
                 : " (hiç dosya:satır yok)") +
               '. graphify affected <Sembol> çıktısından dosya:satır yaz; "bulunamadı" tek başına kanıt sayılmaz.',
           );
+        }
+      }
+    }
+    const changedTestFiles = changed.filter(
+      (f) =>
+        !PR_TEST_FILE_EXCLUDE.has(f) &&
+        (f.startsWith("public_web/tests/") || f.startsWith("test/") || /\.(?:test|spec)\.[jt]sx?$|_test\.dart$/.test(f)),
+    );
+    for (const f of changedTestFiles) {
+      let diffOut = "";
+      try {
+        diffOut = execFileSync("git", ["diff", "-U3", base + "..." + head, "--", f], { encoding: "utf8" });
+      } catch {
+        continue;
+      }
+      const hunks = [];
+      let current = null;
+      for (const line of diffOut.split(/\r?\n/)) {
+        if (line.startsWith("@@")) {
+          if (current) hunks.push(current);
+          current = { added: [], contextAndAdded: [] };
+          continue;
+        }
+        if (!current) continue;
+        if (line.startsWith("+") && !line.startsWith("+++")) {
+          const text = line.slice(1);
+          current.added.push(text);
+          current.contextAndAdded.push(text);
+        } else if (line.startsWith(" ")) {
+          current.contextAndAdded.push(line.slice(1));
+        }
+      }
+      if (current) hunks.push(current);
+      for (const hunk of hunks) {
+        if (!PR_RAW_READ_RE.test(hunk.added.join("\n"))) continue;
+        const hunkBody = hunk.contextAndAdded.join("\n").replace(JS_OR_DART_IMPORT_LINE_RE, "");
+        if (PR_APP_TARGET_RE.test(hunkBody)) {
+          errors.push(
+            "Kural 30 PR engeli — '" +
+              f +
+              "' test dosyasına kaynak kodu düz metin gibi okuyan (readFileSync/readAsStringSync) yeni kelepçe eklenemez.",
+          );
+          break;
         }
       }
     }

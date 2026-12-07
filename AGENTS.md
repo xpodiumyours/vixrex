@@ -454,6 +454,8 @@ Neden: 2026-11-14'te `kaydedince-sayfa-tazelenir.test.ts` testi kaynakta `setAla
 yeşil verdi; ancak arka planda İstanbul esnafına "Adalar", Ankara esnafına "Akyurt"
 atayarak adresi kalıcı bozan P0 hatası canlıya gitmek üzereydi; dış denetim yakaladı.
 
+Kalıcı Makine Kancası (2026-12-08): `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs` ve `tool/baslangic-kontrol.mjs`, uygulama kaynak kodunu (`src/` veya `lib/`) düz metin olarak okuyan (`readFileSync`, `readFile`, `readAsStringSync`, `readAsString`) yeni test dosyası açılmasını veya mevcut testlere yeni metin-kelepçesi eklenmesini; ayrıca sökülen eski yığının (`openrouter`, `invoice_provider_ready`, el yapımı fatura kümelemesi, `@google/genai` yerleşik retry motorunu `strategy: "none"` ile kapatma) `public_web/src/` içine geri sokulmasını CI'da otomatik olarak reddeder. Dondurulmuş eski testlerin silinmesi veya çalışma zamanı testine dönüştürülmesi serbesttir; sayı yalnız azalabilir, artamaz.
+
 ### 31. Dosya varlığı canlı şema kanıtı değildir — canlı veritabanı ön-ölçümü (2026-11-14)
 `supabase/migrations/` klasöründe bir SQL dosyasının bulunması, o migration'ın canlıda
 çalıştığı anlamına gelmez. Bir PR'a "canlıya hazır" denmeden önce `public.uygulanan_migrationlar`
