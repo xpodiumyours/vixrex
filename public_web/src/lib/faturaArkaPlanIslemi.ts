@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 import {
@@ -11,8 +12,10 @@ import {
 import { islemKaydet } from "@/lib/faturaIslemKaydi";
 import { islemiYukle } from "@/lib/faturaIslemOku";
 import {
+  faturaArkaPlanTaslakGerekliMi,
   faturaArkaPlanTaslakKirasiAl,
   faturaArkaPlanTaslakKirasiniBirak,
+  faturaTaslakDurumOzeti,
   faturaTaslakYanitiniHazirla,
 } from "@/lib/faturaOtomatikTaslakKaydi";
 import { kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
@@ -44,16 +47,21 @@ export interface FaturaBeklemeSatirOzeti {
   gorselHazir?: boolean;
 }
 
+const MAKS_BEKLEME_SATIR_OZETI = 200;
+
 function beklemeSatirOzetiCikar(
   satirlar: readonly EslesmisFaturaSatiri[],
+  hazirSatirIndeksleri?: ReadonlySet<number>,
 ): FaturaBeklemeSatirOzeti[] | undefined {
   if (!satirlar.length) return undefined;
   const ozetler: FaturaBeklemeSatirOzeti[] = [];
-  for (const r of satirlar.slice(0, 30)) {
+  const sinirli = satirlar.slice(0, MAKS_BEKLEME_SATIR_OZETI);
+  for (let i = 0; i < sinirli.length; i += 1) {
+    const r = sinirli[i];
     const ad = r.ad.trim();
     const model = r.model.trim();
     if (!ad && !model) continue;
-    const gorselHazir = (r.siteGorseller?.length ?? 0) > 0;
+    const gorselHazir = hazirSatirIndeksleri ? hazirSatirIndeksleri.has(i) : false;
     ozetler.push({
       ad: ad || model,
       model,
@@ -273,14 +281,43 @@ async function googleKartlariniDogrudanKaydet(args: {
   if (interactionId) {
     await googleFaturaInteractionSil(interactionId);
   }
+  let hazirSayisi = 0;
+  let toplamSayisi = satirlar.length;
+  const hazirIndeksler = new Set<number>();
+
   try {
     const kayit = await islemiYukle(admin, storeId, islemKimligi);
     if (kayit?.satirlar?.length) {
+      const ozet = faturaTaslakDurumOzeti(kayit);
+      hazirSayisi = ozet.hazirKartSayisi;
+      toplamSayisi = ozet.toplamKartSayisi;
+      kayit.satirlar.forEach((s, idx) => {
+        if (s.urunId) hazirIndeksler.add(idx);
+      });
+
+      const arkaPlanGerekli =
+        ozet.eksikSayisi > 0 &&
+        (await faturaArkaPlanTaslakGerekliMi(admin, storeId, islemKimligi));
+      if (!arkaPlanGerekli) {
+        return await faturaTaslakYanitiniHazirla(admin, storeId, slug, kayit);
+      }
+
       const kira = await faturaArkaPlanTaslakKirasiAl(admin, storeId, islemKimligi);
       if (kira.alindi) {
         try {
-          return await faturaTaslakYanitiniHazirla(admin, storeId, slug, kayit);
-        } finally {
+          after(async () => {
+            try {
+              await faturaTaslakYanitiniHazirla(admin, storeId, slug, kayit);
+            } catch (err) {
+              console.error("[fatura-arka-plan] taslak hazirlama hatasi", {
+                islemKimligi,
+                hata: err instanceof Error ? err.message : String(err),
+              });
+            } finally {
+              await faturaArkaPlanTaslakKirasiniBirak(admin, storeId, islemKimligi, kira.token);
+            }
+          });
+        } catch {
           await faturaArkaPlanTaslakKirasiniBirak(admin, storeId, islemKimligi, kira.token);
         }
       }
@@ -291,9 +328,9 @@ async function googleKartlariniDogrudanKaydet(args: {
   return bekleyenFaturaYaniti(
     islemKimligi,
     "kartlaniyor",
-    beklemeSatirOzetiCikar(satirlar),
-    0,
-    satirlar.length,
+    beklemeSatirOzetiCikar(satirlar, hazirIndeksler),
+    hazirSayisi,
+    toplamSayisi,
   );
 }
 

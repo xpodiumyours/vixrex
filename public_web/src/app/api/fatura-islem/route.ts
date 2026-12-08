@@ -141,6 +141,7 @@ export async function GET(request: NextRequest) {
         birim: satir.birim ?? "",
         birimFiyat: satir.alisBirimFiyat,
         barkod: satir.barkod,
+        ...(satir.urunId ? { gorselHazir: true } : {}),
       }));
       return NextResponse.json(
         {
