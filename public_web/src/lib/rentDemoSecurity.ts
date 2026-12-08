@@ -1,57 +1,71 @@
-// "Bu vitrini kirala" oran sınırlaması için istemci kimliği — yalnız
-// /api/rent-demo POST handler'ı çağırır (2026-08-15, güvenlik açığı
-// kapatılırken eklendi).
-//
-// Ham IP veritabanına YAZILMAZ — HMAC-SHA256(RATE_LIMIT_SECRET, ip) ile
-// geri döndürülemez bir parmak izine çevrilir, o parmak izi
-// start_demo_trial'a p_client_key olarak geçer.
-
 import { createHmac } from "node:crypto";
 
-/**
- * Vercel deployment'larında x-forwarded-for/x-vercel-forwarded-for'ı
- * kendisi ayarlıyor ve spoofing'i önlemek için gelen değeri EZİYOR — yani
- * bu header'lara güvenmek yalnız Vercel'in kendi platformunda güvenli.
- * (bkz. https://vercel.com/docs/edge-network/headers — request headers)
- */
+const DEV_FALLBACK_SALT = "vixrex-yerel-gelistirme-ip-hash-tuzu-sir-degil";
+const SHARED_WIFI_MAX_SLOTS = 4;
+
+export function normalizeClientIp(rawIp: string): string {
+  const trimmed = rawIp.trim().toLowerCase();
+  if (!trimmed) return "unknown";
+  const v4Mapped = trimmed.startsWith("::ffff:") ? trimmed.slice(7) : trimmed;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(v4Mapped)) {
+    return v4Mapped;
+  }
+  if (v4Mapped.includes(":")) {
+    const cleanV6 = v4Mapped.split("%")[0] ?? v4Mapped;
+    const segments = cleanV6.split(":").filter((_, i, arr) => i < 4 || arr.length <= 4);
+    return segments.slice(0, 4).join(":") || "unknown";
+  }
+  return v4Mapped;
+}
+
 export function getClientIp(request: Request): string {
   const headers = request.headers;
   const vercelForwarded = headers.get("x-vercel-forwarded-for");
-  if (vercelForwarded) return vercelForwarded.split(",")[0]!.trim();
+  if (vercelForwarded) return normalizeClientIp(vercelForwarded.split(",")[0] ?? "");
 
   const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]!.trim();
+  if (forwarded) return normalizeClientIp(forwarded.split(",")[0] ?? "");
 
   const realIp = headers.get("x-real-ip");
-  if (realIp) return realIp.trim();
+  if (realIp) return normalizeClientIp(realIp);
 
-  // Yerel geliştirme / header hiç yoksa — sabit bir anahtar, tüm istekler
-  // aynı bucket'a düşer (yerelde rate-limit testi bile edilebilir).
   return "unknown";
 }
 
-// V-16 (attack-vectors.md, 2026-08-18): RATE_LIMIT_SECRET tanımsızken bu
-// fonksiyon ham IP'yi OLDUĞU GİBİ döndürüyordu — dosya başındaki "ham IP
-// veritabanına YAZILMAZ" sözünü bozuyordu, çünkü dönen değer doğrudan
-// start_demo_trial/consume_assistant_request'e p_client_key olarak
-// gidiyor. Yerel geliştirmede sabit bir tuzla hash'lenir (davranış aynı —
-// aynı IP aynı torbaya düşer — ama artık geri döndürülemez); üretimde
-// secret yoksa report-abuse'daki TURNSTILE_SECRET_KEY ile AYNI desen:
-// sessizce devam ETMEYİZ, fail-closed (çağıran taraf yakalayıp temiz bir
-// hata sayfası döner).
-const DEV_FALLBACK_SALT = "vixrex-yerel-gelistirme-ip-hash-tuzu-sir-degil";
-
-/** Ham IP'yi kalıcı olarak saklanabilir, geri döndürülemez bir anahtara
- * çevirir. Üretimde RATE_LIMIT_SECRET yoksa fırlatır (fail-closed). */
-export function fingerprintClient(ip: string): string {
+function resolveHmacSecret(): string {
   const secret = process.env.RATE_LIMIT_SECRET?.trim();
-  if (secret) {
-    return createHmac("sha256", secret).update(ip).digest("hex");
-  }
-
+  if (secret) return secret;
   if (process.env.NODE_ENV === "production") {
     throw new Error("RATE_LIMIT_SECRET is not configured in production");
   }
+  return DEV_FALLBACK_SALT;
+}
 
-  return createHmac("sha256", DEV_FALLBACK_SALT).update(ip).digest("hex");
+export function fingerprintClient(ip: string): string {
+  const secret = resolveHmacSecret();
+  return createHmac("sha256", secret).update(normalizeClientIp(ip)).digest("hex");
+}
+
+export function fingerprintSharedNetworkClient(
+  request: Request,
+  options?: { recaptchaVerified?: boolean },
+): string {
+  const ip = getClientIp(request);
+  if (!options?.recaptchaVerified) {
+    return fingerprintClient(ip);
+  }
+  const ua = (request.headers.get("user-agent") ?? "").trim().slice(0, 180);
+  const chUa = (request.headers.get("sec-ch-ua-platform") ?? "").trim().slice(0, 40);
+  const lang = (request.headers.get("accept-language") ?? "").trim().slice(0, 40);
+  if (!ua && !chUa) {
+    return fingerprintClient(ip);
+  }
+  const secret = resolveHmacSecret();
+  const deviceDigest = createHmac("sha256", secret)
+    .update(`${ua}|${chUa}|${lang}`)
+    .digest();
+  const slot = deviceDigest[0]! % SHARED_WIFI_MAX_SLOTS;
+  return createHmac("sha256", secret)
+    .update(`${ip}#slot:${slot}`)
+    .digest("hex");
 }

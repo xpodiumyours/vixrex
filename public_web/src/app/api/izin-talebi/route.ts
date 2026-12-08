@@ -2,9 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { supabase } from "@/lib/supabase";
 import { sahipYetkisi } from "@/lib/faturaYetki";
+import { setOwnerSessionCookie } from "@/lib/guestDeviceSession";
+import { ureticiIzinOnbelleginiTemizle } from "@/lib/faturaGorselHakDenetimi";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import {
   fetchSupplierPermissionRequest,
+  invalidateSupplierPermissionRequestCache,
+  sanitizePermissionText,
   SUPPLIER_PERMISSION_TOKEN_RE,
   SUPPLIER_PERMISSION_UUID_RE,
 } from "@/lib/supplierPermissionRequest";
@@ -40,11 +44,9 @@ export async function POST(request: NextRequest) {
   }
 
   const slug = typeof body.slug === "string" ? body.slug.trim() : "";
-  const brand = typeof body.brand === "string" ? body.brand.trim() : "";
-  const supplierName =
-    typeof body.supplierName === "string" && body.supplierName.trim()
-      ? body.supplierName.trim()
-      : brand;
+  const brand = sanitizePermissionText(body.brand);
+  const cleanedSupplier = sanitizePermissionText(body.supplierName);
+  const supplierName = cleanedSupplier || brand;
 
   if (!slug) {
     return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 422 });
@@ -110,10 +112,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json(
+  const response = NextResponse.json(
     { token, url: `/izin-talebi/${token}` },
     { status: 201, headers: { "Cache-Control": "private, no-store" } },
   );
+  if (yetki.yeniOturumCerez) {
+    setOwnerSessionCookie(response, yetki.yeniOturumCerez);
+  }
+  return response;
 }
 
 export async function GET(request: NextRequest) {
@@ -181,6 +187,8 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ hata: "İzin onayı tamamlanamadı." }, { status: 400 });
   }
 
+  invalidateSupplierPermissionRequestCache(token);
+
   try {
     const admin = getSupabaseAdmin();
     const { data: talep } = await admin
@@ -190,6 +198,7 @@ export async function PUT(request: NextRequest) {
       .maybeSingle();
     const storeId = typeof talep?.store_id === "string" ? talep.store_id : "";
     if (storeId) {
+      ureticiIzinOnbelleginiTemizle(storeId);
       const { data: magaza } = await admin
         .from("stores")
         .select("slug")
