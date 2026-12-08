@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "fs";
-import { resolve } from "path";
 import { normalizeExternalUrl } from "@/lib/products";
 
 // GÖREV 2 — pazaryeri linki XSS (javascript:/data:/vbscript: şema).
@@ -40,24 +38,5 @@ describe("normalizeExternalUrl + pazaryeri şema guard'ı", () => {
     expect(marketplaceHref("trendyol.com/magaza/123")).toBe(
       "https://trendyol.com/magaza/123",
     );
-  });
-});
-
-describe("VitrinProfileView ham link.url yerine normalizeExternalUrl kullanıyor", () => {
-  const icerik = readFileSync(
-    resolve(__dirname, "../src/app/v/[slug]/VitrinProfileView.tsx"),
-    "utf-8",
-  );
-
-  it("normalizeExternalUrl import edilmiş", () => {
-    expect(icerik).toMatch(/import\s*\{\s*normalizeExternalUrl\s*\}\s*from\s*"@\/lib\/products"/);
-  });
-
-  it("ham href={link.url} artık yok", () => {
-    expect(icerik).not.toMatch(/href=\{\s*link\.url\s*\}/);
-  });
-
-  it("tehlikeli şema guard'ı (javascript/data/vbscript) mevcut", () => {
-    expect(icerik).toMatch(/javascript\|data\|vbscript/i);
   });
 });

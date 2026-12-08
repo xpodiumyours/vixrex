@@ -5,15 +5,11 @@ import { execFileSync } from "node:child_process";
 const errors = [];
 const warnings = [];
 const LEGACY_DART_TEXT_READ_ALLOWLIST = new Set([
-  "test/architecture_routing_contract_test.dart",
   "test/bolumler_ilk_yayinda_test.dart",
   "test/gps_adres_test.dart",
   "test/hayalet_vitrin_test.dart",
-  "test/hesap_baglama_test.dart",
   "test/kimlik_anonim_oturum_test.dart",
-  "test/kiralama_kopru_contract_test.dart",
   "test/owner_preview_baseline_contract_test.dart",
-  "test/play_store_etiket_temizlik_test.dart",
   "test/premium_service_contract_test.dart",
   "test/store_authorization_contract_test.dart",
   "test/vitrin_silme_test.dart",

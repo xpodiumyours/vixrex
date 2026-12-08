@@ -1,11 +1,9 @@
-import 'dart:io';
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vixrex/config/vixrex_mesajlar.g.dart';
+import 'package:vixrex/models/store_data.dart';
+import 'package:vixrex/widgets/vitrin_store_card.dart';
 
-/// Play Store ödeme politikası kalkanı: asistanın GÖRÜNEN metinlerinde
-/// premium üyelik, ücret/ödeme, fiyat vaadi veya satın alma çağrışımı kalmaz.
-/// Makine adları (payload/intent anahtarları) kapsam dışıdır.
 void main() {
   test('görünen asistan metinleri ödeme/promosyon içermiyor', () {
     final yasakli = RegExp(
@@ -37,11 +35,39 @@ void main() {
     );
   });
 
-  test('vitrin kartı nötr etiket kullanır (KİRALIK/Kirala yok)', () {
-    final kaynak =
-        File('lib/widgets/vitrin_store_card.dart').readAsStringSync();
-    expect(kaynak, contains('HAZIR ŞABLON'));
-    expect(kaynak, contains('Sektöre özel hazır vitrin şablonu'));
-    expect(kaynak, contains("'Şablonu Kullan'"));
+  testWidgets('vitrin kartı çalışma zamanında nötr şablon etiketi çizer', (
+    tester,
+  ) async {
+    final store = StoreData(
+      name: 'Örnek Kuaför',
+      slug: 'kiralik-kuafor',
+      kategori: 'Kuaför',
+      isDemo: true,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GridView.count(
+            crossAxisCount: 2,
+            children: [
+              VitrinStoreCard(
+                store: store,
+                isExample: true,
+                isFavorited: false,
+                isOwnStore: false,
+                onFavoritePressed: () {},
+                onWhatsAppPressed: () {},
+                onRentPressed: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('HAZIR ŞABLON'), findsOneWidget);
+    expect(find.text('Şablonu Kullan'), findsOneWidget);
+    expect(find.text('KİRALIK'), findsNothing);
   });
 }
