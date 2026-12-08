@@ -699,13 +699,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data: store, error: storeError } = await admin
+  const baseSelect =
+    "id, slug, name, user_id, is_demo, is_published, phone, whatsapp, address, province_name, district_name, description, corporate_bio, working_hours, google_business_link, google_business_location_name, business_verified_at";
+  let { data: store, error: storeError } = await admin
     .from("stores")
-    .select(
-      "id, slug, name, user_id, is_demo, is_published, phone, whatsapp, address, province_name, district_name, description, corporate_bio, working_hours, google_business_link, google_business_location_name, business_verified_at",
-    )
+    .select(`${baseSelect}, google_store_code, google_place_id`)
     .eq("slug", slug)
     .maybeSingle<StoreSyncRow>();
+  if (storeError && (storeError.code === "42703" || /google_store_code|google_place_id/i.test(storeError.message))) {
+    const fallbackRes = await admin
+      .from("stores")
+      .select(baseSelect)
+      .eq("slug", slug)
+      .maybeSingle<StoreSyncRow>();
+    store = fallbackRes.data;
+    storeError = fallbackRes.error;
+  }
 
   if (storeError) {
     return NextResponse.json(
@@ -996,17 +1005,24 @@ export async function POST(request: NextRequest) {
         : "";
     return NextResponse.json({
       tamam: true,
+      ok: true,
       direction: "one_click",
       branchCode,
       placeId,
       locationName: selectedLocationName,
+      matchedLocationTitle: trimmedTitle || guncelAd || null,
       address: guncelAdres,
       provinceName: guncelIl,
       districtName: guncelIlce,
       googleBusinessLink: guncelMapsLink,
+      mapsUrl: guncelMapsLink,
       storeName: guncelAd,
       updatedLabels: oneClickUpdatedLabels,
       placeActionSynced,
+      push: {
+        placeActionCreated: placeActionSynced,
+        updatedLabels: oneClickUpdatedLabels,
+      },
       mesaj: `Google İşletme Profilin tek tıkla bağlandı ve vitrin adresin eşleştirildi.${detay}`,
     });
   }

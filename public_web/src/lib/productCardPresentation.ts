@@ -476,6 +476,7 @@ export interface ProductCardStoreLocationInput {
   neighborhood_name?: string | null;
   address?: string | null;
   mapsUrl?: string | null;
+  placeId?: string | null;
 }
 
 export interface ProductCardLocationFact {
@@ -495,13 +496,36 @@ export interface ProductCardFacts {
   location: ProductCardLocationFact | null;
 }
 
-const KURAL32_KONUM_DESENI =
-  /\b(?:vkn|iban|vergi\s*no|vergi\s*numara(?:sı|si)?|tckn|alış\s*fiyat(?:ı|i)?|alis\s*fiyat(?:ı|i)?|toptan\s*(?:alış\s*)?fiyat(?:ı|i)?|fatura\s*alış|purchase\s*price|wholesale\s*price|tax\s*id)\b/iu;
+function kural32AsciiKatla(value: string): string {
+  return value
+    .replace(/İ/g, "i")
+    .replace(/I/g, "i")
+    .replace(/ı/g, "i")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c");
+}
+
+const KURAL32_ASCII_TERIM_RE =
+  /\b(?:vkn|iban|tckn|ettn|tc\s*kimlik(?:\s*no)?|vergi\s*(?:no|numara(?:si)?|dairesi)|alis\s*fiyat(?:i)?|toptan(?:\s*(?:alis|fiyat(?:i)?|maliyet(?:i)?))?|maliyet(?:i)?|birim\s*fiyat(?:i)?|satir\s*toplam(?:i)?|fatura\s*(?:alis|tutar(?:i)?|toplam(?:i)?|no|numara(?:si)?|seri(?:\s*no)?)|mal\s*bedeli|iskonto|tevkifat|cari\s*kod|irsaliye|purchase\s*price|wholesale\s*price|unit\s*price|line\s*total|tax\s*id)\b/;
+
+const KURAL32_HAM_DEGER_RE =
+  /\bTR\d{2}(?:\s?[0-9A-Z]{4}){5}\s?[0-9A-Z]{2}\b|\bTR\d{2}[0-9A-Z]{20,26}\b|\b[A-Z]{3}20\d{2}\d{9}\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
+
+export function kural32GizliMetinMi(value: string): boolean {
+  if (!value) return false;
+  if (KURAL32_HAM_DEGER_RE.test(value)) return true;
+  return KURAL32_ASCII_TERIM_RE.test(kural32AsciiKatla(value));
+}
 
 export function kural32TemizKonumMetni(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const cleaned = value.replace(/\s+/g, " ").trim();
-  if (!cleaned || KURAL32_KONUM_DESENI.test(cleaned)) return null;
+  if (!cleaned || kural32GizliMetinMi(cleaned)) return null;
   return cleaned;
 }
 
@@ -590,7 +614,7 @@ export function guvenliMapsUrl(value: unknown): string | null {
   } catch {
     return null;
   }
-  if (KURAL32_KONUM_DESENI.test(decoded)) return null;
+  if (kural32GizliMetinMi(decoded)) return null;
   return parsed.toString();
 }
 
@@ -645,7 +669,7 @@ function buildProductCardLocationFact(args: {
   if (raw.mapsUrl !== undefined) {
     mapsUrl = guvenliMapsUrl(raw.mapsUrl);
   } else if (acikAdresMetni || ilceIlMetni) {
-    mapsUrl = buildOfficialGoogleMapsSearchUrl({ query: acikAdresMetni || ilceIlMetni || "" });
+    mapsUrl = buildOfficialGoogleMapsSearchUrl({ query: acikAdresMetni || ilceIlMetni || "", placeId: raw.placeId });
   }
 
   if (!ilceIlMetni && !acikAdresMetni && !mapsUrl) return null;

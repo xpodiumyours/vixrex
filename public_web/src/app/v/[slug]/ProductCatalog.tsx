@@ -71,6 +71,7 @@ interface ProductCatalogProps {
   whatsappBaseUrl?: string | null;
   storeLocationText?: string | null;
   storeMapsUrl?: string | null;
+  storePlaceId?: string | null;
   storeDistrictName?: string | null;
   storeNeighborhoodName?: string | null;
   storeProvinceName?: string | null;
@@ -221,6 +222,7 @@ export default function ProductCatalog({
   whatsappBaseUrl = null,
   storeLocationText = null,
   storeMapsUrl = null,
+  storePlaceId = null,
   storeDistrictName = null,
   storeNeighborhoodName = null,
   storeProvinceName = null,
@@ -427,6 +429,7 @@ export default function ProductCatalog({
                   neighborhood_name: storeNeighborhoodName,
                   address: storeLocationText,
                   mapsUrl: storeMapsUrl,
+                  placeId: storePlaceId,
                 }
               : fulfillmentRegion
                 ? {
