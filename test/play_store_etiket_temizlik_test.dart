@@ -48,16 +48,19 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: VitrinStoreCard(
-              store: store,
-              isExample: true,
-              isFavorited: false,
-              isOwnStore: false,
-              onFavoritePressed: () {},
-              onWhatsAppPressed: () {},
-              onRentPressed: () {},
-            ),
+          body: GridView.count(
+            crossAxisCount: 2,
+            children: [
+              VitrinStoreCard(
+                store: store,
+                isExample: true,
+                isFavorited: false,
+                isOwnStore: false,
+                onFavoritePressed: () {},
+                onWhatsAppPressed: () {},
+                onRentPressed: () {},
+              ),
+            ],
           ),
         ),
       ),
