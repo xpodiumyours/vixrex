@@ -6,7 +6,8 @@ import { resolveVitrinProfile } from "@/lib/vitrinProfile";
 import { taslakClientId } from "@/lib/canliVitrinSenkron";
 import { FIELD_BY_KEY, type VitrinField } from "@/lib/vitrinFieldSchema";
 import { serbestMetindenAlanlariCikar, type SerbestMetinSonuc } from "@/lib/serbestMetinCikarim";
-import { handleVixrexNluMessage } from "@/lib/vixrexNluPipeline";
+import { handleVixrexNluMessage, vixrexSunucuNluGerekliMi, type VixrexPipelineResult } from "@/lib/vixrexNluPipeline";
+import { vixrexYasalVeyaYayinEngeliMi } from "@/lib/vixrexAsistanKalkan";
 import { resolveVixrexIntentsAll } from "@/lib/vixrexIntentResolver";
 import { VIXREX_NIYET_ALAN_BY_ANAHTAR } from "@/lib/vixrexNiyetSozlugu";
 import { extractVixrexValue, digerAlanaAitIpucuVarMi } from "@/lib/vixrexValueExtractor";
@@ -618,7 +619,8 @@ export function useOwnerActions({
     const dogrudanSecim = dogrudanSecimDegeriMi(seciliAlan, metin, yerelTaslak);
 
     let motorSonucu: Awaited<ReturnType<typeof handleVixrexNluMessage>> | null = null;
-    if (metin && seciliAlan && !dogrudanSecim && resolveVixrexIntentsAll(metin).length > 0) {
+    const yasalEngelli = Boolean(metin && vixrexYasalVeyaYayinEngeliMi(metin));
+    if (metin && seciliAlan && !dogrudanSecim && (yasalEngelli || resolveVixrexIntentsAll(metin).length > 0)) {
       try {
         motorSonucu = await handleVixrexNluMessage(metin);
       } catch {
@@ -626,7 +628,8 @@ export function useOwnerActions({
       }
     }
     const motorCozdu =
-      motorSonucu?.outcome === "handled" && (motorSonucu.tumu?.length ?? 0) > 0;
+      motorSonucu?.outcome === "blockedLegal" ||
+      (motorSonucu?.outcome === "handled" && (motorSonucu.tumu?.length ?? 0) > 0);
 
     if (!seciliAlan || motorCozdu) {
       if (!metin) return;
@@ -634,7 +637,38 @@ export function useOwnerActions({
       setGiris("");
       setKaydediliyor(true);
       try {
-        const sonuc = motorSonucu ?? (await handleVixrexNluMessage(metin));
+        let sonuc: VixrexPipelineResult =
+          motorSonucu ?? (await handleVixrexNluMessage(metin));
+        if (vixrexSunucuNluGerekliMi(metin, sonuc)) {
+          try {
+            const sunucuYaniti = await fetch("/api/owner-assistant-nlu", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                slug,
+                metin,
+                mevcutIl: String(yerelTaslak.province_name ?? "").trim(),
+              }),
+            });
+            if (sunucuYaniti.ok) {
+              const sunucuGovde = (await sunucuYaniti.json().catch(() => null)) as {
+                tamam?: boolean;
+                sonuc?: VixrexPipelineResult;
+              } | null;
+              if (sunucuGovde?.tamam && sunucuGovde.sonuc) {
+                sonuc = sunucuGovde.sonuc;
+              }
+            } else if (sunucuYaniti.status === 429 || sunucuYaniti.status === 503) {
+              const hataGovde = (await sunucuYaniti.json().catch(() => null)) as {
+                hata?: string;
+              } | null;
+              if (hataGovde?.hata) {
+                sonuc = { outcome: "needsClarification", message: hataGovde.hata };
+              }
+            }
+          } catch {
+          }
+        }
         const cozulen = sonuc.tumu ?? [];
 
         if (sonuc.outcome !== "handled" || cozulen.length === 0) {

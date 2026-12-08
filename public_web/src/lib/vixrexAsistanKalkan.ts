@@ -1,0 +1,71 @@
+import { vixrexNormalizeDartParity } from "./vixrexNormalizer";
+
+export const VIXREX_YASAL_YAYIN_KILIT_MESAJI =
+  "Yasal onay kutuları ve yayınlama işlemi sohbetten otomatik yapılamaz; yayın çubuğundan onaylayıp Yayınla düğmesini kullanabilirsin.";
+
+const YASAL_KAVRAM_RE =
+  /\b(?:kvkk|acik\s+riza|aydinlatma\s+metni|kullanim\s+sart[a-z0-9]*|yasal\s+onay[a-z0-9]*|gizlilik\s+sozlesme[a-z0-9]*|uyelik\s+sozlesme[a-z0-9]*|riza\s+beyan[a-z0-9]*)\b/;
+
+const YASAL_KABUL_RE =
+  /\b(?:sartlari|sozlesmeyi|sozlesmeleri|beyanlari|metinleri|kutulari|kutucuklari|onay\s+kutularini)\s+(?:kabul|onayla[a-z0-9]*|isaretle[a-z0-9]*|doldur[a-z0-9]*|sec[a-z0-9]*)\b/;
+
+const DOGRUDAN_YAYIN_RE =
+  /\b(?:vitrini|vitrinimi|dukkani|dukkanimi|magazayi|magazami|sayfayi|sayfami)\s+(?:hemen\s+|simdi\s+|artik\s+|otomatik\s+)?(?:yayinla[a-z0-9]*|yayina\s+al[a-z0-9]*|canliya\s+al[a-z0-9]*|canli\s+yap[a-z0-9]*)\b/;
+
+const KISA_YAYIN_EMRI_RE =
+  /^(?:hemen\s+|simdi\s+)?(?:yayinla|yayina\s+al|canliya\s+al|onayla\s+ve\s+yayinla)[.!?]*$/;
+
+const BIRLESIK_ONAY_YAYIN_RE =
+  /\b(?:onayla[a-z0-9]*|kabul\s+et[a-z0-9]*|isaretle[a-z0-9]*)\s+(?:ve\s+|sonra\s+)?(?:hemen\s+)?yayinla[a-z0-9]*\b/;
+
+const YASAK_ASISTAN_TERIM_RE =
+  /\b(?:yapay\s*zek[aâ][a-zçğıöşü]*|ai|sohbet\s*bot[a-zçğıöşü]*|bot(?:um|umuz|unuz|lar|lari|ları|u|un|la|tan|ta)?|gemini|chatgpt|openai|claude|llm|dil\s*model[a-zçğıöşü]*)\b/iu;
+
+export function vixrexYasalVeyaYayinEngeliMi(girdi: string): boolean {
+  const norm = vixrexNormalizeDartParity(girdi)
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  if (!norm) return false;
+
+  return (
+    YASAL_KAVRAM_RE.test(norm) ||
+    YASAL_KABUL_RE.test(norm) ||
+    DOGRUDAN_YAYIN_RE.test(norm) ||
+    KISA_YAYIN_EMRI_RE.test(norm) ||
+    BIRLESIK_ONAY_YAYIN_RE.test(norm)
+  );
+}
+
+export function yasakAsistanTerimiVarMi(
+  metin: string,
+  izinliIfadeler: readonly string[] = [],
+): boolean {
+  let kontrolMetni = metin;
+  for (const ifade of izinliIfadeler) {
+    const temizIfade = ifade.trim();
+    if (temizIfade.length >= 2) {
+      kontrolMetni = kontrolMetni.replaceAll(temizIfade, " ");
+      kontrolMetni = kontrolMetni.replaceAll(
+        temizIfade.toLocaleLowerCase("tr-TR"),
+        " ",
+      );
+      kontrolMetni = kontrolMetni.replaceAll(
+        temizIfade.toLocaleUpperCase("tr-TR"),
+        " ",
+      );
+    }
+  }
+  return YASAK_ASISTAN_TERIM_RE.test(kontrolMetni);
+}
+
+export function gorunmezAsistanMetniTemizle(
+  metin: unknown,
+  yedekMesaj: string,
+  izinliIfadeler: readonly string[] = [],
+): string {
+  if (typeof metin !== "string") return yedekMesaj;
+  const temiz = metin.trim().replace(/\s+/g, " ");
+  if (!temiz) return yedekMesaj;
+  if (yasakAsistanTerimiVarMi(temiz, izinliIfadeler)) return yedekMesaj;
+  return temiz.slice(0, 360);
+}

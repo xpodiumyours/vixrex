@@ -13,6 +13,8 @@ import {
   vixrexDegisiklikIptaliMi,
 } from "./vixrexConversationContext";
 import { ilIlceCikar } from "./turkeyPlaceMatcher";
+import { serbestMetindenAlanlariCikar } from "./serbestMetinCikarim";
+import { VIXREX_YASAL_YAYIN_KILIT_MESAJI, vixrexYasalVeyaYayinEngeliMi } from "./vixrexAsistanKalkan";
 
 export type VixrexPipelineOutcome = "handled" | "needsClarification" | "notUnderstood" | "needsSpecialFlow" | "blockedLegal";
 
@@ -182,10 +184,58 @@ function extractPipelineValue(input: string, alan: VixrexNiyetAlan): unknown | n
   return extractVixrexValue(input, alan);
 }
 
+export function vixrexSunucuNluGerekliMi(
+  input: string,
+  yerelSonuc: VixrexPipelineResult,
+): boolean {
+  const temiz = input.trim();
+  if (temiz.length < 4) return false;
+  if (
+    yerelSonuc.outcome === "blockedLegal" ||
+    yerelSonuc.outcome === "needsSpecialFlow"
+  ) {
+    return false;
+  }
+  if (yerelSonuc.outcome === "handled") {
+    if ((yerelSonuc.tumu?.length ?? 0) === 1 && /[,;]/.test(temiz)) {
+      const serbest = serbestMetindenAlanlariCikar(temiz);
+      const bulunanSayisi = [
+        serbest.ilAdi,
+        serbest.ilceAdi,
+        serbest.adres,
+        serbest.whatsapp,
+        serbest.kategoriEtiketi,
+        serbest.calismaSaatleriMetni,
+      ].filter(Boolean).length;
+      if (bulunanSayisi > 1) return true;
+    }
+    return false;
+  }
+  if (vixrexDegisiklikIptaliMi(temiz) || vixrexYasalVeyaYayinEngeliMi(temiz)) {
+    return false;
+  }
+  if (yerelSonuc.outcome === "notUnderstood") {
+    return yerelSonuc.message === VIXREX_DOGAL_GENEL_SORU;
+  }
+  if (yerelSonuc.outcome === "needsClarification") {
+    if (!yerelSonuc.anahtar && resolveVixrexIntentsAll(temiz).length > 1) {
+      return true;
+    }
+    return temiz.split(/\s+/).length >= 4;
+  }
+  return false;
+}
+
 export async function handleVixrexNluMessage(input: string): Promise<VixrexPipelineResult> {
   const trimmed = input.trim();
   if (!trimmed) {
     return { outcome: "notUnderstood", message: VIXREX_DOGAL_GENEL_SORU };
+  }
+  if (vixrexYasalVeyaYayinEngeliMi(trimmed)) {
+    return {
+      outcome: "blockedLegal",
+      message: VIXREX_YASAL_YAYIN_KILIT_MESAJI,
+    };
   }
 
   const pending = await loadPending();
