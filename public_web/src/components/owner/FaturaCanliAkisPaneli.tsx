@@ -44,8 +44,6 @@ export function FaturaCanliAkisPaneli({
   hazirKartSayisi,
   toplamKartSayisi,
   canliIzleme,
-  dosyaAdi,
-  dosyaOzeti,
   magazaKonumRozeti,
   onArkaPlanaAl,
 }: FaturaCanliAkisPaneliProps) {
@@ -170,68 +168,60 @@ export function FaturaCanliAkisPaneli({
         )}
       </div>
 
-      {/* Sade, Ferah, Mobil Kırılmasız Vixrex Okuma Sahnesi (Bağımsız Nano Banana Safir Halesi) */}
-      <div className="fatura-vitrin-tezgah rounded-3xl p-5 sm:p-6 w-full">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/vixrex_okuma_kristal_dalga.webp"
-          alt=""
-          aria-hidden="true"
-          className="fatura-kristal-dalga-doku"
-          decoding="async"
-        />
-
-        <div className="fatura-ferah-merkez relative z-10">
-          <div className="fatura-safir-madalyon" aria-hidden="true">
+      {/* Yalnızca Vixrex Asistan Merkezli 4 Hareketli Nano Banana Safir Sahnesi (Tekrar Eden Metin Karmaşası Yok) */}
+      <div className="fatura-vitrin-tezgah rounded-3xl p-6 sm:p-7 w-full">
+        <div className="fatura-ferah-merkez">
+          <div className="fatura-asistan-4hareket-sahne" aria-hidden="true">
+            <span className="fatura-hareket-1-cekirdek" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/vixrex_dis_yorunge_kusagi.webp"
+              alt=""
+              width={216}
+              height={216}
+              className="fatura-hareket-4-dis-kusak"
+              decoding="async"
+            />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/vixrex_safir_hale.webp"
               alt=""
-              width={122}
-              height={122}
-              className="fatura-safir-hale-gorsel"
+              width={182}
+              height={182}
+              className="fatura-hareket-3-orta-safir"
+              decoding="async"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/vixrex_kristal_ic_halka.webp"
+              alt=""
+              width={148}
+              height={148}
+              className="fatura-hareket-2-ic-kristal"
               decoding="async"
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/vixrex_v_crystal_mascot.webp"
               alt=""
-              width={48}
-              height={48}
-              className="fatura-asistan-ikon"
+              width={96}
+              height={96}
+              className="fatura-asistan-ikon-buyuk"
               decoding="async"
             />
           </div>
 
-          <div className="fatura-ferah-basliklar">
-            <span className="fatura-imza-etiket">VIXREX CANLI ÜRÜN HAZIRLIĞI</span>
-            <strong className="fatura-imza-dosya">{dosyaAdi || "Yüklenen fatura belgesi"}</strong>
-            <span className="fatura-imza-alt">
-              {dosyaOzeti || "Okunan ürünler hemen aşağıda mağaza GPS konumuyla ürün kartına hazırlanıyor"}
-            </span>
-          </div>
-
-          {/* Tek Net İlerleme Çubuğu ve Sıkışmayan Durum Satırı */}
-          <div className="fatura-tek-sayac-blok w-full">
-            <div className="fatura-tek-sayac-ust">
-              <span className="fatura-yuzde-deger">
-                {gercekYuzde !== null
-                  ? `%${gercekYuzde} · ${gercekHazir} / ${gercekToplam} kart hazır`
-                  : asama === "kartlaniyor"
-                    ? "Ürün kartları hazırlanıyor"
-                    : incelenenSayfaSayisi > 0
-                      ? "Katalog görselleri taranıyor"
-                      : "Fatura okunuyor"}
-              </span>
-              <span className="fatura-tek-sayac-sag">
-                {okunanSatirlar.length > 0
-                  ? `${okunanSatirlar.length} ürün · Katalog doğrulandı`
+          {/* Tek Sade Canlı İlerleme Şeridi (Aşağıdaki Özetleri İkinci Kez Tekrar Etmez) */}
+          <div className="fatura-sade-canli-cubuk w-full">
+            <span className="fatura-yuzde-deger">
+              {gercekYuzde !== null
+                ? `%${gercekYuzde} · ${gercekHazir} / ${gercekToplam} kart hazır`
+                : asama === "kartlaniyor"
+                  ? "Ürün kartları hazırlanıyor"
                   : incelenenSayfaSayisi > 0
-                    ? `${incelenenSayfaSayisi} sayfa incelendi`
-                    : `Adım ${aktifFazNo} / 3`}
-              </span>
-            </div>
-
+                    ? "Katalog görselleri taranıyor"
+                    : "Fatura okunuyor"}
+            </span>
             <div className="fatura-ilerleme-iz" aria-hidden="true">
               {gercekYuzde !== null ? (
                 <div

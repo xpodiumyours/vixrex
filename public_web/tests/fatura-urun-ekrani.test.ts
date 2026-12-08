@@ -14,7 +14,8 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
-import InvoiceToProducts, { faturaSatiriDurumunuHazirla } from "@/components/owner/InvoiceToProducts";
+import InvoiceToProducts, { faturaSatiriDurumunuHazirla, fiyatiGirilenKartlariYayinlaAkisi } from "@/components/owner/InvoiceToProducts";
+import { kartDegerlendir } from "@/lib/faturaKartDurumu";
 import { FaturaCanliAkisPaneli } from "@/components/owner/FaturaCanliAkisPaneli";
 import { FaturaDetayCekmecesi } from "@/components/owner/FaturaDetayCekmecesi";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
@@ -331,10 +332,12 @@ it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fa
   expect(okumaHtml).not.toContain("3. Ürün Kartları");
   expect(okumaHtml).not.toContain("fatura-belge-pul");
   expect(okumaHtml).not.toContain("fatura-akan-pencere");
-  expect(okumaHtml).toContain("fatura-safir-madalyon");
+  expect(okumaHtml).toContain("fatura-asistan-4hareket-sahne");
+  expect(okumaHtml).toContain("/images/vixrex_kristal_ic_halka.webp");
   expect(okumaHtml).toContain("/images/vixrex_safir_hale.webp");
+  expect(okumaHtml).toContain("/images/vixrex_dis_yorunge_kusagi.webp");
   expect(okumaHtml).toContain("/images/vixrex_v_crystal_mascot.webp");
-  expect(okumaHtml).toContain("/images/vixrex_okuma_kristal_dalga.webp");
+  expect(okumaHtml).not.toContain("vixrex_okuma_kristal_dalga.webp");
   expect(okumaHtml).not.toContain("fatura-kadran-kutu");
   expect(okumaHtml).not.toContain("fatura-3d-yorunge");
 
@@ -408,4 +411,87 @@ it("hazırlanan ürün kartlarında mağaza GPS adresini doğrudan kart üzerind
   expect(gpsHtml).toContain("fatura-kart-gps-rozet");
   expect(gpsHtml).toContain("Bağcılar");
   expect(gpsHtml).toContain("İstanbul");
+});
+
+it("kâr marjı yanındaki Yayınla akışı yalnızca fiyatı girilmiş kartları güvenlik kapılarından geçirip doğrudan vitrin düzenle sayfasına yönlendirir", async () => {
+  const fiyatliKart = { ...ornekKart(), ad: "Schafer Lona Yemek Takımı", satisFiyati: "18850", stok: "2" };
+  const fiyatsizKart = { ...ornekKart(), ad: "Fiyatsız Bekleyen Ürün", satisFiyati: "", stok: "4" };
+  const satirlar = [fiyatliKart, fiyatsizKart];
+
+  const urunHtml = akisEkrani("urunler", satirlar);
+  expect(urunHtml).toContain("Yayınla (1)");
+  expect(urunHtml).not.toContain("Hazırları Onayla");
+
+  const cagrilar: Array<{ url: string; method: string; body: unknown }> = [];
+  let kaydedilenSahipDurumu: unknown[] = [];
+  let onUploadedCagrildi = 0;
+  let yonlendirilenUrl = "";
+
+  const degerlendirmeler = satirlar.map((satir) =>
+    kartDegerlendir({
+      satir,
+      satisFiyati: satir.satisFiyati ? Number(satir.satisFiyati) : null,
+      stok: Number(satir.stok),
+      onaylandi: satir.onayli,
+    }),
+  );
+
+  const sonuc = await fiyatiGirilenKartlariYayinlaAkisi({
+    storeSlug: "aymira-giyim",
+    satirlar,
+    degerlendirmeler,
+    belge: null,
+    categories: [],
+    sahipSecimleriniKaydet: async (kaydedilecek) => {
+      kaydedilenSahipDurumu = kaydedilecek;
+    },
+    onUploaded: async () => {
+      onUploadedCagrildi += 1;
+    },
+    fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      cagrilar.push({ url, method, body });
+      if (url === "/api/products/batch") {
+        return new Response(
+          JSON.stringify({
+            yayinda: 0,
+            hazir: 0,
+            taslak: 1,
+            hatali: 0,
+            satirlar: [{ sira: 0, id: "urun-lona-1", ad: "Schafer Lona Yemek Takımı", durum: "taslak" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/fatura-yayinla") {
+        return new Response(
+          JSON.stringify({
+            tuketiciDogrulamasi: "tamam",
+            satirlar: [{ id: "urun-lona-1", durum: "yayinda" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      throw new Error(`Beklenmeyen istek: ${url}`);
+    }) as typeof fetch,
+    yonlendir: (hedef) => {
+      yonlendirilenUrl = hedef;
+    },
+  });
+
+  expect(sonuc.yayinaGonderilenSayi).toBe(1);
+  expect((kaydedilenSahipDurumu[0] as { onayli: boolean }).onayli).toBe(true);
+  expect((kaydedilenSahipDurumu[1] as { onayli: boolean }).onayli).toBe(false);
+  expect(cagrilar).toHaveLength(2);
+  expect(cagrilar[0].url).toBe("/api/products/batch");
+  expect((cagrilar[0].body as { products: unknown[] }).products).toHaveLength(1);
+  expect(cagrilar[1]).toEqual({
+    url: "/api/fatura-yayinla",
+    method: "POST",
+    body: { slug: "aymira-giyim", productIds: ["urun-lona-1"] },
+  });
+  expect(onUploadedCagrildi).toBe(1);
+  expect(yonlendirilenUrl).toContain("/v/aymira-giyim?editor=1&fatura=1");
 });

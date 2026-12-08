@@ -316,32 +316,33 @@ afterEach(() => {
 });
 
 describe("Seçenek B — 1) InvoiceToProducts düğmeleri ve vitrine doğrudan geçiş", () => {
-  it("Hazırları Onayla tüm onaylanabilir kartlar onaylıyken pasifleşir, bekleyen varken aktiftir", () => {
-    const bekleyenKart = ornekFaturaKarti({ onayli: false });
-    resetHarness("state-override", { 0: "urunler", 1: null, 2: [bekleyenKart] });
-    const bekleyenHtml = renderToStaticMarkup(
+  it("Yayınla düğmesi fiyatı girilmiş uygun kart varken aktiftir, fiyatsız veya birleştirme bekleyen kartta pasifleşir", () => {
+    const fiyatliKart = ornekFaturaKarti({ onayli: false, satisFiyati: "1500" });
+    resetHarness("state-override", { 0: "urunler", 1: null, 2: [fiyatliKart] });
+    const fiyatliHtml = renderToStaticMarkup(
       createElement(InvoiceToProducts, {
         storeSlug: "taslak-deneme",
         onUploaded: async () => {},
         storePublished: false,
       }),
     );
-    expect(bekleyenHtml).toMatch(/<button[^>]*>Hazırları Onayla<\/button>/);
-    expect(bekleyenHtml).not.toMatch(/<button[^>]*disabled=""[^>]*>Hazırları Onayla<\/button>/);
+    expect(fiyatliHtml).toMatch(/<button[^>]*>Yayınla \(1\)<\/button>/);
+    expect(fiyatliHtml).not.toMatch(/<button[^>]*disabled=""[^>]*>Yayınla \(1\)<\/button>/);
 
-    const onayliKart = ornekFaturaKarti({ onayli: true });
-    resetHarness("state-override", { 0: "urunler", 1: null, 2: [onayliKart] });
-    const onayliHtml = renderToStaticMarkup(
+    const fiyatsizKart = ornekFaturaKarti({ onayli: false, satisFiyati: "" });
+    resetHarness("state-override", { 0: "urunler", 1: null, 2: [fiyatsizKart] });
+    const fiyatsizHtml = renderToStaticMarkup(
       createElement(InvoiceToProducts, {
         storeSlug: "taslak-deneme",
         onUploaded: async () => {},
         storePublished: false,
       }),
     );
-    expect(onayliHtml).toMatch(/<button[^>]*disabled=""[^>]*>Hazırları Onayla<\/button>/);
+    expect(fiyatsizHtml).toMatch(/<button[^>]*disabled=""[^>]*>Yayınla<\/button>/);
 
     const birlestirmeBekleyen = ornekFaturaKarti({
       onayli: false,
+      satisFiyati: "1500",
       birlestirmeAdayi: { id: "u-1", ad: "Mevcut Kart" },
       urunId: null,
     });
@@ -353,7 +354,7 @@ describe("Seçenek B — 1) InvoiceToProducts düğmeleri ve vitrine doğrudan g
         storePublished: false,
       }),
     );
-    expect(birlestirmeHtml).toMatch(/<button[^>]*disabled=""[^>]*>Hazırları Onayla<\/button>/);
+    expect(birlestirmeHtml).toMatch(/<button[^>]*disabled=""[^>]*>Yayınla<\/button>/);
   });
 
   it("storePublished=false iken 'kartla vitrine geç', storePublished=true iken 'kartla devam et' yazar", () => {
