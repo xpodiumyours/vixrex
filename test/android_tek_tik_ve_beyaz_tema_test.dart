@@ -24,7 +24,7 @@ void main() {
       expect(theme.brightness, Brightness.light);
       expect(theme.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
       expect(theme.colorScheme.primary, const Color(0xFF147DFF));
-      expect(theme.textTheme.bodyMedium?.fontFamily, isNull);
+      expect(theme.textTheme.bodyMedium?.fontFamily, 'Outfit');
     });
 
     test('BusinessOwnershipService one_click eşitlemeyi tamamlar', () async {
