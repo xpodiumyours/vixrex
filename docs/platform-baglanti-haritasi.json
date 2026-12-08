@@ -1,14 +1,14 @@
 {
   "schema_version": 3,
   "document_type": "vixrex_platform_connection_navigation",
-  "observed_on": "2026-12-07",
+  "observed_on": "2026-12-08",
   "founder_instruction_supremacy": true,
   "evidence_base": {
     "repository": "xpodiumyours/vixrex",
     "branch": "main",
-    "commit": "afefab3",
-    "short_commit": "afefab3",
-    "live_deployment_commit": null
+    "commit": "5a43c85",
+    "short_commit": "5a43c85",
+    "live_deployment_commit": "5a43c85"
   },
   "safety": {
     "repository_is_public": true,
@@ -59,7 +59,7 @@
       "id": "google_gemini",
       "type": "primary_model_api",
       "name": "Google Gemini (@google/genai Interactions API)",
-      "default_model": "gemini-3-flash-preview",
+      "default_model": "gemini-4-hydrogen",
       "endpoint_pattern": "https://generativelanguage.googleapis.com/v1beta/interactions",
       "native_tools": [
         "google_search",
@@ -181,7 +181,9 @@
         "GOOGLE_API_KEY",
         "GEMINI_FATURA_MODEL",
         "GEMINI_FATURA_TIMEOUT_MS",
-        "GEMINI_FILE_SEARCH_STORE_NAMES"
+        "GEMINI_FILE_SEARCH_STORE_NAMES",
+        "GEMINI_FATURA_TALIMAT",
+        "GEMINI_FATURA_EK_TALIMAT"
       ],
       "evidence": "public_web/src/lib/faturaPriz.ts"
     },
@@ -270,7 +272,7 @@
       "used_by": [
         "google_gemini"
       ],
-      "privilege": "optional model override (defaults to gemini-3-flash-preview)",
+      "privilege": "optional model override (defaults to gemini-4-hydrogen)",
       "secret": false
     },
     {
@@ -280,7 +282,7 @@
       "used_by": [
         "google_gemini"
       ],
-      "privilege": "timeout setting in ms (30000-900000, default 240000)",
+      "privilege": "timeout setting in ms (10000-300000, default 30000)",
       "secret": false
     },
     {
@@ -291,6 +293,26 @@
         "google_gemini"
       ],
       "privilege": "optional comma-separated File Search store resource names",
+      "secret": false
+    },
+    {
+      "name": "GEMINI_FATURA_TALIMAT",
+      "provider": "Google Gemini",
+      "expected_location": "Vercel vixrex-public; local public_web/.env.local",
+      "used_by": [
+        "google_gemini"
+      ],
+      "privilege": "optional base system_instruction override",
+      "secret": false
+    },
+    {
+      "name": "GEMINI_FATURA_EK_TALIMAT",
+      "provider": "Google Gemini",
+      "expected_location": "Vercel vixrex-public; local public_web/.env.local",
+      "used_by": [
+        "google_gemini"
+      ],
+      "privilege": "optional extra instruction appended to system_instruction",
       "secret": false
     },
     {

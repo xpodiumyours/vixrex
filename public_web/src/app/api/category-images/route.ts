@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 
+const KATEGORI_GORSEL_SUTUNLARI =
+  "id,category_key,category_label,image_type,image_url,thumbnail_url,title,display_order";
+const KATEGORI_GORSEL_ONBELLEK_BASLIGI = {
+  "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+};
+
 /**
  * Kategori gorsel sablonlarini getir
  * GET /api/category-images?category={category_key}
@@ -19,7 +25,7 @@ export async function GET(request: NextRequest) {
   try {
     const { data, error } = await supabase
       .from("category_image_templates")
-      .select("*")
+      .select(KATEGORI_GORSEL_SUTUNLARI)
       .eq("category_key", category)
       .eq("is_active", true)
       .order("display_order");
@@ -36,7 +42,7 @@ export async function GET(request: NextRequest) {
       const satirlar = data ?? [];
       const { data: seckinKapaklar, error: kapakHatasi } = await supabase
         .from("category_image_templates")
-        .select("*")
+        .select(KATEGORI_GORSEL_SUTUNLARI)
         .eq("image_type", "cover")
         .eq("is_active", true)
         .order("display_order")
@@ -67,21 +73,24 @@ export async function GET(request: NextRequest) {
       const gallery = satirlar.filter((i) => i.image_type === "gallery");
       const product = satirlar.filter((i) => i.image_type === "product");
 
-      return NextResponse.json({
-        category_key: category,
-        category_label: "Hazır Vitrin Görselleri",
-        images: {
-          cover: tekilKapaklar,
-          logo_placeholder: logoPlaceholder,
-          gallery,
-          product,
+      return NextResponse.json(
+        {
+          category_key: category,
+          category_label: "Hazır Vitrin Görselleri",
+          images: {
+            cover: tekilKapaklar,
+            logo_placeholder: logoPlaceholder,
+            gallery,
+            product,
+          },
+          total_count:
+            tekilKapaklar.length +
+            logoPlaceholder.length +
+            gallery.length +
+            product.length,
         },
-        total_count:
-          tekilKapaklar.length +
-          logoPlaceholder.length +
-          gallery.length +
-          product.length,
-      });
+        { headers: KATEGORI_GORSEL_ONBELLEK_BASLIGI },
+      );
     }
 
     // image_type'a gore grupla
@@ -97,7 +106,7 @@ export async function GET(request: NextRequest) {
       total_count: data.length,
     };
 
-    return NextResponse.json(grouped);
+    return NextResponse.json(grouped, { headers: KATEGORI_GORSEL_ONBELLEK_BASLIGI });
   } catch (error) {
     console.error("Category images API error:", error);
     return NextResponse.json(

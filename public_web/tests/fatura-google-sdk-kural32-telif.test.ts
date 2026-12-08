@@ -3,12 +3,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   GEMINI_INTERACTIONS_REVIZYON,
+  GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA,
   GOOGLE_ARAMA_SORGU_BIRIM_USD,
   googleFaturaInteractionBaslat,
   googleFaturaInteractionDurumOku,
   googleFaturaInteractionSil,
 } from "@/lib/faturaPriz";
-import { googleKartlariniSatirlaraCevir } from "@/lib/faturaArkaPlanIslemi";
+import {
+  belgeTutarlariniCoz,
+  googleKartlariniSatirlaraCevir,
+} from "@/lib/faturaArkaPlanIslemi";
 import { kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
 import {
   gorselHakKaydiniRaporla,
@@ -209,7 +213,10 @@ describe("Resmi @google/genai SDK fatura motoru", () => {
     if (durum.durum !== "completed") return;
 
     expect(durum.kullanim.aramaSorguSayisi).toBe(23);
+    expect(durum.kullanim.aramaUcretsizKota).toBe(GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA);
     expect(durum.kullanim.aramaAsimMaliyetiUsd).toBe(Number((23 * GOOGLE_ARAMA_SORGU_BIRIM_USD).toFixed(6)));
+    expect(durum.kullanim.tokenMaliyetiUsd).toBe(0.00945);
+    expect(durum.kullanim.maliyet).toBe(0.00945);
     expect(durum.malBedeli).toBe(2400);
     expect(durum.kdvTutari).toBe(240);
     expect(durum.belgeToplami).toBe(2640);
@@ -235,6 +242,82 @@ describe("Resmi @google/genai SDK fatura motoru", () => {
 
     await googleFaturaInteractionSil("int_altin_23", fetcher);
     expect(silmeMetodu).toBe("DELETE");
+  });
+
+  it("gemini-4-hydrogen total_cached_tokens %95 indirimini uygular, araç tokenlarını çift saymaz ve arama aşımını net token maliyetine eklemez", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-cached-cost-key");
+
+    const fetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_hydrogen_cache_50",
+          status: "completed",
+          model: "gemini-4-hydrogen",
+          usage: {
+            total_input_tokens: 100_000,
+            total_cached_tokens: 80_000,
+            total_tool_use_tokens: 30_000,
+            total_output_tokens: 12_000,
+            total_thought_tokens: 8_000,
+            total_tokens: 120_000,
+            grounding_tool_count: [{ type: "google_search", count: 37 }],
+          },
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                subtotal_amount: 10_000,
+                vat_amount: null,
+                total_amount: 12_000,
+                items: [
+                  {
+                    row_id: "1",
+                    title: "Korkmaz A1960 Tencere Seti",
+                    brand: "Korkmaz",
+                    model: "A1960",
+                    barcode: null,
+                    variant: null,
+                    size: null,
+                    quantity: 9,
+                    unit: "adet",
+                    unit_price: 1250,
+                    category: "Mutfak",
+                    short_description: "Paslanmaz çelik tencere seti",
+                    official_domain: "korkmazstore.com.tr",
+                    official_product_url: "https://www.korkmazstore.com.tr/a1960-tencere",
+                    selected_image_url: "https://www.korkmazstore.com.tr/img/a1960.webp",
+                    image_urls: ["https://www.korkmazstore.com.tr/img/a1960.webp"],
+                  },
+                ],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const durum = await googleFaturaInteractionDurumOku("int_hydrogen_cache_50", fetcher);
+    expect(durum.durum).toBe("completed");
+    if (durum.durum !== "completed") return;
+
+    const beklenenNetTokenMaliyeti = Number(
+      ((20_000 * 1.5 + 80_000 * 0.075 + 20_000 * 7.5) / 1_000_000).toFixed(6),
+    );
+    expect(durum.kullanim.onbellekGirdiToken).toBe(80_000);
+    expect(durum.kullanim.tokenMaliyetiUsd).toBe(beklenenNetTokenMaliyeti);
+    expect(durum.kullanim.maliyet).toBe(beklenenNetTokenMaliyeti);
+    expect(durum.kullanim.aramaUcretsizKota).toBe(5_000);
+    expect(durum.kullanim.aramaAsimMaliyetiUsd).toBe(Number((37 * 0.014).toFixed(6)));
+
+    const tutarlar = belgeTutarlariniCoz({
+      belgeMalBedeli: durum.malBedeli,
+      belgeKdvTutari: durum.kdvTutari,
+      belgeToplami: durum.belgeToplami,
+    });
+    expect(tutarlar.kdvTutari).toBeNull();
+    expect(tutarlar.odenecekToplam).toBe(12_000);
+    expect(tutarlar.belgeToplami).toBe(12_000);
   });
 });
 

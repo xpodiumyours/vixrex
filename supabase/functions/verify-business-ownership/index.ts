@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
-const ALLOWED_ORIGIN = 'https://vixrex-app.vercel.app';
+const ALLOWED_ORIGIN = 'https://vixrex.com';
 const BUSINESS_SCOPE_ERROR = 'Google Business Profile erişim izni gerekli.';
 const corsHeaders = {
   'Access-Control-Allow-Origin': ALLOWED_ORIGIN,

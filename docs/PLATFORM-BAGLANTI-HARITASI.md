@@ -1,6 +1,6 @@
 # Vixrex platform ve bağlantı navigasyonu (Tek Adres Canlı Harita)
 
-> **Güncel bağlantı envanteri (`2026-12-07`), salt okunur tespit.** Temel kod tabanı: `afefab3`. Bu belge canlı fatura işleminin veya canlı Gemini kotalarının çalışma kanıtı değildir; yalnız kodda doğrulanan bağlantıları ve kuralları gösterir. Kurucunun aktif sohbet talimatı bu belgedeki tüm sınırlardan üstündür ([AGENTS.md](../AGENTS.md)). Makinece okunabilir eşlikçi: [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json).
+> **Güncel bağlantı envanteri (`2026-12-08`), salt okunur tespit.** Temel kod tabanı: `5a43c85`. Bu belge canlı fatura işleminin veya canlı Gemini kotalarının çalışma kanıtı değildir; yalnız kodda doğrulanan bağlantıları ve kuralları gösterir. Kurucunun aktif sohbet talimatı bu belgedeki tüm sınırlardan üstündür ([AGENTS.md](../AGENTS.md)). Makinece okunabilir eşlikçi: [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json).
 
 ---
 
@@ -91,7 +91,7 @@
 
 - `/api/fatura-oku` (`public_web/src/app/api/fatura-oku/route.ts`) — Fatura görseli/PDF yükleme, kota, parmak izi ve `@google/genai` arka plan işlemi başlatma
 - `/api/fatura-islem` (`public_web/src/app/api/fatura-islem/route.ts`) — İşlem durumu sorgulama, taslak raporu döndürme ve esnaf satır seçimlerini kaydetme
-- `/api/fatura-okuyucu-durumu` (`public_web/src/app/api/fatura-okuyucu-durumu/route.ts`) — Gemini anahtarı + `invoice_provider_ready` DB kontrolü (sır sızdırmaz)
+- `/api/fatura-okuyucu-durumu` (`public_web/src/app/api/fatura-okuyucu-durumu/route.ts`) — Gemini API anahtarı hazır mı kontrolü (sır sızdırmaz)
 - `/api/fatura-eslestirme` (`public_web/src/app/api/fatura-eslestirme/route.ts`) — Mevcut mağaza ürünüyle birleştirme/yeni kart ayırma kararı
 - `/api/fatura-satir-duzelt` (`public_web/src/app/api/fatura-satir-duzelt/route.ts`) — Fatura satır düzeltme
 - `/api/fatura-alisveris-teyit` (`public_web/src/app/api/fatura-alisveris-teyit/route.ts`) — Alışveriş/işlem teyit ucu
@@ -106,10 +106,11 @@
 |---|---|---|
 | `GEMINI_API_KEY` | `public_web/src/lib/faturaPrizAyarlari.ts` (`vixrex-public` sunucu / `.env.local`) | Resmî Google Gemini (`@google/genai`) fatura okuma ve kart oluşturma anahtarı |
 | `GOOGLE_API_KEY` | `public_web/src/lib/faturaPrizAyarlari.ts` | `GEMINI_API_KEY` tanımlı değilse kullanılan alternatif Google API anahtarı |
-| `GEMINI_FATURA_MODEL` | `public_web/src/lib/faturaPrizAyarlari.ts` | Kullanılacak Gemini model adı (boşsa varsayılan: `gemini-3-flash-preview`) |
-| `GEMINI_FATURA_TIMEOUT_MS` | `public_web/src/lib/faturaPrizAyarlari.ts` | Gemini Interactions zaman aşımı (ms; `30000`–`900000`, varsayılan `240000`) |
+| `GEMINI_FATURA_MODEL` | `public_web/src/lib/faturaPrizAyarlari.ts` | Kullanılacak Gemini model adı (boşsa varsayılan: `gemini-4-hydrogen`) |
+| `GEMINI_FATURA_TIMEOUT_MS` | `public_web/src/lib/faturaPrizAyarlari.ts` | Gemini Interactions zaman aşımı (ms; `10000`–`300000`, varsayılan `30000`) |
 | `GEMINI_FILE_SEARCH_STORE_NAMES` | `public_web/src/lib/faturaPriz.ts` | Virgülle ayrılmış opsiyonel Google File Search katalog deposu adları |
-| `GEMINI_FATURA_TALIMAT` | `public_web/src/lib/faturaPriz.ts` | İstenirse ek sistem talimatı geçersiz kılma metni |
+| `GEMINI_FATURA_TALIMAT` | `public_web/src/lib/faturaPriz.ts` | İstenirse temel sistem talimatını geçersiz kılma metni |
+| `GEMINI_FATURA_EK_TALIMAT` | `public_web/src/lib/faturaPriz.ts` | Temel sistem talimatının sonuna eklenecek opsiyonel ek talimat metni |
 | `SUPABASE_SERVICE_ROLE_KEY` | `public_web/src/lib/supabaseAdmin.ts` | Ayrıcalıklı sunucu veritabanı anahtarı; tarayıcıya **asla** verilmez |
 | `SUPABASE_URL` | Her iki Vercel projesi (`vixrex-public`, `vixrex-app`) | Supabase proje adresi |
 | `SUPABASE_PUBLISHABLE_KEY` | Her iki Vercel projesi | Normal istemci erişimi (RLS kurallarına tabi) |

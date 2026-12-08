@@ -28,6 +28,7 @@ export {
 };
 
 export const GOOGLE_ARAMA_SORGU_BIRIM_USD = 0.014;
+export const GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA = 5_000;
 const GEMINI_INTERACTION_SILME_ZAMAN_ASIMI_MS = 10_000;
 
 function maskeliHataMesaji(hata: unknown): string {
@@ -65,13 +66,16 @@ export interface GoogleFaturaKullanim {
   model: string;
   generationId: string | null;
   maliyet: number | null;
+  tokenMaliyetiUsd: number | null;
   gercekMaliyet: null;
   girdiToken: number;
+  onbellekGirdiToken: number;
   ciktiToken: number;
   akilToken: number;
   aracGirdiToken: number;
   toplamToken: number;
   aramaSorguSayisi: number;
+  aramaUcretsizKota: number;
   aramaAsimMaliyetiUsd: number;
 }
 
@@ -483,22 +487,67 @@ function googleInteractionAramaSorguSayisi(veri: Record<string, unknown> | null)
   return googleSearchCallSorgulariniSay(outputs).sayi;
 }
 
-function geminiTahminiTokenMaliyeti(
+interface GeminiTokenTarifesi {
+  girdiUsd: number;
+  onbellekUsd: number;
+  ciktiUsd: number;
+}
+
+function geminiModelTarifesi(model: string): GeminiTokenTarifesi | null {
+  const temiz = model.trim().toLowerCase().replace(/^models\//, "");
+  if (!temiz) return null;
+  if (temiz.startsWith("gemini-4-carbon") || temiz.startsWith("gemini-4-argon")) {
+    return { girdiUsd: 4.0, onbellekUsd: 0.2, ciktiUsd: 20.0 };
+  }
+  if (temiz.startsWith("gemini-4-hydrogen") || temiz.startsWith("gemini-4")) {
+    return { girdiUsd: 1.5, onbellekUsd: 0.075, ciktiUsd: 7.5 };
+  }
+  if (temiz.startsWith("gemini-3.5-flash-lite")) {
+    return { girdiUsd: 0.3, onbellekUsd: 0.03, ciktiUsd: 2.5 };
+  }
+  if (temiz.startsWith("gemini-3.1-flash-lite") || temiz.startsWith("gemini-3-flash-lite")) {
+    return { girdiUsd: 0.25, onbellekUsd: 0.025, ciktiUsd: 1.5 };
+  }
+  if (
+    temiz.startsWith("gemini-3.8-flash") ||
+    temiz.startsWith("gemini-3.7-flash") ||
+    temiz.startsWith("gemini-3.6-flash")
+  ) {
+    return { girdiUsd: 0.75, onbellekUsd: 0.0375, ciktiUsd: 3.75 };
+  }
+  if (temiz.startsWith("gemini-3.5-flash")) {
+    return { girdiUsd: 1.5, onbellekUsd: 0.15, ciktiUsd: 9.0 };
+  }
+  if (temiz.startsWith("gemini-3.1-pro") || temiz.startsWith("gemini-3-pro")) {
+    return { girdiUsd: 2.0, onbellekUsd: 0.2, ciktiUsd: 12.0 };
+  }
+  if (temiz.startsWith("gemini-3")) {
+    return { girdiUsd: 0.5, onbellekUsd: 0.05, ciktiUsd: 3.0 };
+  }
+  return null;
+}
+
+export function geminiTahminiTokenMaliyeti(
   model: string,
   tokenlar: {
-    girdiToken: number;
+    faturalananGirdiToken: number;
+    onbellekGirdiToken: number;
     ciktiToken: number;
     akilToken: number;
-    aracGirdiToken: number;
     toplamToken: number;
   },
 ): number | null {
-  if (!model.trim().toLowerCase().startsWith("gemini-4-hydrogen") || tokenlar.toplamToken <= 0) {
+  const tarife = geminiModelTarifesi(model);
+  if (!tarife || tokenlar.toplamToken <= 0) {
     return null;
   }
+  const toplamGirdi = Math.max(0, tokenlar.faturalananGirdiToken);
+  const etkinOnbellek = Math.min(Math.max(0, tokenlar.onbellekGirdiToken), toplamGirdi);
+  const standartGirdi = Math.max(0, toplamGirdi - etkinOnbellek);
   const ham =
-    ((tokenlar.girdiToken + tokenlar.aracGirdiToken) * 1.5 +
-      (tokenlar.ciktiToken + tokenlar.akilToken) * 7.5) /
+    (standartGirdi * tarife.girdiUsd +
+      etkinOnbellek * tarife.onbellekUsd +
+      (Math.max(0, tokenlar.ciktiToken) + Math.max(0, tokenlar.akilToken)) * tarife.ciktiUsd) /
     1_000_000;
   return Number(ham.toFixed(6));
 }
@@ -520,6 +569,9 @@ function googleInteractionKullaniminiCoz(veri: Record<string, unknown> | null): 
   const girdiToken = usage
     ? guvenliTokenSayisi(usage.total_input_tokens ?? usage.input_tokens)
     : guvenliTokenSayisi(meta?.promptTokenCount);
+  const onbellekGirdiToken = usage
+    ? guvenliTokenSayisi(usage.total_cached_tokens ?? usage.cached_tokens)
+    : guvenliTokenSayisi(meta?.cachedContentTokenCount);
   const ciktiToken = usage
     ? guvenliTokenSayisi(usage.total_output_tokens ?? usage.output_tokens)
     : guvenliTokenSayisi(meta?.candidatesTokenCount);
@@ -529,30 +581,35 @@ function googleInteractionKullaniminiCoz(veri: Record<string, unknown> | null): 
   const aracGirdiToken = usage
     ? guvenliTokenSayisi(usage.total_tool_use_tokens ?? usage.tool_use_tokens)
     : guvenliTokenSayisi(meta?.toolUsePromptTokenCount);
+  const faturalananGirdiToken = usage ? girdiToken : girdiToken + aracGirdiToken;
   const hamToplam = usage
     ? guvenliTokenSayisi(usage.total_tokens)
     : guvenliTokenSayisi(meta?.totalTokenCount);
-  const toplamToken = hamToplam > 0 ? hamToplam : girdiToken + ciktiToken + akilToken + aracGirdiToken;
+  const toplamToken = hamToplam > 0 ? hamToplam : faturalananGirdiToken + ciktiToken + akilToken;
   const model = metinVeyaNull(veri?.model) ?? metinVeyaNull(veri?.modelVersion) ?? geminiFaturaModeli();
+  const tokenMaliyetiUsd = geminiTahminiTokenMaliyeti(model, {
+    faturalananGirdiToken,
+    onbellekGirdiToken,
+    ciktiToken,
+    akilToken,
+    toplamToken,
+  });
 
   return {
     saglayici: "gemini",
     model,
     generationId: metinVeyaNull(veri?.id) ?? metinVeyaNull(veri?.responseId),
-    maliyet: geminiTahminiTokenMaliyeti(model, {
-      girdiToken,
-      ciktiToken,
-      akilToken,
-      aracGirdiToken,
-      toplamToken,
-    }),
+    maliyet: tokenMaliyetiUsd,
+    tokenMaliyetiUsd,
     gercekMaliyet: null,
     girdiToken,
+    onbellekGirdiToken,
     ciktiToken,
     akilToken,
     aracGirdiToken,
     toplamToken,
     aramaSorguSayisi,
+    aramaUcretsizKota: GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA,
     aramaAsimMaliyetiUsd,
   };
 }

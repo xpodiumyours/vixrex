@@ -126,7 +126,7 @@ durum mesajları. Kaynak:
 | 4 | Kart çipi "Kakaolu · 60 g · Çikolatalı" tek satır | Ayrık hiyerarşi: ad / miktar / fiyat / stok |
 | 5 | Fiyat küçük, "Hızlı incele" fiyatla yarışıyor | Fiyat 2. en belirgin öğe; eylem tek |
 | 6 | Beğeni + yorum bloğu sipariş eylemiyle aynı ağırlıkta | İkincil bölüme; sipariş kararını gölgelemesin |
-| 7 | Açıklamalar uzun/kaynak raporu dili | 1-2 cümle somut tanım + başlıklı detay (PR #704 preset'i yeni kartlar için düzeltti) |
+| 7 | Açıklamalar uzun/kaynak raporu dili | 1-2 cümle somut tanım + başlıklı detay |
 | 8 | Teslimat/ücret/saat bilgisi yok | Sepet ve sipariş mesajında erken ve açık |
 | 9 | Sipariş mesajı ürün listesi | Şablon: ürün × adet, teslimat, saat, stok alternatifi, toplam + teyit |
 

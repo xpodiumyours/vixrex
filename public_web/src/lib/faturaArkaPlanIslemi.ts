@@ -1,4 +1,3 @@
-import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 import {
@@ -16,13 +15,8 @@ import {
   faturaArkaPlanTaslakKirasiniBirak,
   faturaTaslakYanitiniHazirla,
 } from "@/lib/faturaOtomatikTaslakKaydi";
-import {
-  gecerliHttpsKaynakUrlMi,
-  kanonikUrunSayfasiUrl,
-} from "@/lib/faturaUrunHazirlama";
+import { kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
-import { kaynakGorselleriniHazirla } from "@/lib/faturaGorsel";
-import { r2DepoAktifMi } from "@/lib/gorselDepo";
 import {
   faturaBaslangicZamani,
   faturaOzetSatiri,
@@ -177,14 +171,11 @@ export function googleKartlariniSatirlaraCevir(
   });
 }
 
-const ESZAMANLI_R2_ISITMA = 4;
-const R2_ISITMA_SURESI_MS = 45_000;
-
 function gecerliBelgeTutari(deger: unknown): number | null {
   return typeof deger === "number" && Number.isFinite(deger) && deger >= 0 ? deger : null;
 }
 
-function belgeTutarlariniCoz(discoveryState?: Record<string, unknown> | null): {
+export function belgeTutarlariniCoz(discoveryState?: Record<string, unknown> | null): {
   malBedeli: number | null;
   kdvTutari: number | null;
   odenecekToplam: number | null;
@@ -193,52 +184,8 @@ function belgeTutarlariniCoz(discoveryState?: Record<string, unknown> | null): {
   const malBedeli = gecerliBelgeTutari(discoveryState?.belgeMalBedeli);
   const kdvTutari = gecerliBelgeTutari(discoveryState?.belgeKdvTutari);
   const odenecekToplam = gecerliBelgeTutari(discoveryState?.belgeToplami);
-  const belgeToplami = kdvTutari !== null ? (odenecekToplam ?? malBedeli) : malBedeli;
+  const belgeToplami = odenecekToplam ?? malBedeli;
   return { malBedeli, kdvTutari, odenecekToplam, belgeToplami };
-}
-
-function gorselleriArkaPlandaIsit(
-  admin: SupabaseClient,
-  slug: string,
-  satirlar: readonly EslesmisFaturaSatiri[],
-): void {
-  if (!r2DepoAktifMi() || !satirlar.length) return;
-  const isler = satirlar
-    .map((satir) => {
-      const adaylar = (satir.siteGorseller ?? [])
-        .map((u) => (typeof u === "string" ? u.trim() : ""))
-        .filter((u) => gecerliHttpsKaynakUrlMi(u));
-      const kaynakSayfa = (satir.katalog?.kaynak ?? "").trim();
-      return { adaylar, kaynakSayfa };
-    })
-    .filter((is) => is.adaylar.length > 0);
-  if (!isler.length) return;
-  const calistir = async () => {
-    const sonTarih = Date.now() + R2_ISITMA_SURESI_MS;
-    let sira = 0;
-    const isciSayisi = Math.min(ESZAMANLI_R2_ISITMA, isler.length);
-    await Promise.allSettled(
-      Array.from({ length: isciSayisi }, async () => {
-        while (sira < isler.length) {
-          const i = sira;
-          sira += 1;
-          if (Date.now() >= sonTarih) break;
-          await kaynakGorselleriniHazirla({
-            admin,
-            slug,
-            kaynakSayfa: isler[i].kaynakSayfa,
-            adaylar: isler[i].adaylar,
-            sonTarih,
-          });
-        }
-      }),
-    );
-  };
-  try {
-    after(() => calistir());
-  } catch {
-    void calistir();
-  }
 }
 
 async function googleKartlariniDogrudanKaydet(args: {
@@ -326,7 +273,6 @@ async function googleKartlariniDogrudanKaydet(args: {
   if (interactionId) {
     await googleFaturaInteractionSil(interactionId);
   }
-  gorselleriArkaPlandaIsit(admin, slug, satirlar);
   try {
     const kayit = await islemiYukle(admin, storeId, islemKimligi);
     if (kayit?.satirlar?.length) {
