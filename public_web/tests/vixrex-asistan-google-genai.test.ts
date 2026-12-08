@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   verifyOwner: vi.fn(),
   sessionActive: vi.fn(),
   adminRpc: vi.fn(),
+  anonRpc: vi.fn(async () => ({ data: null, error: null })),
   renewGuest: vi.fn(async () => null),
 }));
 
@@ -22,6 +23,11 @@ vi.mock("@/lib/ownerSessionValidity", () => ({
 vi.mock("@/lib/guestDeviceSession", () => ({
   renewOwnerSessionFromGuestDevice: mocks.renewGuest,
   setOwnerSessionCookie: vi.fn(),
+}));
+vi.mock("@/lib/supabase", () => ({
+  supabase: {
+    rpc: mocks.anonRpc,
+  },
 }));
 vi.mock("@/lib/supabaseAdmin", () => ({
   getSupabaseAdmin: () => ({ rpc: mocks.adminRpc }),
@@ -46,6 +52,7 @@ import { POST as ownerAssistantPost } from "@/app/api/owner-assistant-nlu/route"
 describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.anonRpc.mockResolvedValue({ data: null, error: null });
     mocks.cookieGet.mockReturnValue({ value: "signed-owner-cookie" });
     mocks.verifyOwner.mockReturnValue({
       storeId: "store-42",
