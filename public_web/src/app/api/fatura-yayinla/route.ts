@@ -7,6 +7,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyStoreEditToken } from "@/lib/instagramServer";
 import { publishInvoiceProduct } from "@/lib/productCoreServer";
 import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
+import { syncPublishedProductsToMerchantFromEnv } from "@/lib/googleMerchantLocalInventory";
 
 // Fatura taslaklarının AYRI Yayınla ucu (P5 + P6).
 //
@@ -167,7 +168,39 @@ export async function POST(request: NextRequest) {
   } else {
     dogrulanamayan = yayindakiler.length;
   }
-  if (yayinda > 0) vitrinOnbelleginiYenile(slug);
+  if (yayinda > 0) {
+    vitrinOnbelleginiYenile(slug);
+    const kesinYayindakiler = sonuclar
+      .filter((sonuc) => sonuc.durum === "yayinda")
+      .map((sonuc) => sonuc.id);
+    if (
+      kesinYayindakiler.length > 0 &&
+      process.env.GOOGLE_MERCHANT_ACCESS_TOKEN &&
+      process.env.GOOGLE_MERCHANT_DATA_SOURCE
+    ) {
+      try {
+        const [{ data: magazaBilgi }, { data: urunSatirlari }] = await Promise.all([
+          admin
+            .from("stores")
+            .select("id, slug, is_published, is_demo")
+            .eq("id", storeId)
+            .maybeSingle(),
+          admin
+            .from("products")
+            .select("id, slug, name, description, brand, barcode, sku, price_amount, price_text, currency, image_urls, stock_quantity, stock_status")
+            .in("id", kesinYayindakiler)
+            .eq("store_id", storeId),
+        ]);
+        if (magazaBilgi && Array.isArray(urunSatirlari) && urunSatirlari.length > 0) {
+          await syncPublishedProductsToMerchantFromEnv({
+            store: magazaBilgi as { id: string; slug: string; is_published?: boolean | null; is_demo?: boolean | null },
+            products: urunSatirlari as Array<{ id: string; slug?: string | null; name?: string | null }>,
+          });
+        }
+      } catch {
+      }
+    }
+  }
 
   const response = NextResponse.json({
     tamam: true,
