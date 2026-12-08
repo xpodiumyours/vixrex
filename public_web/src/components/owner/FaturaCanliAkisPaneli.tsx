@@ -173,9 +173,17 @@ export function FaturaCanliAkisPaneli({
         )}
       </div>
 
-      {/* 3D Üçlü Vixrex Mavisi Gradyan Yörüngeli Asistan Çekirdeği */}
+      {/* Nano Banana 3D Safir Kristal Dalga + 3D Üçlü Vixrex Mavisi Yörüngeli Asistan ve Safir Sayaç Kadranı */}
       <div className="fatura-vitrin-tezgah rounded-3xl p-4 sm:p-5 text-left w-full">
-        <div className="fatura-komuta-izgara">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/vixrex_okuma_kristal_dalga.webp"
+          alt=""
+          aria-hidden="true"
+          className="fatura-kristal-dalga-doku"
+          decoding="async"
+        />
+        <div className="fatura-komuta-izgara relative z-10">
           <div className="fatura-asistan-sol">
             <div className="fatura-asistan-3d" aria-hidden="true">
               <span className="fatura-asistan-cekirdek-isik" />
@@ -213,8 +221,17 @@ export function FaturaCanliAkisPaneli({
             </div>
           </div>
 
-          {/* Dairesel Vixrex Mavisi İlerleme Kadranı */}
+          {/* Nano Banana 3D Safir Saatçi İlerleme Kadranı + Canlı Değer */}
           <div className="fatura-kadran-kutu" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/vixrex_sayac_safir_kadran.webp"
+              alt=""
+              width={86}
+              height={86}
+              className="fatura-safir-kadran-gorsel"
+              decoding="async"
+            />
             <svg className="fatura-kadran-svg" viewBox="0 0 72 72">
               <defs>
                 <linearGradient id="vx-kadran-renk" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -243,7 +260,7 @@ export function FaturaCanliAkisPaneli({
         </div>
 
         {/* %100 GPU Hızlandırmalı (translate3d) Üçlü Vixrex Mavisi Enerji Şeridi */}
-        <div className="fatura-ilerleme-iz mt-4" aria-hidden="true">
+        <div className="fatura-ilerleme-iz mt-4 relative z-10" aria-hidden="true">
           {gercekYuzde !== null ? (
             <div
               className="fatura-ilerleme-dolgu"
@@ -255,7 +272,7 @@ export function FaturaCanliAkisPaneli({
         </div>
 
         {/* 3'lü Canlı Vitrin Göstergesi */}
-        <div className="fatura-telemetri-serit mt-3.5">
+        <div className="fatura-telemetri-serit mt-3.5 relative z-10">
           <div className="fatura-telemetri-kutu">
             <span>YAKALANAN KALEM</span>
             <strong>

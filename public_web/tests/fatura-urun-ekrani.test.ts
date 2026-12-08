@@ -335,6 +335,8 @@ it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fa
   expect(okumaHtml).toContain("fatura-3d-yorunge--buz");
   expect(okumaHtml).toContain("fatura-3d-yorunge--safir");
   expect(okumaHtml).toContain("/images/vixrex_v_crystal_mascot.webp");
+  expect(okumaHtml).toContain("/images/vixrex_okuma_kristal_dalga.webp");
+  expect(okumaHtml).toContain("/images/vixrex_sayac_safir_kadran.webp");
 
   const urunHtml = akisEkrani("urunler", [ornekKart()]);
   expect(urunHtml).toContain("fatura-okuma-devam-serit");
