@@ -306,8 +306,61 @@ function guvenliTokenSayisi(deger: unknown): number {
   return typeof deger === "number" && Number.isFinite(deger) && deger >= 0 ? Math.trunc(deger) : 0;
 }
 
+export interface GoogleFaturaCanliIzleme {
+  dusunmeAdimiSayisi: number;
+  aramaSorguSayisi: number;
+  incelenenSayfaSayisi: number;
+}
+
+function googleInteractionCanliIzlemeCikar(
+  veri: Record<string, unknown> | null,
+): GoogleFaturaCanliIzleme {
+  if (!veri) {
+    return { dusunmeAdimiSayisi: 0, aramaSorguSayisi: 0, incelenenSayfaSayisi: 0 };
+  }
+  const aramaSorguSayisi = googleInteractionAramaSorguSayisi(veri);
+  let dusunmeAdimiSayisi = 0;
+  const incelenenAdresler = new Set<string>();
+  const blokListeleri = [
+    ...(Array.isArray(veri.steps) ? veri.steps : []),
+    ...(Array.isArray(veri.outputs) ? veri.outputs : []),
+  ];
+  for (const blok of blokListeleri) {
+    if (!blok || typeof blok !== "object") continue;
+    const kayit = blok as Record<string, unknown>;
+    if (kayit.type === "thought") {
+      dusunmeAdimiSayisi += 1;
+      continue;
+    }
+    if (kayit.type === "url_context_call") {
+      const arg =
+        kayit.arguments && typeof kayit.arguments === "object" && !Array.isArray(kayit.arguments)
+          ? (kayit.arguments as Record<string, unknown>)
+          : null;
+      if (Array.isArray(arg?.urls)) {
+        for (const u of arg.urls) {
+          if (typeof u === "string" && u.trim()) incelenenAdresler.add(u.trim());
+        }
+      }
+      continue;
+    }
+    if (kayit.type === "url_context_result" && Array.isArray(kayit.result)) {
+      for (const r of kayit.result) {
+        if (!r || typeof r !== "object") continue;
+        const url = (r as { url?: unknown }).url;
+        if (typeof url === "string" && url.trim()) incelenenAdresler.add(url.trim());
+      }
+    }
+  }
+  return {
+    dusunmeAdimiSayisi,
+    aramaSorguSayisi,
+    incelenenSayfaSayisi: incelenenAdresler.size,
+  };
+}
+
 export type GoogleInteractionDurum =
-  | { durum: "in_progress" }
+  | { durum: "in_progress"; izleme: GoogleFaturaCanliIzleme }
   | { durum: "failed"; hata: string }
   | {
       durum: "completed";
@@ -709,7 +762,7 @@ export async function googleFaturaInteractionDurumOku(
 
   const status = metinVeyaNull(veri.status);
   if (status === "in_progress" || status === "queued") {
-    return { durum: "in_progress" };
+    return { durum: "in_progress", izleme: googleInteractionCanliIzlemeCikar(veri) };
   }
   if (status && BASARISIZ_INTERACTION_DURUMLARI.has(status)) {
     return { durum: "failed", hata: "OKUYUCU_ISLEMI_TAMAMLANMADI" };

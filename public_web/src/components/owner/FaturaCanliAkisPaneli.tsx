@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { FaturaBeklemeSatir } from "@/lib/faturaOtomatikBekleme";
+import { useEffect, useRef, useState } from "react";
+import type { FaturaBeklemeSatir, FaturaCanliIzleme } from "@/lib/faturaOtomatikBekleme";
 
 interface FaturaCanliAkisPaneliProps {
   asama: "okunuyor" | "kartlaniyor";
   okunanSatirlar: FaturaBeklemeSatir[];
   hazirKartSayisi?: number;
   toplamKartSayisi?: number;
+  canliIzleme?: FaturaCanliIzleme | null;
   dosyaAdi?: string | null;
   dosyaOnizleme?: string | null;
   dosyaOzeti?: string | null;
@@ -26,12 +27,25 @@ function fiyatYaz(n: number | null): string {
 }
 
 /**
- * 3D okuma sahnesinin üstünde geçen süreyi, aşama durumunu, yüklenen belge özetini,
- * Arka Plana Al özgürlüğünü ve platformdan 1. aşama bittiğinde dönen gerçek satırları
- * yavaşça birer birer ekrana akıtır.
+ * 3D okuma sahnesinin üstünde geçen süreyi, canlı okuma ve katalog eşleştirme adımlarını,
+ * yüklenen belge özetini, Arka Plana Al özgürlüğünü ve okunan gerçek fatura satırlarını
+ * (adet ve alış fiyatlarıyla birlikte) sabit kaydırma penceresi içinde akıcı biçimde sunar.
  */
-function FaturaSureSayaci() {
+export function FaturaCanliAkisPaneli({
+  asama,
+  okunanSatirlar,
+  hazirKartSayisi,
+  toplamKartSayisi,
+  canliIzleme,
+  dosyaAdi,
+  dosyaOnizleme,
+  dosyaOzeti,
+  onArkaPlanaAl,
+}: FaturaCanliAkisPaneliProps) {
   const [gecenSaniye, setGecenSaniye] = useState(0);
+  const [gorunenAdet, setGorunenAdet] = useState(0);
+  const listeRef = useRef<HTMLUListElement | null>(null);
+  const kullaniciYukariKaydirdi = useRef(false);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -40,35 +54,24 @@ function FaturaSureSayaci() {
     return () => window.clearInterval(id);
   }, []);
 
-  return (
-    <span className="fatura-sure-sayac text-sky-400 font-mono tabular-nums" aria-label="Geçen süre">
-      {sureBicimle(gecenSaniye)}
-    </span>
-  );
-}
-
-export function FaturaCanliAkisPaneli({
-  asama,
-  okunanSatirlar,
-  hazirKartSayisi,
-  toplamKartSayisi,
-  dosyaAdi,
-  dosyaOnizleme,
-  dosyaOzeti,
-  onArkaPlanaAl,
-}: FaturaCanliAkisPaneliProps) {
-  const [gorunenAdet, setGorunenAdet] = useState(0);
-
   const etkinAdet = okunanSatirlar.length === 0 ? 0 : Math.min(gorunenAdet, okunanSatirlar.length);
 
-  // Platformdan gelen gerçek satırları yavaş yavaş birer birer ekrana akıt
+  // Okunan gerçek satırları faturadaki kalem sayısına uyumlu akıcı hızla ekrana akıt
   useEffect(() => {
     if (okunanSatirlar.length === 0 || etkinAdet >= okunanSatirlar.length) return;
+    const gecikmeMs = etkinAdet === 0 ? 80 : okunanSatirlar.length >= 25 ? 150 : 260;
     const t = window.setTimeout(() => {
       setGorunenAdet((n) => Math.min(okunanSatirlar.length, n + 1));
-    }, 450);
+    }, gecikmeMs);
     return () => window.clearTimeout(t);
   }, [okunanSatirlar.length, etkinAdet]);
+
+  // Yeni satır aktıkça pencereyi yumuşakça en son satıra kaydır (esnaf yukarı kaydırıp incelemiyorsa)
+  useEffect(() => {
+    const el = listeRef.current;
+    if (!el || kullaniciYukariKaydirdi.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [etkinAdet]);
 
   const gosterilenler = okunanSatirlar.slice(0, etkinAdet);
   const gercekToplam =
@@ -84,6 +87,55 @@ export function FaturaCanliAkisPaneli({
       ? Math.min(99, Math.round((gercekHazir / gercekToplam) * 100))
       : null;
 
+  const dusunmeSayisi = canliIzleme?.dusunmeAdimiSayisi ?? 0;
+  const aramaSayisi = canliIzleme?.aramaSorguSayisi ?? 0;
+  const incelenenSayfaSayisi = canliIzleme?.incelenenSayfaSayisi ?? 0;
+
+  const adim1Tamam = dusunmeSayisi > 0 || aramaSayisi > 0 || incelenenSayfaSayisi > 0 || gecenSaniye >= 7;
+  const adim2Tamam = incelenenSayfaSayisi > 0 || aramaSayisi >= 2 || gecenSaniye >= 18;
+
+  const canliAdimlar: Array<{
+    baslik: string;
+    durum: "tamam" | "aktif" | "bekliyor";
+    etiket: string;
+  }> = [
+    {
+      baslik: "Fatura tablosu, ürün satırları, adetler ve alış fiyatları okunuyor",
+      durum: adim1Tamam ? "tamam" : "aktif",
+      etiket: adim1Tamam ? "Okundu" : "İşleniyor",
+    },
+    {
+      baslik: "Stok kodları ve ürün adları üretici markalarla eşleştiriliyor",
+      durum: adim2Tamam ? "tamam" : adim1Tamam ? "aktif" : "bekliyor",
+      etiket: adim2Tamam
+        ? "Eşleşti"
+        : aramaSayisi > 0
+          ? `${aramaSayisi} katalog sorgusu`
+          : adim1Tamam
+            ? "Eşleşiyor"
+            : "Sırada",
+    },
+    {
+      baslik: "Resmî üretici katalog sayfaları ve ürün görselleri doğrulanıyor",
+      durum: adim2Tamam ? "aktif" : "bekliyor",
+      etiket:
+        incelenenSayfaSayisi > 0
+          ? `${incelenenSayfaSayisi} sayfa incelendi`
+          : adim2Tamam
+            ? "Taranıyor"
+            : "Sırada",
+    },
+  ];
+
+  const sagDurumMetni =
+    okunanSatirlar.length > 0
+      ? `${gosterilenler.length} / ${okunanSatirlar.length} satır yakalandı`
+      : incelenenSayfaSayisi > 0
+        ? `${incelenenSayfaSayisi} katalog sayfası incelendi`
+        : aramaSayisi > 0
+          ? `${aramaSayisi} marka kataloğu taranıyor`
+          : "Satırlar bekleniyor…";
+
   return (
     <div className="fatura-canli-akis w-full max-w-xl mx-auto flex flex-col gap-5">
       <div className="fatura-canli-ust flex flex-wrap items-center justify-between gap-3">
@@ -95,7 +147,9 @@ export function FaturaCanliAkisPaneli({
               : "Aşama 1 / 2 · Fatura satırları okunuyor"}
           </span>
           <span className="text-slate-500">|</span>
-          <FaturaSureSayaci />
+          <span className="fatura-sure-sayac text-sky-400 font-mono tabular-nums" aria-label="Geçen süre">
+            {sureBicimle(gecenSaniye)}
+          </span>
         </span>
         {onArkaPlanaAl && (
           <button
@@ -111,7 +165,7 @@ export function FaturaCanliAkisPaneli({
         )}
       </div>
 
-      {/* Yüklenen belge + sürekli ilerleme çubuğu */}
+      {/* Yüklenen belge + kesintisiz canlı ilerleme çubuğu */}
       <div className="fatura-belge-serit-kutu rounded-2xl p-4 sm:p-5 text-left w-full">
         <div className="fatura-belge-serit flex items-center justify-between mb-3">
           <div className="fatura-belge-sol flex items-center gap-3 min-w-0">
@@ -135,36 +189,64 @@ export function FaturaCanliAkisPaneli({
               ? `%${gercekYuzde} · ${gercekHazir} / ${gercekToplam} kart hazır`
               : asama === "kartlaniyor"
                 ? "Ürün kartları hazırlanıyor"
-                : "Fatura okunuyor"}
+                : incelenenSayfaSayisi > 0
+                  ? "Katalog görselleri taranıyor"
+                  : "Fatura okunuyor"}
           </span>
         </div>
         <div className="fatura-ilerleme-iz w-full h-1.5 rounded-full bg-white/5 overflow-hidden" aria-hidden="true">
           {gercekYuzde !== null ? (
             <div className="fatura-ilerleme-dolgu h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full transition-all duration-300" style={{ width: `${gercekYuzde}%` }} />
           ) : (
-            <div className="fatura-ilerleme-dolgu fatura-ilerleme-dolgu--belirsiz h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full" />
+            <div className="fatura-ilerleme-dolgu fatura-ilerleme-dolgu--belirsiz h-full rounded-full" />
           )}
         </div>
       </div>
 
-      {/* Yavaş yavaş akan gerçek okunan satırlar */}
+      {/* Canlı okuma adımları ve kaydırmalı ürün satırı akışı */}
       <div className="fatura-akan-liste w-full text-left" aria-live="polite">
         <div className="fatura-akan-baslik flex items-center justify-between px-1 mb-2.5 text-xs font-bold text-slate-400 uppercase tracking-wider">
           <span>Okunan Bilgiler</span>
           <strong className="text-xs text-sky-400 font-medium normal-case">
-            {okunanSatirlar.length > 0
-              ? `${gosterilenler.length} / ${okunanSatirlar.length} satır yakalandı`
-              : "Satırlar bekleniyor…"}
+            {sagDurumMetni}
           </strong>
         </div>
 
         {gosterilenler.length === 0 ? (
-          <div className="fatura-akan-bekle flex items-center gap-2.5 p-3 rounded-xl bg-white/[0.03] text-xs text-slate-400">
-            <span className="fatura-yukleyici" aria-hidden="true" />
-            <span>Belge bağlantısı kuruldu, ürün satırları ve adetler çıkarılıyor…</span>
+          <div className="fatura-canli-adimlar" role="status">
+            {canliAdimlar.map((adimItem, idx) => (
+              <div
+                key={adimItem.baslik}
+                className={`fatura-canli-adim fatura-canli-adim--${adimItem.durum}`}
+              >
+                <div className="fatura-canli-adim-sol">
+                  {adimItem.durum === "tamam" ? (
+                    <span className="fatura-adim-tamam-ikon" aria-hidden="true">✓</span>
+                  ) : adimItem.durum === "aktif" ? (
+                    <span className="fatura-yukleyici" aria-hidden="true" />
+                  ) : (
+                    <span className="fatura-adim-bekle-nokta" aria-hidden="true">
+                      {idx + 1}
+                    </span>
+                  )}
+                  <span className="fatura-canli-adim-metin">{adimItem.baslik}</span>
+                </div>
+                <span className={`fatura-canli-adim-rozet fatura-canli-adim-rozet--${adimItem.durum}`}>
+                  {adimItem.etiket}
+                </span>
+              </div>
+            ))}
           </div>
         ) : (
-          <ul className="flex flex-col gap-2.5">
+          <ul
+            ref={listeRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              const altMesafe = el.scrollHeight - el.scrollTop - el.clientHeight;
+              kullaniciYukariKaydirdi.current = altMesafe > 48;
+            }}
+            className="fatura-akan-pencere flex flex-col gap-2.5"
+          >
             {gosterilenler.map((satir, idx) => (
               <li key={`${satir.model}-${satir.ad}-${idx}`} className="stream-row fatura-akan-satir">
                 <div className="fatura-akan-sol">
@@ -187,11 +269,19 @@ export function FaturaCanliAkisPaneli({
                     </div>
                   </div>
                 </div>
-                <span className={`fatura-akan-durum${asama === "kartlaniyor" ? " fatura-akan-durum--eslesiyor" : ""}`}>
+                <span
+                  className={`fatura-akan-durum${
+                    satir.gorselHazir === true
+                      ? " fatura-akan-durum--hazir"
+                      : asama === "kartlaniyor"
+                        ? " fatura-akan-durum--eslesiyor"
+                        : ""
+                  }`}
+                >
                   {satir.gorselHazir === true
-                    ? "Görsel bulundu ✓"
+                    ? "Kart hazır ✓"
                     : asama === "kartlaniyor"
-                      ? "Görsel aranıyor…"
+                      ? "Kart hazırlanıyor…"
                       : "Satır okundu"}
                 </span>
               </li>

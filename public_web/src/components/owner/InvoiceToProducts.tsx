@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaturaKartGorseli } from "./FaturaKartGorseli";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
-import { faturaSonucunuBekle, type FaturaBeklemeSatir } from "@/lib/faturaOtomatikBekleme";
+import { faturaSonucunuBekle, type FaturaBeklemeSatir, type FaturaCanliIzleme } from "@/lib/faturaOtomatikBekleme";
 import { Fatura3DKristalSahne } from "./Fatura3DKristalSahne";
 import { FaturaCanliAkisPaneli } from "./FaturaCanliAkisPaneli";
 import { FaturaDetayCekmecesi } from "./FaturaDetayCekmecesi";
@@ -117,6 +117,7 @@ export default function InvoiceToProducts({
   const [yuklenenDosyaAdi, setYuklenenDosyaAdi] = useState<string | null>(null);
   const [yuklenenOnizleme, setYuklenenOnizleme] = useState<string | null>(null);
   const [kartIlerleme, setKartIlerleme] = useState<{ hazir: number; toplam: number } | null>(null);
+  const [canliIzleme, setCanliIzleme] = useState<FaturaCanliIzleme | null>(null);
   const aktifFaturaBeklemesi = useRef<Promise<FaturaOkumaSonucu> | null>(null);
   const faturaBeklemeIptali = useRef<AbortController | null>(null);
   const bekleyenFaturaSonucunuAl = useCallback(
@@ -138,6 +139,9 @@ export default function InvoiceToProducts({
               hazir: durum.hazirKartSayisi ?? 0,
               toplam: durum.toplamKartSayisi,
             });
+          }
+          if (durum.canliIzleme) {
+            setCanliIzleme(durum.canliIzleme);
           }
         },
       }).finally(() => {
@@ -324,7 +328,7 @@ export default function InvoiceToProducts({
       }
       const ilk = govde as FaturaOkumaSonucu;
       if (ilk.hazirlaniyor === true) {
-        setBelge(null); setSatirlar([]); setSonuc(null); setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]); setKartIlerleme(null);
+        setBelge(null); setSatirlar([]); setSonuc(null); setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]); setKartIlerleme(null); setCanliIzleme(null);
         setAdim("okunuyor");
         if (ilk.islemKimligi) bekleyenIslemKimliginiKaydet(storeSlug, ilk.islemKimligi);
       }
@@ -488,7 +492,7 @@ export default function InvoiceToProducts({
       setBelge(null);
       setSatirlar([]);
       setSonuc(null);
-      setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]); setKartIlerleme(null);
+      setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]); setKartIlerleme(null); setCanliIzleme(null);
       setArkaPlanda(false);
       setYuklenenDosyaAdi(dosyalar[0]?.name || null);
       if (!pdfMi && dosyalar[0] && typeof FileReader !== "undefined") {
@@ -1015,7 +1019,15 @@ export default function InvoiceToProducts({
         <div className="fatura-okuma-sahne page-view relative rounded-[28px] overflow-hidden">
           <Fatura3DKristalSahne
             asama={beklemeAsamasi === "kartlaniyor" ? 2 : 1}
-            darbeSayaci={okunanOnizlemeSatirlar.length}
+            darbeSayaci={
+              okunanOnizlemeSatirlar.length +
+              (kartIlerleme?.hazir ?? 0) +
+              (canliIzleme
+                ? canliIzleme.dusunmeAdimiSayisi +
+                  canliIzleme.aramaSorguSayisi +
+                  canliIzleme.incelenenSayfaSayisi
+                : 0)
+            }
             enerji={1}
           />
           <div className="fatura-okuma-vinyet vignette-layer" aria-hidden="true" />
@@ -1025,6 +1037,7 @@ export default function InvoiceToProducts({
               okunanSatirlar={okunanOnizlemeSatirlar}
               hazirKartSayisi={kartIlerleme?.hazir}
               toplamKartSayisi={kartIlerleme?.toplam}
+              canliIzleme={canliIzleme}
               dosyaAdi={yuklenenDosyaAdi}
               dosyaOnizleme={yuklenenOnizleme}
               dosyaOzeti={dosyaOzeti}

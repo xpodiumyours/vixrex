@@ -162,7 +162,7 @@ function elliSatirliTabloAdmin(hazirAdet: number) {
   } as unknown as SupabaseClient;
 }
 
-describe("Tek geçişli @google/genai faturada 50 satır canlı yüzde sayacı", () => {
+describe("Tek geçişli @google/genai faturada sıfır donma canlı akış ve 50/50 kart sayacı", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.afterGorevleri.length = 0;
@@ -174,7 +174,90 @@ describe("Tek geçişli @google/genai faturada 50 satır canlı yüzde sayacı",
     mocks.taslakHazirla.mockResolvedValue({ tamam: true });
   });
 
-  it("Google okuma biter bitmez senkron bekletmeden 50/50 satırı ve 0/50 (%0) kartlaniyor durumunu döner, arka plan ilerledikçe %40 (20/50) canlı sayacı üretir", async () => {
+  it("Aşama 1 in_progress sırasında Google steps ilerlemesini sızıntısız canlı adımlara dönüştürür", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            id: "int_50_satir",
+            status: "in_progress",
+            model: "gemini-4-hydrogen",
+            steps: [
+              { type: "thought", id: "th_1" },
+              {
+                type: "google_search_call",
+                id: "gs_1",
+                arguments: { queries: ["Schafer SCH-LONA55", "Emsan EMS-WED16", "Arzum OK0047"] },
+              },
+              {
+                type: "url_context_call",
+                id: "uc_1",
+                arguments: {
+                  urls: [
+                    "https://www.schafer.com.tr/lona-55",
+                    "https://www.emsan.com.tr/wedding-16",
+                    "https://www.arzum.com.tr/okka-barista",
+                  ],
+                },
+              },
+              {
+                type: "url_context_result",
+                call_id: "uc_1",
+                result: [
+                  { url: "https://www.schafer.com.tr/lona-55", status: "success" },
+                  { url: "https://www.emsan.com.tr/wedding-16", status: "success" },
+                ],
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    const yanit = (await arkaPlanFaturaSonucunuAl(
+      elliSatirliTabloAdmin(0),
+      "store-1",
+      "aymira-giyim",
+      ISLEM_ID,
+    )) as {
+      hazirlaniyor?: boolean;
+      asama?: string;
+      canliIzleme?: {
+        dusunmeAdimiSayisi: number;
+        aramaSorguSayisi: number;
+        incelenenSayfaSayisi: number;
+      };
+    };
+
+    expect(yanit.hazirlaniyor).toBe(true);
+    expect(yanit.asama).toBe("okunuyor");
+    expect(yanit.canliIzleme).toEqual({
+      dusunmeAdimiSayisi: 1,
+      aramaSorguSayisi: 3,
+      incelenenSayfaSayisi: 3,
+    });
+
+    const okumaPanelHtml = renderToStaticMarkup(
+      createElement(FaturaCanliAkisPaneli, {
+        asama: "okunuyor",
+        okunanSatirlar: [],
+        canliIzleme: yanit.canliIzleme,
+      }),
+    );
+    expect(okumaPanelHtml).toContain("Katalog görselleri taranıyor");
+    expect(okumaPanelHtml).toContain("3 katalog sayfası incelendi");
+    expect(okumaPanelHtml).toContain("3 sayfa incelendi");
+    expect(okumaPanelHtml).toContain("Okundu");
+    expect(okumaPanelHtml).toContain("Eşleşti");
+    expect(okumaPanelHtml).not.toContain("gemini");
+    expect(okumaPanelHtml).not.toContain("schafer.com.tr");
+  });
+
+  it("Google okuma biter bitmez senkron bekletmeden 50/50 satırı alış fiyatlarıyla döner ve arka plan ilerledikçe %40 (20/50) canlı sayacı üretir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
 
     const elliKalem = Array.from({ length: 50 }, (_, idx) => ({
@@ -234,15 +317,16 @@ describe("Tek geçişli @google/genai faturada 50 satır canlı yüzde sayacı",
       asama?: string;
       hazirKartSayisi?: number;
       toplamKartSayisi?: number;
-      okunanSatirlar?: Array<{ ad: string; gorselHazir?: boolean }>;
+      okunanSatirlar?: Array<{ ad: string; birimFiyat: number | null; gorselHazir?: boolean }>;
     };
 
-    // 1) İstek bloklanmadı; taslak/R2 hazırlığı after() arka planına devredildi
+    // 1) İstek bloklanmadı; taslak/R2 hazırlığı after() arka planına devredildi ve alış fiyatı korundu
     expect(ilkYanit.hazirlaniyor).toBe(true);
     expect(ilkYanit.asama).toBe("kartlaniyor");
     expect(ilkYanit.hazirKartSayisi).toBe(0);
     expect(ilkYanit.toplamKartSayisi).toBe(50);
     expect(ilkYanit.okunanSatirlar).toHaveLength(50);
+    expect(ilkYanit.okunanSatirlar?.[0]?.birimFiyat).toBe(100);
     expect(ilkYanit.okunanSatirlar?.every((s) => s.gorselHazir !== true)).toBe(true);
     expect(mocks.taslakHazirla).not.toHaveBeenCalled();
     expect(mocks.afterGorevleri).toHaveLength(1);
@@ -261,12 +345,21 @@ describe("Tek geçişli @google/genai faturada 50 satır canlı yüzde sayacı",
       asama: string;
       hazirKartSayisi: number;
       toplamKartSayisi: number;
-      okunanSatirlar: Array<{ ad: string; model: string; adet: number | null; birim: string; birimFiyat: number | null; barkod: string; gorselHazir?: boolean }>;
+      okunanSatirlar: Array<{
+        ad: string;
+        model: string;
+        adet: number | null;
+        birim: string;
+        birimFiyat: number | null;
+        barkod: string;
+        gorselHazir?: boolean;
+      }>;
     };
     expect(araGovde.asama).toBe("kartlaniyor");
     expect(araGovde.hazirKartSayisi).toBe(20);
     expect(araGovde.toplamKartSayisi).toBe(50);
     expect(araGovde.okunanSatirlar).toHaveLength(50);
+    expect(araGovde.okunanSatirlar[0].birimFiyat).toBe(100);
     expect(araGovde.okunanSatirlar.filter((s) => s.gorselHazir === true)).toHaveLength(20);
 
     const panelHtml = renderToStaticMarkup(

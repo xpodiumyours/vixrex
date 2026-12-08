@@ -6,6 +6,7 @@ import {
   googleFaturaInteractionBaslat,
   googleFaturaInteractionDurumOku,
   googleFaturaInteractionSil,
+  type GoogleFaturaCanliIzleme,
   type GoogleFaturaKullanim,
   type GoogleFaturaUrunKarti,
 } from "@/lib/faturaPriz";
@@ -81,7 +82,13 @@ export function bekleyenFaturaYaniti(
   okunanSatirlar?: FaturaBeklemeSatirOzeti[],
   hazirKartSayisi?: number,
   toplamKartSayisi?: number,
+  canliIzleme?: GoogleFaturaCanliIzleme,
 ) {
+  const izlemeVar =
+    canliIzleme &&
+    (canliIzleme.dusunmeAdimiSayisi > 0 ||
+      canliIzleme.aramaSorguSayisi > 0 ||
+      canliIzleme.incelenenSayfaSayisi > 0);
   return {
     tamam: false,
     hazirlaniyor: true,
@@ -91,6 +98,7 @@ export function bekleyenFaturaYaniti(
     ...(okunanSatirlar && okunanSatirlar.length > 0 ? { okunanSatirlar } : {}),
     ...(typeof hazirKartSayisi === "number" && Number.isFinite(hazirKartSayisi) ? { hazirKartSayisi } : {}),
     ...(typeof toplamKartSayisi === "number" && Number.isFinite(toplamKartSayisi) ? { toplamKartSayisi } : {}),
+    ...(izlemeVar ? { canliIzleme } : {}),
   };
 }
 
@@ -514,7 +522,14 @@ export async function arkaPlanFaturaSonucunuAl(
 
   const durum = await googleFaturaInteractionDurumOku(interactionId);
   if (durum.durum === "in_progress") {
-    return bekleyenFaturaYaniti(islemKimligi, "okunuyor");
+    return bekleyenFaturaYaniti(
+      islemKimligi,
+      "okunuyor",
+      undefined,
+      undefined,
+      undefined,
+      durum.izleme,
+    );
   }
   if (durum.durum === "failed") {
     const hataKodu = /^[A-Z_]{1,96}$/.test(durum.hata) ? durum.hata : "OKUYUCU_ISLEMI_TAMAMLANMADI";

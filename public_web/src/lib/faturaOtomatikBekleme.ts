@@ -8,6 +8,12 @@ export type FaturaBeklemeSatir = {
   gorselHazir?: boolean;
 };
 
+export type FaturaCanliIzleme = {
+  dusunmeAdimiSayisi: number;
+  aramaSorguSayisi: number;
+  incelenenSayfaSayisi: number;
+};
+
 export type FaturaBeklemeDurumu = {
   hazirlaniyor?: boolean;
   islemKimligi?: string;
@@ -15,10 +21,22 @@ export type FaturaBeklemeDurumu = {
   okunanSatirlar?: FaturaBeklemeSatir[];
   hazirKartSayisi?: number;
   toplamKartSayisi?: number;
+  canliIzleme?: FaturaCanliIzleme;
 };
 
 function gecerliSayac(deger: unknown): number | undefined {
   return typeof deger === "number" && Number.isInteger(deger) && deger >= 0 ? deger : undefined;
+}
+
+function canliIzlemeCoz(deger: unknown): FaturaCanliIzleme | undefined {
+  if (!kayitMi(deger)) return undefined;
+  const dusunmeAdimiSayisi = gecerliSayac(deger.dusunmeAdimiSayisi) ?? 0;
+  const aramaSorguSayisi = gecerliSayac(deger.aramaSorguSayisi) ?? 0;
+  const incelenenSayfaSayisi = gecerliSayac(deger.incelenenSayfaSayisi) ?? 0;
+  if (dusunmeAdimiSayisi === 0 && aramaSorguSayisi === 0 && incelenenSayfaSayisi === 0) {
+    return undefined;
+  }
+  return { dusunmeAdimiSayisi, aramaSorguSayisi, incelenenSayfaSayisi };
 }
 
 function okunanSatirlariCoz(deger: unknown): FaturaBeklemeSatir[] | undefined {
@@ -198,6 +216,7 @@ export async function faturaSonucunuBekle<T>(
   const ilkSatirlar = okunanSatirlariCoz(baslangic.okunanSatirlar);
   const ilkHazir = gecerliSayac(baslangic.hazirKartSayisi);
   const ilkToplam = gecerliSayac(baslangic.toplamKartSayisi);
+  const ilkIzleme = canliIzlemeCoz(baslangic.canliIzleme);
   options.onDurum?.({
     hazirlaniyor: true,
     islemKimligi: bekleyenKimlik,
@@ -205,6 +224,7 @@ export async function faturaSonucunuBekle<T>(
     ...(ilkSatirlar ? { okunanSatirlar: ilkSatirlar } : {}),
     ...(ilkHazir !== undefined ? { hazirKartSayisi: ilkHazir } : {}),
     ...(ilkToplam !== undefined ? { toplamKartSayisi: ilkToplam } : {}),
+    ...(ilkIzleme ? { canliIzleme: ilkIzleme } : {}),
   });
 
   const signal = options.signal;
@@ -280,6 +300,7 @@ export async function faturaSonucunuBekle<T>(
       const araSatirlar = okunanSatirlariCoz(govde.okunanSatirlar);
       const araHazir = gecerliSayac(govde.hazirKartSayisi);
       const araToplam = gecerliSayac(govde.toplamKartSayisi);
+      const araIzleme = canliIzlemeCoz(govde.canliIzleme);
       options.onDurum?.({
         hazirlaniyor: true,
         islemKimligi: donenKimlik,
@@ -287,6 +308,7 @@ export async function faturaSonucunuBekle<T>(
         ...(araSatirlar ? { okunanSatirlar: araSatirlar } : {}),
         ...(araHazir !== undefined ? { hazirKartSayisi: araHazir } : {}),
         ...(araToplam !== undefined ? { toplamKartSayisi: araToplam } : {}),
+        ...(araIzleme ? { canliIzleme: araIzleme } : {}),
       });
       deneme += 1;
       continue;

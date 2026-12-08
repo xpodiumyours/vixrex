@@ -148,7 +148,7 @@ it("hazırlama ekranı 3D sahneyi, canlı akış panelini ve aşama metinlerini 
   expect(html).toContain("Aşama 1 / 2 · Fatura satırları okunuyor");
   expect(html).toContain("Arka Plana Al · İşine Devam Et");
   expect(html).toContain("Satırlar bekleniyor…");
-  expect(html).toContain("Belge bağlantısı kuruldu, ürün satırları ve adetler çıkarılıyor…");
+  expect(html).toContain("Fatura tablosu, ürün satırları, adetler ve alış fiyatları okunuyor");
   expect(html).toContain("Fatura okunuyor");
   expect(html).not.toContain("%12");
   expect(html).not.toContain("%89");
