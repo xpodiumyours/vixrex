@@ -92,6 +92,22 @@ class BusinessOwnershipRepository {
 
   SupabaseClient get _supabase => _client ?? Supabase.instance.client;
 
+  String _resolveSyncErrorMessage(Map<String, dynamic> data, String reason) {
+    final rawHata = data['hata'] ?? data['error'];
+    final text = rawHata is String ? rawHata.trim() : '';
+    if (text.isNotEmpty) return text;
+    if (reason == 'NO_LOCATION') {
+      return 'Bu Google hesabında doğrulanmış işletme kaydı bulunamadı.';
+    }
+    if (reason == 'GBP_UNAVAILABLE') {
+      return 'Google İşletme servisine şu an ulaşılamıyor.';
+    }
+    if (reason == 'NO_PROVIDER_TOKEN') {
+      return 'Google İşletme Profili izni alınamadı.';
+    }
+    return 'Google İşletme Profili eşitlenemedi. Lütfen tekrar deneyin.';
+  }
+
   Future<BusinessOwnershipStatus> getStatus({String? preferredSlug}) async {
     final cleanSlug = preferredSlug?.trim() ?? '';
     final user = _supabase.auth.currentUser;
@@ -186,9 +202,8 @@ class BusinessOwnershipRepository {
         decoded = const {};
       }
 
-      if (response.statusCode == 409 &&
-          decoded['code'] == 'MULTIPLE_LOCATIONS' &&
-          decoded['candidates'] is List) {
+      final reason = (decoded['sebep'] ?? decoded['code'] ?? '').toString();
+      if (reason == 'MULTIPLE_LOCATIONS' && decoded['candidates'] is List) {
         final rawList = decoded['candidates'] as List;
         final candidates = <GoogleBusinessLocationCandidate>[];
         for (final item in rawList) {
@@ -209,27 +224,28 @@ class BusinessOwnershipRepository {
         }
       }
 
-      if (response.statusCode >= 200 && response.statusCode < 300) {
+      final status = response.statusCode;
+      if (status >= 200 && status < 300 && decoded['tamam'] != false) {
         final rawPush = decoded['push'];
         final push =
             rawPush is Map
                 ? Map<String, dynamic>.from(rawPush)
                 : const <String, dynamic>{};
+        final matchTitle = decoded['matchedLocationTitle'];
+        final rawTitle = matchTitle ?? decoded['storeName'];
+        final rawLink = decoded['mapsUrl'] ?? decoded['googleBusinessLink'];
+        final actionCreated = push['placeActionCreated'] == true;
+        final actionSynced = decoded['placeActionSynced'] == true;
         return GoogleBusinessOneClickOutcome(
           completed: true,
-          matchedLocationTitle: decoded['matchedLocationTitle'] as String?,
-          mapsUrl: decoded['mapsUrl'] as String?,
-          placeActionCreated: push['placeActionCreated'] == true,
+          matchedLocationTitle: rawTitle is String ? rawTitle : null,
+          mapsUrl: rawLink is String ? rawLink : null,
+          placeActionCreated: actionCreated || actionSynced,
         );
       }
 
-      final rawError = decoded['error'];
-      final errorText = rawError is String ? rawError.trim() : '';
-      final message =
-          errorText.isNotEmpty
-              ? errorText
-              : 'Google İşletme Profili eşitlenemedi. Lütfen tekrar deneyin.';
-      throw BusinessOwnershipException(message);
+      final errorMessage = _resolveSyncErrorMessage(decoded, reason);
+      throw BusinessOwnershipException(errorMessage);
     } finally {
       if (ownsClient) client.close();
     }
