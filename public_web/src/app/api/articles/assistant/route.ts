@@ -115,7 +115,61 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: auth.error }, { status: 401 });
   }
 
-  const admin = getSupabaseAdmin();
+  let admin: ReturnType<typeof getSupabaseAdmin>;
+  try {
+    admin = getSupabaseAdmin();
+  } catch {
+    return NextResponse.json(
+      { hata: "Servis şu an kullanılamıyor." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  if (typeof (admin as { rpc?: unknown }).rpc !== "function") {
+    return NextResponse.json(
+      { hata: "Servis şu an kullanılamıyor." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+
+  try {
+    const { data: kotaVeri, error: kotaHatasi } = await admin.rpc(
+      "consume_assistant_request",
+      {
+        p_client_key: `articles_assistant:1h:${slug}`,
+        p_max_requests: 20,
+        p_window_seconds: 3600,
+      },
+    );
+    const satir = (Array.isArray(kotaVeri) ? kotaVeri[0] : kotaVeri) as
+      | boolean
+      | { allowed?: unknown }
+      | null
+      | undefined;
+    const izinli =
+      typeof satir === "boolean"
+        ? satir
+        : satir && typeof satir.allowed === "boolean"
+          ? satir.allowed
+          : null;
+    if (kotaHatasi || izinli === null) {
+      return NextResponse.json(
+        { hata: "Yoğunluk nedeniyle şu an taslak üretilemiyor." },
+        { status: 503, headers: { "Retry-After": "60" } },
+      );
+    }
+    if (!izinli) {
+      return NextResponse.json(
+        { hata: "Saatlik yazı taslağı sınırına ulaştın. Lütfen biraz sonra tekrar dene." },
+        { status: 429, headers: { "Retry-After": "60" } },
+      );
+    }
+  } catch {
+    return NextResponse.json(
+      { hata: "Yoğunluk nedeniyle şu an taslak üretilemiyor." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
   const vitrin = await vitrinOzeti(admin, slug);
   if (!vitrin) {
     return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
