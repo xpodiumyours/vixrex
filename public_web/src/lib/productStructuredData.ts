@@ -17,6 +17,88 @@ const VARIANT_SCHEMA_PROPERTIES: Record<string, { property: string; field: strin
   pattern: { property: "https://schema.org/pattern", field: "pattern" },
 };
 
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+export function extractYouTubeVideoId(rawUrl: unknown): string | null {
+  if (typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+    if (host === "youtu.be") {
+      const id = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
+      return YOUTUBE_ID_RE.test(id) ? id : null;
+    }
+    if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      const vParam = parsed.searchParams.get("v");
+      if (vParam && YOUTUBE_ID_RE.test(vParam)) return vParam;
+      const segments = parsed.pathname.split("/").filter(Boolean);
+      if (
+        segments.length >= 2 &&
+        (segments[0] === "embed" || segments[0] === "shorts" || segments[0] === "v") &&
+        YOUTUBE_ID_RE.test(segments[1]!)
+      ) {
+        return segments[1]!;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveProductYouTubeUrl(metadataInput: unknown): string | null {
+  if (metadataInput && typeof metadataInput === "object" && !Array.isArray(metadataInput)) {
+    const rawObj = metadataInput as Record<string, unknown>;
+    for (const key of ["videoUrl", "youtubeUrl", "youtube_video_url", "video_url"]) {
+      const val = rawObj[key];
+      if (typeof val === "string" && extractYouTubeVideoId(val)) {
+        return val.trim();
+      }
+    }
+  }
+  const metadata = normalizeProductMetadata(metadataInput);
+  for (const attr of metadata.attributes ?? []) {
+    const key = String(attr.key ?? "").toLowerCase();
+    if (
+      (key === "videourl" || key === "youtubeurl" || key === "video" || key === "youtube") &&
+      typeof attr.value === "string" &&
+      extractYouTubeVideoId(attr.value)
+    ) {
+      return attr.value.trim();
+    }
+  }
+  return null;
+}
+
+export function buildProductVideoStructuredData(args: {
+  productName: string;
+  description: string;
+  productUrl: string;
+  videoUrl: unknown;
+  uploadDate?: string | null;
+}) {
+  const videoId = extractYouTubeVideoId(args.videoUrl);
+  if (!videoId) return null;
+  const cleanDate =
+    typeof args.uploadDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(args.uploadDate.trim())
+      ? args.uploadDate.trim()
+      : undefined;
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    "@id": `${args.productUrl}#video`,
+    name: args.productName,
+    description: args.description || args.productName,
+    thumbnailUrl: [`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`],
+    contentUrl: `https://www.youtube.com/watch?v=${videoId}`,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
+    ...(cleanDate ? { uploadDate: cleanDate } : {}),
+  };
+}
+
 export function productAttributeSchemaFields(metadataInput: unknown) {
   const metadata = normalizeProductMetadata(metadataInput);
   const definitionKeys = new Set(
@@ -141,12 +223,14 @@ export function buildLocalBusinessSeller(storeName: string, storeLocation?: Sell
   const address = kural32TemizKonumMetni(storeLocation?.address) ?? "";
   const locality = kural32TemizKonumMetni(storeLocation?.locality) ?? "";
   const region = kural32TemizKonumMetni(storeLocation?.region) ?? "";
+  const branchCode = kural32TemizKonumMetni(storeLocation?.branchCode) ?? "";
   const latitude = storeLocation?.latitude;
   const longitude = storeLocation?.longitude;
   return {
     "@type": "LocalBusiness",
+    ...(url ? { "@id": `${url}#store`, url } : {}),
     name: storeName,
-    ...(url ? { url } : {}),
+    ...(branchCode ? { branchCode } : {}),
     ...(address || locality || region
       ? {
           address: {
@@ -180,9 +264,9 @@ export function buildAvailableAtOrFrom(storeName: string, storeLocation?: Seller
   const hasMap = guvenliMapsUrl(storeLocation.mapsUrl) ?? "";
   return {
     "@type": "Store",
+    ...(url ? { "@id": `${url}#store`, url } : {}),
     name: storeName,
     ...(branchCode ? { branchCode } : {}),
-    ...(url ? { url } : {}),
     ...(hasMap ? { hasMap } : {}),
     ...(address || locality || region
       ? {
@@ -219,10 +303,9 @@ function offer(args: {
     priceCurrency: args.currency,
     price: String(args.price),
     availability: productIsInStock(args.stockStatus, args.stockQuantity)
-      ? "https://schema.org/InStock"
+      ? "https://schema.org/InStoreOnly"
       : "https://schema.org/OutOfStock",
     itemCondition: args.itemCondition,
-    priceValidUntil: `${new Date().getUTCFullYear()}-12-31`,
     seller: buildLocalBusinessSeller(args.storeName, args.storeLocation),
     ...(availableAtOrFrom ? { availableAtOrFrom } : {}),
   };
@@ -237,22 +320,18 @@ export function buildPhysicalProductStructuredData(args: {
   storeLocation?: SellerLocation;
 }) {
   const { product, productUrl, storeName, description, images, storeLocation } = args;
+  if ((product as { gorselIzinBekliyor?: boolean }).gorselIzinBekliyor === true) {
+    return null;
+  }
+  const cleanImages = images.map((img) => String(img || "").trim()).filter(Boolean);
   const metadata = normalizeProductMetadata(product.metadata);
   const variants = normalizeProductVariants(product.variants, metadata.lunaInvoice);
   const currency = product.currency || "TRY";
   const parentPrice = structuredPrice(product);
   const itemCondition = productCondition(metadata);
-  const common = {
-    "@context": "https://schema.org",
-    name: product.name,
-    description,
-    image: images.length > 0 ? images : undefined,
-    brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
-    category: product.category || undefined,
-    url: productUrl,
-  };
 
   if (variants.length <= 1) {
+    if (cleanImages.length === 0) return null;
     const attributeFields = productAttributeSchemaFields(product.metadata);
     const singleOffer = offer({
       url: productUrl,
@@ -266,7 +345,13 @@ export function buildPhysicalProductStructuredData(args: {
     });
     if (!singleOffer) return null;
     return {
-      ...common,
+      "@context": "https://schema.org",
+      name: product.name,
+      description,
+      image: cleanImages,
+      brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+      category: product.category || undefined,
+      url: productUrl,
       "@type": "Product",
       "@id": `${productUrl}#product`,
       ...structuredGtin(product.barcode),
@@ -292,39 +377,32 @@ export function buildPhysicalProductStructuredData(args: {
   const groupId = product.id || product.slug || productUrl;
   const groupNodeId = `${productUrl}#product-group`;
 
-  const variantNodes = variants.map((variant) => {
-    const safeVariantOptions = Object.entries(variant.options).filter(
-      ([key]) => !kural32HassasAlanMi(key, key, false),
-    );
-    const optionValues = safeVariantOptions.map(([, value]) => value).filter(Boolean);
-    const recognized: Record<string, string> = {};
-    const additionalProperty: Array<Record<string, string>> = [];
-    for (const [key, value] of safeVariantOptions) {
-      const mapped = VARIANT_SCHEMA_PROPERTIES[key];
-      if (mapped) recognized[mapped.field] = value;
-      else {
-        additionalProperty.push({
-          "@type": "PropertyValue",
-          name: key,
-          value,
-        });
+  const variantNodes = variants
+    .map((variant) => {
+      const variantImages = (variant.imageUrls?.length ? variant.imageUrls : cleanImages)
+        .map((img) => String(img || "").trim())
+        .filter(Boolean);
+      if (variantImages.length === 0) return null;
+
+      const safeVariantOptions = Object.entries(variant.options).filter(
+        ([key]) => !kural32HassasAlanMi(key, key, false),
+      );
+      const optionValues = safeVariantOptions.map(([, value]) => value).filter(Boolean);
+      const recognized: Record<string, string> = {};
+      const additionalProperty: Array<Record<string, string>> = [];
+      for (const [key, value] of safeVariantOptions) {
+        const mapped = VARIANT_SCHEMA_PROPERTIES[key];
+        if (mapped) recognized[mapped.field] = value;
+        else {
+          additionalProperty.push({
+            "@type": "PropertyValue",
+            name: key,
+            value,
+          });
+        }
       }
-    }
-    const variantUrl = `${productUrl}?variant=${encodeURIComponent(variant.id)}`;
-    const variantImages = variant.imageUrls?.length ? variant.imageUrls : images;
-    return {
-      "@type": "Product",
-      "@id": `${productUrl}#variant-${encodeURIComponent(variant.id)}`,
-      isVariantOf: { "@id": groupNodeId },
-      name: optionValues.length ? `${product.name} - ${optionValues.join(", ")}` : product.name,
-      description,
-      image: variantImages.length > 0 ? variantImages : undefined,
-      url: variantUrl,
-      sku: variant.sku || undefined,
-      ...structuredGtin(variant.barcode),
-      ...recognized,
-      additionalProperty: additionalProperty.length ? additionalProperty : undefined,
-      offers: offer({
+      const variantUrl = `${productUrl}?variant=${encodeURIComponent(variant.id)}`;
+      const variantOffer = offer({
         url: variantUrl,
         price: variant.priceAmount ?? parentPrice,
         currency,
@@ -333,19 +411,42 @@ export function buildPhysicalProductStructuredData(args: {
         storeName,
         storeLocation,
         itemCondition,
-      }),
-    };
-  });
+      });
+      if (!variantOffer) return null;
+      return {
+        "@type": "Product",
+        "@id": `${productUrl}#variant-${encodeURIComponent(variant.id)}`,
+        isVariantOf: { "@id": groupNodeId },
+        name: optionValues.length ? `${product.name} - ${optionValues.join(", ")}` : product.name,
+        description,
+        image: variantImages,
+        url: variantUrl,
+        sku: variant.sku || undefined,
+        ...structuredGtin(variant.barcode),
+        ...recognized,
+        additionalProperty: additionalProperty.length ? additionalProperty : undefined,
+        offers: variantOffer,
+      };
+    })
+    .filter((node): node is NonNullable<typeof node> => node !== null);
 
-  const hasVariant = variantNodes.filter((node) => Boolean(node.offers));
-  if (!hasVariant.length) return null;
+  if (!variantNodes.length) return null;
+
+  const groupImages =
+    cleanImages.length > 0 ? cleanImages : variantNodes[0]!.image;
 
   return {
-    ...common,
+    "@context": "https://schema.org",
+    name: product.name,
+    description,
+    image: groupImages,
+    brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+    category: product.category || undefined,
+    url: productUrl,
     "@type": "ProductGroup",
     "@id": groupNodeId,
     productGroupID: groupId,
     variesBy: variesBy.length ? variesBy : undefined,
-    hasVariant,
+    hasVariant: variantNodes,
   };
 }

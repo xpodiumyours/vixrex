@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildPhysicalProductStructuredData,
+  buildProductVideoStructuredData,
+  extractYouTubeVideoId,
   normalizeGoogleGtin,
   parseProductPriceAmount,
   productAttributeSchemaFields,
@@ -64,7 +66,7 @@ describe("product structured data", () => {
       offers: {
         priceCurrency: "TRY",
         price: "1299",
-        availability: "https://schema.org/InStock",
+        availability: "https://schema.org/InStoreOnly",
       },
     });
   });
@@ -129,7 +131,7 @@ describe("product structured data", () => {
           url: "https://vixrex.com/v/magaza/urun/keten-gomlek?variant=red-s",
           offers: {
             url: "https://vixrex.com/v/magaza/urun/keten-gomlek?variant=red-s",
-            availability: "https://schema.org/InStock",
+            availability: "https://schema.org/InStoreOnly",
           },
         },
         {
@@ -290,7 +292,7 @@ describe("product structured data", () => {
     expect(serialized).toContain("Beyaz");
   });
 
-  it("Offer içinde yalnız priceValidUntil bulunur, iade politikası uydurulmaz", () => {
+  it("yerel vitrin Offer icinde InStoreOnly kullanir, uydurma priceValidUntil ve iade politikasi basmaz", () => {
     const result = buildPhysicalProductStructuredData({
       product: baseProduct,
       productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
@@ -299,9 +301,8 @@ describe("product structured data", () => {
       images: ["https://example.com/product.jpg"],
     }) as { offers?: Record<string, unknown> };
 
-    expect(result.offers?.priceValidUntil).toBe(
-      `${new Date().getUTCFullYear()}-12-31`,
-    );
+    expect(result.offers?.availability).toBe("https://schema.org/InStoreOnly");
+    expect(result.offers?.priceValidUntil).toBeUndefined();
     expect(result.offers?.hasMerchantReturnPolicy).toBeUndefined();
     expect(JSON.stringify(result)).not.toContain("MerchantReturnPolicy");
     expect(JSON.stringify(result)).not.toContain("merchantReturnDays");
@@ -321,8 +322,7 @@ describe("product structured data", () => {
       "@type": "Offer",
       priceCurrency: "TRY",
       price: "1299",
-      priceValidUntil: `${new Date().getUTCFullYear()}-12-31`,
-      availability: "https://schema.org/InStock",
+      availability: "https://schema.org/InStoreOnly",
     });
   });
 
@@ -387,5 +387,53 @@ describe("product structured data", () => {
       offers: { price: "1299", priceCurrency: "TRY" },
     });
     expect(result.hasVariant?.map((node) => node.color)).toEqual(["Kırmızı"]);
+  });
+
+  it("gorselsiz veya telif bekleyen urun icin hatali Product JSON-LD uretmez (fail-closed)", () => {
+    expect(
+      buildPhysicalProductStructuredData({
+        product: baseProduct,
+        productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
+        storeName: "Örnek Mağaza",
+        description: "Keten karışımlı gömlek",
+        images: [],
+      }),
+    ).toBeNull();
+
+    expect(
+      buildPhysicalProductStructuredData({
+        product: { ...baseProduct, gorselIzinBekliyor: true } as RichProductItem,
+        productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
+        storeName: "Örnek Mağaza",
+        description: "Keten karışımlı gömlek",
+        images: ["https://example.com/product.jpg"],
+      }),
+    ).toBeNull();
+  });
+
+  it("YouTube urun videosu icin resmi VideoObject JSON-LD uretir", () => {
+    expect(extractYouTubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    expect(extractYouTubeVideoId("https://youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    expect(extractYouTubeVideoId("https://evil.example.com/watch?v=dQw4w9WgXcQ")).toBeNull();
+
+    const video = buildProductVideoStructuredData({
+      productName: "Keten Gömlek",
+      description: "Ürün tanıtım videosu",
+      productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
+      videoUrl: "https://youtu.be/dQw4w9WgXcQ",
+      uploadDate: "2026-12-08",
+    });
+
+    expect(video).toEqual({
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      "@id": "https://vixrex.com/v/magaza/urun/keten-gomlek#video",
+      name: "Keten Gömlek",
+      description: "Ürün tanıtım videosu",
+      thumbnailUrl: ["https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"],
+      contentUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      embedUrl: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+      uploadDate: "2026-12-08",
+    });
   });
 });

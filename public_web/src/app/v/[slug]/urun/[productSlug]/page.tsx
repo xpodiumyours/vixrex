@@ -17,7 +17,9 @@ import { gorselIzinBekliyorMu } from "@/lib/faturaGorselHakDenetimi";
 import {
   buildLocalBusinessSeller,
   buildPhysicalProductStructuredData,
+  buildProductVideoStructuredData,
   parseProductPriceAmount,
+  resolveProductYouTubeUrl,
   type SellerLocation,
 } from "@/lib/productStructuredData";
 import type { RichProductItem } from "@/lib/richProductItem";
@@ -285,10 +287,10 @@ export default async function ProductDetailPage(props: PageProps) {
   const storeUrl = `/v/${store.slug}`;
   const resolvedStoreMapsUrl =
     normalizeExternalUrl(store.google_business_link) ||
-    (typeof store.latitude === "number" && typeof store.longitude === "number"
-      ? `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`
-      : store.address
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
+    (store.address
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
+      : typeof store.latitude === "number" && typeof store.longitude === "number"
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name} ${store.latitude},${store.longitude}`)}`
         : null);
   const storeLocation: SellerLocation = {
     url: buildSiteUrl(storeUrl),
@@ -366,9 +368,18 @@ export default async function ProductDetailPage(props: PageProps) {
         productUrl: publicUrl,
         storeName: store.name,
         description: productDescription,
-        images,
+        images: productImages,
         storeLocation,
       });
+  const youtubeVideoUrl = telifMaskeli ? null : resolveProductYouTubeUrl(maskedProduct.metadata);
+  const videoJsonLd = youtubeVideoUrl
+    ? buildProductVideoStructuredData({
+        productName: product.name,
+        description: productDescription,
+        productUrl: publicUrl,
+        videoUrl: youtubeVideoUrl,
+      })
+    : null;
 
   const storeJsonLd =
     store.address || store.district_name || store.province_name
@@ -377,7 +388,9 @@ export default async function ProductDetailPage(props: PageProps) {
           "@type": "LocalBusiness",
           "@id": `${buildSiteUrl(storeUrl)}#store`,
           name: store.name,
+          branchCode: storeLocation.branchCode || undefined,
           url: buildSiteUrl(storeUrl),
+          hasMap: resolvedStoreMapsUrl || undefined,
           image: store.logo_url || store.shelf_image_url || undefined,
           address: {
             "@type": "PostalAddress",
@@ -429,6 +442,12 @@ export default async function ProductDetailPage(props: PageProps) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(storeJsonLd) }}
+        />
+      ) : null}
+      {videoJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(videoJsonLd) }}
         />
       ) : null}
       <ProductDetailExperience
