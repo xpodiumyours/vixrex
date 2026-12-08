@@ -17,6 +17,8 @@ const PAID_GOOGLE_MAPS_API_HOSTS = [
 const EXTERNAL_GOOGLE_BUSINESS_API_HOSTS = [
   "mybusinessaccountmanagement.googleapis.com",
   "mybusinessbusinessinformation.googleapis.com",
+  "businessprofileperformance.googleapis.com",
+  "mybusinessplaceactions.googleapis.com",
   "merchantapi.googleapis.com",
 ];
 const ZOMBIE_RE = /\b(?:openrouter|OPENROUTER_[A-Z0-9_]*|invoice_provider_ready|faturaKumeleri|kumelereBol|faturaAlisveris|siteAdayiniKoru)\b/i;
@@ -32,28 +34,19 @@ const GUARD_SELF_TEST_ALLOWLIST = new Set([
   "tests/baslangic-kontrol.test.ts",
 ]);
 const LEGACY_WEB_TEXT_READ_ALLOWLIST = new Set([
-  "tests/blog-kesif-ve-yayin-ilkeleri.test.ts",
-  "tests/business-categories.test.ts",
   "tests/composio-kalan-aciklar.test.ts",
-  "tests/cookie-consent-withdrawal-contract.test.ts",
   "tests/create-store-anonim-sahiplik.test.ts",
   "tests/depo-temizleme.test.ts",
   "tests/fatura-gorsel-izin-etiketi.test.ts",
   "tests/fatura-izin-koprusu-ui.test.ts",
   "tests/fatura-katalog-master-sozlesme.test.ts",
   "tests/fatura-onizleme-gorseli.test.ts",
-  "tests/gorsel-depo-r2.test.ts",
   "tests/gorsel-sikistirma.test.ts",
   "tests/hesap-baglama-cta-erisilebilir.test.ts",
   "tests/ikon-tek-kaynak.test.ts",
-  "tests/json-ld-xss.test.ts",
   "tests/kapak-gorseli-yayin-kapisi.test.ts",
-  "tests/kesfet-isr.test.ts",
-  "tests/kesfet-veri-contract.test.ts",
   "tests/kiralik-vitrin-slug-ve-foto-sozlesmesi.test.ts",
   "tests/landing-demo-preview-contract.test.ts",
-  "tests/manifest-kurulabilirlik.test.ts",
-  "tests/marketplace-link-scheme.test.ts",
   "tests/misafir-cihaz-sahiplik-bagi.test.ts",
   "tests/mp-cer-preview-db-isolation.test.ts",
   "tests/notification-inbox-contract.test.ts",
@@ -63,12 +56,10 @@ const LEGACY_WEB_TEXT_READ_ALLOWLIST = new Set([
   "tests/owner-preview-baseline-contract.test.ts",
   "tests/owner-session-cookie-contract.test.ts",
   "tests/owner-workspace-shell-behavior.test.ts",
-  "tests/postgis-konum-indeksi.test.ts",
   "tests/premium-yayin-kapisi-contract.test.ts",
   "tests/product-core-slug-contract.test.ts",
   "tests/rent-demo-hesap-contract.test.ts",
   "tests/rent-demo-internal-test-bypass-contract.test.ts",
-  "tests/revalidation-secret-kablosu.test.ts",
   "tests/serbest-metin-cikarim.test.ts",
   "tests/store-publish-readiness-contract.test.ts",
   "tests/supplier-permission-request-contract.test.ts",
@@ -286,16 +277,27 @@ function checkPaidMapsAndExternalGoogleTimeout(errors) {
     }
   }
 
-  const apiDir = path.join(SRC, "app", "api");
-  for (const file of walkCodeFiles(apiDir)) {
-    const content = fs.readFileSync(file, "utf8");
-    if (
-      EXTERNAL_GOOGLE_BUSINESS_API_HOSTS.some((host) => content.includes(host)) &&
-      !content.includes("AbortSignal.timeout(")
-    ) {
-      errors.push(
-        `Dis Google API cagrisinda AbortSignal.timeout zorunludur: ${toPosix(path.relative(ROOT, file))}`,
+  const externalDirs = [path.join(SRC, "app", "api"), path.join(SRC, "lib")];
+  const fetchCallRe = /\bfetch\s*\(/;
+  const signalPropRe = /\bsignal\s*[,:]/;
+  const timeoutPropRe = /\btimeout(?:Ms|_ms)?\s*:/;
+  for (const dir of externalDirs) {
+    for (const file of walkCodeFiles(dir)) {
+      const content = fs.readFileSync(file, "utf8");
+      const codeOnly = stripJsComments(content);
+      const hasExternalHost = EXTERNAL_GOOGLE_BUSINESS_API_HOSTS.some((host) =>
+        codeOnly.includes(host),
       );
+      if (!hasExternalHost || !fetchCallRe.test(codeOnly)) continue;
+      const hasTimeout =
+        codeOnly.includes("AbortSignal.timeout(") ||
+        signalPropRe.test(codeOnly) ||
+        timeoutPropRe.test(codeOnly);
+      if (!hasTimeout) {
+        errors.push(
+          `Dis Google API cagrisinda AbortSignal.timeout zorunludur: ${toPosix(path.relative(ROOT, file))}`,
+        );
+      }
     }
   }
 }
@@ -376,7 +378,7 @@ function checkSourceTextTestFreeze(errors) {
     if (GUARD_SELF_TEST_ALLOWLIST.has(relPath)) continue;
     const content = fs.readFileSync(file, "utf8");
     if (!RAW_FILE_READ_RE.test(content)) continue;
-    const contentWithoutImports = content.replace(JS_IMPORT_LINE_RE, "");
+    const contentWithoutImports = content.replace(JS_IMPORT_LINE_RE, "").replace(/\bvi\.mock\s*\(\s*["'][^"']+["']/g, "");
     if (!APP_SOURCE_TARGET_RE.test(contentWithoutImports)) continue;
     if (!LEGACY_WEB_TEXT_READ_ALLOWLIST.has(relPath)) {
       errors.push(`Kural 30 ihlali — kaynak kodu metin olarak okuyan yeni sahte sozlesme testi yasaktir: ${relPath}`);

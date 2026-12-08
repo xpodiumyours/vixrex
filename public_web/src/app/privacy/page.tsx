@@ -33,7 +33,7 @@ export default function PrivacyPage() {
       <ul>
 <li><strong>Hesap ve oturum bilgileri (Google OAuth ve misafir oturumu):</strong> Kalıcı hesaplarda şifresiz Google girişiyle (<code>openid</code>, <code>email</code>, <code>profile</code> kapsamları) alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; ücretsiz vitrin denemesinde anonim/misafir oturum kimliği işlenir (Vixrex parola saklamaz).</li>
         <li><strong>İşletme bilgileri:</strong> Ad, adres, telefon, sosyal medya linkleri, ürünler, fotoğraflar</li>
-        <li><strong>Fatura ve yapay zekâ işleme verileri:</strong> İşletmenin yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge bilgileri, vergi numarası, fatura satırları, üretilen ürün taslakları, model yanıtları ve işlem kullanım kayıtları.</li>
+        <li><strong>Fatura, vitrin düzenleme ve yapay zekâ işleme verileri:</strong> İşletmenin yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge bilgileri, vergi numarası, fatura satırları, vitrin yönetim sohbetinde yazdığı alan düzenleme mesajları (ticari sırlar ayıklanarak), üretilen ürün ve yazı taslakları, model yanıtları ve işlem kullanım kayıtları.</li>
         <li><strong>Randevu verileri:</strong> Müşteri adı, telefonu, notları, randevu saati</li>
         <li><strong>Kullanım verileri:</strong> cihaz/tarayıcı bilgisi ve görüntülenme kayıtları. Web vitrin ölçümünde IP adresi ham olarak saklanmaz; kötüye kullanım kontrolü için tek yönlü teknik özet (hash) üretilir.</li>
         <li><strong>Vitrin etkileşim verileri:</strong> ürün görüntüleme, beğeni, yorum, sepete ekleme ve WhatsApp sipariş geçişi. İşletme sahibine ham ziyaretçi kimliği gösterilmez.</li>
@@ -68,7 +68,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Supabase:</strong> veritabanı, kimlik doğrulama ve dosya depolama altyapısı.</li>
         <li><strong>Vercel:</strong> web sitemizi barındıran sunucu sağlayıcısı.</li>
-        <li><strong>Google Gemini API:</strong> İşletmenin başlattığı fatura okuma, belge analizi ve ürün kartı oluşturma işlemlerinde yapay zekâ motoru olarak belge ve ürün bilgileri işlenir; ürün doğrulama ve eşleştirme amacıyla Google Arama temellendirme araçları kullanılabilir.</li>
+        <li><strong>Google Gemini API:</strong> İşletmenin başlattığı fatura okuma, belge analizi, ürün kartı oluşturma ve vitrin yönetim mesajlarından alan çıkarma işlemlerinde (Google OAuth kimlik bilgileri ve ticari sır alanları hariç tutularak) belge ve işletme vitrin bilgileri işlenir; ürün doğrulama ve eşleştirme amacıyla Google Arama temellendirme araçları kullanılabilir.</li>
         <li><strong>Google Analytics:</strong> yalnızca çerez onayı verdiyseniz, kullanım istatistikleri için (IP adresi anonimleştirilir).</li>
         <li><strong>Google reCAPTCHA:</strong> otomatik/kötüye kullanım (bot) girişlerini engellemek için.</li>
         <li><strong>Cloudflare Turnstile:</strong> bazı formlarda (ör. içerik bildirimi) bot koruması için.</li>

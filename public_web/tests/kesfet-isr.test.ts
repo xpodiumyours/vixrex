@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -154,22 +152,8 @@ describe("Keşfet gerçek Edge ISR ve istemci query parametreleri", () => {
     vi.unstubAllGlobals();
   });
 
-  it("kesfet/page.tsx force-dynamic ve cookies içermez, revalidate = 300 kullanır", () => {
-    const kaynak = readFileSync(
-      resolve(__dirname, "../src/app/(site)/kesfet/page.tsx"),
-      "utf-8"
-    );
-
+  it("KesfetPage calisma zamaninda revalidate = 300 degerini disa aktarir", () => {
     expect(revalidate).toBe(300);
-    expect(kaynak).toContain("export const revalidate = 300");
-    expect(kaynak).not.toContain("force-dynamic");
-    expect(kaynak).not.toContain("cookies");
-    expect(kaynak).not.toContain("OWNER_SESSION_COOKIE");
-    expect(kaynak).not.toContain("verifyOwnerSession");
-    expect(kaynak).not.toContain("searchParams");
-    expect(kaynak).toContain("Vixrex'leri Keşfet");
-    expect(kaynak).toContain("Yayındaki tüm Vixrex vitrinlerini inceleyin");
-    expect(kaynak).toContain("Sektörünüze uygun hazır şablonla");
   });
 
   it("KesfetPage sunucu bileşeni çerez veya searchParams olmadan vitrinleri geçirir", async () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
+
 import Link from "next/link";
 
 import Image from "next/image";
@@ -69,6 +71,7 @@ interface ProductCatalogProps {
   whatsappBaseUrl?: string | null;
   storeLocationText?: string | null;
   storeMapsUrl?: string | null;
+  storePlaceId?: string | null;
   storeDistrictName?: string | null;
   storeNeighborhoodName?: string | null;
   storeProvinceName?: string | null;
@@ -109,10 +112,8 @@ function productImagesOnly(product: CatalogProduct): string[] {
   return isLunaInvoiceProduct(product) ? images : images.slice(0, MAX_PRODUCT_IMAGES);
 }
 
-function productLocationMapUrl(location: string): string | null {
-  const normalized = location.trim();
-  if (!normalized) return null;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(normalized)}`;
+function productLocationMapUrl(location: string, placeId?: string | null): string | null {
+  return buildOfficialGoogleMapsSearchUrl({ query: location, placeId });
 }
 
 function stockTone(stockStatus: string | undefined) {
@@ -221,6 +222,7 @@ export default function ProductCatalog({
   whatsappBaseUrl = null,
   storeLocationText = null,
   storeMapsUrl = null,
+  storePlaceId = null,
   storeDistrictName = null,
   storeNeighborhoodName = null,
   storeProvinceName = null,
@@ -427,6 +429,7 @@ export default function ProductCatalog({
                   neighborhood_name: storeNeighborhoodName,
                   address: storeLocationText,
                   mapsUrl: storeMapsUrl,
+                  placeId: storePlaceId,
                 }
               : fulfillmentRegion
                 ? {

@@ -8,12 +8,17 @@ import type {
 } from "@/lib/productCardPresentation";
 import type { ProductManufacturerSource } from "@/lib/productRichData";
 import { MapPinIcon } from "@/lib/vitrinBrandIcons";
+import {
+  buildOfficialGoogleMapsDirectionsUrl,
+  buildOfficialGoogleMapsSearchUrl,
+} from "@/lib/googleMapsUrls";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 
-export function productMapsUrl(value: string | null | undefined): string | null {
-  const clean = String(value || "").trim();
-  if (!clean) return null;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clean)}`;
+export function productMapsUrl(
+  value: string | null | undefined,
+  placeId?: string | null,
+): string | null {
+  return buildOfficialGoogleMapsSearchUrl({ query: value, placeId });
 }
 
 const COGRAFI_OLMAYAN_BOLGE_DESENLERI = [
@@ -92,6 +97,7 @@ interface ProductLocationPanelProps {
   storeLocationLabel?: string | null;
   storeAddress?: string | null;
   storeMapUrl?: string | null;
+  storePlaceId?: string | null;
 }
 
 export function ProductLocationPanel({
@@ -100,6 +106,7 @@ export function ProductLocationPanel({
   storeLocationLabel,
   storeAddress,
   storeMapUrl,
+  storePlaceId,
 }: ProductLocationPanelProps) {
   const rawRegion = String(fulfillmentRegion || "").trim();
   const region = bolgeHaritadaAranabilirMi(rawRegion) ? rawRegion : "";
@@ -107,6 +114,12 @@ export function ProductLocationPanel({
   const address = String(storeAddress || "").trim();
   const addressFarkli = Boolean(address) && address !== label;
   const regionMapUrl = productMapsUrl(region);
+  const directionsUrl =
+    storeMapUrl ||
+    buildOfficialGoogleMapsDirectionsUrl({
+      destination: address || label,
+      placeId: storePlaceId,
+    });
 
   return (
     <div className="mt-5 rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-500/10 to-cyan-500/5 p-4">
@@ -144,9 +157,9 @@ export function ProductLocationPanel({
               {addressFarkli ? (
                 <p className="mt-1 text-xs font-semibold leading-5 text-slate-300">{address}</p>
               ) : null}
-              {storeMapUrl ? (
+              {directionsUrl ? (
                 <a
-                  href={storeMapUrl}
+                  href={directionsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-1.5 inline-flex text-xs font-extrabold text-blue-400 hover:text-blue-300"

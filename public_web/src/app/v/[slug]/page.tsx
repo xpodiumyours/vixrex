@@ -745,15 +745,15 @@ export default async function StorePage(props: PageProps) {
   const websiteUrl = normalizeExternalUrl(store.website);
   const referencesUrl = normalizeExternalUrl(store.references_link);
   const googleBusinessUrl = normalizeExternalUrl(store.google_business_link);
-  const mapsUrl = showDirectionsLink
-    ? googleBusinessUrl
-      ? googleBusinessUrl
+  const canonicalBranchCode = `VIXREX-${store.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+  const canonicalStoreMapUrl =
+    googleBusinessUrl ||
+    (store.address
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
       : hasPhysicalLocation
-        ? `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`
-        : store.address
-          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
-          : null
-    : null;
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name} ${store.latitude},${store.longitude}`)}`
+        : null);
+  const mapsUrl = showDirectionsLink ? canonicalStoreMapUrl : null;
   const mapsEmbedUrl =
     store.latitude != null && store.longitude != null
       ? `https://maps.google.com/maps?q=${store.latitude},${store.longitude}&output=embed`
@@ -834,20 +834,26 @@ export default async function StorePage(props: PageProps) {
     "@graph": [
       {
         "@type": businessType,
-        "@id": `${publicUrl}#business`,
+        "@id": `${publicUrl}#store`,
         name: store.name,
+        branchCode: canonicalBranchCode,
         description: store.description || store.corporate_bio,
         image: store.shelf_image_url || store.logo_url,
         logo: store.logo_url,
         telephone: phoneDigitsForSchema ? `+${phoneDigitsForSchema}` : undefined,
         url: publicUrl,
-        address: hasPhysicalLocation
-          ? {
-              "@type": "PostalAddress",
-              streetAddress: displayAddress || store.address,
-              addressCountry: "TR",
-            }
-          : undefined,
+        address:
+          hasPhysicalLocation || store.address || store.district_name || store.province_name
+            ? {
+                "@type": "PostalAddress",
+                ...(displayAddress || store.address
+                  ? { streetAddress: displayAddress || store.address }
+                  : {}),
+                ...(store.district_name ? { addressLocality: store.district_name } : {}),
+                ...(store.province_name ? { addressRegion: store.province_name } : {}),
+                addressCountry: "TR",
+              }
+            : undefined,
         geo: hasPhysicalLocation
           ? {
               "@type": "GeoCoordinates",
@@ -855,9 +861,7 @@ export default async function StorePage(props: PageProps) {
               longitude: store.longitude,
             }
           : undefined,
-        hasMap: hasPhysicalLocation
-          ? `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`
-          : undefined,
+        hasMap: canonicalStoreMapUrl || undefined,
         openingHoursSpecification: openingHoursSpecification,
       },
       {

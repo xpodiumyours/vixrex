@@ -4,19 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 type Olcum = {
+  kaynak?: string;
   gun: number;
+  aramaGoruntuleme?: number;
+  haritaGoruntuleme?: number;
   vitrinGoruntuleme: number;
   urunGoruntuleme: number;
-  whatsapp: number;
+  webSitesiTiklama?: number;
   telefon: number;
   yolTarifi: number;
-  kaynaklar?: {
-    google?: number;
-    haritalar?: number;
-    dogrudan?: number;
-    instagram?: number;
-    diger?: number;
-  };
 };
 
 function sayi(deger: number | undefined) {
@@ -35,11 +31,14 @@ export function GoogleOlcumKarti() {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (!session || session.user.is_anonymous) return;
+        if (!session || session.user.is_anonymous || !session.provider_token) return;
         const yanit = await fetch("/api/owner-dashboard/google-olcum?gun=7", {
-          headers: { authorization: `Bearer ${session.access_token}` },
+          headers: {
+            authorization: `Bearer ${session.access_token}`,
+            "x-google-provider-token": session.provider_token,
+          },
         });
-        if (!yanit.ok || iptal) return;
+        if (!yanit.ok || yanit.status === 204 || iptal) return;
         setOlcum((await yanit.json()) as Olcum);
       } catch {
         setOlcum(null);
@@ -62,15 +61,8 @@ export function GoogleOlcumKarti() {
 
   if (!olcum) return null;
 
-  const goruntuleme = olcum.vitrinGoruntuleme + olcum.urunGoruntuleme;
-  const kaynaklar = olcum.kaynaklar ?? {};
-  const kaynakSatirlari = [
-    { ad: "Google arama", deger: kaynaklar.google ?? 0 },
-    { ad: "Google Haritalar", deger: kaynaklar.haritalar ?? 0 },
-    { ad: "Doğrudan", deger: kaynaklar.dogrudan ?? 0 },
-    { ad: "Instagram", deger: kaynaklar.instagram ?? 0 },
-    { ad: "Diğer", deger: kaynaklar.diger ?? 0 },
-  ].filter((satir) => satir.deger > 0);
+  const goruntuleme = olcum.vitrinGoruntuleme;
+  const webTiklama = olcum.webSitesiTiklama ?? olcum.urunGoruntuleme;
 
   return (
     <div ref={kutuRef} className="relative">
@@ -78,7 +70,7 @@ export function GoogleOlcumKarti() {
         type="button"
         onClick={() => setAcik((onceki) => !onceki)}
         aria-expanded={acik}
-        aria-label="Google'ın saydığı rakamlar"
+        aria-label="Google İşletme Profili resmi ölçümleri"
         className="flex h-7 items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 text-[10px] font-bold text-emerald-200 transition hover:bg-emerald-500/20"
       >
         <span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-white/90 text-[8px] font-black text-[#1a73e8]">
@@ -91,45 +83,31 @@ export function GoogleOlcumKarti() {
       {acik ? (
         <div className="absolute right-0 top-9 z-40 w-64 space-y-2.5 rounded-xl border border-emerald-400/25 bg-[#0b162a] p-3 text-[10px] text-slate-300 shadow-2xl">
           <div>
-            <p className="text-[11px] font-bold text-white">Google ne saydı?</p>
-            <p className="text-slate-500">Son {olcum.gun} gün · Google Analytics</p>
+            <p className="text-[11px] font-bold text-white">Google İşletme Performansı</p>
+            <p className="text-slate-500">Son {olcum.gun} gün · Resmi Google Haritalar & Arama</p>
           </div>
 
           <div className="grid grid-cols-2 gap-1.5">
             <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
-              <p className="text-[9px] text-slate-500">Vitrin görüntüleme</p>
-              <p className="text-sm font-black tabular-nums text-white">{sayi(olcum.vitrinGoruntuleme)}</p>
+              <p className="text-[9px] text-slate-500">Google Haritalar</p>
+              <p className="text-sm font-black tabular-nums text-white">{sayi(olcum.haritaGoruntuleme)}</p>
             </div>
             <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
-              <p className="text-[9px] text-slate-500">Ürün sayfası</p>
-              <p className="text-sm font-black tabular-nums text-white">{sayi(olcum.urunGoruntuleme)}</p>
+              <p className="text-[9px] text-slate-500">Google Arama</p>
+              <p className="text-sm font-black tabular-nums text-white">{sayi(olcum.aramaGoruntuleme)}</p>
             </div>
             <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
-              <p className="text-[9px] text-slate-500">WhatsApp tıklama</p>
-              <p className="text-sm font-black tabular-nums text-emerald-300">{sayi(olcum.whatsapp)}</p>
-            </div>
-            <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
-              <p className="text-[9px] text-slate-500">Yol tarifi</p>
+              <p className="text-[9px] text-slate-500">Yol tarifi isteği</p>
               <p className="text-sm font-black tabular-nums text-sky-300">{sayi(olcum.yolTarifi)}</p>
             </div>
             <div className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
-              <p className="text-[9px] text-slate-500">Telefon tıklama</p>
+              <p className="text-[9px] text-slate-500">Telefon araması</p>
               <p className="text-sm font-black tabular-nums text-white">{sayi(olcum.telefon)}</p>
             </div>
-          </div>
-
-          <div className="space-y-1 border-t border-white/10 pt-2">
-            <p className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Nereden geldiler</p>
-            {kaynakSatirlari.length === 0 ? (
-              <p className="text-slate-500">Henüz kaynak verisi yok.</p>
-            ) : (
-              kaynakSatirlari.map((satir) => (
-                <div key={satir.ad} className="flex items-center justify-between">
-                  <span>{satir.ad}</span>
-                  <span className="font-black tabular-nums text-white">{sayi(satir.deger)}</span>
-                </div>
-              ))
-            )}
+            <div className="col-span-2 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5">
+              <p className="text-[9px] text-slate-500">Vitrin bağlantısı tıklama</p>
+              <p className="text-sm font-black tabular-nums text-emerald-300">{sayi(webTiklama)}</p>
+            </div>
           </div>
         </div>
       ) : null}

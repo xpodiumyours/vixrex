@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { clearGuestDeviceCookie } from "@/lib/guestDeviceSession";
 
 type KiralamaSonucu = {
   ok?: boolean;
@@ -15,7 +16,7 @@ function hataYaniti(mesaj: string, durum: number) {
 
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
-  const bearerToken = authHeader?.replace("Bearer ", "").trim();
+  const bearerToken = authHeader?.replace(/^Bearer\s+/i, "").trim();
   if (!bearerToken) {
     return hataYaniti("Oturum bulunamadı.", 401);
   }
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
     error: authError,
   } = await supabaseUser.auth.getUser(bearerToken);
 
-  if (authError || !user) {
+  if (authError || !user || user.is_anonymous === true) {
     return hataYaniti("Oturum geçersiz.", 401);
   }
 
@@ -113,11 +114,13 @@ export async function POST(request: NextRequest) {
       hedef.searchParams.set("slug", slug);
       hedef.searchParams.set("ocode", kod);
 
-      return NextResponse.json({
+      const response = NextResponse.json({
         tamam: true,
         slug,
         yonlendir: hedef.pathname + hedef.search,
       });
+      clearGuestDeviceCookie(response);
+      return response;
     }
     case "ALREADY_OWNS_STORE":
       return NextResponse.json(
