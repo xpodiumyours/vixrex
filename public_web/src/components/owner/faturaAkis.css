@@ -397,37 +397,186 @@
 }
 .fatura-arka-plan-btn:hover { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
 
-.fatura-belge-serit-kutu {
-  background: rgba(13, 28, 54, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+.fatura-imza-konsol {
+  position: relative;
+  background:
+    radial-gradient(420px 180px at 12% 0%, rgba(56, 189, 248, 0.16), transparent 70%),
+    radial-gradient(360px 180px at 92% 100%, rgba(52, 211, 153, 0.1), transparent 72%),
+    linear-gradient(180deg, rgba(13, 28, 56, 0.92) 0%, rgba(6, 15, 34, 0.96) 100%);
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 22px 52px rgba(2, 6, 18, 0.62);
+  backdrop-filter: blur(24px);
 }
 
-.fatura-belge-serit {
+.fatura-komuta-izgara {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 1rem;
 }
-.fatura-belge-sol { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
-.fatura-mini-belge {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: rgba(37, 164, 252, 0.16);
-  color: #7DD3FC;
+
+.fatura-optik-sol {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.fatura-optik-mercek {
+  position: relative;
+  width: 58px;
+  height: 70px;
+  border-radius: 15px;
+  background: linear-gradient(160deg, rgba(37, 164, 252, 0.2), rgba(7, 17, 36, 0.95));
+  border: 1px solid rgba(125, 211, 252, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 26px rgba(2, 8, 23, 0.55);
   display: grid;
   place-items: center;
   overflow: hidden;
   flex-shrink: 0;
 }
-.fatura-mini-belge-img { width: 100%; height: 100%; object-fit: cover; }
-.fatura-belge-meta { display: grid; gap: 0.1rem; min-width: 0; }
-.fatura-belge-meta strong { font-size: 0.82rem; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fatura-belge-meta span { font-size: 0.7rem; color: #94A3B8; }
-.fatura-yuzde-deger { font-size: 0.95rem; font-weight: 900; color: #38BDF8; font-variant-numeric: tabular-nums; }
+
+.fatura-mini-belge-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.9;
+}
+
+.fatura-optik-isin {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #7DD3FC 50%, transparent 100%);
+  box-shadow: 0 0 12px 2px rgba(56, 189, 248, 0.85);
+  animation: fatura-optik-tarama 2.2s ease-in-out infinite;
+}
+
+@keyframes fatura-optik-tarama {
+  0%, 100% { top: 8%; opacity: 0.55; }
+  50% { top: 88%; opacity: 1; }
+}
+
+.fatura-optik-kose {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: #7DD3FC;
+  pointer-events: none;
+}
+.fatura-optik-kose--ust {
+  top: 5px;
+  left: 5px;
+  border-top: 1.5px solid #7DD3FC;
+  border-left: 1.5px solid #7DD3FC;
+  border-top-left-radius: 4px;
+}
+.fatura-optik-kose--alt {
+  bottom: 5px;
+  right: 5px;
+  border-bottom: 1.5px solid #34D399;
+  border-right: 1.5px solid #34D399;
+  border-bottom-right-radius: 4px;
+}
+
+.fatura-belge-meta { display: grid; gap: 0.16rem; min-width: 0; }
+.fatura-imza-etiket {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #7DD3FC;
+  text-transform: uppercase;
+}
+.fatura-imza-dosya {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fatura-imza-alt {
+  font-size: 0.73rem;
+  color: #94A3B8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fatura-yuzde-deger {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.26rem 0.68rem;
+  border-radius: 9px;
+  background: rgba(37, 164, 252, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #BAE6FD;
+  font-variant-numeric: tabular-nums;
+}
+
+.fatura-kadran-kutu {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.fatura-kadran-svg {
+  width: 74px;
+  height: 74px;
+  transform: rotate(-90deg);
+}
+.fatura-kadran-iz {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 5.5;
+}
+.fatura-kadran-yay {
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.5));
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fatura-kadran-yay--canli {
+  transform-origin: 36px 36px;
+  animation: fatura-kadran-yörünge 2.1s linear infinite;
+}
+@keyframes fatura-kadran-yörünge {
+  to { transform: rotate(360deg); }
+}
+.fatura-kadran-merkez {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.fatura-kadran-merkez strong {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #FFFFFF;
+}
+.fatura-kadran-merkez span {
+  font-size: 0.54rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #7DD3FC;
+  margin-top: 2px;
+}
 
 .fatura-ilerleme-iz {
-  height: 6px;
+  height: 7px;
   width: 100%;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.07);
@@ -436,18 +585,19 @@
 .fatura-ilerleme-dolgu {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #25A4FC 0%, #60C5FF 55%, #1F70F5 100%);
-  transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(90deg, #25A4FC 0%, #7DD3FC 52%, #34D399 100%);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .fatura-ilerleme-dolgu--belirsiz {
   width: 100%;
   background: linear-gradient(
     90deg,
-    rgba(37, 164, 252, 0.24) 0%,
+    rgba(37, 164, 252, 0.25) 0%,
     #25A4FC 28%,
     #7DD3FC 50%,
-    #1F70F5 72%,
-    rgba(37, 164, 252, 0.24) 100%
+    #34D399 72%,
+    rgba(37, 164, 252, 0.25) 100%
   );
   background-size: 220% 100%;
   animation: fatura-belirsiz-kay 1.75s linear infinite;
@@ -457,14 +607,45 @@
   100% { background-position: -20% 0; }
 }
 
+.fatura-telemetri-serit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.fatura-telemetri-kutu {
+  padding: 0.55rem 0.7rem;
+  border-radius: 14px;
+  background: rgba(4, 11, 26, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: grid;
+  gap: 0.14rem;
+  min-width: 0;
+}
+.fatura-telemetri-kutu span {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #64748B;
+}
+.fatura-telemetri-kutu strong {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #F8FAFC;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .fatura-akan-liste {
   display: grid;
   gap: 0.6rem;
-  padding: 1rem;
-  border-radius: 20px;
-  background: rgba(10, 23, 44, 0.78);
-  backdrop-filter: blur(20px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  padding: 1.05rem;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(11, 25, 48, 0.84) 0%, rgba(6, 14, 30, 0.92) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(22px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 44px rgba(2, 6, 18, 0.5);
 }
 .fatura-akan-baslik {
   display: flex;
@@ -477,17 +658,111 @@
   color: #94A3B8;
 }
 .fatura-akan-baslik strong { color: #38BDF8; font-variant-numeric: tabular-nums; }
-.fatura-akan-bekle {
+
+.fatura-boru-hatti {
+  position: relative;
+  display: grid;
+  gap: 0.55rem;
+}
+.fatura-canli-adim {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.028);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+}
+.fatura-canli-adim--aktif {
+  background: linear-gradient(90deg, rgba(37, 164, 252, 0.14), rgba(13, 28, 54, 0.55));
+  border-color: rgba(56, 189, 248, 0.34);
+  box-shadow: inset 3px 0 0 #38BDF8;
+}
+.fatura-canli-adim--tamam {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.11), rgba(10, 23, 44, 0.5));
+  border-color: rgba(52, 211, 153, 0.25);
+  box-shadow: inset 3px 0 0 #34D399;
+}
+.fatura-canli-adim-sol {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  min-width: 0;
+}
+.fatura-canli-adim-govde {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+}
+.fatura-canli-adim-metin {
   font-size: 0.8rem;
+  line-height: 1.35;
   color: #CBD5E1;
 }
-.fatura-akan-liste ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
+.fatura-canli-adim--aktif .fatura-canli-adim-metin {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+.fatura-canli-adim--bekliyor .fatura-canli-adim-metin {
+  color: #64748B;
+}
+.fatura-canli-adim-alt {
+  font-size: 0.69rem;
+  color: #64748B;
+  line-height: 1.3;
+}
+.fatura-canli-adim--aktif .fatura-canli-adim-alt {
+  color: #94A3B8;
+}
+.fatura-adim-tamam-ikon {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #6EE7B7;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.fatura-adim-bekle-nokta {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #64748B;
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.fatura-canli-adim-rozet {
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.fatura-canli-adim-rozet--aktif {
+  background: rgba(37, 164, 252, 0.22);
+  color: #7DD3FC;
+}
+.fatura-canli-adim-rozet--tamam {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6EE7B7;
+}
+.fatura-canli-adim-rozet--bekliyor {
+  background: rgba(255, 255, 255, 0.04);
+  color: #64748B;
+}
+
+.fatura-akan-liste ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.55rem; }
 .fatura-akan-pencere {
   max-height: 340px;
   overflow-y: auto;
@@ -500,150 +775,102 @@
 .fatura-akan-pencere::-webkit-scrollbar-track { background: transparent; }
 .fatura-akan-pencere::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.35); border-radius: 999px; }
 
-.fatura-canli-adimlar {
-  display: grid;
-  gap: 0.5rem;
-}
-.fatura-canli-adim {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.68rem 0.85rem;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  transition: background 0.25s ease, border-color 0.25s ease;
-}
-.fatura-canli-adim--aktif {
-  background: rgba(37, 164, 252, 0.09);
-  border-color: rgba(56, 189, 248, 0.28);
-}
-.fatura-canli-adim--tamam {
-  background: rgba(16, 185, 129, 0.07);
-  border-color: rgba(52, 211, 153, 0.22);
-}
-.fatura-canli-adim-sol {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-width: 0;
-}
-.fatura-canli-adim-metin {
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: #CBD5E1;
-}
-.fatura-canli-adim--aktif .fatura-canli-adim-metin {
-  color: #FFFFFF;
-  font-weight: 600;
-}
-.fatura-canli-adim--bekliyor .fatura-canli-adim-metin {
-  color: #64748B;
-}
-.fatura-adim-tamam-ikon {
-  width: 17px;
-  height: 17px;
-  border-radius: 999px;
-  background: rgba(16, 185, 129, 0.22);
-  color: #6EE7B7;
-  font-size: 0.68rem;
-  font-weight: 900;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.fatura-adim-bekle-nokta {
-  width: 17px;
-  height: 17px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #64748B;
-  font-size: 0.64rem;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.fatura-canli-adim-rozet {
-  padding: 0.2rem 0.58rem;
-  border-radius: 999px;
-  font-size: 0.67rem;
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-.fatura-canli-adim-rozet--aktif {
-  background: rgba(37, 164, 252, 0.2);
-  color: #7DD3FC;
-}
-.fatura-canli-adim-rozet--tamam {
-  background: rgba(16, 185, 129, 0.18);
-  color: #6EE7B7;
-}
-.fatura-canli-adim-rozet--bekliyor {
-  background: rgba(255, 255, 255, 0.04);
-  color: #64748B;
-}
 .fatura-akan-satir {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.045);
-  animation: fatura-satir-suz 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  gap: 0.7rem;
+  padding: 0.78rem 0.92rem;
+  border-radius: 17px;
+  background: linear-gradient(90deg, rgba(37, 164, 252, 0.08), rgba(255, 255, 255, 0.035));
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  box-shadow: inset 3px 0 0 #38BDF8;
+  animation: fatura-satir-suz 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fatura-akan-satir--hazir {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.1), rgba(255, 255, 255, 0.035));
+  border-color: rgba(52, 211, 153, 0.25);
+  box-shadow: inset 3px 0 0 #34D399;
 }
 @keyframes fatura-satir-suz {
   from { opacity: 0; transform: translateY(14px) scale(0.975); filter: blur(3px); }
   to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
 }
-.fatura-akan-sol { display: flex; align-items: center; gap: 0.7rem; min-width: 0; flex: 1; }
+.fatura-akan-sol { display: flex; align-items: center; gap: 0.75rem; min-width: 0; flex: 1; }
 .fatura-akan-ikon {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #38BDF8;
-  font-size: 0.66rem;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(4, 11, 26, 0.75);
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  color: #7DD3FC;
+  font-size: 0.7rem;
   font-weight: 900;
+  font-variant-numeric: tabular-nums;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
-.fatura-akan-detay { min-width: 0; flex: 1; display: grid; gap: 0.15rem; }
+.fatura-akan-detay { min-width: 0; flex: 1; display: grid; gap: 0.25rem; }
 .fatura-akan-baslik-satir { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; min-width: 0; }
-.fatura-akan-kod { font-size: 0.68rem; font-weight: 800; color: #38BDF8; text-transform: uppercase; letter-spacing: 0.05em; overflow-wrap: anywhere; }
-.fatura-akan-ad { font-size: 0.82rem; font-weight: 700; color: #FFFFFF; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3; }
-.fatura-akan-alt { display: flex; flex-wrap: wrap; gap: 0.35rem 0.45rem; font-size: 0.72rem; color: #94A3B8; font-variant-numeric: tabular-nums; }
-.fatura-akan-alt strong { color: #E2E8F0; white-space: nowrap; }
+.fatura-akan-kod {
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.16);
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #7DD3FC;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.fatura-akan-ad { font-size: 0.83rem; font-weight: 700; color: #FFFFFF; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3; }
+.fatura-akan-alt { display: flex; flex-wrap: wrap; align-items: center; gap: 0.38rem; font-size: 0.72rem; color: #94A3B8; font-variant-numeric: tabular-nums; }
+.fatura-akan-miktar-hap {
+  padding: 0.14rem 0.5rem;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #CBD5E1;
+  font-weight: 700;
+}
+.fatura-akan-alis-hap {
+  padding: 0.14rem 0.55rem;
+  border-radius: 7px;
+  background: rgba(52, 211, 153, 0.13);
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  color: #A7F3D0;
+}
+.fatura-akan-alis-hap strong { color: #FFFFFF; font-weight: 800; white-space: nowrap; }
+.fatura-akan-barkod { color: #64748B; font-size: 0.68rem; }
+
 .fatura-akan-durum {
-  padding: 0.25rem 0.65rem;
+  padding: 0.26rem 0.68rem;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   color: #CBD5E1;
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
   flex-shrink: 0;
 }
 .fatura-akan-durum--eslesiyor {
-  background: rgba(37, 164, 252, 0.18);
+  background: rgba(37, 164, 252, 0.2);
   color: #7DD3FC;
 }
 .fatura-akan-durum--hazir {
-  background: rgba(16, 185, 129, 0.2);
+  background: rgba(16, 185, 129, 0.22);
   color: #6EE7B7;
-  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.38);
 }
 
-.fatura-yukleyici { width: 15px; height: 15px; flex-shrink: 0; border: 2px solid rgba(56, 189, 248, 0.25); border-top-color: #38BDF8; border-radius: 50%; animation: fatura-don 1s linear infinite; }
+@media (max-width: 540px) {
+  .fatura-telemetri-serit { gap: 0.4rem; }
+  .fatura-telemetri-kutu { padding: 0.48rem 0.52rem; }
+  .fatura-kadran-kutu, .fatura-kadran-svg { width: 64px; height: 64px; }
+}
+
+.fatura-yukleyici { width: 18px; height: 18px; flex-shrink: 0; border: 2px solid rgba(56, 189, 248, 0.25); border-top-color: #38BDF8; border-radius: 50%; animation: fatura-don 0.95s linear infinite; }
 @keyframes fatura-don { to { transform: rotate(360deg); } }
-
-
 
 /* ─── SAYFA 3: Ürün Kartları Cam Araç Çubuğu & Eşit Kart Izgarası ─ */
 .fatura-arac-karti {
@@ -1347,6 +1574,6 @@
   .fatura-yayin-sag > button { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .owner-shell .fatura-akis, .fatura-yukleyici, .fatura-enerji-nokta, .fatura-akan-satir, .fatura-cekmece, .fatura-ilerleme-dolgu--belirsiz { animation: none; }
+  .owner-shell .fatura-akis, .fatura-yukleyici, .fatura-enerji-nokta, .fatura-akan-satir, .fatura-cekmece, .fatura-ilerleme-dolgu--belirsiz, .fatura-optik-isin, .fatura-kadran-yay--canli { animation: none; }
   .owner-shell .fatura-okuma-halka { animation: none; }
 }
