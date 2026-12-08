@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:vixrex/models/invoice_product_draft.dart';
+import 'package:vixrex/services/invoice_catalog/fatura_islem_servisi.dart';
 import 'package:vixrex/services/invoice_catalog/fatura_oku_servisi.dart';
 
 // Vixrex'in telefon tarafındaki TEK okuma ucu çağrısı: bu servis artık
@@ -356,6 +357,159 @@ void main() {
       );
 
       expect(sonuc.isFailure, isTrue);
+    });
+    test('202 yanitinda /api/fatura-islem yoklar', () async {
+      final yollar = <String>[];
+      var yoklamaAdedi = 0;
+      final servis = FaturaOkuServisi(
+        originOverride: 'https://vixrex-test.local',
+        pollInterval: const Duration(milliseconds: 5),
+        bekle: (_) async {},
+        httpClient: MockClient((request) async {
+          yollar.add('${request.method} ${request.url.path}');
+          if (request.url.path == '/api/fatura-oku') {
+            return http.Response(
+              jsonEncode({
+                'tamam': false,
+                'hazirlaniyor': true,
+                'job_id': 'job-202-test',
+                'asama': 'okunuyor',
+              }),
+              202,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          yoklamaAdedi += 1;
+          expect(request.url.queryParameters['islemKimligi'], 'job-202-test');
+          expect(request.headers['x-vixrex-edit-token'], 'token-1');
+          if (yoklamaAdedi == 1) {
+            return http.Response(
+              jsonEncode({
+                'tamam': false,
+                'hazirlaniyor': true,
+                'islemKimligi': 'job-202-test',
+                'asama': 'kartlaniyor',
+              }),
+              202,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          if (yoklamaAdedi == 2) {
+            return http.Response(
+              jsonEncode({'hata': 'Yogunluk'}),
+              429,
+              headers: {
+                'content-type': 'application/json; charset=utf-8',
+                'retry-after': '1',
+              },
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'tamam': true,
+              'islemKimligi': 'job-202-test',
+              'tedarikci': 'Alize Yun',
+              'satirlar': [
+                {
+                  'model': 'ALZ-10',
+                  'ad': 'Alize Puffy',
+                  'adet': 4,
+                  'guven': 0.95,
+                  'sonuc': 'kanitli',
+                  'katalog': {
+                    'firma': 'Alize',
+                    'resmiAd': 'Alize Puffy El Orgusu',
+                    'marka': 'Alize',
+                    'izinDurumu': 'var',
+                    'gorseller': ['https://cdn.vixrex.com/alize.webp'],
+                    'kaynak': 'https://alize.gen.tr/puffy',
+                  },
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+
+      final sonuc = await servis.oku(
+        imageBytes: Uint8List.fromList([9, 8, 7]),
+        storeSlug: 'deneme-vitrin',
+        editToken: 'token-1',
+      );
+
+      expect(sonuc.isSuccess, isTrue);
+      expect(yoklamaAdedi, 3);
+      expect(yollar.first, 'POST /api/fatura-oku');
+      expect(sonuc.data!.islemKimligi, 'job-202-test');
+      expect(sonuc.data!.products.single.name, 'Alize Puffy El Orgusu');
+    });
+
+    test('202 zaman asiminda temiz hata doner', () async {
+      final servis = FaturaOkuServisi(
+        originOverride: 'https://vixrex-test.local',
+        pollInterval: const Duration(milliseconds: 10),
+        pollTimeout: const Duration(milliseconds: 25),
+        bekle: (_) async {},
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/api/fatura-oku') {
+            return http.Response(
+              jsonEncode({'hazirlaniyor': true, 'islemKimligi': 'job-timeout'}),
+              202,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response(
+            jsonEncode({'tamam': false, 'hazirlaniyor': true}),
+            202,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+
+      final sonuc = await servis.oku(
+        imageBytes: Uint8List.fromList([1, 2]),
+        storeSlug: 'deneme-vitrin',
+        editToken: 'token-1',
+      );
+
+      expect(sonuc.isFailure, isTrue);
+      expect(sonuc.failure?.message, contains('uzun sürdü'));
+    });
+
+    test('iptal edildiginde 202 yoklamasi aninda durur', () async {
+      final iptal = FaturaBeklemeIptali();
+      var yoklama = 0;
+      final servis = FaturaOkuServisi(
+        originOverride: 'https://vixrex-test.local',
+        pollInterval: const Duration(milliseconds: 5),
+        bekle: (_) async {
+          iptal.iptalEt();
+        },
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/api/fatura-oku') {
+            return http.Response(
+              jsonEncode({'hazirlaniyor': true, 'islem_id': 'job-cancel'}),
+              202,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          yoklama += 1;
+          return http.Response('{}', 200);
+        }),
+      );
+
+      final sonuc = await servis.oku(
+        imageBytes: Uint8List.fromList([1]),
+        storeSlug: 'deneme-vitrin',
+        editToken: 'token-1',
+        iptal: iptal,
+      );
+
+      expect(sonuc.isFailure, isTrue);
+      expect(sonuc.failure, isA<FaturaBeklemeIptalHatasi>());
+      expect(yoklama, 0);
     });
   });
 }

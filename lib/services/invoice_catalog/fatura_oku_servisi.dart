@@ -7,6 +7,7 @@ import 'package:vixrex/utils/failure.dart';
 import 'package:vixrex/models/detected_product.dart';
 import 'package:vixrex/models/invoice_product_draft.dart';
 import 'package:vixrex/models/ocr_catalog_result.dart';
+import 'package:vixrex/services/invoice_catalog/fatura_islem_servisi.dart';
 
 /// Vixrex'in TEK fatura okuma ucunu (`/api/fatura-oku`) çağırır.
 ///
@@ -21,25 +22,39 @@ import 'package:vixrex/models/ocr_catalog_result.dart';
 class FaturaOkuServisi {
   final http.Client? _httpClient;
   final String? _originOverride;
+  final FaturaIslemServisi? _islemServisi;
   final Duration requestTimeout;
+  final Duration pollInterval;
+  final Duration pollTimeout;
+  final Future<void> Function(Duration)? bekle;
 
   const FaturaOkuServisi({
     http.Client? httpClient,
     String? originOverride,
+    FaturaIslemServisi? islemServisi,
     this.requestTimeout = const Duration(seconds: 310),
+    this.pollInterval = FaturaIslemServisi.varsayilanYoklamaAraligi,
+    this.pollTimeout = FaturaIslemServisi.varsayilanYoklamaZamanAsimi,
+    this.bekle,
   }) : _httpClient = httpClient,
-       _originOverride = originOverride;
+       _originOverride = originOverride,
+       _islemServisi = islemServisi;
 
   Future<Result<OcrCatalogResult>> oku({
     required List<int> imageBytes,
     required String storeSlug,
     required String editToken,
     String dosyaAdi = 'fatura.jpg',
+    FaturaIslemServisi? islemServisi,
+    FaturaBeklemeIptali? iptal,
   }) async {
     if (storeSlug.trim().isEmpty || editToken.trim().isEmpty) {
       return Result.failure(
         Failure('Vitrin henüz yayınlanmamış. Önce vitrinini yayınla.'),
       );
+    }
+    if (iptal != null && iptal.iptalEdildi) {
+      return Result.failure(FaturaBeklemeIptalHatasi());
     }
 
     final ownsClient = _httpClient == null;
@@ -59,11 +74,18 @@ class FaturaOkuServisi {
               ),
             );
 
-      final cevap = await (() async {
-        final yanit = await client.send(istek);
-        final metin = await yanit.stream.bytesToString();
-        return (yanit, metin);
-      })().timeout(requestTimeout);
+      final cevap = await sureliVeIptalliCalistir(
+        () async {
+          final yanit = await client.send(istek);
+          final metin = await yanit.stream.bytesToString();
+          return (yanit, metin);
+        },
+        zamanAsimi: requestTimeout,
+        iptal: iptal,
+      );
+      if (cevap == null || (iptal != null && iptal.iptalEdildi)) {
+        return Result.failure(FaturaBeklemeIptalHatasi());
+      }
       final yanit = cevap.$1;
       final govdeMetni = cevap.$2;
 
@@ -78,8 +100,43 @@ class FaturaOkuServisi {
       }
 
       final govde = _govdeCoz(govdeMetni);
+      if (faturaYanitiHazirlaniyorMu(yanit.statusCode, govde)) {
+        final islemKimligi = faturaIslemKimligiCikar(govde);
+        if (islemKimligi == null) {
+          return Result.failure(
+            Failure('Fatura hazırlama yanıtında işlem kimliği eksik.'),
+          );
+        }
+        final etkinIslemServisi =
+            islemServisi ??
+            _islemServisi ??
+            FaturaIslemServisi(
+              httpClient: client,
+              originOverride: _originOverride,
+              pollInterval: pollInterval,
+              pollTimeout: pollTimeout,
+              bekle: bekle,
+            );
+        final yerelAyar = islemServisi == null && _islemServisi == null;
+        final beklenen = await etkinIslemServisi.sonucuBekle(
+          slug: storeSlug,
+          editToken: editToken,
+          islemKimligi: islemKimligi,
+          iptal: iptal,
+          pollIntervalOverride: yerelAyar ? pollInterval : null,
+          pollTimeoutOverride: yerelAyar ? pollTimeout : null,
+          bekleOverride: yerelAyar ? bekle : null,
+        );
+        if (beklenen.isFailure) {
+          return Result.failure(beklenen.failure!);
+        }
+        return cozumle(beklenen.data!);
+      }
       return cozumle(govde);
     } catch (_) {
+      if (iptal != null && iptal.iptalEdildi) {
+        return Result.failure(FaturaBeklemeIptalHatasi());
+      }
       return Result.failure(
         Failure('Fatura şu an okunamadı. İnternet bağlantını kontrol et.'),
       );
