@@ -93,13 +93,11 @@ class BusinessOwnershipRepository {
   SupabaseClient get _supabase => _client ?? Supabase.instance.client;
 
   Future<BusinessOwnershipStatus> getStatus({String? preferredSlug}) async {
+    final cleanSlug = preferredSlug?.trim() ?? '';
     final user = _supabase.auth.currentUser;
     if (user == null) {
       return BusinessOwnershipStatus(
-        storeSlug:
-            preferredSlug != null && preferredSlug.trim().isNotEmpty
-                ? preferredSlug.trim()
-                : null,
+        storeSlug: cleanSlug.isNotEmpty ? cleanSlug : null,
         isVerified: false,
       );
     }
@@ -110,8 +108,8 @@ class BusinessOwnershipRepository {
         .eq('user_id', user.id)
         .eq('is_published', true);
 
-    if (preferredSlug != null && preferredSlug.trim().isNotEmpty) {
-      query = query.eq('slug', preferredSlug.trim());
+    if (cleanSlug.isNotEmpty) {
+      query = query.eq('slug', cleanSlug);
     }
 
     final rows = await query.order('created_at').limit(1);
@@ -159,12 +157,12 @@ class BusinessOwnershipRepository {
     final ownsClient = _httpClient == null;
     final client = _httpClient ?? http.Client();
     try {
+      final cleanLocation = locationName?.trim() ?? '';
       final body = <String, dynamic>{
         'slug': trimmedSlug,
         'providerToken': providerToken,
         'direction': 'one_click',
-        if (locationName != null && locationName.trim().isNotEmpty)
-          'locationName': locationName.trim(),
+        if (cleanLocation.isNotEmpty) 'locationName': cleanLocation,
       };
 
       final response = await client
@@ -191,16 +189,17 @@ class BusinessOwnershipRepository {
       if (response.statusCode == 409 &&
           decoded['code'] == 'MULTIPLE_LOCATIONS' &&
           decoded['candidates'] is List) {
-        final candidates =
-            (decoded['candidates'] as List)
-                .whereType<Map>()
-                .map(
-                  (item) => GoogleBusinessLocationCandidate.fromJson(
-                    Map<String, dynamic>.from(item),
-                  ),
-                )
-                .where((item) => item.name.isNotEmpty)
-                .toList(growable: false);
+        final rawList = decoded['candidates'] as List;
+        final candidates = <GoogleBusinessLocationCandidate>[];
+        for (final item in rawList) {
+          if (item is! Map) continue;
+          final parsed = GoogleBusinessLocationCandidate.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+          if (parsed.name.isNotEmpty) {
+            candidates.add(parsed);
+          }
+        }
         if (candidates.isNotEmpty) {
           return GoogleBusinessOneClickOutcome(
             completed: false,
@@ -211,9 +210,10 @@ class BusinessOwnershipRepository {
       }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
+        final rawPush = decoded['push'];
         final push =
-            decoded['push'] is Map
-                ? Map<String, dynamic>.from(decoded['push'] as Map)
+            rawPush is Map
+                ? Map<String, dynamic>.from(rawPush)
                 : const <String, dynamic>{};
         return GoogleBusinessOneClickOutcome(
           completed: true,
@@ -223,10 +223,11 @@ class BusinessOwnershipRepository {
         );
       }
 
+      final rawError = decoded['error'];
+      final errorText = rawError is String ? rawError.trim() : '';
       final message =
-          decoded['error'] is String &&
-                  (decoded['error'] as String).trim().isNotEmpty
-              ? (decoded['error'] as String).trim()
+          errorText.isNotEmpty
+              ? errorText
               : 'Google İşletme Profili eşitlenemedi. Lütfen tekrar deneyin.';
       throw BusinessOwnershipException(message);
     } finally {

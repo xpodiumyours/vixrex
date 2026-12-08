@@ -32,14 +32,16 @@ void main() {
       'BusinessOwnershipService ortak /api/account/google-business-sync '
       'one_click ucunu çağırır ve çoklu şube seçimini tamamlar',
       () async {
+        const mapsUrl =
+            'https://www.google.com/maps/search/?api=1&'
+            'query=Mercan&query_place_id=ChIJ123';
         final gonderilenler = <Map<String, dynamic>>[];
         final mockClient = MockClient((request) async {
           expect(request.method, 'POST');
           expect(request.url.path, '/api/account/google-business-sync');
           expect(request.headers['authorization'], 'Bearer sb-jwt-token');
-          final govde = Map<String, dynamic>.from(
-            jsonDecode(request.body) as Map,
-          );
+          final decoded = jsonDecode(request.body) as Map;
+          final govde = Map<String, dynamic>.from(decoded);
           gonderilenler.add(govde);
           if (govde['locationName'] == null) {
             return http.Response(
@@ -68,9 +70,7 @@ void main() {
             jsonEncode({
               'ok': true,
               'matchedLocationTitle': 'Mercan Ticaret Merkez',
-              'mapsUrl':
-                  'https://www.google.com/maps/search/?api=1&'
-                  'query=Mercan&query_place_id=ChIJ123',
+              'mapsUrl': mapsUrl,
               'push': {'placeActionCreated': true},
             }),
             200,
@@ -119,8 +119,7 @@ void main() {
     );
 
     test(
-      'PlayStoreNativeBridgeService WhatsApp PDF paylaşımını, Install Referrer '
-      've In-App Review çağrılarını taşır',
+      'PlayStoreNativeBridgeService PDF paylaşımı ve Play köprüsünü taşır',
       () async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         const channel = MethodChannel('com.vixrex.app/native_bridge_test');
@@ -128,23 +127,24 @@ void main() {
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
         messenger.setMockMethodCallHandler(channel, (call) async {
-          switch (call.method) {
-            case 'consumeSharedInvoiceFiles':
-              return [
-                {
-                  'name': 'whatsapp-efatura.pdf',
-                  'mimeType': 'application/pdf',
-                  'bytes': Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0x2d]),
-                },
-              ];
-            case 'getInstallReferrer':
-              return {
-                'installReferrer': 'utm_source=google-play&utm_medium=organic',
-                'referrerClickTimestampSeconds': 1700000100,
-                'installBeginTimestampSeconds': 1700000120,
-              };
-            case 'requestInAppReview':
-              return true;
+          if (call.method == 'consumeSharedInvoiceFiles') {
+            return [
+              {
+                'name': 'whatsapp-efatura.pdf',
+                'mimeType': 'application/pdf',
+                'bytes': Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0x2d]),
+              },
+            ];
+          }
+          if (call.method == 'getInstallReferrer') {
+            return {
+              'installReferrer': 'utm_source=google-play&utm_medium=organic',
+              'referrerClickTimestampSeconds': 1700000100,
+              'installBeginTimestampSeconds': 1700000120,
+            };
+          }
+          if (call.method == 'requestInAppReview') {
+            return true;
           }
           return null;
         });
