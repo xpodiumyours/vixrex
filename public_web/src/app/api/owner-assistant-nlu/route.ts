@@ -79,7 +79,7 @@ async function dogrulaSahipStoreId(
 
   const yenilenen = await renewOwnerSessionFromGuestDevice(cerezler, slug);
   if (yenilenen) {
-    return { storeId: yenilenen.session.storeId, yenilenenCerez: yenilenen.signedCookie };
+    return { storeId: yenilenen.session.storeId, yenilenenCerez: yenilenen.yeniCerez };
   }
 
   const bearer = request.headers
