@@ -44,10 +44,6 @@ const HATA_YASAL_ONAY = "Yayın için yasal onayları işaretlemeniz gerekiyor."
  */
 const NIYET_KATEGORI_SORUSU = vixRexMesajlari.niyet_kategori_baslik;
 const NIYET_KATEGORI_ACIKLAMA = vixRexMesajlari.niyet_kategori_aciklama;
-import {
-  turkeyProvinces,
-  getDistrictsForProvince,
-} from "@/lib/turkeyCities";
 import { addressHataMesaji } from "@/lib/addressValidator";
 import { gpsAdresiniCoz } from "@/lib/konumCozumleme";
 import { supabase } from "@/lib/supabase";
@@ -269,8 +265,7 @@ export function LandingAsistanSohbeti({
   }
 
   function konumEksigi(): string | null {
-    if (il.trim().length === 0) return "İl seç";
-    if (ilce.trim().length === 0) return "İlçe seç";
+    if (il.trim().length === 0 || ilce.trim().length === 0) return "GPS ile konumunu al";
     const hata = addressHataMesaji(adres);
     if (hata) return "Açık adresi yaz";
     return null;
@@ -278,7 +273,7 @@ export function LandingAsistanSohbeti({
 
   function konumuKaydet() {
     if (il.trim().length === 0 || ilce.trim().length === 0) {
-      setHata("İl ve ilçe gerekli. GPS ile bul ya da listeden seç.");
+      setHata("Devam etmek için GPS ile konumunu al.");
       return;
     }
     const adresHatasi = addressHataMesaji(adres);
@@ -847,46 +842,23 @@ export function LandingAsistanSohbeti({
           </form>
         ) : null}
 
-        {/* Konum adımı — Flutter FormLocationInfo ile parite */}
+        {/* Konum adımı — tek tık GPS nokta atışı konum */}
         {aktif?.girdi === "konum" ? (
           <div className="space-y-3">
-            <div>
-              <label htmlFor="asistan-il" className="flex items-center text-[13px] font-bold text-lp-text">
-                İl <span className="ml-0.5 text-red-500" aria-hidden="true"> *</span>
-              </label>
-              <select
-                id="asistan-il"
-                aria-required="true"
-                aria-describedby={hata ? "asistan-konum-hata" : undefined}
-                value={il}
-                onChange={(e) => { setIl(e.target.value); setIlce(""); setHata(""); }}
-                className="mt-1.5 min-h-[48px] w-full rounded-xl border border-lp-border bg-lp-surface px-3 py-3 text-[13px] font-semibold text-lp-text"
-              >
-                <option value="">İl seçiniz</option>
-                {turkeyProvinces.map((p) => (
-                  <option key={p.code} value={p.name}>{p.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="asistan-ilce" className="flex items-center text-[13px] font-bold text-lp-text">
-                İlçe <span className="ml-0.5 text-red-500" aria-hidden="true"> *</span>
-              </label>
-              <select
-                id="asistan-ilce"
-                aria-required="true"
-                aria-describedby={hata ? "asistan-konum-hata" : undefined}
-                value={ilce}
-                onChange={(e) => { setIlce(e.target.value); setHata(""); }}
-                disabled={!il}
-                className="mt-1.5 min-h-[48px] w-full rounded-xl border border-lp-border bg-lp-surface px-3 py-3 text-[13px] font-semibold text-lp-text disabled:opacity-50"
-              >
-                <option value="">{il ? "İlçe seçiniz" : "Önce il seçiniz"}</option>
-                {getDistrictsForProvince(il).map((d) => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-            </div>
+            <button
+              id="asistan-gps-konum"
+              type="button"
+              onClick={gpsKonumuAl}
+              disabled={gpsBekleniyor}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-lp-primary bg-lp-primary/15 px-3 text-[13px] font-bold text-lp-text transition hover:bg-lp-primary/25 disabled:opacity-50"
+            >
+              <span aria-hidden="true">📍</span>
+              {gpsBekleniyor
+                ? "GPS Taranıyor..."
+                : cevaplar.latitude == null
+                  ? "GPS ile Konumumu Al (İl · İlçe · Adres Tek Tık)"
+                  : `GPS konumu alındı ✓ (${il} / ${ilce})`}
+            </button>
             <div>
               <label htmlFor="asistan-adres" className="flex items-center text-[13px] font-bold text-lp-text">
                 Açık Adres (Mahalle, Cadde, Sokak, No) <span className="ml-0.5 text-red-500" aria-hidden="true"> *</span>
@@ -902,15 +874,6 @@ export function LandingAsistanSohbeti({
               />
               <p id="asistan-adres-ipucu" className="sr-only">Örnek adres</p>
             </div>
-            <button
-              type="button"
-              onClick={gpsKonumuAl}
-              disabled={gpsBekleniyor}
-              className="flex h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-lp-primary bg-white/[0.04] px-3 text-[13px] font-bold text-lp-primary disabled:opacity-50"
-            >
-              <span aria-hidden="true">◎</span>
-              {gpsBekleniyor ? "GPS Taranıyor..." : cevaplar.latitude == null ? "GPS ile Konumumu Al" : "GPS konumu alındı ✓"}
-            </button>
             {cevaplar.latitude != null ? (
               <p className="text-center text-[10px] text-lp-muted">
                 Adres verisi © OpenStreetMap katkıcıları
