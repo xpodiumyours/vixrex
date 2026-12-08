@@ -8,12 +8,14 @@ import type {
 } from "@/lib/productCardPresentation";
 import type { ProductManufacturerSource } from "@/lib/productRichData";
 import { MapPinIcon } from "@/lib/vitrinBrandIcons";
+import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 
-export function productMapsUrl(value: string | null | undefined): string | null {
-  const clean = String(value || "").trim();
-  if (!clean) return null;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clean)}`;
+export function productMapsUrl(
+  value: string | null | undefined,
+  placeId?: string | null,
+): string | null {
+  return buildOfficialGoogleMapsSearchUrl({ query: value, placeId });
 }
 
 const COGRAFI_OLMAYAN_BOLGE_DESENLERI = [

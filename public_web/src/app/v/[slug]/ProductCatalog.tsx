@@ -1,5 +1,7 @@
 "use client";
 
+import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
+
 import Link from "next/link";
 
 import Image from "next/image";
@@ -109,10 +111,8 @@ function productImagesOnly(product: CatalogProduct): string[] {
   return isLunaInvoiceProduct(product) ? images : images.slice(0, MAX_PRODUCT_IMAGES);
 }
 
-function productLocationMapUrl(location: string): string | null {
-  const normalized = location.trim();
-  if (!normalized) return null;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(normalized)}`;
+function productLocationMapUrl(location: string, placeId?: string | null): string | null {
+  return buildOfficialGoogleMapsSearchUrl({ query: location, placeId });
 }
 
 function stockTone(stockStatus: string | undefined) {

@@ -815,6 +815,7 @@ export default function OwnerAssistantPanel({
           body: JSON.stringify({
             slug,
             providerToken: session.provider_token,
+            direction: "one_click",
           }),
         });
         const payload = (await res.json().catch(() => null)) as {
@@ -906,7 +907,7 @@ export default function OwnerAssistantPanel({
             body: JSON.stringify({
               slug,
               providerToken: session.provider_token,
-              direction: "push",
+              direction: "one_click",
             }),
           });
           const payload = (await res.json().catch(() => null)) as {
@@ -914,9 +915,19 @@ export default function OwnerAssistantPanel({
             sebep?: string;
             mesaj?: string;
             hata?: string;
+            address?: string | null;
+            provinceName?: string | null;
+            districtName?: string | null;
+            googleBusinessLink?: string | null;
           } | null;
 
           if (res.ok && payload?.tamam === true) {
+            if (payload.address) setAlan("address", payload.address);
+            if (payload.provinceName) setAlan("province_name", payload.provinceName);
+            if (payload.districtName) setAlan("district_name", payload.districtName);
+            if (payload.googleBusinessLink) {
+              setAlan("google_business_link", payload.googleBusinessLink);
+            }
             mesajEkle(
               "asistan",
               payload.mesaj || "Google Haritalar kaydın Vixrex vitrin bilgilerinle güncellendi.",
@@ -984,7 +995,7 @@ export default function OwnerAssistantPanel({
         setGooglePushYukleniyor(false);
       }
     },
-    [slug, mesajEkle, router, startGoogleBusinessOAuth],
+    [slug, mesajEkle, router, setAlan, startGoogleBusinessOAuth],
   );
 
   useEffect(() => {

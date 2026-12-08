@@ -1,3 +1,4 @@
+import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
 import {
   productAttributesForSurface,
   productAttributesForTemplate,
@@ -644,7 +645,7 @@ function buildProductCardLocationFact(args: {
   if (raw.mapsUrl !== undefined) {
     mapsUrl = guvenliMapsUrl(raw.mapsUrl);
   } else if (acikAdresMetni || ilceIlMetni) {
-    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(acikAdresMetni || ilceIlMetni || "")}`;
+    mapsUrl = buildOfficialGoogleMapsSearchUrl({ query: acikAdresMetni || ilceIlMetni || "" });
   }
 
   if (!ilceIlMetni && !acikAdresMetni && !mapsUrl) return null;

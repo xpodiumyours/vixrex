@@ -6,10 +6,12 @@ const GBP_LOCATION_NAME_RE = /^(?:accounts\/[A-Za-z0-9_-]+\/)?locations\/([A-Za-
 const GBP_TIME_RE = /^(\d{1,2})[:.,](\d{2})$/;
 const IBAN_CANDIDATE_RE = /\bTR\d{2}[0-9A-Z\s]{16,30}\b/gi;
 const MAX_GBP_DESCRIPTION_LENGTH = 750;
+const CANONICAL_STORE_CODE_RE = /^VIXREX-[0-9A-F]{8}$/;
 
 export const GBP_ACCOUNT_MAX_PAGES = 5;
 export const GBP_LOCATION_MAX_PAGES_PER_ACCOUNT = 10;
 export const GBP_FETCH_TIMEOUT_MS = 5000;
+export const GBP_TOTAL_SYNC_BUDGET_MS = 12000;
 
 const GBP_DAY_NAMES: Record<string, string> = {
   "1": "MONDAY",
@@ -66,6 +68,7 @@ export interface GbpLocationCandidate {
   provinceName: string | null;
   districtName: string | null;
   mapsUri: string | null;
+  placeId?: string | null;
 }
 
 export type GbpPaginatedAccountsResult =
@@ -95,6 +98,7 @@ export interface GbpRegularHours {
 
 export interface BuildGbpLocationPatchInput {
   storeId: string;
+  googleStoreCode?: string | null;
   slug: string;
   isPublished: boolean;
   isDemo: boolean;
@@ -117,6 +121,40 @@ export interface GbpWriteErrorMapping {
   httpStatus: number;
   sebep: string;
   hata: string;
+}
+
+export interface GbpPerformanceMetricsSummary {
+  kaynak: "Google İşletme Profili";
+  gun: number;
+  aramaGoruntuleme: number;
+  haritaGoruntuleme: number;
+  vitrinGoruntuleme: number;
+  urunGoruntuleme: number;
+  webSitesiTiklama: number;
+  telefon: number;
+  yolTarifi: number;
+  whatsapp: number;
+}
+
+export function formatCanonicalGbpStoreCode(
+  storeId?: string | null,
+  existingGoogleStoreCode?: string | null,
+): string {
+  const existing =
+    typeof existingGoogleStoreCode === "string"
+      ? existingGoogleStoreCode.trim().toUpperCase()
+      : "";
+  if (CANONICAL_STORE_CODE_RE.test(existing)) {
+    return existing;
+  }
+  const raw = typeof storeId === "string" ? storeId.trim() : "";
+  if (!raw) return "";
+  const hex = raw.replace(/[^0-9a-fA-F]/g, "").slice(0, 8).toUpperCase();
+  if (hex.length === 8) {
+    return `VIXREX-${hex}`;
+  }
+  const fallback = raw.replace(/[^0-9a-zA-Z]/g, "").slice(0, 8).toUpperCase().padEnd(8, "0");
+  return `VIXREX-${fallback}`;
 }
 
 function normalizeForSecretCheck(value: string): string {
@@ -189,7 +227,8 @@ export function resolveHesapBaglaGbpAction(
   gbpParam: string | null | undefined,
   hasProviderToken: boolean,
 ): { shouldSyncOnCallback: boolean; redirectQuery: string } {
-  if (typeof gbpParam === "string" && gbpParam.trim() === "push") {
+  const mode = typeof gbpParam === "string" ? gbpParam.trim() : "";
+  if (mode === "push") {
     return {
       shouldSyncOnCallback: false,
       redirectQuery: "editor=1&gbp=push",
@@ -207,7 +246,8 @@ export function shouldStartGbpOAuthRedirect(args: {
   gbpParam?: string | null;
   hasProviderToken?: boolean;
 }): boolean {
-  if (typeof args.gbpParam === "string" && args.gbpParam.trim() === "push") {
+  const mode = typeof args.gbpParam === "string" ? args.gbpParam.trim() : "";
+  if (mode === "push" || mode === "one_click") {
     return false;
   }
   if (!args.hasProviderToken) {
@@ -238,17 +278,14 @@ export function normalizeGbpLocationResourceName(rawName: string): string | null
   return `locations/${match[1]}`;
 }
 
-export function buildExpectedGbpStoreCodes(storeId?: string | null): Set<string> {
+export function buildExpectedGbpStoreCodes(
+  storeId?: string | null,
+  existingGoogleStoreCode?: string | null,
+): Set<string> {
   const codes = new Set<string>();
-  const trimmed = typeof storeId === "string" ? storeId.trim() : "";
-  if (!trimmed) return codes;
-  const compact = trimmed.replace(/-/g, "").slice(0, 8).toUpperCase();
-  if (compact) {
-    codes.add(`VIXREX-${compact}`);
-  }
-  const prefix12 = trimmed.slice(0, 12).toUpperCase();
-  if (prefix12) {
-    codes.add(`VIXREX-${prefix12}`);
+  const canonical = formatCanonicalGbpStoreCode(storeId, existingGoogleStoreCode);
+  if (canonical) {
+    codes.add(canonical);
   }
   return codes;
 }
@@ -277,8 +314,15 @@ export function mergeGbpLocationRecords(
   };
 }
 
+function remainingTimeoutMs(deadlineMs: number): number | null {
+  const remaining = deadlineMs - Date.now();
+  if (remaining <= 250) return null;
+  return Math.min(GBP_FETCH_TIMEOUT_MS, remaining);
+}
+
 export async function fetchPaginatedGbpAccounts(
   providerToken: string,
+  deadlineMs = Date.now() + GBP_TOTAL_SYNC_BUDGET_MS,
 ): Promise<GbpPaginatedAccountsResult> {
   const accounts: string[] = [];
   const seenAccounts = new Set<string>();
@@ -287,6 +331,13 @@ export async function fetchPaginatedGbpAccounts(
   let partialErrorStatus: number | null = null;
 
   for (let page = 0; page < GBP_ACCOUNT_MAX_PAGES; page += 1) {
+    const timeoutMs = remainingTimeoutMs(deadlineMs);
+    if (timeoutMs === null) {
+      if (accounts.length === 0) return { ok: false, status: 0 };
+      partialErrorStatus = partialErrorStatus ?? 0;
+      break;
+    }
+
     const params = new URLSearchParams({ pageSize: "20" });
     if (pageToken) {
       params.set("pageToken", pageToken);
@@ -299,7 +350,7 @@ export async function fetchPaginatedGbpAccounts(
         {
           method: "GET",
           headers: { Authorization: `Bearer ${providerToken}` },
-          signal: AbortSignal.timeout(GBP_FETCH_TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs),
         },
       );
     } catch {
@@ -347,8 +398,10 @@ export async function fetchPaginatedGbpAccounts(
 
 export async function fetchPaginatedGbpLocations(
   providerToken: string,
+  budgetMs = GBP_TOTAL_SYNC_BUDGET_MS,
 ): Promise<GbpPaginatedLocationsResult> {
-  const accountsResult = await fetchPaginatedGbpAccounts(providerToken);
+  const deadlineMs = Date.now() + Math.max(1000, budgetMs);
+  const accountsResult = await fetchPaginatedGbpAccounts(providerToken, deadlineMs);
   if (!accountsResult.ok) {
     return { ok: false, sebep: "GBP_UNAVAILABLE", status: accountsResult.status };
   }
@@ -373,6 +426,12 @@ export async function fetchPaginatedGbpLocations(
     let pageToken = "";
 
     for (let page = 0; page < GBP_LOCATION_MAX_PAGES_PER_ACCOUNT; page += 1) {
+      const timeoutMs = remainingTimeoutMs(deadlineMs);
+      if (timeoutMs === null) {
+        failedStatus = failedStatus ?? 0;
+        break;
+      }
+
       const url = pageToken
         ? `https://mybusinessbusinessinformation.googleapis.com/v1/${accountName}/locations?${baseQuery}&pageToken=${encodeURIComponent(pageToken)}`
         : `https://mybusinessbusinessinformation.googleapis.com/v1/${accountName}/locations?${baseQuery}`;
@@ -382,7 +441,7 @@ export async function fetchPaginatedGbpLocations(
         locRes = await fetch(url, {
           method: "GET",
           headers: { Authorization: `Bearer ${providerToken}` },
-          signal: AbortSignal.timeout(GBP_FETCH_TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs),
         });
       } catch {
         failedStatus = failedStatus ?? 0;
@@ -433,6 +492,193 @@ export async function fetchPaginatedGbpLocations(
   }
 
   return { ok: true, locations, partialErrorStatus: failedStatus };
+}
+
+export async function syncGbpPlaceActionLink(args: {
+  providerToken: string;
+  locationName: string;
+  slug: string;
+  isPublished: boolean;
+  isDemo: boolean;
+  bookingEnabled?: boolean;
+}): Promise<boolean> {
+  if (!args.providerToken || !args.isPublished || args.isDemo) return false;
+  const normalizedLocation = normalizeGbpLocationResourceName(args.locationName);
+  const cleanSlug = args.slug.trim();
+  if (!normalizedLocation || !cleanSlug) return false;
+
+  const targetUri = buildSiteUrl(`/v/${encodeURIComponent(cleanSlug)}`);
+  const placeActionType = args.bookingEnabled ? "APPOINTMENT" : "SHOP_ONLINE";
+
+  try {
+    const listRes = await fetch(
+      `https://mybusinessplaceactions.googleapis.com/v1/${normalizedLocation}/placeActionLinks?pageSize=20`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${args.providerToken}` },
+        signal: AbortSignal.timeout(4000),
+      },
+    );
+    if (listRes.ok) {
+      const listPayload = (await listRes.json().catch(() => ({}))) as {
+        placeActionLinks?: Array<{
+          name?: string;
+          uri?: string;
+          placeActionType?: string;
+          isEditable?: boolean;
+        }>;
+      };
+      const existing = (listPayload.placeActionLinks ?? []).find(
+        (item) =>
+          item.uri === targetUri ||
+          (item.isEditable !== false && item.placeActionType === placeActionType),
+      );
+      if (existing?.uri === targetUri) {
+        return true;
+      }
+      if (existing?.name && existing.isEditable !== false) {
+        const patchRes = await fetch(
+          `https://mybusinessplaceactions.googleapis.com/v1/${existing.name}?updateMask=uri`,
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${args.providerToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ uri: targetUri, placeActionType }),
+            signal: AbortSignal.timeout(4000),
+          },
+        );
+        return patchRes.ok;
+      }
+    }
+
+    const createRes = await fetch(
+      `https://mybusinessplaceactions.googleapis.com/v1/${normalizedLocation}/placeActionLinks`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${args.providerToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          placeActionType,
+          uri: targetUri,
+          isPreferred: true,
+        }),
+        signal: AbortSignal.timeout(4000),
+      },
+    );
+    return createRes.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchGbpPerformanceMetrics(args: {
+  providerToken: string;
+  locationName: string;
+  days: number;
+  now?: Date;
+}): Promise<
+  | { ok: true; metrics: GbpPerformanceMetricsSummary }
+  | { ok: false; status: number }
+> {
+  const normalizedLocation = normalizeGbpLocationResourceName(args.locationName);
+  if (!normalizedLocation || !args.providerToken) {
+    return { ok: false, status: 400 };
+  }
+
+  const gun = Math.min(90, Math.max(1, Math.trunc(args.days) || 7));
+  const endDate = args.now ?? new Date();
+  const startDate = new Date(endDate.getTime() - (gun - 1) * 86_400_000);
+
+  const params = new URLSearchParams();
+  for (const metric of [
+    "BUSINESS_DIRECTION_REQUESTS",
+    "CALL_CLICKS",
+    "WEBSITE_CLICKS",
+    "BUSINESS_IMPRESSIONS_DESKTOP_MAPS",
+    "BUSINESS_IMPRESSIONS_MOBILE_MAPS",
+    "BUSINESS_IMPRESSIONS_DESKTOP_SEARCH",
+    "BUSINESS_IMPRESSIONS_MOBILE_SEARCH",
+  ]) {
+    params.append("dailyMetrics", metric);
+  }
+  params.set("dailyRange.startDate.year", String(startDate.getUTCFullYear()));
+  params.set("dailyRange.startDate.month", String(startDate.getUTCMonth() + 1));
+  params.set("dailyRange.startDate.day", String(startDate.getUTCDate()));
+  params.set("dailyRange.endDate.year", String(endDate.getUTCFullYear()));
+  params.set("dailyRange.endDate.month", String(endDate.getUTCMonth() + 1));
+  params.set("dailyRange.endDate.day", String(endDate.getUTCDate()));
+
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://businessprofileperformance.googleapis.com/v1/${normalizedLocation}:fetchMultiDailyMetricsTimeSeries?${params.toString()}`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${args.providerToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+  } catch {
+    return { ok: false, status: 0 };
+  }
+
+  if (!res.ok) {
+    return { ok: false, status: res.status };
+  }
+
+  const payload = (await res.json().catch(() => ({}))) as {
+    multiDailyMetricTimeSeries?: Array<{
+      dailyMetricTimeSeries?: Array<{
+        dailyMetric?: string;
+        timeSeries?: {
+          datedValues?: Array<{ value?: string | number }>;
+        };
+      }>;
+    }>;
+  };
+
+  const totals: Record<string, number> = {};
+  for (const group of payload.multiDailyMetricTimeSeries ?? []) {
+    for (const series of group.dailyMetricTimeSeries ?? []) {
+      const key = typeof series.dailyMetric === "string" ? series.dailyMetric : "";
+      if (!key) continue;
+      let sum = 0;
+      for (const point of series.timeSeries?.datedValues ?? []) {
+        const val = Number(point?.value ?? 0);
+        if (Number.isFinite(val) && val > 0) sum += val;
+      }
+      totals[key] = (totals[key] ?? 0) + sum;
+    }
+  }
+
+  const haritaGoruntuleme =
+    (totals.BUSINESS_IMPRESSIONS_DESKTOP_MAPS ?? 0) +
+    (totals.BUSINESS_IMPRESSIONS_MOBILE_MAPS ?? 0);
+  const aramaGoruntuleme =
+    (totals.BUSINESS_IMPRESSIONS_DESKTOP_SEARCH ?? 0) +
+    (totals.BUSINESS_IMPRESSIONS_MOBILE_SEARCH ?? 0);
+  const webSitesiTiklama = totals.WEBSITE_CLICKS ?? 0;
+
+  return {
+    ok: true,
+    metrics: {
+      kaynak: "Google İşletme Profili",
+      gun,
+      aramaGoruntuleme,
+      haritaGoruntuleme,
+      vitrinGoruntuleme: aramaGoruntuleme + haritaGoruntuleme,
+      urunGoruntuleme: webSitesiTiklama,
+      webSitesiTiklama,
+      telefon: totals.CALL_CLICKS ?? 0,
+      yolTarifi: totals.BUSINESS_DIRECTION_REQUESTS ?? 0,
+      whatsapp: 0,
+    },
+  };
 }
 
 export function sanitizeGbpProfileDescription(
@@ -527,9 +773,12 @@ export function buildGbpLocationPatchPayload(
     };
   }
 
-  const cleanStoreId = typeof input.storeId === "string" ? input.storeId.trim() : "";
-  if (cleanStoreId) {
-    patchBody.storeCode = `VIXREX-${cleanStoreId.slice(0, 12)}`;
+  const canonicalCode = formatCanonicalGbpStoreCode(
+    input.storeId,
+    input.googleStoreCode,
+  );
+  if (canonicalCode) {
+    patchBody.storeCode = canonicalCode;
     updateMask.push("storeCode");
   }
 
