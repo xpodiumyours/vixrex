@@ -32,9 +32,7 @@ void main() {
       'BusinessOwnershipService ortak /api/account/google-business-sync '
       'one_click ucunu çağırır ve çoklu şube seçimini tamamlar',
       () async {
-        const mapsUrl =
-            'https://www.google.com/maps/search/?api=1&'
-            'query=Mercan&query_place_id=ChIJ123';
+        const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Mercan';
         final gonderilenler = <Map<String, dynamic>>[];
         final mockClient = MockClient((request) async {
           expect(request.method, 'POST');
@@ -123,8 +121,8 @@ void main() {
       () async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         const channel = MethodChannel('com.vixrex.app/native_bridge_test');
-        final messenger =
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final binding = TestDefaultBinaryMessengerBinding.instance;
+        final messenger = binding.defaultBinaryMessenger;
 
         messenger.setMockMethodCallHandler(channel, (call) async {
           if (call.method == 'consumeSharedInvoiceFiles') {
