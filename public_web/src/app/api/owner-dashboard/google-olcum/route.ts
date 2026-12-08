@@ -39,18 +39,24 @@ async function erisimJetonu(email: string, anahtar: string) {
   imzaci.end();
   const imza = base64url(imzaci.sign(anahtar));
 
-  const yanit = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: `${baslik}.${govde}.${imza}`,
-    }),
-    cache: "no-store",
-  });
+  let yanit: Response;
+  try {
+    yanit = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: `${baslik}.${govde}.${imza}`,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    return null;
+  }
 
   if (!yanit.ok) return null;
-  const veri = (await yanit.json()) as { access_token?: string };
+  const veri = (await yanit.json().catch(() => ({}))) as { access_token?: string };
   return veri.access_token ?? null;
 }
 
@@ -59,20 +65,26 @@ async function rapor(
   jeton: string,
   govde: Record<string, unknown>,
 ) {
-  const yanit = await fetch(
-    `https://analyticsdata.googleapis.com/v1beta/properties/${mulk}:runReport`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${jeton}`,
-        "content-type": "application/json",
+  let yanit: Response;
+  try {
+    yanit = await fetch(
+      `https://analyticsdata.googleapis.com/v1beta/properties/${mulk}:runReport`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${jeton}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(govde),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
       },
-      body: JSON.stringify(govde),
-      cache: "no-store",
-    },
-  );
+    );
+  } catch {
+    return null;
+  }
   if (!yanit.ok) return null;
-  return (await yanit.json()) as {
+  return (await yanit.json().catch(() => ({}))) as {
     rows?: Array<{ dimensionValues?: Array<{ value?: string }>; metricValues?: Array<{ value?: string }> }>;
   };
 }

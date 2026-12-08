@@ -13,44 +13,18 @@ import {
   kural32TemizKonumMetni,
 } from "@/lib/productCardPresentation";
 import {
+  buildExpectedGbpStoreCodes,
   buildGbpLocationPatchPayload,
+  fetchPaginatedGbpLocations,
   mapGbpWriteErrorToShopkeeperMessage,
   normalizeGbpLocationResourceName,
+  type GbpLocation,
+  type GbpLocationCandidate,
 } from "@/lib/googleBusinessProfileSync";
 
 export const dynamic = "force-dynamic";
 
-const GBP_ACCOUNT_NAME_RE = /^accounts\/[A-Za-z0-9_-]+$/;
 const GBP_LOCATION_NAME_RE = /^(?:accounts\/[A-Za-z0-9_-]+\/)?locations\/[A-Za-z0-9_-]+$/;
-
-interface GbpAccount {
-  name?: string;
-}
-
-interface GbpLocation {
-  name?: string;
-  title?: string;
-  storeCode?: string;
-  storefrontAddress?: {
-    addressLines?: string[];
-    locality?: string;
-    sublocality?: string;
-    administrativeArea?: string;
-    postalCode?: string;
-  };
-  latlng?: {
-    latitude?: number;
-    longitude?: number;
-  };
-  phoneNumbers?: {
-    primaryPhone?: string;
-    additionalPhones?: string[];
-  };
-  metadata?: {
-    mapsUri?: string;
-    placeId?: string;
-  };
-}
 
 interface StoreSyncRow {
   id: string;
@@ -134,17 +108,99 @@ function resolveTurkishLocationNames(sf?: GbpLocation["storefrontAddress"]) {
   return { acikAdres, provinceName, districtName };
 }
 
+function buildLocationCandidates(
+  locations: GbpLocation[],
+  storeName: string,
+): GbpLocationCandidate[] {
+  return locations
+    .map((loc) => {
+      const canonical = normalizeGbpLocationResourceName(String(loc.name ?? ""));
+      if (!canonical) return null;
+      const { acikAdres, provinceName, districtName } = resolveTurkishLocationNames(
+        loc.storefrontAddress,
+      );
+      const rawTitle = typeof loc.title === "string" ? loc.title.trim() : "";
+      return {
+        locationName: canonical,
+        title: kural32TemizKonumMetni(rawTitle) || "İşletme Şubesi",
+        storeCode:
+          typeof loc.storeCode === "string" && loc.storeCode.trim()
+            ? loc.storeCode.trim()
+            : null,
+        provinceName,
+        districtName,
+        mapsUri: resolveGbpMapsUri(loc, acikAdres, storeName),
+      };
+    })
+    .filter((item): item is GbpLocationCandidate => item !== null);
+}
+
 function selectMatchingLocation(
   locations: GbpLocation[],
-  store: Pick<StoreSyncRow, "phone" | "whatsapp">,
-): { selected: GbpLocation | null; reason?: "NO_LOCATION" | "MULTIPLE_LOCATIONS" } {
+  store: Pick<
+    StoreSyncRow,
+    | "id"
+    | "name"
+    | "phone"
+    | "whatsapp"
+    | "province_name"
+    | "district_name"
+    | "google_business_location_name"
+  >,
+  requestedLocationName?: string | null,
+): {
+  selected: GbpLocation | null;
+  reason?: "NO_LOCATION" | "MULTIPLE_LOCATIONS";
+  candidates: GbpLocationCandidate[];
+} {
   const validLocations = locations.filter(
     (loc) => typeof loc?.name === "string" && GBP_LOCATION_NAME_RE.test(loc.name.trim()),
   );
   if (validLocations.length === 0) {
-    return { selected: null, reason: "NO_LOCATION" };
+    return { selected: null, reason: "NO_LOCATION", candidates: [] };
   }
 
+  const normalizedRequested = requestedLocationName
+    ? normalizeGbpLocationResourceName(requestedLocationName)
+    : null;
+  if (normalizedRequested) {
+    const found = validLocations.find(
+      (loc) => normalizeGbpLocationResourceName(String(loc.name ?? "")) === normalizedRequested,
+    );
+    if (found) {
+      return { selected: found, candidates: [] };
+    }
+    return {
+      selected: null,
+      reason: "NO_LOCATION",
+      candidates: buildLocationCandidates(validLocations, store.name),
+    };
+  }
+
+  const normalizedLinked = store.google_business_location_name
+    ? normalizeGbpLocationResourceName(store.google_business_location_name)
+    : null;
+  if (normalizedLinked) {
+    const linkedMatch = validLocations.find(
+      (loc) => normalizeGbpLocationResourceName(String(loc.name ?? "")) === normalizedLinked,
+    );
+    if (linkedMatch) {
+      return { selected: linkedMatch, candidates: [] };
+    }
+  }
+
+  const expectedCodes = buildExpectedGbpStoreCodes(store.id);
+  if (expectedCodes.size > 0) {
+    const codeMatches = validLocations.filter((loc) => {
+      const code = typeof loc.storeCode === "string" ? loc.storeCode.trim().toUpperCase() : "";
+      return Boolean(code && expectedCodes.has(code));
+    });
+    if (codeMatches.length === 1) {
+      return { selected: codeMatches[0], candidates: [] };
+    }
+  }
+
+  let pool = validLocations;
   const storePhones = new Set(
     [last10Digits(store.phone), last10Digits(store.whatsapp)].filter(Boolean),
   );
@@ -163,18 +219,44 @@ function selectMatchingLocation(
       });
     });
     if (phoneMatches.length === 1) {
-      return { selected: phoneMatches[0] };
+      return { selected: phoneMatches[0], candidates: [] };
     }
     if (phoneMatches.length > 1) {
-      return { selected: null, reason: "MULTIPLE_LOCATIONS" };
+      pool = phoneMatches;
+    }
+  }
+
+  if (pool.length > 1) {
+    const storeDistrict = diakritiksizMetin(store.district_name ?? "");
+    const storeProvince = diakritiksizMetin(store.province_name ?? "");
+    if (storeDistrict || storeProvince) {
+      const regionMatches = pool.filter((loc) => {
+        const resolved = resolveTurkishLocationNames(loc.storefrontAddress);
+        const locDistrict = diakritiksizMetin(resolved.districtName ?? "");
+        const locProvince = diakritiksizMetin(resolved.provinceName ?? "");
+        if (storeDistrict && locDistrict) {
+          return locDistrict === storeDistrict && (!storeProvince || !locProvince || locProvince === storeProvince);
+        }
+        return Boolean(storeProvince && locProvince && locProvince === storeProvince);
+      });
+      if (regionMatches.length === 1) {
+        return { selected: regionMatches[0], candidates: [] };
+      }
+      if (regionMatches.length > 1) {
+        pool = regionMatches;
+      }
     }
   }
 
   if (validLocations.length === 1) {
-    return { selected: validLocations[0] };
+    return { selected: validLocations[0], candidates: [] };
   }
 
-  return { selected: null, reason: "MULTIPLE_LOCATIONS" };
+  return {
+    selected: null,
+    reason: "MULTIPLE_LOCATIONS",
+    candidates: buildLocationCandidates(pool, store.name),
+  };
 }
 
 function resolveGbpMapsUri(
@@ -244,78 +326,45 @@ async function checkSyncRateLimit(
 type GbpLocationLookupResult =
   | { ok: true; location: GbpLocation }
   | { ok: false; sebep: "GBP_UNAVAILABLE"; status: number }
-  | { ok: false; sebep: "NO_LOCATION" | "MULTIPLE_LOCATIONS" };
+  | {
+      ok: false;
+      sebep: "NO_LOCATION" | "MULTIPLE_LOCATIONS";
+      candidates?: GbpLocationCandidate[];
+    };
 
 async function fetchMatchingGbpLocation(
   providerToken: string,
-  store: Pick<StoreSyncRow, "phone" | "whatsapp">,
+  store: Pick<
+    StoreSyncRow,
+    | "id"
+    | "name"
+    | "phone"
+    | "whatsapp"
+    | "province_name"
+    | "district_name"
+    | "google_business_location_name"
+  >,
+  requestedLocationName?: string | null,
 ): Promise<GbpLocationLookupResult> {
-  let accountsRes: Response;
-  try {
-    accountsRes = await fetch(
-      "https://mybusinessaccountmanagement.googleapis.com/v1/accounts",
-      {
-        method: "GET",
-        headers: { Authorization: `Bearer ${providerToken}` },
-        signal: AbortSignal.timeout(5000),
-      },
-    );
-  } catch {
-    return { ok: false, sebep: "GBP_UNAVAILABLE", status: 0 };
-  }
-
-  if (!accountsRes.ok) {
-    return { ok: false, sebep: "GBP_UNAVAILABLE", status: accountsRes.status };
-  }
-
-  const accountsPayload = (await accountsRes.json().catch(() => ({}))) as {
-    accounts?: GbpAccount[];
-  };
-  const accounts = (Array.isArray(accountsPayload.accounts) ? accountsPayload.accounts : [])
-    .map((acc) => ({
-      name: typeof acc?.name === "string" ? acc.name.trim() : "",
-    }))
-    .filter((acc) => GBP_ACCOUNT_NAME_RE.test(acc.name))
-    .slice(0, 3);
-
-  if (accounts.length === 0) {
+  const paginated = await fetchPaginatedGbpLocations(providerToken);
+  if (!paginated.ok) {
+    if (paginated.sebep === "GBP_UNAVAILABLE") {
+      return { ok: false, sebep: "GBP_UNAVAILABLE", status: paginated.status };
+    }
     return { ok: false, sebep: "NO_LOCATION" };
   }
 
-  const locations: GbpLocation[] = [];
-  let failedStatus: number | null = null;
-  for (const account of accounts) {
-    try {
-      const locRes = await fetch(
-        `https://mybusinessbusinessinformation.googleapis.com/v1/${account.name}/locations?readMask=name,title,storeCode,storefrontAddress,latlng,phoneNumbers,metadata&pageSize=50`,
-        {
-          method: "GET",
-          headers: { Authorization: `Bearer ${providerToken}` },
-          signal: AbortSignal.timeout(5000),
-        },
-      );
-      if (!locRes.ok) {
-        failedStatus = locRes.status;
-        continue;
-      }
-      const locPayload = (await locRes.json().catch(() => ({}))) as {
-        locations?: GbpLocation[];
-      };
-      if (Array.isArray(locPayload.locations)) {
-        locations.push(...locPayload.locations);
-      }
-    } catch {
-      failedStatus = failedStatus ?? 0;
-    }
-  }
-
-  if (locations.length === 0 && failedStatus !== null) {
-    return { ok: false, sebep: "GBP_UNAVAILABLE", status: failedStatus };
-  }
-
-  const matchResult = selectMatchingLocation(locations, store);
+  const matchResult = selectMatchingLocation(
+    paginated.locations,
+    store,
+    requestedLocationName,
+  );
   if (!matchResult.selected || !matchResult.selected.name) {
-    return { ok: false, sebep: matchResult.reason ?? "NO_LOCATION" };
+    return {
+      ok: false,
+      sebep: matchResult.reason ?? "NO_LOCATION",
+      candidates: matchResult.candidates,
+    };
   }
 
   return { ok: true, location: matchResult.selected };
@@ -335,8 +384,9 @@ async function handleGbpPush(args: {
   admin: ReturnType<typeof getSupabaseAdmin>;
   store: StoreSyncRow;
   providerToken: string;
+  requestedLocationName?: string | null;
 }) {
-  const { admin, store, providerToken } = args;
+  const { admin, store, providerToken, requestedLocationName } = args;
   if (!providerToken) {
     return NextResponse.json(
       {
@@ -412,12 +462,14 @@ async function handleGbpPush(args: {
     );
   }
 
-  let normalizedLocation = store.google_business_location_name
-    ? normalizeGbpLocationResourceName(store.google_business_location_name)
-    : null;
+  let normalizedLocation = requestedLocationName
+    ? normalizeGbpLocationResourceName(requestedLocationName)
+    : store.google_business_location_name
+      ? normalizeGbpLocationResourceName(store.google_business_location_name)
+      : null;
 
   if (!normalizedLocation) {
-    const locLookup = await fetchMatchingGbpLocation(providerToken, store);
+    const locLookup = await fetchMatchingGbpLocation(providerToken, store, requestedLocationName);
     if (!locLookup.ok) {
       if (locLookup.sebep === "GBP_UNAVAILABLE") {
         const mapped = mapGbpWriteErrorToShopkeeperMessage(locLookup.status);
@@ -430,6 +482,9 @@ async function handleGbpPush(args: {
         {
           tamam: false,
           sebep: "NO_GBP_LOCATION",
+          ...(locLookup.candidates && locLookup.candidates.length > 0
+            ? { candidates: locLookup.candidates }
+            : {}),
           hata:
             locLookup.sebep === "MULTIPLE_LOCATIONS"
               ? "Google hesabında birden fazla İşletme Profili bulundu; önce vitrin adresini Google ile eşleştir."
@@ -509,12 +564,18 @@ async function handleGbpPush(args: {
 }
 
 export async function POST(request: NextRequest) {
-  let govde: { slug?: unknown; providerToken?: unknown; direction?: unknown };
+  let govde: {
+    slug?: unknown;
+    providerToken?: unknown;
+    direction?: unknown;
+    locationName?: unknown;
+  };
   try {
     govde = (await request.json()) as {
       slug?: unknown;
       providerToken?: unknown;
       direction?: unknown;
+      locationName?: unknown;
     };
   } catch {
     return NextResponse.json({ tamam: false, hata: "Geçersiz istek." }, { status: 400 });
@@ -524,6 +585,10 @@ export async function POST(request: NextRequest) {
   const providerToken =
     typeof govde.providerToken === "string" ? govde.providerToken.trim() : "";
   const direction = govde.direction === "push" ? "push" : "pull";
+  const requestedLocationName =
+    typeof govde.locationName === "string" && govde.locationName.trim()
+      ? govde.locationName.trim()
+      : null;
   const bearerToken = request.headers
     .get("authorization")
     ?.replace(/^Bearer\s+/i, "")
@@ -623,7 +688,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (direction === "push") {
-    return handleGbpPush({ admin, store, providerToken });
+    return handleGbpPush({ admin, store, providerToken, requestedLocationName });
   }
 
   if (!providerToken) {
@@ -642,7 +707,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const locLookup = await fetchMatchingGbpLocation(providerToken, store);
+  const locLookup = await fetchMatchingGbpLocation(
+    providerToken,
+    store,
+    requestedLocationName,
+  );
   if (!locLookup.ok) {
     if (locLookup.sebep === "GBP_UNAVAILABLE") {
       return NextResponse.json({
@@ -655,12 +724,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       tamam: false,
       sebep: locLookup.sebep,
+      ...(locLookup.candidates && locLookup.candidates.length > 0
+        ? { candidates: locLookup.candidates }
+        : {}),
       yedek: "gps",
     });
   }
 
   const selected = locLookup.location;
-  const selectedLocationName = String(selected.name ?? "").trim();
+  const selectedLocationName =
+    normalizeGbpLocationResourceName(String(selected.name ?? "")) ?? "";
   if (!GBP_LOCATION_NAME_RE.test(selectedLocationName)) {
     return NextResponse.json({
       tamam: false,

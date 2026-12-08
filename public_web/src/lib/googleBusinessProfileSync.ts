@@ -1,10 +1,15 @@
 import { buildSiteUrl } from "@/lib/siteUrl";
 import { resolveWeekMap, type WeekMap } from "@/lib/workingHours";
 
+const GBP_ACCOUNT_NAME_RE = /^accounts\/([A-Za-z0-9_-]+)$/;
 const GBP_LOCATION_NAME_RE = /^(?:accounts\/[A-Za-z0-9_-]+\/)?locations\/([A-Za-z0-9_-]+)$/;
 const GBP_TIME_RE = /^(\d{1,2})[:.,](\d{2})$/;
 const IBAN_CANDIDATE_RE = /\bTR\d{2}[0-9A-Z\s]{16,30}\b/gi;
 const MAX_GBP_DESCRIPTION_LENGTH = 750;
+
+export const GBP_ACCOUNT_MAX_PAGES = 5;
+export const GBP_LOCATION_MAX_PAGES_PER_ACCOUNT = 10;
+export const GBP_FETCH_TIMEOUT_MS = 5000;
 
 const GBP_DAY_NAMES: Record<string, string> = {
   "1": "MONDAY",
@@ -24,6 +29,53 @@ const KURAL32_SECRET_PATTERNS = [
   /\b(?:tax\s*id|purchase\s*price|wholesale\s*price|fatura\s*no)\b/,
   /\b(?:vergi|kimlik|vkn|tckn|tc|sicil|mersis|tax)[^0-9]{0,20}\d{10,11}\b/,
 ];
+
+export interface GbpAccount {
+  name?: string;
+}
+
+export interface GbpLocation {
+  name?: string;
+  title?: string;
+  storeCode?: string;
+  storefrontAddress?: {
+    addressLines?: string[];
+    locality?: string;
+    sublocality?: string;
+    administrativeArea?: string;
+    postalCode?: string;
+  };
+  latlng?: {
+    latitude?: number;
+    longitude?: number;
+  };
+  phoneNumbers?: {
+    primaryPhone?: string;
+    additionalPhones?: string[];
+  };
+  metadata?: {
+    mapsUri?: string;
+    placeId?: string;
+  };
+}
+
+export interface GbpLocationCandidate {
+  locationName: string;
+  title: string;
+  storeCode: string | null;
+  provinceName: string | null;
+  districtName: string | null;
+  mapsUri: string | null;
+}
+
+export type GbpPaginatedAccountsResult =
+  | { ok: true; accounts: string[]; partialErrorStatus: number | null }
+  | { ok: false; status: number };
+
+export type GbpPaginatedLocationsResult =
+  | { ok: true; locations: GbpLocation[]; partialErrorStatus: number | null }
+  | { ok: false; sebep: "GBP_UNAVAILABLE"; status: number }
+  | { ok: false; sebep: "NO_LOCATION" };
 
 export interface GbpTimeOfDay {
   hours: number;
@@ -168,6 +220,15 @@ export function shouldStartGbpOAuthRedirect(args: {
   );
 }
 
+export function normalizeGbpAccountResourceName(rawName: string): string | null {
+  if (typeof rawName !== "string") return null;
+  const trimmed = rawName.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(GBP_ACCOUNT_NAME_RE);
+  if (!match || !match[1]) return null;
+  return `accounts/${match[1]}`;
+}
+
 export function normalizeGbpLocationResourceName(rawName: string): string | null {
   if (typeof rawName !== "string") return null;
   const trimmed = rawName.trim();
@@ -175,6 +236,203 @@ export function normalizeGbpLocationResourceName(rawName: string): string | null
   const match = trimmed.match(GBP_LOCATION_NAME_RE);
   if (!match || !match[1]) return null;
   return `locations/${match[1]}`;
+}
+
+export function buildExpectedGbpStoreCodes(storeId?: string | null): Set<string> {
+  const codes = new Set<string>();
+  const trimmed = typeof storeId === "string" ? storeId.trim() : "";
+  if (!trimmed) return codes;
+  const compact = trimmed.replace(/-/g, "").slice(0, 8).toUpperCase();
+  if (compact) {
+    codes.add(`VIXREX-${compact}`);
+  }
+  const prefix12 = trimmed.slice(0, 12).toUpperCase();
+  if (prefix12) {
+    codes.add(`VIXREX-${prefix12}`);
+  }
+  return codes;
+}
+
+export function mergeGbpLocationRecords(
+  primary: GbpLocation,
+  secondary: GbpLocation,
+): GbpLocation {
+  return {
+    name: primary.name ?? secondary.name,
+    title:
+      typeof primary.title === "string" && primary.title.trim()
+        ? primary.title
+        : secondary.title,
+    storeCode:
+      typeof primary.storeCode === "string" && primary.storeCode.trim()
+        ? primary.storeCode
+        : secondary.storeCode,
+    storefrontAddress: primary.storefrontAddress ?? secondary.storefrontAddress,
+    latlng: primary.latlng ?? secondary.latlng,
+    phoneNumbers: primary.phoneNumbers ?? secondary.phoneNumbers,
+    metadata: {
+      mapsUri: primary.metadata?.mapsUri ?? secondary.metadata?.mapsUri,
+      placeId: primary.metadata?.placeId ?? secondary.metadata?.placeId,
+    },
+  };
+}
+
+export async function fetchPaginatedGbpAccounts(
+  providerToken: string,
+): Promise<GbpPaginatedAccountsResult> {
+  const accounts: string[] = [];
+  const seenAccounts = new Set<string>();
+  const seenTokens = new Set<string>();
+  let pageToken = "";
+  let partialErrorStatus: number | null = null;
+
+  for (let page = 0; page < GBP_ACCOUNT_MAX_PAGES; page += 1) {
+    const params = new URLSearchParams({ pageSize: "20" });
+    if (pageToken) {
+      params.set("pageToken", pageToken);
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://mybusinessaccountmanagement.googleapis.com/v1/accounts?${params.toString()}`,
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${providerToken}` },
+          signal: AbortSignal.timeout(GBP_FETCH_TIMEOUT_MS),
+        },
+      );
+    } catch {
+      if (accounts.length === 0) {
+        return { ok: false, status: 0 };
+      }
+      partialErrorStatus = partialErrorStatus ?? 0;
+      break;
+    }
+
+    if (!res.ok) {
+      if (accounts.length === 0 || res.status === 401) {
+        return { ok: false, status: res.status };
+      }
+      partialErrorStatus = partialErrorStatus ?? res.status;
+      break;
+    }
+
+    const payload = (await res.json().catch(() => ({}))) as {
+      accounts?: GbpAccount[];
+      nextPageToken?: unknown;
+    };
+
+    if (Array.isArray(payload.accounts)) {
+      for (const acc of payload.accounts) {
+        const normalized = normalizeGbpAccountResourceName(String(acc?.name ?? ""));
+        if (normalized && !seenAccounts.has(normalized)) {
+          seenAccounts.add(normalized);
+          accounts.push(normalized);
+        }
+      }
+    }
+
+    const nextToken =
+      typeof payload.nextPageToken === "string" ? payload.nextPageToken.trim() : "";
+    if (!nextToken || seenTokens.has(nextToken)) {
+      break;
+    }
+    seenTokens.add(nextToken);
+    pageToken = nextToken;
+  }
+
+  return { ok: true, accounts, partialErrorStatus };
+}
+
+export async function fetchPaginatedGbpLocations(
+  providerToken: string,
+): Promise<GbpPaginatedLocationsResult> {
+  const accountsResult = await fetchPaginatedGbpAccounts(providerToken);
+  if (!accountsResult.ok) {
+    return { ok: false, sebep: "GBP_UNAVAILABLE", status: accountsResult.status };
+  }
+  if (accountsResult.accounts.length === 0) {
+    if (accountsResult.partialErrorStatus !== null) {
+      return {
+        ok: false,
+        sebep: "GBP_UNAVAILABLE",
+        status: accountsResult.partialErrorStatus,
+      };
+    }
+    return { ok: false, sebep: "NO_LOCATION" };
+  }
+
+  const locationsByCanonical = new Map<string, GbpLocation>();
+  let failedStatus: number | null = accountsResult.partialErrorStatus;
+  const baseQuery =
+    "readMask=name,title,storeCode,storefrontAddress,latlng,phoneNumbers,metadata&pageSize=100";
+
+  for (const accountName of accountsResult.accounts) {
+    const seenTokens = new Set<string>();
+    let pageToken = "";
+
+    for (let page = 0; page < GBP_LOCATION_MAX_PAGES_PER_ACCOUNT; page += 1) {
+      const url = pageToken
+        ? `https://mybusinessbusinessinformation.googleapis.com/v1/${accountName}/locations?${baseQuery}&pageToken=${encodeURIComponent(pageToken)}`
+        : `https://mybusinessbusinessinformation.googleapis.com/v1/${accountName}/locations?${baseQuery}`;
+
+      let locRes: Response;
+      try {
+        locRes = await fetch(url, {
+          method: "GET",
+          headers: { Authorization: `Bearer ${providerToken}` },
+          signal: AbortSignal.timeout(GBP_FETCH_TIMEOUT_MS),
+        });
+      } catch {
+        failedStatus = failedStatus ?? 0;
+        break;
+      }
+
+      if (!locRes.ok) {
+        if (locRes.status === 401) {
+          return { ok: false, sebep: "GBP_UNAVAILABLE", status: 401 };
+        }
+        failedStatus = failedStatus ?? locRes.status;
+        break;
+      }
+
+      const locPayload = (await locRes.json().catch(() => ({}))) as {
+        locations?: GbpLocation[];
+        nextPageToken?: unknown;
+      };
+
+      if (Array.isArray(locPayload.locations)) {
+        for (const rawLoc of locPayload.locations) {
+          const canonicalName = normalizeGbpLocationResourceName(String(rawLoc?.name ?? ""));
+          if (!canonicalName) continue;
+          const normalizedLoc: GbpLocation = { ...rawLoc, name: canonicalName };
+          const existing = locationsByCanonical.get(canonicalName);
+          locationsByCanonical.set(
+            canonicalName,
+            existing ? mergeGbpLocationRecords(existing, normalizedLoc) : normalizedLoc,
+          );
+        }
+      }
+
+      const nextToken =
+        typeof locPayload.nextPageToken === "string"
+          ? locPayload.nextPageToken.trim()
+          : "";
+      if (!nextToken || seenTokens.has(nextToken)) {
+        break;
+      }
+      seenTokens.add(nextToken);
+      pageToken = nextToken;
+    }
+  }
+
+  const locations = Array.from(locationsByCanonical.values());
+  if (locations.length === 0 && failedStatus !== null) {
+    return { ok: false, sebep: "GBP_UNAVAILABLE", status: failedStatus };
+  }
+
+  return { ok: true, locations, partialErrorStatus: failedStatus };
 }
 
 export function sanitizeGbpProfileDescription(

@@ -131,6 +131,7 @@ import {
   shouldStartGbpOAuthRedirect,
   weekMapToGbpRegularHours,
 } from "@/lib/googleBusinessProfileSync";
+import { fetchPaginatedGbpAccounts, fetchPaginatedGbpLocations } from "@/lib/googleBusinessProfileSync";
 import { POST as gbpSyncPost } from "@/app/api/account/google-business-sync/route";
 import OwnerAssistantPanel from "@/app/v/[slug]/OwnerAssistantPanel";
 import HesapBaglaPage from "@/app/hesap-bagla/page";
@@ -1039,5 +1040,87 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
     expect(
       shouldStartGbpOAuthRedirect({ gbpParam: null, hasProviderToken: false }),
     ).toBe(true);
+  });
+  it("nextPageToken ile 3'ten fazla hesabı ve çok sayfalı konumları tarar, ortak konumu tekilleştirir", async () => {
+    const calledUrls: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calledUrls.push(url);
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+
+      if (url.includes("mybusinessaccountmanagement.googleapis.com/v1/accounts")) {
+        if (!url.includes("pageToken=")) {
+          return new Response(
+            JSON.stringify({
+              accounts: [
+                { name: "accounts/a1" },
+                { name: "accounts/a2" },
+                { name: "accounts/a3" },
+              ],
+              nextPageToken: "acc-page-2",
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            accounts: [{ name: "accounts/a4" }],
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (url.includes("/accounts/a1/locations?")) {
+        return new Response(
+          JSON.stringify({
+            locations: [{ name: "accounts/a1/locations/999", title: "Ortak Şube" }],
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (url.includes("/accounts/a4/locations?")) {
+        if (!url.includes("pageToken=")) {
+          return new Response(
+            JSON.stringify({
+              locations: [{ name: "accounts/a4/locations/999", storeCode: "VIXREX-999" }],
+              nextPageToken: "loc-page-2",
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            locations: [{ name: "accounts/a4/locations/777", title: "4. Hesap 2. Sayfa Şube" }],
+          }),
+          { status: 200 },
+        );
+      }
+
+      return new Response(JSON.stringify({ locations: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const accountsRes = await fetchPaginatedGbpAccounts("ya29.page");
+    expect(accountsRes).toEqual({
+      ok: true,
+      accounts: ["accounts/a1", "accounts/a2", "accounts/a3", "accounts/a4"],
+      partialErrorStatus: null,
+    });
+
+    const locRes = await fetchPaginatedGbpLocations("ya29.page");
+    expect(locRes.ok).toBe(true);
+    if (locRes.ok) {
+      expect(locRes.locations.map((l: { name?: string }) => l.name)).toEqual([
+        "locations/999",
+        "locations/777",
+      ]);
+      expect(locRes.locations[0]).toMatchObject({
+        name: "locations/999",
+        title: "Ortak Şube",
+        storeCode: "VIXREX-999",
+      });
+    }
+    expect(calledUrls.some((u) => u.includes("pageToken=acc-page-2"))).toBe(true);
+    expect(calledUrls.some((u) => u.includes("pageToken=loc-page-2"))).toBe(true);
   });
 });
