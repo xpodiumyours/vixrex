@@ -124,6 +124,7 @@ vi.mock("next/link", () => ({
 
 import {
   buildGbpLocationPatchPayload,
+  fetchGbpPerformanceMetrics,
   mapGbpWriteErrorToShopkeeperMessage,
   normalizeGbpLocationResourceName,
   resolveHesapBaglaGbpAction,
@@ -131,7 +132,13 @@ import {
   shouldStartGbpOAuthRedirect,
   weekMapToGbpRegularHours,
 } from "@/lib/googleBusinessProfileSync";
+import { fetchPaginatedGbpAccounts, fetchPaginatedGbpLocations } from "@/lib/googleBusinessProfileSync";
 import { POST as gbpSyncPost } from "@/app/api/account/google-business-sync/route";
+import { GET as googleOlcumGet } from "@/app/api/owner-dashboard/google-olcum/route";
+import {
+  buildOfficialGoogleMapsDirectionsUrl,
+  buildOfficialGoogleMapsSearchUrl,
+} from "@/lib/googleMapsUrls";
 import OwnerAssistantPanel from "@/app/v/[slug]/OwnerAssistantPanel";
 import HesapBaglaPage from "@/app/hesap-bagla/page";
 
@@ -333,7 +340,7 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
     expect(draftPayload.patchBody).toMatchObject({
       profile: { description: "Mercan mahallesinde toptan ve perakende tekstil." },
       phoneNumbers: { primaryPhone: "+905551112233" },
-      storeCode: "VIXREX-aabbccdd-111",
+      storeCode: "VIXREX-AABBCCDD",
     });
 
     const publishedPayload = buildGbpLocationPatchPayload({
@@ -536,7 +543,7 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
     });
     createPushTablesMock({
       storeRow: {
-        id: "store-pub-1",
+        id: "ceed00ff-1111-4222-8333-444455556666",
         slug: "mercan-ticaret",
         name: "Mercan Ticaret",
         user_id: "user-1",
@@ -578,7 +585,7 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
     expect(json.updatedFields).toEqual(["websiteUri", "storeCode"]);
     expect(patchBodies[0]).toMatchObject({
       websiteUri: "https://vixrex.com/v/mercan-ticaret",
-      storeCode: "VIXREX-store-pub-1",
+      storeCode: "VIXREX-CEED00FF",
     });
   });
 
@@ -1039,5 +1046,330 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
     expect(
       shouldStartGbpOAuthRedirect({ gbpParam: null, hasProviderToken: false }),
     ).toBe(true);
+  });
+  it("nextPageToken ile 3'ten fazla hesabı ve çok sayfalı konumları tarar, ortak konumu tekilleştirir", async () => {
+    const calledUrls: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calledUrls.push(url);
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+
+      if (url.includes("mybusinessaccountmanagement.googleapis.com/v1/accounts")) {
+        if (!url.includes("pageToken=")) {
+          return new Response(
+            JSON.stringify({
+              accounts: [
+                { name: "accounts/a1" },
+                { name: "accounts/a2" },
+                { name: "accounts/a3" },
+              ],
+              nextPageToken: "acc-page-2",
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            accounts: [{ name: "accounts/a4" }],
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (url.includes("/accounts/a1/locations?")) {
+        return new Response(
+          JSON.stringify({
+            locations: [{ name: "accounts/a1/locations/999", title: "Ortak Şube" }],
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (url.includes("/accounts/a4/locations?")) {
+        if (!url.includes("pageToken=")) {
+          return new Response(
+            JSON.stringify({
+              locations: [{ name: "accounts/a4/locations/999", storeCode: "VIXREX-999" }],
+              nextPageToken: "loc-page-2",
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            locations: [{ name: "accounts/a4/locations/777", title: "4. Hesap 2. Sayfa Şube" }],
+          }),
+          { status: 200 },
+        );
+      }
+
+      return new Response(JSON.stringify({ locations: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const accountsRes = await fetchPaginatedGbpAccounts("ya29.page");
+    expect(accountsRes).toEqual({
+      ok: true,
+      accounts: ["accounts/a1", "accounts/a2", "accounts/a3", "accounts/a4"],
+      partialErrorStatus: null,
+    });
+
+    const locRes = await fetchPaginatedGbpLocations("ya29.page");
+    expect(locRes.ok).toBe(true);
+    if (locRes.ok) {
+      expect(locRes.locations.map((l: { name?: string }) => l.name)).toEqual([
+        "locations/999",
+        "locations/777",
+      ]);
+      expect(locRes.locations[0]).toMatchObject({
+        name: "locations/999",
+        title: "Ortak Şube",
+        storeCode: "VIXREX-999",
+      });
+    }
+    expect(calledUrls.some((u) => u.includes("pageToken=acc-page-2"))).toBe(true);
+    expect(calledUrls.some((u) => u.includes("pageToken=loc-page-2"))).toBe(true);
+  });
+
+  it("tek-tik (direction: one_click) hem konumu ceker hem VIXREX-8HEX storeCode ve resmi Place Actions butonunu yazar", async () => {
+    mocks.getUser.mockResolvedValue({
+      data: { user: { id: "user-1", is_anonymous: false } },
+      error: null,
+    });
+    mocks.adminRpc.mockResolvedValue({ data: [{ allowed: true }], error: null });
+    createPushTablesMock({
+      storeRow: {
+        id: "aabbccdd-1111-4222-8333-444455556666",
+        slug: "mercan-ticaret",
+        name: "Mercan Ticaret",
+        user_id: "user-1",
+        is_demo: false,
+        is_published: true,
+        phone: "05551112233",
+        whatsapp: null,
+        description: "Kaliteli esnaf vitrini.",
+        corporate_bio: null,
+        working_hours: null,
+        google_business_location_name: null,
+        address: null,
+        province_name: null,
+        district_name: null,
+        google_business_link: null,
+        business_verified_at: null,
+      },
+    });
+
+    const calledUrls: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calledUrls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.includes("mybusinessaccountmanagement.googleapis.com/v1/accounts")) {
+        return new Response(JSON.stringify({ accounts: [{ name: "accounts/1" }] }), { status: 200 });
+      }
+      if (url.includes("/locations?")) {
+        return new Response(
+          JSON.stringify({
+            locations: [
+              {
+                name: "locations/777",
+                title: "Mercan Ticaret",
+                storeCode: "VIXREX-aabbccdd-111",
+                storefrontAddress: {
+                  addressLines: ["Mercan Cad. No:5"],
+                  locality: "Fatih",
+                  administrativeArea: "İstanbul",
+                },
+                metadata: { placeId: "ChIJN1t_tDeuEmsRUsoyG83frY4" },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("mybusinessplaceactions.googleapis.com") && (init?.method ?? "GET") === "GET") {
+        return new Response(JSON.stringify({ placeActionLinks: [] }), { status: 200 });
+      }
+      if (url.includes("mybusinessplaceactions.googleapis.com") && init?.method === "POST") {
+        return new Response(JSON.stringify({ name: "locations/777/placeActionLinks/1" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ name: "locations/777" }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const res = await gbpSyncPost(
+      makePushRequest({
+        slug: "mercan-ticaret",
+        providerToken: "ya29.tok",
+        direction: "one_click",
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      tamam: true,
+      direction: "one_click",
+      branchCode: "VIXREX-AABBCCDD",
+      placeId: "ChIJN1t_tDeuEmsRUsoyG83frY4",
+      placeActionSynced: true,
+      googleBusinessLink:
+        "https://www.google.com/maps/search/?api=1&query=Mercan%20Cad.%20No%3A5%2C%20Fatih%2C%20%C4%B0stanbul&query_place_id=ChIJN1t_tDeuEmsRUsoyG83frY4",
+    });
+    expect(
+      calledUrls.some((u) => u.startsWith("POST https://mybusinessplaceactions.googleapis.com/v1/locations/777/placeActionLinks")),
+    ).toBe(true);
+  });
+
+  it("push sirasinda baska hesaba ait requestedLocationName sahiplik kontrolune takilir ve 404 doner", async () => {
+    mocks.getUser.mockResolvedValue({
+      data: { user: { id: "user-1", is_anonymous: false } },
+      error: null,
+    });
+    mocks.adminRpc.mockResolvedValue({ data: [{ allowed: true }], error: null });
+    createPushTablesMock({
+      storeRow: {
+        id: "aabbccdd-1111-4222-8333-444455556666",
+        slug: "mercan-ticaret",
+        name: "Mercan Ticaret",
+        user_id: "user-1",
+        is_demo: false,
+        is_published: true,
+        phone: "05551112233",
+        whatsapp: null,
+        description: "Aciklama",
+        corporate_bio: null,
+        working_hours: null,
+        google_business_location_name: "locations/456",
+        address: null,
+        province_name: null,
+        district_name: null,
+        google_business_link: null,
+        business_verified_at: null,
+      },
+    });
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/accounts")) {
+        return new Response(JSON.stringify({ accounts: [{ name: "accounts/1" }] }), { status: 200 });
+      }
+      if (url.includes("/locations?")) {
+        return new Response(
+          JSON.stringify({ locations: [{ name: "locations/456", title: "Kendi Subem" }] }),
+          { status: 200 },
+        );
+      }
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const res = await gbpSyncPost(
+      makePushRequest({
+        slug: "mercan-ticaret",
+        providerToken: "ya29.tok",
+        direction: "push",
+        locationName: "locations/999999",
+      }),
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("google-olcum rotasi sahte ic tiklama yerine resmi GBP Performance API v1 metriklerini ve googleMapsUrls builder ciktisini doner", async () => {
+    expect(
+      buildOfficialGoogleMapsSearchUrl({
+        query: "Moda Cad. No:12, Kadıköy",
+        placeId: "ChIJ123456",
+      }),
+    ).toBe(
+      "https://www.google.com/maps/search/?api=1&query=Moda%20Cad.%20No%3A12%2C%20Kad%C4%B1k%C3%B6y&query_place_id=ChIJ123456",
+    );
+    expect(
+      buildOfficialGoogleMapsDirectionsUrl({
+        destination: "Moda Cad. No:12, Kadıköy",
+        placeId: "ChIJ123456",
+      }),
+    ).toBe(
+      "https://www.google.com/maps/dir/?api=1&destination=Moda%20Cad.%20No%3A12%2C%20Kad%C4%B1k%C3%B6y&destination_place_id=ChIJ123456",
+    );
+
+    mocks.getUser.mockResolvedValue({
+      data: { user: { id: "user-1", is_anonymous: false } },
+      error: null,
+    });
+    globalThis.fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          multiDailyMetricTimeSeries: [
+            {
+              dailyMetricTimeSeries: [
+                {
+                  dailyMetric: "BUSINESS_DIRECTION_REQUESTS",
+                  timeSeries: { datedValues: [{ value: "14" }, { value: "6" }] },
+                },
+                {
+                  dailyMetric: "CALL_CLICKS",
+                  timeSeries: { datedValues: [{ value: "9" }] },
+                },
+                {
+                  dailyMetric: "WEBSITE_CLICKS",
+                  timeSeries: { datedValues: [{ value: "27" }] },
+                },
+                {
+                  dailyMetric: "BUSINESS_IMPRESSIONS_MOBILE_MAPS",
+                  timeSeries: { datedValues: [{ value: "120" }] },
+                },
+                {
+                  dailyMetric: "BUSINESS_IMPRESSIONS_MOBILE_SEARCH",
+                  timeSeries: { datedValues: [{ value: "80" }] },
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    ) as unknown as typeof fetch;
+
+    const perfResult = await fetchGbpPerformanceMetrics({
+      providerToken: "ya29.tok",
+      locationName: "locations/777",
+      days: 7,
+    });
+    expect(perfResult).toEqual({
+      ok: true,
+      metrics: {
+        kaynak: "Google İşletme Profili",
+        gun: 7,
+        aramaGoruntuleme: 80,
+        haritaGoruntuleme: 120,
+        vitrinGoruntuleme: 200,
+        urunGoruntuleme: 27,
+        webSitesiTiklama: 27,
+        telefon: 9,
+        yolTarifi: 20,
+        whatsapp: 0,
+      },
+    });
+    createPushTablesMock({
+      storeRow: {
+        id: "aabbccdd-1111-4222-8333-444455556666",
+        slug: "mercan-ticaret",
+        name: "Mercan Ticaret",
+        user_id: "user-1",
+        is_demo: false,
+        is_published: true,
+        phone: null,
+        whatsapp: null,
+        address: null,
+        province_name: null,
+        district_name: null,
+        google_business_link: null,
+        google_business_location_name: "locations/777",
+        business_verified_at: "2026-12-08T00:00:00Z",
+      },
+    });
+
+    const noProviderRes = await googleOlcumGet(
+      new NextRequest("http://localhost/api/owner-dashboard/google-olcum?gun=7", {
+        headers: { authorization: "Bearer user-jwt-1" },
+      }),
+    );
+    expect(noProviderRes.status).toBe(204);
   });
 });

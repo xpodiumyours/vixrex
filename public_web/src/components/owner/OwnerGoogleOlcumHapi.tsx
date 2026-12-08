@@ -6,8 +6,8 @@ import { supabase } from "@/lib/supabase";
 type Olcum = {
   gun: number;
   vitrinGoruntuleme: number;
-  urunGoruntuleme: number;
-  whatsapp: number;
+  webSitesiTiklama?: number;
+  telefon?: number;
   yolTarifi: number;
 };
 
@@ -25,11 +25,14 @@ export function OwnerGoogleOlcumHapi() {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (!session || session.user.is_anonymous) return;
+        if (!session || session.user.is_anonymous || !session.provider_token) return;
         const yanit = await fetch("/api/owner-dashboard/google-olcum?gun=7", {
-          headers: { authorization: `Bearer ${session.access_token}` },
+          headers: {
+            authorization: `Bearer ${session.access_token}`,
+            "x-google-provider-token": session.provider_token,
+          },
         });
-        if (!yanit.ok || iptal) return;
+        if (!yanit.ok || yanit.status === 204 || iptal) return;
         setOlcum((await yanit.json()) as Olcum);
       } catch {
         setOlcum(null);
@@ -43,8 +46,6 @@ export function OwnerGoogleOlcumHapi() {
 
   if (!olcum) return null;
 
-  const goruntuleme = olcum.vitrinGoruntuleme + olcum.urunGoruntuleme;
-
   return (
     <div className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-lp-border bg-lp-surface px-2 py-1 text-[10px] font-bold text-lp-muted min-[901px]:gap-2 min-[901px]:px-3 min-[901px]:py-[5px] min-[901px]:text-[12px]">
       <span
@@ -53,12 +54,12 @@ export function OwnerGoogleOlcumHapi() {
       >
         G
       </span>
-      <span className="font-black tabular-nums text-lp-text">{sayi(goruntuleme)}</span>
-      <span>Görüntüleme</span>
-      <span className="font-black tabular-nums text-[#25D366]">{sayi(olcum.whatsapp)}</span>
-      <span>WhatsApp</span>
+      <span className="font-black tabular-nums text-lp-text">{sayi(olcum.vitrinGoruntuleme)}</span>
+      <span>Harita & Arama</span>
       <span className="font-black tabular-nums text-lp-secondary">{sayi(olcum.yolTarifi)}</span>
       <span>Yol tarifi</span>
+      <span className="font-black tabular-nums text-[#147DFF]">{sayi(olcum.webSitesiTiklama)}</span>
+      <span>Vitrin tık</span>
     </div>
   );
 }
