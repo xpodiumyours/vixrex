@@ -134,15 +134,23 @@ export async function GET(request: NextRequest) {
       }
     }
     if (arkaPlanaAlindi) {
-      const okunanSatirlar = islem.satirlar.map((satir) => ({
-        ad: satir.ad,
-        model: satir.model,
-        adet: satir.adet,
-        birim: satir.birim ?? "",
-        birimFiyat: satir.alisBirimFiyat,
-        barkod: satir.barkod,
-        ...(satir.urunId ? { gorselHazir: true } : {}),
-      }));
+      const okunanSatirlar = islem.satirlar.map((satir) => {
+        const marka = (satir.katalog?.marka || satir.marka || "").trim();
+        const varyant = [satir.beden, satir.varyant].map((x) => (x ?? "").trim()).filter(Boolean).join(" · ");
+        const gorsel = (satir.gorsel || satir.katalog?.gorseller?.[0] || "").trim();
+        return {
+          ad: (satir.katalog?.resmiAd || satir.ad || "Ürün").trim(),
+          model: satir.model,
+          ...(marka ? { marka } : {}),
+          ...(varyant ? { varyant } : {}),
+          ...(gorsel ? { gorsel } : {}),
+          adet: satir.adet,
+          birim: satir.birim ?? "",
+          birimFiyat: satir.alisBirimFiyat,
+          barkod: satir.barkod,
+          ...(satir.urunId ? { gorselHazir: true } : {}),
+        };
+      });
       return NextResponse.json(
         {
           ...islemYaniti(islem),

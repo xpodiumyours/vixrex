@@ -1,6 +1,9 @@
 export type FaturaBeklemeSatir = {
   ad: string;
   model: string;
+  marka?: string;
+  varyant?: string;
+  gorsel?: string;
   adet: number | null;
   birim: string;
   birimFiyat: number | null;
@@ -47,9 +50,15 @@ function okunanSatirlariCoz(deger: unknown): FaturaBeklemeSatir[] | undefined {
     const ad = typeof item.ad === "string" ? item.ad.trim() : "";
     const model = typeof item.model === "string" ? item.model.trim() : "";
     if (!ad && !model) continue;
+    const marka = typeof item.marka === "string" ? item.marka.trim() : "";
+    const varyant = typeof item.varyant === "string" ? item.varyant.trim() : "";
+    const gorsel = typeof item.gorsel === "string" ? item.gorsel.trim() : "";
     liste.push({
-      ad: ad || model,
+      ad: ad || "Ürün",
       model,
+      ...(marka ? { marka } : {}),
+      ...(varyant ? { varyant } : {}),
+      ...(gorsel ? { gorsel } : {}),
       adet: typeof item.adet === "number" && Number.isFinite(item.adet) ? item.adet : null,
       birim: typeof item.birim === "string" ? item.birim.trim() : "",
       birimFiyat: typeof item.birimFiyat === "number" && Number.isFinite(item.birimFiyat) ? item.birimFiyat : null,

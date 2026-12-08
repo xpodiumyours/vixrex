@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaturaKartGorseli } from "./FaturaKartGorseli";
-import { buildProductDetailFacts } from "@/lib/productCardPresentation";
-import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
+import { buildProductDetailFacts, productPhotoCountBadge } from "@/lib/productCardPresentation";
+import { faturaKatalogMetadatasi, faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
 import { faturaSonucunuBekle, type FaturaBeklemeSatir, type FaturaCanliIzleme } from "@/lib/faturaOtomatikBekleme";
 import { Fatura3DKristalSahne } from "./Fatura3DKristalSahne";
 import { FaturaCanliAkisPaneli } from "./FaturaCanliAkisPaneli";
@@ -1366,18 +1366,40 @@ export default function InvoiceToProducts({
                 ? "Kontrol et"
                 : KART_DURUM_ETIKETI[satir.sonuc];
 
+            const tuketiciBasligi =
+              faturaUrunBasliginiZenginlestir(katalog?.resmiAd || satir.ad, {
+                varyant: katalog?.varyant || satir.varyant,
+                beden: katalog?.beden || satir.beden,
+                gramaj: katalog?.gramaj,
+              }) ||
+              katalog?.resmiAd ||
+              satir.ad ||
+              "Ürün Kartı";
+            const markaVeyaKategori =
+              (katalog?.marka || satir.marka || katalog?.kategori || categories.find((k) => k.id === satir.kategoriId)?.name || "Vitrin Ürünü").trim();
+            const tuketiciAltOzellik = [
+              katalog?.beden || satir.beden,
+              katalog?.varyant || satir.varyant,
+              katalog?.gramaj,
+            ]
+              .map((parca) => (typeof parca === "string" ? parca.trim() : ""))
+              .filter(Boolean)
+              .filter((parca, idx, dizi) => dizi.indexOf(parca) === idx)
+              .join(" · ");
+            const fotoSayacRozeti = productPhotoCountBadge(degerlendirme.gorseller.length);
+
             return (
               <article
-                key={`${satir.model}-${satir.barkod}-${index}`}
+                key={`urun-karti-${index}`}
                 id={`card-${index}`}
                 className={`fatura-kart product-card fatura-kart-${satir.sonuc}${satir.onayli ? " fatura-kart-onayli product-card-approved" : ""}`}
-                aria-label={katalog?.resmiAd || satir.ad || satir.model}
+                aria-label={tuketiciBasligi}
               >
                 <div className="fatura-kart-medya relative w-full aspect-[4/3] bg-white overflow-hidden group">
                   {kartGorseli ? (
                     <FaturaKartGorseli
                       src={kartGorseli}
-                      alt={katalog?.resmiAd || satir.ad}
+                      alt={tuketiciBasligi}
                     />
                   ) : (
                     <div className="fatura-kart-gorselsiz w-full h-full flex items-center justify-center text-xs text-slate-500 bg-slate-900/80">
@@ -1394,21 +1416,26 @@ export default function InvoiceToProducts({
                       className="fatura-kart-menu-btn pointer-events-auto w-7 h-7 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-300 flex items-center justify-center text-xs backdrop-blur-md transition-colors cursor-pointer"
                       onClick={() => setCekmece({ mod: "kart", index })}
                       title="Detay ve kod düzeltme"
-                      aria-label={`${katalog?.resmiAd || satir.ad} detaylarını aç`}
+                      aria-label={`${tuketiciBasligi} detaylarını aç`}
                     >
                       •••
                     </button>
                   </div>
+
+                  {fotoSayacRozeti && (
+                    <span className="absolute bottom-2.5 right-3 z-10 rounded-full bg-slate-900/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                      {fotoSayacRozeti}
+                    </span>
+                  )}
                 </div>
 
                 <div className="fatura-kart-govde p-5 flex flex-col flex-1 justify-between gap-4">
                   <div>
-                    <div className="fatura-kart-kod-satir flex items-center justify-between gap-2 text-[11px] text-slate-400 font-mono mb-1.5">
-                      <span className="fatura-model min-w-0 truncate">{satir.model || satir.barkod || "ÜRÜN"}</span>
+                    <div className="fatura-kart-ust-meta flex items-center justify-between gap-2 text-[10px] text-slate-400 mb-1.5">
+                      <span className="fatura-marka-etiket min-w-0 truncate uppercase tracking-[0.12em] font-extrabold text-sky-300">
+                        {markaVeyaKategori}
+                      </span>
                       <span className="flex items-center gap-1.5 shrink-0">
-                        {(satir.beden || satir.varyant) && (
-                          <span className="truncate max-w-[140px]">{[satir.beden, satir.varyant].filter(Boolean).join(" · ")}</span>
-                        )}
                         {satir.adet !== null && (
                           <span className="fatura-kart-adet-rozet shrink-0">
                             {satir.adet}{satir.birim?.trim() ? ` ${satir.birim.trim()}` : " adet"}
@@ -1417,7 +1444,25 @@ export default function InvoiceToProducts({
                       </span>
                     </div>
 
-                    <div className="fatura-ad text-sm font-bold text-white leading-snug line-clamp-2">{katalog?.resmiAd || satir.ad}</div>
+                    <div className="fatura-ad text-sm font-extrabold text-white leading-snug line-clamp-2">{tuketiciBasligi}</div>
+
+                    {(tuketiciAltOzellik || katalog?.kaynak) && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {tuketiciAltOzellik && (
+                          <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 truncate max-w-full">
+                            {tuketiciAltOzellik}
+                          </span>
+                        )}
+                        {katalog?.kaynak && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            <svg className="h-3 w-3 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
+                            </svg>
+                            <span>Resmî Katalog</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <button
                       type="button"

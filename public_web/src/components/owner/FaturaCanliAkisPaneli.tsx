@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { FaturaBeklemeSatir, FaturaCanliIzleme } from "@/lib/faturaOtomatikBekleme";
+import { onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
 
 interface FaturaCanliAkisPaneliProps {
   asama: "okunuyor" | "kartlaniyor";
@@ -348,54 +349,71 @@ export function FaturaCanliAkisPaneli({
           </div>
         ) : (
           <ul className="fatura-raf-izgara">
-            {gosterilenler.map((satir, idx) => (
-              <li
-                key={`${satir.model}-${satir.ad}-${idx}`}
-                className={`stream-row fatura-akan-satir fatura-raf-kart${
-                  satir.gorselHazir === true ? " fatura-akan-satir--hazir" : ""
-                }`}
-              >
-                <div className="fatura-raf-kart-ust">
-                  <div className="fatura-raf-kod-grup">
-                    <span className="fatura-akan-ikon" aria-hidden="true">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    {satir.model && <span className="fatura-akan-kod">{satir.model}</span>}
-                  </div>
-                  <span
-                    className={`fatura-akan-durum${
-                      satir.gorselHazir === true
-                        ? " fatura-akan-durum--hazir"
+            {gosterilenler.map((satir, idx) => {
+              const guvenliGorsel = onizlemeKartiGorseli(satir.gorsel);
+              return (
+                <li
+                  key={`canli-kart-${idx}`}
+                  className={`stream-row fatura-akan-satir fatura-raf-kart${
+                    satir.gorselHazir === true ? " fatura-akan-satir--hazir" : ""
+                  }`}
+                >
+                  <div className="fatura-akan-vitrin-medya">
+                    {guvenliGorsel ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={guvenliGorsel}
+                        alt={satir.ad}
+                        className="fatura-akan-vitrin-gorsel"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <div className="fatura-akan-vitrin-bekleme">
+                        <span>Katalog görseli hazırlanıyor</span>
+                      </div>
+                    )}
+                    <span
+                      className={`fatura-akan-durum fatura-akan-durum--kose${
+                        satir.gorselHazir === true
+                          ? " fatura-akan-durum--hazir"
+                          : asama === "kartlaniyor"
+                            ? " fatura-akan-durum--eslesiyor"
+                            : ""
+                      }`}
+                    >
+                      {satir.gorselHazir === true
+                        ? "Kart hazır ✓"
                         : asama === "kartlaniyor"
-                          ? " fatura-akan-durum--eslesiyor"
-                          : ""
-                    }`}
-                  >
-                    {satir.gorselHazir === true
-                      ? "Kart hazır ✓"
-                      : asama === "kartlaniyor"
-                        ? "Kart hazırlanıyor…"
-                        : "Satır okundu"}
-                  </span>
-                </div>
-
-                <span className="fatura-akan-ad">{satir.ad}</span>
-
-                <div className="fatura-akan-alt">
-                  {satir.adet !== null && (
-                    <span className="fatura-akan-miktar-hap">
-                      {satir.adet}{satir.birim ? ` ${satir.birim}` : " adet"}
+                          ? "Görsel eşleşiyor…"
+                          : "Okundu"}
                     </span>
-                  )}
-                  {satir.birimFiyat !== null && (
-                    <span className="fatura-akan-alis-hap">
-                      Alış <strong>{fiyatYaz(satir.birimFiyat)}</strong>
-                    </span>
-                  )}
-                  {satir.barkod && <span className="fatura-akan-barkod">Barkod {satir.barkod}</span>}
-                </div>
-              </li>
-            ))}
+                  </div>
+
+                  <div className="fatura-akan-vitrin-govde">
+                    <div className="fatura-raf-kart-ust">
+                      <span className="fatura-akan-marka">{satir.marka || "Vitrin Ürünü"}</span>
+                      {satir.adet !== null && (
+                        <span className="fatura-akan-miktar-hap">
+                          {satir.adet}{satir.birim ? ` ${satir.birim}` : " adet"}
+                        </span>
+                      )}
+                    </div>
+
+                    <span className="fatura-akan-ad">{satir.ad}</span>
+                    {satir.varyant && <span className="fatura-akan-varyant">{satir.varyant}</span>}
+
+                    {satir.birimFiyat !== null && (
+                      <div className="fatura-akan-alt">
+                        <span className="fatura-akan-alis-hap">
+                          Alış <strong>{fiyatYaz(satir.birimFiyat)}</strong>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

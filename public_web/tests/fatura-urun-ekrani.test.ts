@@ -343,3 +343,48 @@ it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fa
   expect(urunHtml).toContain('step="any"');
   expect(urunHtml).not.toContain('max="500"');
 });
+
+it("ürün kartlarının ön yüzüne fatura stok kodu veya barkod basmaz; tüketici vitrin kalitesinde marka ve başlığı gösterir", () => {
+  const hamSatir = {
+    ...cases[0].row,
+    model: "SCH-LONA55",
+    barkod: "8690000000012",
+    marka: "Schafer",
+    ad: "Schafer Lona 55 Parça Platin Porselen Yemek Takımı",
+    katalog: {
+      ...cases[0].row.katalog!,
+      marka: "Schafer",
+      resmiAd: "Schafer Lona 55 Parça Platin Porselen Yemek Takımı",
+    },
+  };
+  const kart = faturaSatiriDurumunuHazirla(hamSatir, "");
+  const urunHtml = akisEkrani("urunler", [kart]);
+  expect(urunHtml).toContain("Schafer");
+  expect(urunHtml).toContain("Schafer Lona 55 Parça Platin Porselen Yemek Takımı");
+  expect(urunHtml).toContain("Resmî Katalog");
+  expect(urunHtml).not.toContain("SCH-LONA55");
+  expect(urunHtml).not.toContain("8690000000012");
+
+  state.index = 0;
+  state.values = { 1: 1 };
+  const canliHtml = renderToStaticMarkup(createElement(FaturaCanliAkisPaneli, {
+    asama: "kartlaniyor",
+    okunanSatirlar: [{
+      ad: "Schafer Lona 55 Parça Platin Porselen Yemek Takımı",
+      model: "SCH-LONA55",
+      marka: "Schafer",
+      varyant: "55 Parça · Platin",
+      adet: 2,
+      birim: "Adet",
+      birimFiyat: 14500,
+      barkod: "8690000000012",
+      gorselHazir: true,
+    }],
+    hazirKartSayisi: 1,
+    toplamKartSayisi: 1,
+  }));
+  expect(canliHtml).toContain("Schafer");
+  expect(canliHtml).toContain("55 Parça · Platin");
+  expect(canliHtml).not.toContain("SCH-LONA55");
+  expect(canliHtml).not.toContain("8690000000012");
+});

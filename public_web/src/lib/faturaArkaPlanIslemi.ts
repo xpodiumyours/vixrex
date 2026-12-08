@@ -41,6 +41,9 @@ export function googleKartlariBelgeAdedi(
 export interface FaturaBeklemeSatirOzeti {
   ad: string;
   model: string;
+  marka?: string;
+  varyant?: string;
+  gorsel?: string;
   adet: number | null;
   birim: string;
   birimFiyat: number | null;
@@ -63,9 +66,15 @@ function beklemeSatirOzetiCikar(
     const model = r.model.trim();
     if (!ad && !model) continue;
     const gorselHazir = hazirSatirIndeksleri ? hazirSatirIndeksleri.has(i) : false;
+    const marka = (r.katalog?.marka || r.marka || "").trim();
+    const varyant = [r.beden, r.varyant].map((x) => (x ?? "").trim()).filter(Boolean).join(" · ");
+    const gorsel = (r.katalog?.gorseller?.[0] || "").trim();
     ozetler.push({
-      ad: ad || model,
+      ad: (r.katalog?.resmiAd || ad || "Ürün").trim(),
       model,
+      ...(marka ? { marka } : {}),
+      ...(varyant ? { varyant } : {}),
+      ...(gorsel ? { gorsel } : {}),
       adet: r.adet,
       birim: (r.birim ?? "").trim(),
       birimFiyat: r.alisBirimFiyat,
