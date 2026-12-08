@@ -39,11 +39,11 @@ Future<void> main() async {
 
 const SystemUiOverlayStyle _systemUiOverlayStyle = SystemUiOverlayStyle(
   statusBarColor: AppColors.bgEditor,
-  statusBarIconBrightness: Brightness.dark,
-  statusBarBrightness: Brightness.light,
+  statusBarIconBrightness: Brightness.light,
+  statusBarBrightness: Brightness.dark,
   systemNavigationBarColor: AppColors.bgEditor,
-  systemNavigationBarDividerColor: AppColors.border,
-  systemNavigationBarIconBrightness: Brightness.dark,
+  systemNavigationBarDividerColor: AppColors.bgEditor,
+  systemNavigationBarIconBrightness: Brightness.light,
   systemStatusBarContrastEnforced: false,
   systemNavigationBarContrastEnforced: false,
 );
@@ -131,8 +131,7 @@ class VixRexApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('tr', 'TR'), Locale('en', 'US')],
-      theme: AppTheme.light(_systemUiOverlayStyle),
-      themeMode: ThemeMode.light,
+      theme: AppTheme.dark(_systemUiOverlayStyle),
       routerConfig: AppRouter.router,
     );
   }

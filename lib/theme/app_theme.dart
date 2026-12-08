@@ -7,22 +7,21 @@ abstract final class AppTheme {
   static const double radiusCard = AppColors.radius16;
   static const double radiusControl = AppColors.radius12;
 
-  static ThemeData light(SystemUiOverlayStyle overlayStyle) {
+  static ThemeData dark(SystemUiOverlayStyle overlayStyle) {
     return ThemeData(
-      brightness: Brightness.light,
+      brightness: Brightness.dark,
       useMaterial3: true,
       fontFamily: 'Outfit',
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
-        brightness: Brightness.light,
+        brightness: Brightness.dark,
         primary: AppColors.primary,
         secondary: AppColors.secondary,
         surface: AppColors.surface,
         onPrimary: AppColors.onPrimary,
         onSecondary: AppColors.onPrimary,
-        onSurface: AppColors.darkText,
         error: AppColors.error,
-        shadow: AppColors.shadowColor,
+        shadow: Colors.black12,
       ),
       scaffoldBackgroundColor: AppColors.bgEditor,
       disabledColor: AppColors.disabled,
@@ -98,7 +97,7 @@ abstract final class AppTheme {
       ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: AppColors.primary,
-        selectionColor: AppColors.primary.withValues(alpha: 0.2),
+        selectionColor: AppColors.primary.withValues(alpha: 0.3),
         selectionHandleColor: AppColors.primary,
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -143,7 +142,7 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
+          foregroundColor: AppColors.secondary,
           disabledForegroundColor: AppColors.disabled,
           minimumSize: const Size(0, 44),
           textStyle: AppTextStyles.labelBold,
@@ -177,20 +176,20 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.bgEditor,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.12),
+        indicatorColor: AppColors.primary.withValues(alpha: 0.22),
         height: 68,
         elevation: 0,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: AppColors.primary, size: 22);
+            return const IconThemeData(color: AppColors.secondary, size: 22);
           }
           return const IconThemeData(color: AppColors.mutedText, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return const TextStyle(
-              color: AppColors.primary,
+              color: AppColors.secondary,
               fontWeight: FontWeight.w700,
               fontSize: 11,
             );
@@ -224,23 +223,24 @@ abstract final class AppTheme {
             return AppColors.surfaceSoft;
           }
           if (states.contains(WidgetState.selected)) return AppColors.primary;
-          return AppColors.surface;
+          return AppColors.surfaceSoft;
         }),
         checkColor: const WidgetStatePropertyAll(AppColors.onPrimary),
-        side: const BorderSide(color: AppColors.cardBorderLight, width: 1.5),
+        side: const BorderSide(color: AppColors.border, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.darkText,
+        backgroundColor: AppColors.surfaceSoft,
         contentTextStyle: AppTextStyles.body.copyWith(
-          color: AppColors.onPrimary,
+          color: AppColors.darkText,
           fontWeight: FontWeight.w600,
         ),
-        actionTextColor: AppColors.brandGlow,
+        actionTextColor: AppColors.secondary,
         behavior: SnackBarBehavior.floating,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusControl),
+          side: const BorderSide(color: AppColors.border),
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -259,7 +259,7 @@ abstract final class AppTheme {
         modalBackgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        dragHandleColor: AppColors.cardBorderLight,
+        dragHandleColor: AppColors.border,
         showDragHandle: true,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
@@ -272,7 +272,7 @@ abstract final class AppTheme {
         linearTrackColor: AppColors.surfaceSoft,
       ),
       dividerTheme: const DividerThemeData(
-        color: AppColors.border,
+        color: AppColors.blueSurface,
         thickness: 1,
         space: 1,
       ),
@@ -286,7 +286,4 @@ abstract final class AppTheme {
       ),
     );
   }
-
-  static ThemeData dark(SystemUiOverlayStyle overlayStyle) =>
-      light(overlayStyle);
 }

@@ -4,17 +4,17 @@ import 'package:vixrex/theme/renkler.g.dart';
 abstract final class AppColors {
   static const Color primary = OrtakRenkler.lpPrimary;
   static const Color primaryDark = Color(0xFF0B5FD7);
-  static const Color secondary = Color(0xFF0B5FD7);
-  static const Color brandGlow = Color(0xFF38BDF8);
+  static const Color secondary = OrtakRenkler.lpSecondary;
+  static const Color brandGlow = Color(0xFF28E3FF);
   static const Color onPrimary = OrtakRenkler.lpOnPrimary;
 
   static const Color brandOrange = primary;
 
   static const Color landingBrandOrange = primary;
-  static const Color landingDarkAccent = Color(0xFFF8FAFC);
-  static const Color landingLightBg = Color(0xFFFFFFFF);
+  static const Color landingDarkAccent = OrtakRenkler.lpBgLight;
+  static const Color landingLightBg = OrtakRenkler.lpBgEditor;
   static const Color landingMint = OrtakRenkler.lpMint;
-  static const Color landingBlueAccent = primary;
+  static const Color landingBlueAccent = secondary;
   static const Color landingPinkAccent = OrtakRenkler.lpPink;
 
   static const double spacing4 = 4;
@@ -51,52 +51,52 @@ abstract final class AppColors {
   static const LinearGradient ctaGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [primary, primaryDark],
+    colors: [primary, secondary],
   );
 
-  static const Color bgEditor = Color(0xFFFFFFFF);
-  static const Color bgLight = Color(0xFFF8FAFC);
-  static const Color inputBg = Color(0xFFF8FAFC);
-  static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceSoft = Color(0xFFF1F5F9);
-  static const Color turquoiseSurface = Color(0xFFEFF6FF);
-  static const Color blueSurface = Color(0xFFE2E8F0);
+  static const Color bgEditor = OrtakRenkler.lpBgEditor;
+  static const Color bgLight = OrtakRenkler.lpBgLight;
+  static const Color inputBg = Color(0xFF0D1C38);
+  static const Color surface = OrtakRenkler.lpSurface;
+  static const Color surfaceSoft = OrtakRenkler.lpSurfaceSoft;
+  static const Color turquoiseSurface = OrtakRenkler.lpTurquoiseSurface;
+  static const Color blueSurface = Color(0xFF182E5B);
 
-  static const Color darkText = Color(0xFF0F172A);
-  static const Color darkTextAlt = Color(0xFF1E293B);
-  static const Color mutedText = Color(0xFF475569);
-  static const Color softText = Color(0xFF64748B);
+  static const Color darkText = OrtakRenkler.lpText;
+  static const Color darkTextAlt = OrtakRenkler.lpTextAlt;
+  static const Color mutedText = OrtakRenkler.lpMuted;
+  static const Color softText = Color(0xFF738AB3);
 
-  static const Color border = Color(0xFFE2E8F0);
-  static const Color focusedBorder = primary;
+  static const Color border = OrtakRenkler.lpBorder;
+  static const Color focusedBorder = secondary;
   static const Color cardBorderDark = border;
-  static const Color cardBorderLight = Color(0xFFCBD5E1);
+  static const Color cardBorderLight = Color(0xFF4169A7);
 
   static const Color success = Color(0xFF10B981);
   static const Color error = Color(0xFFEF4444);
 
   static const Color bottomBarActive = primary;
-  static const Color bottomBarInactive = Color(0xFF64748B);
+  static const Color bottomBarInactive = Color(0xFFA1A1AA);
 
-  static const Color glassOverlay = Color(0xE6FFFFFF);
-  static const Color shadowColor = Color(0x140F172A);
-  static const Color disabled = Color(0xFF94A3B8);
+  static const Color glassOverlay = Color(0x990D0E12);
+  static const Color shadowColor = Color(0x66000000);
+  static const Color disabled = Color(0xFF52525B);
 
   static const Color warning = Color(0xFFF59E0B);
 
-  static final Color successSoft = success.withValues(alpha: 0.12);
-  static final Color successBorder = success.withValues(alpha: 0.35);
+  static final Color successSoft = success.withValues(alpha: 0.14);
+  static final Color successBorder = success.withValues(alpha: 0.40);
 
-  static final Color errorSoft = error.withValues(alpha: 0.10);
-  static final Color errorBorder = error.withValues(alpha: 0.35);
+  static final Color errorSoft = error.withValues(alpha: 0.12);
+  static final Color errorBorder = error.withValues(alpha: 0.40);
 
-  static final Color warningSoft = warning.withValues(alpha: 0.12);
-  static final Color warningBorder = warning.withValues(alpha: 0.35);
+  static final Color warningSoft = warning.withValues(alpha: 0.14);
+  static final Color warningBorder = warning.withValues(alpha: 0.40);
 
-  static final Color infoSoft = primary.withValues(alpha: 0.10);
-  static final Color infoBorder = primary.withValues(alpha: 0.30);
+  static final Color infoSoft = secondary.withValues(alpha: 0.14);
+  static final Color infoBorder = secondary.withValues(alpha: 0.40);
 
-  static final Color brandSoft = primary.withValues(alpha: 0.12);
+  static final Color brandSoft = primary.withValues(alpha: 0.16);
   static const Color brandBorder = primary;
 
   static const Color neutralSoft = surfaceSoft;
