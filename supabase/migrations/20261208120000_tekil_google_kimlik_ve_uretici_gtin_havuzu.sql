@@ -39,6 +39,23 @@ BEGIN
       'VIXREX-' || pg_catalog.upper(pg_catalog.substr(pg_catalog.replace(id::text, '-', ''), 1, 8))
     WHERE google_store_code IS NULL
        OR google_store_code !~ '^VIXREX-[0-9A-F]{8}$';
+
+    WITH duplicate_places AS (
+      SELECT
+        s.id,
+        row_number() OVER (
+          PARTITION BY pg_catalog.btrim(s.google_place_id)
+          ORDER BY s.business_verified_at DESC NULLS LAST, s.created_at ASC NULLS LAST, s.id ASC
+        ) AS rn
+      FROM public.stores s
+      WHERE s.google_place_id IS NOT NULL
+        AND pg_catalog.btrim(s.google_place_id) <> ''
+    )
+    UPDATE public.stores s
+    SET google_place_id = NULL
+    FROM duplicate_places dp
+    WHERE s.id = dp.id
+      AND dp.rn > 1;
   EXCEPTION WHEN OTHERS THEN
     IF v_demo_trigger_exists THEN
       EXECUTE 'ALTER TABLE public.stores ENABLE TRIGGER protect_landing_demo_stores';
@@ -81,6 +98,11 @@ CREATE TRIGGER trg_set_stores_default_google_store_code
 CREATE UNIQUE INDEX IF NOT EXISTS idx_stores_google_store_code_unique
   ON public.stores (google_store_code)
   WHERE google_store_code IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stores_google_place_id_unique
+  ON public.stores (pg_catalog.btrim(google_place_id))
+  WHERE google_place_id IS NOT NULL
+    AND pg_catalog.btrim(google_place_id) <> '';
 
 GRANT SELECT (google_store_code, google_place_id)
   ON TABLE public.stores

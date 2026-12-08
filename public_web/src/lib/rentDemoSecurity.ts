@@ -2,18 +2,23 @@ import { createHmac } from "node:crypto";
 
 const DEV_FALLBACK_SALT = "vixrex-yerel-gelistirme-ip-hash-tuzu-sir-degil";
 
-function expandIpv6Prefix64(rawV6: string): string | null {
+function parseIpv4Octets(text: string): number[] | null {
+  const parts = text.split(".");
+  if (parts.length !== 4) return null;
+  const nums = parts.map((p) => (/^\d{1,3}$/.test(p) ? Number(p) : NaN));
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  return nums;
+}
+
+function expandIpv6Hextets(rawV6: string): string[] | null {
   const withoutZone = (rawV6.split("%")[0] ?? rawV6).trim().toLowerCase();
   if (!withoutZone) return null;
 
   let working = withoutZone;
   const lastColon = working.lastIndexOf(":");
   if (lastColon !== -1 && working.slice(lastColon + 1).includes(".")) {
-    const v4Part = working.slice(lastColon + 1);
-    const octets = v4Part.split(".").map((n) => Number(n));
-    if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-      return null;
-    }
+    const octets = parseIpv4Octets(working.slice(lastColon + 1));
+    if (!octets) return null;
     const hi = ((octets[0]! << 8) | octets[1]!).toString(16);
     const lo = ((octets[2]! << 8) | octets[3]!).toString(16);
     working = `${working.slice(0, lastColon)}:${hi}:${lo}`;
@@ -35,23 +40,37 @@ function expandIpv6Prefix64(rawV6: string): string | null {
   }
 
   if (hextets.some((h) => !/^[0-9a-f]{1,4}$/.test(h))) return null;
-  return hextets
-    .slice(0, 4)
-    .map((h) => h.padStart(4, "0"))
-    .join(":");
+  return hextets.map((h) => h.padStart(4, "0"));
 }
 
 export function normalizeClientIp(rawIp: string): string {
   const trimmed = rawIp.trim().toLowerCase();
   if (!trimmed) return "unknown";
-  const v4Mapped = trimmed.startsWith("::ffff:") ? trimmed.slice(7) : trimmed;
-  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(v4Mapped)) {
-    return v4Mapped;
+
+  const plainV4 = parseIpv4Octets(trimmed);
+  if (plainV4) {
+    return plainV4.join(".");
   }
-  if (v4Mapped.includes(":")) {
-    return expandIpv6Prefix64(v4Mapped) ?? "unknown";
+
+  if (trimmed.includes(":")) {
+    const hextets = expandIpv6Hextets(trimmed);
+    if (!hextets) return "unknown";
+    const isIpv4Mapped =
+      hextets[0] === "0000" &&
+      hextets[1] === "0000" &&
+      hextets[2] === "0000" &&
+      hextets[3] === "0000" &&
+      hextets[4] === "0000" &&
+      hextets[5] === "ffff";
+    if (isIpv4Mapped) {
+      const hi = parseInt(hextets[6]!, 16);
+      const lo = parseInt(hextets[7]!, 16);
+      return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    }
+    return hextets.slice(0, 4).join(":");
   }
-  return v4Mapped;
+
+  return "unknown";
 }
 
 export function getClientIp(request: Request): string {

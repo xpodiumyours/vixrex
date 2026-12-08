@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { sahipYetkisi } from "@/lib/faturaYetki";
 import { setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { ureticiIzinOnbelleginiTemizle } from "@/lib/faturaGorselHakDenetimi";
+import { fingerprintClient, getClientIp } from "@/lib/rentDemoSecurity";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import {
   fetchSupplierPermissionRequest,
@@ -14,6 +15,34 @@ import {
 } from "@/lib/supplierPermissionRequest";
 
 export const dynamic = "force-dynamic";
+
+async function checkPermissionRateLimit(
+  request: NextRequest,
+  action: "create" | "approve",
+): Promise<NextResponse | null> {
+  try {
+    const admin = getSupabaseAdmin();
+    const rpc = (admin as unknown as { rpc?: (...args: unknown[]) => Promise<{ data?: unknown; error?: unknown }> }).rpc;
+    if (typeof rpc !== "function") return null;
+    const clientHash = fingerprintClient(getClientIp(request));
+    const { data, error } = await admin.rpc("consume_assistant_request", {
+      p_client_key: `izin_talebi:${action}:${clientHash}`,
+      p_max_requests: 30,
+      p_window_seconds: 3600,
+    });
+    if (error) return null;
+    const limit = Array.isArray(data) ? data[0] : data;
+    if (limit && typeof limit === "object" && (limit as { allowed?: unknown }).allowed === false) {
+      return NextResponse.json(
+        { hata: "Çok fazla izin işlemi yapıldı. Lütfen biraz sonra tekrar deneyin." },
+        { status: 429 },
+      );
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 function extractUuidList(value: unknown): string[] | null {
   if (value === undefined || value === null) return [];
@@ -29,6 +58,9 @@ function extractUuidList(value: unknown): string[] | null {
 }
 
 export async function POST(request: NextRequest) {
+  const rateLimited = await checkPermissionRateLimit(request, "create");
+  if (rateLimited) return rateLimited;
+
   let body: {
     slug?: unknown;
     editToken?: unknown;
@@ -143,6 +175,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  const rateLimited = await checkPermissionRateLimit(request, "approve");
+  if (rateLimited) return rateLimited;
+
   let body: { token?: unknown };
   try {
     body = await request.json();
@@ -188,6 +223,7 @@ export async function PUT(request: NextRequest) {
   }
 
   invalidateSupplierPermissionRequestCache(token);
+  ureticiIzinOnbelleginiTemizle();
 
   try {
     const admin = getSupabaseAdmin();

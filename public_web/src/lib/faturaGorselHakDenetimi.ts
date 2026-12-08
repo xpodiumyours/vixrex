@@ -131,7 +131,7 @@ export function ureticiIzinOnbelleginiTemizle(storeId?: string): void {
   }
   const onEk = `store:${storeId}|`;
   for (const anahtar of [...ureticiIzinOnbellegi.keys()]) {
-    if (anahtar.startsWith(onEk)) {
+    if (anahtar.startsWith(onEk) || anahtar.startsWith("global|")) {
       ureticiIzinOnbellegi.delete(anahtar);
     }
   }

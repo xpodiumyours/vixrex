@@ -40,17 +40,40 @@ const inflightPermissionRequests = new Map<
   Promise<SupplierPermissionRequestView | null>
 >();
 
+const KURAL32_TERIM_ACIK =
+  "(?:" +
+  "al[ıiIİ][şsŞS](?:\\s*f[ıiIİ]yat[ıiIİ]?)?|" +
+  "toptan(?:\\s*(?:f[ıiIİ]yat[ıiIİ]?|m[aA]l[ıiIİ]yet[ıiIİ]?))?|" +
+  "m[aA]l[ıiIİ]yet[ıiIİ]?|" +
+  "b[ıiIİ]r[ıiIİ]m\\s*f[ıiIİ]yat[ıiIİ]?|" +
+  "sat[ıiIİ]r\\s*toplam[ıiIİ]?|" +
+  "fatura\\s*(?:tutar[ıiIİ]?|toplam[ıiIİ]?|al[ıiIİ][şsŞS]|no|numaras[ıiIİ]|ser[ıiIİ](?:\\s*no)?)|" +
+  "toplam\\s*tutar|" +
+  "mal\\s*bedel[ıiIİ]|" +
+  "[öoÖO]denecek(?:\\s*tutar)?|" +
+  "unit\\s*price|purchase\\s*price|line\\s*total|" +
+  "[iİıI]skonto|[iİıI]nd[ıiIİ]r[ıiIİ]m|vade|tevk[ıiIİ]fat|" +
+  "car[ıiIİ](?:\\s*kod[uU]?)?|" +
+  "[iİıI]rsal[ıiIİ]ye|" +
+  "[iİıI]ban|ettn|vkn|tckn|" +
+  "tc\\s*k[ıiIİ]ml[ıiIİ]k(?:\\s*no)?|" +
+  "verg[iıIİ]\\s*(?:no|numaras[ıiIİ]|da[ıiIİ]res[ıiIİ])" +
+  ")";
+
+const KURAL32_ACIK_RE = new RegExp(
+  `(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])${KURAL32_TERIM_ACIK}(?![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])[^,\\n;]*`,
+  "giu",
+);
+
 export function sanitizePermissionText(value: unknown): string {
   if (typeof value !== "string") return "";
   return value
     .replace(/\bTR\d{2}(?:\s?[0-9A-Z]{4}){5}\s?[0-9A-Z]{2}\b/gi, "")
     .replace(/\bTR\d{2}[0-9A-Z]{22,24}\b/gi, "")
+    .replace(/\b[A-Z]{3}20\d{2}\d{9}\b/gi, "")
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
     .replace(/\b\d{10,11}\b/g, "")
-    .replace(
-      /(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])(?:al[ıiIİ][şsŞS]|toptan|maliyet|birim\s*fiyat|sat[ıiIİ]r\s*toplam|fatura\s*tutar[ıiIİ]?|toplam\s*tutar|mal\s*bedeli|[öoÖO]denecek(?:\s*tutar)?|unit\s*price|purchase\s*price|line\s*total|[iİıI]skonto|[iİıI]ndirim|vade|tevkifat|cari(?:\s*kod)?|[iİıI]rsaliye|ettn|vkn|tckn|verg[iıIİ]\s*(?:no|numaras[ıiIİ]|dairesi))(?![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])[^,\n;]*/gi,
-      "",
-    )
+    .replace(KURAL32_ACIK_RE, "")
     .replace(/(?:\s*[,;]\s*)+/g, ", ")
     .replace(/^[,\s;]+|[,\s;]+$/g, "")
     .replace(/\s+/g, " ")
