@@ -15,14 +15,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Android tek-tık Google eşitleme ve Play köprüsü', () {
-    test('beyaz zemin, #147DFF mavi ve Outfit temasını kullanır', () {
-      expect(AppColors.bgEditor, const Color(0xFFFFFFFF));
-      expect(AppColors.surface, const Color(0xFFFFFFFF));
+    test('koyu lacivert zemin, #147DFF mavi ve Outfit temasını kullanır', () {
+      expect(AppColors.bgEditor, const Color(0xFF050B1A));
+      expect(AppColors.surface, const Color(0xFF0B1730));
       expect(AppColors.primary, const Color(0xFF147DFF));
 
-      final theme = AppTheme.light(SystemUiOverlayStyle.dark);
-      expect(theme.brightness, Brightness.light);
-      expect(theme.scaffoldBackgroundColor, const Color(0xFFFFFFFF));
+      final theme = AppTheme.dark(SystemUiOverlayStyle.light);
+      expect(theme.brightness, Brightness.dark);
+      expect(theme.scaffoldBackgroundColor, const Color(0xFF050B1A));
       expect(theme.colorScheme.primary, const Color(0xFF147DFF));
       expect(theme.textTheme.bodyMedium?.fontFamily, 'Outfit');
     });
