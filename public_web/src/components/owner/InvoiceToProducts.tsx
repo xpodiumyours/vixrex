@@ -495,15 +495,7 @@ export default function InvoiceToProducts({
       setBeklemeAsamasi("okunuyor"); setOkunanOnizlemeSatirlar([]); setKartIlerleme(null); setCanliIzleme(null);
       setArkaPlanda(false);
       setYuklenenDosyaAdi(dosyalar[0]?.name || null);
-      if (!pdfMi && dosyalar[0] && typeof FileReader !== "undefined") {
-        const okuyucu = new FileReader();
-        okuyucu.onload = (ev) => {
-          if (typeof ev.target?.result === "string") setYuklenenOnizleme(ev.target.result);
-        };
-        okuyucu.readAsDataURL(dosyalar[0]);
-      } else {
-        setYuklenenOnizleme(null);
-      }
+      setYuklenenOnizleme(null);
       setYuklenenBelge({
         sayfa: dosyalar.length,
         bayt: dosyalar.reduce((toplam, dosya) => toplam + dosya.size, 0),
@@ -871,7 +863,7 @@ export default function InvoiceToProducts({
             <div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/10 text-sky-400 text-xs font-semibold tracking-wide uppercase mb-6 fatura-adim-etiket">
                 <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse fatura-enerji-nokta" aria-hidden="true" />
-                Aşama 1 / 3 · Fatura Girişi
+                Aşama 1 / 2 · Fatura Girişi
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight max-w-xl mx-auto fatura-portal-baslik">
                 Fatura fotoğrafı veya PDF&apos;ini <span className="bg-gradient-to-r from-sky-400 to-blue-500 bg-clip-text text-transparent">içeri bırak</span>
@@ -1127,7 +1119,35 @@ export default function InvoiceToProducts({
         kartHazir={satirlar.length > 0}
       />
 
-      {/* Cam Üst Araç Çubuğu + Kâr Marjı + Filtreler */}
+      {/* Fatura Okumanın Doğal Devamı Üst Bağlantı Şeridi */}
+      <div className="fatura-okuma-devam-serit rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="fatura-asistan-3d fatura-asistan-3d--kompakt" aria-hidden="true">
+            <span className="fatura-asistan-cekirdek-isik" />
+            <span className="fatura-3d-yorunge fatura-3d-yorunge--ana" />
+            <span className="fatura-3d-yorunge fatura-3d-yorunge--buz" />
+            <span className="fatura-3d-yorunge fatura-3d-yorunge--safir" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/vixrex_v_crystal_mascot.webp"
+              alt=""
+              width={32}
+              height={32}
+              className="fatura-asistan-ikon fatura-asistan-ikon--kompakt"
+              decoding="async"
+            />
+          </div>
+          <div className="min-w-0">
+            <span className="fatura-imza-etiket block">FATURA OKUMA TAMAMLANDI · ÜRÜN KARTLARI HAZIR</span>
+            <p className="text-xs text-slate-300 m-0 truncate">
+              {belge?.tedarikci ? `${belge.tedarikci} faturasından ` : "Okunan faturadan "}
+              aşağıdaki ürün kartları hazırlandı; serbest kâr oranı veya tek tek satış fiyatı girebilirsin.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Cam Üst Araç Çubuğu + Serbest Kâr Marjı + Filtreler */}
       <section className="fatura-arac-karti glass rounded-[24px] p-5 mb-7">
         <div className="fatura-arac-ust flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -1187,12 +1207,13 @@ export default function InvoiceToProducts({
                 <input
                   type="number"
                   min={0}
-                  max={500}
+                  step="any"
+                  placeholder="Oran"
                   value={kar}
                   aria-label="Alış fiyatının üzerine kâr yüzdesi"
                   onChange={(e) => setKar(e.target.value)}
                   disabled={yaziliyor}
-                  className="w-12 bg-transparent text-xs font-bold text-white text-center focus:outline-none"
+                  className="w-16 bg-transparent text-xs font-bold text-white text-center focus:outline-none"
                 />
               </span>
               <button

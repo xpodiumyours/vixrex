@@ -322,3 +322,24 @@ it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain g
   expect(cekmeceHtml).toContain("fatura-cekmece-gorsel-kutu bg-white");
   expect(cekmeceHtml).toContain("fatura-cekmece-gorsel object-contain");
 });
+
+it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fatura fotoğrafı veya iç kaydırma kilidi içermez, 3D üçlü Vixrex mavisi yörüngeyi ve sınırsız kâr girişini korur", () => {
+  const okumaHtml = akisEkrani("okunuyor", []);
+  expect(okumaHtml).toContain("1. Fatura Girişi");
+  expect(okumaHtml).toContain("2. Okuma &amp; Ürün Kartları");
+  expect(okumaHtml).not.toContain("2. Canlı Okuma");
+  expect(okumaHtml).not.toContain("3. Ürün Kartları");
+  expect(okumaHtml).not.toContain("fatura-belge-pul");
+  expect(okumaHtml).not.toContain("fatura-akan-pencere");
+  expect(okumaHtml).toContain("fatura-3d-yorunge--ana");
+  expect(okumaHtml).toContain("fatura-3d-yorunge--buz");
+  expect(okumaHtml).toContain("fatura-3d-yorunge--safir");
+  expect(okumaHtml).toContain("/images/vixrex_v_crystal_mascot.webp");
+
+  const urunHtml = akisEkrani("urunler", [ornekKart()]);
+  expect(urunHtml).toContain("fatura-okuma-devam-serit");
+  expect(urunHtml).toContain("2. Okuma &amp; Ürün Kartları");
+  expect(urunHtml).toContain('aria-label="Alış fiyatının üzerine kâr yüzdesi"');
+  expect(urunHtml).toContain('step="any"');
+  expect(urunHtml).not.toContain('max="500"');
+});

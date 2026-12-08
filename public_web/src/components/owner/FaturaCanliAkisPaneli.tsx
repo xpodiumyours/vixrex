@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FaturaBeklemeSatir, FaturaCanliIzleme } from "@/lib/faturaOtomatikBekleme";
 
 interface FaturaCanliAkisPaneliProps {
@@ -31,10 +31,12 @@ const KADRAN_CEVRE = Number((2 * Math.PI * KADRAN_YARICAP).toFixed(2));
 const RAF_ONIZLEME_YUVALARI = ["01", "02", "03", "04"] as const;
 
 /**
- * Vixrex Canlı Vitrin Tezgâhı (Sıfır Lazer, Sıfır Kasma / %100 GPU Hızlandırmalı):
- * Gerçek VixrexAvatar kristal asistan çekirdeği, dairesel vitrin doluluk kadranı,
- * boyama maliyetsiz (translate3d) elektrik mavisi-zümrüt enerji kemeri ve
- * fatura satırlarını 2 sütunlu mini vitrin rafı kartlarına dönüştüren canlı sahne.
+ * Vixrex Canlı Okuma ve Ürün Kartı Hazırlık Akışı:
+ * - Küçültülmüş fatura fotoğrafı veya lazer yoktur.
+ * - Merkezde gerçek Vixrex asistan ikonunun etrafında %100 GPU (transform 3D) ile dönen
+ *   3 farklı Vixrex mavisi 3D gradyan yörüngesi çalışır (sıfır ekran kasması).
+ * - İç kaydırma kilidi (max-height / zorla scrollTop) yoktur; hazırlanan ürün kartları
+ *   okumanın doğal devamı olarak sayfa boyunca özgürce aşağı akar ve serbestçe gezilir.
  */
 export function FaturaCanliAkisPaneli({
   asama,
@@ -43,14 +45,11 @@ export function FaturaCanliAkisPaneli({
   toplamKartSayisi,
   canliIzleme,
   dosyaAdi,
-  dosyaOnizleme,
   dosyaOzeti,
   onArkaPlanaAl,
 }: FaturaCanliAkisPaneliProps) {
   const [gecenSaniye, setGecenSaniye] = useState(0);
   const [gorunenAdet, setGorunenAdet] = useState(0);
-  const listeRef = useRef<HTMLUListElement | null>(null);
-  const kullaniciYukariKaydirdi = useRef(false);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -63,18 +62,12 @@ export function FaturaCanliAkisPaneli({
 
   useEffect(() => {
     if (okunanSatirlar.length === 0 || etkinAdet >= okunanSatirlar.length) return;
-    const gecikmeMs = etkinAdet === 0 ? 70 : okunanSatirlar.length >= 25 ? 140 : 230;
+    const gecikmeMs = etkinAdet === 0 ? 70 : okunanSatirlar.length >= 25 ? 120 : 210;
     const t = window.setTimeout(() => {
       setGorunenAdet((n) => Math.min(okunanSatirlar.length, n + 1));
     }, gecikmeMs);
     return () => window.clearTimeout(t);
   }, [okunanSatirlar.length, etkinAdet]);
-
-  useEffect(() => {
-    const el = listeRef.current;
-    if (!el || kullaniciYukariKaydirdi.current) return;
-    el.scrollTop = el.scrollHeight;
-  }, [etkinAdet]);
 
   const gosterilenler = okunanSatirlar.slice(0, etkinAdet);
   const gercekToplam =
@@ -179,28 +172,32 @@ export function FaturaCanliAkisPaneli({
         )}
       </div>
 
-      {/* Vixrex Asistan Çekirdeği & Vitrin Dönüşüm Konsolu */}
+      {/* 3D Üçlü Vixrex Mavisi Gradyan Yörüngeli Asistan Çekirdeği */}
       <div className="fatura-vitrin-tezgah rounded-3xl p-4 sm:p-5 text-left w-full">
         <div className="fatura-komuta-izgara">
           <div className="fatura-asistan-sol">
-            <div className="fatura-asistan-merkez" aria-hidden="true">
-              <span className="fatura-asistan-hale" />
+            <div className="fatura-asistan-3d" aria-hidden="true">
+              <span className="fatura-asistan-cekirdek-isik" />
+              <span className="fatura-3d-yorunge fatura-3d-yorunge--ana" />
+              <span className="fatura-3d-yorunge fatura-3d-yorunge--buz" />
+              <span className="fatura-3d-yorunge fatura-3d-yorunge--safir" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/vixrex_v_crystal_mascot.webp" alt="" width={44} height={44} className="w-11 h-11 object-contain" decoding="async" />
+              <img
+                src="/images/vixrex_v_crystal_mascot.webp"
+                alt=""
+                width={46}
+                height={46}
+                className="fatura-asistan-ikon"
+                decoding="async"
+              />
             </div>
 
             <div className="fatura-belge-meta min-w-0">
-              <div className="fatura-belge-muhur-satir">
-                {dosyaOnizleme && (
-                  <span className="fatura-belge-pul" aria-hidden="true">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={dosyaOnizleme} alt="" className="fatura-mini-belge-img" />
-                  </span>
-                )}
-                <span className="fatura-imza-etiket">VIXREX VİTRİN TEZGÂHI</span>
-              </div>
+              <span className="fatura-imza-etiket">VIXREX CANLI ÜRÜN HAZIRLIĞI</span>
               <strong className="fatura-imza-dosya">{dosyaAdi || "Yüklenen fatura belgesi"}</strong>
-              <span className="fatura-imza-alt">{dosyaOzeti || "Ürünlerin vitrin raflarına hazırlanıyor"}</span>
+              <span className="fatura-imza-alt">
+                {dosyaOzeti || "Okunan ürünler hemen aşağıda satış fiyatı belirlemeye hazırlanıyor"}
+              </span>
               <div className="mt-2">
                 <span className="fatura-yuzde-deger">
                   {gercekYuzde !== null
@@ -215,14 +212,14 @@ export function FaturaCanliAkisPaneli({
             </div>
           </div>
 
-          {/* GPU Dostu Dairesel Vitrin Doluluk Kadranı */}
+          {/* Dairesel Vixrex Mavisi İlerleme Kadranı */}
           <div className="fatura-kadran-kutu" aria-hidden="true">
             <svg className="fatura-kadran-svg" viewBox="0 0 72 72">
               <defs>
                 <linearGradient id="vx-kadran-renk" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#147DFF" />
-                  <stop offset="52%" stopColor="#38BDF8" />
-                  <stop offset="100%" stopColor="#10B981" />
+                  <stop offset="0%" stopColor="#1D4ED8" />
+                  <stop offset="50%" stopColor="#147DFF" />
+                  <stop offset="100%" stopColor="#7DD3FC" />
                 </linearGradient>
               </defs>
               <circle className="fatura-kadran-iz" cx="36" cy="36" r={KADRAN_YARICAP} fill="none" />
@@ -244,7 +241,7 @@ export function FaturaCanliAkisPaneli({
           </div>
         </div>
 
-        {/* %100 GPU Hızlandırmalı (translate3d) Elektrik Mavisi → Zümrüt Enerji Kemeri */}
+        {/* %100 GPU Hızlandırmalı (translate3d) Üçlü Vixrex Mavisi Enerji Şeridi */}
         <div className="fatura-ilerleme-iz mt-4" aria-hidden="true">
           {gercekYuzde !== null ? (
             <div
@@ -281,7 +278,7 @@ export function FaturaCanliAkisPaneli({
             </strong>
           </div>
           <div className="fatura-telemetri-kutu">
-            <span>VİTRİN RAFI</span>
+            <span>ÜRÜN KARTLARI</span>
             <strong>
               {gercekToplam > 0
                 ? `${gercekHazir} / ${gercekToplam} Hazır`
@@ -293,10 +290,10 @@ export function FaturaCanliAkisPaneli({
         </div>
       </div>
 
-      {/* Canlı Oluşan 2 Sütunlu Vitrin Rafı Sahnesi */}
+      {/* Okumanın Doğrudan Devamı Olarak Serbestçe Sayfada Aşağı Akan Ürün Kartları (Kaydırma Kilidi Yok) */}
       <div className="fatura-akan-liste w-full text-left" aria-live="polite">
         <div className="fatura-akan-baslik flex items-center justify-between px-1 mb-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
-          <span>Okunan Bilgiler</span>
+          <span>Okunan Bilgiler · Hazırlanan Ürün Kartları</span>
           <strong className="text-xs text-sky-400 font-medium normal-case">
             {sagDurumMetni}
           </strong>
@@ -328,7 +325,6 @@ export function FaturaCanliAkisPaneli({
               ))}
             </div>
 
-            {/* Canlı Hazırlanan 2 Sütunlu Vitrin Rafı Yuvaları */}
             <div className="fatura-raf-iskelet-izgara" aria-hidden="true">
               {RAF_ONIZLEME_YUVALARI.map((no, idx) => (
                 <div
@@ -336,30 +332,22 @@ export function FaturaCanliAkisPaneli({
                   className={`fatura-raf-yuva${idx < aktifFazNo ? " fatura-raf-yuva--canli" : ""}`}
                 >
                   <div className="fatura-raf-yuva-ust">
-                    <span className="fatura-raf-yuva-no">RAF {no}</span>
+                    <span className="fatura-raf-yuva-no">KART {no}</span>
                     <span className="fatura-raf-yuva-durum">
-                      {incelenenSayfaSayisi > 0 ? "Görsel çekiliyor" : "Kart yuvası hazır"}
+                      {incelenenSayfaSayisi > 0 ? "Görsel eşleşiyor" : "Yuva hazırlanıyor"}
                     </span>
                   </div>
                   <div className="fatura-raf-yuva-cizgi fatura-raf-yuva-cizgi--uzun" />
                   <div className="fatura-raf-yuva-alt">
                     <span className="fatura-raf-yuva-etiket">Adet</span>
-                    <span className="fatura-raf-yuva-etiket fatura-raf-yuva-etiket--yesil">Alış Fiyatı</span>
+                    <span className="fatura-raf-yuva-etiket fatura-raf-yuva-etiket--mavi">Alış &amp; Serbest Kâr</span>
                   </div>
                 </div>
               ))}
             </div>
           </div>
         ) : (
-          <ul
-            ref={listeRef}
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              const altMesafe = el.scrollHeight - el.scrollTop - el.clientHeight;
-              kullaniciYukariKaydirdi.current = altMesafe > 48;
-            }}
-            className="fatura-akan-pencere fatura-raf-izgara"
-          >
+          <ul className="fatura-raf-izgara">
             {gosterilenler.map((satir, idx) => (
               <li
                 key={`${satir.model}-${satir.ad}-${idx}`}

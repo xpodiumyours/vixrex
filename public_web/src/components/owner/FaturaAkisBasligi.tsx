@@ -10,12 +10,6 @@ interface FaturaAkisBasligiProps {
   kartHazir?: boolean;
 }
 
-const ADIMLAR: Array<{ anahtar: "sec" | "okunuyor" | "urunler"; etiket: string }> = [
-  { anahtar: "sec", etiket: "1. Yükleme" },
-  { anahtar: "okunuyor", etiket: "2. Canlı Okuma" },
-  { anahtar: "urunler", etiket: "3. Ürün Kartları" },
-];
-
 export function FaturaAkisBasligi({
   adim,
   baslik,
@@ -25,7 +19,12 @@ export function FaturaAkisBasligi({
   okumaAktif = false,
   kartHazir = false,
 }: FaturaAkisBasligiProps) {
-  const aktifIndex = adim === "sec" ? 0 : adim === "okunuyor" ? 1 : 2;
+  const secAktif = adim === "sec";
+  const okumaVeKartAktif = !secAktif;
+  const secTiklanabilir = Boolean(onAdimSec) && adim !== "yaziliyor";
+  const okumaVeKartTiklanabilir =
+    Boolean(onAdimSec) && adim !== "yaziliyor" && (okumaAktif || kartHazir);
+
   return (
     <header className="fatura-akis-basligi">
       <div className="fatura-ust-serit">
@@ -38,27 +37,27 @@ export function FaturaAkisBasligi({
         </div>
 
         <nav className="fatura-sayfa-sekmeleri" aria-label="Sayfa akışı">
-          {ADIMLAR.map((item, index) => {
-            const aktif = adim === item.anahtar || (item.anahtar === "urunler" && (adim === "yaziliyor" || adim === "bitti"));
-            const tamam = index < aktifIndex || yayinDogrulandi;
-            const tiklanabilir =
-              Boolean(onAdimSec) &&
-              ((item.anahtar === "sec" && adim !== "yaziliyor") ||
-                (item.anahtar === "okunuyor" && okumaAktif) ||
-                (item.anahtar === "urunler" && kartHazir && adim !== "yaziliyor"));
-            return (
-              <button
-                key={item.anahtar}
-                type="button"
-                disabled={!tiklanabilir && !aktif}
-                onClick={() => tiklanabilir && onAdimSec?.(item.anahtar)}
-                className={`fatura-sekme-hap${aktif ? " fatura-sekme-aktif" : tamam ? " fatura-sekme-tamam" : ""}`}
-                aria-current={aktif ? "step" : undefined}
-              >
-                {item.etiket}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            disabled={!secTiklanabilir && !secAktif}
+            onClick={() => secTiklanabilir && onAdimSec?.("sec")}
+            className={`fatura-sekme-hap${secAktif ? " fatura-sekme-aktif" : " fatura-sekme-tamam"}`}
+            aria-current={secAktif ? "step" : undefined}
+          >
+            1. Fatura Girişi
+          </button>
+          <button
+            type="button"
+            disabled={!okumaVeKartTiklanabilir && !okumaVeKartAktif}
+            onClick={() => {
+              if (!okumaVeKartTiklanabilir) return;
+              onAdimSec?.(okumaAktif ? "okunuyor" : "urunler");
+            }}
+            className={`fatura-sekme-hap${okumaVeKartAktif ? " fatura-sekme-aktif" : yayinDogrulandi ? " fatura-sekme-tamam" : ""}`}
+            aria-current={okumaVeKartAktif ? "step" : undefined}
+          >
+            2. Okuma &amp; Ürün Kartları
+          </button>
         </nav>
       </div>
 
