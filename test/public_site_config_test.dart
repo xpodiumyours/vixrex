@@ -13,15 +13,6 @@ void main() {
       expect(link, 'https://public.example.com/v/test-magaza');
     });
 
-    // 2026-08-07 DAVRANIŞ DEĞİŞİKLİĞİ.
-    //
-    // Bu iki test eskiden şunu kilitliyordu: ayar boşsa link MEVCUT WEB
-    // ORIGIN'İ ile kurulsun. Canlıda tam olarak bu oldu — derleme betiği
-    // boş bir değer geçirdi, uygulama vitrin linklerini KENDİ adresiyle
-    // kurdu ve sahip önizlemesi karşılama sayfasına düştü. Testler yeşildi
-    // çünkü yanlış davranışı doğru sayıyorlardı.
-    //
-    // Artık ayar boş veya bozuksa sabit vitrin adresine düşülür.
     test('ayar boşsa uygulamanın kendi adresine DÜŞMEZ', () {
       final link = PublicSiteConfig.buildPublicLink(
         'v/test-magaza',
@@ -87,13 +78,10 @@ void main() {
     });
 
     test('kirala linki demo slug ile /rent-demo?slug= üretir', () {
-      // 2026-08-15 (güvenlik açığı kapatılırken): /api/rent-demo yerine
-      // güvenli köprü sayfası /rent-demo'ya taşındı.
       expect(
         PublicSiteConfig.buildRentDemoLink('kiralik-butik'),
         'https://vixrex.com/rent-demo?slug=kiralik-butik',
       );
-      // Boş slug'da bile çökmez, yalnız query'siz temel adrese düşer.
       expect(
         PublicSiteConfig.buildRentDemoLink(''),
         'https://vixrex.com/rent-demo',
@@ -114,6 +102,12 @@ void main() {
         'nova-kuafor',
       );
       expect(PublicSiteConfig.resolveVitrinSlugFromPath('/auth'), isNull);
+      expect(PublicSiteConfig.resolveVitrinSlugFromPath('/kesfet'), isNull);
+      expect(PublicSiteConfig.resolveVitrinSlugFromPath('/rent-demo'), isNull);
+      expect(
+        PublicSiteConfig.resolveVitrinSlugFromPath('/hesap-bagla'),
+        isNull,
+      );
       expect(PublicSiteConfig.resolveVitrinSlugFromPath('/'), isNull);
     });
   });

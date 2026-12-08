@@ -41,7 +41,6 @@ android {
                 storeFile = file(storePath)
                 storePassword = storePasswordValue
                 keyAlias = keyAliasValue
-                // Eski/kati yukleyiciler icin v1 (JAR) imzasi da uretilsin.
                 enableV1Signing = true
                 enableV2Signing = true
                 keyPassword = keyPasswordValue
@@ -59,7 +58,6 @@ android {
 
     buildTypes {
         release {
-            // Never fall back to the debug key. Release requires key.properties.
             if (hasReleaseKeystore) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -73,12 +71,15 @@ android {
     }
 }
 
+dependencies {
+    implementation("com.android.installreferrer:installreferrer:2.2")
+    implementation("com.google.android.play:review-ktx:2.0.2")
+}
+
 flutter {
     source = "../.."
 }
 
-// Fail release/package tasks when no upload keystore is configured.
-// Debug / flutter run stay usable without android/key.properties.
 gradle.taskGraph.whenReady {
     val needsReleaseKey = allTasks.any { task ->
         val n = task.name

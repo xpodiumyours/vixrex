@@ -119,6 +119,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
         run: |
           flutter build apk --release \
             --build-name="${{ steps.version.outputs.version_name }}" \
@@ -126,23 +127,21 @@ jobs:
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=PUBLIC_SITE_URL="${{ env.PUBLIC_SITE_URL }}" \
-            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+            --dart-define=ONESIGNAL_APP_ID="$ONESIGNAL_APP_ID"
           flutter build appbundle --release \
             --build-name="${{ steps.version.outputs.version_name }}" \
             --build-number="${{ steps.version.outputs.build_number }}" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=PUBLIC_SITE_URL="${{ env.PUBLIC_SITE_URL }}" \
-            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+            --dart-define=ONESIGNAL_APP_ID="$ONESIGNAL_APP_ID"
 
       - name: Verify AAB certificate signature and report metadata
         run: |
           AAB_SRC="build/app/outputs/bundle/release/app-release.aab"
           test -f "$AAB_SRC"
-          # keytool -printcert çıktısındaki SHA256 satırı iki nokta ayraçlı gelir
-          # ("SHA256: 29:3a:f3:..."). Eski sürüm `cut -d':' -f2` ile yalnız ilk
-          # baytı ("29") alıyordu — hiçbir zaman eşleşmiyordu (2026-08-17 bulgusu).
-          # Doğru: parmak izindeki tüm iki noktaları sil, küçük harfe çevir.
           CERT_SHA256=$(keytool -printcert -jarfile "$AAB_SRC" | grep "SHA256:" | head -n 1 | sed 's/^[[:space:]]*SHA256:[[:space:]]*//' | tr -d ':' | tr '[:upper:]' '[:lower:]')
           EXPECTED_SHA256="295af3e289e13bc9fea273f224fa7c1fcb1879472790d48ed3eea8239c0ffc24"
           echo "AAB Cert SHA-256: $CERT_SHA256"

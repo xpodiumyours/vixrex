@@ -2,18 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:vixrex/models/detected_product.dart';
+import 'package:vixrex/models/invoice_product_draft.dart';
 import 'package:vixrex/models/ocr_catalog_result.dart';
 import 'package:vixrex/models/product_rich_data.dart';
-import 'package:vixrex/models/invoice_product_draft.dart';
 import 'package:vixrex/models/store_product.dart';
 import 'package:vixrex/services/invoice_catalog/fatura_islem_servisi.dart';
 import 'package:vixrex/services/invoice_catalog/fatura_oku_servisi.dart';
 import 'package:vixrex/services/invoice_catalog/fatura_urun_kaydi_servisi.dart';
 import 'package:vixrex/services/invoice_catalog/fatura_yayinla_servisi.dart';
+import 'package:vixrex/services/play_store_native_bridge_service.dart';
 import 'package:vixrex/services/product_conversation_logger.dart';
 import 'store_editor_controller.dart';
 
-/// OCR state yönetimi controller'ı.
 class OcrController extends ChangeNotifier {
   final StoreEditorController? _editorController;
 
@@ -21,6 +21,10 @@ class OcrController extends ChangeNotifier {
   final FaturaYayinlaServisi _faturaYayinServisi;
   final FaturaOkuServisi _faturaOkuServisi;
   final FaturaIslemServisi _faturaIslemServisi;
+  final bool _ozelIslemServisiVerildi;
+  FaturaBeklemeIptali? _aktifBeklemeIptali;
+  int _okumaSayaci = 0;
+  bool _disposed = false;
 
   OcrCatalogResult? _result;
   bool _isProcessing = false;
@@ -42,15 +46,31 @@ class OcrController extends ChangeNotifier {
     FaturaUrunKaydiServisi faturaKaydiServisi = const FaturaUrunKaydiServisi(),
     FaturaYayinlaServisi faturaYayinServisi = const FaturaYayinlaServisi(),
     FaturaOkuServisi faturaOkuServisi = const FaturaOkuServisi(),
-    FaturaIslemServisi faturaIslemServisi = const FaturaIslemServisi(),
+    FaturaIslemServisi? faturaIslemServisi,
   }) : _editorController = editorController,
        _faturaKaydiServisi = faturaKaydiServisi,
        _faturaYayinServisi = faturaYayinServisi,
        _faturaOkuServisi = faturaOkuServisi,
-       _faturaIslemServisi = faturaIslemServisi;
+       _faturaIslemServisi = faturaIslemServisi ?? const FaturaIslemServisi(),
+       _ozelIslemServisiVerildi = faturaIslemServisi != null;
 
-  // A working draft already has a store slug and edit token, even if the
-  // storefront has not been published. Invoice cards remain invisible.
+  void _guvenliBildir() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  void cancelActiveProcessing() {
+    final iptal = _aktifBeklemeIptali;
+    _aktifBeklemeIptali = null;
+    _okumaSayaci += 1;
+    iptal?.iptalEt();
+    if (_isProcessing) {
+      _isProcessing = false;
+      _guvenliBildir();
+    }
+  }
+
   String _invoiceDraftSlug = '';
   String _invoiceDraftEditToken = '';
 
@@ -124,19 +144,28 @@ class OcrController extends ChangeNotifier {
   FaturaKaydiSonucu? get faturaKaydiSonucu => _faturaKaydiSonucu;
   FaturaYayinlaSonucu? get faturaYayinSonucu => _faturaYayinSonucu;
 
-  /// Görüntüyü analiz et.
-  ///
-  /// Fotoğraf her zaman `/api/fatura-oku` ucuna gider: mobil cihazdan sunucuya
-  /// iletilir ve okuma (Gemini / OpenRouter) sunucu tarafında yapılır. Cihaz
-  /// üstü yerel OCR kullanılmaz.
-  /// Play Console Data Safety'de bu akış **Photos → Collected + Shared**
-  /// (App functionality) olarak beyan edilir.
-  Future<void> analyzeImage(Uint8List imageBytes) async {
-    if (_isSaving || _isProcessing || _isPublishing) return;
+  Future<void> analyzeImage(
+    Uint8List imageBytes, {
+    String fileName = 'fatura.jpg',
+  }) async {
+    if (_disposed || _isSaving || _isPublishing) return;
+    if (_isProcessing) {
+      _aktifBeklemeIptali?.iptalEt();
+      _aktifBeklemeIptali = null;
+    }
+    final istekSirasi = ++_okumaSayaci;
+    final iptal = FaturaBeklemeIptali();
+    _aktifBeklemeIptali = iptal;
     _isProcessing = true;
     if (!await persistInvoiceState()) {
-      _isProcessing = false;
-      notifyListeners();
+      if (_okumaSayaci == istekSirasi) {
+        _aktifBeklemeIptali = null;
+        _isProcessing = false;
+        _guvenliBildir();
+      }
+      return;
+    }
+    if (_disposed || iptal.iptalEdildi || _okumaSayaci != istekSirasi) {
       return;
     }
     _savedInvoiceIds.clear();
@@ -145,17 +174,31 @@ class OcrController extends ChangeNotifier {
     _faturaYayinSonucu = null;
     _isProcessing = true;
     _errorMessage = null;
-    notifyListeners();
+    _guvenliBildir();
 
-    await _faturaFotografiniOku(imageBytes);
+    await _faturaFotografiniOku(
+      imageBytes,
+      istekSirasi,
+      iptal,
+      dosyaAdi: fileName,
+    );
   }
 
-  Future<void> _faturaFotografiniOku(Uint8List imageBytes) async {
+  Future<void> _faturaFotografiniOku(
+    Uint8List imageBytes,
+    int istekSirasi,
+    FaturaBeklemeIptali iptal, {
+    required String dosyaAdi,
+  }) async {
     final kimlik = await _ensureInvoiceCredentials();
+    if (_disposed || iptal.iptalEdildi || _okumaSayaci != istekSirasi) {
+      return;
+    }
     if (kimlik == null) {
+      _aktifBeklemeIptali = null;
       _errorMessage ??= 'Faturayı kaydetmek için bir vitrin taslağı gerekli.';
       _isProcessing = false;
-      notifyListeners();
+      _guvenliBildir();
       return;
     }
 
@@ -163,7 +206,15 @@ class OcrController extends ChangeNotifier {
       imageBytes: imageBytes,
       storeSlug: kimlik.slug,
       editToken: kimlik.editToken,
+      dosyaAdi: dosyaAdi,
+      islemServisi: _ozelIslemServisiVerildi ? _faturaIslemServisi : null,
+      iptal: iptal,
     );
+
+    if (_disposed || iptal.iptalEdildi || _okumaSayaci != istekSirasi) {
+      return;
+    }
+    _aktifBeklemeIptali = null;
 
     result.when(
       success: (catalog) {
@@ -181,22 +232,24 @@ class OcrController extends ChangeNotifier {
           }
         }
         _isProcessing = false;
-        notifyListeners();
-        // Luna's invoice cards are saved as hidden drafts without merchant approval.
-        // Merchant approval is reserved for the separate publication action.
-        if (catalog.invoiceDrafts.isNotEmpty) {
+        _guvenliBildir();
+        final sunucuTaslaklariEksik = catalog.products.any(
+          (urun) => (urun.databaseEntryId ?? '').trim().isEmpty,
+        );
+        if (catalog.invoiceDrafts.isNotEmpty && sunucuTaslaklariEksik) {
           unawaited(_faturaTaslaklariniKaydet(catalog.products));
         }
       },
       failure: (failure) {
-        _errorMessage = failure.message;
+        if (failure is! FaturaBeklemeIptalHatasi) {
+          _errorMessage = failure.message;
+        }
         _isProcessing = false;
-        notifyListeners();
+        _guvenliBildir();
       },
     );
   }
 
-  /// Ürünü onayla.
   void approveProduct(int index) {
     if (_isSaving || _isProcessing || _isPublishing) return;
     if (_result == null) return;
@@ -221,7 +274,6 @@ class OcrController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ürünü reddet.
   void rejectProduct(int index) {
     if (_isSaving || _isProcessing || _isPublishing) return;
     if (_result == null) return;
@@ -236,7 +288,6 @@ class OcrController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ürünü düzenle.
   void updateProduct(
     int index,
     DetectedProduct updated, {
@@ -267,10 +318,6 @@ class OcrController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tümünü onayla.
-  ///
-  /// Faturada doğrulama sorunu olan satırlar toplu onaya dahil edilmez;
-  /// esnaf o satırı ayrıca kontrol eder.
   void approveAll() {
     if (_isSaving || _isProcessing || _isPublishing) return;
     if (_result == null) return;
@@ -293,7 +340,6 @@ class OcrController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tümünü reddet.
   void rejectAll() {
     if (_isSaving || _isProcessing || _isPublishing) return;
     if (_result == null) return;
@@ -309,7 +355,6 @@ class OcrController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Onaylanan ürünleri kaydet.
   Future<void> saveApprovedProducts() async {
     if (_isSaving || _isProcessing || _isPublishing) return;
     _isSaving = true;
@@ -327,7 +372,6 @@ class OcrController extends ChangeNotifier {
     final approved = _result?.approvedProducts;
     if (approved == null || approved.isEmpty) return;
 
-    // Validation: boş isim veya negatif fiyat filtresi
     final validProducts =
         approved.where((p) {
           if (p.name.trim().isEmpty) return false;
@@ -383,7 +427,6 @@ class OcrController extends ChangeNotifier {
       }
       _result = null;
       notifyListeners();
-      // Faz 4: ortak konuşmaya log — Next.js sahip paneli 15sn poll ile görür
       unawaited(
         ProductConversationLogger.log(
           count: savedCount,
@@ -398,10 +441,6 @@ class OcrController extends ChangeNotifier {
     }
   }
 
-  /// Onaylanan fatura satırlarını web ile AYNI sunucu kapısına taslak yazar.
-  ///
-  /// Ürün burada yayınlanmaz. Sunucu satırın kanıt durumunu ve izinli
-  /// görsellerini işlem kaydından yeniden okur; yayın ayrı eylemdir.
   Future<void> _faturaTaslaklariniKaydet(
     List<DetectedProduct> secilenler,
   ) async {
@@ -433,11 +472,6 @@ class OcrController extends ChangeNotifier {
 
       final satisFiyati = urun.price;
       final kod = (urun.barcode ?? urun.sku ?? '').trim();
-      final tedarikciKimligi =
-          (taslak.supplierTaxOrTradeIdentifier?.value ??
-                  taslak.supplierName?.value ??
-                  '')
-              .trim();
       final gorseller = taslak.imageCandidates
           .where((aday) => aday.selected && aday.canUse)
           .map((aday) => aday.url)
@@ -462,14 +496,8 @@ class OcrController extends ChangeNotifier {
           onayli: urun.isApproved,
           stokOnaylandi: true,
           kartDurumu: taslak.etkinKartDurumu.wireValue,
-          disKimlik:
-              kod.isEmpty
-                  ? ''
-                  : [
-                    tedarikciKimligi,
-                    kod,
-                  ].where((p) => p.isNotEmpty).join(':'),
-          alisFiyati: urun.purchaseUnitPrice,
+          disKimlik: kod.isEmpty ? '' : '$islemKimligi:$kod',
+          alisFiyati: null,
         ),
       );
     }
@@ -514,11 +542,6 @@ class OcrController extends ChangeNotifier {
     );
   }
 
-  /// Kaydedilen fatura taslaklarını AYRI Yayınla ucuyla yayınlar.
-  ///
-  /// Kapılar sunucuda yeniden okunur; kapısı kapalı ürün taslak kalır ve
-  /// sebebi sonuçta döner. Telefon "yayınlandı" demeden önce sunucunun
-  /// cevabına bakar.
   Future<void> publishSavedInvoiceDrafts() async {
     final kayit = _faturaKaydiSonucu;
     if (kayit == null || _isPublishing || _isSaving || _isProcessing) return;
@@ -558,6 +581,9 @@ class OcrController extends ChangeNotifier {
       success: (ozet) {
         _faturaYayinSonucu = ozet;
         unawaited(_editorController!.reloadRemoteProducts());
+        if (ozet.yayinda > 0) {
+          unawaited(PlayStoreNativeBridgeService.instance.requestInAppReview());
+        }
         notifyListeners();
       },
       failure: (failure) {
@@ -567,7 +593,6 @@ class OcrController extends ChangeNotifier {
     );
   }
 
-  /// Kayıt ve yayın özetini kapatır.
   void clearFaturaSonucu() {
     _faturaKaydiSonucu = null;
     _faturaYayinSonucu = null;
@@ -686,30 +711,64 @@ class OcrController extends ChangeNotifier {
   }
 
   Future<void> resumeInvoice(String islemKimligi) async {
-    if (_isSaving || _isProcessing || _isPublishing) return;
+    if (_disposed || _isSaving || _isPublishing) return;
+    if (_isProcessing) {
+      _aktifBeklemeIptali?.iptalEt();
+      _aktifBeklemeIptali = null;
+    }
+    final istekSirasi = ++_okumaSayaci;
+    final iptal = FaturaBeklemeIptali();
+    _aktifBeklemeIptali = iptal;
     _isProcessing = true;
     if (!await persistInvoiceState()) {
-      _isProcessing = false;
-      notifyListeners();
+      if (_okumaSayaci == istekSirasi) {
+        _aktifBeklemeIptali = null;
+        _isProcessing = false;
+        _guvenliBildir();
+      }
+      return;
+    }
+    if (_disposed || iptal.iptalEdildi || _okumaSayaci != istekSirasi) {
       return;
     }
     final info = _invoiceCredentials;
     if (info == null) {
+      _aktifBeklemeIptali = null;
       _isProcessing = false;
-      notifyListeners();
+      _guvenliBildir();
       return;
     }
     _isProcessing = true;
     _errorMessage = null;
-    notifyListeners();
-    final response = await _faturaIslemServisi.yukle(
+    _guvenliBildir();
+    var response = await _faturaIslemServisi.yukle(
       slug: info.slug,
       editToken: info.editToken,
       islemKimligi: islemKimligi,
+      beklemeyeIzinVer: true,
+      iptal: iptal,
     );
+    if (!_disposed &&
+        !iptal.iptalEdildi &&
+        _okumaSayaci == istekSirasi &&
+        response.isSuccess &&
+        faturaYanitiHazirlaniyorMu(200, response.data!)) {
+      response = await _faturaIslemServisi.sonucuBekle(
+        slug: info.slug,
+        editToken: info.editToken,
+        islemKimligi: faturaIslemKimligiCikar(response.data!) ?? islemKimligi,
+        iptal: iptal,
+      );
+    }
+    if (_disposed || iptal.iptalEdildi || _okumaSayaci != istekSirasi) {
+      return;
+    }
+    _aktifBeklemeIptali = null;
     _isProcessing = false;
     if (response.isFailure) {
-      _errorMessage = response.failure!.message;
+      if (response.failure is! FaturaBeklemeIptalHatasi) {
+        _errorMessage = response.failure!.message;
+      }
     } else {
       final parsed = _faturaOkuServisi.cozumle(response.data!);
       if (parsed.isFailure) {
@@ -733,7 +792,7 @@ class OcrController extends ChangeNotifier {
         _faturaYayinSonucu = null;
       }
     }
-    notifyListeners();
+    _guvenliBildir();
   }
 
   Future<void> resumeInvoiceProduct(String productId) async {
@@ -800,13 +859,17 @@ class OcrController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _aktifBeklemeIptali?.iptalEt();
+    _aktifBeklemeIptali = null;
     _stateSaveTimer?.cancel();
     super.dispose();
   }
 
   String? _uuidKategoriBul(StoreEditorController editor) {
     final uuid = RegExp(
-      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+      r'[0-9a-fA-F]{12}$',
     );
     for (final kategori in editor.data.productCategories) {
       final id = kategori.id.trim();
@@ -826,10 +889,6 @@ class OcrController extends ChangeNotifier {
         : deger.toString();
   }
 
-  /// DetectedProduct'ı Product'a çevir.
-  ///
-  /// Fatura alış fiyatı müşteriye gösterilecek satış fiyatı DEĞİLDİR.
-  /// Bu nedenle purchaseUnitPrice burada Product.price alanına asla yazılmaz.
   Product _convertToProduct(
     DetectedProduct detected, {
     InvoiceProductDraft? invoiceDraft,
@@ -881,8 +940,6 @@ class OcrController extends ChangeNotifier {
       imageUrls: usableImages,
       category: detected.category,
       stockStatus: StockStatus.available.label,
-      // Faturadan gelen ürün doğrudan müşteriye açılmaz; önce esnaf satış
-      // fiyatını ve şüpheli alanları kontrol eder.
       isVisible: !detected.isInvoiceSource,
       source: detected.source,
       barcode: detected.barcode,
@@ -892,7 +949,6 @@ class OcrController extends ChangeNotifier {
     );
   }
 
-  /// Sonucu temizle.
   void clearResult() {
     if (_isSaving || _isProcessing || _isPublishing) return;
     _result = null;
@@ -900,7 +956,6 @@ class OcrController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Hata mesajını temizle.
   void clearError() {
     _errorMessage = null;
     notifyListeners();

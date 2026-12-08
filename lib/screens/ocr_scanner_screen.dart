@@ -1,13 +1,13 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:vixrex/controllers/ocr_controller.dart';
 import 'package:vixrex/theme/app_colors.dart';
 import 'package:vixrex/widgets/common/app_card.dart';
 import 'package:vixrex/widgets/common/app_screen_scaffold.dart';
-import 'package:vixrex/widgets/ocr/ocr_scanner_widget.dart';
 import 'package:vixrex/widgets/ocr/ocr_result_list.dart';
+import 'package:vixrex/widgets/ocr/ocr_scanner_widget.dart';
 
-/// OCR tarama ekranı.
 class OcrScannerScreen extends StatefulWidget {
   final OcrController ocrController;
 
@@ -24,6 +24,7 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
       widget.ocrController.isSaving ||
       widget.ocrController.isProcessing ||
       widget.ocrController.isPublishing;
+
   @override
   void initState() {
     super.initState();
@@ -35,8 +36,10 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
 
   @override
   void dispose() {
+    if (widget.ocrController.isProcessing) {
+      widget.ocrController.cancelActiveProcessing();
+    }
     widget.ocrController.removeListener(_onStateChanged);
-    // Controller'i olusturan taraf dispose etmeli
     super.dispose();
   }
 
@@ -80,21 +83,14 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
               if (!widget.ocrController.hasResult)
                 OcrScannerWidget(
                   onImageSelected: _analyzeImage,
+                  onDocumentSelected: _analyzeDocument,
                   scanMode: widget.ocrController.scanMode,
                 ),
-
-              // Hata mesajı
               if (widget.ocrController.errorMessage != null)
                 _buildErrorMessage(),
-
-              // Yükleme göstergesi
               if (widget.ocrController.isProcessing) _buildProgressIndicator(),
-
-              // Fatura taslakları sunucuya yazıldıktan sonraki özet ve yayın
               if (widget.ocrController.faturaKaydiSonucu != null)
                 _buildFaturaKaydiBolumu(),
-
-              // Sonuç listesi
               if (widget.ocrController.hasResult) _buildResultSection(),
             ],
           ),
@@ -104,7 +100,14 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
   }
 
   Future<void> _leave() async {
-    if (_busy || _leaving) return;
+    if (_leaving ||
+        widget.ocrController.isSaving ||
+        widget.ocrController.isPublishing) {
+      return;
+    }
+    if (widget.ocrController.isProcessing) {
+      widget.ocrController.cancelActiveProcessing();
+    }
     _leaving = true;
     final saved = await widget.ocrController.persistInvoiceState();
     if (!mounted || !saved) {
@@ -139,7 +142,8 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
                               (item['tedarikci'] ?? 'Fatura').toString(),
                             ),
                             subtitle: Text(
-                              '${item['satirSayisi'] ?? 0} ürün • ${item['olusturma'] ?? ''}',
+                              '${item['satirSayisi'] ?? 0} ürün • '
+                              '${item['olusturma'] ?? ''}',
                             ),
                             onTap:
                                 () => Navigator.of(
@@ -184,15 +188,20 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
   }
 
   Widget _buildProgressIndicator() {
-    return const Padding(
-      padding: EdgeInsets.all(24),
+    return Padding(
+      padding: const EdgeInsets.all(24),
       child: Column(
         children: [
-          CircularProgressIndicator(),
-          SizedBox(height: 16),
-          Text(
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          const Text(
             'Ürünler analiz ediliyor...',
             style: TextStyle(color: AppColors.mutedText),
+          ),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: widget.ocrController.cancelActiveProcessing,
+            child: const Text('İptal Et'),
           ),
         ],
       ),
@@ -248,8 +257,10 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
               const SizedBox(height: 12),
               Text(
                 yayin.tuketiciDogrulandi
-                    ? '${yayin.yayinda} ürün vitrinde görünüyor, ${yayin.taslak} ürün taslak kaldı.'
-                    : 'Yayın kaydı alındı. Tüketici görünümü doğrulanamadı; ${yayin.taslak} ürün taslak kaldı.',
+                    ? '${yayin.yayinda} ürün vitrinde görünüyor, '
+                        '${yayin.taslak} ürün taslak kaldı.'
+                    : 'Yayın kaydı alındı. Tüketici görünümü doğrulanamadı; '
+                        '${yayin.taslak} ürün taslak kaldı.',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color:
@@ -303,7 +314,6 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Durum özeti
         AppCard(
           padding: const EdgeInsets.all(12),
           child: Row(
@@ -329,7 +339,6 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        // Hızlı aksiyonlar
         Row(
           children: [
             Expanded(
@@ -348,7 +357,6 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
           ],
         ),
         const SizedBox(height: 12),
-        // Ürün listesi
         OcrResultList(
           products: result.products,
           invoiceDrafts: result.invoiceDrafts,
@@ -357,7 +365,6 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
           onEdit: _editProduct,
         ),
         const SizedBox(height: 16),
-        // Kaydet butonu
         ElevatedButton(
           onPressed: approved > 0 && !_busy ? _saveProducts : null,
           style: ElevatedButton.styleFrom(
@@ -381,6 +388,10 @@ class _OcrScannerScreenState extends State<OcrScannerScreen> {
 
   void _analyzeImage(List<int> imageBytes) {
     widget.ocrController.analyzeImage(Uint8List.fromList(imageBytes));
+  }
+
+  void _analyzeDocument(Uint8List fileBytes, String fileName) {
+    widget.ocrController.analyzeImage(fileBytes, fileName: fileName);
   }
 
   Future<void> _editInvoiceProduct(int index) async {

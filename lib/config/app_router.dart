@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vixrex/config/legal_config.dart';
+import 'package:vixrex/config/public_site_config.dart';
 import 'package:vixrex/config/web_navigate_stub.dart'
     if (dart.library.js_interop) 'package:vixrex/config/web_navigate_web.dart';
-import 'package:vixrex/config/public_site_config.dart';
 import 'package:vixrex/models/chat_message.dart';
 import 'package:vixrex/screens/auth_screen.dart';
 import 'package:vixrex/screens/blog_editor_screen.dart';
@@ -23,6 +23,7 @@ class AppRouter {
   static const String landing = '/';
   static const String app = '/app';
   static const String home = '/home';
+  static const String kesfet = '/kesfet';
   static const String auth = '/auth';
   static const String onboardingChat = '/onboarding-chat';
   static const String consent = LegalConfig.consentPath;
@@ -35,6 +36,9 @@ class AppRouter {
     initialLocation: landing,
     errorBuilder: (context, state) {
       final path = state.uri.path;
+      if (path == kesfet) {
+        return const HomeShellScreen(initialIndex: 1);
+      }
       if (path.startsWith('/v/')) {
         return PublicSiteRedirectScreen.fromPath(path);
       }
@@ -59,7 +63,7 @@ class AppRouter {
             return PublicSiteRedirectScreen.fromPath(slugPath);
           }
 
-          if (uri.path == app || uri.path == home) {
+          if (uri.path == app || uri.path == home || uri.path == kesfet) {
             final index = uri.path == app ? 0 : 1;
             return HomeShellScreen(initialIndex: index);
           }
@@ -85,13 +89,16 @@ class AppRouter {
         builder: (context, state) => const HomeShellScreen(initialIndex: 1),
       ),
       GoRoute(
+        path: kesfet,
+        builder: (context, state) => const HomeShellScreen(initialIndex: 1),
+      ),
+      GoRoute(
         path: '/bookings/:slug',
         builder: (context, state) {
           final slug = state.pathParameters['slug'] ?? '';
           return BookingManagementScreen(storeSlug: slug);
         },
       ),
-      // Müşteri yüzü tek kaynak: Next.js. Flutter /v/* sadece yönlendirir.
       GoRoute(
         path: '/v/:slug/randevu/:token',
         builder: (context, state) {
@@ -150,7 +157,6 @@ class AppRouter {
     ],
   );
 
-  /// Müşteri Next.js URL'sini dış tarayıcıda açar (web + native).
   static Future<bool> openPublicUrl(
     BuildContext? context,
     String url, {
@@ -159,7 +165,6 @@ class AppRouter {
     final uri = Uri.tryParse(url.trim());
     if (uri == null) return false;
 
-    // Web'de aynı sekmede aç — mobilde dış tarayıcıda.
     if (kIsWeb) {
       webNavigateImpl(uri.toString());
       return true;
@@ -180,7 +185,6 @@ class AppRouter {
     return launched;
   }
 
-  // Centralized Navigators using GoRouter with standard Navigator fallbacks for isolated testing
   static void navigateToLanding(BuildContext context) {
     try {
       context.go(landing);
@@ -212,7 +216,6 @@ class AppRouter {
     }
   }
 
-  /// Ana kabuk. [initialIndex]: 0=Vitrinim, 1=Keşfet, 2=VixRex, 3=Profil.
   static void navigateToHomeShell(
     BuildContext context, {
     int initialIndex = 0,
@@ -261,7 +264,6 @@ class AppRouter {
     }
   }
 
-  /// Public vitrinden "Düzenle": her zaman Vitrinim sekmesine taze shell açar.
   static void navigateToMyVitrin(
     BuildContext context, {
     String? initialVitrinName,
@@ -317,8 +319,6 @@ class AppRouter {
     );
   }
 
-  /// Mevcut blog yazılarını listeler — yeni yazı ekleme ve var olanı
-  /// düzenleme buradan dallanır (bkz. [BlogPostListScreen]).
   static Future<dynamic> navigateToBlogPostList(
     BuildContext context, {
     required String slug,
@@ -345,7 +345,6 @@ class AppRouter {
     }
   }
 
-  /// OneSignal / bildirim tıklamasından randevu yönetimine gider.
   static void openBookingFromNotification(String slug) {
     final trimmed = slug.trim();
     if (trimmed.isEmpty) return;
@@ -377,7 +376,6 @@ class AppRouter {
     );
   }
 
-  /// Müşteri vitrini: her platformda Next.js public URL.
   static Future<void> navigateToPublicVitrin(
     BuildContext context,
     String slug,
@@ -425,8 +423,6 @@ class AppRouter {
         return;
       }
 
-      // Vitrin kiralandı ama tarayıcı oturumu kurulamadı: vitrin hesapta
-      // duruyor, kullanıcıyı boş bir tarayıcı sayfasına göndermeyelim.
       if (sonuc.ok) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -449,12 +445,9 @@ class AppRouter {
         return;
       }
 
-      // Tanımsız/geçici bir sorun: misafir yolu hâlâ çalışıyor, ona düş.
       if (!sonuc.misafirYolunaDus) return;
     }
 
-    // Misafir yolunda hafif bilgilendirme — kullanıcıyı engelleme,
-    // SAHİPLİK sayfasındaki uyarı zaten uyaracak.
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -472,12 +465,6 @@ class AppRouter {
     );
   }
 
-  /// Onboarding karşılaması → "Hazır Vitrin Seç". Keşfet'i yalnız kiralık
-  /// şablonlarla, sohbetin üstüne pushlanmış ayrı bir ekran olarak açar
-  /// (HomeShellScreen'in sekmesi DEĞİL — kullanıcı henüz vitrin
-  /// oluşturmadı, ana uygulama kabuğuna erken girmenin anlamı yok).
-  /// [onNoneMatch] "Uygun olan yok" düğmesine basılınca çağrılır; genelde
-  /// bu ekranı kapatıp sohbeti sıfırdan-oluştur yoluna devam ettirir.
   static Future<void> pushReadyTemplatePicker(
     BuildContext context, {
     required VoidCallback onNoneMatch,
@@ -510,8 +497,6 @@ class AppRouter {
   static void push(BuildContext context, String path) {
     try {
       context.push(path);
-    } catch (_) {
-      // Fallback for isolated testing/errors
-    }
+    } catch (_) {}
   }
 }

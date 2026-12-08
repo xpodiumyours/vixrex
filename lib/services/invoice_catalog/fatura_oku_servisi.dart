@@ -3,44 +3,64 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:vixrex/config/public_site_config.dart';
 import 'package:vixrex/core/result.dart';
-import 'package:vixrex/utils/failure.dart';
 import 'package:vixrex/models/detected_product.dart';
 import 'package:vixrex/models/invoice_product_draft.dart';
 import 'package:vixrex/models/ocr_catalog_result.dart';
+import 'package:vixrex/services/invoice_catalog/fatura_islem_servisi.dart';
+import 'package:vixrex/utils/failure.dart';
 
-/// Vixrex'in TEK fatura okuma ucunu (`/api/fatura-oku`) çağırır.
-///
-/// KASITLI OLARAK cihaz üstü OCR (Google ML Kit) veya yerel fatura satırı
-/// ayrıştırıcısı (InvoiceRowParser) KULLANMAZ. Fotoğraf doğrudan sunucuya
-/// gider; okuma (OpenAI gpt-5.6-luna) ve katalog eşleştirme orada, web'in
-/// kullandığı AYNI kodla yapılır.
-///
-/// 2026-09-26 mimari düzeltmesi: önceden telefon ve web iki ayrı "okuma
-/// beyni" kullanıyordu (telefon: 24 dosyalık yerel zincir; web: anahtarsız
-/// çalışmayan bir OpenAI ucu). Artık ikisi de bu tek servisten geçer.
 class FaturaOkuServisi {
   final http.Client? _httpClient;
   final String? _originOverride;
+  final FaturaIslemServisi? _islemServisi;
   final Duration requestTimeout;
+  final Duration pollInterval;
+  final Duration pollTimeout;
+  final Future<void> Function(Duration)? bekle;
 
   const FaturaOkuServisi({
     http.Client? httpClient,
     String? originOverride,
+    FaturaIslemServisi? islemServisi,
     this.requestTimeout = const Duration(seconds: 310),
+    this.pollInterval = FaturaIslemServisi.varsayilanYoklamaAraligi,
+    this.pollTimeout = FaturaIslemServisi.varsayilanYoklamaZamanAsimi,
+    this.bekle,
   }) : _httpClient = httpClient,
-       _originOverride = originOverride;
+       _originOverride = originOverride,
+       _islemServisi = islemServisi;
+
+  static bool pdfBaytiMi(List<int> bytes) {
+    return bytes.length >= 5 &&
+        bytes[0] == 0x25 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x44 &&
+        bytes[3] == 0x46 &&
+        bytes[4] == 0x2d;
+  }
 
   Future<Result<OcrCatalogResult>> oku({
     required List<int> imageBytes,
     required String storeSlug,
     required String editToken,
     String dosyaAdi = 'fatura.jpg',
+    FaturaIslemServisi? islemServisi,
+    FaturaBeklemeIptali? iptal,
   }) async {
     if (storeSlug.trim().isEmpty || editToken.trim().isEmpty) {
       return Result.failure(
         Failure('Vitrin henüz yayınlanmamış. Önce vitrinini yayınla.'),
       );
     }
+    if (iptal != null && iptal.iptalEdildi) {
+      return Result.failure(FaturaBeklemeIptalHatasi());
+    }
+
+    final temizDosyaAdi = dosyaAdi.trim();
+    final etkinDosyaAdi =
+        pdfBaytiMi(imageBytes) && !temizDosyaAdi.toLowerCase().endsWith('.pdf')
+            ? 'fatura.pdf'
+            : (temizDosyaAdi.isEmpty ? 'fatura.jpg' : temizDosyaAdi);
 
     final ownsClient = _httpClient == null;
     final client = _httpClient ?? http.Client();
@@ -55,15 +75,22 @@ class FaturaOkuServisi {
               http.MultipartFile.fromBytes(
                 'dosya',
                 imageBytes,
-                filename: dosyaAdi,
+                filename: etkinDosyaAdi,
               ),
             );
 
-      final cevap = await (() async {
-        final yanit = await client.send(istek);
-        final metin = await yanit.stream.bytesToString();
-        return (yanit, metin);
-      })().timeout(requestTimeout);
+      final cevap = await sureliVeIptalliCalistir(
+        () async {
+          final yanit = await client.send(istek);
+          final metin = await yanit.stream.bytesToString();
+          return (yanit, metin);
+        },
+        zamanAsimi: requestTimeout,
+        iptal: iptal,
+      );
+      if (cevap == null || (iptal != null && iptal.iptalEdildi)) {
+        return Result.failure(FaturaBeklemeIptalHatasi());
+      }
       final yanit = cevap.$1;
       final govdeMetni = cevap.$2;
 
@@ -78,8 +105,43 @@ class FaturaOkuServisi {
       }
 
       final govde = _govdeCoz(govdeMetni);
+      if (faturaYanitiHazirlaniyorMu(yanit.statusCode, govde)) {
+        final islemKimligi = faturaIslemKimligiCikar(govde);
+        if (islemKimligi == null) {
+          return Result.failure(
+            Failure('Fatura hazırlama yanıtında işlem kimliği eksik.'),
+          );
+        }
+        final etkinIslemServisi =
+            islemServisi ??
+            _islemServisi ??
+            FaturaIslemServisi(
+              httpClient: client,
+              originOverride: _originOverride,
+              pollInterval: pollInterval,
+              pollTimeout: pollTimeout,
+              bekle: bekle,
+            );
+        final yerelAyar = islemServisi == null && _islemServisi == null;
+        final beklenen = await etkinIslemServisi.sonucuBekle(
+          slug: storeSlug,
+          editToken: editToken,
+          islemKimligi: islemKimligi,
+          iptal: iptal,
+          pollIntervalOverride: yerelAyar ? pollInterval : null,
+          pollTimeoutOverride: yerelAyar ? pollTimeout : null,
+          bekleOverride: yerelAyar ? bekle : null,
+        );
+        if (beklenen.isFailure) {
+          return Result.failure(beklenen.failure!);
+        }
+        return cozumle(beklenen.data!);
+      }
       return cozumle(govde);
     } catch (_) {
+      if (iptal != null && iptal.iptalEdildi) {
+        return Result.failure(FaturaBeklemeIptalHatasi());
+      }
       return Result.failure(
         Failure('Fatura şu an okunamadı. İnternet bağlantını kontrol et.'),
       );
@@ -101,8 +163,6 @@ class FaturaOkuServisi {
         (govde['tedarikciVergiNo'] ?? '').toString().trim();
     final tedarikciAdres = (govde['tedarikciAdres'] ?? '').toString().trim();
     final tedarikciSite = (govde['tedarikciSite'] ?? '').toString().trim();
-    // Aynı belgenin kalıcı kanıt kaydı (P3). Telefon web ile aynı işlem
-    // kimliğini taşır; böylece iki yüzey aynı işten konuşur.
     final islemKimligi = (govde['islemKimligi'] ?? '').toString().trim();
 
     for (var i = 0; i < hamSatirlar.length; i++) {
@@ -171,7 +231,6 @@ class FaturaOkuServisi {
     }
 
     final hamAdet = sayi(satir['adet']);
-    // Fatura 2,5 KG ise bunu 2 adede yuvarlamak veri kaybidir.
     final adet = tamAdet(hamAdet);
     final alisFiyat = sayi(satir['alisBirimFiyat'])?.toDouble();
     final satirToplam = sayi(satir['satirToplam'])?.toDouble();
@@ -180,8 +239,6 @@ class FaturaOkuServisi {
     final katalog = satir['katalog'];
     final katalogVar = katalog is Map;
 
-    // Sunucunun verdiği kart hâli (kanıtlı / eksik / çelişki / iz yok).
-    // Sunucu vermezse kanıt gücünden türetilir — burada uydurulmaz.
     final kartDurumu = kartDurumuFromWire(satir['sonuc']);
     final celiski = satir['celiski'];
     final celiskiAdaylari = <InvoiceConflictCandidate>[];
@@ -237,10 +294,6 @@ class FaturaOkuServisi {
       );
     }
 
-    // Kanıt gücü: kod ya da barkod GERÇEK üretici kataloğunda bulunduysa
-    // "strong" — tahmin değil, doğrulanmış kayıt. Bulunamadıysa faturadaki
-    // okuma güvenine göre "partial"/"weak" — hiçbir zaman kendiliğinden
-    // "strong" olmaz.
     final urunGucu =
         katalogVar
             ? EvidenceStrength.strong
@@ -467,7 +520,6 @@ class FaturaOkuServisi {
       kartDurumu: kartDurumu,
       celiskiAdaylari: celiskiAdaylari,
       celiskiDayanak: celiskiDayanak.isEmpty ? null : celiskiDayanak,
-      // Esnaf yalnız satış fiyatını girer; faturadaki adet stok olarak alınır.
       stockConfirmed: sahipDurumu['stokOnaylandi'] == true,
       merchantApproved: sahipDurumu['onayli'] == true,
       salePrice: satisFiyati,

@@ -6,10 +6,12 @@
 -keep class io.flutter.**  { *; }
 -keep class io.flutter.plugins.**  { *; }
 
-# Google Play Core (split install, deferred components)
+# Google Play Core (split install, deferred components, in-app review, install referrer)
 -dontwarn com.google.android.play.core.splitcompat.SplitCompatApplication
 -dontwarn com.google.android.play.core.splitinstall.**
 -dontwarn com.google.android.play.core.tasks.**
+-keep class com.android.installreferrer.** { *; }
+-keep class com.google.android.play.core.review.** { *; }
 
 # Google ML Kit Text Recognition
 -keep class com.google.mlkit.vision.text.** { *; }
