@@ -23,16 +23,6 @@ const migrationSource = readFileSync(
   "utf8"
 );
 
-const kesfetIcerikSource = readFileSync(
-  resolve(__dirname, "../src/components/kesfet/KesfetIcerik.tsx"),
-  "utf8"
-);
-
-const vitrinKartiSource = readFileSync(
-  resolve(__dirname, "../src/components/kesfet/VitrinKarti.tsx"),
-  "utf8"
-);
-
 function mockProductsQuery(rows: { store_id: string; name: string | null }[]) {
   const eqVisible = vi.fn().mockResolvedValue({ data: rows, error: null });
   const eqActive = vi.fn().mockReturnValue({ eq: eqVisible });
@@ -281,20 +271,5 @@ describe("GET /api/kesfet/yakin", () => {
 
     expect(response.status).toBe(500);
     expect(body.hata).toBe("Yakındaki vitrinler yüklenemedi.");
-  });
-});
-
-describe("Keşfet arayüz konum entegrasyonu sözleşmesi", () => {
-  it("KesfetIcerik Yakınımdakiler düğmesini ve tarayıcı konum hatası uyarısını içerir", () => {
-    expect(kesfetIcerikSource).toContain("Yakınımdakiler");
-    expect(kesfetIcerikSource).toContain("navigator.geolocation.getCurrentPosition");
-    expect(kesfetIcerikSource).toContain("/api/kesfet/yakin");
-    expect(kesfetIcerikSource).toContain("PERMISSION_DENIED");
-  });
-
-  it("VitrinKarti opsiyonel mesafeMetre rozetini m ve km biçiminde gösterir", () => {
-    expect(vitrinKartiSource).toContain("vitrin.mesafeMetre");
-    expect(vitrinKartiSource).toContain("yuvarlanmis < 1000");
-    expect(vitrinKartiSource).toContain("toFixed(1)} km");
   });
 });

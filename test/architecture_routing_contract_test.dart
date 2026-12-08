@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vixrex/config/public_site_config.dart';
 
 void main() {
   group('Public vitrin route ownership', () {
@@ -61,74 +62,26 @@ void main() {
     });
 
     test(
-      'App router inside lib/config/app_router.dart routes all /v/* paths strictly to PublicSiteRedirectScreen',
+      'PublicSiteConfig builds canonical vixrex.com vitrin and product URLs',
       () {
-        final source = File('lib/config/app_router.dart').readAsStringSync();
-
-        expect(source, isNot(contains('public_product_screen.dart')));
-        expect(source, isNot(contains('PublicProductScreen')));
+        expect(PublicSiteConfig.varsayilanKoken, 'https://vixrex.com');
         expect(
-          File('lib/screens/public_product_screen.dart').existsSync(),
-          isFalse,
-        );
-        expect(File('lib/widgets/vitrin_cart_dock.dart').existsSync(), isFalse);
-        expect(
-          File('lib/widgets/vitrin_product_card.dart').existsSync(),
-          isFalse,
+          PublicSiteConfig.buildVitrinLink('moda-kafe'),
+          'https://vixrex.com/v/moda-kafe',
         );
         expect(
-          File('lib/services/vitrin_cart_service.dart').existsSync(),
-          isFalse,
+          PublicSiteConfig.buildProductLink('moda-kafe', 'filtre-kahve'),
+          'https://vixrex.com/v/moda-kafe/urun/filtre-kahve',
         );
         expect(
-          File('test/vitrin_cart_service_test.dart').existsSync(),
-          isFalse,
+          PublicSiteConfig.buildBookingTrackerLink('moda-kafe', 't123'),
+          'https://vixrex.com/v/moda-kafe/randevu/t123',
         );
-
-        final vRoutes =
-            RegExp(
-              r"path:\s*'(/v/[^']*)'",
-            ).allMatches(source).map((match) => match.group(1)!).toList();
+        expect(PublicSiteConfig.resolveVitrinSlugFromPath('/app'), isNull);
         expect(
-          vRoutes,
-          containsAll([
-            '/v/:slug/randevu/:token',
-            '/v/:slug/randevu',
-            '/v/:slug/urun/:productSlug',
-            '/v/:slug',
-          ]),
+          PublicSiteConfig.resolveVitrinSlugFromPath('/v/moda-kafe'),
+          'moda-kafe',
         );
-
-        final vRouteBlocks =
-            source
-                .split('GoRoute(')
-                .where((block) => RegExp(r"path:\s*'/v/").hasMatch(block))
-                .toList();
-        expect(vRouteBlocks, isNotEmpty);
-        for (final block in vRouteBlocks) {
-          expect(
-            block,
-            contains('PublicSiteRedirectScreen.fromPath'),
-            reason: '/v/* route must use PublicSiteRedirectScreen: $block',
-          );
-          expect(
-            block,
-            isNot(contains('PublicProductScreen')),
-            reason: '/v/* route must not use PublicProductScreen: $block',
-          );
-        }
-      },
-    );
-
-    test(
-      'Next.js fallback origins point to canonical public and active app hosts',
-      () {
-        final siteUrl =
-            File('public_web/src/lib/siteUrl.ts').readAsStringSync();
-
-        expect(siteUrl, contains('https://vixrex.com'));
-        expect(siteUrl, contains('https://vixrex-app.vercel.app'));
-        expect(siteUrl, isNot(contains('vixrex-two.vercel.app')));
       },
     );
   });

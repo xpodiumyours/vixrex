@@ -2,14 +2,49 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { supabase } from "@/lib/supabase";
 import { sahipYetkisi } from "@/lib/faturaYetki";
+import { setOwnerSessionCookie } from "@/lib/guestDeviceSession";
+import { ureticiIzinOnbelleginiTemizle } from "@/lib/faturaGorselHakDenetimi";
+import { fingerprintClient, getClientIp } from "@/lib/rentDemoSecurity";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import {
   fetchSupplierPermissionRequest,
+  invalidateSupplierPermissionRequestCache,
+  sanitizePermissionText,
   SUPPLIER_PERMISSION_TOKEN_RE,
   SUPPLIER_PERMISSION_UUID_RE,
 } from "@/lib/supplierPermissionRequest";
 
 export const dynamic = "force-dynamic";
+
+async function checkPermissionRateLimit(
+  request: NextRequest,
+  action: "create" | "approve",
+): Promise<NextResponse | null> {
+  try {
+    const admin = getSupabaseAdmin();
+    const rpc = (admin as unknown as {
+      rpc?: (...args: unknown[]) => Promise<{ data?: unknown; error?: unknown } | undefined>;
+    }).rpc;
+    if (typeof rpc !== "function") return null;
+    const clientHash = fingerprintClient(getClientIp(request));
+    const rpcSonuc = await admin.rpc("consume_assistant_request", {
+      p_client_key: `izin_talebi:${action}:${clientHash}`,
+      p_max_requests: 30,
+      p_window_seconds: 3600,
+    });
+    if (!rpcSonuc || rpcSonuc.error) return null;
+    const limit = Array.isArray(rpcSonuc.data) ? rpcSonuc.data[0] : rpcSonuc.data;
+    if (limit && typeof limit === "object" && (limit as { allowed?: unknown }).allowed === false) {
+      return NextResponse.json(
+        { hata: "Çok fazla izin işlemi yapıldı. Lütfen biraz sonra tekrar deneyin." },
+        { status: 429 },
+      );
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 function extractUuidList(value: unknown): string[] | null {
   if (value === undefined || value === null) return [];
@@ -40,11 +75,9 @@ export async function POST(request: NextRequest) {
   }
 
   const slug = typeof body.slug === "string" ? body.slug.trim() : "";
-  const brand = typeof body.brand === "string" ? body.brand.trim() : "";
-  const supplierName =
-    typeof body.supplierName === "string" && body.supplierName.trim()
-      ? body.supplierName.trim()
-      : brand;
+  const brand = sanitizePermissionText(body.brand);
+  const cleanedSupplier = sanitizePermissionText(body.supplierName);
+  const supplierName = cleanedSupplier || brand;
 
   if (!slug) {
     return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 422 });
@@ -80,6 +113,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
   }
 
+  const rateLimited = await checkPermissionRateLimit(request, "create");
+  if (rateLimited) return rateLimited;
+
   const admin = getSupabaseAdmin();
   let resolvedEditToken = headerEditToken;
   if (!resolvedEditToken) {
@@ -94,7 +130,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Vitrin yetkisi doğrulanamadı." }, { status: 401 });
   }
 
-  const { data: token, error } = await admin.rpc("create_supplier_permission_request", {
+  const rpcYanit = await admin.rpc("create_supplier_permission_request", {
     p_store_id: yetki.storeId,
     p_edit_token: resolvedEditToken,
     p_supplier_name: supplierName,
@@ -102,6 +138,8 @@ export async function POST(request: NextRequest) {
     p_line_ids: lineIds,
     p_product_ids: productIds,
   });
+  const token = rpcYanit?.data;
+  const error = rpcYanit?.error;
 
   if (error || typeof token !== "string" || !SUPPLIER_PERMISSION_TOKEN_RE.test(token)) {
     return NextResponse.json(
@@ -110,10 +148,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json(
+  const response = NextResponse.json(
     { token, url: `/izin-talebi/${token}` },
     { status: 201, headers: { "Cache-Control": "private, no-store" } },
   );
+  if (yetki.yeniOturumCerez) {
+    setOwnerSessionCookie(response, yetki.yeniOturumCerez);
+  }
+  return response;
 }
 
 export async function GET(request: NextRequest) {
@@ -149,6 +191,9 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ hata: "Geçersiz izin talebi bağlantısı." }, { status: 400 });
   }
 
+  const rateLimited = await checkPermissionRateLimit(request, "approve");
+  if (rateLimited) return rateLimited;
+
   const { data, error } = await supabase.rpc("approve_supplier_permission_request", {
     p_token: token,
   });
@@ -181,6 +226,9 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ hata: "İzin onayı tamamlanamadı." }, { status: 400 });
   }
 
+  invalidateSupplierPermissionRequestCache(token);
+  ureticiIzinOnbelleginiTemizle();
+
   try {
     const admin = getSupabaseAdmin();
     const { data: talep } = await admin
@@ -190,6 +238,7 @@ export async function PUT(request: NextRequest) {
       .maybeSingle();
     const storeId = typeof talep?.store_id === "string" ? talep.store_id : "";
     if (storeId) {
+      ureticiIzinOnbelleginiTemizle(storeId);
       const { data: magaza } = await admin
         .from("stores")
         .select("slug")

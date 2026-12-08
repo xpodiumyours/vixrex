@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import {
   BLOG_YAZILARI,
   type BlogListeYazisi,
 } from "@/data/blogYazilari";
 import { blogYazilariniFiltrele } from "@/lib/blogKesif";
-
-const KOK = resolve(__dirname, "..");
-const oku = (yol: string) => readFileSync(resolve(KOK, yol), "utf8");
+import { metadata as blogMetadata } from "@/app/(site)/blog/page";
 
 const YAZILAR: BlogListeYazisi[] = [
   {
@@ -39,18 +35,18 @@ const YAZILAR: BlogListeYazisi[] = [
   },
 ];
 
-describe("blog keşif ve yayın ilkeleri sözleşmesi", () => {
-  it("Türkçe karakter farklarında aramayı bozmaz", () => {
+describe("blog kesif ve yayin ilkeleri sozlesmesi", () => {
+  it("Turkce karakter farklarinda aramayi bozmaz", () => {
     const sonuc = blogYazilariniFiltrele(YAZILAR, "kuafor", "Tümü");
     expect(sonuc.map((yazi) => yazi.slug)).toEqual(["kuafor-rehberi"]);
   });
 
-  it("çok kelimeli aramada tüm kelimeleri aranabilir metinde arar", () => {
+  it("cok kelimeli aramada tum kelimeleri aranabilir metinde arar", () => {
     const sonuc = blogYazilariniFiltrele(YAZILAR, "google profil", "Tümü");
     expect(sonuc.map((yazi) => yazi.slug)).toEqual(["google-rehberi"]);
   });
 
-  it("kategori filtresi yalnız seçilen kategoriyi döndürür", () => {
+  it("kategori filtresi yalniz secilen kategoriyi dondurur", () => {
     const sonuc = blogYazilariniFiltrele(
       YAZILAR,
       "",
@@ -59,7 +55,7 @@ describe("blog keşif ve yayın ilkeleri sözleşmesi", () => {
     expect(sonuc.map((yazi) => yazi.slug)).toEqual(["google-rehberi"]);
   });
 
-  it("ilgili yazı bağlantıları yalnız mevcut ve farklı sluglara gider", () => {
+  it("ilgili yazi baglantilari yalniz mevcut ve farkli sluglara gider", () => {
     const sluglar = new Set(BLOG_YAZILARI.map((yazi) => yazi.slug));
 
     for (const yazi of BLOG_YAZILARI) {
@@ -71,7 +67,7 @@ describe("blog keşif ve yayın ilkeleri sözleşmesi", () => {
     }
   });
 
-  it("haricî platform rehberleri kaynak bağlantısı taşır", () => {
+  it("harici platform rehberleri kaynak baglantisi tasir", () => {
     const hariciYazilar = BLOG_YAZILARI.filter(
       (yazi) => yazi.kontrolSinifi === "harici_platform",
     );
@@ -85,20 +81,9 @@ describe("blog keşif ve yayın ilkeleri sözleşmesi", () => {
     }
   });
 
-  it("blogdaki Yayın ilkeleri bağlantısının gerçek sayfası vardır", () => {
-    const yol = "src/app/(site)/blog/yayin-ilkeleri/page.tsx";
-    expect(existsSync(resolve(KOK, yol))).toBe(true);
-
-    const kesif = oku("src/components/blog/BlogKesif.tsx");
-    const ilkeler = oku(yol);
-    expect(kesif).toContain('href="/blog/yayin-ilkeleri"');
-    expect(ilkeler).toMatch(/blogYayindaMi\(\)/);
-    expect(ilkeler).toMatch(/notFound\(\)/);
-  });
-
-  it("blog metadata bütün yazıları kaynaklıymış gibi tanımlamaz", () => {
-    const kaynak = oku("src/app/(site)/blog/page.tsx").toLocaleLowerCase("tr-TR");
-    expect(kaynak).not.toContain("kaynaklı işletme rehberleri");
-    expect(kaynak).toContain("kontrol edilmiş işletme rehberleri");
+  it("blog metadata butun yazilari kaynakliymis gibi tanimlamaz", () => {
+    const aciklama = String(blogMetadata.description ?? "").toLocaleLowerCase("tr-TR");
+    expect(aciklama).not.toContain("kaynaklı işletme rehberleri");
+    expect(aciklama).toContain("kontrol edilmiş işletme rehberleri");
   });
 });

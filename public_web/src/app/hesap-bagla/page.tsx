@@ -63,6 +63,7 @@ export default function HesapBaglaPage() {
             body: JSON.stringify({
               slug,
               providerToken: session.provider_token,
+              direction: "one_click",
             }),
           });
         } catch {

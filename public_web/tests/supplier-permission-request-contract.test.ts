@@ -189,7 +189,12 @@ describe("/api/izin-talebi ucu", () => {
 
   it("POST: gecerli esnaf yetkisi ile 64 karakter hex token uretir", async () => {
     mockSahipYetkisi.mockResolvedValueOnce({ tamam: true, storeId: STORE_ID, slug: "bayi" });
-    mockAdminRpc.mockResolvedValueOnce({ data: VALID_TOKEN, error: null });
+    mockAdminRpc.mockImplementation(async (fn: string) => {
+      if (fn === "consume_assistant_request") {
+        return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
+      }
+      return { data: VALID_TOKEN, error: null };
+    });
 
     const res = await POST(
       new NextRequest("http://localhost/api/izin-talebi", {
