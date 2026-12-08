@@ -48,7 +48,7 @@ export function sanitizePermissionText(value: unknown): string {
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
     .replace(/\b\d{10,11}\b/g, "")
     .replace(
-      /(?:al[ıiIİ][şsŞS]|toptan|maliyet|birim\s*fiyat|sat[ıiIİ]r\s*toplam|fatura\s*tutar|toplam\s*tutar|mal\s*bedeli|[öoÖO]denecek(?:\s*tutar)?|unit\s*price|purchase\s*price|line\s*total|[iİıI]skonto|[iİıI]ndirim|vade|tevkifat|cari(?:\s*kod)?|[iİıI]rsaliye|ettn|vkn|tckn|verg[iıIİ]\s*(?:no|numaras[ıiIİ]|dairesi))[^,\n;]*/gi,
+      /(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])(?:al[ıiIİ][şsŞS]|toptan|maliyet|birim\s*fiyat|sat[ıiIİ]r\s*toplam|fatura\s*tutar[ıiIİ]?|toplam\s*tutar|mal\s*bedeli|[öoÖO]denecek(?:\s*tutar)?|unit\s*price|purchase\s*price|line\s*total|[iİıI]skonto|[iİıI]ndirim|vade|tevkifat|cari(?:\s*kod)?|[iİıI]rsaliye|ettn|vkn|tckn|verg[iıIİ]\s*(?:no|numaras[ıiIİ]|dairesi))(?![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])[^,\n;]*/gi,
       "",
     )
     .replace(/(?:\s*[,;]\s*)+/g, ", ")

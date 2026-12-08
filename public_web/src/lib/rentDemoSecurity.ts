@@ -1,7 +1,45 @@
 import { createHmac } from "node:crypto";
 
 const DEV_FALLBACK_SALT = "vixrex-yerel-gelistirme-ip-hash-tuzu-sir-degil";
-const SHARED_WIFI_MAX_SLOTS = 4;
+
+function expandIpv6Prefix64(rawV6: string): string | null {
+  const withoutZone = (rawV6.split("%")[0] ?? rawV6).trim().toLowerCase();
+  if (!withoutZone) return null;
+
+  let working = withoutZone;
+  const lastColon = working.lastIndexOf(":");
+  if (lastColon !== -1 && working.slice(lastColon + 1).includes(".")) {
+    const v4Part = working.slice(lastColon + 1);
+    const octets = v4Part.split(".").map((n) => Number(n));
+    if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return null;
+    }
+    const hi = ((octets[0]! << 8) | octets[1]!).toString(16);
+    const lo = ((octets[2]! << 8) | octets[3]!).toString(16);
+    working = `${working.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+
+  const doubleColonParts = working.split("::");
+  if (doubleColonParts.length > 2) return null;
+
+  let hextets: string[];
+  if (doubleColonParts.length === 2) {
+    const left = doubleColonParts[0] ? doubleColonParts[0].split(":") : [];
+    const right = doubleColonParts[1] ? doubleColonParts[1].split(":") : [];
+    const missing = 8 - (left.length + right.length);
+    if (missing < 1) return null;
+    hextets = [...left, ...Array.from({ length: missing }, () => "0"), ...right];
+  } else {
+    hextets = working.split(":");
+    if (hextets.length !== 8) return null;
+  }
+
+  if (hextets.some((h) => !/^[0-9a-f]{1,4}$/.test(h))) return null;
+  return hextets
+    .slice(0, 4)
+    .map((h) => h.padStart(4, "0"))
+    .join(":");
+}
 
 export function normalizeClientIp(rawIp: string): string {
   const trimmed = rawIp.trim().toLowerCase();
@@ -11,9 +49,7 @@ export function normalizeClientIp(rawIp: string): string {
     return v4Mapped;
   }
   if (v4Mapped.includes(":")) {
-    const cleanV6 = v4Mapped.split("%")[0] ?? v4Mapped;
-    const segments = cleanV6.split(":").filter((_, i, arr) => i < 4 || arr.length <= 4);
-    return segments.slice(0, 4).join(":") || "unknown";
+    return expandIpv6Prefix64(v4Mapped) ?? "unknown";
   }
   return v4Mapped;
 }
@@ -46,6 +82,21 @@ export function fingerprintClient(ip: string): string {
   return createHmac("sha256", secret).update(normalizeClientIp(ip)).digest("hex");
 }
 
+function classifyDeviceFamily(request: Request): "mobile" | "desktop" | null {
+  const chMobile = (request.headers.get("sec-ch-ua-mobile") ?? "").trim();
+  const chPlatform = (request.headers.get("sec-ch-ua-platform") ?? "").toLowerCase();
+  const ua = (request.headers.get("user-agent") ?? "").toLowerCase();
+  if (!chPlatform && !ua) return null;
+  if (
+    chMobile === "?1" ||
+    /android|ios|iphone|ipad|mobile/.test(chPlatform) ||
+    /android|iphone|ipad|mobile/.test(ua)
+  ) {
+    return "mobile";
+  }
+  return "desktop";
+}
+
 export function fingerprintSharedNetworkClient(
   request: Request,
   options?: { recaptchaVerified?: boolean },
@@ -54,18 +105,12 @@ export function fingerprintSharedNetworkClient(
   if (!options?.recaptchaVerified) {
     return fingerprintClient(ip);
   }
-  const ua = (request.headers.get("user-agent") ?? "").trim().slice(0, 180);
-  const chUa = (request.headers.get("sec-ch-ua-platform") ?? "").trim().slice(0, 40);
-  const lang = (request.headers.get("accept-language") ?? "").trim().slice(0, 40);
-  if (!ua && !chUa) {
+  const family = classifyDeviceFamily(request);
+  if (!family) {
     return fingerprintClient(ip);
   }
   const secret = resolveHmacSecret();
-  const deviceDigest = createHmac("sha256", secret)
-    .update(`${ua}|${chUa}|${lang}`)
-    .digest();
-  const slot = deviceDigest[0]! % SHARED_WIFI_MAX_SLOTS;
   return createHmac("sha256", secret)
-    .update(`${ip}#slot:${slot}`)
+    .update(`${ip}#family:${family}`)
     .digest("hex");
 }
