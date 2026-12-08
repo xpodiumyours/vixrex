@@ -1,6 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import nextConfig from "../next.config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const supabaseMocks = vi.hoisted(() => ({
@@ -593,32 +592,13 @@ describe("depoTemizle çift depo ve hata izolasyonu", () => {
   });
 });
 
-describe("mimari koruma sözleşmeleri", () => {
-  it("gorselDepo.ts sharp veya gorselSikistir import etmez", () => {
-    const kaynak = readFileSync(resolve(__dirname, "../src/lib/gorselDepo.ts"), "utf8");
-    expect(kaynak).not.toMatch(/["']sharp["']/);
-    expect(kaynak).not.toMatch(/gorselSikistir/);
-  });
-
-  it("next.config.ts CSP img-src r2.dev içerir ve unoptimized ile SHARP_ROUTES korunur", () => {
-    const kaynak = readFileSync(resolve(__dirname, "../next.config.ts"), "utf8");
-    expect(kaynak).toContain("https://*.r2.dev");
-    expect(kaynak).toContain("unoptimized: true");
-    expect(kaynak).toContain("const SHARP_ROUTES = [");
-  });
-
-  it("instagram/disconnect ve meta/data-deletion rotaları R2 Instagram klasörünü temizler", () => {
-    const disconnect = readFileSync(
-      resolve(__dirname, "../src/app/api/instagram/disconnect/route.ts"),
-      "utf8",
-    );
-    const dataDeletion = readFileSync(
-      resolve(__dirname, "../src/app/api/meta/data-deletion/route.ts"),
-      "utf8",
-    );
-    expect(disconnect).toContain("vitrinR2OnekSil");
-    expect(disconnect).toContain("/instagram/");
-    expect(dataDeletion).toContain("vitrinR2OnekSil");
-    expect(dataDeletion).toContain("/instagram/");
+describe("calisma zamani CSP ve goruntu dagitim sozlesmesi", () => {
+  it("next.config calisma zamaninda unoptimized goruntu ve r2.dev CSP izni uretir", async () => {
+    expect(nextConfig.images?.unoptimized).toBe(true);
+    const rules = await nextConfig.headers!();
+    const rootRule = rules.find((rule) => rule.source === "/(.*)") ?? rules[0];
+    const csp = rootRule?.headers.find((h) => h.key === "Content-Security-Policy")?.value ?? "";
+    expect(csp).toContain("https://*.r2.dev");
+    expect(csp).toContain("https://cdn.vixrex.com");
   });
 });

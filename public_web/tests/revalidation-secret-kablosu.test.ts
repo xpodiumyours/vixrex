@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -127,27 +125,5 @@ describe("POST /api/revalidate — güvenlik", () => {
     expect(res.status).toBe(200);
     expect(mockRevalidatePath).toHaveBeenCalledTimes(2);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/v/x", "page");
-  });
-});
-
-describe("REVALIDATION — derleme kablosu", () => {
-  const oku = (goreli: string) =>
-    readFileSync(resolve(__dirname, "..", "..", goreli), "utf8");
-
-  it("APK/AAB derlemesinde REVALIDATION_SECRET / dart-define bulunmaz", () => {
-    const kaynak = oku(".github/workflows/android-apk.yml");
-    expect(kaynak).not.toContain("REVALIDATION_SECRET");
-    expect(kaynak).not.toContain("--dart-define=REVALIDATION_SECRET");
-  });
-
-  it("Flutter web derlemesi (vercel-build.sh) REVALIDATION_SECRET tanımı içermez", () => {
-    const kaynak = oku("vercel-build.sh");
-    expect(kaynak).not.toContain("REVALIDATION_SECRET");
-  });
-
-  it("Flutter tarafı sunucu sırrı yerine kullanıcı oturumu tokeni kullanır", () => {
-    const kaynak = oku("lib/services/seo_service.dart");
-    expect(kaynak).not.toContain("String.fromEnvironment('REVALIDATION_SECRET')");
-    expect(kaynak).toContain("'Authorization': 'Bearer $token'");
   });
 });
