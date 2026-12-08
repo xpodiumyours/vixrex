@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import { OWNER_SESSION_COOKIE, signOwnerSession, verifyOwnerSession } from "@/lib/ownerSession";
 import {
   clearGuestDeviceCookie,
   renewOwnerSessionFromGuestDevice,
@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
     process.env.SUPABASE_PUBLISHABLE_KEY ||
     "";
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return NextResponse.json({ hata: "Sunucu yapılandırması eksik." }, { status: 500 });
+  }
   const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${bearerToken}` } },
@@ -74,9 +77,11 @@ export async function POST(request: NextRequest) {
 
   // İmzalı çerezin yanında canlı owner_sessions kaydını da doğrula.
   // Google yönlendirmesi sırasında kısa oturum düştüyse 14 günlük cihaz bağından yenile.
-  let { error: oturumHatasi } = await supabaseUser.rpc("extend_owner_session", {
-    p_session_token: ownerSession.sessionToken,
-  });
+  let { error: oturumHatasi } = yenilenenCerez
+    ? { error: null }
+    : await supabaseUser.rpc("extend_owner_session", {
+        p_session_token: ownerSession.sessionToken,
+      });
   if (oturumHatasi && !yenilenenCerez) {
     const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
     if (yenilenen) {
@@ -108,7 +113,16 @@ export async function POST(request: NextRequest) {
   }
   if (vitrin.user_id === user.id) {
     const response = NextResponse.json({ tamam: true, slug });
-    if (yenilenenCerez) setOwnerSessionCookie(response, yenilenenCerez);
+    const tazeCerez =
+      yenilenenCerez ??
+      (() => {
+        try {
+          return signOwnerSession(ownerSession.storeId, slug, ownerSession.sessionToken);
+        } catch {
+          return null;
+        }
+      })();
+    if (tazeCerez) setOwnerSessionCookie(response, tazeCerez);
     clearGuestDeviceCookie(response);
     return response;
   }
@@ -142,7 +156,16 @@ export async function POST(request: NextRequest) {
   }
 
   const response = NextResponse.json({ tamam: true, slug });
-  if (yenilenenCerez) setOwnerSessionCookie(response, yenilenenCerez);
+  const tazeCerez =
+    yenilenenCerez ??
+    (() => {
+      try {
+        return signOwnerSession(ownerSession.storeId, slug, ownerSession.sessionToken);
+      } catch {
+        return null;
+      }
+    })();
+  if (tazeCerez) setOwnerSessionCookie(response, tazeCerez);
   clearGuestDeviceCookie(response);
   return response;
 }

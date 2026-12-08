@@ -293,6 +293,7 @@ describe("Google tek tık konum ve ürün kartı tam adres paketi", () => {
 
     expect(single.offers?.availableAtOrFrom).toEqual({
       "@type": "Store",
+      "@id": "https://vixrex.com/v/mercan-ticaret#store",
       name: "Mercan Ticaret",
       branchCode: "VIXREX-AABBCCDD",
       url: "https://vixrex.com/v/mercan-ticaret",

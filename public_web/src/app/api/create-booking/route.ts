@@ -174,7 +174,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: { message: "Geçersiz hizmet ücreti." } }, { status: 400 });
       }
     } else if (typeof body.servicePrice === "string") {
-      const cleaned = body.servicePrice.replace(/\s*(?:TL|₺|TRY)\s*$/i, "").trim();
+      const cleaned = body.servicePrice.replace(/^\s*(?:TL|₺|TRY)\s*|\s*(?:TL|₺|TRY)\s*$/gi, "").trim();
       if (cleaned && (/^-/.test(cleaned) || Number.isNaN(Number(cleaned.replace(/\./g, "").replace(",", "."))))) {
         const simple = Number(cleaned.replace(",", "."));
         if (!Number.isFinite(simple) || simple < 0) {

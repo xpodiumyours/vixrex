@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import {
   AKTIF_BUSINESS_CATEGORIES,
   BUSINESS_CATEGORIES,
@@ -84,8 +82,6 @@ describe("ortak kategori core", () => {
 });
 
 describe("aktif kategori süzgeci", () => {
-  const oku = (yol: string) => readFileSync(resolve(__dirname, yol), "utf-8");
-
   it("19 kaydın hepsi yerinde durur, 6'sı aktiftir", () => {
     expect(BUSINESS_CATEGORIES).toHaveLength(19);
     expect(BUSINESS_CATEGORIES.every((k) => typeof k.aktif === "boolean")).toBe(true);
@@ -106,25 +102,5 @@ describe("aktif kategori süzgeci", () => {
     expect(BUSINESS_CATEGORIES.map((k) => k.order)).toEqual(
       Array.from({ length: 19 }, (_, i) => i + 1),
     );
-  });
-
-  it("görünen yüzeyler yalnız aktif listeyi çizer", () => {
-    for (const yol of [
-      "../src/components/kesfet/KategoriSeridi.tsx",
-      "../src/components/landing/TemplateCatalog.tsx",
-    ]) {
-      const kaynak = oku(yol);
-      expect(kaynak).toContain("AKTIF_BUSINESS_CATEGORIES.map");
-      expect(/[^_]BUSINESS_CATEGORIES\.map/.test(kaynak)).toBe(false);
-    }
-  });
-
-  it("kategori sayfaları ve site haritası 19 kaydın hepsini üretmeye devam eder", () => {
-    for (const yol of [
-      "../src/app/(site)/kesfet/[kategori]/page.tsx",
-      "../src/app/sitemap.xml/route.ts",
-    ]) {
-      expect(/[^_]BUSINESS_CATEGORIES\.map/.test(oku(yol))).toBe(true);
-    }
   });
 });

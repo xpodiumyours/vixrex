@@ -262,6 +262,39 @@ describe("maliyet-egress-bekcisi", () => {
     expect(result.stdout).toContain("OK:");
   });
 
+  it("src/lib icinde resmi Google API cagrisi AbortSignal.timeout ile yazildiginda ve rota tarafindan kullanildiginda exit 0 verir", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "merchantHelper.ts"),
+      'export async function syncMerchant() { return fetch("https://merchantapi.googleapis.com/products/v1/accounts/1/productInputs:insert", { signal: AbortSignal.timeout(8000) }); }\n',
+      "utf8",
+    );
+    const apiDir = path.join(tempRoot, "src", "app", "api", "merchant-test");
+    fs.mkdirSync(apiDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(apiDir, "route.ts"),
+      'import { syncMerchant } from "@/lib/merchantHelper";\nexport const HOST = "merchantapi.googleapis.com";\nexport async function POST() { return syncMerchant(); }\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("OK:");
+  });
+
+  it("src/lib icinde dis Google API fetch cagrisinda zaman asimi yoksa reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "merchantNoTimeout.ts"),
+      'export async function badCall() { return fetch("https://merchantapi.googleapis.com/products/v1/accounts/1/productInputs:insert"); }\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("AbortSignal.timeout");
+  });
+
   it("src/lib/invoiceScraper.ts icinde cheerio veya og:image kullanildiginda reddeder", () => {
     const tempRoot = createTempPublicWebCopy();
     fs.writeFileSync(

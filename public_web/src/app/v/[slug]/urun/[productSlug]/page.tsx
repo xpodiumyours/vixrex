@@ -17,7 +17,9 @@ import { gorselIzinBekliyorMu } from "@/lib/faturaGorselHakDenetimi";
 import {
   buildLocalBusinessSeller,
   buildPhysicalProductStructuredData,
+  buildProductVideoStructuredData,
   parseProductPriceAmount,
+  resolveProductYouTubeUrl,
   type SellerLocation,
 } from "@/lib/productStructuredData";
 import type { RichProductItem } from "@/lib/richProductItem";
@@ -102,7 +104,7 @@ async function _getProductData(slug: string, productSlug: string) {
     const { data: productRow } = await supabase
       .from("products")
       .select(
-        "id,name,slug,description,price_text,price_amount,old_price_amount,badge_tag,fulfillment_region,currency,stock_status,stock_quantity,brand,barcode,metadata,variants,seo_title,seo_description,image_urls,category_id,is_visible,is_active,source_type",
+        "id,name,slug,description,price_text,price_amount,old_price_amount,badge_tag,fulfillment_region,currency,stock_status,stock_quantity,brand,barcode,metadata,variants,seo_title,seo_description,image_urls,category_id,is_visible,is_active,source_type,created_at,updated_at",
       )
       .eq("store_id", store.id)
       .eq("slug", productSlug)
@@ -176,10 +178,12 @@ async function _getProductData(slug: string, productSlug: string) {
       gorselIzinBekliyor,
     };
 
+    const rawDates = productRow as { updated_at?: string | null; created_at?: string | null };
     return {
       store,
       product,
       productSlug: productRow.slug,
+      videoUploadDate: rawDates.updated_at || rawDates.created_at || null,
     };
   }
 
@@ -267,7 +271,7 @@ export default async function ProductDetailPage(props: PageProps) {
   const data = await getProductData(params.slug, params.productSlug);
   if (!data) notFound();
 
-  const { store, product, productSlug } = data;
+  const { store, product, productSlug, videoUploadDate } = data;
   const isOwner = await resolveIsOwner(params.slug, store.id);
   const telifMaskeli = !isOwner && Boolean(product.gorselIzinBekliyor);
   const maskedProduct: RichProductItem = telifMaskeli
@@ -285,10 +289,10 @@ export default async function ProductDetailPage(props: PageProps) {
   const storeUrl = `/v/${store.slug}`;
   const resolvedStoreMapsUrl =
     normalizeExternalUrl(store.google_business_link) ||
-    (typeof store.latitude === "number" && typeof store.longitude === "number"
-      ? `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`
-      : store.address
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
+    (store.address
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
+      : typeof store.latitude === "number" && typeof store.longitude === "number"
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name} ${store.latitude},${store.longitude}`)}`
         : null);
   const storeLocation: SellerLocation = {
     url: buildSiteUrl(storeUrl),
@@ -366,9 +370,19 @@ export default async function ProductDetailPage(props: PageProps) {
         productUrl: publicUrl,
         storeName: store.name,
         description: productDescription,
-        images,
+        images: productImages,
         storeLocation,
       });
+  const youtubeVideoUrl = telifMaskeli ? null : resolveProductYouTubeUrl(maskedProduct.metadata);
+  const videoJsonLd = youtubeVideoUrl
+    ? buildProductVideoStructuredData({
+        productName: product.name,
+        description: productDescription,
+        productUrl: publicUrl,
+        videoUrl: youtubeVideoUrl,
+        uploadDate: videoUploadDate,
+      })
+    : null;
 
   const storeJsonLd =
     store.address || store.district_name || store.province_name
@@ -377,7 +391,9 @@ export default async function ProductDetailPage(props: PageProps) {
           "@type": "LocalBusiness",
           "@id": `${buildSiteUrl(storeUrl)}#store`,
           name: store.name,
+          branchCode: storeLocation.branchCode || undefined,
           url: buildSiteUrl(storeUrl),
+          hasMap: resolvedStoreMapsUrl || undefined,
           image: store.logo_url || store.shelf_image_url || undefined,
           address: {
             "@type": "PostalAddress",
@@ -431,6 +447,12 @@ export default async function ProductDetailPage(props: PageProps) {
           dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(storeJsonLd) }}
         />
       ) : null}
+      {videoJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(videoJsonLd) }}
+        />
+      ) : null}
       <ProductDetailExperience
         product={maskedProduct}
         images={images}
@@ -449,6 +471,21 @@ export default async function ProductDetailPage(props: PageProps) {
         storeMapsUrl={resolvedStoreMapsUrl}
         isOwner={isOwner}
       />
+
+      {videoJsonLd ? (
+        <section className="mx-auto max-w-5xl px-4 pb-8">
+          <div className="aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 bg-black">
+            <iframe
+              src={videoJsonLd.embedUrl}
+              title={`${product.name} ürün videosu`}
+              loading="lazy"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          </div>
+        </section>
+      ) : null}
 
       <VitrinCartDock
         storeSlug={store.slug}
