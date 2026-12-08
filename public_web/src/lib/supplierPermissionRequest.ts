@@ -55,7 +55,7 @@ const KURAL32_TERIM_ACIK =
   "[iİıI]skonto|[iİıI]nd[ıiIİ]r[ıiIİ]m|vade|tevk[ıiIİ]fat|" +
   "car[ıiIİ](?:\\s*kod[uU]?)?|" +
   "[iİıI]rsal[ıiIİ]ye|" +
-  "[iİıI]ban|ettn|vkn|tckn|" +
+  "ettn|vkn|tckn|" +
   "tc\\s*k[ıiIİ]ml[ıiIİ]k(?:\\s*no)?|" +
   "verg[iıIİ]\\s*(?:no|numaras[ıiIİ]|da[ıiIİ]res[ıiIİ])" +
   ")";

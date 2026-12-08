@@ -22,16 +22,18 @@ async function checkPermissionRateLimit(
 ): Promise<NextResponse | null> {
   try {
     const admin = getSupabaseAdmin();
-    const rpc = (admin as unknown as { rpc?: (...args: unknown[]) => Promise<{ data?: unknown; error?: unknown }> }).rpc;
+    const rpc = (admin as unknown as {
+      rpc?: (...args: unknown[]) => Promise<{ data?: unknown; error?: unknown } | undefined>;
+    }).rpc;
     if (typeof rpc !== "function") return null;
     const clientHash = fingerprintClient(getClientIp(request));
-    const { data, error } = await admin.rpc("consume_assistant_request", {
+    const rpcSonuc = await admin.rpc("consume_assistant_request", {
       p_client_key: `izin_talebi:${action}:${clientHash}`,
       p_max_requests: 30,
       p_window_seconds: 3600,
     });
-    if (error) return null;
-    const limit = Array.isArray(data) ? data[0] : data;
+    if (!rpcSonuc || rpcSonuc.error) return null;
+    const limit = Array.isArray(rpcSonuc.data) ? rpcSonuc.data[0] : rpcSonuc.data;
     if (limit && typeof limit === "object" && (limit as { allowed?: unknown }).allowed === false) {
       return NextResponse.json(
         { hata: "Çok fazla izin işlemi yapıldı. Lütfen biraz sonra tekrar deneyin." },
@@ -58,9 +60,6 @@ function extractUuidList(value: unknown): string[] | null {
 }
 
 export async function POST(request: NextRequest) {
-  const rateLimited = await checkPermissionRateLimit(request, "create");
-  if (rateLimited) return rateLimited;
-
   let body: {
     slug?: unknown;
     editToken?: unknown;
@@ -114,6 +113,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
   }
 
+  const rateLimited = await checkPermissionRateLimit(request, "create");
+  if (rateLimited) return rateLimited;
+
   const admin = getSupabaseAdmin();
   let resolvedEditToken = headerEditToken;
   if (!resolvedEditToken) {
@@ -128,7 +130,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Vitrin yetkisi doğrulanamadı." }, { status: 401 });
   }
 
-  const { data: token, error } = await admin.rpc("create_supplier_permission_request", {
+  const rpcYanit = await admin.rpc("create_supplier_permission_request", {
     p_store_id: yetki.storeId,
     p_edit_token: resolvedEditToken,
     p_supplier_name: supplierName,
@@ -136,6 +138,8 @@ export async function POST(request: NextRequest) {
     p_line_ids: lineIds,
     p_product_ids: productIds,
   });
+  const token = rpcYanit?.data;
+  const error = rpcYanit?.error;
 
   if (error || typeof token !== "string" || !SUPPLIER_PERMISSION_TOKEN_RE.test(token)) {
     return NextResponse.json(
@@ -175,9 +179,6 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const rateLimited = await checkPermissionRateLimit(request, "approve");
-  if (rateLimited) return rateLimited;
-
   let body: { token?: unknown };
   try {
     body = await request.json();
@@ -189,6 +190,9 @@ export async function PUT(request: NextRequest) {
   if (!SUPPLIER_PERMISSION_TOKEN_RE.test(token)) {
     return NextResponse.json({ hata: "Geçersiz izin talebi bağlantısı." }, { status: 400 });
   }
+
+  const rateLimited = await checkPermissionRateLimit(request, "approve");
+  if (rateLimited) return rateLimited;
 
   const { data, error } = await supabase.rpc("approve_supplier_permission_request", {
     p_token: token,
