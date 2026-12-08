@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaturaKartGorseli } from "./FaturaKartGorseli";
-import { buildProductDetailFacts, productPhotoCountBadge } from "@/lib/productCardPresentation";
+import { buildProductCardFacts, buildProductDetailFacts, productPhotoCountBadge } from "@/lib/productCardPresentation";
+import { MapPinIcon } from "@/lib/vitrinBrandIcons";
 import { faturaKatalogMetadatasi, faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
 import { faturaSonucunuBekle, type FaturaBeklemeSatir, type FaturaCanliIzleme } from "@/lib/faturaOtomatikBekleme";
 import { Fatura3DKristalSahne } from "./Fatura3DKristalSahne";
@@ -71,6 +72,10 @@ export interface InvoiceToProductsProps {
   baslangicIslemKimligi?: string;
   okuyucuHazir?: boolean;
   storePublished?: boolean;
+  storeAddress?: string | null;
+  storeDistrictName?: string | null;
+  storeProvinceName?: string | null;
+  storeGoogleBusinessLink?: string | null;
 }
 
 export default function InvoiceToProducts({
@@ -81,6 +86,10 @@ export default function InvoiceToProducts({
   baslangicIslemKimligi,
   okuyucuHazir = true,
   storePublished = true,
+  storeAddress = null,
+  storeDistrictName = null,
+  storeProvinceName = null,
+  storeGoogleBusinessLink = null,
 }: InvoiceToProductsProps) {
   const [adim, setAdim] = useState<"sec" | "okunuyor" | "urunler" | "yaziliyor" | "bitti">(
     "sec",
@@ -213,6 +222,25 @@ export default function InvoiceToProducts({
   const hazirSayisi = degerlendirmeler.filter(
     (d, i) => d.yayinaHazir && !satirlar[i].ayniAlisverisTekrari,
   ).length;
+
+  const magazaKonumRozeti = useMemo(() => {
+    const varMi = Boolean(storeAddress || storeDistrictName || storeProvinceName || storeGoogleBusinessLink);
+    if (!varMi) return null;
+    const ozet = buildProductCardFacts({
+      storeLocation: {
+        address: storeAddress,
+        district_name: storeDistrictName,
+        province_name: storeProvinceName,
+        mapsUrl: storeGoogleBusinessLink ?? undefined,
+      },
+    });
+    return (
+      ozet.location?.rozetMetni ??
+      ozet.location?.acikAdresMetni ??
+      ozet.location?.ilceIlMetni ??
+      null
+    );
+  }, [storeAddress, storeDistrictName, storeProvinceName, storeGoogleBusinessLink]);
 
   /** Faturanın üç beklenen sayısı satırlardan yeniden hesaplanır ve belgedeki
    * değerle karşılaştırılır: tutmayan fark esnafın gözünden saklanmaz. */
@@ -1033,6 +1061,7 @@ export default function InvoiceToProducts({
               dosyaAdi={yuklenenDosyaAdi}
               dosyaOnizleme={yuklenenOnizleme}
               dosyaOzeti={dosyaOzeti}
+              magazaKonumRozeti={magazaKonumRozeti}
               onArkaPlanaAl={() => {
                 setArkaPlanda(true);
                 setAdim("sec");
@@ -1119,29 +1148,34 @@ export default function InvoiceToProducts({
         kartHazir={satirlar.length > 0}
       />
 
-      {/* Fatura Okumanın Doğal Devamı Üst Bağlantı Şeridi */}
-      <div className="fatura-okuma-devam-serit rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="fatura-asistan-3d fatura-asistan-3d--kompakt" aria-hidden="true">
-            <span className="fatura-asistan-cekirdek-isik" />
-            <span className="fatura-3d-yorunge fatura-3d-yorunge--ana" />
-            <span className="fatura-3d-yorunge fatura-3d-yorunge--buz" />
-            <span className="fatura-3d-yorunge fatura-3d-yorunge--safir" />
+      {/* Fatura Okumanın Doğal Devamı Üst Bağlantı Şeridi (Mobil Uyumlu, Safir Haleli) */}
+      <div className="fatura-okuma-devam-serit rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+          <div className="fatura-safir-madalyon fatura-safir-madalyon--kompakt" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/vixrex_safir_hale.webp"
+              alt=""
+              width={62}
+              height={62}
+              className="fatura-safir-hale-gorsel"
+              decoding="async"
+            />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/vixrex_v_crystal_mascot.webp"
               alt=""
-              width={32}
-              height={32}
+              width={28}
+              height={28}
               className="fatura-asistan-ikon fatura-asistan-ikon--kompakt"
               decoding="async"
             />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <span className="fatura-imza-etiket block">FATURA OKUMA TAMAMLANDI · ÜRÜN KARTLARI HAZIR</span>
-            <p className="text-xs text-slate-300 m-0 truncate">
+            <p className="text-xs text-slate-300 m-0 leading-relaxed">
               {belge?.tedarikci ? `${belge.tedarikci} faturasından ` : "Okunan faturadan "}
-              aşağıdaki ürün kartları hazırlandı; serbest kâr oranı veya tek tek satış fiyatı girebilirsin.
+              hazırlanan ürün kartları mağaza GPS adresinle eşleştirildi; serbest kâr oranı veya tek tek satış fiyatı girebilirsin.
             </p>
           </div>
         </div>
@@ -1463,6 +1497,13 @@ export default function InvoiceToProducts({
                         )}
                       </div>
                     )}
+
+                    <div className="fatura-kart-gps-rozet mt-2">
+                      <MapPinIcon className="h-3 w-3 shrink-0 text-sky-400" aria-hidden="true" />
+                      <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
+                        {magazaKonumRozeti || "Yayınlandığında mağaza GPS konumu gösterilir"}
+                      </span>
+                    </div>
 
                     <button
                       type="button"

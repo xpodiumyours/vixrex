@@ -331,12 +331,12 @@ it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fa
   expect(okumaHtml).not.toContain("3. Ürün Kartları");
   expect(okumaHtml).not.toContain("fatura-belge-pul");
   expect(okumaHtml).not.toContain("fatura-akan-pencere");
-  expect(okumaHtml).toContain("fatura-3d-yorunge--ana");
-  expect(okumaHtml).toContain("fatura-3d-yorunge--buz");
-  expect(okumaHtml).toContain("fatura-3d-yorunge--safir");
+  expect(okumaHtml).toContain("fatura-safir-madalyon");
+  expect(okumaHtml).toContain("/images/vixrex_safir_hale.webp");
   expect(okumaHtml).toContain("/images/vixrex_v_crystal_mascot.webp");
   expect(okumaHtml).toContain("/images/vixrex_okuma_kristal_dalga.webp");
-  expect(okumaHtml).toContain("/images/vixrex_sayac_safir_kadran.webp");
+  expect(okumaHtml).not.toContain("fatura-kadran-kutu");
+  expect(okumaHtml).not.toContain("fatura-3d-yorunge");
 
   const urunHtml = akisEkrani("urunler", [ornekKart()]);
   expect(urunHtml).toContain("fatura-okuma-devam-serit");
@@ -389,4 +389,23 @@ it("ürün kartlarının ön yüzüne fatura stok kodu veya barkod basmaz; tüke
   expect(canliHtml).toContain("55 Parça · Platin");
   expect(canliHtml).not.toContain("SCH-LONA55");
   expect(canliHtml).not.toContain("8690000000012");
+});
+
+it("hazırlanan ürün kartlarında mağaza GPS adresini doğrudan kart üzerinde gösterir", () => {
+  state.index = 0;
+  state.values = {
+    0: "urunler",
+    1: null,
+    2: [ornekKart()],
+  };
+  const gpsHtml = renderToStaticMarkup(createElement(InvoiceToProducts, {
+    storeSlug: "aymira-giyim",
+    storeAddress: "Güneşli Mah. Kirazlı Cad. No:14",
+    storeDistrictName: "Bağcılar",
+    storeProvinceName: "İstanbul",
+    onUploaded: async () => {},
+  }));
+  expect(gpsHtml).toContain("fatura-kart-gps-rozet");
+  expect(gpsHtml).toContain("Bağcılar");
+  expect(gpsHtml).toContain("İstanbul");
 });

@@ -952,6 +952,10 @@ export function OwnerProductManager({
           baslangicIslemKimligi={faturaIslemKimligi ?? undefined}
           okuyucuHazir={faturaOkuyucuHazir}
           storePublished={storePublished}
+          storeAddress={storeAddress}
+          storeDistrictName={storeDistrictName}
+          storeProvinceName={storeProvinceName}
+          storeGoogleBusinessLink={storeGoogleBusinessLink}
         />
       )}
 

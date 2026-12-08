@@ -1797,3 +1797,96 @@
 @keyframes fatura-safir-kadran-don {
   to { transform: rotate3d(0, 0, 1, 360deg); }
 }
+
+/* Sade, Ferah ve Mobil Kırılmasız Bağımsız Nano Banana Safir Madalyon + Tek Sayaç */
+.fatura-ferah-merkez {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1rem;
+  width: 100%;
+}
+.fatura-safir-madalyon {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.fatura-safir-madalyon--kompakt {
+  width: 62px;
+  height: 62px;
+}
+.fatura-safir-hale-gorsel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  will-change: transform;
+  animation: fatura-safir-hale-suz 16s linear infinite;
+}
+@keyframes fatura-safir-hale-suz {
+  to { transform: rotate3d(0, 0, 1, 360deg); }
+}
+.fatura-ferah-basliklar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.32rem;
+  width: 100%;
+  max-width: 520px;
+}
+.fatura-ferah-basliklar .fatura-imza-dosya {
+  white-space: normal;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: clamp(0.95rem, 2.5vw, 1.12rem);
+  line-height: 1.32;
+}
+.fatura-ferah-basliklar .fatura-imza-alt {
+  white-space: normal;
+  line-height: 1.45;
+}
+.fatura-tek-sayac-blok {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem 1rem;
+  border-radius: 18px;
+  background: rgba(5, 13, 30, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+.fatura-tek-sayac-ust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+}
+.fatura-tek-sayac-sag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #93C5FD;
+  font-variant-numeric: tabular-nums;
+}
+.fatura-kart-gps-rozet {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.38rem;
+  max-width: 100%;
+  padding: 0.32rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(20, 125, 255, 0.12);
+  border: 1px solid rgba(96, 165, 250, 0.26);
+  color: #BFDBFE;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
