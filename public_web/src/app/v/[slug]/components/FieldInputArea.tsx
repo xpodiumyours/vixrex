@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import type { VitrinField } from "@/lib/vitrinFieldSchema";
 import { alanOnemi } from "@/lib/vitrinReadiness";
 import { ImagePickerPanel } from "./ImagePickerPanel";
-import { turkeyProvinces, getDistrictsForProvince } from "@/lib/turkeyCities";
 import { GoogleIcon } from "@/lib/vitrinBrandIcons";
 import type { HazirGorsel } from "../hooks/useOwnerActions";
 
@@ -26,14 +25,6 @@ interface Props {
   seciliAlan: VitrinField | null;
   giris: string;
   girisRef: React.RefObject<HTMLTextAreaElement | null>;
-  /** owner draft'tan okunan mevcut il değeri — ilçe dropdown'unun bağımlısı */
-  mevcutIl?: string;
-  /** owner draft'tan okunan mevcut ilçe değeri */
-  mevcutIlce?: string;
-  /**İl değiştiğinde çağrılır — ilçe dropdown'unu temizler */
-  onIlDegisti?: (il: string) => void;
-  /** İlçe değiştiğinde çağrılır */
-  onIlceDegisti?: (ilce: string) => void;
   kaydediliyor: boolean;
   geriAliniyor: boolean;
   hazirGorseller: HazirGorsel[];
@@ -68,8 +59,6 @@ export function FieldInputArea({
   geriAliniyor,
   hazirGorseller,
   hazirYukleniyor,
-  mevcutIl = "",
-  mevcutIlce = "",
   setGiris,
   gorselYukle,
   hazirGorselleriAc,
@@ -77,8 +66,6 @@ export function FieldInputArea({
   gonder,
   alanAtla,
   canliyaDondur,
-  onIlDegisti,
-  onIlceDegisti,
   sonrayaBirak,
   onGpsKonumAl,
   gpsLoading = false,
@@ -96,19 +83,13 @@ export function FieldInputArea({
   };
 
   const isGorsel = seciliAlan?.tip === "gorsel";
-  const isIl = seciliAlan?.anahtar === "il";
-  const isIlce = seciliAlan?.anahtar === "ilce";
   const isSecim = seciliAlan?.tip === "secim" && Boolean(seciliAlan.secenekler);
   const isUzunMetin =
-    !isIl && !isIlce && !(isSecim && seciliAlan?.secenekler) && seciliAlan?.tip === "uzunMetin";
+    !(isSecim && seciliAlan?.secenekler) && seciliAlan?.tip === "uzunMetin";
   const isGpsAlani = Boolean(
     seciliAlan && ["il", "ilce", "adres", "enlem", "boylam"].includes(seciliAlan.anahtar),
   );
-  const seciliIl = giris || mevcutIl;
-  const seciliIlce = giris || mevcutIlce;
-  const gonderEngelli =
-    kaydediliyor ||
-    (isIl ? !seciliIl : isIlce ? !seciliIlce : isSecim ? !giris : false);
+  const gonderEngelli = kaydediliyor || (isSecim ? !giris : false);
 
   return (
     <div data-vixrex-mobile-composer="true" className="flex flex-col gap-1.5">
@@ -190,19 +171,14 @@ export function FieldInputArea({
             </button>
           ) : null}
           {onGpsKonumAl ? (
-            <>
-              <button
-                type="button"
-                onClick={onGpsKonumAl}
-                disabled={gpsLoading || googleIsletmeLoading || kaydediliyor}
-                className="w-full rounded-xl border border-[#57B7FF]/40 bg-[#147DFF] px-3 py-2 text-xs font-bold text-[#F7FBFF] shadow-[0_8px_20px_-6px_rgba(20,125,255,0.65)] transition hover:brightness-110 disabled:opacity-50"
-              >
-                {gpsLoading ? "Konum alınıyor…" : "📍 GPS ile konumumu al (İl · İlçe · Adres Tek Tık)"}
-              </button>
-              <p className="px-1 text-[10px] text-[#A9BBDA]">
-                GPS kapalıysa aşağıdan elle seçebilirsin:
-              </p>
-            </>
+            <button
+              type="button"
+              onClick={onGpsKonumAl}
+              disabled={gpsLoading || googleIsletmeLoading || kaydediliyor}
+              className="w-full rounded-xl border border-[#57B7FF]/40 bg-[#147DFF] px-3 py-2 text-xs font-bold text-[#F7FBFF] shadow-[0_8px_20px_-6px_rgba(20,125,255,0.65)] transition hover:brightness-110 disabled:opacity-50"
+            >
+              {gpsLoading ? "Konum alınıyor…" : "📍 GPS ile konumumu al (İl · İlçe · Adres Tek Tık)"}
+            </button>
           ) : null}
         </div>
       ) : null}
@@ -249,43 +225,7 @@ export function FieldInputArea({
               isUzunMetin ? "min-h-[64px] items-end py-1.5" : "h-11 items-center"
             }`}
           >
-            {isIl ? (
-              <select
-                aria-label="İl seç"
-                value={seciliIl}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setGiris(val);
-                  if (!compact) onIlDegisti?.(val);
-                }}
-                disabled={kaydediliyor}
-                className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none"
-              >
-                <option value="" disabled className="bg-[#0B1730] text-[#A9BBDA]">İl seç…</option>
-                {turkeyProvinces.map((p) => (
-                  <option key={p.code} value={p.name} className="bg-[#0B1730] text-[#F7FBFF]">{p.name}</option>
-                ))}
-              </select>
-            ) : isIlce ? (
-              <select
-                aria-label="İlçe seç"
-                value={seciliIlce}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setGiris(val);
-                  if (!compact) onIlceDegisti?.(val);
-                }}
-                disabled={kaydediliyor || !mevcutIl}
-                className="h-10 min-w-0 flex-1 bg-transparent text-sm text-[#F7FBFF] outline-none disabled:opacity-50"
-              >
-                <option value="" disabled className="bg-[#0B1730] text-[#A9BBDA]">
-                  {mevcutIl ? "İlçe seç…" : "Önce il seç"}
-                </option>
-                {getDistrictsForProvince(mevcutIl).map((d) => (
-                  <option key={d} value={d} className="bg-[#0B1730] text-[#F7FBFF]">{d}</option>
-                ))}
-              </select>
-            ) : isSecim && seciliAlan?.secenekler ? (
+            {isSecim && seciliAlan?.secenekler ? (
               <select
                 aria-label={seciliAlan.etiket}
                 value={giris}

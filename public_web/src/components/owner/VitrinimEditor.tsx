@@ -85,8 +85,8 @@ const SECTIONS: Array<{ title: string; required?: boolean; fields: FieldSpec[] }
     required: true,
     fields: [
       { key: "adres", placeholder: "Mahalle, cadde, bina no", kind: "textarea", required: true },
-      { key: "il", placeholder: "Örn: İstanbul", required: true },
-      { key: "ilce", placeholder: "Örn: Kadıköy", required: true },
+      { key: "il", kind: "hidden" },
+      { key: "ilce", kind: "hidden" },
       { key: "mahalle", placeholder: "Örn: Caddebostan" },
       { key: "konumMetni", placeholder: "Örn: Kadıköy, İstanbul" },
       { key: "haritaEtiketi", placeholder: "Örn: Çarşı içi" },
@@ -504,6 +504,17 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
 
                   {isOpen ? (
                     <div className="space-y-4 px-6 pb-6">
+                      {section.title === "Konum ve saatler" ? (
+                        <div className="space-y-2 pt-1">
+                          <button type="button" onClick={() => void konumuAl()} disabled={locating} className={`${editorButtonClass} w-full`}>{locating ? "Konum alınıyor…" : "📍 Konumumu al (GPS — İl · İlçe · Adres Tek Tık)"}</button>
+                          {(valueFor(draft, "enlem") && valueFor(draft, "boylam")) || (valueFor(draft, "il") && valueFor(draft, "ilce")) ? (
+                            <p className="flex items-center gap-1.5 text-xs text-emerald-400">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                              {[valueFor(draft, "il"), valueFor(draft, "ilce")].filter(Boolean).join(" / ") || "Konum haritada işaretli"}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {section.fields.map((field) => {
                         const id = `vitrin-${field.key}`;
                         const value = valueFor(draft, field.key);
@@ -542,17 +553,6 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                           <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Sık sorulanlar</h3><FaqEditor inline slug={store.slug} items={faqItems} onSaved={(items) => { setDraft((current) => ({ ...current, faq_items: items })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
                           <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Pazar yeri bağlantıları</h3><MarketplaceEditor inline slug={store.slug} links={marketplaceLinks} onSaved={(links) => { setDraft((current) => ({ ...current, marketplace_links: links })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
                           <Link href={`/v/${store.slug}/blog-yonetim`} className={`${editorButtonClass} flex items-center justify-center`}>Blog yönetimi</Link>
-                        </div>
-                      ) : null}
-                      {section.title === "Konum ve saatler" ? (
-                        <div className="space-y-2">
-                          <button type="button" onClick={() => void konumuAl()} disabled={locating} className={`${editorButtonClass} w-full`}>{locating ? "Konum alınıyor…" : "📍 Konumumu al (GPS)"}</button>
-                          {valueFor(draft, "enlem") && valueFor(draft, "boylam") ? (
-                            <p className="flex items-center gap-1.5 text-xs text-emerald-400">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                              Konum haritada işaretli
-                            </p>
-                          ) : null}
                         </div>
                       ) : null}
                       {section.title === "Görseller" ? <div className="pt-2"><h3 className="mb-3 text-[13px] font-black text-lp-text">Galeri</h3><GalleryEditor inline slug={store.slug} items={galleryItems} onSaved={(items) => { setDraft((current) => ({ ...current, gallery_items: items })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div> : null}

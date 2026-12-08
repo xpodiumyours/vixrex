@@ -167,6 +167,14 @@ vi.mock("@/lib/supabase", () => ({
   },
 }));
 
+vi.mock("@/lib/konumCozumleme", () => ({
+  gpsAdresiniCoz: vi.fn(async () => ({
+    provinceName: "İstanbul",
+    districtName: "Çekmeköy",
+    address: "Çatalmeşe Mah. 207. Sokak No: 12",
+  })),
+}));
+
 import { POST as createStorePost } from "@/app/api/create-store/route";
 import { GET as categoryImagesGet } from "@/app/api/category-images/route";
 import { LandingAsistanSohbeti } from "@/components/landing/LandingAsistanSohbeti";
@@ -251,10 +259,24 @@ function textOf(node: ReactNode): string {
   return textOf(node.props.children as ReactNode);
 }
 
-function adimlariDoldurVeHazirla(props: {
+async function adimlariDoldurVeHazirla(props: {
   initialName?: string;
   taslakSlug?: string;
 }) {
+  Object.defineProperty(globalThis, "navigator", {
+    value: {
+      geolocation: {
+        getCurrentPosition: (
+          basari: (konum: { coords: { latitude: number; longitude: number; accuracy: number } }) => unknown,
+        ) => {
+          void basari({
+            coords: { latitude: 41.0412, longitude: 29.1785, accuracy: 15 },
+          });
+        },
+      },
+    },
+    configurable: true,
+  });
   let tree = renderInteractiveTree(props);
 
   if (!props.initialName) {
@@ -295,32 +317,31 @@ function adimlariDoldurVeHazirla(props: {
   });
   tree = renderInteractiveTree(props);
 
-  const ilSelect = collectElements(tree).find(
-    (el) => el.type === "select" && el.props.id === "asistan-il",
-  );
-  expect(ilSelect).toBeDefined();
-  (ilSelect!.props.onChange as (e: { target: { value: string } }) => void)({
-    target: { value: "İstanbul" },
-  });
-  tree = renderInteractiveTree(props);
+  expect(
+    collectElements(tree).find(
+      (el) => el.type === "select" && el.props.id === "asistan-il",
+    ),
+  ).toBeUndefined();
+  expect(
+    collectElements(tree).find(
+      (el) => el.type === "select" && el.props.id === "asistan-ilce",
+    ),
+  ).toBeUndefined();
 
-  const ilceSelect = collectElements(tree).find(
-    (el) => el.type === "select" && el.props.id === "asistan-ilce",
+  const gpsBtn = collectElements(tree).find(
+    (el) => el.type === "button" && el.props.id === "asistan-gps-konum",
   );
-  expect(ilceSelect).toBeDefined();
-  (ilceSelect!.props.onChange as (e: { target: { value: string } }) => void)({
-    target: { value: "Çekmeköy" },
-  });
+  expect(gpsBtn).toBeDefined();
+  (gpsBtn!.props.onClick as () => void)();
+  await Promise.resolve();
+  await Promise.resolve();
   tree = renderInteractiveTree(props);
 
   const adresInput = collectElements(tree).find(
     (el) => el.type === "input" && el.props.id === "asistan-adres",
   );
   expect(adresInput).toBeDefined();
-  (adresInput!.props.onChange as (e: { target: { value: string } }) => void)({
-    target: { value: "Çatalmeşe Mah. 207. Sokak No: 12" },
-  });
-  tree = renderInteractiveTree(props);
+  expect(adresInput!.props.value).toBe("Çatalmeşe Mah. 207. Sokak No: 12");
 
   const konumOnayBtn = collectElements(tree).find(
     (el) => el.type === "button" && textOf(el).includes("Konumu onayla, devam"),
@@ -892,7 +913,7 @@ describe("PR 1 — karşılama taslak geçişi ve evrensel hazır kapak havuzu",
       );
     }) as unknown as typeof fetch;
 
-    const vitrineGecBtn = adimlariDoldurVeHazirla({ initialName: "Aksakal Giyim" });
+    const vitrineGecBtn = await adimlariDoldurVeHazirla({ initialName: "Aksakal Giyim" });
     await (vitrineGecBtn.props.onClick as () => Promise<void>)();
 
     const createIstegi = istekler.find((i) => i.url === "/api/create-store");
@@ -926,7 +947,7 @@ describe("PR 1 — karşılama taslak geçişi ve evrensel hazır kapak havuzu",
       });
     }) as unknown as typeof fetch;
 
-    const vitrineGecBtn = adimlariDoldurVeHazirla({ taslakSlug: "taslak-fatura-99" });
+    const vitrineGecBtn = await adimlariDoldurVeHazirla({ taslakSlug: "taslak-fatura-99" });
     await (vitrineGecBtn.props.onClick as () => Promise<void>)();
 
     expect(cagrilar.filter((u) => u === "/api/owner-draft").length).toBeGreaterThanOrEqual(4);
@@ -947,7 +968,7 @@ describe("PR 1 — karşılama taslak geçişi ve evrensel hazır kapak havuzu",
       ),
     ) as unknown as typeof fetch;
 
-    const createBtn = adimlariDoldurVeHazirla({ initialName: "Aksakal Giyim" });
+    const createBtn = await adimlariDoldurVeHazirla({ initialName: "Aksakal Giyim" });
     await (createBtn.props.onClick as () => Promise<void>)();
 
     expect(mocks.routerPush).not.toHaveBeenCalled();
@@ -973,7 +994,7 @@ describe("PR 1 — karşılama taslak geçişi ve evrensel hazır kapak havuzu",
       });
     }) as unknown as typeof fetch;
 
-    const taslakBtn = adimlariDoldurVeHazirla({ taslakSlug: "taslak-fatura-hata" });
+    const taslakBtn = await adimlariDoldurVeHazirla({ taslakSlug: "taslak-fatura-hata" });
     await (taslakBtn.props.onClick as () => Promise<void>)();
 
     expect(mocks.routerPush).not.toHaveBeenCalled();

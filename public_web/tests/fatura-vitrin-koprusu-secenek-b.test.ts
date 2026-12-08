@@ -1018,7 +1018,7 @@ describe("Seçenek B — 6) FieldInputArea compact modu select ve GPS desteği",
     onGpsKonumAl: vi.fn(),
   };
 
-  it("kategori, il, ilce için select ve il/ilce/adres için GPS butonu çizer", () => {
+  it("kategori için select çizer; konum alanlarında elle İl/İlçe açılır kutusu olmadan tek GPS butonu çizer", () => {
     const kategoriHtml = renderToStaticMarkup(
       createElement(FieldInputArea, {
         ...baseProps,
@@ -1035,29 +1035,18 @@ describe("Seçenek B — 6) FieldInputArea compact modu select ve GPS desteği",
         seciliAlan: FIELD_BY_KEY.get("il") ?? null,
       }),
     );
-    expect(ilHtml).toContain("<select");
-    expect(ilHtml).toContain("İstanbul");
+    expect(ilHtml).not.toContain("<select");
+    expect(ilHtml).not.toContain("GPS kapalıysa");
     expect(ilHtml).toContain("📍 GPS ile konumumu al");
 
     const ilceHtml = renderToStaticMarkup(
       createElement(FieldInputArea, {
         ...baseProps,
         seciliAlan: FIELD_BY_KEY.get("ilce") ?? null,
-        mevcutIl: "İstanbul",
       }),
     );
-    expect(ilceHtml).toContain("<select");
-    expect(ilceHtml).toContain("Kadıköy");
+    expect(ilceHtml).not.toContain("<select");
     expect(ilceHtml).toContain("📍 GPS ile konumumu al");
-
-    const ilsizIlceHtml = renderToStaticMarkup(
-      createElement(FieldInputArea, {
-        ...baseProps,
-        seciliAlan: FIELD_BY_KEY.get("ilce") ?? null,
-        mevcutIl: "",
-      }),
-    );
-    expect(ilsizIlceHtml).toContain("Önce il seç");
 
     const adresHtml = renderToStaticMarkup(
       createElement(FieldInputArea, {
@@ -1077,46 +1066,6 @@ describe("Seçenek B — 6) FieldInputArea compact modu select ve GPS desteği",
     expect(adHtml).toContain("<textarea");
     expect(adHtml).not.toContain("<select");
     expect(adHtml).not.toContain("📍 GPS ile konumumu al");
-  });
-
-  it("compact il ve ilce seçiminde yalnız setGiris çağrılır, onIlDegisti ve onIlceDegisti yerel taslağı kirletmez", () => {
-    const setGiris = vi.fn();
-    const onIlDegisti = vi.fn();
-    const onIlceDegisti = vi.fn();
-
-    resetHarness("manual");
-    const ilTree = FieldInputArea({
-      ...baseProps,
-      seciliAlan: FIELD_BY_KEY.get("il") ?? null,
-      setGiris,
-      onIlDegisti,
-      onIlceDegisti,
-    });
-    const ilSelect = collectElements(ilTree).find((el) => el.type === "select");
-    expect(ilSelect).toBeDefined();
-    (ilSelect!.props.onChange as (e: { target: { value: string } }) => void)({
-      target: { value: "Ankara" },
-    });
-    expect(setGiris).toHaveBeenCalledWith("Ankara");
-    expect(onIlDegisti).not.toHaveBeenCalled();
-
-    setGiris.mockClear();
-    resetHarness("manual");
-    const ilceTree = FieldInputArea({
-      ...baseProps,
-      seciliAlan: FIELD_BY_KEY.get("ilce") ?? null,
-      mevcutIl: "İstanbul",
-      setGiris,
-      onIlDegisti,
-      onIlceDegisti,
-    });
-    const ilceSelect = collectElements(ilceTree).find((el) => el.type === "select");
-    expect(ilceSelect).toBeDefined();
-    (ilceSelect!.props.onChange as (e: { target: { value: string } }) => void)({
-      target: { value: "Kadıköy" },
-    });
-    expect(setGiris).toHaveBeenCalledWith("Kadıköy");
-    expect(onIlceDegisti).not.toHaveBeenCalled();
   });
 });
 

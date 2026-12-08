@@ -674,21 +674,6 @@ export default function OwnerAssistantPanel({
     setSeciliAlan(null);
   };
 
-  // İl/ilçe dropdown state — mevcut taslak değerlerinden yüklenir
-  const mevcutIl = String(yerelTaslak.province_name ?? "");
-  const mevcutIlce = String(yerelTaslak.district_name ?? "");
-
-  const handleIlDegisti = (il: string) => {
-    setAlan("province_name", il);
-    setAlan("district_name", ""); // il değişince ilçe temizlenir
-    setGiris(il);
-  };
-
-  const handleIlceDegisti = (ilce: string) => {
-    setAlan("district_name", ilce);
-    setGiris(ilce);
-  };
-
   const handleGpsKonumAl = () => {
     if (!navigator.geolocation) {
       mesajEkle("asistan", "Bu tarayıcı GPS konumunu desteklemiyor; adresi elle yazabilirsin.");
@@ -1449,8 +1434,6 @@ export default function OwnerAssistantPanel({
                 geriAliniyor={fieldRestore.geriAliniyor}
                 hazirGorseller={actions.hazirGorseller}
                 hazirYukleniyor={actions.hazirYukleniyor}
-                mevcutIl={mevcutIl}
-                mevcutIlce={mevcutIlce}
                 setGiris={setGiris}
                 gorselYukle={actions.gorselYukle}
                 hazirGorselleriAc={actions.hazirGorselleriAc}
@@ -1462,8 +1445,6 @@ export default function OwnerAssistantPanel({
                 alanAtla={actions.alanAtla}
                 canliyaDondur={fieldRestore.canliyaDondur}
                 sonrayaBirak={sonrayaBirak}
-                onIlDegisti={handleIlDegisti}
-                onIlceDegisti={handleIlceDegisti}
                 onGpsKonumAl={handleGpsKonumAl}
                 gpsLoading={gpsLoading}
                 onGoogleIsletmeBagla={() => void handleGoogleIsletmeBagla()}
