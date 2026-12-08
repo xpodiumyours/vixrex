@@ -149,7 +149,7 @@ it("hazırlama ekranı 3D sahneyi, canlı akış panelini ve aşama metinlerini 
   expect(html).toContain("Aşama 1 / 2 · Fatura satırları okunuyor");
   expect(html).toContain("Arka Plana Al · İşine Devam Et");
   expect(html).toContain("Satırlar bekleniyor…");
-  expect(html).toContain("Fatura tablosu, ürün satırları, adetler ve alış fiyatları okunuyor");
+  expect(html).not.toContain("fatura-faz-serit");
   expect(html).toContain("Fatura okunuyor");
   expect(html).not.toContain("%12");
   expect(html).not.toContain("%89");
@@ -332,12 +332,15 @@ it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fa
   expect(okumaHtml).not.toContain("3. Ürün Kartları");
   expect(okumaHtml).not.toContain("fatura-belge-pul");
   expect(okumaHtml).not.toContain("fatura-akan-pencere");
-  expect(okumaHtml).toContain("fatura-asistan-4hareket-sahne");
-  expect(okumaHtml).toContain("/images/vixrex_kristal_ic_halka.webp");
-  expect(okumaHtml).toContain("/images/vixrex_safir_hale.webp");
-  expect(okumaHtml).toContain("/images/vixrex_dis_yorunge_kusagi.webp");
+  expect(okumaHtml).toContain("fatura-vektor-sahne");
+  expect(okumaHtml).toContain("fatura-vektor-h2-ic");
+  expect(okumaHtml).toContain("fatura-vektor-h3-orta");
+  expect(okumaHtml).toContain("fatura-vektor-h4-dis");
   expect(okumaHtml).toContain("/images/vixrex_v_crystal_mascot.webp");
   expect(okumaHtml).not.toContain("vixrex_okuma_kristal_dalga.webp");
+  expect(okumaHtml).not.toContain("vixrex_safir_hale.webp");
+  expect(okumaHtml).not.toContain("vixrex_kristal_ic_halka.webp");
+  expect(okumaHtml).not.toContain("vixrex_dis_yorunge_kusagi.webp");
   expect(okumaHtml).not.toContain("fatura-kadran-kutu");
   expect(okumaHtml).not.toContain("fatura-3d-yorunge");
 
@@ -394,23 +397,27 @@ it("ürün kartlarının ön yüzüne fatura stok kodu veya barkod basmaz; tüke
   expect(canliHtml).not.toContain("8690000000012");
 });
 
-it("hazırlanan ürün kartlarında mağaza GPS adresini doğrudan kart üzerinde gösterir", () => {
+it("ürün kartlarında yapay Mağaza GPS ön eki eklemeden yalnızca gerçek mağaza adresini gösterir; adres yoksa boş yer tutucu basmaz", () => {
   state.index = 0;
   state.values = {
     0: "urunler",
     1: null,
     2: [ornekKart()],
   };
-  const gpsHtml = renderToStaticMarkup(createElement(InvoiceToProducts, {
+  const adresliHtml = renderToStaticMarkup(createElement(InvoiceToProducts, {
     storeSlug: "aymira-giyim",
     storeAddress: "Güneşli Mah. Kirazlı Cad. No:14",
     storeDistrictName: "Bağcılar",
     storeProvinceName: "İstanbul",
     onUploaded: async () => {},
   }));
-  expect(gpsHtml).toContain("fatura-kart-gps-rozet");
-  expect(gpsHtml).toContain("Bağcılar");
-  expect(gpsHtml).toContain("İstanbul");
+  expect(adresliHtml).toContain("Güneşli Mah. Kirazlı Cad. No:14, Bağcılar, İstanbul");
+  expect(adresliHtml).not.toContain("Mağaza GPS");
+  expect(adresliHtml).not.toContain("Rafta Hazır");
+
+  const adressizHtml = akisEkrani("urunler", [ornekKart()]);
+  expect(adressizHtml).not.toContain("fatura-kart-adres");
+  expect(adressizHtml).not.toContain("Mağaza GPS");
 });
 
 it("kâr marjı yanındaki Yayınla akışı yalnızca fiyatı girilmiş kartları güvenlik kapılarından geçirip doğrudan vitrin düzenle sayfasına yönlendirir", async () => {

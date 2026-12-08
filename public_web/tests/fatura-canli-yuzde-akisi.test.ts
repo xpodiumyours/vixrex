@@ -251,8 +251,7 @@ describe("Tek geçişli @google/genai faturada sıfır donma canlı akış ve 50
     expect(okumaPanelHtml).toContain("Katalog görselleri taranıyor");
     expect(okumaPanelHtml).toContain("3 katalog sayfası incelendi");
     expect(okumaPanelHtml).toContain("3 sayfa incelendi");
-    expect(okumaPanelHtml).toContain("Okundu");
-    expect(okumaPanelHtml).toContain("Eşleşti");
+    expect(okumaPanelHtml).not.toContain("fatura-faz-serit");
     expect(okumaPanelHtml).not.toContain("gemini");
     expect(okumaPanelHtml).not.toContain("schafer.com.tr");
   });

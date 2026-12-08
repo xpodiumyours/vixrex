@@ -244,7 +244,7 @@ describe("InvoiceToProducts okunuyor okuma ekrani", () => {
     expect(html).toContain("Arka Plana Al · İşine Devam Et");
     expect(html).toContain("Okunan Bilgiler");
     expect(html).toContain("Satırlar bekleniyor…");
-    expect(html).toContain("Fatura tablosu, ürün satırları, adetler ve alış fiyatları okunuyor");
+    expect(html).not.toContain("fatura-faz-serit");
     expect(html).not.toContain("fatura-okuma-ring");
     expect(html).not.toContain("fatura-okuma-halka");
     expect(html).not.toContain("fatura-bekleme");
