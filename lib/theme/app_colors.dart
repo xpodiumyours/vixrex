@@ -1,35 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:vixrex/theme/renkler.g.dart';
 
-/// Vixrex uygulamasının merkezi renk paleti.
-///
-/// Uygulama yüzeyleri için tek kaynak elektrik mavisi ve koyu lacivert
-/// sözleşmesidir. Başarı, hata ve üçüncü taraf marka renkleri ayrıdır.
 abstract final class AppColors {
-  // ── Marka renkleri ──────────────────────────────────────────────────────
-  /// Ana marka rengi (Elektrik Mavisi).
   static const Color primary = OrtakRenkler.lpPrimary;
-
-  /// Basılı/yoğun marka aksiyonu.
   static const Color primaryDark = Color(0xFF0B5FD7);
-
-  /// Vurgu, odak halkası ve küçük parıltılar için açık mavi.
-  static const Color secondary = OrtakRenkler.lpSecondary;
-  static const Color brandGlow = Color(0xFF28E3FF);
+  static const Color secondary = Color(0xFF0B5FD7);
+  static const Color brandGlow = Color(0xFF38BDF8);
   static const Color onPrimary = OrtakRenkler.lpOnPrimary;
 
-  /// Geriye uyumluluk için eski ad; yeni kod [primary] kullanmalıdır.
   static const Color brandOrange = primary;
 
-  /// Landing ekranının da kullandığı ortak marka yüzeyleri.
   static const Color landingBrandOrange = primary;
-  static const Color landingDarkAccent = OrtakRenkler.lpBgLight;
-  static const Color landingLightBg = OrtakRenkler.lpBgEditor;
+  static const Color landingDarkAccent = Color(0xFFF8FAFC);
+  static const Color landingLightBg = Color(0xFFFFFFFF);
   static const Color landingMint = OrtakRenkler.lpMint;
-  static const Color landingBlueAccent = secondary;
+  static const Color landingBlueAccent = primary;
   static const Color landingPinkAccent = OrtakRenkler.lpPink;
 
-  /// Genel boşluk ve yuvarlaklık sabitleri.
   static const double spacing4 = 4;
   static const double spacing8 = 8;
   static const double spacing12 = 12;
@@ -61,94 +48,57 @@ abstract final class AppColors {
   static const double landingMockupHeight = 640;
   static const double landingMockupBox = 600;
 
-  /// Ana CTA gradient (soldan sağa: Elektrik Mavisi → Neon Turkuaz).
   static const LinearGradient ctaGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [primary, secondary],
+    colors: [primary, primaryDark],
   );
 
-  // ── Uygulama yüzeyleri ─────────────────────────────────────────────────
-  /// En koyu uygulama zemini.
-  static const Color bgEditor = OrtakRenkler.lpBgEditor;
+  static const Color bgEditor = Color(0xFFFFFFFF);
+  static const Color bgLight = Color(0xFFF8FAFC);
+  static const Color inputBg = Color(0xFFF8FAFC);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color surfaceSoft = Color(0xFFF1F5F9);
+  static const Color turquoiseSurface = Color(0xFFEFF6FF);
+  static const Color blueSurface = Color(0xFFE2E8F0);
 
-  /// Normal sayfa zemini.
-  static const Color bgLight = OrtakRenkler.lpBgLight;
+  static const Color darkText = Color(0xFF0F172A);
+  static const Color darkTextAlt = Color(0xFF1E293B);
+  static const Color mutedText = Color(0xFF475569);
+  static const Color softText = Color(0xFF64748B);
 
-  /// Form alanı zemini.
-  static const Color inputBg = Color(0xFF0D1C38);
-
-  /// Kart ve modal zemini.
-  static const Color surface = OrtakRenkler.lpSurface;
-  static const Color surfaceSoft = OrtakRenkler.lpSurfaceSoft;
-  static const Color turquoiseSurface = OrtakRenkler.lpTurquoiseSurface;
-  static const Color blueSurface = Color(0xFF182E5B);
-
-  // ── Metin Renkleri (Siber Işıklar) ────────────────────────────────────────
-  /// Başlık ve ana içerik metni.
-  static const Color darkText = OrtakRenkler.lpText;
-  static const Color darkTextAlt = OrtakRenkler.lpTextAlt;
-
-  /// İkincil / yardımcı metin (Yardımcı Gri).
-  static const Color mutedText = OrtakRenkler.lpMuted;
-
-  /// Orta ton metin.
-  static const Color softText = Color(0xFF738AB3);
-
-  // ── Kenarlık & Gölge (Mat Siber Çizgiler) ───────────────────────────────────
-  /// Standart kenarlık.
-  static const Color border = OrtakRenkler.lpBorder;
-
-  /// Odaklanmış kenarlık (Elektrik Mavisi).
-  static const Color focusedBorder = secondary;
-
+  static const Color border = Color(0xFFE2E8F0);
+  static const Color focusedBorder = primary;
   static const Color cardBorderDark = border;
-  static const Color cardBorderLight = Color(0xFF4169A7);
+  static const Color cardBorderLight = Color(0xFFCBD5E1);
 
-  // ── Durum Renkleri ───────────────────────────────────────────────────
-  /// Başarı / yeşil.
   static const Color success = Color(0xFF10B981);
-
-  /// Hata / kırmızı.
   static const Color error = Color(0xFFEF4444);
 
-  // ── Özel Bileşen Renkleri ───────────────────────────────────────────
   static const Color bottomBarActive = primary;
-  static const Color bottomBarInactive = Color(0xFFA1A1AA);
+  static const Color bottomBarInactive = Color(0xFF64748B);
 
-  /// Şeffaf ve Cam efekti renkleri
-  static const Color glassOverlay = Color(0x990D0E12);
-  static const Color shadowColor = Color(0x66000000);
+  static const Color glassOverlay = Color(0xE6FFFFFF);
+  static const Color shadowColor = Color(0x140F172A);
+  static const Color disabled = Color(0xFF94A3B8);
 
-  static const Color disabled = Color(0xFF52525B);
-
-  // ── Uyarı rengi ────────────────────────────────────────────────────────
-  /// Uyarı / dikkat. success (#10B981) ve error (#EF4444) ile aynı aileden
-  /// seçildi; palete yeni bir dil katmaz.
   static const Color warning = Color(0xFFF59E0B);
 
-  // ── Durum yüzeyleri ────────────────────────────────────────────────────
-  // Çip, bant ve rozet zeminleri. Kural: zemin %14 (hata %12), kenarlık %40.
-  // const olamazlar (withValues çalışma zamanında hesaplar), static final.
+  static final Color successSoft = success.withValues(alpha: 0.12);
+  static final Color successBorder = success.withValues(alpha: 0.35);
 
-  static final Color successSoft = success.withValues(alpha: 0.14);
-  static final Color successBorder = success.withValues(alpha: 0.40);
+  static final Color errorSoft = error.withValues(alpha: 0.10);
+  static final Color errorBorder = error.withValues(alpha: 0.35);
 
-  static final Color errorSoft = error.withValues(alpha: 0.12);
-  static final Color errorBorder = error.withValues(alpha: 0.40);
+  static final Color warningSoft = warning.withValues(alpha: 0.12);
+  static final Color warningBorder = warning.withValues(alpha: 0.35);
 
-  static final Color warningSoft = warning.withValues(alpha: 0.14);
-  static final Color warningBorder = warning.withValues(alpha: 0.40);
+  static final Color infoSoft = primary.withValues(alpha: 0.10);
+  static final Color infoBorder = primary.withValues(alpha: 0.30);
 
-  /// Bilgi — açık mavi (secondary).
-  static final Color infoSoft = secondary.withValues(alpha: 0.14);
-  static final Color infoBorder = secondary.withValues(alpha: 0.40);
-
-  /// Marka vurgusu — seçili sidebar öğesi, aktif gösterge.
-  static final Color brandSoft = primary.withValues(alpha: 0.16);
+  static final Color brandSoft = primary.withValues(alpha: 0.12);
   static const Color brandBorder = primary;
 
-  /// Nötr — kapalı, pasif, "bilgi yok" durumları.
   static const Color neutralSoft = surfaceSoft;
   static const Color neutralBorder = border;
 }

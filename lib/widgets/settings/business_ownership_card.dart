@@ -5,20 +5,28 @@ import 'package:vixrex/theme/app_colors.dart';
 import 'package:vixrex/theme/app_text_styles.dart';
 import 'package:vixrex/widgets/common/app_card.dart';
 
-/// İsteğe bağlı güven doğrulaması; yayınlama için bir kapı değildir.
 class BusinessOwnershipCard extends StatefulWidget {
-  const BusinessOwnershipCard({super.key});
+  const BusinessOwnershipCard({
+    super.key,
+    this.storeSlugOverride,
+    this.service,
+  });
+
+  final String? storeSlugOverride;
+  final BusinessOwnershipService? service;
 
   @override
   State<BusinessOwnershipCard> createState() => _BusinessOwnershipCardState();
 }
 
 class _BusinessOwnershipCardState extends State<BusinessOwnershipCard> {
-  final _service = BusinessOwnershipService();
+  late final BusinessOwnershipService _service =
+      widget.service ?? BusinessOwnershipService();
   BusinessOwnershipStatus? _status;
+  List<GoogleBusinessLocationCandidate> _candidates = const [];
   String? _error;
   bool _loading = true;
-  bool _verifying = false;
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -31,7 +39,9 @@ class _BusinessOwnershipCardState extends State<BusinessOwnershipCard> {
       _loading = true;
       _error = null;
     });
-    final result = await _service.getStatus();
+    final result = await _service.getStatus(
+      preferredSlug: widget.storeSlugOverride,
+    );
     if (!mounted) return;
     result.when(
       success: (status) => setState(() => _status = status),
@@ -40,18 +50,31 @@ class _BusinessOwnershipCardState extends State<BusinessOwnershipCard> {
     setState(() => _loading = false);
   }
 
-  Future<void> _verify() async {
+  Future<void> _sync({String? locationName}) async {
     final status = _status;
-    if (status == null || _verifying) return;
-    setState(() => _verifying = true);
-    final result = await _service.verify(status);
+    if (status == null || _syncing) return;
+    setState(() => _syncing = true);
+    final result = await _service.syncOneClick(
+      status,
+      locationName: locationName,
+    );
     if (!mounted) return;
-    setState(() => _verifying = false);
+    setState(() => _syncing = false);
     result.when(
-      success: (_) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('İşletme sahipliği doğrulandı.')),
-        );
+      success: (outcome) {
+        if (outcome.requiresSelection && outcome.candidates.isNotEmpty) {
+          setState(() => _candidates = outcome.candidates);
+          return;
+        }
+        setState(() => _candidates = const []);
+        final title = outcome.matchedLocationTitle;
+        final label =
+            title != null && title.trim().isNotEmpty
+                ? '$title Google Haritalar ile eşitlendi.'
+                : 'Google Haritalar ve vitrin tek tıkla eşitlendi.';
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(label)));
         _load();
       },
       failure: (failure) {
@@ -86,12 +109,12 @@ class _BusinessOwnershipCardState extends State<BusinessOwnershipCard> {
                         color:
                             _status?.isVerified == true
                                 ? AppColors.success
-                                : AppColors.secondary,
+                                : AppColors.primary,
                       ),
                       const SizedBox(width: 10),
                       const Expanded(
                         child: Text(
-                          'İşletme sahipliği',
+                          'Google Haritalar & İşletme Profili',
                           style: AppTextStyles.formLabel,
                         ),
                       ),
@@ -100,26 +123,47 @@ class _BusinessOwnershipCardState extends State<BusinessOwnershipCard> {
                   const SizedBox(height: 8),
                   Text(_description, style: AppTextStyles.caption),
                   const SizedBox(height: 12),
-                  if (_error != null)
+                  if (_candidates.isNotEmpty) ...[
+                    for (final branch in _candidates)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: OutlinedButton(
+                          onPressed:
+                              _syncing
+                                  ? null
+                                  : () => _sync(locationName: branch.name),
+                          child: Text(
+                            branch.address.isEmpty
+                                ? branch.title
+                                : '${branch.title} · ${branch.address}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                  ] else if (_error != null)
                     OutlinedButton(
                       onPressed: _load,
                       child: const Text('Tekrar dene'),
                     )
-                  else if (_status?.hasPublishedStore == true &&
-                      _status?.isVerified != true)
+                  else if (_status?.hasPublishedStore == true)
                     FilledButton.icon(
-                      onPressed: _verifying ? null : _verify,
+                      onPressed: _syncing ? null : () => _sync(),
                       icon:
-                          _verifying
+                          _syncing
                               ? const SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
+                                  color: AppColors.onPrimary,
                                 ),
                               )
-                              : const Icon(Icons.verified_user_rounded),
-                      label: const Text('Google ile isteğe bağlı doğrula'),
+                              : const Icon(Icons.sync_rounded),
+                      label: Text(
+                        _status?.isVerified == true
+                            ? 'Google Haritalar ile Yeniden Eşitle'
+                            : 'Google Haritalar ile Tek Tık Eşitle',
+                      ),
                     ),
                 ],
               ),
@@ -128,12 +172,18 @@ class _BusinessOwnershipCardState extends State<BusinessOwnershipCard> {
 
   String get _description {
     if (_error != null) return _error!;
+    if (_candidates.isNotEmpty) {
+      return 'Eşitlemek istediğiniz Google İşletme şubesini seçin:';
+    }
     if (_status?.isVerified == true) {
-      return 'Google Business Profile ile doğrulandı. Vitrininizde güven rozeti gösterilir.';
+      return 'Google İşletme Profili doğrulandı ve Haritalar kartınıza vitrin '
+          'bağlantınız eklendi.';
     }
     if (_status?.hasPublishedStore != true) {
-      return 'Önce vitrininizi yayınlayın. Doğrulama yayınlamak için zorunlu değildir.';
+      return 'Önce vitrininizi yayınlayın, ardından tek dokunuşla Google '
+          'Haritalar kartınıza bağlayın.';
     }
-    return 'İsteğe bağlıdır. Doğrulamadan da vitrininizi yayınlamaya devam edebilirsiniz.';
+    return 'Adres, çalışma saati ve vitrin bağlantınızı kopyala-yapıştır '
+        'yapmadan tek dokunuşla Google Haritalar kartınıza yazar.';
   }
 }

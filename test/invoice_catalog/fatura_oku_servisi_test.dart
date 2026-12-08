@@ -8,10 +8,6 @@ import 'package:vixrex/models/invoice_product_draft.dart';
 import 'package:vixrex/services/invoice_catalog/fatura_islem_servisi.dart';
 import 'package:vixrex/services/invoice_catalog/fatura_oku_servisi.dart';
 
-// Vixrex'in telefon tarafındaki TEK okuma ucu çağrısı: bu servis artık
-// cihaz üstü OCR/eski yerel zincir yerine doğrudan /api/fatura-oku'yu
-// çağırıyor — web'in kullandığı AYNI uç.
-
 void main() {
   group('FaturaOkuServisi — telefonun tek okuma ucu çağrısı', () {
     test('fotoğrafı multipart olarak /api/fatura-oku uçuna gönderir', () async {
@@ -30,7 +26,8 @@ void main() {
               'satirlar': [
                 {
                   'hamSatir':
-                      'ELT1302 Elit Erkek Elastan Sıfır Yaka 8681128321677 2 137,00 274,00',
+                      'ELT1302 Elit Erkek Elastan Sıfır Yaka '
+                      '8681128321677 2 137,00 274,00',
                   'model': 'ELT1302',
                   'ad': 'Elit Erkek Elastan Sıfır Yaka',
                   'barkod': '8681128321677',
@@ -75,9 +72,6 @@ void main() {
         yakalanan.headers['content-type'] ?? '',
         contains('multipart/form-data'),
       );
-      // MockClient gönderilen isteği düz bir http.Request'e dönüştürüyor;
-      // multipart gövdesi ham baytlarda kalıyor — alan adları ve dosya
-      // alanının varlığı metin içinde aranarak doğrulanır.
       final govdeMetni = (yakalanan as http.Request).body;
       expect(govdeMetni, contains('name="slug"'));
       expect(govdeMetni, contains('deneme-vitrin'));
@@ -95,6 +89,45 @@ void main() {
       expect(taslak.supplierTaxOrTradeIdentifier?.value, '1234567890');
       expect(taslak.supplierAddress?.value, 'İstanbul Güngören');
       expect(taslak.supplierOfficialDomain?.value, 'sehermensucat.com');
+    });
+
+    test('PDF baytlarını fatura.pdf dosya adıyla iletir', () async {
+      late http.Request yakalanan;
+      final servis = FaturaOkuServisi(
+        originOverride: 'https://vixrex-test.local',
+        httpClient: MockClient((request) async {
+          yakalanan = request;
+          return http.Response(
+            jsonEncode({
+              'tamam': true,
+              'satirlar': [
+                {'ad': 'PDF Urun', 'adet': 1, 'guven': 0.8},
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+
+      final pdfBytes = Uint8List.fromList([
+        0x25,
+        0x50,
+        0x44,
+        0x46,
+        0x2d,
+        0x31,
+        0x2e,
+        0x34,
+      ]);
+      final sonuc = await servis.oku(
+        imageBytes: pdfBytes,
+        storeSlug: 'deneme-vitrin',
+        editToken: 'token-1',
+      );
+
+      expect(sonuc.isSuccess, isTrue);
+      expect(yakalanan.body, contains('filename="fatura.pdf"'));
     });
 
     test(
@@ -319,7 +352,6 @@ void main() {
         );
 
         final katalog = sonuc.data!;
-        // Aynı belge, aynı işlem: web ile telefon aynı kimliği taşır.
         expect(katalog.islemKimligi, 'islem-42');
 
         final celiskili = katalog.invoiceDrafts[0];
@@ -331,8 +363,6 @@ void main() {
         final izsiz = katalog.invoiceDrafts[1];
         expect(izsiz.etkinKartDurumu, KartDurumu.izYok);
 
-        // Esnaf yalnız satış fiyatını girer: faturada adet okunduysa stok
-        // onaylı sayılır, okunmadıysa onaylanmaz.
         expect(
           katalog.invoiceDrafts.every(
             (taslak) =>
@@ -358,6 +388,7 @@ void main() {
 
       expect(sonuc.isFailure, isTrue);
     });
+
     test('202 yanitinda /api/fatura-islem yoklar', () async {
       final yollar = <String>[];
       var yoklamaAdedi = 0;
@@ -444,6 +475,40 @@ void main() {
       expect(yollar.first, 'POST /api/fatura-oku');
       expect(sonuc.data!.islemKimligi, 'job-202-test');
       expect(sonuc.data!.products.single.name, 'Alize Puffy El Orgusu');
+    });
+
+    test('202 yoklamasinda kalici HTTP 500 firtina yaratmadan durur', () async {
+      var yoklama = 0;
+      final servis = FaturaOkuServisi(
+        originOverride: 'https://vixrex-test.local',
+        pollInterval: const Duration(milliseconds: 5),
+        bekle: (_) async {},
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/api/fatura-oku') {
+            return http.Response(
+              jsonEncode({'hazirlaniyor': true, 'islemKimligi': 'job-500'}),
+              202,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          yoklama += 1;
+          return http.Response(
+            jsonEncode({'hata': 'Kalici sunucu hatasi'}),
+            500,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
+
+      final sonuc = await servis.oku(
+        imageBytes: Uint8List.fromList([1]),
+        storeSlug: 'deneme-vitrin',
+        editToken: 'token-1',
+      );
+
+      expect(sonuc.isFailure, isTrue);
+      expect(yoklama, 1);
+      expect(sonuc.failure?.message, 'Kalici sunucu hatasi');
     });
 
     test('202 zaman asiminda temiz hata doner', () async {

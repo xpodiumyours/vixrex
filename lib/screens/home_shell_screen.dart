@@ -1,42 +1,43 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vixrex/config/app_router.dart';
 import 'package:vixrex/config/business_category_config.dart';
 import 'package:vixrex/config/public_site_config.dart';
+import 'package:vixrex/config/vixrex_niyet_sozlugu.g.dart';
+import 'package:vixrex/controllers/ocr_controller.dart';
+import 'package:vixrex/controllers/store_editor_controller.dart';
 import 'package:vixrex/models/chat_message.dart';
-import 'package:vixrex/services/auth_service.dart';
-import 'package:vixrex/services/chatbot_service.dart';
+import 'package:vixrex/screens/app_settings_screen.dart';
 import 'package:vixrex/screens/blog_moderation_screen.dart';
 import 'package:vixrex/screens/explore_screen.dart';
 import 'package:vixrex/screens/my_vitrin_screen.dart';
-import 'package:vixrex/screens/ocr_scanner_screen.dart';
-import 'package:vixrex/screens/vixrex_screen.dart';
-import 'package:vixrex/screens/profile_screen.dart';
-import 'package:vixrex/screens/app_settings_screen.dart';
 import 'package:vixrex/screens/notifications_screen.dart';
-import 'package:vixrex/controllers/ocr_controller.dart';
-import 'package:vixrex/controllers/store_editor_controller.dart';
-import 'package:vixrex/services/store_local_storage_service.dart';
+import 'package:vixrex/screens/ocr_scanner_screen.dart';
+import 'package:vixrex/screens/profile_screen.dart';
+import 'package:vixrex/screens/vixrex_screen.dart';
+import 'package:vixrex/services/auth_service.dart';
+import 'package:vixrex/services/chatbot_service.dart';
 import 'package:vixrex/services/owner_bootstrap_service.dart';
+import 'package:vixrex/services/play_store_native_bridge_service.dart';
+import 'package:vixrex/services/store_local_storage_service.dart';
 import 'package:vixrex/services/vixrex_assistant_nlu_types.dart';
-import 'package:vixrex/services/vixrex_session_controller.dart';
+import 'package:vixrex/services/vixrex_nlu/vixrex_executor.dart';
 import 'package:vixrex/services/vixrex_profile_snapshot.dart';
 import 'package:vixrex/services/vixrex_promotion_service.dart';
-import 'package:vixrex/config/vixrex_niyet_sozlugu.g.dart';
-import 'package:vixrex/services/vixrex_nlu/vixrex_executor.dart';
+import 'package:vixrex/services/vixrex_session_controller.dart';
+import 'package:vixrex/theme/app_colors.dart';
 import 'package:vixrex/widgets/chatbot_badge.dart';
 import 'package:vixrex/widgets/editor/qr_code_bottom_sheet.dart';
 import 'package:vixrex/widgets/shell/shell_sidebar.dart';
 import 'package:vixrex/widgets/shell/shell_status_bar.dart';
 import 'package:vixrex/widgets/xml_upload_dialog.dart';
-import 'package:vixrex/theme/app_colors.dart';
 
 class HomeShellScreen extends StatefulWidget {
   final int initialIndex;
   final String? initialVitrinName;
-
-  /// Asistan/kurulumdan gelen tek aksiyon — mevcut VixRex handler'larına düşer.
   final VixRexAction? initialVixRexAction;
 
   const HomeShellScreen({
@@ -58,18 +59,16 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   late final StoreEditorController _editorController;
   late final Future<void> _editorInitialization;
 
-  // Chat History
   final List<ChatMessage> _vixrexChatMessages = [];
 
-  // ── Vixrex Snapshot ─────────────────────────────────────────────────────────
   VixRexProfileSnapshot? _vixrexSnapshot;
   PublishedVitrinInfo? _publishedInfo;
   bool _vixrexHasShared = false;
   bool _vixrexOpening = false;
+  bool _consumingSharedInvoice = false;
   String? _dismissedVixRexRecommendationId;
   final _snapshotLoader = const VixRexSnapshotLoader();
 
-  /// Mevcut kullanıcının yönetici olup olmadığını kontrol eder.
   bool get _isAdmin {
     try {
       final meta = const AuthService().currentUser?.userMetadata;
@@ -79,7 +78,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     }
   }
 
-  /// Ekran genişliğine göre masaüstü modu
   bool _isDesktop(BuildContext context) {
     return MediaQuery.of(context).size.width > 900;
   }
@@ -87,18 +85,21 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   @override
   void initState() {
     super.initState();
-    // Doğrudan sekme indeksi: 0=Vitrinim, 1=Keşfet, 2=Vixrex, 3=Profil, 4=Moderasyon
     _selectedIndex = widget.initialIndex < 0 ? 0 : widget.initialIndex;
-    // Vixrex Asistan'ın TEK oturumu — landing'de açılmış bir sohbet varsa
-    // (bkz. VixRexSessionController) aynı controller burada da kullanılır,
-    // kaldığı yerden devam eder. Bu ekran controller'ı SAHİPLENMEZ, o yüzden
-    // dispose() burada çağrılmaz — uygulama boyunca yaşar.
     _editorController = VixRexSessionController.controller;
     _editorController.addListener(_onEditorChanged);
     _editorInitialization = VixRexSessionController.ensureInitialized(
       widget.initialVitrinName,
     );
     _loadVixRexSnapshot();
+    PlayStoreNativeBridgeService.instance.setSharedInvoiceListener(
+      _consumeIncomingSharedInvoice,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _consumeIncomingSharedInvoice();
+      unawaited(PlayStoreNativeBridgeService.instance.getInstallReferrer());
+    });
     if (_selectedIndex == 2) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openVixrexTab();
@@ -115,12 +116,38 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     }
   }
 
+  Future<void> _consumeIncomingSharedInvoice() async {
+    if (_consumingSharedInvoice) return;
+    _consumingSharedInvoice = true;
+    try {
+      final bridge = PlayStoreNativeBridgeService.instance;
+      final sharedFiles = await bridge.consumeSharedInvoiceFiles();
+      if (sharedFiles.isEmpty || !mounted) return;
+      await _editorInitialization;
+      if (!mounted) return;
+      final first = sharedFiles.first;
+      final ocrController = OcrController(editorController: _editorController);
+      ocrController.scanMode = 'invoice';
+      unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => OcrScannerScreen(ocrController: ocrController),
+          ),
+        ),
+      );
+      unawaited(
+        ocrController.analyzeImage(first.bytes, fileName: first.fileName),
+      );
+    } finally {
+      _consumingSharedInvoice = false;
+    }
+  }
+
   void _onEditorChanged() {
     _loadVixRexSnapshot();
     _kontrolEtPendingDraft();
   }
 
-  /// Vixrex Asistan tarayıcıda taslak güncellediğinde Flutter'da bildirir.
   void _kontrolEtPendingDraft() {
     if (!_editorController.hasPendingExternalDraft) return;
     final etiket = _editorController.lastExternalDraftEtiket;
@@ -141,22 +168,17 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
   @override
   void dispose() {
+    PlayStoreNativeBridgeService.instance.setSharedInvoiceListener(null);
     _globalSearchController.dispose();
     _editorController.removeListener(_onEditorChanged);
-    // _editorController.dispose() ÇAĞRILMAZ: bu, VixRexSessionController'ın
-    // paylaşılan tek örneği — bu ekran onu sahiplenmiyor, uygulama boyunca
-    // yaşamaya devam eder (landing ve diğer HomeShell açılışları da kullanır).
     super.dispose();
   }
-
-  // ── Snapshot Yükleme ──────────────────────────────────────────────────────
 
   Future<void> _loadVixRexSnapshot() async {
     final snapshot = await _snapshotLoader.load();
     final storage = const StoreLocalStorageService();
     final publishedInfo = await storage.loadPublishedVitrinInfo();
 
-    // Geçmiş sohbeti yerel depolamadan yükle
     final chatbotService = ChatbotService();
     final history = await chatbotService.loadHistory();
     final hasShared = await chatbotService.hasSharedVitrin();
@@ -174,8 +196,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       });
     }
   }
-
-  // ── Navigation ────────────────────────────────────────────────────────────
 
   Future<void> _openVixrexTab() async {
     if (_vixrexOpening) return;
@@ -238,7 +258,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   }
 
   void _openExplore() {
-    setState(() => _selectedIndex = 1); // Discover
+    setState(() => _selectedIndex = 1);
     _exploreKey.currentState?.reloadStores();
   }
 
@@ -249,16 +269,13 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     });
   }
 
-  /// [İyileştirme #3] Vitrin yayınlandığında snapshot otomatik yenilenir.
   void _handleVitrinPublished() {
     _exploreKey.currentState?.reloadStores();
     _loadVixRexSnapshot();
   }
 
-  // ── Vixrex Action Callbacks ─────────────────────────────────────────────────
-
   void _vixrexNavigateToVitrim() {
-    setState(() => _selectedIndex = 0); // Store
+    setState(() => _selectedIndex = 0);
   }
 
   void _vixrexCopyLink() {
@@ -284,7 +301,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     final snapshot = _vixrexSnapshot;
     final message =
         snapshot == null
-            ? 'Merhaba! Dijital vitrinimi incelemek için bağlantıyı kullanabilirsiniz: $link'
+            ? 'Merhaba! Dijital vitrinimi incelemek için bağlantıyı '
+                'kullanabilirsiniz: $link'
             : VixRexPromotionService.draftsFor(snapshot)[1].text;
     await _vixrexSharePromotionText(message);
   }
@@ -295,7 +313,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
     await _markVixRexShared();
     final whatsappUrl = Uri.parse(
-      'https://api.whatsapp.com/send?text=${Uri.encodeComponent(normalizedMessage)}',
+      'https://api.whatsapp.com/send?text='
+      '${Uri.encodeComponent(normalizedMessage)}',
     );
 
     try {
@@ -346,30 +365,22 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   }
 
   void _vixrexScrollToAction(VixRexAction action) {
-    setState(() => _selectedIndex = 0); // Store
+    setState(() => _selectedIndex = 0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _myVitrinKey.currentState?.scrollToVixRexAction(action);
     });
   }
 
   void _vixrexOpenCoverTemplatePicker() {
-    setState(() => _selectedIndex = 0); // Store
+    setState(() => _selectedIndex = 0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _myVitrinKey.currentState?.openCoverTemplatePicker();
     });
   }
 
   void _openOcrScanner({String scanMode = 'invoice'}) {
-    final editorController = _myVitrinKey.currentState?.controller;
-    if (editorController == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vitrin henüz yüklenmedi. Lütfen bekleyin.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
+    final editorController =
+        _myVitrinKey.currentState?.controller ?? _editorController;
 
     final ocrController = OcrController(editorController: editorController);
     ocrController.scanMode = scanMode;
@@ -406,7 +417,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       return;
     }
 
-    // XML yükleme dialogunu aç
     XmlUploadDialog.show(
       context: context,
       storeId: storeId,
@@ -429,7 +439,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     setState(() => _dismissedVixRexRecommendationId = recommendationId);
   }
 
-  // Faz 1–2 – 46 alan borusu: genel alan güncelleme (yeni)
   void _handleVixRexUpdateField(String anahtar, Object? deger) {
     final editorController = _myVitrinKey.currentState?.controller;
     if (editorController == null) {
@@ -458,7 +467,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         );
         return;
       }
-      // Executor false → özel akış (il/ilce)
       if (anahtar == 'il' || anahtar == 'ilce') {
         _vixrexScrollToAction(VixRexAction.scrollToAddress);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -472,7 +480,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         return;
       }
     }
-    // Fallback: eski yol
     try {
       if (deger is bool) {
         editorController.updateField(anahtar, deger);
@@ -503,9 +510,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     }
   }
 
-  /// Faz 8.1 — sohbette onaylanan alanı GERÇEK `StoreEditorController`
-  /// üzerinden kaydeder. Anlama katmanı mock; yazma yolu değişmedi
-  /// (ikinci yazma yolu açılmadı).
   void _handleVixRexSaveField(VixRexNluField field, String value) {
     final editorController = _myVitrinKey.currentState?.controller;
     if (editorController == null) {
@@ -551,7 +555,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     }
   }
 
-  /// Yayınlanmamış kurulum: Vixrex sekmesindeki gömülü onboarding (route yok).
   bool get _needsSetupOnboarding {
     final snapshot = _vixrexSnapshot;
     return snapshot == null || !snapshot.isPublished;
@@ -571,7 +574,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   void _handleVixRexAction(VixRexAction action) {
     switch (action) {
       case VixRexAction.openVitrim:
-        // Yayın yoksa Vixrex sekmesi (kurulum); yayında Vitrinim.
         if (_needsSetupOnboarding) {
           _openSetupOnboarding();
         } else {
@@ -594,7 +596,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       case VixRexAction.scrollToWhatsapp:
       case VixRexAction.scrollToAddress:
       case VixRexAction.scrollToLegal:
-        // Kurulumda Vixrex sekmesi; yayında form scroll.
         if (_needsSetupOnboarding) {
           _openSetupOnboarding();
         } else {
@@ -664,10 +665,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       if (isAdmin) const BlogModerationScreen(),
     ];
 
-    // Güvenlik: index sayfa sayısını aşmasın
     final safeIndex = _selectedIndex.clamp(0, pages.length - 1);
 
-    // Masaüstü için sidebar menü öğeleri
     final sidebarItems = [
       ShellSidebarItem(
         icon: Icons.storefront_outlined,
@@ -698,7 +697,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         ),
     ];
 
-    // Mobil için alt navigasyon barı
     final destinations = [
       const NavigationDestination(
         icon: Icon(Icons.storefront_outlined),
@@ -741,7 +739,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         ),
     ];
 
-    // Masaüstü sidebar
     if (isDesktop) {
       return Scaffold(
         backgroundColor: AppColors.bgEditor,
@@ -803,7 +800,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 }
               },
             ),
-            // Ana içerik
             Expanded(
               child: Column(
                 children: [
@@ -826,7 +822,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                       clipBehavior: Clip.none,
                       children: [
                         IndexedStack(index: safeIndex, children: pages),
-                        // Vitrinim ekraninda alt butonlari kapatmasin.
                         if (_selectedIndex != 0 && _selectedIndex != 2)
                           Positioned(
                             right: 0,
@@ -839,7 +834,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                               child: ChatbotBadge(
                                 snapshot: _vixrexSnapshot,
                                 hasShared: _vixrexHasShared,
-                                // Tek kapı: overlay FAQ yok → mevcut VixRex sekmesi.
                                 onOpen: _openVixrexTab,
                               ),
                             ),
@@ -855,13 +849,11 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       );
     }
 
-    // Mobil layout (mevcut yapı)
     return Scaffold(
       body: Stack(
         clipBehavior: Clip.none,
         children: [
           IndexedStack(index: safeIndex, children: pages),
-          // Vitrinim ekraninda alt butonlari kapatmasin.
           if (_selectedIndex != 0 && _selectedIndex != 2)
             Positioned(
               right: 0,
@@ -871,7 +863,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                 child: ChatbotBadge(
                   snapshot: _vixrexSnapshot,
                   hasShared: _vixrexHasShared,
-                  // Tek kapı: overlay FAQ yok → mevcut VixRex sekmesi.
                   onOpen: _openVixrexTab,
                 ),
               ),

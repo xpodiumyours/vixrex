@@ -120,6 +120,7 @@ class FaturaIslemServisi {
   final Duration pollTimeout;
   final Duration requestTimeout;
   final int maxConsecutiveNetworkErrors;
+  final int maxConsecutiveTransientHttpErrors;
   final Future<void> Function(Duration)? bekle;
 
   const FaturaIslemServisi({
@@ -129,6 +130,7 @@ class FaturaIslemServisi {
     this.pollTimeout = varsayilanYoklamaZamanAsimi,
     this.requestTimeout = const Duration(seconds: 90),
     this.maxConsecutiveNetworkErrors = 6,
+    this.maxConsecutiveTransientHttpErrors = 6,
     this.bekle,
   });
 
@@ -234,6 +236,7 @@ class FaturaIslemServisi {
     var deneme = 0;
     var hemenSorgula = false;
     var ardisikAgHatasi = 0;
+    var ardisikGeciciHttpHatasi = 0;
 
     try {
       while (true) {
@@ -322,6 +325,10 @@ class FaturaIslemServisi {
           if (!_yenidenDenenebilirMi(yanit.statusCode)) {
             return Result.failure(Failure(hataMesaji));
           }
+          ardisikGeciciHttpHatasi += 1;
+          if (ardisikGeciciHttpHatasi >= maxConsecutiveTransientHttpErrors) {
+            return Result.failure(Failure(hataMesaji));
+          }
           final beklenecek = _yenidenDenemeBeklemesi(
             yanit.headers,
             tabanAralik,
@@ -345,6 +352,8 @@ class FaturaIslemServisi {
           hemenSorgula = true;
           continue;
         }
+
+        ardisikGeciciHttpHatasi = 0;
 
         final govde = yanit.veri;
         if (govde == null) {
@@ -537,7 +546,6 @@ class FaturaIslemServisi {
   bool _yenidenDenenebilirMi(int statusCode) =>
       statusCode == 408 ||
       statusCode == 429 ||
-      statusCode == 500 ||
       statusCode == 502 ||
       statusCode == 503 ||
       statusCode == 504;

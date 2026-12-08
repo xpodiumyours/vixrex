@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vixrex/config/app_router.dart';
 import 'package:vixrex/l10n/app_localizations.dart';
 import 'package:vixrex/services/push_notification_service.dart';
@@ -25,15 +25,12 @@ Future<void> main() async {
     },
     appRunner: () async {
       WidgetsFlutterBinding.ensureInitialized();
-      // Path URL strategy: /app panel; müşteri /v/* Next.js'e yönlendirilir (PublicSiteRedirectScreen).
       if (kIsWeb) {
         usePathUrlStrategy();
       }
       SystemChrome.setSystemUIOverlayStyle(_systemUiOverlayStyle);
       await _initializeSupabase();
       _initializeOneSignal();
-      // Tek Asistan planı, Faz C: eski sohbet geçmişi anahtarlarını tek v3
-      // desenine bir kez taşır. Sessiz başarısızlık — bir kapı değil, temizlik.
       await SohbetGecmisiGocu.calistir();
       runApp(const VixRexApp());
     },
@@ -42,11 +39,11 @@ Future<void> main() async {
 
 const SystemUiOverlayStyle _systemUiOverlayStyle = SystemUiOverlayStyle(
   statusBarColor: AppColors.bgEditor,
-  statusBarIconBrightness: Brightness.light,
-  statusBarBrightness: Brightness.dark,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
   systemNavigationBarColor: AppColors.bgEditor,
-  systemNavigationBarDividerColor: AppColors.bgEditor,
-  systemNavigationBarIconBrightness: Brightness.light,
+  systemNavigationBarDividerColor: AppColors.border,
+  systemNavigationBarIconBrightness: Brightness.dark,
   systemStatusBarContrastEnforced: false,
   systemNavigationBarContrastEnforced: false,
 );
@@ -60,7 +57,8 @@ Future<void> _initializeSupabase() async {
   if (supabaseUrl.isEmpty || supabasePublishableKey.isEmpty) {
     if (kDebugMode) {
       debugPrint(
-        '[FATAL] Supabase config missing - SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be provided via --dart-define',
+        '[FATAL] Supabase config missing - SUPABASE_URL and '
+        'SUPABASE_PUBLISHABLE_KEY must be provided via --dart-define',
       );
     }
     return;
@@ -78,23 +76,6 @@ Future<void> _initializeSupabase() async {
   }
 }
 
-/// Her kullanıcı ilk saniyeden itibaren bir hesaba sahip olur.
-///
-/// NEDEN VAR (kimlik kökü):
-/// 2026-08-07 sayımında buluttaki 128 vitrinin 128'i SAHİPSİZDİ
-/// (`user_id` boş). Veritabanındaki sahiplik politikaları doğru yazılmıştı
-/// ama hiç eşleşmiyordu; bu yüzden her işlem RLS'i atlayan 25 fonksiyondan
-/// ve elden ele taşınan bir anahtardan geçiyordu. Kimlik gerçekte
-/// tarayıcının hafızasında duruyordu — silinen vitrin uygulamada görünmeye
-/// devam ediyor, silinemiyordu.
-///
-/// NEDEN ANONİM: esnafa form göstermeden kimlik vermek için. "45 saniyede
-/// vitrin" vaadi bozulmaz, kayıt ekranı yok. Vitrin ilk andan itibaren
-/// sahipli olur; `create_store_with_token` içindeki `auth.uid()` dolar.
-/// Esnaf sonra hesabını Google'a bağlar — AYNI hesap kalır, veri taşınmaz.
-///
-/// SESSİZ BAŞARISIZLIK: oturum kurulamazsa uygulama eskisi gibi çalışır.
-/// Bu adım bir kapı değil, bir kolaylık.
 Future<void> _oturumuGuvenceyeAl() async {
   try {
     final auth = Supabase.instance.client.auth;
@@ -150,7 +131,8 @@ class VixRexApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('tr', 'TR'), Locale('en', 'US')],
-      theme: AppTheme.dark(_systemUiOverlayStyle),
+      theme: AppTheme.light(_systemUiOverlayStyle),
+      themeMode: ThemeMode.light,
       routerConfig: AppRouter.router,
     );
   }

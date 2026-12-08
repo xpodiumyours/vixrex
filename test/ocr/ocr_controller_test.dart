@@ -77,6 +77,7 @@ void main() {
     test('analyzeImage 202 yoklamasini tamamlar', () async {
       final editor = _SahteEditor();
       var pollSayisi = 0;
+      var kayitSayisi = 0;
       final mockHttp = MockClient((request) async {
         if (request.url.path == '/api/fatura-oku') {
           return http.Response(
@@ -100,8 +101,10 @@ void main() {
               'tamam': true,
               'islemKimligi': 'islem-ctrl-1',
               'tedarikci': 'Korkmaz',
+              'tedarikciVergiNo': '9876543210',
               'satirlar': [
                 {
+                  'urunId': 'urun-sunucu-1',
                   'model': 'A332',
                   'ad': 'Korkmaz Caydanlik',
                   'adet': 2,
@@ -121,6 +124,9 @@ void main() {
             200,
             headers: {'content-type': 'application/json; charset=utf-8'},
           );
+        }
+        if (request.url.path == '/api/fatura-urun-kaydi') {
+          kayitSayisi += 1;
         }
         return http.Response(
           jsonEncode({'tamam': true, 'taslak': 1, 'satirlar': []}),
@@ -144,12 +150,14 @@ void main() {
       );
 
       await controller.analyzeImage(Uint8List.fromList([1, 2, 3]));
+      await Future<void>.delayed(Duration.zero);
       expect(controller.isProcessing, isFalse);
       expect(controller.errorMessage, isNull);
       expect(controller.hasResult, isTrue);
       final urunAdi = controller.result!.products.single.name;
       expect(urunAdi, 'Korkmaz Tombik Caydanlik');
       expect(pollSayisi, 2);
+      expect(kayitSayisi, 0);
 
       controller.dispose();
       editor.dispose();
