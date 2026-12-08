@@ -272,7 +272,7 @@ abstract final class AppTheme {
         linearTrackColor: AppColors.surfaceSoft,
       ),
       dividerTheme: const DividerThemeData(
-                color: AppColors.blueSurface,
+              color: AppColors.blueSurface,
         thickness: 1,
         space: 1,
       ),
