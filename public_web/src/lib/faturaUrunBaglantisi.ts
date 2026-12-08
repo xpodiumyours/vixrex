@@ -309,7 +309,7 @@ export async function ayniUrunuBul(
       .eq("barcode", barkod)
       .eq("is_active", true)
       .maybeSingle();
-    if (data?.id && varyantlarUyusuyor(data.variants, girdi.variants)) return data as Record<string, unknown>;
+    if (data?.id) return data as Record<string, unknown>;
   }
   if (!urunAdAnahtari(girdi.name)) return null;
   const { data } = await admin.from("products").select(URUN_ALANLARI).eq("store_id", storeId);

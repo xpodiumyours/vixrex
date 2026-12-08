@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyRecaptchaToken } from "@/lib/recaptchaServer";
-import { fingerprintClient, getClientIp } from "@/lib/rentDemoSecurity";
+import { fingerprintClient, fingerprintSharedNetworkClient, getClientIp } from "@/lib/rentDemoSecurity";
+import { GUEST_DEVICE_COOKIE, GUEST_DEVICE_MAX_AGE_SECONDS, signGuestDeviceBinding } from "@/lib/ownerSession";
 
 // "Bu vitrini kirala" — Keşfet ekranındaki demo vitrin kartından açılır.
 //
@@ -85,6 +86,7 @@ function rentErrorPage(title: string, message: string): Response {
 async function previewRentalBridge(
   request: Request,
   demoSlug: string,
+  recaptchaToken: string,
 ): Promise<Response | null> {
   if (process.env.VERCEL_ENV !== "preview") return null;
 
@@ -96,7 +98,7 @@ async function previewRentalBridge(
   try {
     const body = new URLSearchParams({
       slug: demoSlug,
-      recaptchaToken: "recaptcha-unavailable",
+      recaptchaToken: recaptchaToken || "recaptcha-unavailable",
     });
 
     upstream = await fetch(PRODUCTION_RENT_DEMO_URL, {
@@ -201,20 +203,23 @@ export async function POST(request: Request) {
     );
   }
 
-  const bridged = await previewRentalBridge(request, demoSlug);
+  const bridged = await previewRentalBridge(request, demoSlug, recaptchaToken);
   if (bridged) return bridged;
 
   // reCAPTCHA ek bot sinyalidir; Google betiği/servisi mobil ağda
   // yüklenemezse kiralama sonsuza kadar beklememeli. Asıl zorunlu koruma
   // aşağıdaki HMAC istemci parmak izi ve start_demo_trial içindeki üç
   // katmanlı oran sınırıdır (3/10 dk, 10/gün, 100/saat global).
+  let recaptchaVerified = false;
   if (recaptchaToken && recaptchaToken !== "recaptcha-unavailable") {
     const recaptchaResult = await verifyRecaptchaToken(
       recaptchaToken,
       "rent_demo",
       { minScore: 0.5 }
     );
-    if (!recaptchaResult.success) {
+    if (recaptchaResult.success) {
+      recaptchaVerified = true;
+    } else {
       console.warn(
         "[rent-demo] reCAPTCHA kullanılamadı; oran sınırlı akış sürüyor:",
         recaptchaResult.error,
@@ -232,7 +237,9 @@ export async function POST(request: Request) {
 
   let clientKey: string;
   try {
-    clientKey = fingerprintClient(getClientIp(request));
+    clientKey = recaptchaVerified
+      ? fingerprintSharedNetworkClient(request, { recaptchaVerified: true })
+      : fingerprintClient(getClientIp(request));
   } catch (err) {
     // V-16: RATE_LIMIT_SECRET üretimde yoksa fail-closed — ham IP asla
     // kullanılmaz, kiralama devam etmez.
@@ -284,5 +291,26 @@ export async function POST(request: Request) {
 
   const response = NextResponse.redirect(destination, 303);
   response.headers.set("cache-control", "no-store");
+  if (typeof (admin as { from?: unknown }).from === "function") {
+    try {
+      const { data: clonedRow } = await admin
+        .from("stores")
+        .select("edit_token")
+        .eq("slug", result.slug)
+        .maybeSingle<{ edit_token?: string | null }>();
+      const editToken = typeof clonedRow?.edit_token === "string" ? clonedRow.edit_token.trim() : "";
+      if (editToken) {
+        const guestBinding = signGuestDeviceBinding(result.slug, editToken);
+        response.cookies.set(GUEST_DEVICE_COOKIE, guestBinding, {
+          httpOnly: true,
+          secure: true,
+          sameSite: "lax",
+          path: "/",
+          maxAge: GUEST_DEVICE_MAX_AGE_SECONDS,
+        });
+      }
+    } catch {
+    }
+  }
   return response;
 }
