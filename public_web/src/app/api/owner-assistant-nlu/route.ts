@@ -37,7 +37,7 @@ async function tuketAsistanKotasi(
     }
     const satir = (Array.isArray(data) ? data[0] : data) as
       | boolean
-      | { allowed?: unknown; retry_after?: unknown }
+      | { allowed?: unknown; retry_after?: unknown; retry_after_seconds?: unknown }
       | null
       | undefined;
     const izinli =
@@ -52,7 +52,7 @@ async function tuketAsistanKotasi(
     if (!izinli) {
       const hamBekleme =
         typeof satir === "object" && satir !== null
-          ? Number(satir.retry_after ?? 60)
+          ? Number(satir.retry_after_seconds ?? satir.retry_after ?? 60)
           : 60;
       const retryAfter =
         Number.isFinite(hamBekleme) && hamBekleme > 0
@@ -98,7 +98,7 @@ async function dogrulaSahipStoreId(
       data: { user },
       error: authErr,
     } = await supabaseUser.auth.getUser(bearer);
-    if (!authErr && user) {
+    if (!authErr && user && !user.is_anonymous) {
       const { data: magaza } = await admin
         .from("stores")
         .select("id, user_id")

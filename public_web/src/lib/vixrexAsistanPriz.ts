@@ -92,8 +92,15 @@ export function asistanGirdisiniKural32Temizle(girdi: string): string {
     .replace(/\bTR\d{2}(?:\s?[0-9A-Z]{4}){5}\s?[0-9A-Z]{2}\b/gi, "[IBAN]")
     .replace(/\bTR\d{2}[0-9A-Z]{22,24}\b/gi, "[IBAN]")
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "[ETTN]")
-    .replace(/\b(?:vkn|tckn|vergi\s*(?:no|numaras[ıiIİ])|tc\s*kimlik(?:\s*no)?)\s*[:=]?\s*\d{10,11}\b/gi, "[VERGI_NO]")
-    .replace(/(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])(?:al[ıiIİ][şsŞS]\s*fiyat[ıiIİ]?|toptan\s*maliyet[iı]?|fatura\s*toplam[ıi]?)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:tl|₺|try)?/gi, "[TICARI_SIR]")
+    .replace(/\b[A-Z]{3}20\d{2}\d{9}\b/gi, "[FATURA_NO]")
+    .replace(
+      /(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])(?:vkn|tckn|verg[iıIİ]\s*(?:no|numaras[iıIİ])|t\.?c\.?\s*k[iıIİ]ml[iıIİ]k(?:\s*(?:no|numaras[iıIİ]))?)\s*[:=]?\s*\d{10,11}\b/gi,
+      "[VERGI_NO]",
+    )
+    .replace(
+      /(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])(?:al[iıIİ][şŞsS]\s*f[iıIİ]yat[iıIİ]?|b[iıIİ]r[iıIİ]m\s*maliyet[iıIİ]?|toptan\s*(?:f[iıIİ]yat[iıIİ]?|maliyet[iıIİ]?)|fatura\s*(?:tutar[iıIİ]?|toplam[iıIİ]?))\s*[:=]?\s*(?:₺\s*)?\d[\d.,]*\s*(?:tl|₺|try)?/gi,
+      "[TICARI_SIR]",
+    )
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -419,12 +426,16 @@ export async function cozVixrexAsistanMesaji(args: {
         model: geminiAsistanModeli(),
         system_instruction: VIXREX_ASISTAN_SISTEM_TALIMATI,
         input: baglamBilgisi,
-        response_format: VIXREX_ASISTAN_NLU_SEMASI,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: VIXREX_ASISTAN_NLU_SEMASI,
+        },
         store: false,
         background: false,
       },
       {
-        timeout: geminiAsistanZamanSiniri(),
+        timeout_ms: geminiAsistanZamanSiniri(),
       },
     );
 

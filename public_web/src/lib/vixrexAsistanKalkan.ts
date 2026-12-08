@@ -22,7 +22,28 @@ const BIRLESIK_ONAY_YAYIN_RE =
   /\b(?:onayla[a-z0-9]*|kabul\s+et[a-z0-9]*|isaretle[a-z0-9]*)\s+(?:ve\s+|sonra\s+)?(?:hemen\s+)?yayinla[a-z0-9]*\b/;
 
 const YASAK_ASISTAN_TERIM_RE =
-  /\b(?:yapay\s*zek[aâ][a-zçğıöşü]*|ai|sohbet\s*bot[a-zçğıöşü]*|chatbot[a-zçğıöşü]*|bot(?:uyum|um|umuz|unuz)\b|gemini[a-zçğıöşü]*|chatgpt[a-zçğıöşü]*|openai|claude|llm|dil\s*model[a-zçğıöşü]*)\b/iu;
+  /\b(?:yapay\s*zeka[a-z0-9'’]*|ai|sohbet\s*bot[a-z0-9'’]*|chatbot[a-z0-9'’]*|bot['’]?(?:uyum|um|umuz|unuz)\b|(?:ben\s+)?bir\s+bot(?:\s+olarak)?\b|otomatik\s+bot[a-z0-9'’]*|gemini[a-z0-9'’]*|chatgpt[a-z0-9'’]*|openai|claude|anthropic|deepseek|mistral|llm|dil\s*model[a-z0-9'’]*)\b/;
+
+function asistanKalkanKatla(deger: string): string {
+  return deger
+    .replace(/İ/g, "i")
+    .replace(/I/g, "i")
+    .replace(/ı/g, "i")
+    .replace(/Ğ/g, "g")
+    .replace(/ğ/g, "g")
+    .replace(/Ü/g, "u")
+    .replace(/ü/g, "u")
+    .replace(/Ş/g, "s")
+    .replace(/ş/g, "s")
+    .replace(/Ö/g, "o")
+    .replace(/ö/g, "o")
+    .replace(/Ç/g, "c")
+    .replace(/ç/g, "c")
+    .replace(/[Ââ]/g, "a")
+    .replace(/[Îî]/g, "i")
+    .replace(/[Ûû]/g, "u")
+    .toLowerCase();
+}
 
 export function vixrexYasalVeyaYayinEngeliMi(girdi: string): boolean {
   const norm = vixrexNormalizeDartParity(girdi)
@@ -44,19 +65,11 @@ export function yasakAsistanTerimiVarMi(
   metin: string,
   izinliIfadeler: readonly string[] = [],
 ): boolean {
-  let kontrolMetni = metin;
+  let kontrolMetni = asistanKalkanKatla(metin);
   for (const ifade of izinliIfadeler) {
-    const temizIfade = ifade.trim();
+    const temizIfade = asistanKalkanKatla(ifade.trim());
     if (temizIfade.length >= 2) {
       kontrolMetni = kontrolMetni.replaceAll(temizIfade, " ");
-      kontrolMetni = kontrolMetni.replaceAll(
-        temizIfade.toLocaleLowerCase("tr-TR"),
-        " ",
-      );
-      kontrolMetni = kontrolMetni.replaceAll(
-        temizIfade.toLocaleUpperCase("tr-TR"),
-        " ",
-      );
     }
   }
   return YASAK_ASISTAN_TERIM_RE.test(kontrolMetni);
