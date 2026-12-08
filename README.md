@@ -91,7 +91,7 @@ sahiplenme hiç çalışmamıştı.
 - 🏪 **Dijital vitrin editörü** — işletme bilgileri, logo/kapak görselleri, sosyal medya bağlantıları, tema.
 - 💬 **Vixrex Asistan (tıkla-düzenle panel)** — herkese açık vitrin sayfasının üzerinde, sahip modunda açılan düzenleme paneli; ayrı bir form ekranı değildir.
 - 🏷️ **Kiralık vitrin + premium abonelik** — hazır bir şablon 14 gün ücretsiz denenip kiralanabilir; süre dolduğunda 3 gün içinde yenilenmezse vitrin taslağa döner. Ödeme PayTR üzerinden alınır.
-- 📸 **OCR ile toplu ürün yükleme** — menü/broşür/liste görsellerinden metin tanıma (Google ML Kit) ile ürün kartı oluşturma; ücretsiz kullanıcı için günlük limitlidir.
+- 📸 **Faturadan otomatik ürün kartı** — fatura/irsaliye görseli veya PDF'den resmî `@google/genai` SDK ile Kural 32 ticari sır kalkanlı ve telif korumalı ürün taslağı oluşturma.
 - 📊 **Excel ile toplu veri aktarımı** — ürün/stok listelerini tek seferde sisteme aktarma.
 - 📅 **Randevu ve booking yönetimi** — hizmet bazlı takvim, onay/iptal, müşteri için takip bağlantısı (`/v/:slug/randevu/:token`).
 - 🔍 **Keşfet** — yayınlanmış vitrinlerin dizini. Flutter'da arama/filtre/favori ile; web'de ayrıca taranabilir bir dizin ve 19 kategori sayfası olarak (`/kesfet`, `/kesfet/:kategori`). Kategori süzgeçleri düz bağlantıdır: JavaScript'e bağlı süzgeç kategorileri arama motorundan gizler.
@@ -112,7 +112,6 @@ sahiplenme hiç çalışmamıştı.
 | SDK | Dart `^3.7.2`, Flutter 3.x |
 | Veritabanı & Auth | `supabase_flutter ^2.12.4` |
 | Yönlendirme | `go_router ^14.3.0` |
-| OCR | `google_mlkit_text_recognition 0.15.1` |
 | Excel / dosya | `excel ^4.0.0`, `file_picker`, `image_picker`, `flutter_image_compress` |
 | Google girişi | `google_sign_in ^6.2.2` |
 | reCAPTCHA v3 | `recaptcha_v3` (site anahtarı `web/index.html` içinde, dart-define değil) |
@@ -178,11 +177,13 @@ en sık zaman kaybı sebebidir.
 
 | Kapı | Ne yapar | Nerede |
 | :--- | :--- | :--- |
-| Kapsam kontrolü | 12 dosya / 600 satırı aşan PR, açıklamada `Kapsam-Onay:` satırı yoksa CI'yı kırar | `.github/scripts/verify_pr_scope.py` |
-| Supabase erişim bekçisi | `lib/repositories/` dışında `Supabase.instance` kullanan dosya sayısını dondurur | `.github/scripts/verify_supabase_erisim_ratchet.py` |
+| Ajan başlangıç haritası ve PR etki bekçisi | Harita bütünlüğünü, `Graphify etki:` satırını ve Kural 30 metin-kelepçesi yasağını denetler | `tool/baslangic-kontrol.mjs` |
+| Maliyet, zombi kod ve egress bekçisi | `select("*")`, R2/önbellek, ücretli API, zombi kod ve Kural 30 ihlallerini engeller | `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs` |
+| `sharp` izleme kapsamı | `sharp` kullanan her API ucunun `next.config.ts` izleme listesinde olmasını zorunlu tutar | `public_web/scripts/kontrol/sharp-trace-kapsam.mjs` |
+| Auth güvenlik sözleşmesi | Google-only kalıcı hesap ve anonim deneme politikasını doğrular | `.github/scripts/check_auth_policy.py` |
 | Biçim kapısı | `dart format --output=none --set-exit-if-changed lib test` | `.github/workflows/ci.yml` |
 | Şema üretim hattı | `shared/*.json` → üretici → `.g.dart` tazeliğini `git diff --exit-code` ile kanıtlar | `.github/workflows/ci.yml` |
-| Sızıntı taraması, GRANT bekçisi | Sır ve veritabanı izin kontrolü | `.github/workflows/ci.yml` |
+| Sızıntı taraması, GRANT bekçisi | Gitleaks sır taraması ve yerel Supabase veritabanı izin kontrolü | `.github/workflows/ci.yml` |
 
 **E2E yalnız `main`'e push'ta koşar, PR'da atlanır.** Yani yeşil bir PR, gerçek
 tarayıcıda çalıştığının kanıtı değildir — merge sonrası `main` koşumuna bakın.
@@ -252,12 +253,17 @@ SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SERVICE_ROLE_KEY=       # yalnız sunucu tarafı, NEXT_PUBLIC_ ÖNEKİ ASLA ALMAZ
 
 # Sunucu-yalnız sırlar
+REVALIDATION_SECRET=
 GEMINI_API_KEY=
 GEMINI_FATURA_MODEL=
 TURNSTILE_SECRET_KEY=
 RECAPTCHA_SECRET_KEY=
 OWNER_SESSION_SECRET=            # sahip önizleme çerezini imzalar, en az 32 karakter
 RATE_LIMIT_SECRET=               # "vitrini kirala" oran sınırlaması, üretimde MUTLAKA ayarlanmalı
+RENT_DEMO_BYPASS_SECRET=
+CRON_SECRET=
+ONESIGNAL_APP_ID=
+ONESIGNAL_REST_API_KEY=
 
 # Herkese açık
 NEXT_PUBLIC_SITE_URL=https://vixrex.app

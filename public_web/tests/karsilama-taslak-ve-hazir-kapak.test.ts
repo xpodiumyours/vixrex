@@ -141,13 +141,16 @@ vi.mock("@/lib/supabase", () => ({
       linkIdentity: vi.fn(async () => ({ error: null })),
     },
     from: vi.fn(() => {
-      const kayit: { filters: Array<[string, unknown]>; limit?: number } = {
+      const kayit: { filters: Array<[string, unknown]>; limit?: number; columns?: string } = {
         filters: [],
       };
       mocks.categoryTabloSorgulari.push(kayit);
       const yanit = mocks.categoryYanitlari.shift() ?? { data: [], error: null };
       const sorgu: Record<string, unknown> = {};
-      sorgu.select = vi.fn(() => sorgu);
+      sorgu.select = vi.fn((sutunlar?: string) => {
+        kayit.columns = sutunlar;
+        return sorgu;
+      });
       sorgu.eq = vi.fn((alan: string, deger: unknown) => {
         kayit.filters.push([alan, deger]);
         return sorgu;
@@ -782,6 +785,7 @@ describe("PR 1 — karşılama taslak geçişi ve evrensel hazır kapak havuzu",
       new NextRequest("http://localhost/api/category-images?category=diger"),
     );
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toContain("public");
     const body = await res.json();
 
     expect(body.category_key).toBe("diger");
@@ -795,6 +799,8 @@ describe("PR 1 — karşılama taslak geçişi ve evrensel hazır kapak havuzu",
     expect(body.images.logo_placeholder).toHaveLength(1);
     expect(body.total_count).toBe(19);
     expect(mocks.categoryTabloSorgulari).toHaveLength(2);
+    expect((mocks.categoryTabloSorgulari[0] as { columns?: string })?.columns).not.toBe("*");
+    expect((mocks.categoryTabloSorgulari[1] as { columns?: string })?.columns).not.toBe("*");
     expect(mocks.categoryTabloSorgulari[1]?.limit).toBe(24);
 
     mocks.categoryTabloSorgulari = [];

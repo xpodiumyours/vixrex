@@ -4,7 +4,7 @@
 > tek yerde cevaplamak ve ezbere konuşmayı ölçülebilir bir yasak yapmak. Kural kitabı
 > [AGENTS.md](../AGENTS.md)'de; bu belge **harita**dır.
 >
-> Son doğrulama: 2026-12-07 · Temel SHA: `afefab3` (resmî `@google/genai` SDK tek hat temizliği)
+> Son doğrulama: 2026-12-08 · Temel SHA: `5a43c85` (resmî `@google/genai` SDK tek hat ve CI bekçi kilidi)
 
 ## 0. Oturum açılışı — 4 adım
 
@@ -52,7 +52,7 @@ Not: her satır tek başına yeterli değildir. "Canlıda" cümlesi için canlı
 
 | Anahtar türü | Yeri | Not |
 |---|---|---|
-| Google Gemini (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_FATURA_MODEL`, `GEMINI_FATURA_TIMEOUT_MS`, `GEMINI_FILE_SEARCH_STORE_NAMES`) | `public_web/.env.local` · Vercel `vixrex-public` | Tek resmî `@google/genai` fatura okuma + Google Search / URL Context / File Search değişken **adları** (değer yazılmaz) |
+| Google Gemini (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_FATURA_MODEL`, `GEMINI_FATURA_TIMEOUT_MS`, `GEMINI_FILE_SEARCH_STORE_NAMES`, `GEMINI_FATURA_TALIMAT`, `GEMINI_FATURA_EK_TALIMAT`) | `public_web/.env.local` · Vercel `vixrex-public` | Tek resmî `@google/genai` fatura okuma + Google Search / URL Context / File Search değişken **adları** (değer yazılmaz) |
 | Supabase, Cloudflare R2, Instagram, Turnstile, reCAPTCHA, OneSignal | `public_web/.env.local` | depo dışı; değer sohbete yapıştırılmaz |
 | Canlı ortam | Vercel `vixrex-public` ortam değişkenleri | panelden yönetilir; depoya girmez |
 | Flutter panel | `dart_defines.local.json` | depo dışı; örneği `dart_defines.example.json` |
@@ -63,7 +63,7 @@ Kural: ajan **anahtar istemez**. Anahtar yoksa "yok" der, okuma/ölçümle devam
 canlıya/veritabanına yazmaz. Depo herkese açıktır; hiçbir anahtar veya kişisel not
 commit edilmez.
 
-## 2.5 Platform bağlantıları — canlı kanıt (2026-12-07)
+## 2.5 Platform bağlantıları — canlı kanıt (2026-12-08)
 
 Kapı her açılışta bunları **salt okunur** ölçer; değer uydurulmaz.
 
@@ -78,20 +78,20 @@ MCP uçları `https://api.graphify.com/mcp`, `https://mcp.vercel.com`,
 `https://mcp.supabase.com/mcp?project_ref=chfulefxczbgurtgavtp` ve `.mcp.json`'da tanımlıdır.
 Her ölçüm yalnız o servisin kendi oturumunu kullanır; bir servisin jetonu başka servise gönderilmez.
 
-## 2.6 Platformlar arası bağlantı navigasyonu (2026-12-07)
+## 2.6 Platformlar arası bağlantı navigasyonu (2026-12-08)
 
 Google Gemini (`@google/genai` Interactions API), Vercel, Supabase, Cloudflare R2, API anahtarlarının **adları** ve yetkiler, MCP, B2B izin köprüsü ve telif yayın kapısı için [Platform Bağlantı Haritası](PLATFORM-BAGLANTI-HARITASI.md) ile [makinece okunabilir ilişki grafiği](platform-baglanti-haritasi.json) birlikte okunur.
 
 Bu iki kayıt canlı anahtar içermez. `main`, PR ve canlı bağımsız doğrulanır; sunucu sırları asla GitHub'a çıkarılmaz.
 
-## 3. Hangi belge tarihsel — hangisi güncel (2026-12-07)
+## 3. Hangi belge tarihsel — hangisi güncel (2026-12-08)
 
 | Belge | Sınıf | Not |
 |---|---|---|
 | [AGENTS.md](../AGENTS.md) | kural (tek adres) | çalışma tarzı; kurucunun aktif sohbet talimatı en üsttedir |
 | [DESIGN.md](../DESIGN.md) | kural (görsel anayasa, kilitli 22 Kasım 2026) | 6 çekirdek tasarım kararı, renk tokenları, tek logo kaynağı, kesin yasaklar; `node tool/baslangic-kontrol.mjs` denetler |
 | [README.md](../README.md) | tanıtım | depo mimarisi; durum kaynağı değil |
-| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-07 bağlantı envanteri (`afefab3`) | 9 adımlı saf `@google/genai` zinciri, Kural 32 ve Telif Kalkanı sınırları, anahtar ADLARI |
+| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-08 bağlantı envanteri (`5a43c85`) | 9 adımlı saf `@google/genai` zinciri, Kural 32 ve Telif Kalkanı sınırları, anahtar ADLARI |
 | `docs/ANA-DENETIM-KAYDI.md` | yerel kayıt | bu makinede var, depoda **değil**; yoksa yok say |
 | `docs/FATURA-KART-HATTI-KARARLARI.md`, `docs/PRESET-TEMIZLIK-PLANI.md`, `openrouter/*` | **kaldırıldı** | eski el yapımı kümeleme, adres süzgeci ve OpenRouter preset kalıntıları söküldü; geri getirilmez |
 | `FATURADAN-VITRINE-MASTER-PLAN.md`, `FATURA-URUN-KARTI-PLAN.md`, `URUN-EKLE-FATURA-DURUM.md`, `vixrex_faturadan_vitrin_HEDEF-ve-tasarim-plani.md` | **kaldırıldı** | tarihi geçmiş/çelişkili eski ajan plan ve ölçüm kalıntıları temizlendi |
