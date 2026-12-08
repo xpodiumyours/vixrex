@@ -199,15 +199,14 @@ export function vixrexSunucuNluGerekliMi(
   if (yerelSonuc.outcome === "handled") {
     if ((yerelSonuc.tumu?.length ?? 0) === 1 && /[,;]/.test(temiz)) {
       const serbest = serbestMetindenAlanlariCikar(temiz);
-      const bulunanSayisi = [
-        serbest.ilAdi,
-        serbest.ilceAdi,
-        serbest.adres,
-        serbest.whatsapp,
-        serbest.kategoriEtiketi,
-        serbest.calismaSaatleriMetni,
+      const konumGrubuVar = Boolean(serbest.ilAdi || serbest.ilceAdi || serbest.adres);
+      const bagimsizGrupSayisi = [
+        konumGrubuVar,
+        Boolean(serbest.whatsapp),
+        Boolean(serbest.kategoriEtiketi),
+        Boolean(serbest.calismaSaatleriMetni),
       ].filter(Boolean).length;
-      if (bulunanSayisi > 1) return true;
+      if (bagimsizGrupSayisi > 1) return true;
     }
     return false;
   }

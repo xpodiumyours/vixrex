@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   verifyOwner: vi.fn(),
   sessionActive: vi.fn(),
   adminRpc: vi.fn(),
+  renewGuest: vi.fn(async () => null),
 }));
 
 vi.mock("next/headers", () => ({
@@ -18,6 +19,10 @@ vi.mock("@/lib/ownerSession", () => ({
 vi.mock("@/lib/ownerSessionValidity", () => ({
   ownerSessionStillActive: mocks.sessionActive,
 }));
+vi.mock("@/lib/guestDeviceSession", () => ({
+  renewOwnerSessionFromGuestDevice: mocks.renewGuest,
+  setOwnerSessionCookie: vi.fn(),
+}));
 vi.mock("@/lib/supabaseAdmin", () => ({
   getSupabaseAdmin: () => ({ rpc: mocks.adminRpc }),
 }));
@@ -27,7 +32,9 @@ import {
   vixrexYasalVeyaYayinEngeliMi,
 } from "@/lib/vixrexAsistanKalkan";
 import {
+  asistanGirdisiniKural32Temizle,
   cozVixrexAsistanMesaji,
+  geminiAsistanModeli,
   maskeliAsistanHatasi,
 } from "@/lib/vixrexAsistanPriz";
 import {
@@ -173,5 +180,35 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
     );
     expect(rateLimitedRes.status).toBe(429);
     expect(rateLimitedRes.headers.get("Retry-After")).toBe("45");
+  });
+
+  it("depo standardi gemini-4-hydrogen modelini kullanir, Kural 32 sirlari maskeler ve virgullu adresi/bot kelimesini bozmaz", async () => {
+    expect(geminiAsistanModeli()).toBe("gemini-4-hydrogen");
+
+    expect(vixrexYasalVeyaYayinEngeliMi("SSS bölüm başlığı KVKK ve İade Bilgileri olsun")).toBe(false);
+    expect(
+      gorunmezAsistanMetniTemizle(
+        "Kışlık deri botları vitrinine ekledim.",
+        "Yedek",
+      ),
+    ).toBe("Kışlık deri botları vitrinine ekledim.");
+
+    const adresSonuc = await handleVixrexNluMessage(
+      "Adresimiz Caferağa Mah. Moda Cad. No:18, Kadıköy, İstanbul",
+    );
+    expect(
+      vixrexSunucuNluGerekliMi(
+        "Adresimiz Caferağa Mah. Moda Cad. No:18, Kadıköy, İstanbul",
+        adresSonuc,
+      ),
+    ).toBe(false);
+
+    const temizGirdi = asistanGirdisiniKural32Temizle(
+      "WhatsApp 0532 123 45 67, VKN: 1234567890, TR33 0006 1005 1978 6457 8413 26, alış fiyatı: 150 TL",
+    );
+    expect(temizGirdi).toContain("0532 123 45 67");
+    expect(temizGirdi).not.toContain("1234567890");
+    expect(temizGirdi).not.toContain("1978 6457");
+    expect(temizGirdi).not.toContain("150 TL");
   });
 });

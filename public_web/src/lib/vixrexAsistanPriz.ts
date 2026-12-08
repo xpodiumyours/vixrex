@@ -79,12 +79,23 @@ const VIXREX_ASISTAN_SISTEM_TALIMATI = [
 ].join("\n");
 
 export function geminiAsistanModeli(): string {
-  return (process.env.GEMINI_ASISTAN_MODEL || "").trim() || "gemini-3.5-flash-lite";
+  return (process.env.GEMINI_ASISTAN_MODEL || "").trim() || "gemini-4-hydrogen";
 }
 
 export function geminiAsistanZamanSiniri(): number {
   const deger = Number(process.env.GEMINI_ASISTAN_TIMEOUT_MS ?? 12_000);
   return Number.isFinite(deger) && deger >= 4_000 && deger <= 30_000 ? deger : 12_000;
+}
+
+export function asistanGirdisiniKural32Temizle(girdi: string): string {
+  return girdi
+    .replace(/\bTR\d{2}(?:\s?[0-9A-Z]{4}){5}\s?[0-9A-Z]{2}\b/gi, "[IBAN]")
+    .replace(/\bTR\d{2}[0-9A-Z]{22,24}\b/gi, "[IBAN]")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "[ETTN]")
+    .replace(/\b(?:vkn|tckn|vergi\s*(?:no|numaras[ıiIİ])|tc\s*kimlik(?:\s*no)?)\s*[:=]?\s*\d{10,11}\b/gi, "[VERGI_NO]")
+    .replace(/(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])(?:al[ıiIİ][şsŞS]\s*fiyat[ıiIİ]?|toptan\s*maliyet[iı]?|fatura\s*toplam[ıi]?)\s*[:=]?\s*\d+(?:[.,]\d+)?\s*(?:tl|₺|try)?/gi, "[TICARI_SIR]")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function maskeliAsistanHatasi(hata: unknown): string {
@@ -398,9 +409,10 @@ export async function cozVixrexAsistanMesaji(args: {
 
   try {
     const istemci = googleAsistanIstemcisiOlustur(anahtar, args.fetcher);
+    const guvenliGirdi = asistanGirdisiniKural32Temizle(temizMetin);
     const baglamBilgisi = args.mevcutIl?.trim()
-      ? `Mevcut kayıtlı il: ${args.mevcutIl.trim()}\nEsnaf mesajı: ${temizMetin}`
-      : `Esnaf mesajı: ${temizMetin}`;
+      ? `Mevcut kayıtlı il: ${args.mevcutIl.trim()}\nEsnaf mesajı: ${guvenliGirdi}`
+      : `Esnaf mesajı: ${guvenliGirdi}`;
 
     const yanit = await istemci.interactions.create(
       {

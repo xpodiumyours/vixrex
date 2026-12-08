@@ -67,6 +67,54 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ hata: auth.error }, { status: 401 });
   }
 
+  const admin = getSupabaseAdmin();
+  const vitrin = await vitrinOzeti(admin, slug);
+  if (!vitrin) {
+    return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
+  }
+
+  const { data: yazilar, error } = await admin
+    .from("store_articles")
+    .select("slug,title,status,updated_at")
+    .eq("store_slug", slug);
+
+  if (error) {
+    console.error("[articles-assistant] article list failed:", error.message);
+    return NextResponse.json({ hata: "Yazılar okunamadı." }, { status: 500 });
+  }
+
+  return NextResponse.json({
+    tamam: true,
+    konular: blogKonulariUret(vitrin),
+    tazeleme: tazelemeGerektirenler(
+      (yazilar ?? []) as {
+        slug: string;
+        title: string;
+        status: string;
+        updated_at: string;
+      }[]
+    ),
+  });
+}
+
+export async function POST(request: NextRequest) {
+  let govde: Record<string, unknown>;
+  try {
+    govde = await request.json();
+  } catch {
+    return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 });
+  }
+
+  const slug = typeof govde.slug === "string" ? govde.slug.trim() : "";
+  if (!slug) {
+    return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
+  }
+
+  const auth = await sahipDogrula(slug);
+  if (!auth.ok) {
+    return NextResponse.json({ hata: auth.error }, { status: 401 });
+  }
+
   let admin: ReturnType<typeof getSupabaseAdmin>;
   try {
     admin = getSupabaseAdmin();
@@ -122,54 +170,6 @@ export async function GET(request: NextRequest) {
       { status: 503, headers: { "Retry-After": "60" } },
     );
   }
-  const vitrin = await vitrinOzeti(admin, slug);
-  if (!vitrin) {
-    return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
-  }
-
-  const { data: yazilar, error } = await admin
-    .from("store_articles")
-    .select("slug,title,status,updated_at")
-    .eq("store_slug", slug);
-
-  if (error) {
-    console.error("[articles-assistant] article list failed:", error.message);
-    return NextResponse.json({ hata: "Yazılar okunamadı." }, { status: 500 });
-  }
-
-  return NextResponse.json({
-    tamam: true,
-    konular: blogKonulariUret(vitrin),
-    tazeleme: tazelemeGerektirenler(
-      (yazilar ?? []) as {
-        slug: string;
-        title: string;
-        status: string;
-        updated_at: string;
-      }[]
-    ),
-  });
-}
-
-export async function POST(request: NextRequest) {
-  let govde: Record<string, unknown>;
-  try {
-    govde = await request.json();
-  } catch {
-    return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 });
-  }
-
-  const slug = typeof govde.slug === "string" ? govde.slug.trim() : "";
-  if (!slug) {
-    return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
-  }
-
-  const auth = await sahipDogrula(slug);
-  if (!auth.ok) {
-    return NextResponse.json({ hata: auth.error }, { status: 401 });
-  }
-
-  const admin = getSupabaseAdmin();
   const vitrin = await vitrinOzeti(admin, slug);
   if (!vitrin) {
     return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });

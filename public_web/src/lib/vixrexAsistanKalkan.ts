@@ -3,8 +3,11 @@ import { vixrexNormalizeDartParity } from "./vixrexNormalizer";
 export const VIXREX_YASAL_YAYIN_KILIT_MESAJI =
   "Yasal onay kutuları ve yayınlama işlemi sohbetten otomatik yapılamaz; yayın çubuğundan onaylayıp Yayınla düğmesini kullanabilirsin.";
 
-const YASAL_KAVRAM_RE =
-  /\b(?:kvkk|acik\s+riza|aydinlatma\s+metni|kullanim\s+sart[a-z0-9]*|yasal\s+onay[a-z0-9]*|gizlilik\s+sozlesme[a-z0-9]*|uyelik\s+sozlesme[a-z0-9]*|riza\s+beyan[a-z0-9]*)\b/;
+const YASAL_ONAY_EMRI_RE =
+  /\b(?:kvkk|acik\s+riza|aydinlatma\s+metni|kullanim\s+sart[a-z0-9]*|yasal\s+onay[a-z0-9]*|gizlilik\s+sozlesme[a-z0-9]*|uyelik\s+sozlesme[a-z0-9]*|riza\s+beyan[a-z0-9]*)\b[\s\S]{0,60}\b(?:kabul|onayla[a-z0-9]*|isaretle[a-z0-9]*|doldur[a-z0-9]*|sec[a-z0-9]*|gec[a-z0-9]*|atla[a-z0-9]*)\b/;
+
+const YASAL_ONAY_TERS_EMRI_RE =
+  /\b(?:kabul\s+et[a-z0-9]*|onayla[a-z0-9]*|isaretle[a-z0-9]*)\b[\s\S]{0,60}\b(?:kvkk|acik\s+riza|aydinlatma\s+metni|kullanim\s+sart[a-z0-9]*|yasal\s+onay[a-z0-9]*|gizlilik\s+sozlesme[a-z0-9]*|riza\s+beyan[a-z0-9]*)\b/;
 
 const YASAL_KABUL_RE =
   /\b(?:sartlari|sozlesmeyi|sozlesmeleri|beyanlari|metinleri|kutulari|kutucuklari|onay\s+kutularini)\s+(?:kabul|onayla[a-z0-9]*|isaretle[a-z0-9]*|doldur[a-z0-9]*|sec[a-z0-9]*)\b/;
@@ -19,7 +22,7 @@ const BIRLESIK_ONAY_YAYIN_RE =
   /\b(?:onayla[a-z0-9]*|kabul\s+et[a-z0-9]*|isaretle[a-z0-9]*)\s+(?:ve\s+|sonra\s+)?(?:hemen\s+)?yayinla[a-z0-9]*\b/;
 
 const YASAK_ASISTAN_TERIM_RE =
-  /\b(?:yapay\s*zek[aâ][a-zçğıöşü]*|ai|sohbet\s*bot[a-zçğıöşü]*|bot(?:um|umuz|unuz|lar|lari|ları|u|un|la|tan|ta)?|gemini|chatgpt|openai|claude|llm|dil\s*model[a-zçğıöşü]*)\b/iu;
+  /\b(?:yapay\s*zek[aâ][a-zçğıöşü]*|ai|sohbet\s*bot[a-zçğıöşü]*|chatbot[a-zçğıöşü]*|bot(?:uyum|um|umuz|unuz)\b|gemini[a-zçğıöşü]*|chatgpt[a-zçğıöşü]*|openai|claude|llm|dil\s*model[a-zçğıöşü]*)\b/iu;
 
 export function vixrexYasalVeyaYayinEngeliMi(girdi: string): boolean {
   const norm = vixrexNormalizeDartParity(girdi)
@@ -28,7 +31,8 @@ export function vixrexYasalVeyaYayinEngeliMi(girdi: string): boolean {
   if (!norm) return false;
 
   return (
-    YASAL_KAVRAM_RE.test(norm) ||
+    YASAL_ONAY_EMRI_RE.test(norm) ||
+    YASAL_ONAY_TERS_EMRI_RE.test(norm) ||
     YASAL_KABUL_RE.test(norm) ||
     DOGRUDAN_YAYIN_RE.test(norm) ||
     KISA_YAYIN_EMRI_RE.test(norm) ||

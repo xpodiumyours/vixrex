@@ -1,8 +1,13 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
+import {
+  renewOwnerSessionFromGuestDevice,
+  setOwnerSessionCookie,
+} from "@/lib/guestDeviceSession";
 import {
   VIXREX_YASAL_YAYIN_KILIT_MESAJI,
   vixrexYasalVeyaYayinEngeliMi,
@@ -61,6 +66,53 @@ async function tuketAsistanKotasi(
   }
 }
 
+async function dogrulaSahipStoreId(
+  request: NextRequest,
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  slug: string,
+): Promise<{ storeId: string; yenilenenCerez: string | null } | null> {
+  const cerezler = await cookies();
+  const oturum = verifyOwnerSession(cerezler.get(OWNER_SESSION_COOKIE)?.value, slug);
+  if (oturum && (await ownerSessionStillActive(admin, oturum))) {
+    return { storeId: oturum.storeId, yenilenenCerez: null };
+  }
+
+  const yenilenen = await renewOwnerSessionFromGuestDevice(cerezler, slug);
+  if (yenilenen) {
+    return { storeId: yenilenen.session.storeId, yenilenenCerez: yenilenen.signedCookie };
+  }
+
+  const bearer = request.headers
+    .get("authorization")
+    ?.replace(/^Bearer\s+/i, "")
+    .trim();
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+  const supabaseAnonKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "";
+  if (bearer && supabaseUrl && supabaseAnonKey && typeof (admin as { from?: unknown }).from === "function") {
+    const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${bearer}` } },
+    });
+    const {
+      data: { user },
+      error: authErr,
+    } = await supabaseUser.auth.getUser(bearer);
+    if (!authErr && user) {
+      const { data: magaza } = await admin
+        .from("stores")
+        .select("id, user_id")
+        .eq("slug", slug)
+        .maybeSingle<{ id: string; user_id: string | null }>();
+      if (magaza && magaza.user_id === user.id) {
+        return { storeId: magaza.id, yenilenenCerez: null };
+      }
+    }
+  }
+
+  return null;
+}
+
 export async function POST(request: NextRequest) {
   let govde: { slug?: unknown; metin?: unknown; mevcutIl?: unknown };
   try {
@@ -87,15 +139,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const cerezler = await cookies();
-  const oturum = verifyOwnerSession(cerezler.get(OWNER_SESSION_COOKIE)?.value, slug);
-  if (!oturum) {
-    return NextResponse.json(
-      { tamam: false, hata: "Sahip oturumu doğrulanamadı." },
-      { status: 401 },
-    );
-  }
-
   let admin: ReturnType<typeof getSupabaseAdmin>;
   try {
     admin = getSupabaseAdmin();
@@ -106,65 +149,78 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const aktifMi = await ownerSessionStillActive(admin, oturum);
-  if (!aktifMi) {
+  const yetki = await dogrulaSahipStoreId(request, admin, slug);
+  if (!yetki) {
     return NextResponse.json(
-      { tamam: false, hata: "Sahip oturumunun süresi dolmuş." },
+      { tamam: false, hata: "Sahip oturumu doğrulanamadı." },
       { status: 401 },
     );
   }
 
+  const yanitSarmala = (yanit: NextResponse) => {
+    if (yetki.yenilenenCerez) {
+      setOwnerSessionCookie(yanit, yetki.yenilenenCerez);
+    }
+    return yanit;
+  };
+
   if (vixrexYasalVeyaYayinEngeliMi(metin)) {
-    return NextResponse.json({
-      tamam: true,
-      sonuc: {
-        outcome: "blockedLegal",
-        message: VIXREX_YASAL_YAYIN_KILIT_MESAJI,
-      },
-    });
+    return yanitSarmala(
+      NextResponse.json({
+        tamam: true,
+        sonuc: {
+          outcome: "blockedLegal",
+          message: VIXREX_YASAL_YAYIN_KILIT_MESAJI,
+        },
+      }),
+    );
   }
 
   const kisaKota = await tuketAsistanKotasi(
     admin,
-    `owner_nlu:1m:${oturum.storeId}`,
+    `owner_nlu:1m:${yetki.storeId}`,
     10,
     60,
   );
   if (!kisaKota.allowed) {
-    return NextResponse.json(
-      {
-        tamam: false,
-        hata:
-          kisaKota.status === 429
-            ? "Çok hızlı mesaj gönderdin. Birkaç saniye bekleyip tekrar yazabilirsin."
-            : "Yoğunluk nedeniyle şu an yanıt verilemiyor. Lütfen biraz sonra tekrar dene.",
-      },
-      {
-        status: kisaKota.status,
-        headers: { "Retry-After": String(kisaKota.retryAfter) },
-      },
+    return yanitSarmala(
+      NextResponse.json(
+        {
+          tamam: false,
+          hata:
+            kisaKota.status === 429
+              ? "Çok hızlı mesaj gönderdin. Birkaç saniye bekleyip tekrar yazabilirsin."
+              : "Yoğunluk nedeniyle şu an yanıt verilemiyor. Lütfen biraz sonra tekrar dene.",
+        },
+        {
+          status: kisaKota.status,
+          headers: { "Retry-After": String(kisaKota.retryAfter) },
+        },
+      ),
     );
   }
 
   const saatlikKota = await tuketAsistanKotasi(
     admin,
-    `owner_nlu:1h:${oturum.storeId}`,
+    `owner_nlu:1h:${yetki.storeId}`,
     60,
     3600,
   );
   if (!saatlikKota.allowed) {
-    return NextResponse.json(
-      {
-        tamam: false,
-        hata:
-          saatlikKota.status === 429
-            ? "Saatlik mesaj sınırına ulaştın. Vitrin üzerindeki alanlara tıklayarak doğrudan düzenlemeye devam edebilirsin."
-            : "Yoğunluk nedeniyle şu an yanıt verilemiyor. Lütfen biraz sonra tekrar dene.",
-      },
-      {
-        status: saatlikKota.status,
-        headers: { "Retry-After": String(saatlikKota.retryAfter) },
-      },
+    return yanitSarmala(
+      NextResponse.json(
+        {
+          tamam: false,
+          hata:
+            saatlikKota.status === 429
+              ? "Saatlik mesaj sınırına ulaştın. Vitrin üzerindeki alanlara tıklayarak doğrudan düzenlemeye devam edebilirsin."
+              : "Yoğunluk nedeniyle şu an yanıt verilemiyor. Lütfen biraz sonra tekrar dene.",
+        },
+        {
+          status: saatlikKota.status,
+          headers: { "Retry-After": String(saatlikKota.retryAfter) },
+        },
+      ),
     );
   }
 
@@ -173,8 +229,10 @@ export async function POST(request: NextRequest) {
     mevcutIl,
   });
 
-  return NextResponse.json(
-    { tamam: true, sonuc },
-    { headers: { "Cache-Control": "private, no-store" } },
+  return yanitSarmala(
+    NextResponse.json(
+      { tamam: true, sonuc },
+      { headers: { "Cache-Control": "private, no-store" } },
+    ),
   );
 }
