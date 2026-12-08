@@ -435,5 +435,15 @@ describe("product structured data", () => {
       embedUrl: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
       uploadDate: "2026-12-08",
     });
+
+    expect(
+      buildProductVideoStructuredData({
+        productName: "Keten Gömlek",
+        description: "Ürün tanıtım videosu",
+        productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
+        videoUrl: "https://youtu.be/dQw4w9WgXcQ",
+        uploadDate: null,
+      }),
+    ).toBeNull();
   });
 });

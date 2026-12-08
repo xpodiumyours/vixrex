@@ -85,7 +85,8 @@ export function buildProductVideoStructuredData(args: {
   const cleanDate =
     typeof args.uploadDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(args.uploadDate.trim())
       ? args.uploadDate.trim()
-      : undefined;
+      : null;
+  if (!cleanDate) return null;
   return {
     "@context": "https://schema.org",
     "@type": "VideoObject",
@@ -95,7 +96,7 @@ export function buildProductVideoStructuredData(args: {
     thumbnailUrl: [`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`],
     contentUrl: `https://www.youtube.com/watch?v=${videoId}`,
     embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
-    ...(cleanDate ? { uploadDate: cleanDate } : {}),
+    uploadDate: cleanDate,
   };
 }
 

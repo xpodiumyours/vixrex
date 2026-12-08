@@ -104,7 +104,7 @@ async function _getProductData(slug: string, productSlug: string) {
     const { data: productRow } = await supabase
       .from("products")
       .select(
-        "id,name,slug,description,price_text,price_amount,old_price_amount,badge_tag,fulfillment_region,currency,stock_status,stock_quantity,brand,barcode,metadata,variants,seo_title,seo_description,image_urls,category_id,is_visible,is_active,source_type",
+        "id,name,slug,description,price_text,price_amount,old_price_amount,badge_tag,fulfillment_region,currency,stock_status,stock_quantity,brand,barcode,metadata,variants,seo_title,seo_description,image_urls,category_id,is_visible,is_active,source_type,created_at,updated_at",
       )
       .eq("store_id", store.id)
       .eq("slug", productSlug)
@@ -178,10 +178,12 @@ async function _getProductData(slug: string, productSlug: string) {
       gorselIzinBekliyor,
     };
 
+    const rawDates = productRow as { updated_at?: string | null; created_at?: string | null };
     return {
       store,
       product,
       productSlug: productRow.slug,
+      videoUploadDate: rawDates.updated_at || rawDates.created_at || null,
     };
   }
 
@@ -269,7 +271,7 @@ export default async function ProductDetailPage(props: PageProps) {
   const data = await getProductData(params.slug, params.productSlug);
   if (!data) notFound();
 
-  const { store, product, productSlug } = data;
+  const { store, product, productSlug, videoUploadDate } = data;
   const isOwner = await resolveIsOwner(params.slug, store.id);
   const telifMaskeli = !isOwner && Boolean(product.gorselIzinBekliyor);
   const maskedProduct: RichProductItem = telifMaskeli
@@ -378,6 +380,7 @@ export default async function ProductDetailPage(props: PageProps) {
         description: productDescription,
         productUrl: publicUrl,
         videoUrl: youtubeVideoUrl,
+        uploadDate: videoUploadDate,
       })
     : null;
 
@@ -468,6 +471,21 @@ export default async function ProductDetailPage(props: PageProps) {
         storeMapsUrl={resolvedStoreMapsUrl}
         isOwner={isOwner}
       />
+
+      {videoJsonLd ? (
+        <section className="mx-auto max-w-5xl px-4 pb-8">
+          <div className="aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 bg-black">
+            <iframe
+              src={videoJsonLd.embedUrl}
+              title={`${product.name} ürün videosu`}
+              loading="lazy"
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          </div>
+        </section>
+      ) : null}
 
       <VitrinCartDock
         storeSlug={store.slug}
