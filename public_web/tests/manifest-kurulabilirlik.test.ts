@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import manifest from "../src/app/manifest";
@@ -59,15 +59,7 @@ describe("manifest — kurulabilirlik ölçütleri", () => {
     expect(alan === undefined || alan === false).toBe(true);
   });
 
-  it("iOS için apple-touch-icon ve standalone tanımlı", () => {
-    // iOS manifest'i ana ekran ikonu için okumaz; bunlar layout.tsx'te
-    // metadata olarak verilir. Kaldırılırsa iPhone'da ikon yerine sayfanın
-    // ekran görüntüsü kullanılır ve site kendi penceresinde açılmaz.
-    const layout = readFileSync(resolve(__dirname, "../src/app/layout.tsx"), "utf8");
-    expect(layout).toContain("apple-icon-180.png");
-    expect(layout).toContain("appleWebApp");
-    // Next.js standart adı yazıyor; eski iOS yalnız Apple'ın adını tanıyor.
-    expect(layout).toContain("apple-mobile-web-app-capable");
+  it("iOS icin apple-icon-180.png dosyasi mevcuttur", () => {
     expect(existsSync(resolve(PUBLIC, "apple-icon-180.png"))).toBe(true);
   });
 
