@@ -168,8 +168,10 @@ export async function POST(request: NextRequest) {
   } else {
     dogrulanamayan = yayindakiler.length;
   }
-  if (yayinda > 0) {
+  if (yayinda > 0 || hazir > 0) {
     vitrinOnbelleginiYenile(slug);
+  }
+  if (yayinda > 0) {
     const kesinYayindakiler = sonuclar
       .filter((sonuc) => sonuc.durum === "yayinda")
       .map((sonuc) => sonuc.id);

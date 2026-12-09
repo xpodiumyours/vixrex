@@ -176,8 +176,11 @@ export async function fiyatiGirilenKartlariYayinlaAkisi({
   }
 
   const yayinlanacakIdler = birlesenSatirlar
-    .filter((satir) => satir.durum === "taslak" && Boolean(satir.id))
+    .filter((satir) => (satir.durum === "taslak" || satir.durum === "hazir") && Boolean(satir.id))
     .map((satir) => satir.id as string);
+
+  let yayinVeyaHazirToplam = birlesenSatirlar.filter((satir) => satir.durum === "yayinda").length;
+  const yayinSebepleri: string[] = [];
 
   for (let baslangic = 0; baslangic < yayinlanacakIdler.length; baslangic += TOPLU_UST_SINIR) {
     const parca = yayinlanacakIdler.slice(baslangic, baslangic + TOPLU_UST_SINIR);
@@ -192,6 +195,20 @@ export async function fiyatiGirilenKartlariYayinlaAkisi({
         govde && typeof govde.hata === "string" ? govde.hata : "Ürünler yayınlanamadı.",
       );
     }
+    const donenSatirlar = Array.isArray(govde?.satirlar)
+      ? (govde.satirlar as Array<{ durum?: string; sebep?: string }>)
+      : [];
+    for (const s of donenSatirlar) {
+      if (s.durum === "yayinda" || s.durum === "hazir") {
+        yayinVeyaHazirToplam += 1;
+      } else if (typeof s.sebep === "string" && s.sebep.trim()) {
+        yayinSebepleri.push(s.sebep.trim());
+      }
+    }
+  }
+
+  if (yayinlanacakIdler.length > 0 && yayinVeyaHazirToplam < 1) {
+    throw new Error(yayinSebepleri.join(" · ") || "Ürünler yayın kapısından geçemedi.");
   }
 
   await onUploaded();

@@ -502,3 +502,54 @@ it("kâr marjı yanındaki Yayınla akışı yalnızca fiyatı girilmiş kartlar
   expect(onUploadedCagrildi).toBe(1);
   expect(yonlendirilenUrl).toContain("/v/aymira-giyim?editor=1&fatura=1");
 });
+
+it("Yayınla akışında sunucu HTTP 200 dönse bile tüm kartlar taslakta kalırsa kör yönlendirme yapmaz, sebebi hataya düşürür", async () => {
+  const fiyatliKart = { ...ornekKart(), ad: "Schafer Lona Yemek Takımı", satisFiyati: "18850", stok: "2" };
+  const satirlar = [fiyatliKart];
+  const degerlendirmeler = satirlar.map((satir) =>
+    kartDegerlendir({ satir, satisFiyati: 18850, stok: 2, onaylandi: false }),
+  );
+  let yonlendirildi = false;
+
+  await expect(
+    fiyatiGirilenKartlariYayinlaAkisi({
+      storeSlug: "aymira-giyim",
+      satirlar,
+      degerlendirmeler,
+      belge: null,
+      categories: [],
+      sahipSecimleriniKaydet: async () => {},
+      onUploaded: async () => {},
+      fetcher: (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/products/batch") {
+          return new Response(
+            JSON.stringify({
+              yayinda: 0,
+              hazir: 0,
+              taslak: 1,
+              hatali: 0,
+              satirlar: [{ sira: 0, id: "urun-lona-1", ad: "Schafer Lona Yemek Takımı", durum: "taslak" }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            tamam: true,
+            yayinda: 0,
+            hazir: 0,
+            taslak: 1,
+            satirlar: [{ id: "urun-lona-1", durum: "taslak", sebep: "Satış fiyatı doğrulanamadı." }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }) as typeof fetch,
+      yonlendir: () => {
+        yonlendirildi = true;
+      },
+    }),
+  ).rejects.toThrow("Satış fiyatı doğrulanamadı.");
+
+  expect(yonlendirildi).toBe(false);
+});
