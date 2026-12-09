@@ -19,14 +19,10 @@ vi.mock("react", async (importOriginal) => {
 import { HeroTelefonSahnesi } from "@/components/landing/HeroTelefonSahnesi";
 import InvoiceToProducts, {
   faturaSatiriDurumunuHazirla,
-  izinTalebiIstekGovdesi,
-  izinWhatsappPaylasimLinki,
-  tamIzinBaglantisi,
 } from "@/components/owner/InvoiceToProducts";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 
 const LINE_UUID_1 = "11111111-1111-4111-8111-111111111111";
-const LINE_UUID_2 = "22222222-2222-4222-8222-222222222222";
 const PRODUCT_UUID_1 = "33333333-3333-4333-8333-333333333333";
 
 function ornekSatir() {
@@ -49,7 +45,6 @@ function ornekSatir() {
       kaynakFirma: "Tutku İç Giyim",
       uretici: "Tutku İç Giyim",
       dayanak: "ad",
-      izinDurumu: "yok",
       resmiAd: "Örnek Erkek Fanila",
       marka: "Tutku İç Giyim",
       aciklama: "",
@@ -194,99 +189,3 @@ describe("InvoiceToProducts WhatsApp izin kutusu temizligi ve arayuz hizalamasi"
   });
 });
 
-describe("Kural 32 izin talebi payload ve link yardimcilari", () => {
-  it("gecerli satirId ve urunId ile Kural 32 temizlenmis payload uretir ve UUID tekillestirir", () => {
-    const payload = izinTalebiIstekGovdesi(
-      "ornek-butik",
-      "Tutku A.Ş. VKN 1234567890 ETTN-9999",
-      [
-        {
-          satirId: LINE_UUID_1,
-          urunId: PRODUCT_UUID_1,
-          marka: "Tutku",
-          katalog: { marka: "Tutku İç Giyim iskonto %20" },
-        },
-        {
-          satirId: LINE_UUID_1,
-          urunId: "gecersiz-id",
-          marka: "Tutku",
-          katalog: null,
-        },
-        {
-          satirId: LINE_UUID_2,
-          urunId: null,
-          marka: "",
-          katalog: null,
-        },
-      ],
-    );
-
-    expect(payload).toEqual({
-      slug: "ornek-butik",
-      supplierName: "Tutku A.Ş.",
-      brand: "Tutku İç Giyim",
-      lineIds: [LINE_UUID_1, LINE_UUID_2],
-      productIds: [PRODUCT_UUID_1],
-    });
-    const raw = JSON.stringify(payload);
-    expect(raw).not.toContain("1234567890");
-    expect(raw).not.toContain("ETTN-9999");
-    expect(raw).not.toContain("iskonto");
-    expect(raw).not.toContain("supplierTaxId");
-    expect(raw).not.toContain("alisBirimFiyat");
-  });
-
-  it("negatif uc durumlar: eksik slug, bos tedarikci veya gecersiz UUID listesinde null doner", () => {
-    expect(
-      izinTalebiIstekGovdesi("", "Tutku", [{ satirId: LINE_UUID_1, urunId: PRODUCT_UUID_1 }]),
-    ).toBeNull();
-    expect(
-      izinTalebiIstekGovdesi("ornek-butik", "1234567890", [{ satirId: LINE_UUID_1 }]),
-    ).toBeNull();
-    expect(
-      izinTalebiIstekGovdesi("ornek-butik", "Tutku", [
-        { satirId: "not-a-uuid", urunId: "still-bad" },
-      ]),
-    ).toBeNull();
-    expect(izinTalebiIstekGovdesi("ornek-butik", "Tutku", [])).toBeNull();
-    expect(
-      izinTalebiIstekGovdesi("ornek-butik", "", [
-        { satirId: LINE_UUID_1, marka: "VKN 1234567890" },
-      ]),
-    ).toBeNull();
-  });
-
-  it("tedarikci bos iken satir markasindan Kural 32 uyumlu izin talebi payloadu uretir", () => {
-    const payload = izinTalebiIstekGovdesi("ornek-butik", "", [
-      {
-        satirId: LINE_UUID_1,
-        urunId: PRODUCT_UUID_1,
-        marka: "Tutku",
-        katalog: null,
-      },
-    ]);
-    expect(payload).toEqual({
-      slug: "ornek-butik",
-      supplierName: "Tutku",
-      brand: "Tutku",
-      lineIds: [LINE_UUID_1],
-      productIds: [PRODUCT_UUID_1],
-    });
-  });
-
-  it("tamIzinBaglantisi ve izinWhatsappPaylasimLinki temiz URL uretir", () => {
-    const full = tamIzinBaglantisi("/izin-talebi/abc123", "https://www.vixrex.com/");
-    expect(full).toBe("https://www.vixrex.com/izin-talebi/abc123");
-    expect(tamIzinBaglantisi("https://vixrex.com/izin-talebi/xyz", "https://ignored.local")).toBe(
-      "https://vixrex.com/izin-talebi/xyz",
-    );
-
-    const wa = izinWhatsappPaylasimLinki("Tutku VKN 1234567890", full);
-    expect(wa.startsWith("https://wa.me/?text=")).toBe(true);
-    const decoded = decodeURIComponent(wa.replace("https://wa.me/?text=", ""));
-    expect(decoded).toContain("Tutku");
-    expect(decoded).toContain(full);
-    expect(decoded).not.toContain("1234567890");
-    expect(decoded).not.toContain("VKN");
-  });
-});

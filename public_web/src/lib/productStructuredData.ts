@@ -321,9 +321,6 @@ export function buildPhysicalProductStructuredData(args: {
   storeLocation?: SellerLocation;
 }) {
   const { product, productUrl, storeName, description, images, storeLocation } = args;
-  if ((product as { gorselIzinBekliyor?: boolean }).gorselIzinBekliyor === true) {
-    return null;
-  }
   const cleanImages = images.map((img) => String(img || "").trim()).filter(Boolean);
   const metadata = normalizeProductMetadata(product.metadata);
   const variants = normalizeProductVariants(product.variants, metadata.lunaInvoice);

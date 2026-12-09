@@ -482,44 +482,4 @@ describe("GET /sitemap.xml görsel etiketleri", () => {
     expect(xml).not.toContain("A".repeat(200));
   });
 
-  it("telif izni olmayan fatura görselini yine gizler, ürün adresi kalır", async () => {
-    mockSitemapTables({
-      stores: [
-        {
-          id: "store-1",
-          slug: "ornek-magaza",
-          name: "Örnek Mağaza",
-          updated_at: "2026-11-21T10:00:00.000Z",
-          is_demo: false,
-          district_name: "Kadıköy",
-          province_name: "İstanbul",
-        },
-      ],
-      products: [
-        {
-          store_id: "store-1",
-          slug: "telifli-urun",
-          name: "Telifli Ürün",
-          description: "Açıklama",
-          image_urls: ["https://cdn.vixrex.test/telifli.jpg"],
-          source_type: "invoice",
-          fatura_kanit: null,
-          updated_at: "2026-11-21T11:00:00.000Z",
-        },
-      ],
-      store_articles: [],
-    });
-
-    const response = await sitemapGet();
-    const xml = await response.text();
-
-    expect(response.status).toBe(200);
-    expect(xml).toContain(
-      "<loc>https://vixrex.test/v/ornek-magaza/urun/telifli-urun</loc>",
-    );
-    expect(xml).not.toContain("<image:image>");
-    expect(xml).not.toContain("<image:caption>");
-    expect(xml).not.toContain("<image:geo_location>");
-    expect(xml).not.toContain("telifli.jpg");
-  });
 });

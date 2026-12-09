@@ -1,5 +1,3 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   GEMINI_INTERACTIONS_REVIZYON,
@@ -14,13 +12,6 @@ import {
   googleKartlariniSatirlaraCevir,
 } from "@/lib/faturaArkaPlanIslemi";
 import { kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
-import {
-  gorselHakKaydiniRaporla,
-  gorselHakKayitlariniDerle,
-  gorselIzinBekliyorMu,
-} from "@/lib/faturaGorselHakDenetimi";
-import { CatalogProductImage } from "@/app/v/[slug]/ProductCatalog";
-import { TELIF_ANAHTARI } from "@/components/ProductDetailExperienceBase";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -228,17 +219,14 @@ describe("Resmi @google/genai SDK fatura motoru", () => {
     expect(satirlar[0].alisBirimFiyat).toBe(55.5);
     expect(satirlar[0].sonuc).toBe("kanitli");
     expect(satirlar[0].siteGorsel).toBe("https://alize.gen.tr/images/puffy-310.jpg");
-    expect(satirlar[0].katalog?.izinDurumu).toBe("bekliyor");
 
     expect(satirlar[1].sonuc).toBe("kanitli");
     expect(satirlar[1].siteSayfa).toBe("https://titizplastik.com/uploads/tp-142.jpg");
     expect(satirlar[1].katalog?.kaynak).toBe("https://titizplastik.com/uploads/tp-142.jpg");
-    expect(satirlar[1].katalog?.izinDurumu).toBe("bekliyor");
 
     expect(satirlar[2].sonuc).toBe("eksik");
     expect(satirlar[2].siteSayfa).toBe("");
     expect(satirlar[2].siteGorseller).toEqual([]);
-    expect(satirlar[2].katalog?.izinDurumu).toBe("yok");
 
     await googleFaturaInteractionSil("int_altin_23", fetcher);
     expect(silmeMetodu).toBe("DELETE");
@@ -329,52 +317,5 @@ describe("Kanıt adresi ve fail-closed telif kalkanı", () => {
     expect(kanonikUrunSayfasiUrl("https://www.alize.gen.tr/koleksiyon/puffy?utm_source=google")?.tamUrl).toBe(
       "https://www.alize.gen.tr/koleksiyon/puffy",
     );
-  });
-
-  it("üretici görsel izni doğrulanmadıkça fail-closed kalır; tüketici vitrininde görsel gizlenir, esnaf önizlemesinde görünür", () => {
-    const gorselUrl = "https://cdn.vixrex.com/magaza/urun-1.webp";
-    const kaynakUrl = "https://titizplastik.com/uploads/tp-142.jpg";
-
-    const derlenen = gorselHakKayitlariniDerle([
-      { image_url: kaynakUrl, usage_status: "unknown" },
-    ]);
-    const rapor = gorselHakKaydiniRaporla(kaynakUrl, derlenen);
-    expect(rapor).toEqual({ hakKayitDurumu: "unknown", hakIncelemeGerekiyor: true });
-    expect(gorselIzinBekliyorMu({ gorselKaynaklari: [rapor] })).toBe(true);
-
-    const reddedilen = gorselHakKayitlariniDerle([
-      { image_url: kaynakUrl, usage_status: "verified_supplier_permission" },
-      { image_url: kaynakUrl, usage_status: "denied" },
-    ]);
-    expect(gorselHakKaydiniRaporla(kaynakUrl, reddedilen).hakIncelemeGerekiyor).toBe(true);
-
-    const izinli = gorselHakKayitlariniDerle([
-      { image_url: kaynakUrl, usage_status: "verified_supplier_permission" },
-    ]);
-    const izinliRapor = gorselHakKaydiniRaporla(kaynakUrl, izinli);
-    expect(izinliRapor.hakIncelemeGerekiyor).toBe(false);
-    expect(gorselIzinBekliyorMu({ gorselKaynaklari: [izinliRapor] })).toBe(false);
-
-    const tuketiciHtml = renderToStaticMarkup(
-      createElement(CatalogProductImage, {
-        src: gorselUrl,
-        alt: "Titiz Fırça",
-        isOwner: false,
-        [TELIF_ANAHTARI]: true,
-      }),
-    );
-    expect(tuketiciHtml).not.toContain(gorselUrl);
-    expect(tuketiciHtml).not.toContain(encodeURIComponent(gorselUrl));
-    expect(tuketiciHtml).toContain("Telif");
-
-    const esnafHtml = renderToStaticMarkup(
-      createElement(CatalogProductImage, {
-        src: gorselUrl,
-        alt: "Titiz Fırça",
-        isOwner: true,
-        [TELIF_ANAHTARI]: true,
-      }),
-    );
-    expect(esnafHtml).toContain(encodeURIComponent(gorselUrl));
   });
 });

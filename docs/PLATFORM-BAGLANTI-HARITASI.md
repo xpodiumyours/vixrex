@@ -39,10 +39,7 @@
 [7] Esnaf Kontrol Masası (/api/fatura-islem ve yardımcıları)
      │  Esnaf satış fiyatı, stok, kategori ve kendi görsellerini onaylar
      ▼
-[8] B2B Üretici İzin Köprüsü (/api/izin-talebi ve /izin-talebi/[token])
-     │  Üretici/marka 64 haneli tek kullanımlık bağlantıyla görsel/veri izni verir (30 gün)
-     ▼
-[9] Yayın Kapısı ve Canlı Vitrin Fail-Closed Telif Kalkanı (/api/fatura-yayinla -> publish_invoice_product)
+[8] Yayın Kapısı ve Resmi Google Eşitlemesi (/api/fatura-yayinla -> publish_invoice_product -> Google Merchant API v1)
       İzin varsa vitrinde görünür (yayinda); izin yoksa kilitli bekler (hazir) ve tüketici vitrininde maskelenir
 ```
 
@@ -54,11 +51,10 @@
 | **2. Yetki, Kota ve Parmak İzi** | Mağaza sahibi çerezi veya mobil düzenleme anahtarı doğrulanır. Saatlik 30 istek sınırı (`consume_assistant_request`) çalışmıyorsa sistem güvenlik gereği 503 ile durur (**fail-closed**). Aynı fatura yeniden yüklenirse SHA-256 parmak izi mevcut sonucu döndürür. | `public_web/src/app/api/fatura-oku/route.ts` |
 | **3. Resmi `@google/genai` Interactions API** | Sistem doğrudan resmi `@google/genai` SDK (`GoogleGenAI`) üzerinden tek bir `interactions.create` çağrısı açar. SDK'nın kendi yerleşik `attempt-count-backoff` retry motoru geçici `429/502/503/504` hatalarını yönetir; `google_search`, `url_context` ve tanımlıysa `file_search` araçlarıyla fatura satırlarını ve resmî üretici kartlarını tek geçişte üretir ve `usage.grounding_tool_count` ile arama sayısını ve aşım maliyetini kaydeder. | `public_web/src/lib/faturaPriz.ts` · `public_web/src/lib/faturaArkaPlanIslemi.ts` |
 | **4. Kural 32 Ticari Sır Temizliği** | Dönen metin ve nesneler `kural32MetinTemizle` / `kural32NesneTemizle` filtresinden geçer; 4 sütunlu ticari sırlar (toptancı/alıcı kimliği, VKN/TCKN, IBAN, fatura kimliği, özel iskonto/vade) kazınır, kâr marjı için sayısal alış fiyatı (`unit_price`) korunur. | `public_web/src/lib/faturaUrunHazirlama.ts` |
-| **5. Supabase DB Kaydı** | Fatura işlemi (`invoice_jobs`), satırlar (`invoice_job_lines`) ve görsel hak kayıtları (`invoice_image_rights`) kaydedilir. Farklı beden/varyantlar `save_invoice_product` RPC'si içinde ayrıştırılır. | `public_web/src/lib/faturaIslemKaydi.ts` · `supabase/migrations/20261113224000_fatura_kimlik_beden_ek.sql` |
+| **5. Supabase DB Kaydı** | Fatura işlemi (`invoice_jobs`) ve satırlar (`invoice_job_lines`) kaydedilir. Farklı beden/varyantlar `save_invoice_product` RPC'si içinde ayrıştırılır. | `public_web/src/lib/faturaIslemKaydi.ts` · `supabase/migrations/20261113224000_fatura_kimlik_beden_ek.sql` |
 | **6. Paralel Taslak + `sharp` + R2 / `shelf-images`** | Satırlar paralel olarak ürün taslağına dönüştürülür. Görseller SSRF korumalı `faturaGorsel.ts` ve `sharp` ile doğrulanıp `gorselDepo.ts` üzerinden Cloudflare R2'ye (veya `shelf-images` yedeğine) yüklenir. Yeni kartlar `is_visible = false` olarak açılır. | `public_web/src/lib/faturaOtomatikTaslakKaydi.ts` · `public_web/src/lib/faturaGorsel.ts` · `public_web/src/lib/gorselDepo.ts` |
 | **7. Esnaf Kontrol Masası** | Esnaf kendi panelinde taslakları görür, satış fiyatını/stoğunu düzenler, isterse kendi çektiği ürün fotoğrafını yükler ve bilgileri onaylar. | `public_web/src/app/api/fatura-islem/route.ts` · `public_web/src/app/api/fatura-okuyucu-durumu/route.ts` |
-| **8. B2B Üretici İzin Köprüsü** | Esnaf üretici/markadan resmî görsel ve veri izni istemek için `/api/izin-talebi` üzerinden 64 haneli gizli token içeren 30 gün geçerli bir bağlantı üretir; üretici `/izin-talebi/[token]` sayfasından onay veya ret verir. | `public_web/src/app/api/izin-talebi/route.ts` · `public_web/src/app/izin-talebi/[token]/page.tsx` |
-| **9. Yayın Kapısı ve Telif Kalkanı** | `/api/fatura-yayinla` ve SQL `publish_invoice_product` RPC'si görsel hakkını denetler. İzin doğrulanmamışsa ürün **`hazir`** bekler (`is_visible = false`) ve tüketici vitrininde `CatalogProductImage` / `telif-kalkani` arkasında gizlenir. | `public_web/src/app/api/fatura-yayinla/route.ts` · `public_web/src/lib/faturaGorselHakDenetimi.ts` · `public_web/src/app/v/[slug]/ProductCatalog.tsx` |
+| **8. Yayın Kapısı ve Resmi Google Merchant Eşitlemesi** | `/api/fatura-yayinla` ve SQL `publish_invoice_product` RPC'si sahiplik, satış fiyatı ve esnaf onayını doğrular; yayına açılan ürünler vitrinde görünür ve resmi Google Merchant API v1 yerel envanterine iletilir. | `public_web/src/app/api/fatura-yayinla/route.ts` · `public_web/src/lib/googleMerchantLocalInventory.ts` |
 
 ---
 
@@ -69,7 +65,7 @@
 | Korunan Hukuki / Güvenlik Omurgası | Kapsam | Kural |
 |---|---|---|
 | **1. Kural 32 Ticari Sır Temizliği** | `kural32MetinTemizle`, `kural32UrunKoduTemizle`, `kural32NesneTemizle` (`faturaUrunHazirlama.ts`) | 4 sütunlu ticari sır (tedarikçi/esnaf VKN-TCKN-IBAN-adres, fatura ETTN/seri no, özel iskonto/vade) dışarı sızdırılmaz; sayısal `unit_price` iç kâr marjı hesabında korunur. |
-| **2. Fail-Closed Telif Kalkanı ve B2B İzin Köprüsü** | `faturaGorselHakDenetimi.ts`, `ProductCatalog.tsx (`CatalogProductImage`)`, `/api/fatura-yayinla`, `/api/izin-talebi`, SQL `publish_invoice_product` | Üretici izni doğrulanmamış veya `unknown`/`denied` durumundaki görseller tüketici vitrininde asla açık gösterilmez; esnaf kendi kontrol masasında taslağını görür. |
+| **2. Atomik Fatura Yayın Kapısı ve Resmi Google İzolasyonu** | `/api/fatura-yayinla`, SQL `publish_invoice_product`, `googleMerchantLocalInventory.ts` | Esnaf satış fiyatını ve kart onayını tamamlamadan hiçbir fatura taslağı müşteriye görünür olmaz; mağazalar resmi Google Merchant API v1 alt hesap/mağaza kodu (`VIXREX-8HEX`) yapısıyla izole edilir. |
 | **3. SSRF ve R2 Maliyet Kalkanı** | `faturaGorsel.ts`, `gorselDepo.ts`, `gorselSikistir.ts` | İç ağ/özel IP adreslerine görsel indirme isteği açılmaz; görseller tek R2/depo adaptörü üzerinden uzun ömürlü önbellekle yazılır. |
 
 ---
@@ -95,8 +91,7 @@
 - `/api/fatura-eslestirme` (`public_web/src/app/api/fatura-eslestirme/route.ts`) — Mevcut mağaza ürünüyle birleştirme/yeni kart ayırma kararı
 - `/api/fatura-satir-duzelt` (`public_web/src/app/api/fatura-satir-duzelt/route.ts`) — Fatura satır düzeltme
 - `/api/fatura-alisveris-teyit` (`public_web/src/app/api/fatura-alisveris-teyit/route.ts`) — Alışveriş/işlem teyit ucu
-- `/api/fatura-yayinla` (`public_web/src/app/api/fatura-yayinla/route.ts`) — Fatura ürünlerini SQL yayın kapısından geçirip vitrine çıkarma veya `hazir` bekletme
-- `/api/izin-talebi` (`public_web/src/app/api/izin-talebi/route.ts`) ve sayfa `/izin-talebi/[token]` (`public_web/src/app/izin-talebi/[token]/page.tsx`) — Üretici görsel/veri izin bağlantısı oluşturma ve onaylama
+- `/api/fatura-yayinla` (`public_web/src/app/api/fatura-yayinla/route.ts`) — Fatura ürünlerini SQL yayın kapısından geçirip doğrudan vitrine ve resmi Google Merchant yerel envanterine çıkarma
 
 ---
 

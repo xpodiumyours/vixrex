@@ -38,8 +38,6 @@ begin
   if v_result->>'id'<>v_product::text or (select metadata->>'luna' from public.products where id=v_product)<>'guncel' then raise exception 'retry identity or fresh metadata lost'; end if;
   if (select variants->0->>'id' from public.products where id=v_product)<>'luna-new' then raise exception 'fresh variant lost'; end if;
   if public.publish_invoice_product(v_product,'fatura-varyant-local-token')->>'success'<>'true' or public.publish_invoice_product(v_second,'fatura-varyant-local-token')->>'success'<>'true' then raise exception 'independent price approval publish failed'; end if;
-  update public.invoice_image_rights set usage_status='denied' where line_id=v_xl and image_url='https://uretici.example/xl.jpg';
-  if public.publish_invoice_product(v_second,'fatura-varyant-local-token')->>'success'<>'false' then raise exception 'denied image published'; end if;
   v_result:=public.save_invoice_job(v_store,'{"document_fingerprint":"variant-other","supplier_name":"Üretici","status":"eslestirme"}',jsonb_build_array(v_base||'{"line_index":0,"qty":2.5}'));
   v_other:=(v_result->>'id')::uuid;
   select id into v_fractional from public.invoice_job_lines where job_id=v_other;

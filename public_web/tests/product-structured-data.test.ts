@@ -400,15 +400,7 @@ describe("product structured data", () => {
       }),
     ).toBeNull();
 
-    expect(
-      buildPhysicalProductStructuredData({
-        product: { ...baseProduct, gorselIzinBekliyor: true } as RichProductItem,
-        productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
-        storeName: "Örnek Mağaza",
-        description: "Keten karışımlı gömlek",
-        images: ["https://example.com/product.jpg"],
-      }),
-    ).toBeNull();
+
   });
 
   it("YouTube urun videosu icin resmi VideoObject JSON-LD uretir", () => {

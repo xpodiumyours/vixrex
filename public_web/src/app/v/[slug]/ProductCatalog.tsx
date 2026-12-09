@@ -50,11 +50,6 @@ import { prototipKartlari, PrototipAnahtar } from "./prototip/prototipOrtak";
 import PrototipVaryantA from "./prototip/VaryantA";
 import PrototipVaryantB from "./prototip/VaryantB";
 import PrototipVaryantC from "./prototip/VaryantC";
-import {
-  TELIF_ANAHTARI,
-  TelifKalkani,
-  type TelifAnahtari,
-} from "@/components/ProductDetailExperienceBase";
 
 type CatalogProduct = RichProductItem;
 
@@ -142,17 +137,13 @@ export function CatalogProductImage(props: {
   emptyLabel?: string;
   isOwner?: boolean;
   isService?: boolean;
-} & {
-  [K in TelifAnahtari]?: boolean;
 }) {
   const {
     src,
     alt,
     emptyLabel = "Ürün görseli yok",
-    isOwner = false,
     isService = false,
   } = props;
-  const telifBekliyor = Boolean(props[TELIF_ANAHTARI]);
   const [prevSrc, setPrevSrc] = useState(src);
   const [imgSrc, setImgSrc] = useState<string | null>(src);
   const [hasError, setHasError] = useState(false);
@@ -161,16 +152,6 @@ export function CatalogProductImage(props: {
     setPrevSrc(src);
     setImgSrc(src);
     setHasError(false);
-  }
-
-  // Genel tüketici vitrininde telif onayı bekleyen üretici görseli kalkan arkasına alınır;
-  // esnaf önizlemesinde (isOwner === true) ise tam görsel gösterilir.
-  if (telifBekliyor && !isOwner) {
-    return (
-      <div className="h-full w-full">
-        <TelifKalkani />
-      </div>
-    );
   }
 
   if (!imgSrc || hasError) {
@@ -398,10 +379,8 @@ export default function ProductCatalog({
           ]
             .filter(Boolean)
             .join(" - ");
-          const urunTelifBekliyor = Boolean(product[TELIF_ANAHTARI]);
-          const image = urunTelifBekliyor && !isOwnerSession ? null : productImageOnly(product);
-          const quickImages =
-            urunTelifBekliyor && !isOwnerSession ? [] : productImagesOnly(product);
+          const image = productImageOnly(product);
+          const quickImages = productImagesOnly(product);
           const photoCountBadge = productPhotoCountBadge(quickImages.length);
           const category = String(product.category || "").trim();
           const isService = metadata.itemKind === "service";
@@ -520,7 +499,6 @@ export default function ProductCatalog({
                     src={image}
                     alt={gorselAlt}
                     emptyLabel={isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
-                    {...{ [TELIF_ANAHTARI]: urunTelifBekliyor }}
                     isOwner={isOwnerSession}
                     isService={isService}
                   />

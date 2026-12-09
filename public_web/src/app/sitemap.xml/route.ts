@@ -11,7 +11,6 @@ import {
   blogYayindaMi,
   yayindakiYazilar,
 } from "@/data/blogYazilari";
-import { gorselIzinBekliyorMu } from "@/lib/faturaGorselHakDenetimi";
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 import { getProductImages } from "@/lib/products";
 
@@ -249,22 +248,15 @@ export async function GET() {
             ? new Date(product.updated_at).toISOString()
             : lastMod;
 
-          const izinDurumu = gorselIzinBekliyorMu(product.fatura_kanit);
-          const telifEngelli =
-            izinDurumu === true ||
-            (product.source_type === "invoice" && izinDurumu !== false);
-
-          const productImages = telifEngelli
-            ? []
-            : getProductImages({
-                name: product.name,
-                imageUrls: Array.isArray(product.image_urls)
-                  ? product.image_urls.filter(
-                      (u): u is string => typeof u === "string",
-                    )
-                  : [],
-                source: product.source_type || undefined,
-              })
+          const productImages = getProductImages({
+            name: product.name,
+            imageUrls: Array.isArray(product.image_urls)
+              ? product.image_urls.filter(
+                  (u): u is string => typeof u === "string",
+                )
+              : [],
+            source: product.source_type || undefined,
+          })
                 .filter((url) => {
                   if (!url.startsWith("https://")) return false;
                   try {

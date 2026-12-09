@@ -4,8 +4,6 @@ import {
   fiyatSayisi,
   stokSayisi,
   paraYaz,
-  izinTalebiIstekGovdesi,
-  tamIzinBaglantisi,
   bekleyenFaturaAnahtari,
   type FaturaOkumaSatiri,
 } from "@/components/owner/faturaTezgahYardimcilari";
@@ -49,21 +47,7 @@ describe("Fatura Tezgâh Yardımcıları Modülü", () => {
     expect(paraYaz(null)).toBe("—");
   });
 
-  it("izinTalebiIstekGovdesi ve tamIzinBaglantisi UUID formatında geçerli istek üretir", () => {
-    const lineId = "11111111-1111-4111-8111-111111111111";
-    const body = izinTalebiIstekGovdesi("kuzey-butik", "Tutku Tekstil", [
-      { satirId: lineId, marka: "Tutku" },
-    ]);
-
-    expect(body).toEqual({
-      slug: "kuzey-butik",
-      supplierName: "Tutku Tekstil",
-      brand: "Tutku",
-      lineIds: [lineId],
-      productIds: [],
-    });
-
-    expect(tamIzinBaglantisi("/legal/permit/123", "https://vixrex.com")).toBe("https://vixrex.com/legal/permit/123");
+  it("bekleyenFaturaAnahtari mağaza slug bilgisini güvenli anahtara dönüştürür", () => {
     expect(bekleyenFaturaAnahtari("kuzey-butik")).toBe("vixrex:fatura-bekleyen-islem:kuzey-butik");
   });
 });

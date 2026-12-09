@@ -80,13 +80,9 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
       ok: false,
       reason: "STORE_NOT_ELIGIBLE",
     });
-    expect(buildMerchantApiV1Payloads({ ...base, copyrightPending: true })).toEqual({
-      ok: false,
-      reason: "PRODUCT_IMAGE_OR_RIGHTS_MISSING",
-    });
     expect(buildMerchantApiV1Payloads({ ...base, imageUrls: [] })).toEqual({
       ok: false,
-      reason: "PRODUCT_IMAGE_OR_RIGHTS_MISSING",
+      reason: "PRODUCT_IMAGE_MISSING",
     });
     expect(buildMerchantApiV1Payloads({ ...base, priceAmount: null })).toEqual({
       ok: false,

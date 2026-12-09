@@ -180,7 +180,6 @@ export function googleKartlariniSatirlaraCevir(
         firma: "",
         kaynakFirma: marka,
         dayanak: "ad",
-        izinDurumu: kaynakSayfa ? "bekliyor" : "yok",
         resmiAd: temizAd,
         marka,
         aciklama,

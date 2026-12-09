@@ -107,24 +107,6 @@
       "code": "public_web/src/app/api/fatura-islem/route.ts"
     },
     {
-      "id": "supplier_permission_api",
-      "type": "api",
-      "name": "B2B üretici izin talebi (/api/izin-talebi)",
-      "code": "public_web/src/app/api/izin-talebi/route.ts"
-    },
-    {
-      "id": "supplier_permission_page",
-      "type": "experience",
-      "name": "B2B üretici izin onay sayfası (/izin-talebi/[token])",
-      "code": "public_web/src/app/izin-talebi/[token]/page.tsx"
-    },
-    {
-      "id": "supplier_permission_migration",
-      "type": "database_rpc",
-      "name": "supplier_permission_requests + B2B RPCs",
-      "code": "supabase/migrations/20261118190000_supplier_permission_requests.sql"
-    },
-    {
       "id": "invoice_publish_api",
       "type": "api",
       "name": "Fatura yayın kapısı (/api/fatura-yayinla)",
@@ -198,18 +180,6 @@
       "to": "invoice_save_product",
       "relation": "atomic_product_draft_save",
       "evidence": "supabase/migrations/20261113224000_fatura_kimlik_beden_ek.sql"
-    },
-    {
-      "from": "supplier_permission_api",
-      "to": "supplier_permission_migration",
-      "relation": "b2b_permission_token_rpc",
-      "evidence": "public_web/src/app/api/izin-talebi/route.ts"
-    },
-    {
-      "from": "supplier_permission_page",
-      "to": "supplier_permission_api",
-      "relation": "supplier_approval_ui",
-      "evidence": "public_web/src/app/izin-talebi/[token]/page.tsx"
     },
     {
       "from": "invoice_publish_api",

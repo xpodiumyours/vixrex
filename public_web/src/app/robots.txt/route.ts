@@ -9,7 +9,6 @@ Disallow: /giris
 Disallow: /kayit
 Disallow: /sifre-sifirla
 Disallow: /hesap-bagla
-Disallow: /izin-talebi/*
 Disallow: /v/*/randevu/*
 Disallow: /api/*
 Disallow: /rent-demo

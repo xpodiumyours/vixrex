@@ -475,7 +475,7 @@ Fatura ticari sırrı yalnızca aşağıdaki **4 sütundan** oluşur; istemciye,
 3. **Fatura Resmi Kimliği:** Fatura numarası, seri/sıra no, E-Fatura/E-Arşiv ETTN (Evrensel Tekil Tanımlayıcı UUID), düzenleme tarihi ve saati, irsaliye numaraları (GİB üzerinden fatura detaylarının sorgulanmasını engeller).
 4. **Ticari Koşullar, Vadeler ve İskontolar:** Toptancının butiğe özel uyguladığı özel iskonto/indirim oranları (% iskonto), satır indirimleri, ödeme türü ve vadeleri (açık hesap, vadeli çek vb.), KDV matrah ve tevkifat detayları, fatura dipnotları.
 
-**Kâr Marjı Verisi (Ticari Sır Kapsamı Dışı):** Birim alış fiyatı (`unit_price`, `alisFiyati`) ve satır maliyeti kâr marjı hesaplaması için sistem içinde okunur ve taşınır; ancak müşteri vitrininde (`productCardPresentation.ts`) ve üretici izin ekranında (`supplierPermissionRequest.ts`) gizli kalmaya devam eder.
+**Kâr Marjı Verisi (Ticari Sır Kapsamı Dışı):** Birim alış fiyatı (`unit_price`, `alisFiyati`) ve satır maliyeti kâr marjı hesaplaması için sistem içinde okunur ve taşınır; ancak müşteri vitrininde (`productCardPresentation.ts`) ve Google Merchant veri akışında (`googleMerchantLocalInventory.ts`) gizli kalmaya devam eder.
 
 Neden: 2026-11-14'te `76b8d391` commit'iyle 4 ölçüm JSON dosyası (`tool/fatura_olcum/kosular/*.json`) içinde gerçek alış fiyatları public repoya girdi. 2026-11-15'te kapsam genişletildi; 2026-11-19'da Casper'ın kesin kararıyla fatura ticari sırrı yalnız yukarıdaki 4 sütunla sınırlandırıldı ve alış fiyatı (`unit_price`, `alisFiyati`) kâr marjı verisi olarak ayrıştırıldı.
 

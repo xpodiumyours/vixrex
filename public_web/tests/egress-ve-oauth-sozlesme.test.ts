@@ -321,7 +321,6 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
               name: "Keten Ceket",
               image_urls: ["https://cdn.vixrex.test/keten.jpg"],
               source_type: "manual",
-              fatura_kanit: null,
               updated_at: "2026-11-24T11:00:00.000Z",
             },
           ],
@@ -410,7 +409,7 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
       .map((col) => col.trim());
     expect(storeSelectCols).not.toContain("products");
     expect(storeSelectCols).not.toContain("*");
-    expect(selects.some((s) => s.table === "products" && s.columns === "id,fatura_kanit")).toBe(true);
+    expect(selects.some((s) => s.table === "products" && s.columns.includes("fatura_kanit"))).toBe(false);
 
     expect(metadata.title).toContain(SAMPLE_PRODUCT.name);
     expect(m.detailProps).toHaveBeenCalledOnce();
@@ -422,18 +421,10 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
     expect(detailCall.images).toEqual(["https://cdn.vixrex.test/keten.jpg"]);
   });
 
-  it("urun/[productSlug] izni bekleyen fatura ürününde görselleri maskeler ve olmayan üründe notFound fırlatır", async () => {
-    createTableRouter((table, cols) => {
+  it("urun/[productSlug] yayındaki fatura ürününde görselleri doğrudan iletir ve olmayan üründe notFound fırlatır", async () => {
+    createTableRouter((table) => {
       if (table === "stores") {
         return { singleData: SAMPLE_STORE };
-      }
-      if (table === "products" && cols === "id,fatura_kanit") {
-        return {
-          singleData: {
-            id: SAMPLE_PRODUCT.id,
-            fatura_kanit: { gorselKaynaklari: [{ hakKayitDurumu: "unknown" }] },
-          },
-        };
       }
       if (table === "products") {
         return { singleData: { ...SAMPLE_PRODUCT, source_type: "invoice" } };
@@ -449,18 +440,14 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
     });
     renderToStaticMarkup(element);
 
-    const maskedCall = m.detailProps.mock.calls[0][0] as {
+    const directCall = m.detailProps.mock.calls[0][0] as {
       images: string[];
       product: {
         imageUrls: string[];
-        gorselIzinBekliyor?: boolean;
-        variants?: Array<{ imageUrls?: string[] }>;
       };
     };
-    expect(maskedCall.images).toEqual([]);
-    expect(maskedCall.product.imageUrls).toEqual([]);
-    expect(maskedCall.product.gorselIzinBekliyor).toBe(true);
-    expect(maskedCall.product.variants?.[0]?.imageUrls).toEqual([]);
+    expect(directCall.images).toEqual(["https://cdn.vixrex.test/keten.jpg"]);
+    expect(directCall.product.imageUrls).toEqual(["https://cdn.vixrex.test/keten.jpg"]);
 
     createTableRouter((table) => {
       if (table === "stores") return { singleData: SAMPLE_STORE };
@@ -718,8 +705,8 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
     expect(articleCols).toEqual(["id", "slug", "title", "summary", "content"]);
 
     expect(
-      selects.some((s) => s.table === "products" && s.columns === "id,fatura_kanit"),
-    ).toBe(true);
+      selects.some((s) => s.table === "products" && s.columns.includes("fatura_kanit")),
+    ).toBe(false);
     expect(meta.title).toContain(SAMPLE_STORE.name);
     expect(m.vitrinProps).toHaveBeenCalledOnce();
     const vitrinCall = m.vitrinProps.mock.calls[0][0] as {

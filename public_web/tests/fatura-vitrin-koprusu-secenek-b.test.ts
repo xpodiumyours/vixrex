@@ -255,7 +255,6 @@ function ornekFaturaKarti(overrides: Record<string, unknown> = {}) {
       uretici: "Test Üretici",
       dogrulamaDurumu: "✓ Doğrulandı",
       dayanak: "ad",
-      izinDurumu: "yok",
       resmiAd: "Örnek ürün",
       marka: "Test Üretici",
       aciklama: "",
@@ -799,7 +798,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
 
     const yeniYayinMesajlar = ownerChatInitialMessages(tamRapor, null, null, 0, 50);
     expect(yeniYayinMesajlar[0]?.metin).toBe(
-      "Vitrinin yayınlandı! Faturadan gelen 50 taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
+      "Vitrinin yayınlandı! Faturadan gelen 50 taslak ürün kartın şu an müşterilere kapalı. Fiyat onayı ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
     );
 
     const handoffYeniYayin = ownerChatInitialMessages(
@@ -835,7 +834,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
     });
     expect(eklenen.mesajlar).toHaveLength(2);
     expect(eklenen.mesajlar[1]?.metin).toBe(
-      "Vitrinin yayınlandı! Faturadan gelen 12 taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
+      "Vitrinin yayınlandı! Faturadan gelen 12 taslak ürün kartın şu an müşterilere kapalı. Fiyat onayı ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
     );
 
     resetHarness("manual");
@@ -845,7 +844,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
         {
           role: "assistant",
           message_text:
-            "Faturadan gelen 12 taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
+            "Faturadan gelen 12 taslak ürün kartın şu an müşterilere kapalı. Fiyat onayı ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
         },
       ],
       yeniYayinlandiTaslakSayisi: 12,
@@ -875,7 +874,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
     );
     expect(html).toContain("vixrex-owner-assistant-shell");
     expect(html).toContain(
-      "Vitrinin yayınlandı! Faturadan gelen 50 taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
+      "Vitrinin yayınlandı! Faturadan gelen 50 taslak ürün kartın şu an müşterilere kapalı. Fiyat onayı ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
     );
   });
 
@@ -1209,7 +1208,7 @@ describe("Seçenek B — 7) PublishBar tek tık yayınla ve useOwnerActions slug
     );
     expect(mesajEkle).toHaveBeenCalledWith(
       "asistan",
-      "Faturadan gelen 50 taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
+      "Faturadan gelen 50 taslak ürün kartın şu an müşterilere kapalı. Fiyat onayı ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.",
     );
     expect(hookHarness.routerReplace).toHaveBeenCalledWith("/v/aksakal-ticaret?editor=1&yayinlandi=1");
     expect(hookHarness.routerRefresh).not.toHaveBeenCalled();

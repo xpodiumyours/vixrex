@@ -1,6 +1,5 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { gorselIzinBekliyorMu } from "@/lib/faturaGorselHakDenetimi";
 
 export interface SiparisOzetKalemi {
   product_slug: string;
@@ -46,8 +45,6 @@ interface RawStoreRow {
 interface RawProductImageRow {
   slug: string;
   image_urls: unknown;
-  source_type: string | null;
-  fatura_kanit: unknown;
 }
 
 export function formatOrderShortCodeServer(orderKey: string): string {
@@ -131,15 +128,12 @@ export async function getVitrinSiparisOzeti(
   if (slugs.length > 0) {
     const { data: products } = await admin
       .from("products")
-      .select("slug,image_urls,source_type,fatura_kanit")
+      .select("slug,image_urls")
       .eq("store_id", store.id)
       .in("slug", slugs)
       .returns<RawProductImageRow[]>();
 
     for (const prod of products ?? []) {
-      const telifMaskeli =
-        prod.source_type === "invoice" && gorselIzinBekliyorMu(prod.fatura_kanit) === true;
-      if (telifMaskeli) continue;
       const url = firstValidImageUrl(prod.image_urls);
       if (url) imageBySlug.set(prod.slug, url);
     }

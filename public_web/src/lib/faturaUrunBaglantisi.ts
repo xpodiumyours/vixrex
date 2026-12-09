@@ -2,9 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { durumGecerliMi, type KartDurumu } from "@/lib/faturaKartDurumu";
 import { normalizeProductMetadata, normalizeProductVariants } from "@/lib/productRichData";
 import { updateRichCoreProduct } from "@/lib/productCoreServer";
-import { gorselHakKayitlariniDerle, type GorselHakDurumu } from "@/lib/faturaGorselHakDenetimi";
 import {
   alanAdiCikar,
+  gorselAdaylariniSuz,
   kanonikUrunSayfasiUrl,
   kural32NesneTemizle,
 } from "@/lib/faturaUrunHazirlama";
@@ -16,7 +16,6 @@ export interface DogrulanmisSatir {
   sonuc: KartDurumu;
   urunId: string | null;
   izinliGorseller: Set<string>;
-  gorselHakDurumlari?: ReadonlyMap<string, GorselHakDurumu>;
   katalog: Record<string, unknown> | null;
   alisBirimFiyati: number | null;
   varyant: string;
@@ -59,25 +58,27 @@ export async function satiriDogrula(
     .maybeSingle();
   if (!satir.data?.id) return null;
 
-  const gorseller = await admin
-    .from("invoice_image_rights")
-    .select("image_url,usage_status")
-    .eq("line_id", satir.data.id);
-  const hakKayitlari = Array.isArray(gorseller.data) ? gorseller.data : [];
-  const izinli = new Set<string>(
-    hakKayitlari
-      .filter((kayit) => String(kayit.usage_status ?? "") !== "denied")
-      .map((kayit) => String(kayit.image_url ?? "").trim())
-      .filter(Boolean),
-  );
-  const hakDurumlari = gorselHakKayitlariniDerle(hakKayitlari);
-
-  if (gorseller.error) return null;
-
   const hamKatalog =
     satir.data.catalog_snapshot && typeof satir.data.catalog_snapshot === "object"
       ? kural32NesneTemizle(satir.data.catalog_snapshot as Record<string, unknown>)
       : null;
+  const varyantGorselleri = Array.isArray(hamKatalog?.urunVaryantlari)
+    ? hamKatalog.urunVaryantlari.flatMap((v) =>
+        v && typeof v === "object" && Array.isArray((v as { gorseller?: unknown }).gorseller)
+          ? ((v as { gorseller: unknown[] }).gorseller)
+          : [],
+      )
+    : [];
+  const izinli = new Set<string>(
+    gorselAdaylariniSuz({
+      adaylar: [
+        hamKatalog?.selected_image_url,
+        ...(Array.isArray(hamKatalog?.gorseller) ? hamKatalog.gorseller : []),
+        ...(Array.isArray(hamKatalog?.gorselAdaylari) ? hamKatalog.gorselAdaylari : []),
+        ...varyantGorselleri,
+      ],
+    }),
+  );
   if (hamKatalog && typeof hamKatalog.kaynak === "string" && hamKatalog.kaynak.trim()) {
     const gecerliSayfa = kanonikUrunSayfasiUrl(hamKatalog.kaynak);
     hamKatalog.kaynak = gecerliSayfa ? gecerliSayfa.tamUrl : "";
@@ -100,7 +101,6 @@ export async function satiriDogrula(
     sonuc: durumGecerliMi(satir.data.outcome) ? satir.data.outcome : "eksik",
     urunId: satir.data.product_id ? String(satir.data.product_id) : null,
     izinliGorseller: izinli,
-    gorselHakDurumlari: hakDurumlari,
     varyant: String(satir.data.variant_name ?? ""),
     beden: String(satir.data.size_text ?? ""),
     marka,

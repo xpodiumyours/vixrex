@@ -1,11 +1,7 @@
 import { Metadata } from "next";
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
-import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
-import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import {
   getProductImages,
   normalizeExternalUrl,
@@ -13,7 +9,6 @@ import {
 } from "@/lib/products";
 import { buildConsumerDetailFacts } from "@/lib/productCardPresentation";
 import { normalizeProductMetadata } from "@/lib/productRichData";
-import { gorselIzinBekliyorMu } from "@/lib/faturaGorselHakDenetimi";
 import {
   buildLocalBusinessSeller,
   buildPhysicalProductStructuredData,
@@ -115,37 +110,13 @@ async function _getProductData(slug: string, productSlug: string) {
       return null;
     }
 
-    const faturaUrunu = productRow.source_type === "invoice";
-    const kanitSorgusu = (async (): Promise<boolean> => {
-      try {
-        const { data: kanitSatiri, error: kanitHatasi } = await supabase
-          .from("products")
-          .select("id,fatura_kanit")
-          .eq("id", productRow.id)
-          .maybeSingle();
-        if (kanitHatasi || !kanitSatiri) {
-          return faturaUrunu;
-        }
-        return (
-          gorselIzinBekliyorMu((kanitSatiri as { fatura_kanit?: unknown }).fatura_kanit) === true
-        );
-      } catch {
-        return faturaUrunu;
-      }
-    })();
-
-    const kategoriSorgusu = productRow.category_id
-      ? supabase
+    const { data: cat } = productRow.category_id
+      ? await supabase
           .from("product_categories")
           .select("name")
           .eq("id", productRow.category_id)
           .maybeSingle<CategoryRow>()
-      : Promise.resolve({ data: null as CategoryRow | null });
-
-    const [gorselIzinBekliyor, { data: cat }] = await Promise.all([
-      kanitSorgusu,
-      kategoriSorgusu,
-    ]);
+      : { data: null as CategoryRow | null };
     const categoryName = cat?.name || "";
 
     const product: RichProductItem = {
@@ -175,7 +146,6 @@ async function _getProductData(slug: string, productSlug: string) {
       seoDescription: productRow.seo_description,
       isVisible: productRow.is_visible,
       source: productRow.source_type,
-      gorselIzinBekliyor,
     };
 
     const rawDates = productRow as { updated_at?: string | null; created_at?: string | null };
@@ -199,22 +169,6 @@ const getProductData = (slug: string, productSlug: string) =>
       revalidate: 900,
     },
   )();
-
-async function resolveIsOwner(slug: string, storeId: string): Promise<boolean> {
-  const ownerToken = (await cookies()).get(OWNER_SESSION_COOKIE)?.value;
-  const ownerSession = verifyOwnerSession(ownerToken, slug);
-  if (!ownerSession || ownerSession.storeId !== storeId) return false;
-  return ownerSessionStillActive(getSupabaseAdmin(), ownerSession);
-}
-
-function maskVariantImages(variants: unknown): unknown {
-  if (!Array.isArray(variants)) return variants;
-  return variants.map((variant) =>
-    variant && typeof variant === "object"
-      ? { ...(variant as Record<string, unknown>), imageUrls: [] }
-      : variant,
-  );
-}
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const params = await props.params;
@@ -272,17 +226,7 @@ export default async function ProductDetailPage(props: PageProps) {
   if (!data) notFound();
 
   const { store, product, productSlug, videoUploadDate } = data;
-  const isOwner = await resolveIsOwner(params.slug, store.id);
-  const telifMaskeli = !isOwner && Boolean(product.gorselIzinBekliyor);
-  const maskedProduct: RichProductItem = telifMaskeli
-    ? {
-        ...product,
-        imageUrls: [],
-        imagePath: undefined,
-        variants: maskVariantImages(product.variants),
-      }
-    : product;
-  const metadata = normalizeProductMetadata(maskedProduct.metadata);
+  const metadata = normalizeProductMetadata(product.metadata);
   const isService = metadata.itemKind === "service";
   const siteUrl = getSiteUrl();
   const publicUrl = buildSiteUrl(`/v/${store.slug}/urun/${productSlug}`);
@@ -320,11 +264,10 @@ export default async function ProductDetailPage(props: PageProps) {
     return username ? `https://instagram.com/${username}` : null;
   })();
   const sourceUrl = normalizeExternalUrl(product.sourcePermalink);
-  const productImages = telifMaskeli ? [] : getProductImages(maskedProduct);
+  const productImages = getProductImages(product);
   const fallbackImage = store.shelf_image_url || store.logo_url || "";
-  const images = telifMaskeli
-    ? []
-    : productImages.length > 0
+  const images =
+    productImages.length > 0
       ? productImages
       : fallbackImage
         ? [fallbackImage]
@@ -366,14 +309,14 @@ export default async function ProductDetailPage(props: PageProps) {
           : undefined,
       }
     : buildPhysicalProductStructuredData({
-        product: maskedProduct,
+        product,
         productUrl: publicUrl,
         storeName: store.name,
         description: productDescription,
         images: productImages,
         storeLocation,
       });
-  const youtubeVideoUrl = telifMaskeli ? null : resolveProductYouTubeUrl(maskedProduct.metadata);
+  const youtubeVideoUrl = resolveProductYouTubeUrl(product.metadata);
   const videoJsonLd = youtubeVideoUrl
     ? buildProductVideoStructuredData({
         productName: product.name,
@@ -454,7 +397,7 @@ export default async function ProductDetailPage(props: PageProps) {
         />
       ) : null}
       <ProductDetailExperience
-        product={maskedProduct}
+        product={product}
         images={images}
         storeName={store.name}
         storeSlug={store.slug}
@@ -469,7 +412,6 @@ export default async function ProductDetailPage(props: PageProps) {
         storeNeighborhoodName={store.neighborhood_name || null}
         storeProvinceName={store.province_name || null}
         storeMapsUrl={resolvedStoreMapsUrl}
-        isOwner={isOwner}
       />
 
       {videoJsonLd ? (

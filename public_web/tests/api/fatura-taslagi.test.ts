@@ -29,7 +29,6 @@ function katalog(fazla: Partial<KatalogBilgisi> = {}): KatalogBilgisi {
     firma: "Seher Mensucat",
     kaynakFirma: "Seher Mensucat",
     dayanak: "kod",
-    izinDurumu: "var",
     resmiAd: "Elit Erkek Elastan Sıfır Yaka",
     marka: "Elit",
     aciklama: "Pamuklu, nefes alan kumaş.",
@@ -50,7 +49,6 @@ describe("faturadan taslak urun karti", () => {
     expect(taslak?.barcode).toBe("8681128321677");
     expect(taslak?.model).toBe("ELT1302");
     expect(taslak?.kaynak).toBe("https://sehermensucat.com/elt1302");
-    expect(taslak?.izinDurumu).toBe("var");
     expect(taslak?.sonuc).toBe("kanitli");
     expect(taslak?.islemKimligi).toBe("is-1");
     expect(taslak?.sourceType).toBe(FATURA_TASLAK_KAYNAGI);
@@ -70,7 +68,6 @@ describe("faturadan taslak urun karti", () => {
       satir({
         sonuc: "kanitli",
         katalog: katalog({
-          izinDurumu: "yok",
           gorseller: ["https://sehermensucat.com/elt1302-1.jpg"],
           gorselAdaylari: ["https://sehermensucat.com/elt1302-1.jpg"],
         }),
@@ -79,7 +76,6 @@ describe("faturadan taslak urun karti", () => {
 
     expect(taslak?.imageUrls).toEqual(["https://sehermensucat.com/elt1302-1.jpg"]);
     expect(taslak?.gorselAdaylari).toEqual(["https://sehermensucat.com/elt1302-1.jpg"]);
-    expect(taslak?.izinDurumu).toBe("yok");
   });
 
   it("kanit olmayan satirdan kart uretilmez: eksik, celiski ve iz-yok uydurulmaz", () => {

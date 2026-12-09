@@ -232,7 +232,7 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
     kayit.satirlar[0] = {
       ...kayit.satirlar[0], marka: "Tutku",
       katalog: {
-        firma: "Firma", kaynakFirma: "Firma", dayanak: "ad", izinDurumu: "yok",
+        firma: "Firma", kaynakFirma: "Firma", dayanak: "ad",
         resmiAd: "Tutku Fanila", marka: "Resmî Marka", aciklama: "", gorseller: [],
         gorselAdaylari: [], kaynak: "",
       },

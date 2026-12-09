@@ -40,7 +40,6 @@ import {
   type OncekiIslem,
   type FaturaOkumaSonucu,
   type SatirDurumu,
-  type IzinTalebiGonderi,
 } from "./faturaTezgahYardimcilari";
 
 export type {
@@ -53,15 +52,8 @@ export type {
   OncekiIslem,
   FaturaOkumaSonucu,
   SatirDurumu,
-  IzinTalebiGonderi,
 };
 export { faturaSatiriDurumunuHazirla };
-export {
-  izinAliciAdiCoz,
-  izinTalebiIstekGovdesi,
-  tamIzinBaglantisi,
-  izinWhatsappPaylasimLinki,
-} from "./faturaTezgahYardimcilari";
 
 export interface FiyatiGirilenYayinlaSecenekleri {
   storeSlug: string;
@@ -919,7 +911,6 @@ export default function InvoiceToProducts({
     setHata(null);
     try {
       const yayinlananIdler = new Set<string>();
-      const hazirIdler = new Set<string>();
       const sebepler = new Map<string, string>();
       let dogrulandi = true;
       for (let baslangic = 0; baslangic < taslakIdler.length; baslangic += TOPLU_UST_SINIR) {
@@ -938,7 +929,6 @@ export default function InvoiceToProducts({
         dogrulandi = dogrulandi && govde?.tuketiciDogrulamasi === "tamam";
         for (const satir of ((govde?.satirlar ?? []) as Array<{ id: string; durum: string; sebep?: string }>)) {
           if (satir.durum === "yayinda") yayinlananIdler.add(satir.id);
-          else if (satir.durum === "hazir") hazirIdler.add(satir.id);
           if (satir.sebep) sebepler.set(satir.id, satir.sebep);
         }
       }
@@ -946,14 +936,6 @@ export default function InvoiceToProducts({
         if (!onceki) return onceki;
         const satirlar = onceki.satirlar.map((satir) => {
           if (!satir.id) return satir;
-          if (hazirIdler.has(satir.id)) {
-            return {
-              ...satir,
-              durum: "hazir",
-              sebep: sebepler.get(satir.id)
-                ?? "Kart hazır; üretici görsel izni doğrulanınca vitrinde görünecek.",
-            };
-          }
           if (satir.durum !== "taslak" || !yayinlananIdler.has(satir.id)) {
             const yeniSebep = sebepler.get(satir.id);
             return yeniSebep ? { ...satir, sebep: yeniSebep } : satir;
@@ -1268,12 +1250,9 @@ export default function InvoiceToProducts({
         gorsel: onizlemeKartiGorseli(satir.gorsel), durum: satir.durum === "hazir" ? "hazir" : "yayinda",
       });
     }
-    const hazirSonucSayisi = sonuc.hazir ?? sonuc.satirlar.filter((satir) => satir.durum === "hazir").length;
     const baslik = sonuc.yayinda > 0
       ? sonuc.tuketiciDogrulandi ? "Vitrin hazır" : "Yayın kaydı alındı"
-      : hazirSonucSayisi > 0
-        ? "Kartlar hazır — üretici izni bekleniyor"
-        : "Onaylı kartların yayınlanmaya hazır";
+      : "Onaylı kartların yayınlanmaya hazır";
     return (
       <div className="fatura-akis">
         <FaturaAkisBasligi
@@ -1283,9 +1262,7 @@ export default function InvoiceToProducts({
           aciklama={sonuc.yayinda > 0
             ? sonuc.tuketiciDogrulandi ? "Ürünlerin satış fiyatlarıyla vitrinde görünüyor. Vitrinini açıp kontrol edebilirsin."
               : "Ürünlerin yayın kaydı alındı. Tüketici görünümü henüz doğrulanamadı; vitrini açıp kontrol et."
-            : hazirSonucSayisi > 0
-              ? "Kartlar hazırlandı. Üretici görsel izni doğrulanınca vitrinde görünecek; şu an tüketiciye gösterilmiyor."
-              : "Bilgilerin taslak olarak kaydedildi. Ürünleri vitrinde göstermek için yayınla."}
+            : "Bilgilerin taslak olarak kaydedildi. Ürünleri vitrinde göstermek için yayınla."}
           onAdimSec={ustAdimSec}
           kartHazir={satirlar.length > 0}
         />
@@ -1732,10 +1709,6 @@ export default function InvoiceToProducts({
                         {katalog.dayanak === "barkod" ? "barkod" : katalog.dayanak === "ad" ? "ürün adı" : "ürün kodu"}
                         {" · "}
                         {degerlendirme.gorseller.length} fotoğraf
-                        {" · "}
-                        {katalog.izinDurumu === "var"
-                          ? "üretici izni var"
-                          : "üretici fotoğrafı — izin doğrulanınca vitrinde görünür"}
                       </div>
                     ) : (
                       <div className="fatura-eslesme fatura-eslesme-yok">

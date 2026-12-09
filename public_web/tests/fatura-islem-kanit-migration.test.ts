@@ -21,11 +21,10 @@ const TABLOLAR = [
   "invoice_job_lines",
   "invoice_line_evidence",
   "invoice_line_candidates",
-  "invoice_image_rights",
 ];
 
 describe("fatura islem ve kanit kaydi migration", () => {
-  it("bes tablo da acilir ve hepsi RLS ile kilitlenir", () => {
+  it("fatura kanit tablolari acilir ve hepsi RLS ile kilitlenir", () => {
     for (const tablo of TABLOLAR) {
       expect(migration).toContain(`create table if not exists public.${tablo}`);
       expect(migration).toContain(`alter table public.${tablo} enable row level security`);
@@ -42,14 +41,8 @@ describe("fatura islem ve kanit kaydi migration", () => {
     expect(migration).not.toContain("to authenticated");
   });
 
-  it("dort satir sonucu ve gorsel izin durumlari check ile kilitlidir", () => {
+  it("dort satir sonucu ve kanit gucu check ile kilitlidir", () => {
     expect(migration).toContain("'kanitli', 'eksik', 'celiski', 'iz-yok'");
-    expect(migration).toContain("'verified_supplier_permission'");
-    expect(migration).toContain("'verified_feed_terms'");
-    expect(migration).toContain("'merchant_owned_media'");
-    expect(migration).toContain("'merchant_attestation'");
-    expect(migration).toContain("'unknown'");
-    expect(migration).toContain("'denied'");
     expect(migration).toContain("'strong', 'partial', 'weak'");
   });
 

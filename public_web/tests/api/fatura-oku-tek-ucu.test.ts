@@ -312,7 +312,6 @@ describe("/api/fatura-oku otomatik iş", () => {
             firma: "Firma",
             kaynakFirma: "Firma",
             dayanak: "ad",
-            izinDurumu: "yok",
             resmiAd: "Eski ürün kartı",
             marka: "",
             aciklama: "Kaynak açıklaması",
