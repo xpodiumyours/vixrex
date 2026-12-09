@@ -1,0 +1,4 @@
+• WhatsApp ve dosya yöneticisinden gelen PDF faturaları doğrudan Vixrex ile açma ve hızlı ürün kartına dönüştürme desteği eklendi.
+• Google Haritalar ve İşletme Profili tek dokunuşla eşitleme bağlantısı iyileştirildi.
+• Tek dokunuşla mağaza konumu ve açık adres eşleştirme akışı sadeleştirildi.
+• Vitrin sayfalarının açılış hızı ve fatura okuma kararlılığı artırıldı.

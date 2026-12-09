@@ -2,6 +2,35 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      play_yayinla:
+        description: "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON tanımlıysa imzalı AAB ve Türkçe sürüm notunu Google Play'e otomatik yükle"
+        required: false
+        default: true
+        type: boolean
+      play_kanal:
+        description: "Google Play yayın kanalı"
+        required: false
+        default: "production"
+        type: choice
+        options:
+          - production
+          - internal
+          - alpha
+          - beta
+      play_durum:
+        description: "Google Play sürüm durumu (completed = yayına/incelemeye gönder, draft = Play Console taslağına yükle)"
+        required: false
+        default: "completed"
+        type: choice
+        options:
+          - completed
+          - draft
+      hazir_paket_run_id:
+        description: "İsteğe bağlı: Yeniden derlemeden daha önce üretilmiş imzalı çalışma kimliğini (ör. 48270680043) doğrudan Google Play'e yükle"
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -9,6 +38,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   PUBLIC_SITE_URL: https://vixrex.com
@@ -23,7 +53,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Verify required secrets
+      - name: Türkçe Google Play sürüm notunu doğrula (<= 500 karakter)
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, ".github/scripts")
+          import publish_google_play as pgp
+          notes = pgp.load_and_validate_release_notes(Path("android/whatsnew/whatsnew-tr-TR.txt"))
+          print(f"Türkçe sürüm notu doğrulandı ({len(notes)} / 500 karakter).")
+          PY
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify required build secrets
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -70,20 +118,42 @@ jobs:
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
           {
-            echo "## Android APK build"
+            echo "## Android APK & Google Play build"
             echo ""
             echo "- versionName: \`$VERSION_NAME\`"
-            echo "- versionCode: \`$BUILD_NUMBER\`"
+            if [ -n "${{ inputs.hazir_paket_run_id }}" ]; then
+              echo "- kaynak çalışma (yeniden derlemesiz): \`${{ inputs.hazir_paket_run_id }}\`"
+            else
+              echo "- versionCode: \`$BUILD_NUMBER\`"
+            fi
             echo "- commit: \`$SHORT_SHA\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
+      - name: Mevcut imzalı AAB paketini indir (hazir_paket_run_id verildiğinde)
+        if: ${{ inputs.hazir_paket_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAZIR_RUN_ID: ${{ inputs.hazir_paket_run_id }}
+        run: |
+          set -euo pipefail
+          case "$HAZIR_RUN_ID" in
+            *[!0-9]*|"")
+              echo "::error::hazir_paket_run_id yalnızca rakamlardan oluşmalıdır: $HAZIR_RUN_ID"
+              exit 1
+              ;;
+          esac
+          mkdir -p /tmp/hazir_artifact build/app/outputs/bundle/release
+          gh run download "$HAZIR_RUN_ID" --repo "${{ github.repository }}" --dir /tmp/hazir_artifact
+          FOUND_AAB="$(find /tmp/hazir_artifact -name 'app-release.aab' -type f | head -n 1)"
+          if [ -z "$FOUND_AAB" ]; then
+            echo "::error::Çalışma #$HAZIR_RUN_ID içinde app-release.aab bulunamadı."
+            exit 1
+          fi
+          cp "$FOUND_AAB" build/app/outputs/bundle/release/app-release.aab
+          echo "Mevcut imzalı AAB yüklendi: $FOUND_AAB"
 
       - name: Setup Flutter
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -91,15 +161,19 @@ jobs:
           cache: true
 
       - name: Flutter pub get
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         run: flutter pub get
 
       - name: dart analyze
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         run: dart analyze
 
       - name: Flutter tests
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         run: flutter test --reporter expanded
 
       - name: Write release keystore and key.properties
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -115,6 +189,7 @@ jobs:
           } > android/key.properties
 
       - name: Build release APK and AAB
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
@@ -156,6 +231,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare artifact files
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         run: |
           APK_SRC="build/app/outputs/flutter-apk/app-release.apk"
           AAB_SRC="build/app/outputs/bundle/release/app-release.aab"
@@ -170,6 +246,7 @@ jobs:
           cp app-release.aab.sha256 dist/app-release.aab.sha256
 
       - name: Upload APK and AAB artifacts
+        if: ${{ inputs.hazir_paket_run_id == '' }}
         uses: actions/upload-artifact@v6
         with:
           name: vixrex-android-${{ steps.version.outputs.version_name }}-${{ steps.version.outputs.build_number }}-${{ steps.version.outputs.short_sha }}
@@ -181,7 +258,39 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      - name: Google Play Console otomatik AAB ve Türkçe sürüm notu yüklemesi (Resmî Android Publisher API v3)
+        if: ${{ inputs.play_yayinla != false }}
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_TRACK: ${{ inputs.play_kanal || 'production' }}
+          PLAY_STATUS: ${{ inputs.play_durum || 'completed' }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          HAZIR_RUN_ID: ${{ inputs.hazir_paket_run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" ]; then
+            if [ -n "$HAZIR_RUN_ID" ]; then
+              echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON sırrı henüz tanımlanmamış. GitHub Secrets içine ekleyip tekrar çalıştırın."
+              exit 1
+            fi
+            echo "::notice::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON tanımlı olmadığı için otomatik Play Console yüklemesi atlandı; imzalı AAB artifact olarak hazır."
+            {
+              echo "- Google Play otomatik yükleme: \`atlandı (GOOGLE_PLAY_SERVICE_ACCOUNT_JSON henüz tanımlı değil)\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          python3 -m pip install --quiet google-api-python-client google-auth
+          python3 .github/scripts/publish_google_play.py \
+            --package-name "com.vixrex.app" \
+            --aab "build/app/outputs/bundle/release/app-release.aab" \
+            --notes-tr "android/whatsnew/whatsnew-tr-TR.txt" \
+            --track "$PLAY_TRACK" \
+            --release-status "$PLAY_STATUS" \
+            --release-name "$VERSION_NAME"
+
       - name: Cleanup signing files
         if: always()
         run: |
           rm -f android/key.properties android/app/upload-keystore.jks
+          rm -rf /tmp/hazir_artifact

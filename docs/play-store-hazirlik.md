@@ -138,4 +138,10 @@ CI'daki `Android APK` işi `android/key.properties` + upload keystore secret'lar
 yüklenecek dosya **AAB**'dir; yerel derleme upload anahtarıyla imzalanır, Play App
 Signing sertifikası Console tarafından eklenir.
 
+### 5.1) Resmî Google Play Developer API v3 ile Otomatik AAB ve Sürüm Notu Yükleme
+
+- Türkçe sürüm notu depoda `android/whatsnew/whatsnew-tr-TR.txt` (en fazla 500 karakter) altında tutulur.
+- GitHub Secrets içine tek seferlik `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (Google Cloud servis hesabı JSON anahtarı, ham JSON veya base64) eklendiğinde `Android APK` iş akışı imzalı `app-release.aab` dosyasını ve `whatsnew-tr-TR.txt` sürüm notunu resmî Google Play Developer API v3 (`.github/scripts/publish_google_play.py`) üzerinden doğrudan seçilen kanala (`production` / `internal` / `alpha` / `beta`) gönderir.
+- Yeniden derleme yapmadan daha önce üretilmiş imzalı bir paketi (ör. çalışma kimliği `48270680043`) göndermek için `Android APK` iş akışında `hazir_paket_run_id` alanına çalışma numarasını vermek yeterlidir.
+
 Geri alma: bu işin commit'i tek bir commit ise `git revert <sha>`; dal hâlâ açıksa dal silinir.
