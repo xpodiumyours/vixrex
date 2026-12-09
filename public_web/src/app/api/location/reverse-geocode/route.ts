@@ -10,6 +10,43 @@ const REVERSE_GEOCODE_LIMIT = 30;
 const REVERSE_GEOCODE_WINDOW_MS = 60_000;
 const ipBuckets = new Map<string, { count: number; resetAt: number }>();
 
+const ALLOWED_ORIGINS = new Set([
+  "https://vixrex.com",
+  "https://www.vixrex.com",
+  "https://app.vixrex.com",
+  "https://app.vixrex.app",
+  "https://vixrex-public.vercel.app",
+  "https://vixrex-app.vercel.app",
+]);
+
+function getCorsHeaders(request: NextRequest): Record<string, string> {
+  const origin = request.headers.get("origin");
+  if (!origin) return {};
+
+  let isLocalhost = false;
+  try {
+    const parsed = new URL(origin);
+    isLocalhost = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  } catch {
+    return {};
+  }
+
+  if (
+    origin !== request.nextUrl.origin &&
+    !ALLOWED_ORIGINS.has(origin) &&
+    !isLocalhost
+  ) {
+    return {};
+  }
+
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Accept, Accept-Language, Content-Type",
+    Vary: "Origin",
+  };
+}
+
 function checkReverseGeocodeRateLimit(request: NextRequest): number | null {
   const nowMs = Date.now();
   if (ipBuckets.size > 2_000) {
@@ -31,12 +68,22 @@ function checkReverseGeocodeRateLimit(request: NextRequest): number | null {
   return null;
 }
 
+export function OPTIONS(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  const corsHeaders = getCorsHeaders(request);
+  if (origin && !corsHeaders["Access-Control-Allow-Origin"]) {
+    return new NextResponse(null, { status: 403 });
+  }
+  return new NextResponse(null, { status: 204, headers: corsHeaders });
+}
+
 export async function GET(request: NextRequest) {
+  const corsHeaders = getCorsHeaders(request);
   const retryAfter = checkReverseGeocodeRateLimit(request);
   if (retryAfter !== null) {
     return NextResponse.json(
       { hata: "Çok fazla adres çözümleme isteği. Lütfen biraz sonra tekrar deneyin." },
-      { status: 429, headers: { "Retry-After": String(retryAfter) } },
+      { status: 429, headers: { ...corsHeaders, "Retry-After": String(retryAfter) } },
     );
   }
   const latitudeParam = request.nextUrl.searchParams.get("lat");
@@ -54,7 +101,10 @@ export async function GET(request: NextRequest) {
     longitude < -180 ||
     longitude > 180
   ) {
-    return NextResponse.json({ hata: "Geçersiz koordinat." }, { status: 400 });
+    return NextResponse.json(
+      { hata: "Geçersiz koordinat." },
+      { status: 400, headers: corsHeaders },
+    );
   }
 
   const baseUrl = (process.env.NOMINATIM_BASE_URL ?? DEFAULT_NOMINATIM_URL).replace(/\/$/, "");
@@ -75,22 +125,31 @@ export async function GET(request: NextRequest) {
       signal: AbortSignal.timeout(6_000),
     });
     if (!response.ok) {
-      return NextResponse.json({ hata: "Adres servisine ulaşılamadı." }, { status: 502 });
+      return NextResponse.json(
+        { hata: "Adres servisine ulaşılamadı." },
+        { status: 502, headers: corsHeaders },
+      );
     }
 
     const konum = nominatimAdresiniCoz((await response.json()) as NominatimYaniti);
     if (!konum) {
       return NextResponse.json(
         { hata: "Koordinat alındı ancak adres çözümlenemedi. Mevcut adresiniz korundu." },
-        { status: 422 },
+        { status: 422, headers: corsHeaders },
       );
     }
 
-    return NextResponse.json({
-      konum,
-      attribution: "© OpenStreetMap contributors",
-    });
+    return NextResponse.json(
+      {
+        konum,
+        attribution: "© OpenStreetMap contributors",
+      },
+      { headers: corsHeaders },
+    );
   } catch {
-    return NextResponse.json({ hata: "Adres çözümleme zaman aşımına uğradı." }, { status: 504 });
+    return NextResponse.json(
+      { hata: "Adres çözümleme zaman aşımına uğradı." },
+      { status: 504, headers: corsHeaders },
+    );
   }
 }

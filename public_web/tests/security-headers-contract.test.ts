@@ -44,6 +44,9 @@ describe("Content-Security-Policy calisma zamani sozlesmesi", () => {
         "https://*.supabase.co",
         "wss://*.supabase.co",
         "https://www.googleapis.com",
+        "https://*.ingest.sentry.io",
+        "https://*.ingest.de.sentry.io",
+        "https://*.ingest.us.sentry.io",
       ]),
     );
     expect(directives.get("img-src")).not.toContain("*");

@@ -22,17 +22,14 @@ gh pr list --state open --limit 20
 `origin/main`'e al, sonra konuş. 2026-10-31'de yerel `origin/main` 5dd0a3be
 gösteriyordu, canlı 1706522b idi; yanlış teşhis buradan çıktı.
 
-## 2. Korunacak hat — dokunulmaz
+## 2. Korunacak canlı hat
 
-Fatura zinciri, aksi kanıtlanana kadar çalışıyor sayılır:
+Fatura, konum ve vitrin zinciri doğrudan resmi entegrasyonlarla çalışır:
 
-- `public_web/src/lib/fatura*.ts` — okuma, satır ayıklama, eşleştirme, kart durumu, yetki
-- yayın kapısı beş şartı: kanıt + satış fiyatı + stok onayı + en az 1 fotoğraf + esnaf onayı
-- yalnız `source_type='invoice'` ürünler; manual / demo / kiralık vitrinler etkilenmez
-
-İzin katmanı zincirin **çıktısına** bakar, zincirin içine girmez. Her davranış
-değişikliği bayrak arkasında: `IZIN_KATMANI = kapali | gozlem | aktif`.
-Geri alma = bayrağı kapatmak; kod geri alınmaz.
+- `public_web/src/lib/fatura*.ts` — doğrudan resmi `@google/genai` SDK okuma, Kural 32 ticari sır temizliği (alış fiyatı esnafın `/app/urunler` ekranında açık, müşteri vitrininde gizli), eşleştirme ve taslak kaydı
+- yayın kapısı (`publish_invoice_product` + `/api/fatura-yayinla`): sahiplik + satış fiyatı + stok onayı + bağlı fotoğraf + esnaf onayı doğrulandıktan sonra doğrudan Vitrin Düzenle (`/v/[slug]?editor=1&fatura=1`) akışına ve resmi Google Merchant API v1 yerel envanterine çıkar
+- tek tık nokta atışı konum: web ve Flutter istemcileri hız sınırlı ve önbellekli `/api/location/reverse-geocode` OSM Nominatim vekili üzerinden açık sokak adresini çözer; elle il/ilçe kutusu veya el yapımı izin/barkod havuzu eklenmez
+- yalnız `source_type='invoice'` ürünler fatura yayın kapısına tabidir; manual / demo / kiralık vitrinler etkilenmez
 
 ## 3. Tek adım döngüsü
 
@@ -61,7 +58,7 @@ yerelde de koşulur. Merge kapısı ayrıca `bash tool/merge-hazir.sh`. Son düz
 kapı çıktısı. Görünen her değişiklikte öncesi/sonrası; gösteremiyorsan
 "gösteremedim" de.
 
-**f) GERİ AL.** Tek komut. Bayrak varsa bayrak.
+**f) GERİ AL.** Tek komut.
 
 ## 4. Rapor — altı satır, fazlası yok
 
@@ -69,7 +66,7 @@ kapı çıktısı. Görünen her değişiklikte öncesi/sonrası; gösteremiyors
 DEĞİŞTİ:         dosya:satır — ne
 KİM ÇAĞIRIYOR:   bu fonksiyonu/props'u kullanan yerler
 BOZULABİLİR:     en fazla 3 madde
-CANLI KORUNUYOR: bayrak / dokunulmadı / eski yol aynı
+CANLI KORUNUYOR: dokunulmadı / canlı akış doğrulandı
 GERİ AL:         komut
 KAPI:            vitest n/n · tsc temiz · build OK
 ```
@@ -85,14 +82,10 @@ yeni tablo · yeni dış servis. Bunlarda dur, tek cümleyle sor, cevabı bekle.
 
 1. Yerel `origin/main`'i kanıt saymak — bayat ref.
 2. Kapı çıktısı yokken "bitti" demek.
-3. Görsel hakkını kendi başına değiştirmek. Canlı kod üretici görselini indirip
-   `shelf-images`'a yazıyor (`faturaGorsel.ts:217-238`) ve `usage_status` kaydı
-   tutuyor (`faturaIslemKaydi.ts:121-129`). `unknown` bilinçli olarak karta girer,
-   yalnız `denied` süzülür (`faturaUrunBaglantisi.ts:48-62`). Bu bir kapsam kilidi;
-   kaldırmak Casper'ın kararı, ajanın değil.
-4. Esnafa ürün fotoğrafı çektirmek, barkod eklemek — sahibin değişmez kararı.
+3. Sökülen el yapımı izin/barkod tablolarını, el yapımı fatura kümelemesini veya elle il/ilçe seçim kutularını geri getirmek. Görseller SSRF korumalı `faturaGorsel.ts` ve `gorselDepo.ts` üzerinden Cloudflare R2 (`cdn.vixrex.com`, yedek `shelf-images`) adaptörüne yazılır.
+4. Esnafa zorla ürün fotoğrafı çektirmek veya barkod havuzu dayatmak — sahibin değişmez kararı.
 5. Üretici ürün havuzu / katalog dosyası açmak (kural 20).
-6. İkinci defter veya ikinci iş listesi açmak (ADKK tek kayıt).
+6. İkinci defter veya ikinci iş listesi açmak.
 7. Yorum satırı eklemek (kural 5).
 8. Arka arkaya push; düzeltmeler tek push'ta toplanır (kural 23).
 9. Aynı klasörde ikinci ajan veya ikinci dev sunucusu (kural 8).

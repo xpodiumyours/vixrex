@@ -1,4 +1,4 @@
--- 20260930140000_ONCESI_KONTROL.sql
+-- 20260930140000_ONCESI_KONTROL.sql (Güncelleme: 2026-12-09)
 --
 -- AMAÇ: Migration'lar UYGULANMADAN ÖNCE çalıştırılır. Hiçbir şeyi değiştirmez.
 -- Sadece "SELECT" — sadece okur, veri yazmaz, tablo oluşturmaz.
@@ -19,26 +19,19 @@
 
 
 -- ─────────────────────────────────────────────────────────────────────────
--- KONTROL 1 — Fatura masaları daha önce oluşturulmuş mu?
--- Beklenen: 0 | 0 | 0 | 0 | 0
---   (0 ise masalar hiç yok → migration sıfırdan kuracak → güvenli)
+-- KONTROL 1 — Canlı fatura tabloları mevcut mu?
+-- Beklenen (sıfır kurulumda): 0 | 0 | 0 | 0 (canlı üretimde: 1 | 1 | 1 | 1)
 -- ─────────────────────────────────────────────────────────────────────────
-select 'invoice_jobs'                    as tablo, count(*) as mevcut from pg_tables where schemaname='public' and tablename='invoice_jobs'
-union all select 'invoice_job_lines',            count(*) from pg_tables where schemaname='public' and tablename='invoice_job_lines'
-union all select 'invoice_line_evidence',        count(*) from pg_tables where schemaname='public' and tablename='invoice_line_evidence'
-union all select 'invoice_line_candidates',      count(*) from pg_tables where schemaname='public' and tablename='invoice_line_candidates'
-union all select 'invoice_image_rights',         count(*) from pg_tables where schemaname='public' and tablename='invoice_image_rights'
-union all select 'supplier_permissions',         count(*) from pg_tables where schemaname='public' and tablename='supplier_permissions'
-union all select 'supplier_permission_requests',  count(*) from pg_tables where schemaname='public' and tablename='supplier_permission_requests'
-union all select 'supplier_permission_products',  count(*) from pg_tables where schemaname='public' and tablename='supplier_permission_products'
+select 'invoice_jobs'               as tablo, count(*) as mevcut from pg_tables where schemaname='public' and tablename='invoice_jobs'
+union all select 'invoice_job_lines',       count(*) from pg_tables where schemaname='public' and tablename='invoice_job_lines'
+union all select 'invoice_line_evidence',   count(*) from pg_tables where schemaname='public' and tablename='invoice_line_evidence'
+union all select 'invoice_line_candidates', count(*) from pg_tables where schemaname='public' and tablename='invoice_line_candidates'
 order by 1;
 
 
 -- ─────────────────────────────────────────────────────────────────────────
 -- KONTROL 2 — Ürün tablosunda kanıt kolonu var mı?
--- Beklenen: 0
---   (1 ise 20260930000000 daha önce uygulanmış → tekrar çalıştırmak güvenli,
---    hepsi "if not exists" korumalı → yine de 1. dosyayı atlayabilirsin)
+-- Beklenen: 0 (sıfır kurulumda) / 1 (canlı üretimde)
 -- ─────────────────────────────────────────────────────────────────────────
 select count(*) as fatura_kanit_kolonu
 from information_schema.columns
@@ -46,9 +39,8 @@ where table_schema='public' and table_name='products' and column_name='fatura_ka
 
 
 -- ─────────────────────────────────────────────────────────────────────────
--- KONTROL 3 — Tekrar eden kayıt var mı?  (SİRALAMA HATASI KORUMASI)
+-- KONTROL 3 — Tekrar eden kayıt var mı?  (SIRALAMA HATASI KORUMASI)
 -- Beklenen: 0 satır
---   (satır varsa benzersizlik kuralı 20260929000000'de takılır)
 --
 --   invoice_jobs tablosu yoksa bu sorgu hata verir — bu NORMAL'dir,
 --   1 numaralı kontrol zaten "0" dediyse bu adımı atlayıp 4'e geç.
@@ -62,8 +54,7 @@ having count(*) > 1;
 
 -- ─────────────────────────────────────────────────────────────────────────
 -- KONTROL 4 — Yayınlama fonksiyonu var mı?
--- Beklenen: 1 satır, proargnames = {p_product_id,p_edit_token}
---   (yoksa 20260930000000 henüz uygulanmamış → normal)
+-- Beklenen: publish_invoice_product ({p_product_id,p_edit_token}) ve fatura_yayin_kilidi
 -- ─────────────────────────────────────────────────────────────────────────
 select p.proname, p.proargnames
 from pg_proc p
@@ -73,7 +64,7 @@ where n.nspname='public' and p.proname in ('publish_invoice_product','fatura_yay
 
 -- ─────────────────────────────────────────────────────────────────────────
 -- KONTROL 5 — Yayınlama tetikleyicisi var mı?
--- Beklenen: 1 satır, tgname = fatura_yayin_kilidi
+-- Beklenen: fatura_yayin_kilidi
 -- ─────────────────────────────────────────────────────────────────────────
 select t.tgname
 from pg_trigger t

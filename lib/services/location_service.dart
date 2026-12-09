@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
+import 'package:vixrex/config/public_site_config.dart';
 
 class LocationResult {
   const LocationResult._({
@@ -31,7 +32,12 @@ class LocationResult {
 }
 
 class LocationService {
-  const LocationService();
+  const LocationService({http.Client? httpClient, String? originOverride})
+    : _httpClient = httpClient,
+      _originOverride = originOverride;
+
+  final http.Client? _httpClient;
+  final String? _originOverride;
 
   /// Kabul edilen en büyük sapma. Bunun üstündeki konum KULLANILMAZ.
   ///
@@ -190,70 +196,103 @@ class LocationService {
     return resolvedPosition;
   }
 
+  static String formatMahalleEtiketi(String suburb) {
+    final ad = suburb.trim();
+    if (ad.isEmpty) return '';
+    // MAHALLE EKI TEKRARLANMAZ.
+    //
+    // OpenStreetMap mahalle adini cogu zaman zaten "... Mahallesi"
+    // diye veriyor. Sonuna bir de "Mah." eklenince vitrinin yuzunde
+    // "Adem Yavuz Mahallesi., Umraniye" gibi bozuk bir satir cikti
+    // (2026-08-08, Casper'in vitrininde goruldu).
+    final kucuk = ad.toLowerCase();
+    final ekVar =
+        kucuk.endsWith('mahallesi') ||
+        kucuk.endsWith('mahalle') ||
+        kucuk.endsWith('mah.') ||
+        kucuk.endsWith('mah');
+    return ekVar ? ad : '$ad Mah.';
+  }
+
   Future<String?> getAddressFromCoordinates(
     double latitude,
     double longitude,
   ) async {
+    final ownsClient = _httpClient == null;
+    final client = _httpClient ?? http.Client();
     try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?format=json&lat=$latitude&lon=$longitude&zoom=18&addressdetails=1',
+      final baseLink = PublicSiteConfig.buildPublicLink(
+        '/api/location/reverse-geocode',
+        configuredOriginOverride: _originOverride,
+      );
+      final url = Uri.parse(baseLink).replace(
+        queryParameters: {
+          'lat': latitude.toStringAsFixed(6),
+          'lng': longitude.toStringAsFixed(6),
+        },
       );
 
-      final response = await http
+      final response = await client
           .get(
             url,
-            headers: {
-              'User-Agent': 'Vixrex-Flutter-App',
+            headers: const {
+              'Accept': 'application/json',
               'Accept-Language': 'tr-TR,tr;q=0.9',
             },
           )
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 7));
 
       if (response.statusCode == 200) {
-        final Map<String, dynamic> data = jsonDecode(response.body);
-        final addressData = data['address'] as Map<String, dynamic>?;
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map) return null;
+        final konum = decoded['konum'];
+        if (konum is! Map) return null;
 
-        if (addressData != null) {
-          final road = addressData['road'] ?? addressData['street'] ?? '';
-          final suburb =
-              addressData['suburb'] ?? addressData['neighbourhood'] ?? '';
-          final town =
-              addressData['town'] ??
-              addressData['city_district'] ??
-              addressData['district'] ??
-              '';
-          final city = addressData['city'] ?? addressData['province'] ?? '';
+        final rawAddress = (konum['address'] ?? '').toString().trim();
+        final districtName = (konum['districtName'] ?? '').toString().trim();
+        final provinceName = (konum['provinceName'] ?? '').toString().trim();
 
-          final parts = <String>[];
-          // MAHALLE EKI TEKRARLANMAZ.
-          //
-          // OpenStreetMap mahalle adini cogu zaman zaten "... Mahallesi"
-          // diye veriyor. Sonuna bir de "Mah." eklenince vitrinin yuzunde
-          // "Adem Yavuz Mahallesi., Umraniye" gibi bozuk bir satir cikti
-          // (2026-08-08, Casper'in vitrininde goruldu).
-          if (suburb.isNotEmpty) {
-            final ad = suburb.toString().trim();
-            final kucuk = ad.toLowerCase();
-            final ekVar =
-                kucuk.endsWith('mahallesi') ||
-                kucuk.endsWith('mahalle') ||
-                kucuk.endsWith('mah.') ||
-                kucuk.endsWith('mah');
-            parts.add(ekVar ? ad : '$ad Mah.');
-          }
-          if (road.isNotEmpty) parts.add(road.toString());
-          if (town.isNotEmpty) parts.add(town.toString());
-          if (city.isNotEmpty && city != town) parts.add(city.toString());
-
-          if (parts.isNotEmpty) {
-            return parts.join(', ');
+        final parts = <String>[];
+        if (rawAddress.isNotEmpty) {
+          final segments = rawAddress
+              .split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList(growable: false);
+          for (var i = 0; i < segments.length; i++) {
+            final seg = segments[i];
+            if (i == 0 && seg.toLowerCase().contains('mah')) {
+              parts.add(formatMahalleEtiketi(seg));
+            } else {
+              parts.add(seg);
+            }
           }
         }
 
-        return data['display_name'] as String?;
+        final existingLower = parts.join(', ').toLowerCase();
+        if (districtName.isNotEmpty &&
+            !existingLower.contains(districtName.toLowerCase())) {
+          parts.add(districtName);
+        }
+        if (provinceName.isNotEmpty &&
+            provinceName.toLowerCase() != districtName.toLowerCase() &&
+            !parts
+                .join(', ')
+                .toLowerCase()
+                .contains(provinceName.toLowerCase())) {
+          parts.add(provinceName);
+        }
+
+        if (parts.isNotEmpty) {
+          return parts.join(', ');
+        }
       }
     } catch (e) {
       if (kDebugMode) debugPrint('Reverse geocode error: $e');
+    } finally {
+      if (ownsClient) {
+        client.close();
+      }
     }
     return null;
   }

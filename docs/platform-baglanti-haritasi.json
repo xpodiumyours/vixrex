@@ -1,14 +1,14 @@
 {
   "schema_version": 3,
   "document_type": "vixrex_platform_connection_navigation",
-  "observed_on": "2026-12-08",
+  "observed_on": "2026-12-09",
   "founder_instruction_supremacy": true,
   "evidence_base": {
     "repository": "xpodiumyours/vixrex",
     "branch": "main",
-    "commit": "5a43c85",
-    "short_commit": "5a43c85",
-    "live_deployment_commit": "5a43c85"
+    "commit": "718b01b",
+    "short_commit": "718b01b",
+    "live_deployment_commit": "718b01b"
   },
   "safety": {
     "repository_is_public": true,
@@ -39,6 +39,9 @@
       "type": "deployment_project",
       "name": "vixrex-public",
       "project_id": "prj_dCMDIaefrTHg6ysiUDT7veiWI52h",
+      "regions": [
+        "fra1"
+      ],
       "code_root": "public_web/"
     },
     {
@@ -49,11 +52,28 @@
       "code_root": "Flutter lib/"
     },
     {
+      "id": "google_play_console",
+      "type": "mobile_distribution",
+      "name": "Google Play Console (com.vixrex.app — 1.0.1 / 10025 production)",
+      "package_name": "com.vixrex.app",
+      "track": "production",
+      "version_name": "1.0.1",
+      "version_code": 10025,
+      "code": ".github/scripts/publish_google_play.py"
+    },
+    {
       "id": "supabase",
       "type": "database_service",
       "name": "Vixrex Project",
       "project_ref": "chfulefxczbgurtgavtp",
       "storage_bucket": "shelf-images"
+    },
+    {
+      "id": "cloudflare_r2",
+      "type": "object_storage_cdn",
+      "name": "Cloudflare R2 (cdn.vixrex.com)",
+      "public_domain": "https://cdn.vixrex.com",
+      "code": "public_web/src/lib/gorselDepo.ts"
     },
     {
       "id": "google_gemini",
@@ -68,6 +88,18 @@
       ],
       "sdk_retry_strategy": "attempt-count-backoff",
       "code": "public_web/src/lib/faturaPriz.ts"
+    },
+    {
+      "id": "google_merchant_gbp",
+      "type": "official_google_commerce_api",
+      "name": "Google Merchant API v1 & Business Profile API v1",
+      "code": "public_web/src/lib/googleMerchantLocalInventory.ts"
+    },
+    {
+      "id": "nominatim_proxy",
+      "type": "api",
+      "name": "Tek tık GPS ters coğrafi kodlama vekili (/api/location/reverse-geocode)",
+      "code": "public_web/src/app/api/location/reverse-geocode/route.ts"
     },
     {
       "id": "invoice_entry",
@@ -98,7 +130,7 @@
       "id": "invoice_save_product",
       "type": "database_rpc",
       "name": "save_invoice_product (beden/varyant kimliği)",
-      "code": "supabase/migrations/20261113224000_fatura_kimlik_beden_ek.sql"
+      "code": "supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql"
     },
     {
       "id": "invoice_process_api",
@@ -109,19 +141,19 @@
     {
       "id": "invoice_publish_api",
       "type": "api",
-      "name": "Fatura yayın kapısı (/api/fatura-yayinla)",
+      "name": "Fatura yayın kapısı ve doğrudan Vitrin Düzenle akışı (/api/fatura-yayinla)",
       "code": "public_web/src/app/api/fatura-yayinla/route.ts"
     },
     {
       "id": "publish_invoice_product",
       "type": "database_rpc",
       "name": "publish_invoice_product",
-      "code": "supabase/migrations/20261107120000_fatura_gorsel_izni_yayin_kapisi.sql"
+      "code": "supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql"
     },
     {
       "id": "consumer_vitrin",
       "type": "experience",
-      "name": "Vixrex public vitrin (fail-closed telif maskesi)",
+      "name": "Vixrex dijital vitrin ve sahip Vitrin Düzenle yüzeyi (/v/[slug])",
       "code": "public_web/src/app/v/[slug]/ProductCatalog.tsx"
     },
     {
@@ -147,6 +179,12 @@
       "from": "github_vixrex",
       "to": "vercel_app",
       "relation": "git_deploy_source"
+    },
+    {
+      "from": "github_vixrex",
+      "to": "google_play_console",
+      "relation": "signed_aab_and_whatsnew_publish",
+      "evidence": ".github/workflows/android-apk.yml"
     },
     {
       "from": "invoice_entry",
@@ -177,15 +215,33 @@
     },
     {
       "from": "invoice_draft_builder",
+      "to": "cloudflare_r2",
+      "relation": "image_compression_and_cdn_upload",
+      "evidence": "public_web/src/lib/gorselDepo.ts"
+    },
+    {
+      "from": "invoice_draft_builder",
       "to": "invoice_save_product",
       "relation": "atomic_product_draft_save",
-      "evidence": "supabase/migrations/20261113224000_fatura_kimlik_beden_ek.sql"
+      "evidence": "supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql"
     },
     {
       "from": "invoice_publish_api",
       "to": "publish_invoice_product",
       "relation": "sql_publish_gate",
       "evidence": "public_web/src/app/api/fatura-yayinla/route.ts"
+    },
+    {
+      "from": "invoice_publish_api",
+      "to": "google_merchant_gbp",
+      "relation": "local_inventory_sync",
+      "evidence": "public_web/src/lib/googleMerchantLocalInventory.ts"
+    },
+    {
+      "from": "vercel_app",
+      "to": "nominatim_proxy",
+      "relation": "reverse_geocode_proxy",
+      "evidence": "lib/services/location_service.dart"
     },
     {
       "from": "vercel_public",
@@ -209,7 +265,7 @@
     {
       "from": "vercel_public",
       "to": "consumer_vitrin",
-      "relation": "serves_with_fail_closed_copyright_mask",
+      "relation": "serves_public_storefront_and_owner_editor",
       "evidence": "public_web/src/app/v/[slug]/ProductCatalog.tsx"
     }
   ],
@@ -286,6 +342,16 @@
       "secret": false
     },
     {
+      "name": "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON",
+      "provider": "Google Play Developer API v3",
+      "expected_location": "GitHub Actions repository secret (xpodiumyours/vixrex)",
+      "used_by": [
+        "google_play_console"
+      ],
+      "privilege": "Android Publisher API v3 release upload for com.vixrex.app",
+      "secret": true
+    },
+    {
       "name": "SUPABASE_SERVICE_ROLE_KEY",
       "provider": "Supabase",
       "expected_location": "Vercel vixrex-public production server-only",
@@ -320,12 +386,11 @@
   "security_and_legal_guardrails": {
     "subordinate_to_founder_instruction": true,
     "kural_32_trade_secret_masking": "public_web/src/lib/faturaUrunHazirlama.ts",
-    "copyright_shield_and_publish_gate": [
-      "public_web/src/lib/faturaGorselHakDenetimi.ts",
-      "public_web/src/app/v/[slug]/ProductCatalog.tsx",
+    "atomic_publish_gate_and_google_merchant": [
       "public_web/src/app/api/fatura-yayinla/route.ts",
-      "public_web/src/app/api/izin-talebi/route.ts",
-      "supabase/migrations/20261107120000_fatura_gorsel_izni_yayin_kapisi.sql"
+      "public_web/src/lib/googleMerchantLocalInventory.ts",
+      "public_web/src/app/v/[slug]/ProductCatalog.tsx",
+      "supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql"
     ],
     "ssrf_and_r2_storage": [
       "public_web/src/lib/faturaGorsel.ts",

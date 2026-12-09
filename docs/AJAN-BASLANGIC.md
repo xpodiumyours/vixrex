@@ -4,14 +4,16 @@
 > tek yerde cevaplamak ve ezbere konuşmayı ölçülebilir bir yasak yapmak. Kural kitabı
 > [AGENTS.md](../AGENTS.md)'de; bu belge **harita**dır.
 >
-> Son doğrulama: 2026-12-08 · Temel SHA: `5a43c85` (resmî `@google/genai` SDK tek hat ve CI bekçi kilidi)
+> Son doğrulama: 2026-12-09 · Temel SHA: `718b01b` (resmî `@google/genai` SDK tek hat, tek tık konum vekili, Vercel `fra1` ve Google Play `1.0.1` / `10025` canlı yayın)
 
 ## 0. Oturum açılışı — 4 adım
 
-1. **Defterler (varsa).** `C:\Projects\vixrex\CALISMA-DEFTERI.md` ve `C:\Projects\Casper\DEFTER.md`.
-   Bu iki yol yalnız sahibin bilgisayarında vardır, depoda değildir. Yoksa arama yapma;
-   "defter yok" de ve devam et. İkinci defter açma.
-2. **Kapıyı koş.** `pwsh -NoProfile -File tool/ajan-baslangic.ps1`.
+1. **Depo dışı çalışma defterleri (yalnız mevcutsa).** `CALISMA-DEFTERI.md` ve `DEFTER.md`
+   yalnız kurucunun kendi yerel ortamında depo dışında bulunur. Linux, macOS, CI veya bulut
+   terminalinde bu dosyalar yoksa arama yapma; "defter yok" de ve canlı ölçümlerle devam et.
+   Depoda ikinci bir defter açma.
+2. **Kapıyı koş.** PowerShell kuruluysa `pwsh -NoProfile -File tool/ajan-baslangic.ps1`, değilse
+   `node tool/baslangic-kontrol.mjs` ile birlikte aşağıdaki üç canlı ölçümü doğrudan al.
    Çıktısı olmadan "durum şu", "düzeldi", "çalışıyor", "canlıda" denmez.
 
    | Çıkış kodu | Anlamı | Ajan ne yapar |
@@ -23,14 +25,14 @@
    | 4 | Sistem parçası eksik (bu belge/AGENTS/README bağı kopuk) | Kurcalamaz, bildirir |
    | 5 | Yalnız `-Kod` ile: harita yok/bayat | Kod değiştirmez; önce `graphify update .` |
 
-   `pwsh` yoksa (başka ortam): aşağıdaki tablodaki üç komutu elle koş, sonucu yine yaz.
-   Kapı yok diye ölçümsüz konuşulmaz. `gh` de yoksa iki ölçüm curl ile alınır:
+   `pwsh` yoksa (Linux/macOS/bulut ortamı): aşağıdaki tablodaki üç komutu doğrudan koş, sonucu yaz.
+   Kapı yok diye ölçümsüz konuşulmaz. `gh` de yoksa iki ölçüm `curl` ile alınır:
    `curl -s https://api.github.com/repos/xpodiumyours/vixrex/commits/main` (ana dal `sha`)
    ve `curl -s https://vixrex-public.vercel.app/deploy-info.json` (canlı `commit`).
 3. **Haritayı oku.** Bu belge.
 4. **Sonra cevap ver.** Başka ajanın raporu kanıt değildir.
 
-Kapı ölçüm kaydı: `.olcum/ajan/acilis.log` — bu makinede tutulur, depoya girmez.
+Kapı ölçüm kaydı: `.olcum/ajan/acilis.log` — yerel makinede tutulur, depoya girmez.
 
 ## 1. Gerçek nerede — tek tablo
 
@@ -38,11 +40,14 @@ Kapı ölçüm kaydı: `.olcum/ajan/acilis.log` — bu makinede tutulur, depoya 
 |---|---|---|---|---|
 | Ana dal hangi commit? | GitHub API | `gh api repos/xpodiumyours/vixrex/commits/main --jq .sha` | uzaktaki ana dalı | yerel kopyayı |
 | Canlı hangi commit? | `deploy-info.json` (Vercel `vixrex-public`) | `curl -s https://vixrex-public.vercel.app/deploy-info.json` | gerçekten yayındaki sürümü | ana dalı (yayın geride olabilir) |
+| Sunucu bölgesi ve sağlık | Vercel `vixrex-public` (`fra1`) | `curl -sI https://vixrex.com/api/health` (`x-vercel-id` → `fra1`) | canlı sunucu bölgesini ve API sağlığını | istemci önbelleğini |
 | Yayın kaydı (yedek) | GitHub deployment | `gh api "repos/xpodiumyours/vixrex/deployments?environment=Production%20%E2%80%93%20vixrex-public"` | en son üretim yayınının commit'i ve durumu | derlemenin başarısını tek başına (status'a bak) |
+| Google Play canlı sürüm | Play Developer API v3 (`com.vixrex.app`) | `.github/scripts/publish_google_play.py` · `production` kanalı (`1.0.1` / `10025`) | Google Play üretim yayınını | web dağıtımını |
 | Açık PR | GitHub | `gh pr list --state open --limit 200` | açık ve taslak işleri | işin canlıda olduğunu |
-| Yerel kopya | git (yerel) | `git log --oneline -1` · `git status` | yalnız bu makineyi | uzaktaki gerçeği; yerel ref bayat olabilir |
+| Yerel kopya | git (yerel) | `git log --oneline -1` · `git status` | yalnız bu çalışma alanını | uzaktaki gerçeği; yerel ref bayat olabilir |
 | Veritabanı satırı | Supabase (proje `chfulefxczbgurtgavtp`) | Supabase MCP (okuma) veya SQL editör çıktısı | gerçek satırı | kodu |
-| Görsel hakkı / ürün kartı | kod + DB | `public_web/src/lib/fatura*` · `usage_status` | kuralın kodda ne yaptığını | canlı davranışı (ekran/DB ölçümü ayrı) |
+| Fatura / ürün kartı akışı | kod + DB | `public_web/src/lib/fatura*` · `invoice_jobs` / `invoice_job_lines` | kuralın kodda ne yaptığını | canlı davranışı (ekran/DB ölçümü ayrı) |
+| Tek tık konum vekili | kod + canlı API | `public_web/src/app/api/location/reverse-geocode/route.ts` · `lib/services/location_service.dart` | web ve mobilde ortak OSM Nominatim vekilini | cihaz GPS izin durumunu |
 | Kod ilişkisi / etki | Graphify (yerel CLI ya da MCP) | `graphify affected "X"` · `graphify query "..."` · MCP: `graphify_impact` | kod bağımlılıklarını | canlıyı ve DB'yi |
 
 Not: her satır tek başına yeterli değildir. "Canlıda" cümlesi için canlı satırı,
@@ -53,6 +58,7 @@ Not: her satır tek başına yeterli değildir. "Canlıda" cümlesi için canlı
 | Anahtar türü | Yeri | Not |
 |---|---|---|
 | Google Gemini (`GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_FATURA_MODEL`, `GEMINI_FATURA_TIMEOUT_MS`, `GEMINI_FILE_SEARCH_STORE_NAMES`, `GEMINI_FATURA_TALIMAT`, `GEMINI_FATURA_EK_TALIMAT`) | `public_web/.env.local` · Vercel `vixrex-public` | Tek resmî `@google/genai` fatura okuma + Google Search / URL Context / File Search değişken **adları** (değer yazılmaz) |
+| Google Play Yayın (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`) | GitHub Actions Secrets (`xpodiumyours/vixrex`) | Resmî Google Play Developer API v3 üzerinden imzalı AAB + Türkçe sürüm notu yüklemesi |
 | Supabase, Cloudflare R2, Instagram, Turnstile, reCAPTCHA, OneSignal | `public_web/.env.local` | depo dışı; değer sohbete yapıştırılmaz |
 | Canlı ortam | Vercel `vixrex-public` ortam değişkenleri | panelden yönetilir; depoya girmez |
 | Flutter panel | `dart_defines.local.json` | depo dışı; örneği `dart_defines.example.json` |
@@ -63,42 +69,44 @@ Kural: ajan **anahtar istemez**. Anahtar yoksa "yok" der, okuma/ölçümle devam
 canlıya/veritabanına yazmaz. Depo herkese açıktır; hiçbir anahtar veya kişisel not
 commit edilmez.
 
-## 2.5 Platform bağlantıları — canlı kanıt (2026-12-08)
+## 2.5 Platform bağlantıları — canlı kanıt (2026-12-09)
 
 Kapı her açılışta bunları **salt okunur** ölçer; değer uydurulmaz.
 
 | Platform | Kanıt komutu | Bugünkü ölçüm | Yazma sınırı |
 |---|---|---|---|
 | GitHub | `gh auth status` | BAĞLI (xpodiumyours) | okuma serbest; push/merge onayla |
-| Vercel | `vercel whoami` + MCP ucu | MCP BAĞLI | deploy/rollback onayla |
+| Vercel | `deploy-info.json` + `/api/health` (`fra1`) | BAĞLI (HTTP 200) | deploy/rollback onayla |
 | Supabase | REST okuma + MCP ucu | BAĞLI (REST 200) · salt okunur ilkesi gereği yalnız REST okunur | migration/veri yazma onayla |
+| Google Play Console | `android-apk.yml` + Play Developer API v3 | BAĞLI (`com.vixrex.app` `1.0.1` / `10025` `production`) | yeni sürüm yayını onayla |
 | Graphify | yerel `graphify` + MCP ucu | YEREL / BULUT MCP | harita okuma serbest; `remember`/`set_workspace` onayla |
 
 MCP uçları `https://api.graphify.com/mcp`, `https://mcp.vercel.com`,
 `https://mcp.supabase.com/mcp?project_ref=chfulefxczbgurtgavtp` ve `.mcp.json`'da tanımlıdır.
 Her ölçüm yalnız o servisin kendi oturumunu kullanır; bir servisin jetonu başka servise gönderilmez.
 
-## 2.6 Platformlar arası bağlantı navigasyonu (2026-12-08)
+## 2.6 Platformlar arası bağlantı navigasyonu (2026-12-09)
 
-Google Gemini (`@google/genai` Interactions API), Vercel, Supabase, Cloudflare R2, API anahtarlarının **adları** ve yetkiler, MCP, B2B izin köprüsü ve telif yayın kapısı için [Platform Bağlantı Haritası](PLATFORM-BAGLANTI-HARITASI.md) ile [makinece okunabilir ilişki grafiği](platform-baglanti-haritasi.json) birlikte okunur.
+Google Gemini (`@google/genai` Interactions API), Vercel (`fra1`), Supabase, Cloudflare R2 (`cdn.vixrex.com`), Google Merchant API v1, Google Play Console (`1.0.1` / `10025`), tek tık konum vekili (`/api/location/reverse-geocode`), API anahtarlarının **adları** ve atomik yayın kapısı için [Platform Bağlantı Haritası](PLATFORM-BAGLANTI-HARITASI.md) ile [makinece okunabilir ilişki grafiği](platform-baglanti-haritasi.json) birlikte okunur.
 
 Bu iki kayıt canlı anahtar içermez. `main`, PR ve canlı bağımsız doğrulanır; sunucu sırları asla GitHub'a çıkarılmaz.
 
-## 3. Hangi belge tarihsel — hangisi güncel (2026-12-08)
+## 3. Hangi belge tarihsel — hangisi güncel (2026-12-09)
 
 | Belge | Sınıf | Not |
 |---|---|---|
 | [AGENTS.md](../AGENTS.md) | kural (tek adres) | çalışma tarzı; kurucunun aktif sohbet talimatı en üsttedir |
 | [DESIGN.md](../DESIGN.md) | kural (görsel anayasa, kilitli 22 Kasım 2026) | 6 çekirdek tasarım kararı, renk tokenları, tek logo kaynağı, kesin yasaklar; `node tool/baslangic-kontrol.mjs` denetler |
-| [README.md](../README.md) | tanıtım | depo mimarisi; durum kaynağı değil |
-| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-08 bağlantı envanteri (`5a43c85`) | 9 adımlı saf `@google/genai` zinciri, Kural 32 ve Telif Kalkanı sınırları, anahtar ADLARI |
-| `docs/ANA-DENETIM-KAYDI.md` | yerel kayıt | bu makinede var, depoda **değil**; yoksa yok say |
-| `docs/FATURA-KART-HATTI-KARARLARI.md`, `docs/PRESET-TEMIZLIK-PLANI.md`, `openrouter/*` | **kaldırıldı** | eski el yapımı kümeleme, adres süzgeci ve OpenRouter preset kalıntıları söküldü; geri getirilmez |
+| [README.md](../README.md) | tanıtım | depo mimarisi ve Google Play / Vercel yayın özeti |
+| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-09 bağlantı envanteri (`718b01b`) | 8 adımlı saf `@google/genai` zinciri, Kural 32 sınırları, Vercel `fra1`, Google Play `1.0.1` (`10025`), anahtar ADLARI |
+| [play-store-hazirlik.md](play-store-hazirlik.md) | canlı yayın rehberi | `com.vixrex.app` `1.0.1` (`10025`) üretim yayını, Data Safety, çalışan `assetlinks.json` ve otomatik AAB dağıtımı |
+| `docs/ANA-DENETIM-KAYDI.md` | yerel kayıt | yerel ortamda varsa okunur, depoda **değil**; yoksa yok say |
+| `docs/FATURA-KART-HATTI-KARARLARI.md`, `docs/PRESET-TEMIZLIK-PLANI.md`, `docs/P0-01-GORSEL-HAKLARI-KESINTISIZ-GECIS.md` | **kaldırıldı** | eski el yapımı kümeleme, adres süzgeci, el yapımı izin/barkod havuzu ve eski yedek servis kalıntıları söküldü; geri getirilmez |
 | `FATURADAN-VITRINE-MASTER-PLAN.md`, `FATURA-URUN-KARTI-PLAN.md`, `URUN-EKLE-FATURA-DURUM.md`, `vixrex_faturadan_vitrin_HEDEF-ve-tasarim-plani.md` | **kaldırıldı** | tarihi geçmiş/çelişkili eski ajan plan ve ölçüm kalıntıları temizlendi |
 | `docs/vitrin-gorunum-referans.md` | aktüel referans | — |
 | `docs/vitrin-kart-standardi.md` | aktüel standart | — |
 | `docs/esnaf-yolculugu-kurumsal-kalite-tespit.md` | aktüel ölçüm | T1–T4, K1–K6, F1 |
-| `TAKIP.md`, `VIXREX_RULES.md`, `control-map-system/` | **kaldırıldı** | Eski/bölünmüş kural ve takip kalıntıları; tek kural adresi [AGENTS.md](../AGENTS.md), canlı iş takibi `CALISMA-DEFTERI.md` (depo dışı), harita burasıdır; geri getirilmez |
+| `TAKIP.md`, `VIXREX_RULES.md` ve Eylül 2026'da donmuş eski kontrol haritası klasörü | **kaldırıldı** | Eski/bölünmüş kural ve takip kalıntıları tamamen silindi; tek kural adresi [AGENTS.md](../AGENTS.md), harita burasıdır; geri getirilmez |
 
 Kural: tarihsel belge okunabilir; **güncel iş listesi yerine geçmez** ve kurucunun aktif sohbet talimatının önüne geçemez.
 

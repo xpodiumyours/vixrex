@@ -6,7 +6,7 @@
 
 Ajan başlangıcı, güncel durum ve platform haritası: **[Ajan Başlangıç Haritası](docs/AJAN-BASLANGIC.md)**.
 
-VixRex, küçük işletmelerin kod bilmeden dijital bir vitrin sahibi olmasını sağlar. İki ayrı, birbirinden bağımsız yayınlanan uygulamadan oluşur ve ikisi de aynı Supabase (PostgreSQL) veritabanını paylaşır.
+VixRex, küçük işletmelerin kod bilmeden dijital bir vitrin sahibi olmasını sağlar. İki ayrı, birbirinden bağımsız yayınlanan uygulamadan (Next.js web vitrin + Flutter Web/Android yönetim uygulaması) oluşur ve ikisi de aynı Supabase (PostgreSQL) veritabanını paylaşır.
 
 ---
 
@@ -14,7 +14,7 @@ VixRex, küçük işletmelerin kod bilmeden dijital bir vitrin sahibi olmasını
 
 ```
 vixrex/
-├── lib/               # Flutter — işletme sahibinin yönetim paneli (Web + Android)
+├── lib/               # Flutter — işletme sahibinin yönetim paneli (Web + Google Play Android)
 ├── public_web/        # Next.js — platformun herkese açık yüzü: ana sayfa, Keşfet,
 │                      #   kategori sayfaları, vitrinler (/v/:slug) ve sahip modunda
 │                      #   "Vixrex Asistan" düzenleme paneli
@@ -22,10 +22,10 @@ vixrex/
 └── supabase/           # PostgreSQL migration'ları, RLS politikaları, Edge Function'lar
 ```
 
-- **Flutter panel** (`lib/`) → Vercel projesi: `vixrex-app`
-- **Next.js platform** (`public_web/`) → Vercel projesi: `vixrex-public`
+- **Flutter panel** (`lib/`) → Vercel projesi: `vixrex-app` + Google Play Store: `com.vixrex.app` (`1.0.1` / `10025` canlı `production`)
+- **Next.js platform** (`public_web/`) → Vercel projesi: `vixrex-public` (`fra1` Frankfurt sunucu bölgesi)
 
-İki Vercel projesi **ayrı yayınlanır ve ayrı doğrulanır** — birinin deploy olması diğerinin çalıştığı anlamına gelmez.
+İki Vercel projesi ve Google Play paketi **ayrı yayınlanır ve ayrı doğrulanır** — birinin deploy olması diğerinin çalıştığı anlamına gelmez.
 
 ### Next.js platformun ana kapısıdır (2026-08-26)
 
@@ -37,8 +37,8 @@ okuduğu her yüzey `public_web`'te üretilir:
 | `/` | Ana sayfa (tanıtım) |
 | `/kesfet` | Yayındaki vitrinlerin dizini |
 | `/kesfet/:kategori` | 19 kanonik kategori sayfası (adresler tireli: `kafe-lokanta`) |
-| `/v/:slug` | Vitrin |
-| `/sitemap.xml`, `/robots.txt` | Arama motoru altyapısı |
+| `/v/:slug` | Vitrin (ve sahip modunda doğrudan Vitrin Düzenle yüzeyi) |
+| `/sitemap.xml`, `/robots.txt`, `/.well-known/assetlinks.json` | Arama motoru ve Android App Links altyapısı |
 
 Flutter yüzeyi (`vixrex-app`) `X-Robots-Tag: noindex` ile aramadan çıkarılmıştır —
 aynı içeriğin iki adreste indekslenmesini önler.
@@ -55,7 +55,7 @@ Müşterinin gördüğü `/v/:slug` sayfası ve sahibin önizlemesi **tek bir ye
 
 Bir vitrin alanı iki yoldan düzenlenebilir:
 
-1. **Flutter manuel panel** — büyük form, toplu işlem (OCR/Excel), çevrimdışı çalışma.
+1. **Flutter mobil / web panel** — fatura/etiket okuma, hızlı yönetim, Google Play Android deneyimi (`com.vixrex.app`).
 2. **"Vixrex Asistan"** (`public_web`, sahip modu) — vitrinin üzerinde bir alana tıklayınca açılan sohbet/düzenleme paneli (`OwnerWorkspaceShell`, `OwnerAssistantPanel`). Form doldurmak yerine "tıkla, değiştir" deneyimi.
 
 İkisi de aynı alan şemasına (`shared/vitrin_alanlari.json`) ve aynı doğrulamaya bakar, aynı taslağa yazar.
@@ -90,8 +90,9 @@ sahiplenme hiç çalışmamıştı.
 
 - 🏪 **Dijital vitrin editörü** — işletme bilgileri, logo/kapak görselleri, sosyal medya bağlantıları, tema.
 - 💬 **Vixrex Asistan (tıkla-düzenle panel)** — herkese açık vitrin sayfasının üzerinde, sahip modunda açılan düzenleme paneli; ayrı bir form ekranı değildir.
+- 📍 **Tek tık nokta atışı konum** — elle il/ilçe listesi seçtirmeden, GPS koordinatından Vixrex sunucu vekili (`/api/location/reverse-geocode`, hız sınırlı ve önbellekli OSM Nominatim) üzerinden hem web hem Flutter'da açık sokak adresi çözümleme.
 - 🏷️ **Kiralık vitrin + premium abonelik** — hazır bir şablon 14 gün ücretsiz denenip kiralanabilir; süre dolduğunda 3 gün içinde yenilenmezse vitrin taslağa döner. Ödeme PayTR üzerinden alınır.
-- 📸 **Faturadan otomatik ürün kartı** — fatura/irsaliye görseli veya PDF'den resmî `@google/genai` SDK ile Kural 32 ticari sır kalkanlı ve telif korumalı ürün taslağı oluşturma.
+- 📸 **Faturadan otomatik ürün kartı** — fatura/irsaliye görseli veya PDF'den doğrudan resmî `@google/genai` SDK ile Kural 32 ticari sır kalkanlı ürün taslağı oluşturma (alış fiyatı esnafın kendi ekranında açık, müşteri vitrininde gizli), yayından hemen sonra doğrudan Vitrin Düzenle (`/v/:slug?editor=1&fatura=1`) ekranına geçiş ve resmî Google Merchant API v1 yerel envanter eşitlemesi.
 - 📊 **Excel ile toplu veri aktarımı** — ürün/stok listelerini tek seferde sisteme aktarma.
 - 📅 **Randevu ve booking yönetimi** — hizmet bazlı takvim, onay/iptal, müşteri için takip bağlantısı (`/v/:slug/randevu/:token`).
 - 🔍 **Keşfet** — yayınlanmış vitrinlerin dizini. Flutter'da arama/filtre/favori ile; web'de ayrıca taranabilir bir dizin ve 19 kategori sayfası olarak (`/kesfet`, `/kesfet/:kategori`). Kategori süzgeçleri düz bağlantıdır: JavaScript'e bağlı süzgeç kategorileri arama motorundan gizler.
@@ -110,6 +111,7 @@ sahiplenme hiç çalışmamıştı.
 | Alan | Paket / sürüm |
 | :--- | :--- |
 | SDK | Dart `^3.7.2`, Flutter 3.x |
+| Android Üretim Sürümü | `com.vixrex.app` — Google Play `production` `1.0.1` (`10025`) |
 | Veritabanı & Auth | `supabase_flutter ^2.12.4` |
 | Yönlendirme | `go_router ^14.3.0` |
 | Excel / dosya | `excel ^4.0.0`, `file_picker`, `image_picker`, `flutter_image_compress` |
@@ -120,8 +122,9 @@ sahiplenme hiç çalışmamıştı.
 
 ### Next.js vitrin (`public_web/`)
 
-- **Framework:** Next.js (TypeScript, App Router)
-- **Veri katmanı:** `@supabase/supabase-js`
+- **Framework:** Next.js (TypeScript, App Router, Vercel `fra1` Frankfurt bölgesi)
+- **Fatura Okuma & Katalog:** Resmî `@google/genai` SDK + Google Merchant API v1
+- **Veri & Görsel Katmanı:** `@supabase/supabase-js` + Cloudflare R2 (`cdn.vixrex.com`)
 - **Stil:** Tailwind CSS
 - **Ödeme:** PayTR (kiralık vitrin/premium akışı)
 
@@ -185,8 +188,7 @@ en sık zaman kaybı sebebidir.
 | Şema üretim hattı | `shared/*.json` → üretici → `.g.dart` tazeliğini `git diff --exit-code` ile kanıtlar | `.github/workflows/ci.yml` |
 | Sızıntı taraması, GRANT bekçisi | Gitleaks sır taraması ve yerel Supabase veritabanı izin kontrolü | `.github/workflows/ci.yml` |
 
-**E2E yalnız `main`'e push'ta koşar, PR'da atlanır.** Yani yeşil bir PR, gerçek
-tarayıcıda çalıştığının kanıtı değildir — merge sonrası `main` koşumuna bakın.
+**Canlı E2E `main`'e push'ta, önizleme E2E PR'da koşar.** Birleşme sonrası `main` koşumu Vercel `vixrex-public` canlı dağıtımını bekleyip gerçek tarayıcıda canlı vitrini doğrular.
 
 **Görsel regresyon temelleri işletim sistemine bağlıdır:**
 `*-chromium-linux.png` ve `*-chromium-win32.png` ayrı tutulur. CI Linux'ta
@@ -209,9 +211,7 @@ Yeni gelen kişinin **yanlış deseni çoğaltmaması** için; issue listesi de�
 
 - ~~**Fiyat tek kaynakta değil.**~~ Çözüldü (#535): `shared/fiyatlandirma.json`
   tek kaynak; Flutter ve web bu dosyadan üretiliyor.
-- **Renkler elle kopyalanmış.** `lib/theme/app_colors.dart` 38 renk tanımlıyor;
-  `public_web/src/app/globals.css` bunların bir kısmını `--color-lp-*` adıyla
-  elle taşımış. Hiçbir test ikisini bağlamıyor.
+- ~~**Renkler elle kopyalanmış.**~~ Ortak `shared/renkler.json` → `tool/renk_uret.dart` ile hem Flutter (`lib/theme/renkler.g.dart`) hem web (`public_web/src/app/globals.css`) CI sapma kontrolüne bağlıdır.
 - **Flutter ↔ web metin eşitliği tek yönlü.** `landing-esitlik-contract.test.ts`
   web geride kalırsa yakalar, Flutter geride kalırsa yakalamaz.
 - **Keşfet sayfasının iki taraf arasındaki eşitliğine hiç bakılmadı.**
@@ -233,7 +233,7 @@ Kod içinde `String.fromEnvironment` / `bool.fromEnvironment` ile okunan tüm de
 | :--- | :--- | :--- |
 | `SUPABASE_URL` | **Evet** | Supabase proje adresi (`vercel-build.sh` eksikse build'i durdurur) |
 | `SUPABASE_PUBLISHABLE_KEY` | **Evet** | Supabase publishable/anon anahtarı |
-| `PUBLIC_SITE_URL` | Hayır | `public_web` adresi (varsayılan: `https://vixrex-public.vercel.app`) |
+| `PUBLIC_SITE_URL` | Hayır | `public_web` adresi (varsayılan: `https://vixrex.com`) |
 | `ONESIGNAL_APP_ID` | Hayır | Push bildirim |
 | `SENTRY_DSN` | Hayır | Hata izleme |
 | `GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID` | Hayır | Google ile giriş |
@@ -266,7 +266,7 @@ ONESIGNAL_APP_ID=
 ONESIGNAL_REST_API_KEY=
 
 # Herkese açık
-NEXT_PUBLIC_SITE_URL=https://vixrex.app
+NEXT_PUBLIC_SITE_URL=https://vixrex.com
 NEXT_PUBLIC_APP_URL=https://app.vixrex.app
 NEXT_PUBLIC_GA_ID=
 NEXT_PUBLIC_RECAPTCHA_SITE_KEY=
@@ -287,10 +287,11 @@ Not: `supabase.ts` `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`'i 
 
 ## 🌐 Yayınlama (Deployment)
 
-Proje **Vercel** üzerinde iki ayrı proje olarak yayınlanır:
+Proje **Vercel** üzerinde iki ayrı proje ve **Google Play Store** üzerinde canlı Android uygulaması olarak yayınlanır:
 
-1. **`vixrex-app`** — Flutter Web release derlemesi (`vercel-build.sh`).
-2. **`vixrex-public`** — `public_web` dizinindeki Next.js uygulaması. `/api/health` üzerinden uygulama, veritabanı bağlantısı ve PayTR yapılandırmasının durumu kontrol edilebilir.
+1. **`vixrex-public` (Vercel — `fra1` Frankfurt)** — `public_web` dizinindeki Next.js uygulaması (`https://vixrex.com`). `/api/health` üzerinden uygulama, veritabanı bağlantısı ve PayTR yapılandırması; `/api/fatura-okuyucu-durumu` üzerinden fatura okuyucu hazırlığı kontrol edilir.
+2. **`vixrex-app` (Vercel)** — Flutter Web release derlemesi (`vercel-build.sh`).
+3. **Google Play Store (`com.vixrex.app`)** — İmzalı Android App Bundle **sürüm `1.0.1` (`versionCode: 10025`)** Play Console **`production`** kanalında canlıdadır. Android App Links doğrulaması `https://vixrex.com/.well-known/assetlinks.json` (`HTTP 200`, Play App Signing + yükleme sertifikası SHA-256 parmak izleri tanımlı) üzerinden aktif çalışır; yeni sürümler `.github/workflows/android-apk.yml` ve `.github/scripts/publish_google_play.py` ile resmî Google Play Developer API v3 üzerinden Türkçe sürüm notuyla (`android/whatsnew/whatsnew-tr-TR.txt`) otomatik yayınlanır (bkz. [Play Store Rehberi](docs/play-store-hazirlik.md)).
 
 Veritabanı şeması `supabase/migrations/` altındaki sürümlü SQL dosyalarıyla değişir; canlı Dashboard'dan elle değiştirilmez.
 
