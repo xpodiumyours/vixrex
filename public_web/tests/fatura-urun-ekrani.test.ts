@@ -14,7 +14,8 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
-import InvoiceToProducts, { faturaSatiriDurumunuHazirla } from "@/components/owner/InvoiceToProducts";
+import InvoiceToProducts, { faturaSatiriDurumunuHazirla, fiyatiGirilenKartlariYayinlaAkisi } from "@/components/owner/InvoiceToProducts";
+import { kartDegerlendir } from "@/lib/faturaKartDurumu";
 import { FaturaCanliAkisPaneli } from "@/components/owner/FaturaCanliAkisPaneli";
 import { FaturaDetayCekmecesi } from "@/components/owner/FaturaDetayCekmecesi";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
@@ -148,7 +149,7 @@ it("hazırlama ekranı 3D sahneyi, canlı akış panelini ve aşama metinlerini 
   expect(html).toContain("Aşama 1 / 2 · Fatura satırları okunuyor");
   expect(html).toContain("Arka Plana Al · İşine Devam Et");
   expect(html).toContain("Satırlar bekleniyor…");
-  expect(html).toContain("Belge bağlantısı kuruldu, ürün satırları ve adetler çıkarılıyor…");
+  expect(html).not.toContain("fatura-faz-serit");
   expect(html).toContain("Fatura okunuyor");
   expect(html).not.toContain("%12");
   expect(html).not.toContain("%89");
@@ -321,4 +322,234 @@ it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain g
   }));
   expect(cekmeceHtml).toContain("fatura-cekmece-gorsel-kutu bg-white");
   expect(cekmeceHtml).toContain("fatura-cekmece-gorsel object-contain");
+});
+
+it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fatura fotoğrafı veya iç kaydırma kilidi içermez, 3D üçlü Vixrex mavisi yörüngeyi ve sınırsız kâr girişini korur", () => {
+  const okumaHtml = akisEkrani("okunuyor", []);
+  expect(okumaHtml).toContain("1. Fatura Girişi");
+  expect(okumaHtml).toContain("2. Okuma &amp; Ürün Kartları");
+  expect(okumaHtml).not.toContain("2. Canlı Okuma");
+  expect(okumaHtml).not.toContain("3. Ürün Kartları");
+  expect(okumaHtml).not.toContain("fatura-belge-pul");
+  expect(okumaHtml).not.toContain("fatura-akan-pencere");
+  expect(okumaHtml).toContain("fatura-vektor-sahne");
+  expect(okumaHtml).toContain("fatura-vektor-h2-ic");
+  expect(okumaHtml).toContain("fatura-vektor-h3-orta");
+  expect(okumaHtml).toContain("fatura-vektor-h4-dis");
+  expect(okumaHtml).toContain("/images/vixrex_v_crystal_mascot.webp");
+  expect(okumaHtml).not.toContain("vixrex_okuma_kristal_dalga.webp");
+  expect(okumaHtml).not.toContain("vixrex_safir_hale.webp");
+  expect(okumaHtml).not.toContain("vixrex_kristal_ic_halka.webp");
+  expect(okumaHtml).not.toContain("vixrex_dis_yorunge_kusagi.webp");
+  expect(okumaHtml).not.toContain("fatura-kadran-kutu");
+  expect(okumaHtml).not.toContain("fatura-3d-yorunge");
+
+  const urunHtml = akisEkrani("urunler", [ornekKart()]);
+  expect(urunHtml).toContain("fatura-okuma-devam-serit");
+  expect(urunHtml).toContain("2. Okuma &amp; Ürün Kartları");
+  expect(urunHtml).toContain('aria-label="Alış fiyatının üzerine kâr yüzdesi"');
+  expect(urunHtml).toContain('step="any"');
+  expect(urunHtml).not.toContain('max="500"');
+});
+
+it("ürün kartlarının ön yüzüne fatura stok kodu veya barkod basmaz; tüketici vitrin kalitesinde marka ve başlığı gösterir", () => {
+  const hamSatir = {
+    ...cases[0].row,
+    model: "SCH-LONA55",
+    barkod: "8690000000012",
+    marka: "Schafer",
+    ad: "Schafer Lona 55 Parça Platin Porselen Yemek Takımı",
+    katalog: {
+      ...cases[0].row.katalog!,
+      marka: "Schafer",
+      resmiAd: "Schafer Lona 55 Parça Platin Porselen Yemek Takımı",
+    },
+  };
+  const kart = faturaSatiriDurumunuHazirla(hamSatir, "");
+  const urunHtml = akisEkrani("urunler", [kart]);
+  expect(urunHtml).toContain("Schafer");
+  expect(urunHtml).toContain("Schafer Lona 55 Parça Platin Porselen Yemek Takımı");
+  expect(urunHtml).toContain("Resmî Katalog");
+  expect(urunHtml).not.toContain("SCH-LONA55");
+  expect(urunHtml).not.toContain("8690000000012");
+
+  state.index = 0;
+  state.values = { 1: 1 };
+  const canliHtml = renderToStaticMarkup(createElement(FaturaCanliAkisPaneli, {
+    asama: "kartlaniyor",
+    okunanSatirlar: [{
+      ad: "Schafer Lona 55 Parça Platin Porselen Yemek Takımı",
+      model: "SCH-LONA55",
+      marka: "Schafer",
+      varyant: "55 Parça · Platin",
+      adet: 2,
+      birim: "Adet",
+      birimFiyat: 14500,
+      barkod: "8690000000012",
+      gorselHazir: true,
+    }],
+    hazirKartSayisi: 1,
+    toplamKartSayisi: 1,
+  }));
+  expect(canliHtml).toContain("Schafer");
+  expect(canliHtml).toContain("55 Parça · Platin");
+  expect(canliHtml).not.toContain("SCH-LONA55");
+  expect(canliHtml).not.toContain("8690000000012");
+});
+
+it("ürün kartlarında yapay Mağaza GPS ön eki eklemeden yalnızca gerçek mağaza adresini gösterir; adres yoksa boş yer tutucu basmaz", () => {
+  state.index = 0;
+  state.values = {
+    0: "urunler",
+    1: null,
+    2: [ornekKart()],
+  };
+  const adresliHtml = renderToStaticMarkup(createElement(InvoiceToProducts, {
+    storeSlug: "aymira-giyim",
+    storeAddress: "Güneşli Mah. Kirazlı Cad. No:14",
+    storeDistrictName: "Bağcılar",
+    storeProvinceName: "İstanbul",
+    onUploaded: async () => {},
+  }));
+  expect(adresliHtml).toContain("Güneşli Mah. Kirazlı Cad. No:14, Bağcılar, İstanbul");
+  expect(adresliHtml).not.toContain("Mağaza GPS");
+  expect(adresliHtml).not.toContain("Rafta Hazır");
+
+  const adressizHtml = akisEkrani("urunler", [ornekKart()]);
+  expect(adressizHtml).not.toContain("fatura-kart-adres");
+  expect(adressizHtml).not.toContain("Mağaza GPS");
+});
+
+it("kâr marjı yanındaki Yayınla akışı yalnızca fiyatı girilmiş kartları güvenlik kapılarından geçirip doğrudan vitrin düzenle sayfasına yönlendirir", async () => {
+  const fiyatliKart = { ...ornekKart(), ad: "Schafer Lona Yemek Takımı", satisFiyati: "18850", stok: "2" };
+  const fiyatsizKart = { ...ornekKart(), ad: "Fiyatsız Bekleyen Ürün", satisFiyati: "", stok: "4" };
+  const satirlar = [fiyatliKart, fiyatsizKart];
+
+  const urunHtml = akisEkrani("urunler", satirlar);
+  expect(urunHtml).toContain("Yayınla (1)");
+  expect(urunHtml).not.toContain("Hazırları Onayla");
+
+  const cagrilar: Array<{ url: string; method: string; body: unknown }> = [];
+  let kaydedilenSahipDurumu: unknown[] = [];
+  let onUploadedCagrildi = 0;
+  let yonlendirilenUrl = "";
+
+  const degerlendirmeler = satirlar.map((satir) =>
+    kartDegerlendir({
+      satir,
+      satisFiyati: satir.satisFiyati ? Number(satir.satisFiyati) : null,
+      stok: Number(satir.stok),
+      onaylandi: satir.onayli,
+    }),
+  );
+
+  const sonuc = await fiyatiGirilenKartlariYayinlaAkisi({
+    storeSlug: "aymira-giyim",
+    satirlar,
+    degerlendirmeler,
+    belge: null,
+    categories: [],
+    sahipSecimleriniKaydet: async (kaydedilecek) => {
+      kaydedilenSahipDurumu = kaydedilecek;
+    },
+    onUploaded: async () => {
+      onUploadedCagrildi += 1;
+    },
+    fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      cagrilar.push({ url, method, body });
+      if (url === "/api/products/batch") {
+        return new Response(
+          JSON.stringify({
+            yayinda: 0,
+            hazir: 0,
+            taslak: 1,
+            hatali: 0,
+            satirlar: [{ sira: 0, id: "urun-lona-1", ad: "Schafer Lona Yemek Takımı", durum: "taslak" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/fatura-yayinla") {
+        return new Response(
+          JSON.stringify({
+            tuketiciDogrulamasi: "tamam",
+            satirlar: [{ id: "urun-lona-1", durum: "yayinda" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      throw new Error(`Beklenmeyen istek: ${url}`);
+    }) as typeof fetch,
+    yonlendir: (hedef) => {
+      yonlendirilenUrl = hedef;
+    },
+  });
+
+  expect(sonuc.yayinaGonderilenSayi).toBe(1);
+  expect((kaydedilenSahipDurumu[0] as { onayli: boolean }).onayli).toBe(true);
+  expect((kaydedilenSahipDurumu[1] as { onayli: boolean }).onayli).toBe(false);
+  expect(cagrilar).toHaveLength(2);
+  expect(cagrilar[0].url).toBe("/api/products/batch");
+  expect((cagrilar[0].body as { products: unknown[] }).products).toHaveLength(1);
+  expect(cagrilar[1]).toEqual({
+    url: "/api/fatura-yayinla",
+    method: "POST",
+    body: { slug: "aymira-giyim", productIds: ["urun-lona-1"] },
+  });
+  expect(onUploadedCagrildi).toBe(1);
+  expect(yonlendirilenUrl).toContain("/v/aymira-giyim?editor=1&fatura=1");
+});
+
+it("Yayınla akışında sunucu HTTP 200 dönse bile tüm kartlar taslakta kalırsa kör yönlendirme yapmaz, sebebi hataya düşürür", async () => {
+  const fiyatliKart = { ...ornekKart(), ad: "Schafer Lona Yemek Takımı", satisFiyati: "18850", stok: "2" };
+  const satirlar = [fiyatliKart];
+  const degerlendirmeler = satirlar.map((satir) =>
+    kartDegerlendir({ satir, satisFiyati: 18850, stok: 2, onaylandi: false }),
+  );
+  let yonlendirildi = false;
+
+  await expect(
+    fiyatiGirilenKartlariYayinlaAkisi({
+      storeSlug: "aymira-giyim",
+      satirlar,
+      degerlendirmeler,
+      belge: null,
+      categories: [],
+      sahipSecimleriniKaydet: async () => {},
+      onUploaded: async () => {},
+      fetcher: (async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/api/products/batch") {
+          return new Response(
+            JSON.stringify({
+              yayinda: 0,
+              hazir: 0,
+              taslak: 1,
+              hatali: 0,
+              satirlar: [{ sira: 0, id: "urun-lona-1", ad: "Schafer Lona Yemek Takımı", durum: "taslak" }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            tamam: true,
+            yayinda: 0,
+            hazir: 0,
+            taslak: 1,
+            satirlar: [{ id: "urun-lona-1", durum: "taslak", sebep: "Satış fiyatı doğrulanamadı." }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }) as typeof fetch,
+      yonlendir: () => {
+        yonlendirildi = true;
+      },
+    }),
+  ).rejects.toThrow("Satış fiyatı doğrulanamadı.");
+
+  expect(yonlendirildi).toBe(false);
 });
