@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { sahipOturumuAc } from "@/lib/ownerCookie";
 import { OwnerProductManager, type OwnerProduct, type OwnerProductCategory } from "@/components/owner/OwnerProductManager";
 import { isletmeUrunSablonu } from "@/lib/businessCategories";
 
@@ -76,7 +77,10 @@ export default function UrunlerPage() {
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw new Error("Vitrin bilgileri yüklenemedi. Lütfen tekrar dene.");
       if (session && session.user?.is_anonymous !== true) {
-        const { data: durum, error: durumHatasi } = await supabase.rpc("bootstrap_owner_state");
+        const [{ data: durum, error: durumHatasi }] = await Promise.all([
+          supabase.rpc("bootstrap_owner_state"),
+          sahipOturumuAc(),
+        ]);
         const bootstrap = durum as { has_store?: boolean; slug?: string } | null;
         if (durumHatasi) throw new Error("Vitrin bilgileri yüklenemedi. Lütfen tekrar dene.");
         if (!durumHatasi && bootstrap?.has_store === true) {

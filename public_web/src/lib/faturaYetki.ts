@@ -1,8 +1,9 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { NextResponse } from "next/server";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import {
+  renewOwnerSessionFromBearer,
   renewOwnerSessionFromGuestDevice,
   setOwnerSessionCookie,
 } from "@/lib/guestDeviceSession";
@@ -23,7 +24,24 @@ export function oturumCereziniEkle(
   return response;
 }
 
-export async function sahipYetkisi(slug: string, editToken: string): Promise<YetkiSonucu> {
+async function istekAuthorizationBasligi(acikBaslik?: string | null): Promise<string | null> {
+  if (typeof acikBaslik === "string" && acikBaslik.trim()) {
+    return acikBaslik.trim();
+  }
+  try {
+    const headerStore = await headers();
+    const deger = headerStore?.get?.("authorization");
+    return typeof deger === "string" && deger.trim() ? deger.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function sahipYetkisi(
+  slug: string,
+  editToken: string,
+  authHeader?: string | null,
+): Promise<YetkiSonucu> {
   if (!slug) return { tamam: false, durum: 404, hata: "Vitrin belirtilmedi." };
 
   const cookieStore = await cookies();
@@ -42,6 +60,20 @@ export async function sahipYetkisi(slug: string, editToken: string): Promise<Yet
         yeniOturumCerez: yenilenen.yeniCerez,
       };
     }
+
+    const bearer = await istekAuthorizationBasligi(authHeader);
+    if (bearer) {
+      const hesaptanYenilenen = await renewOwnerSessionFromBearer(bearer, slug);
+      if (hesaptanYenilenen) {
+        return {
+          tamam: true,
+          storeId: hesaptanYenilenen.session.storeId,
+          slug: hesaptanYenilenen.session.slug ?? slug,
+          yeniOturumCerez: hesaptanYenilenen.yeniCerez,
+        };
+      }
+    }
+
     return { tamam: false, durum: 401, hata: "Oturumun geçersiz veya süresi dolmuş." };
   }
   try {

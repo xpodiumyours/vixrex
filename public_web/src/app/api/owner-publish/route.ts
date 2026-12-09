@@ -9,33 +9,19 @@ import {
   verifyOwnerSession,
 } from "@/lib/ownerSession";
 import {
+  renewOwnerSessionFromBearer,
   renewOwnerSessionFromGuestDevice,
   setGuestDeviceCookie,
   setOwnerSessionCookie,
 } from "@/lib/guestDeviceSession";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 import { YAYIN_KAPISI_UYARISI } from "@/lib/fiyatlandirma";
 import { kesfetOnbelleginiYenile } from "@/lib/explore";
-
-// Sahip çalışma taslağını canlı vitrine yayınlar (implementation_plan.md Faz 11).
-//
-// Zincir:
-//   istek {slug}
-//   → HttpOnly sahip çerezi doğrulanır (gövdeden token ALINMAZ)
-//   → publish_working_draft RPC'si çağrılır
-//   → veritabanı kendi bağımsız yetki ve yasal onay kontrolünü yapar
-//   → başarıda /v/:slug önbelleği tazelenir (revalidatePath — dış /api/revalidate
-//     çağrısı yapılmaz, o uç secret ister ve başka amaç içindir)
-//
-// Yasal onay hataları (PRIVACY_NOTICE_*, TERMS_*, PUBLICATION_CONSENT_*)
-// artık Vixrex Asistan'dan da giderilebilir — bkz. /api/owner-accept-legal
-// (accept_store_legal_consent RPC'si). Bu hatalar normalde PublishBar'daki
-// onay kutusu işaretlenmeden Yayınla'ya basılırsa görülür; istemci zaten
-// onay durumunu draftData'dan okuyup düğmeyi ona göre gösterir, buradaki
-// mesaj yalnız RPC'nin kendi bağımsız kontrolü tetiklenirse (savunma
-// katmanı) görünür.
-//
-// Loglama yalnız error.message; oturum tokenı ve taslak içeriği ASLA loglanmaz.
+import {
+  hasGoogleMerchantCredentialsFromEnv,
+  syncStorePublishedCatalogToMerchant,
+} from "@/lib/googleMerchantLocalInventory";
 
 export const dynamic = "force-dynamic";
 
@@ -103,7 +89,6 @@ function supabaseAnon() {
   );
 }
 
-
 export async function POST(request: NextRequest) {
   let govde: { slug?: unknown };
   try {
@@ -118,14 +103,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
   }
 
-  // Oturum YALNIZ çerezden okunur. Gövdeden gelen bir token kabul edilmez.
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
   let ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
   let yeniOturumCerez: string | undefined;
 
   if (!ownerSession) {
-    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    const yenilenen =
+      (await renewOwnerSessionFromGuestDevice(cookieStore, slug)) ??
+      (await renewOwnerSessionFromBearer(request.headers.get("authorization"), slug));
     if (yenilenen) {
       ownerSession = yenilenen.session;
       yeniOturumCerez = yenilenen.yeniCerez;
@@ -143,7 +129,9 @@ export async function POST(request: NextRequest) {
     p_session_token: ownerSession.sessionToken,
   });
   if (yayinSonucu.error?.message === "INVALID_SESSION_TOKEN" && !yeniOturumCerez) {
-    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    const yenilenen =
+      (await renewOwnerSessionFromGuestDevice(cookieStore, slug)) ??
+      (await renewOwnerSessionFromBearer(request.headers.get("authorization"), slug));
     if (yenilenen) {
       ownerSession = yenilenen.session;
       yeniOturumCerez = yenilenen.yeniCerez;
@@ -157,7 +145,6 @@ export async function POST(request: NextRequest) {
   if (error) {
     const metin =
       HATA_METNI[error.message] ?? "Yayınlanamadı. Lütfen tekrar dene.";
-    // Hata kodu loglanır; oturum tokenı ve taslak içeriği loglanmaz.
     console.error("[owner-publish] publish failed:", error.message);
     const durum = DURUM_MAP[error.message] ?? 400;
     const errRes = NextResponse.json({ hata: metin }, { status: durum });
@@ -165,7 +152,6 @@ export async function POST(request: NextRequest) {
     return errRes;
   }
 
-  // Fatura ile açılan geçici "taslak-*" slug'ı ilk yayında işletme adına geçir.
   let finalSlug = slug;
   let yeniMisafirCerez: string | undefined;
   const yenilenenSlug = await taslakSluginiYenileVeGorselEsitle(ownerSession.storeId, slug);
@@ -185,10 +171,16 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Canlı satır değişti — /v/:slug önbelleği tazelenir.
+  if (hasGoogleMerchantCredentialsFromEnv()) {
+    try {
+      await syncStorePublishedCatalogToMerchant(getSupabaseAdmin(), ownerSession.storeId);
+    } catch {
+      // Harici Google eşitlemesi vitrin yayınını bloklamaz.
+    }
+  }
+
   revalidatePath(`/v/${slug}`);
   if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
-  // Keşfet listesi de tazelenir: yayınlanan vitrin anında görünsün.
   kesfetOnbelleginiYenile();
 
   const response = NextResponse.json({

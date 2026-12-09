@@ -1,8 +1,13 @@
+import { createSign } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildSiteUrl } from "./siteUrl";
 import { normalizeGoogleGtin, parseProductPriceAmount } from "./productStructuredData";
 
 const CANONICAL_STORE_CODE_RE = /^VIXREX-[0-9A-F]{8}$/;
 const MERCHANT_API_TIMEOUT_MS = 10_000;
+const MERCHANT_OAUTH_SCOPE = "https://www.googleapis.com/auth/content";
+const DEFAULT_GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token";
+const TOKEN_REFRESH_SAFETY_MS = 5 * 60 * 1_000;
 
 export type MerchantRestAvailability = "IN_STOCK" | "OUT_OF_STOCK";
 
@@ -39,6 +44,31 @@ export interface MerchantAccountSummary {
   accountName: string;
 }
 
+export interface MerchantServiceAccountKey {
+  client_email: string;
+  private_key: string;
+  token_uri?: string;
+}
+
+export interface MerchantProductRowLike {
+  id: string;
+  slug?: string | null;
+  name?: string | null;
+  description?: string | null;
+  brand?: string | null;
+  barcode?: string | null;
+  sku?: string | null;
+  external_product_id?: string | null;
+  metadata?: unknown;
+  fatura_kanit?: unknown;
+  price_amount?: number | null;
+  price_text?: string | null;
+  currency?: string | null;
+  image_urls?: unknown;
+  stock_quantity?: number | null;
+  stock_status?: string | null;
+}
+
 export type MerchantLocalSyncOutcome =
   | {
       ok: true;
@@ -61,6 +91,16 @@ export type MerchantLocalSyncOutcome =
         | "MERCHANT_INVENTORY_INSERT_FAILED";
       status?: number;
     };
+
+let cachedOAuthToken: { cacheKey: string; accessToken: string; expiresAtMs: number } | null = null;
+const cachedPrimaryDataSources = new Map<string, string>();
+const registeredGcpAccounts = new Set<string>();
+
+export function resetMerchantAuthCacheForTests(): void {
+  cachedOAuthToken = null;
+  cachedPrimaryDataSources.clear();
+  registeredGcpAccounts.clear();
+}
 
 function foldMerchantTextToAscii(value: string): string {
   return value
@@ -108,6 +148,354 @@ export function resolveCanonicalMerchantStoreCode(
     .slice(0, 8)
     .toUpperCase();
   return `VIXREX-${hex.padEnd(8, "0")}`;
+}
+
+export function extractMerchantProductModelCode(row: {
+  sku?: string | null;
+  barcode?: string | null;
+  external_product_id?: string | null;
+  metadata?: unknown;
+  fatura_kanit?: unknown;
+}): string | null {
+  const candidates: unknown[] = [row.sku, row.external_product_id];
+
+  if (row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)) {
+    const meta = row.metadata as Record<string, unknown>;
+    candidates.push(meta.model, meta.mpn, meta.sku, meta.urunKodu);
+    if (Array.isArray(meta.attributes)) {
+      for (const attr of meta.attributes) {
+        if (!attr || typeof attr !== "object") continue;
+        const entry = attr as { key?: unknown; value?: unknown };
+        const key = typeof entry.key === "string" ? entry.key.trim().toLowerCase() : "";
+        if (key === "model" || key === "mpn" || key === "sku" || key === "product_code") {
+          candidates.push(entry.value);
+        }
+      }
+    }
+  }
+
+  if (row.fatura_kanit && typeof row.fatura_kanit === "object" && !Array.isArray(row.fatura_kanit)) {
+    const kanit = row.fatura_kanit as Record<string, unknown>;
+    candidates.push(kanit.model, kanit.urunKodu);
+  }
+
+  const normalizedGtin = normalizeGoogleGtin(row.barcode);
+  for (const raw of candidates) {
+    if (typeof raw !== "string") continue;
+    const trimmed = raw.replace(/\s+/g, " ").trim();
+    if (!trimmed || trimmed.length > 70) continue;
+    if (hasMerchantKural32Secret(trimmed)) continue;
+    if (normalizedGtin && trimmed === normalizedGtin) continue;
+    return trimmed;
+  }
+  return null;
+}
+
+export function parseMerchantServiceAccountJson(raw: string): MerchantServiceAccountKey | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const decoded = trimmed.startsWith("{")
+      ? trimmed
+      : Buffer.from(trimmed, "base64").toString("utf8");
+    const parsed = JSON.parse(decoded) as Record<string, unknown>;
+    const clientEmail = typeof parsed.client_email === "string" ? parsed.client_email.trim() : "";
+    const privateKey =
+      typeof parsed.private_key === "string"
+        ? parsed.private_key.replace(/\\n/g, "\n").trim()
+        : "";
+    const tokenUri =
+      typeof parsed.token_uri === "string" && /^https:\/\//i.test(parsed.token_uri.trim())
+        ? parsed.token_uri.trim()
+        : DEFAULT_GOOGLE_TOKEN_URI;
+    if (!clientEmail || !privateKey.includes("PRIVATE KEY")) {
+      return null;
+    }
+    return {
+      client_email: clientEmail,
+      private_key: privateKey,
+      token_uri: tokenUri,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function hasGoogleMerchantCredentialsFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const saRaw = (
+    env.GOOGLE_MERCHANT_SERVICE_ACCOUNT_JSON ??
+    env.GOOGLE_SERVICE_ACCOUNT_JSON ??
+    ""
+  ).trim();
+  if (saRaw && parseMerchantServiceAccountJson(saRaw)) {
+    return true;
+  }
+  const refreshToken = (env.GOOGLE_MERCHANT_REFRESH_TOKEN ?? "").trim();
+  const clientId = (env.GOOGLE_MERCHANT_CLIENT_ID ?? "").trim();
+  const clientSecret = (env.GOOGLE_MERCHANT_CLIENT_SECRET ?? "").trim();
+  if (refreshToken && clientId && clientSecret) {
+    return true;
+  }
+  return Boolean((env.GOOGLE_MERCHANT_ACCESS_TOKEN ?? "").trim());
+}
+
+function buildServiceAccountJwtAssertion(
+  sa: MerchantServiceAccountKey,
+  nowSec = Math.floor(Date.now() / 1000),
+): string {
+  const tokenUri = sa.token_uri || DEFAULT_GOOGLE_TOKEN_URI;
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" }), "utf8").toString(
+    "base64url",
+  );
+  const claimSet = Buffer.from(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope: MERCHANT_OAUTH_SCOPE,
+      aud: tokenUri,
+      iat: nowSec,
+      exp: nowSec + 3600,
+    }),
+    "utf8",
+  ).toString("base64url");
+  const unsigned = `${header}.${claimSet}`;
+  const signer = createSign("RSA-SHA256");
+  signer.update(unsigned);
+  signer.end();
+  const signature = signer.sign(sa.private_key).toString("base64url");
+  return `${unsigned}.${signature}`;
+}
+
+export async function resolveGoogleMerchantAccessTokenFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ accessToken: string; developerEmail?: string } | null> {
+  const saRaw = (
+    env.GOOGLE_MERCHANT_SERVICE_ACCOUNT_JSON ??
+    env.GOOGLE_SERVICE_ACCOUNT_JSON ??
+    ""
+  ).trim();
+  const sa = saRaw ? parseMerchantServiceAccountJson(saRaw) : null;
+  if (sa) {
+    const cacheKey = `sa:${sa.client_email}`;
+    if (
+      cachedOAuthToken &&
+      cachedOAuthToken.cacheKey === cacheKey &&
+      Date.now() + TOKEN_REFRESH_SAFETY_MS < cachedOAuthToken.expiresAtMs
+    ) {
+      return {
+        accessToken: cachedOAuthToken.accessToken,
+        developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || sa.client_email,
+      };
+    }
+    try {
+      const assertion = buildServiceAccountJwtAssertion(sa);
+      const tokenUri = sa.token_uri || DEFAULT_GOOGLE_TOKEN_URI;
+      const body = new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion,
+      });
+      const res = await fetch(tokenUri, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { access_token?: unknown; expires_in?: unknown };
+      const token = typeof data.access_token === "string" ? data.access_token.trim() : "";
+      if (!token) return null;
+      const ttlSec =
+        typeof data.expires_in === "number" && Number.isFinite(data.expires_in) && data.expires_in > 60
+          ? data.expires_in
+          : 3600;
+      cachedOAuthToken = {
+        cacheKey,
+        accessToken: token,
+        expiresAtMs: Date.now() + ttlSec * 1000,
+      };
+      return {
+        accessToken: token,
+        developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || sa.client_email,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  const refreshToken = (env.GOOGLE_MERCHANT_REFRESH_TOKEN ?? "").trim();
+  const clientId = (env.GOOGLE_MERCHANT_CLIENT_ID ?? "").trim();
+  const clientSecret = (env.GOOGLE_MERCHANT_CLIENT_SECRET ?? "").trim();
+  if (refreshToken && clientId && clientSecret) {
+    const cacheKey = `rt:${clientId}:${refreshToken.slice(0, 12)}`;
+    if (
+      cachedOAuthToken &&
+      cachedOAuthToken.cacheKey === cacheKey &&
+      Date.now() + TOKEN_REFRESH_SAFETY_MS < cachedOAuthToken.expiresAtMs
+    ) {
+      return {
+        accessToken: cachedOAuthToken.accessToken,
+        developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || undefined,
+      };
+    }
+    try {
+      const body = new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: clientId,
+        client_secret: clientSecret,
+      });
+      const res = await fetch(DEFAULT_GOOGLE_TOKEN_URI, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { access_token?: unknown; expires_in?: unknown };
+      const token = typeof data.access_token === "string" ? data.access_token.trim() : "";
+      if (!token) return null;
+      const ttlSec =
+        typeof data.expires_in === "number" && Number.isFinite(data.expires_in) && data.expires_in > 60
+          ? data.expires_in
+          : 3600;
+      cachedOAuthToken = {
+        cacheKey,
+        accessToken: token,
+        expiresAtMs: Date.now() + ttlSec * 1000,
+      };
+      return {
+        accessToken: token,
+        developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || undefined,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  const directToken = (env.GOOGLE_MERCHANT_ACCESS_TOKEN ?? "").trim();
+  if (directToken) {
+    return {
+      accessToken: directToken,
+      developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || undefined,
+    };
+  }
+  return null;
+}
+
+export async function registerMerchantGcpDeveloperV1(args: {
+  accessToken: string;
+  merchantAccountId: string;
+  developerEmail: string;
+}): Promise<{ ok: boolean; status: number }> {
+  const token = args.accessToken.trim();
+  const accountId = args.merchantAccountId.trim().replace(/^accounts\//, "");
+  const email = args.developerEmail.trim();
+  if (!token || !/^\d+$/.test(accountId) || !email.includes("@")) {
+    return { ok: false, status: 400 };
+  }
+  if (registeredGcpAccounts.has(accountId)) {
+    return { ok: true, status: 200 };
+  }
+  try {
+    const res = await fetch(
+      `https://merchantapi.googleapis.com/accounts/v1/accounts/${accountId}/developerRegistration:registerGcp`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ developerEmail: email }),
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      },
+    );
+    if (res.ok || res.status === 409) {
+      registeredGcpAccounts.add(accountId);
+      return { ok: true, status: res.status };
+    }
+    return { ok: false, status: res.status };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+export async function ensureMerchantPrimaryDataSourceV1(args: {
+  accessToken: string;
+  merchantAccountId: string;
+}): Promise<string | null> {
+  const token = args.accessToken.trim();
+  const accountId = args.merchantAccountId.trim().replace(/^accounts\//, "");
+  if (!token || !/^\d+$/.test(accountId)) return null;
+
+  const cached = cachedPrimaryDataSources.get(accountId);
+  if (cached) return cached;
+
+  try {
+    const listRes = await fetch(
+      `https://merchantapi.googleapis.com/datasources/v1/accounts/${accountId}/dataSources?pageSize=50`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      },
+    );
+    if (listRes.ok) {
+      const body = (await listRes.json()) as {
+        dataSources?: Array<{
+          name?: unknown;
+          primaryProductDataSource?: {
+            contentLanguage?: unknown;
+            feedLabel?: unknown;
+          };
+        }>;
+      };
+      for (const ds of body.dataSources ?? []) {
+        const name = typeof ds.name === "string" ? ds.name.trim() : "";
+        const primary = ds.primaryProductDataSource;
+        if (
+          name &&
+          primary &&
+          (primary.contentLanguage === "tr" || !primary.contentLanguage) &&
+          (primary.feedLabel === "TR" || !primary.feedLabel)
+        ) {
+          cachedPrimaryDataSources.set(accountId, name);
+          return name;
+        }
+      }
+    }
+
+    const createRes = await fetch(
+      `https://merchantapi.googleapis.com/datasources/v1/accounts/${accountId}/dataSources`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          displayName: "Vixrex Yerel Magaza Rafi (TR)",
+          primaryProductDataSource: {
+            contentLanguage: "tr",
+            feedLabel: "TR",
+            countries: ["TR"],
+          },
+        }),
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      },
+    );
+    if (!createRes.ok) return null;
+    const created = (await createRes.json()) as { name?: unknown };
+    const createdName = typeof created.name === "string" ? created.name.trim() : "";
+    if (!createdName) return null;
+    cachedPrimaryDataSources.set(accountId, createdName);
+    return createdName;
+  } catch {
+    return null;
+  }
 }
 
 function resolvePriceMicros(
@@ -412,29 +800,48 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
     is_demo?: boolean | null;
     google_store_code?: string | null;
   };
-  products: ReadonlyArray<{
-    id: string;
-    slug?: string | null;
-    name?: string | null;
-    description?: string | null;
-    brand?: string | null;
-    barcode?: string | null;
-    sku?: string | null;
-    price_amount?: number | null;
-    price_text?: string | null;
-    currency?: string | null;
-    image_urls?: unknown;
-    stock_quantity?: number | null;
-    stock_status?: string | null;
-  }>;
+  products: ReadonlyArray<MerchantProductRowLike>;
+  env?: NodeJS.ProcessEnv;
 }): Promise<{ attempted: number; synced: number }> {
-  const accessToken = (process.env.GOOGLE_MERCHANT_ACCESS_TOKEN ?? "").trim();
-  const dataSourceName = (process.env.GOOGLE_MERCHANT_DATA_SOURCE ?? "").trim();
-  const merchantAccountId = (process.env.GOOGLE_MERCHANT_ACCOUNT_ID ?? "").trim();
-  if (!accessToken || !dataSourceName) {
+  const env = args.env ?? process.env;
+  if (args.store.is_published !== true || args.store.is_demo === true) {
     return { attempted: 0, synced: 0 };
   }
-  if (args.store.is_published !== true || args.store.is_demo === true) {
+  if (!hasGoogleMerchantCredentialsFromEnv(env)) {
+    return { attempted: 0, synced: 0 };
+  }
+
+  const resolvedAuth = await resolveGoogleMerchantAccessTokenFromEnv(env);
+  if (!resolvedAuth?.accessToken) {
+    return { attempted: 0, synced: 0 };
+  }
+  const accessToken = resolvedAuth.accessToken;
+
+  let merchantAccountId = (env.GOOGLE_MERCHANT_ACCOUNT_ID ?? "").trim().replace(/^accounts\//, "");
+  if (!merchantAccountId) {
+    const discovered = await listGoogleMerchantAccountsV1(accessToken);
+    if (!discovered.ok || discovered.accounts.length === 0) {
+      return { attempted: 0, synced: 0 };
+    }
+    merchantAccountId = discovered.accounts[0]!.accountId;
+  }
+  if (!/^\d+$/.test(merchantAccountId)) {
+    return { attempted: 0, synced: 0 };
+  }
+
+  if (resolvedAuth.developerEmail) {
+    await registerMerchantGcpDeveloperV1({
+      accessToken,
+      merchantAccountId,
+      developerEmail: resolvedAuth.developerEmail,
+    });
+  }
+
+  const dataSourceName =
+    (env.GOOGLE_MERCHANT_DATA_SOURCE ?? "").trim() ||
+    (await ensureMerchantPrimaryDataSourceV1({ accessToken, merchantAccountId })) ||
+    "";
+  if (!dataSourceName) {
     return { attempted: 0, synced: 0 };
   }
 
@@ -447,10 +854,11 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
     const imageUrls = Array.isArray(row.image_urls)
       ? row.image_urls.filter((u): u is string => typeof u === "string")
       : [];
+    const modelOrSku = extractMerchantProductModelCode(row);
     attempted += 1;
     const outcome = await syncLocalProductToGoogleMerchantV1(
       {
-        merchantAccountId: merchantAccountId || undefined,
+        merchantAccountId,
         dataSourceName,
         accessToken,
       },
@@ -466,7 +874,7 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
         description: row.description ?? null,
         brand: row.brand ?? null,
         barcode: row.barcode ?? null,
-        sku: row.sku ?? null,
+        sku: modelOrSku,
         priceAmount: row.price_amount ?? null,
         priceText: row.price_text ?? undefined,
         currency: row.currency ?? "TRY",
@@ -478,4 +886,45 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
     if (outcome.ok) synced += 1;
   }
   return { attempted, synced };
+}
+
+export async function syncStorePublishedCatalogToMerchant(
+  admin: SupabaseClient,
+  storeId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ attempted: number; synced: number }> {
+  if (!storeId || !hasGoogleMerchantCredentialsFromEnv(env)) {
+    return { attempted: 0, synced: 0 };
+  }
+  const [{ data: store }, { data: products }] = await Promise.all([
+    admin
+      .from("stores")
+      .select("id, slug, is_published, is_demo, google_store_code")
+      .eq("id", storeId)
+      .maybeSingle(),
+    admin
+      .from("products")
+      .select(
+        "id, slug, name, description, brand, barcode, external_product_id, metadata, fatura_kanit, price_amount, price_text, currency, image_urls, stock_quantity, stock_status",
+      )
+      .eq("store_id", storeId)
+      .eq("is_visible", true)
+      .eq("is_active", true),
+  ]);
+
+  if (!store || !Array.isArray(products) || products.length === 0) {
+    return { attempted: 0, synced: 0 };
+  }
+
+  return syncPublishedProductsToMerchantFromEnv({
+    store: store as {
+      id: string;
+      slug: string;
+      is_published?: boolean | null;
+      is_demo?: boolean | null;
+      google_store_code?: string | null;
+    },
+    products: products as MerchantProductRowLike[],
+    env,
+  });
 }

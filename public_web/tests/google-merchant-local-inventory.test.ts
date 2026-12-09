@@ -1,17 +1,26 @@
+import { generateKeyPairSync } from "node:crypto";
+import { NextRequest } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildMerchantApiV1Payloads,
   encodeMerchantProductIdBase64Url,
+  extractMerchantProductModelCode,
   listGoogleMerchantAccountsV1,
+  resetMerchantAuthCacheForTests,
   resolveCanonicalMerchantStoreCode,
   syncLocalProductToGoogleMerchantV1,
+  syncStorePublishedCatalogToMerchant,
 } from "../src/lib/googleMerchantLocalInventory";
+import { PUT as faturaIslemPut } from "../src/app/api/fatura-islem/route";
 
 describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
   const realFetch = globalThis.fetch;
 
   afterEach(() => {
     globalThis.fetch = realFetch;
+    resetMerchantAuthCacheForTests();
+    vi.restoreAllMocks();
   });
 
   it("kanonik VIXREX-8HEX storeCode, micros fiyat ve resmi IN_STOCK / NEW enum govdesi uretir", () => {
@@ -160,5 +169,163 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
     expect(urls[2]).toContain(
       `https://merchantapi.googleapis.com/inventories/v1/accounts/987654/products/${expectedEncoded}/localInventories:insert`,
     );
+  });
+
+  it("süresi bitmeyen Hizmet Anahtarı ile OAuth jetonu yeniler, tek-tık registerGcp + dataSource kurar ve olmayan sku sütununa dokunmadan gerçek model/barkod ile vitrin ürünlerini gönderir", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const saJson = JSON.stringify({
+      client_email: "merchant-sync@gen-lang-client-0363485803.iam.gserviceaccount.com",
+      private_key: pem,
+      token_uri: "https://oauth2.googleapis.com/token",
+    });
+
+    expect(
+      extractMerchantProductModelCode({
+        barcode: "8690000000012",
+        metadata: { model: "AP-9091" },
+      }),
+    ).toBe("AP-9091");
+
+    const selectedColumns: string[] = [];
+    const fakeAdmin = {
+      from: (table: string) => ({
+        select: (cols: string) => {
+          selectedColumns.push(`${table}:${cols}`);
+          const chain: Record<string, unknown> = {};
+          chain.eq = () => chain;
+          chain.maybeSingle = async () => ({
+            data: {
+              id: "aabbccdd-1111-4222-8333-444455556666",
+              slug: "elif-market-test-3",
+              is_published: true,
+              is_demo: false,
+              google_store_code: "VIXREX-AABBCCDD",
+            },
+            error: null,
+          });
+          chain.then = (onFulfilled: (v: unknown) => unknown) =>
+            Promise.resolve({
+              data: [
+                {
+                  id: "prod-1",
+                  slug: "titiz-erzak-kabi",
+                  name: "Titiz Papatya Erzak Kabı 1700 ml",
+                  description: "Erzak kabı",
+                  brand: "Titiz",
+                  barcode: "8690000000012",
+                  external_product_id: null,
+                  metadata: { model: "AP-9091" },
+                  fatura_kanit: null,
+                  price_amount: 170,
+                  price_text: "170 TL",
+                  currency: "TRY",
+                  image_urls: ["https://cdn.vixrex.com/elif/products/p1.webp"],
+                  stock_quantity: 12,
+                  stock_status: "Mevcut",
+                },
+              ],
+              error: null,
+            }).then(onFulfilled);
+          return chain;
+        },
+      }),
+    } as unknown as SupabaseClient;
+
+    const calls: Array<{ url: string; body: string }> = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = typeof init?.body === "string" ? init.body : "";
+      calls.push({ url, body });
+      if (url === "https://oauth2.googleapis.com/token") {
+        return new Response(
+          JSON.stringify({ access_token: "ya29.fresh-service-token", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/accounts/v1/accounts?")) {
+        return new Response(
+          JSON.stringify({ accounts: [{ name: "accounts/554433", accountId: "554433" }] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("developerRegistration:registerGcp")) {
+        return new Response(JSON.stringify({ name: "accounts/554433/developerRegistration" }), {
+          status: 200,
+        });
+      }
+      if (url.includes("/datasources/v1/accounts/554433/dataSources?")) {
+        return new Response(JSON.stringify({ dataSources: [] }), { status: 200 });
+      }
+      if (url.endsWith("/datasources/v1/accounts/554433/dataSources")) {
+        return new Response(
+          JSON.stringify({ name: "accounts/554433/dataSources/999" }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ name: "ok" }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const outcome = await syncStorePublishedCatalogToMerchant(
+      fakeAdmin,
+      "aabbccdd-1111-4222-8333-444455556666",
+      { GOOGLE_MERCHANT_SERVICE_ACCOUNT_JSON: saJson } as unknown as NodeJS.ProcessEnv,
+    );
+
+    expect(outcome).toEqual({ attempted: 1, synced: 1 });
+    expect(selectedColumns.some((c) => c.startsWith("products:") && /\bsku\b/.test(c))).toBe(false);
+    expect(calls.some((c) => c.url === "https://oauth2.googleapis.com/token")).toBe(true);
+    expect(calls.some((c) => c.url.includes("developerRegistration:registerGcp"))).toBe(true);
+    const productInsert = calls.find((c) => c.url.includes("productInputs:insert"));
+    expect(productInsert).toBeDefined();
+    expect(JSON.parse(productInsert!.body)).toMatchObject({
+      productAttributes: {
+        brand: "Titiz",
+        gtins: ["8690000000012"],
+        mpn: "AP-9091",
+      },
+    });
+  });
+
+  it("PUT /api/fatura-islem yenilenen sahip oturum çerezini tarayıcıya Set-Cookie olarak geri yazar", async () => {
+    const faturaYetkiMod = await import("../src/lib/faturaYetki");
+    const faturaIslemOkuMod = await import("../src/lib/faturaIslemOku");
+    const supabaseAdminMod = await import("../src/lib/supabaseAdmin");
+
+    vi.spyOn(faturaYetkiMod, "sahipYetkisi").mockResolvedValue({
+      tamam: true,
+      storeId: "store-elif-3",
+      slug: "elif-market-test-3",
+      yeniOturumCerez: "imzali.taze.cerez",
+    });
+    vi.spyOn(supabaseAdminMod, "getSupabaseAdmin").mockReturnValue({} as SupabaseClient);
+    vi.spyOn(faturaIslemOkuMod, "sahipDurumlariniKaydet").mockResolvedValue(true);
+
+    const res = await faturaIslemPut(
+      new NextRequest("http://localhost/api/fatura-islem", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: "elif-market-test-3",
+          islemKimligi: "88888888-4444-4888-8888-111111111111",
+          satirlar: [
+            {
+              satirSirasi: 0,
+              sahipDurumu: {
+                satisFiyati: "170",
+                stok: "12",
+                stokOnaylandi: true,
+                kategoriId: "",
+                onayli: true,
+                esnafGorselleri: [],
+              },
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toContain("vixrex_owner_session=imzali.taze.cerez");
   });
 });

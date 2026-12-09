@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
-import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
+import { renewOwnerSessionFromBearer, renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import {
@@ -195,7 +195,9 @@ export async function POST(request: NextRequest) {
       ? cerezliOturum
       : null;
   if (!ownerSession && !editTokenGovde) {
-    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    const yenilenen =
+      (await renewOwnerSessionFromGuestDevice(cookieStore, slug)) ??
+      (await renewOwnerSessionFromBearer(request.headers.get("authorization"), slug));
     if (yenilenen) {
       ownerSession = yenilenen.session;
       yeniOturumCerez = yenilenen.yeniCerez;

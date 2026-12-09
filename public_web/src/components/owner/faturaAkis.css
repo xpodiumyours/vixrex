@@ -863,856 +863,26 @@
 }
 
 .fatura-akan-satir {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.52rem;
-  padding: 0.82rem 0.9rem;
-  border-radius: 18px;
-  background: linear-gradient(155deg, rgba(20, 125, 255, 0.15), rgba(8, 19, 42, 0.93));
-  border: 1px solid rgba(56, 189, 248, 0.24);
-  animation: fatura-satir-suz 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.fatura-akan-satir--hazir {
-  background: linear-gradient(155deg, rgba(20, 125, 255, 0.24), rgba(10, 26, 56, 0.96));
-  border-color: rgba(125, 211, 252, 0.46);
-}
-@keyframes fatura-satir-suz {
-  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
-
-.fatura-raf-kart-ust {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
-}
-.fatura-raf-kod-grup {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-}
-.fatura-akan-ikon {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: rgba(4, 11, 26, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  color: #7DD3FC;
-  font-size: 0.64rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.fatura-akan-kod {
-  padding: 0.14rem 0.48rem;
-  border-radius: 7px;
-  background: rgba(20, 125, 255, 0.28);
-  font-size: 0.65rem;
-  font-weight: 800;
-  color: #BAE6FD;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.fatura-akan-ad {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #FFFFFF;
-  line-height: 1.32;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.fatura-akan-alt {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.71rem;
-  color: #94A3B8;
-  font-variant-numeric: tabular-nums;
-  margin-top: auto;
-}
-.fatura-akan-miktar-hap {
-  padding: 0.15rem 0.5rem;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.07);
-  color: #E2E8F0;
-  font-weight: 700;
-}
-.fatura-akan-alis-hap {
-  padding: 0.15rem 0.55rem;
-  border-radius: 7px;
-  background: rgba(20, 125, 255, 0.2);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  color: #BAE6FD;
-}
-.fatura-akan-alis-hap strong { color: #FFFFFF; font-weight: 800; white-space: nowrap; }
-.fatura-akan-barkod { color: #64748B; font-size: 0.66rem; }
-
-.fatura-akan-durum {
-  padding: 0.2rem 0.58rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #CBD5E1;
-  font-size: 0.65rem;
-  font-weight: 800;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.fatura-akan-durum--eslesiyor {
-  background: rgba(20, 125, 255, 0.28);
-  color: #BAE6FD;
-}
-.fatura-akan-durum--hazir {
-  background: rgba(56, 189, 248, 0.24);
-  color: #E0F2FE;
-  border: 1px solid rgba(125, 211, 252, 0.45);
-}
-
-@media (max-width: 540px) {
-  .fatura-telemetri-serit { gap: 0.4rem; }
-  .fatura-telemetri-kutu { padding: 0.48rem 0.52rem; }
-  .fatura-kadran-kutu, .fatura-kadran-svg { width: 64px; height: 64px; }
-  .fatura-asistan-3d { width: 72px; height: 72px; }
-}
-
-.fatura-yukleyici { width: 17px; height: 17px; flex-shrink: 0; border: 2px solid rgba(56, 189, 248, 0.25); border-top-color: #38BDF8; border-radius: 50%; will-change: transform; animation: fatura-don 0.95s linear infinite; }
-@keyframes fatura-don { to { transform: rotate(360deg); } }
-
-/* ─── SAYFA 3: Ürün Kartları Cam Araç Çubuğu & Eşit Kart Izgarası ─ */
-.fatura-arac-karti {
-  display: grid;
-  gap: 0.9rem;
-  padding: clamp(1rem, 2.4vw, 1.35rem);
-  border-radius: 26px;
-  background: linear-gradient(180deg, rgba(14, 30, 58, 0.74) 0%, rgba(7, 17, 34, 0.88) 100%);
-  backdrop-filter: blur(22px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 46px rgba(2, 6, 18, 0.48);
-}
-
-.fatura-arac-ust {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.9rem;
-}
-
-.fatura-kart-baslik-satir {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-}
-.fatura-kart-baslik-satir h3 {
-  margin: 0;
-  font-size: clamp(1.1rem, 2.4vw, 1.35rem);
-  font-weight: 900;
-  color: #FFFFFF;
-}
-.fatura-taslak-rozet {
-  padding: 0.22rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(52, 211, 153, 0.15);
-  color: #6EE7B7;
-  font-size: 0.68rem;
-  font-weight: 800;
-}
-
-.fatura-meta-serit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.3rem;
-  font-size: 0.76rem;
-  color: #94A3B8;
-  font-variant-numeric: tabular-nums;
-}
-.fatura-fark-buton {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: #FCD34D;
-  font-size: 0.76rem;
-  font-weight: 800;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
-}
-.fatura-fark-buton:hover { color: #FEF08A; }
-
-.fatura-arac-butonlar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.owner-shell .fatura-kar-grup {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  white-space: nowrap;
-  padding: 0.3rem 0.55rem 0.3rem 0.7rem;
-  border-radius: 13px;
-  background: rgba(4, 10, 24, 0.85);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #94A3B8;
-}
-.fatura-kar-kutu {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.2rem 0.45rem;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-}
-.owner-shell .fatura-kar-yuzde { color: #38BDF8; font-weight: 800; font-size: 0.74rem; }
-.owner-shell .fatura-kar-grup input {
-  width: 3.6rem;
-  border: 0;
-  background: transparent;
-  text-align: right;
-  color: #FFFFFF;
-  font-size: 0.8rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.owner-shell .fatura-kar-grup input:focus { outline: none; }
-.fatura-kar-uygula {
-  padding: 0.32rem 0.65rem;
-  border: 0;
-  border-radius: 8px;
-  background: rgba(37, 164, 252, 0.22);
-  color: #BAE6FD;
-  font-size: 0.74rem;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.18s ease;
-}
-.fatura-kar-uygula:hover:not(:disabled) { background: rgba(37, 164, 252, 0.34); color: #FFFFFF; }
-
-.fatura-filtre-serit {
-  padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-}
-.fatura-filtre-grup { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.fatura-filtre-hap {
-  padding: 0.38rem 0.78rem;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: #94A3B8;
-  font-size: 0.75rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
-}
-.fatura-filtre-hap:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
-.fatura-filtre-hap--aktif {
-  background: rgba(37, 164, 252, 0.24);
-  color: #FFFFFF;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-
-.fatura-kontrol {
-  margin: 0;
-  padding: 0.65rem 0.9rem;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem 1.15rem;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.035);
-  font-size: 0.76rem;
-  color: #CBD5E1;
-  font-variant-numeric: tabular-nums;
-}
-.fatura-kontrol-farkli { color: #FCD34D; font-weight: 700; }
-
-.fatura-ozet-satirlari {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-.fatura-ozet-satirlari li {
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.045);
-  font-size: 0.72rem;
-  color: #CBD5E1;
-}
-.fatura-ozet-satirlari strong { color: #FFFFFF; }
-
-/* ─── Eşit Yükseklikli Cam Ürün Kartı Izgarası ─────────────────── */
-.owner-shell .fatura-izgara {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 1.15rem;
-}
-@media (max-width: 1024px) {
-  .owner-shell .fatura-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 640px) {
-  .owner-shell .fatura-izgara { grid-template-columns: minmax(0, 1fr); }
-}
-
-.owner-shell .fatura-kart {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-width: 0;
-  border-radius: 26px;
-  overflow: hidden;
-  background: linear-gradient(180deg, rgba(14, 31, 60, 0.8) 0%, rgba(8, 18, 36, 0.92) 100%);
-  backdrop-filter: blur(20px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 18px 44px rgba(2, 6, 18, 0.52);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease;
-}
-.owner-shell .fatura-kart:hover {
-  transform: translateY(-3px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 24px 56px rgba(2, 6, 18, 0.64);
-}
-.owner-shell .fatura-kart-onayli {
-  box-shadow:
-    inset 0 1px 0 rgba(52, 211, 153, 0.45),
-    0 0 0 1.5px rgba(52, 211, 153, 0.52),
-    0 20px 48px rgba(4, 34, 26, 0.55);
-}
-
-.fatura-kart-medya {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  background: #ffffff;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.owner-shell .fatura-kart-gorsel,
-.fatura-akis .fatura-kart-gorsel {
-  width: 100%;
-  height: 100%;
-  background: #ffffff;
-  object-fit: contain;
-  padding: 0.5rem;
-  box-sizing: border-box;
-  display: block;
-}
-.owner-shell .fatura-kart-gorselsiz,
-.fatura-akis .fatura-kart-gorselsiz {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(180deg, rgba(14, 29, 56, 0.95), rgba(8, 17, 34, 0.98));
-  color: #94A3B8;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.fatura-kart-ust-katman {
-  position: absolute;
-  inset: 0 0 auto 0;
-  padding: 0.7rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-.fatura-rozet {
-  padding: 0.28rem 0.68rem;
-  border-radius: 999px;
-  background: rgba(4, 10, 24, 0.88);
-  backdrop-filter: blur(10px);
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: #7DD3FC;
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.42);
-}
-.fatura-rozet--onayli {
-  color: #6EE7B7;
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.5);
-}
-.fatura-rozet--kontrol {
-  color: #FCD34D;
-  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.48);
-}
-
-.fatura-kart-menu-btn {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(4, 10, 24, 0.84);
-  backdrop-filter: blur(10px);
-  color: #E2E8F0;
-  font-size: 0.78rem;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
-}
-.fatura-kart-menu-btn:hover { background: rgba(14, 30, 58, 0.96); color: #FFFFFF; }
-
-.fatura-kart-adet-rozet {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.5rem;
-  border-radius: 6px;
-  background: rgba(56, 189, 248, 0.14);
-  color: #E2E8F0;
-  font-size: 0.7rem;
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.fatura-kart-govde {
-  padding: 1rem;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  min-width: 0;
-}
-
-.fatura-kart-kod-satir {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #94A3B8;
-}
-.fatura-model {
-  color: #38BDF8;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-.fatura-ad {
-  font-size: 0.94rem;
-  font-weight: 800;
-  line-height: 1.32;
-  color: #FFFFFF;
-  min-height: 2.5rem;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.fatura-detay-serit {
-  width: 100%;
-  border: 0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.045);
-  padding: 0.5rem 0.72rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  text-align: left;
-  color: #CBD5E1;
-  font-size: 0.72rem;
-  cursor: pointer;
-  transition: background 0.16s ease;
-}
-.fatura-detay-serit:hover { background: rgba(255, 255, 255, 0.085); }
-.fatura-detay-serit > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fatura-detay-serit > strong { color: #38BDF8; font-weight: 800; flex-shrink: 0; }
-
-.fatura-birlestir-kutu {
-  display: grid;
-  gap: 0.45rem;
-  padding: 0.65rem;
-  border-radius: 14px;
-  background: rgba(251, 191, 36, 0.09);
-  border: 1px solid rgba(251, 191, 36, 0.25);
-  font-size: 0.72rem;
-  color: #FDE68A;
-}
-.fatura-birlestir-kutu p { margin: 0; line-height: 1.4; }
-.fatura-birlestir-butonlar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
-
-/* Alt Fiyat + Onay Bloğu (Tüm kartlarda milimetrik hiza) */
-.owner-shell .fatura-kart-alt {
-  margin-top: auto;
-  padding-top: 0.75rem;
-  display: grid;
-  gap: 0.6rem;
-}
-
-.fatura-fiyat-izgara {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-.fatura-alis-kutu {
-  padding: 0.52rem 0.7rem;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.038);
-  display: grid;
-  gap: 0.18rem;
-}
-.fatura-alis-kutu span {
-  font-size: 0.62rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #94A3B8;
-}
-.fatura-alis-kutu strong {
-  font-size: 0.84rem;
-  font-weight: 800;
-  color: #E2E8F0;
-  font-variant-numeric: tabular-nums;
-}
-
-.owner-shell .fatura-fiyat {
-  padding: 0.52rem 0.7rem;
-  border-radius: 13px;
-  background: rgba(4, 10, 24, 0.9);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  display: grid;
-  gap: 0.18rem;
-  margin: 0;
-}
-.owner-shell .fatura-fiyat:focus-within {
-  box-shadow: 0 0 0 2px rgba(37, 164, 252, 0.65);
-}
-.fatura-satis-etiket {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.62rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #38BDF8;
-}
-.fatura-kar-rozet { color: #34D399; font-variant-numeric: tabular-nums; }
-.fatura-satis-giris-satir {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-.owner-shell .fatura-fiyat input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: #FFFFFF;
-  font-size: 0.9rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-.owner-shell .fatura-fiyat input:focus { outline: none; }
-.fatura-tl-birim { font-size: 0.68rem; font-weight: 700; color: #94A3B8; }
-
-.owner-shell .fatura-onay {
-  width: 100%;
-  padding: 0.68rem 0.9rem;
-  border: 0;
-  border-radius: 13px;
-  background: linear-gradient(135deg, #25A4FC 0%, #1F70F5 100%);
-  color: #FFFFFF;
-  font-size: 0.8rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 22px rgba(31, 112, 245, 0.36);
-  transition: transform 0.18s ease, box-shadow 0.2s ease;
-}
-.owner-shell .fatura-onay:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 12px 28px rgba(37, 164, 252, 0.48);
-}
-.owner-shell .fatura-onay-acik {
-  background: rgba(16, 185, 129, 0.2);
-  color: #A7F3D0;
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.48);
-}
-.owner-shell .fatura-onay-acik:hover:not(:disabled) {
-  background: rgba(16, 185, 129, 0.28);
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.65);
-}
-
-.fatura-eksikler {
-  margin: 0;
-  padding-left: 1rem;
-  font-size: 0.7rem;
-  color: #FCD34D;
-  display: grid;
-  gap: 0.2rem;
-}
-
-.owner-shell .fatura-duzelt {
-  padding: 0.5rem 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-  font-size: 0.73rem;
-  color: #CBD5E1;
-}
-.owner-shell .fatura-duzelt summary { cursor: pointer; font-weight: 700; color: #94A3B8; }
-.owner-shell .fatura-duzelt label { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
-.owner-shell .fatura-duzelt input { min-width: 0; width: 100%; padding: 0.45rem 0.6rem; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: rgba(4, 10, 24, 0.88); color: #F8FAFC; }
-.owner-shell .fatura-duzelt button { min-height: 36px; margin-top: 0.5rem; font-weight: 700; color: #38BDF8; }
-.fatura-eslesme { margin-top: 0.45rem; font-size: 0.72rem; color: #CBD5E1; line-height: 1.45; }
-.fatura-eslesme a { color: #38BDF8; text-decoration: underline; }
-.fatura-adaylar { margin: 0.45rem 0 0; padding-left: 1rem; display: grid; gap: 0.35rem; font-size: 0.72rem; }
-.fatura-adaylar a { color: #7DD3FC; text-decoration: underline; }
-
-/* ─── Yüzen Alt Yayın Kapsülü ─────────────────────────────────── */
-.owner-shell .fatura-alt-cubuk {
-  position: sticky;
-  bottom: calc(var(--vx-app-bottom-nav-height, 0px) + env(safe-area-inset-bottom) + 1.25rem);
-  z-index: 25;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.85rem 1.1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  background: rgba(6, 15, 32, 0.92);
-  backdrop-filter: blur(22px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 44px rgba(2, 6, 18, 0.7);
-}
-.fatura-alt-cubuk-ic {
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  width: 100%;
-}
-.fatura-yayin-sol { display: flex; align-items: center; gap: 0.7rem; min-width: 0; flex: 1 1 170px; }
-.fatura-yayin-sayac {
-  min-width: 44px;
-  height: 38px;
-  padding: 0 0.55rem;
-  border-radius: 12px;
-  background: rgba(52, 211, 153, 0.18);
-  color: #6EE7B7;
-  font-size: 0.82rem;
-  font-weight: 900;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-.fatura-yayin-sag { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-shrink: 0; }
-
-/* ─── Ortak Düğmeler ──────────────────────────────────────────── */
-.owner-shell .fatura-birincil {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 40px;
-  border: 0;
-  border-radius: 12px;
-  padding: 0.6rem 1.05rem;
-  background: linear-gradient(135deg, #25A4FC 0%, #1F70F5 100%);
-  color: #FFFFFF;
-  font-size: 0.8rem;
-  font-weight: 800;
-  text-decoration: none;
-  cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 22px rgba(31, 112, 245, 0.36);
-  transition: transform 0.18s ease, box-shadow 0.2s ease;
-}
-.owner-shell .fatura-birincil:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 12px 28px rgba(37, 164, 252, 0.48);
-}
-
-.owner-shell .fatura-ikincil {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 38px;
-  border: 0;
-  border-radius: 12px;
-  padding: 0.52rem 0.9rem;
-  background: rgba(255, 255, 255, 0.065);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  color: #E2E8F0;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
-}
-.owner-shell .fatura-ikincil:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
-
-/* ─── Yüzen Sağ Alt Arka Plan İzleme Kapsülü ──────────────────── */
-.fatura-bg-kapsul {
-  position: fixed;
-  right: 1.25rem;
-  bottom: calc(var(--vx-app-bottom-nav-height, 0px) + 1.25rem);
-  z-index: 45;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.72rem 1rem;
-  border: 1px solid rgba(56, 189, 248, 0.38);
-  border-radius: 18px;
-  background: rgba(7, 17, 34, 0.92);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 18px 42px rgba(2, 6, 18, 0.65);
-  color: #FFFFFF;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.18s ease, transform 0.18s ease;
-}
-.fatura-bg-kapsul:hover { border-color: rgba(56, 189, 248, 0.75); transform: translateY(-2px); }
-.fatura-bg-kapsul strong { display: block; font-size: 0.78rem; font-weight: 800; }
-.fatura-bg-kapsul span { display: block; font-size: 0.7rem; color: #7DD3FC; }
-
-/* ─── Sağdan Açılan Detay & Düzeltme Çekmecesi ────────────────── */
-.fatura-cekmece-perde {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: rgba(2, 6, 18, 0.74);
-  backdrop-filter: blur(6px);
-  display: flex;
-  justify-content: flex-end;
-}
-.fatura-cekmece {
-  width: min(100%, 430px);
-  height: 100%;
-  padding: 1.35rem;
-  background: linear-gradient(180deg, rgba(14, 30, 58, 0.96) 0%, rgba(5, 12, 28, 0.99) 100%);
-  box-shadow: -20px 0 60px rgba(2, 6, 18, 0.75);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  animation: fatura-cekmece-gir 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-@keyframes fatura-cekmece-gir {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-.fatura-cekmece-ust {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-bottom: 0.95rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.fatura-cekmece-goz { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #38BDF8; }
-.fatura-cekmece-ust h4 { margin: 0.2rem 0 0; font-size: 1.05rem; font-weight: 900; color: #FFFFFF; }
-.fatura-cekmece-kapat {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.07);
-  color: #CBD5E1;
-  cursor: pointer;
-}
-.fatura-cekmece-kapat:hover { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
-.fatura-cekmece-govde { padding-top: 1rem; flex: 1; }
-.fatura-cekmece-bloklar { display: grid; gap: 0.95rem; }
-.fatura-cekmece-gorsel-kutu { border-radius: 16px; overflow: hidden; background: #ffffff; aspect-ratio: 4 / 3; padding: 0.65rem; box-sizing: border-box; }
-.fatura-cekmece-gorsel { width: 100%; height: 100%; object-fit: contain; display: block; }
-.fatura-cekmece-gorselsiz { border-radius: 16px; aspect-ratio: 16 / 10; background: rgba(255, 255, 255, 0.04); display: grid; place-items: center; color: #94A3B8; font-size: 0.8rem; }
-.fatura-cekmece-kutu { padding: 0.9rem; border-radius: 16px; background: rgba(255, 255, 255, 0.04); display: grid; gap: 0.5rem; font-size: 0.78rem; color: #CBD5E1; }
-.fatura-cekmece-etiket { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #94A3B8; }
-.fatura-cekmece-satir { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
-.fatura-cekmece-satir span, .fatura-cekmece-satir dt { color: #94A3B8; }
-.fatura-cekmece-satir strong, .fatura-cekmece-satir dd { margin: 0; color: #FFFFFF; font-weight: 700; text-align: right; }
-.fatura-cekmece-link { color: #38BDF8; text-decoration: none; }
-.fatura-cekmece-link:hover { text-decoration: underline; }
-.fatura-uyari-renk { color: #FCD34D !important; }
-.fatura-onay-renk { color: #6EE7B7 !important; }
-.fatura-cekmece-ozellikler { margin: 0; display: grid; gap: 0.45rem; }
-.fatura-cekmece-form { display: grid; gap: 0.7rem; padding-top: 0.85rem; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.fatura-cekmece-form label { display: grid; gap: 0.3rem; font-size: 0.75rem; font-weight: 700; color: #CBD5E1; }
-.fatura-cekmece-form input {
-  height: 40px;
-  padding: 0 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  background: #040A18;
-  color: #FFFFFF;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-.fatura-cekmece-form input:focus { outline: none; border-color: #25A4FC; }
-
-.fatura-sonuc-islemleri { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.fatura-vitrin-hazir h4 { margin: 0; font-size: 0.9rem; font-weight: 800; color: #F8FAFC; }
-.fatura-akis button:disabled { cursor: not-allowed; opacity: 0.46; }
-.fatura-akis :is(button, a, input):focus-visible { outline: 2px solid #25A4FC; outline-offset: 3px; }
-
-@media (max-width: 900px) {
-  .fatura-yukleme-grid { grid-template-columns: minmax(0, 1fr); }
-}
-@media (min-width: 901px) {
-  .owner-shell .fatura-alt-cubuk { bottom: 2rem; }
-}
-@media (max-width: 540px) {
-  .fatura-sayfa-sekmeleri { width: 100%; justify-content: space-between; }
-  .fatura-sekme-hap { flex: 1; text-align: center; padding: 0.4rem 0.45rem; font-size: 0.7rem; }
-  .fatura-yayin-sag { width: 100%; }
-  .fatura-yayin-sag > button { flex: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .owner-shell .fatura-akis, .fatura-yukleyici, .fatura-enerji-nokta, .fatura-akan-satir, .fatura-cekmece, .fatura-ilerleme-dolgu--belirsiz, .fatura-asistan-cekirdek-isik, .fatura-3d-yorunge, .fatura-raf-yuva--canli, .fatura-ilerleme-dolgu--belirsiz::after, .fatura-kadran-yay--canli { animation: none; }
-  .owner-shell .fatura-okuma-halka { animation: none; }
-}
-
-.fatura-akan-satir {
   overflow: hidden;
   padding: 0 !important;
   gap: 0 !important;
 }
 .fatura-akan-vitrin-medya {
   position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3;
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
   background: #FFFFFF;
   overflow: hidden;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
 .fatura-akan-vitrin-gorsel {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  padding: 0.5rem;
+  padding: 0.2rem;
   display: block;
 }
 .fatura-akan-vitrin-bekleme {
@@ -1721,39 +891,31 @@
   background: linear-gradient(160deg, rgba(14, 30, 60, 0.96), rgba(7, 16, 34, 0.98));
   display: grid;
   place-items: center;
-  padding: 0.75rem;
+  padding: 0.25rem;
   text-align: center;
-  font-size: 0.72rem;
+  font-size: 0.62rem;
   font-weight: 700;
   color: #7DD3FC;
 }
-.fatura-akan-durum--kose {
-  position: absolute;
-  top: 0.6rem;
-  left: 0.6rem;
-  z-index: 2;
-  background: rgba(4, 10, 24, 0.86);
-  backdrop-filter: blur(8px);
-}
 .fatura-akan-vitrin-govde {
-  padding: 0.85rem 0.95rem 0.95rem;
   display: flex;
   flex-direction: column;
-  gap: 0.42rem;
+  gap: 0.2rem;
   flex: 1;
+  min-width: 0;
 }
 .fatura-akan-marka {
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.09em;
   color: #38BDF8;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .fatura-akan-varyant {
-  font-size: 0.71rem;
+  font-size: 0.68rem;
   font-weight: 600;
   color: #94A3B8;
 }
@@ -1761,10 +923,9 @@
   color: #38BDF8;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.09em;
 }
 
-/* Vixrex Vektör Safir 4 Hareketli Merkez Sahnesi ve Sıfır Kayma (CLS=0) Mobil Yerleşim */
 .fatura-vitrin-tezgah {
   overflow: hidden;
 }
@@ -1773,16 +934,21 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 0.9rem;
+  gap: 0.75rem;
   width: 100%;
 }
 .fatura-vektor-sahne {
   position: relative;
-  width: 168px;
-  height: 168px;
-  display: grid;
-  place-items: center;
+  width: 112px;
+  height: 112px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+.fatura-vektor-sahne--kompakt {
+  width: 44px;
+  height: 44px;
 }
 .fatura-vektor-svg {
   position: absolute;
@@ -1794,59 +960,37 @@
 }
 .fatura-vektor-h1-cekirdek {
   position: absolute;
-  width: 108px;
-  height: 108px;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(20, 125, 255, 0.34) 0%, rgba(56, 189, 248, 0.12) 55%, rgba(4, 10, 24, 0) 76%);
+  background: radial-gradient(circle, rgba(20, 125, 255, 0.3) 0%, rgba(56, 189, 248, 0.1) 55%, rgba(4, 10, 24, 0) 76%);
   pointer-events: none;
   will-change: transform, opacity;
-  animation: fatura-vh1-nefes 3.4s ease-in-out infinite;
+  animation: fatura-vh1-nefes 3.2s ease-in-out infinite;
 }
-.fatura-vektor-h2-ic {
-  animation: fatura-vh2-ic 9s linear infinite;
-}
-.fatura-vektor-h3-orta {
-  animation: fatura-vh3-orta 14s linear infinite;
-}
-.fatura-vektor-h4-dis {
-  animation: fatura-vh4-dis 22s linear infinite;
+.fatura-vektor-halka {
+  animation: fatura-vh-halka-don 2.4s linear infinite;
 }
 .fatura-vektor-asistan-ikon {
   position: relative;
-  z-index: 3;
-  width: 82px;
-  height: 82px;
+  z-index: 2;
   object-fit: contain;
-  filter: drop-shadow(0 10px 20px rgba(20, 125, 255, 0.38));
-  will-change: transform;
-  animation: fatura-vh1-suzul 3.8s ease-in-out infinite;
+  filter: drop-shadow(0 8px 16px rgba(20, 125, 255, 0.35));
 }
 
 @keyframes fatura-vh1-nefes {
-  0%, 100% { transform: scale3d(0.92, 0.92, 1); opacity: 0.72; }
-  50% { transform: scale3d(1.1, 1.1, 1); opacity: 1; }
+  0%, 100% { transform: scale3d(0.94, 0.94, 1); opacity: 0.72; }
+  50% { transform: scale3d(1.06, 1.06, 1); opacity: 1; }
 }
-@keyframes fatura-vh1-suzul {
-  0%, 100% { transform: translate3d(0, 2px, 0); }
-  50% { transform: translate3d(0, -4px, 0); }
-}
-@keyframes fatura-vh2-ic {
-  to { transform: rotate(360deg); }
-}
-@keyframes fatura-vh3-orta {
-  to { transform: rotate(-360deg); }
-}
-@keyframes fatura-vh4-dis {
+@keyframes fatura-vh-halka-don {
   to { transform: rotate(360deg); }
 }
 
 .fatura-sabit-durum-cubuk {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.42rem;
   max-width: 420px;
-  padding: 0.65rem 0.85rem;
-  border-radius: 14px;
+  padding: 0.58rem 0.8rem;
+  border-radius: 13px;
   background: rgba(5, 13, 30, 0.78);
   border: 1px solid rgba(56, 189, 248, 0.2);
 }
@@ -1860,9 +1004,9 @@
 .fatura-sabit-durum-sol {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.42rem;
   min-width: 0;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   color: #E2E8F0;
 }
@@ -1877,17 +1021,7 @@
   filter: brightness(1.08);
 }
 
-.fatura-kart-adres {
-  margin: 0;
-  font-size: 0.71rem;
-  line-height: 1.38;
-  font-weight: 500;
-  color: #94A3B8;
-}
-
 @media (max-width: 540px) {
-  .fatura-vektor-sahne { width: 152px; height: 152px; }
-  .fatura-vektor-asistan-ikon { width: 74px; height: 74px; }
   .fatura-arac-butonlar { width: 100%; }
   .fatura-kar-grup { flex: 1 1 100%; justify-content: space-between; }
   .fatura-yayinla-birincil { flex: 1 1 100%; text-align: center; justify-content: center; }
@@ -1895,9 +1029,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fatura-vektor-h1-cekirdek,
-  .fatura-vektor-h2-ic,
-  .fatura-vektor-h3-orta,
-  .fatura-vektor-h4-dis,
+  .fatura-vektor-halka,
   .fatura-vektor-asistan-ikon {
     animation: none !important;
   }
