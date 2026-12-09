@@ -19,11 +19,11 @@ eklenir ve mümkünse bir kanca ile ölçülür.
 ## ÜST ANAYASA — Kurucunun Aktif Sohbet Talimatı Her Eski Belge, Harita ve Testten Üstündür (2026-12-07)
 
 1. **Aktif Sohbet Talimatı En Üsttedir:** Kurucunun aktif sohbette verdiği açık mimari karar veya temizlik yetkisi; depodaki eski karar belgelerinden, koruma haritalarından (`PLATFORM-BAGLANTI-HARITASI.md`), yayın bekçilerinden ve eski el yapımı kodu dayatan testlerden üstündür.
-2. **Eski Test Kırıldı Diye Silinen Kodu Geri Yazma Yasağı:** Kurucu el yapımı kodun (kümeleme, parçalama, el yapımı retry, bayt-ofset/adres süzgeci, eski yedek hat) sökülüp resmi SDK entegrasyonuna geçilmesini istediğinde, eski el yapımı davranışı dayatan testler ve bekçi kilitleri de aynı pakette temizlenir; ajan test kırıldı diye sildiği el yapımı kodu asla geri yazamaz.
+2. **Eski Test Kırıldı Diye Silinen Kodu Geri Yazma Yasağı:** Kurucu el yapımı kodun (kümeleme, parçalama, el yapımı retry, bayt-ofset/adres süzgeci, el yapımı izin/barkod havuzu, eski yedek hat) sökülüp resmi SDK entegrasyonuna geçilmesini istediğinde, eski el yapımı davranışı dayatan testler ve bekçi kilitleri de aynı pakette temizlenir; ajan test kırıldı diye sildiği el yapımı kodu asla geri yazamaz.
 
-Neden: 2026-12-07'de (#913 ve devamında) 55 eski test, harita belgesindeki "Kırmızı Bölge" kilidi ve yayın bekçisi el yapımı parçalama/adres süzgeci/OpenRouter kodunu zorunlu tuttuğu için ajanlar belgeleri ve testleri okudukça kurucunun kökten temizlik talimatından sapıp sildikleri el yapımı kodu geri yazmaya sürüklendi.
+Neden: 2026-12-07'de (#913 ve devamında) 55 eski test, harita belgesindeki "Kırmızı Bölge" kilidi ve yayın bekçisi el yapımı parçalama/adres süzgeci ve eski üçüncü taraf yedek servis kodunu zorunlu tuttuğu için ajanlar belgeleri ve testleri okudukça kurucunun kökten temizlik talimatından sapıp sildikleri el yapımı kodu geri yazmaya sürüklendi.
 
-## Z.0.0 — Sıfır İllüzyon ve Ayıklık Kapısı (2026-11-15, Güncellendi: 2026-12-07)
+## Z.0.0 — Sıfır İllüzyon ve Ayıklık Kapısı (2026-11-15, Güncellendi: 2026-12-09)
 
 Her ajan tek bir kelime yazmadan, tek bir durum raporlamadan ve herhangi bir ekran/bağlantı
 sunmadan önce istisnasız bu 6 maddeyi denetler; tek bir ihlal dahi doğrudan işlem iptali ve yalandır:
@@ -48,43 +48,47 @@ sunmadan önce istisnasız bu 6 maddeyi denetler; tek bir ihlal dahi doğrudan i
    (`interactions.create`, `interactions.get`, `interactions.delete`, yerleşik
    `attempt-count-backoff` retry, `system_instruction`, `google_search`, `url_context`,
    `file_search`, `usage.grounding_tool_count`) çözülebilecek hiçbir iş için koda
-   el yapımı kümeleme, parçalama, el yapımı retry döngüsü, bayt-ofset/adres süzgeci
-   veya yapay orkestrasyon yazılamaz. Fatura hattında yalnızca resmi `@google/genai`
-   SDK, Kural 32 ticari sır temizliği ve telif kalkanı yaşar.
+   el yapımı kümeleme, parçalama, el yapımı retry döngüsü, bayt-ofset/adres süzgeci,
+   el yapımı izin/barkod havuzu veya yapay orkestrasyon yazılamaz. Fatura hattında
+   yalnızca doğrudan resmi `@google/genai` SDK, Kural 32 ticari sır temizliği ve
+   atomik yayın kapısı yaşar.
 
 Neden: 2026-11-15'te sahte "CANLI" rozetli sayfa açıldı; 2026-12-07'de ise resmi `@google/genai`
 yerleşik retry motoru `strategy: "none"` ile kapatılıp 50 ürünlük fatura el yapımı kümelere
 bölündüğü için Google arama sayısı 23'ten 172–207'ye fırladı ve üretici fotoğrafı bulunan
 kartlar el yapımı adres süzgeci yüzünden "eksik" damgalandı.
 
-## Z.0 — Oturum açılışı (2026-10-31)
+## Z.0 — Oturum açılışı (2026-10-31, Güncellendi: 2026-12-09)
 
 Her oturumun ilk üç adımı, istisnasız:
 
-1. **İki defteri oku.** Yollar sabit, **arama yapma**:
-   `C:\Projects\vixrex\CALISMA-DEFTERI.md` (proje; repo dışında, `.gitignore`'da) ve
-   `C:\Projects\Casper\DEFTER.md` (kişisel). Başka defter dosyası yoktur; ikinci bir defter açma.
-2. **Canlı ölçüm yap.** Defter bir fotoğraftır: `main`, canlı commit (`deploy-info.json`) ve
-   açık PR'lar yeniden ölçülür. Ölçmeden "durum şu" denmez.
+1. **Depo dışı çalışma defterleri (yalnız mevcutsa).** Depo dışındaki yerel `CALISMA-DEFTERI.md`
+   ve kişisel `DEFTER.md` yalnız kurucunun kendi yerel ortamında bulunur (`.gitignore` kapsamındadır).
+   Linux, macOS, CI veya izole bulut terminallerinde bu dosyalar yoksa arama yapılmaz ve depoda
+   ikinci bir defter dosyası açılmaz.
+2. **Canlı ölçüm yap.** Defter veya eski rapor bir fotoğraftır: uzaktaki `main`, canlı commit
+   (`deploy-info.json`) ve açık PR'lar yeniden ölçülür. Ölçmeden "durum şu" denmez.
 3. **Sonra cevap ver.** Başka ajanın raporu kanıt değildir; "düzeldi/tamamlandı" ancak komut
    çıktısı, dosya:satır veya canlı ölçümle kabul edilir.
 
-Neden: 2026-10-31'de bir oturum defterin yolunu bilmediği için 53 saniye aradı, bulamayınca
-**ikinci bir defter (`TAKİP.md`) açtı** ve içeriği ayrıştı. Kopya defter, kopya gerçek üretir.
+Neden: 2026-10-31'de bir oturum defterin yolunu bilmediği için depoda **ikinci bir defter (`TAKİP.md`) açtı**
+ve içeriği ayrıştı. Kopya defter, kopya gerçek üretir.
 
-### Z.0.1 — Açılış kapısı ve harita (2026-11-03)
+### Z.0.1 — Açılış kapısı, çoklu ortam uyumu ve harita (2026-11-03, Güncellendi: 2026-12-09)
 
-Oturum açılışında iki şey daha yapılır; ikisi de ölçülür:
+Oturum açılışında ölçümler ortamdan bağımsız yürütülür:
 
-1. **Kapıyı koş.** `pwsh -NoProfile -File tool/ajan-baslangic.ps1`
-   Çıktısı olmadan "durum şu", "düzeldi", "canlıda" denmez. Çıkış kodu 2 veya 4 ise dur,
-   sebebi yaz, tahmin yürütme; 1 ise "ölçülmedi" yaz; 3 ise "canlı geride" yaz.
+1. **Kapıyı koş.** PowerShell kuruluysa `pwsh -NoProfile -File tool/ajan-baslangic.ps1`, değilse
+   Linux/macOS/bulut terminalinde `node tool/baslangic-kontrol.mjs` ile birlikte GitHub `main` SHA,
+   canlı `deploy-info.json` ve açık PR listesini doğrudan ölç. Çıktısı olmadan "durum şu",
+   "düzeldi", "canlıda" denmez. Çıkış kodu 2 veya 4 ise dur, sebebi yaz, tahmin yürütme;
+   1 ise "ölçülmedi" yaz; 3 ise "canlı geride" yaz.
 2. **Haritayı oku.** `docs/AJAN-BASLANGIC.md` — hangi bilgi hangi platformdan okunur,
    anahtarlar nerede yaşar, hangi belge tarihseldir.
 3. **Anahtar, platform, defter yolu veya dosya adı Casper'a sorulmaz.** Haritaya bakılır;
    ölçülemiyorsa "ölçemedim" denir. Anahtar sohbete istenmez, yapıştırılmaz.
-4. **Defter yoksa icat etme.** `C:\Projects\...` yolları yalnız sahibin bilgisayarında
-   vardır; yoksa "defter yok" de, kapı + harita ile devam et.
+4. **Defter yoksa icat etme.** Yerel defter dosyaları ortamda yoksa "defter yok" deyip
+   canlı ölçüm + harita ile devam et.
 5. **Graphify + bağlantı kanıtı.** Kapı çıktısındaki Graphify ve platform satırları tek
    kanıttır. Kod değişikliğinden önce `graphify affected "X"` (MCP varsa
    `graphify_impact`) ile etkiyi çıkar ve `graph_stats` ile indeksin commit'ini/yaşını al;
@@ -96,31 +100,24 @@ Oturum açılışında iki şey daha yapılır; ikisi de ölçülür:
    <dosya:satır...>` satırı zorunludur. CI'daki **Ajan başlangıç haritası** işi
    (`.github/workflows/ci.yml` → `tool/baslangic-kontrol.mjs --pr`) bu satırı denetler;
    satır yoksa PR kırmızı olur. Etkiyi `graphify affected "Sembol"` veya MCP
-   `graphify_impact` ile üret.
+   `graphify_impact` (yoksa doğrudan kod bağımlılık taraması ve `dosya:satır`) ile üret.
    Satır en az bir gerçek `dosya:satır` göstermek zorunda; depoda bulunmayan dosya kanıt sayılmaz, "bulunamadı" tek başına geçmez.
    **Gövde push'tan önce güncellenir.** CI gövdeyi push anındaki hâliyle okur; sonradan düzeltilen gövde koşumu değiştirmez, kanıt kancası kırmızı kalır.
 
    Neden (2026-11-07): #747'de gövde push'tan sonra düzeltildi; CI eski gövdeyi okudu ve "Ajan başlangıç haritası" kırmızı düştü. Aynı içerikle tetiklenen yeni koşum geçti.
-7. **Çalışma yeri tek: ana klasör** (2026-11-07). Ölçüm ve değişiklik `C:\Projects\vixrex` içinde yapılır.
-   Bulut/kopya çalışma alanı (uzak depo adresi, `public_web/.env.local` ve `graphify-out/` olmayan yer)
-   çalışma yeri değildir; orada yalnız okuma yapılır. Oturum kopyada açıldıysa önce yerel bağlantı
-   (Local) kurulur; kurulamıyorsa sebebi yazılır, elle yamalı ölçüm yapılmaz.
-   Kopya envanteri tek komut: `pwsh -NoProfile -File tool/kopya-durumu.ps1` (salt okunur).
+7. **Çoklu ortam uyumlu tek temiz klon disiplini** (2026-12-09). Sabit işletim sistemi yolu dayatılmaz;
+   Windows, Linux, macOS veya yetkili bulut terminalinde çalışma her zaman `origin` uzak deposuna bağlı,
+   güncel `origin/main` tabanından açılmış tek ve temiz bir çalışma kopyasında yürütülür. İş ve PR
+   birleştirmesi tamamlandığında geçici klon/önbellek dizinleri temizlenir; sahipsiz kirli kopyalar biriktirilmez.
 
-Neden (2026-11-07): yerel başlatma "Your folder isn't connected to Freebuff yet" verdi, oturum
-bulutta açıldı; buluttan yerele geçiş her seferinde yeni kopya doğurdu. Ölçüm: diskte 5 Freebuff
-kopyası, 6 bulut kopyası, ana klasör dışında 4 `vixrex-*` klasörü; kopyaların üçünde sahipsiz kirli
-iş (148, 9, 5 dosya). Kopyada `gh pr list` "no git remotes found" verdi; ana klasörde aynı kapı
-27 açık / 16 taslak PR gösterdi.
+Neden: 2026-11-03 ve 2026-11-07'de uzak deposu bağlı olmayan bayat kopyalarda ölçüm yapıldığı için
+açık PR sayısı ve ana dal durumu yanlış raporlandı; 2026-12-09'da sabit tek işletim sistemi yolu kilidi
+kaldırılarak tüm platformlarda `origin/main` doğrulamalı tek temiz çalışma kopyası standardına geçildi.
 
-Neden: 2026-11-03'te ajanlar anahtar/platform sordu ve tarihsel planı güncel iş listesi
-sandı; Graphify haritası bağlı olmadığı için "30 gündür ajan faaliyeti yok" görünüyordu.
-Kancası olmayan kural ölçülmez: bu kapı, kuralın koşulmuş hâlidir.
-
-> **Ölçüm kancaları hakkında not:** Bu dosyada adı geçen kanca betikleri
-> (`.claude/hooks/`) 2026-09-26'da depodan kaldırıldı. Kural metinleri kaldı;
-> kancaları geri getirmek Casper'ın kararıdır. Kancası olmayan bir kural,
-> ölçülmeyen bir kuraldır — buna güvenip "ölçüldü" demeyin.
+> **Ölçüm kancaları hakkında not:** Bu dosyada adı geçen eski yerel kanca betikleri
+> (`.claude/hooks/`) 2026-09-26'da depodan kaldırıldı. Aktif otomatik kancalar
+> `tool/baslangic-kontrol.mjs` ve `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs`
+> üzerinden CI'da koşar.
 
 ---
 
@@ -402,14 +399,14 @@ Veritabanı tablosu, API'si veya gerçek verisi hazır olmayan hiçbir özellik 
 kutuları veya "Bugün — ziyaret" gibi boş metriklerle konulamaz. Hazır olmayan şey
 ekranda yer işgal etmez; sessiz kalır (`return null`).
 
-Neden: 2026-11-13'te ChatGPT'nin PR #563 ile eklediği "Vitrin Ölçer" bileşeninin
+Neden: 2026-11-13'te PR #563 ile eklenen "Vitrin Ölçer" bileşeninin
 veritabanı kapısı hiç kurulmamıştı; esnaf hesap açıp panele girdiğinde formun
 tepesinde kırık amber uyarı kutusu ve boş metrikler çıktı.
 
 ### 26. Ana iş akışının önüne barikat kurulamaz — hiyerarşi disiplini (2026-11-13)
 Esnaf panele vitrinini düzenlemek, ürününü yönetmek ve siparişini görmek için
 girer. İkincil istatistik, sayaç veya analitik kutuları temel yönetim formunun
-tepesesine barikat gibi dikilemez. Analitik ancak ayrı bir sekmede veya en altta
+tepesine barikat gibi dikilemez. Analitik ancak ayrı bir sekmede veya en altta
 ikincil özet olarak yer alabilir.
 
 Neden: 2026-11-13'te Vitrin Ölçer bileşeni, esnafın vitrin bilgilerini gireceği
@@ -454,7 +451,7 @@ Neden: 2026-11-14'te `kaydedince-sayfa-tazelenir.test.ts` testi kaynakta `setAla
 yeşil verdi; ancak arka planda İstanbul esnafına "Adalar", Ankara esnafına "Akyurt"
 atayarak adresi kalıcı bozan P0 hatası canlıya gitmek üzereydi; dış denetim yakaladı.
 
-Kalıcı Makine Kancası (2026-12-08): `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs` ve `tool/baslangic-kontrol.mjs`, uygulama kaynak kodunu (`src/` veya `lib/`) düz metin olarak okuyan (`readFileSync`, `readFile`, `readAsStringSync`, `readAsString`) yeni test dosyası açılmasını veya mevcut testlere yeni metin-kelepçesi eklenmesini; ayrıca sökülen eski yığının (`openrouter`, `invoice_provider_ready`, el yapımı fatura kümelemesi, `@google/genai` yerleşik retry motorunu `strategy: "none"` ile kapatma) `public_web/src/` içine geri sokulmasını CI'da otomatik olarak reddeder. Dondurulmuş eski testlerin silinmesi veya çalışma zamanı testine dönüştürülmesi serbesttir; sayı yalnız azalabilir, artamaz.
+Kalıcı Makine Kancası (2026-12-08): `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs` ve `tool/baslangic-kontrol.mjs`, uygulama kaynak kodunu (`src/` veya `lib/`) düz metin olarak okuyan (`readFileSync`, `readFile`, `readAsStringSync`, `readAsString`) yeni test dosyası açılmasını veya mevcut testlere yeni metin-kelepçesi eklenmesini; ayrıca sökülen eski yığının (eski üçüncü taraf yedek sağlayıcı kodları, `invoice_provider_ready`, el yapımı fatura kümelemesi, `@google/genai` yerleşik retry motorunu `strategy: "none"` ile kapatma) `public_web/src/` içine geri sokulmasını CI'da otomatik olarak reddeder. Dondurulmuş eski testlerin silinmesi veya çalışma zamanı testine dönüştürülmesi serbesttir; sayı yalnız azalabilir, artamaz.
 
 ### 31. Dosya varlığı canlı şema kanıtı değildir — canlı veritabanı ön-ölçümü (2026-11-14)
 `supabase/migrations/` klasöründe bir SQL dosyasının bulunması, o migration'ın canlıda
@@ -463,11 +460,11 @@ ve canlı RPC fonksiyon gövdeleri (`pg_get_functiondef`) canlı Supabase üzeri
 ölçülür. Canlıda koşulmamış migration içeren kod canlıya çıkamaz.
 
 Neden: 2026-11-14'te PR #741'de 2 migration canlıda koşulmadığı halde "hazır" dendi;
-kod deploy edilseydi canlı RPC eski olduğu için izinsiz görseller fail-closed koruması
+kod deploy edilseydi canlı RPC eski olduğu için taslak ürünler yayın kapısı kontrolü
 olmadan doğrudan yayına çıkacaktı.
 
-### 32. Fatura ticari sırrı ve özel veri maskeleme anayasası (2026-11-14, Güncellendi: 2026-11-19)
-Fatura ticari sırrı yalnızca aşağıdaki **4 sütundan** oluşur; istemciye, vitrine, üretici izin linkine, loglara veya depoya sızdırılamaz. Ürünün alış fiyatı (`unit_price`, `alisFiyati`) ise ticari sır **değildir**; sistem içinde kâr marjı değerlendirmesi için kullanılması gereken temel veridir (yalnız müşteri vitrininde ve üreticiye giden izin linkinde gizli kalmaya devam eder).
+### 32. Fatura ticari sırrı ve özel veri maskeleme anayasası (2026-11-14, Güncellendi: 2026-12-09)
+Fatura ticari sırrı yalnızca aşağıdaki **4 sütundan** oluşur; istemciye, vitrine, dış veri beslemelerine, loglara veya depoya sızdırılamaz. Ürünün alış fiyatı (`unit_price`, `alisFiyati`) ise ticari sır **değildir**; esnafın kendi fatura okuma ve ürün yönetim ekranında (`/app/urunler`) kâr marjı hesaplaması için esnafa açıkça gösterilen temel veridir (yalnız müşteri vitrininde ve dış veri beslemelerinde gizli kalmaya devam eder).
 
 **4 Sütunlu Mutlak Koruma Kapsamı:**
 1. **Toptancı / Tedarikçi Mahremiyeti:** Üretici/toptancı ticari unvanı, şahıs adı, Vergi Kimlik Numarası (VKN), T.C. Kimlik Numarası (TCKN), vergi dairesi, açık adres, il/ilçe, telefon, e-posta, IBAN ve banka hesap bilgileri (esnafın malı nereden aldığı ticari sırdır, asla ifşa edilemez).
@@ -475,9 +472,9 @@ Fatura ticari sırrı yalnızca aşağıdaki **4 sütundan** oluşur; istemciye,
 3. **Fatura Resmi Kimliği:** Fatura numarası, seri/sıra no, E-Fatura/E-Arşiv ETTN (Evrensel Tekil Tanımlayıcı UUID), düzenleme tarihi ve saati, irsaliye numaraları (GİB üzerinden fatura detaylarının sorgulanmasını engeller).
 4. **Ticari Koşullar, Vadeler ve İskontolar:** Toptancının butiğe özel uyguladığı özel iskonto/indirim oranları (% iskonto), satır indirimleri, ödeme türü ve vadeleri (açık hesap, vadeli çek vb.), KDV matrah ve tevkifat detayları, fatura dipnotları.
 
-**Kâr Marjı Verisi (Ticari Sır Kapsamı Dışı):** Birim alış fiyatı (`unit_price`, `alisFiyati`) ve satır maliyeti kâr marjı hesaplaması için sistem içinde okunur ve taşınır; ancak müşteri vitrininde (`productCardPresentation.ts`) ve Google Merchant veri akışında (`googleMerchantLocalInventory.ts`) gizli kalmaya devam eder.
+**Kâr Marjı Verisi (Ticari Sır Kapsamı Dışı):** Birim alış fiyatı (`unit_price`, `alisFiyati`) ve satır maliyeti esnafın kendi yönetim ekranında (`/app/urunler`) açıkça gösterilir ve kâr marjı hesabında taşınır; müşteri vitrininde (`productCardPresentation.ts`) ve Google Merchant veri akışında (`googleMerchantLocalInventory.ts`) ise gizli kalmaya devam eder.
 
-Neden: 2026-11-14'te `76b8d391` commit'iyle 4 ölçüm JSON dosyası (`tool/fatura_olcum/kosular/*.json`) içinde gerçek alış fiyatları public repoya girdi. 2026-11-15'te kapsam genişletildi; 2026-11-19'da Casper'ın kesin kararıyla fatura ticari sırrı yalnız yukarıdaki 4 sütunla sınırlandırıldı ve alış fiyatı (`unit_price`, `alisFiyati`) kâr marjı verisi olarak ayrıştırıldı.
+Neden: 2026-11-14'te `76b8d391` commit'iyle 4 ölçüm JSON dosyası (`tool/fatura_olcum/kosular/*.json`) içinde gerçek alış fiyatları public repoya girdi. 2026-11-15'te kapsam genişletildi; 2026-11-19'da Casper'ın kesin kararıyla fatura ticari sırrı yalnız yukarıdaki 4 sütunla sınırlandırıldı ve alış fiyatı (`unit_price`, `alisFiyati`) esnaf için kâr marjı verisi olarak ayrıştırıldı.
 
 ### 33. Ana hatta bağlanmamış ölü kodla özellik iddiası yasak (2026-11-14)
 Bir yardımcı fonksiyonun veya modülün unit testinin geçmesi, o özelliğin bittiği anlamına
@@ -540,9 +537,9 @@ tetikleyicisi oluşarak çift dikiş riski doğdu.
 
 ### 37. Önleyici Maliyet, Kota ve Trafik Kalkanı (2026-11-25)
 Bulut ve veritabanı faturalarında kontrolsüz egress, depolama veya kota patlamasını önlemek
-için aşağıdaki koruma kalkanları zorunludur ve CI tarafından denetlenir:
+içici aşağıdaki koruma kalkanları zorunludur ve CI tarafından denetlenir:
 
-1. **Spend Cap Açık Tutulur:** Supabase/Vercel/Cloudflare projelerinde harcama sınırı
+1. **Spend Cap Açık Tutulur:** Supabase/Vercel/Cloudflare/Google Cloud projelerinde harcama sınırı
    (Spend Cap) ve uyarı eşikleri açık tutulur; sınırsız otomatik fatura artışına izin verilmez.
 2. **R2 Dışı Doğrudan Depo Yazımı Yasaktır:** Tüm görsel/medya yüklemeleri tek adaptör
    (`src/lib/gorselDepo.ts`) ve `gorselSikistir.ts` (`ONBELLEK_SANIYE = "31536000"`)

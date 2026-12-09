@@ -1,7 +1,7 @@
 # VIXREX TASARIM ANAYASASI (`DESIGN.md`)
 
 > **Durum:** Kilitli (Kurucu Kararı — 22 Kasım 2026)  
-> **Kapsam:** `vixrex.com` karşılama, `/kesfet`, `/giris`, `/app` (Esnaf Paneli), `/v/[slug]` (Dijital Vitrin), `/izin-talebi/[token]` (Üretici Onay Portalı) ve Flutter mobil uygulaması.  
+> **Kapsam:** `vixrex.com` karşılama, `/kesfet`, `/giris`, `/app` (Esnaf Paneli), `/v/[slug]` (Dijital Vitrin) ve Flutter mobil uygulaması.  
 > **Bağlayıcılık:** Bu dosya Vixrex'in görsel ve arayüz anayasasıdır. Hiçbir yapay zeka ajanı veya geliştirici, kurucunun açık onayı olmadan buradaki 6 çekirdek kararı, renk tokenlarını, logo kaynağını veya yasaklar listesini değiştiremez.
 
 ---
@@ -10,9 +10,9 @@
 
 1. **Tek Marka Mavisi (`#147DFF`) Her Yerde:** Karşılama, Keşfet, Esnaf Paneli ve Dijital Vitrin arasında renk bölünmesi yoktur. Tüm birincil butonlar, aktif durumlar, bağlantılar ve marka parıltıları tek ana mavi **`#147DFF`** üzerinden çalışır. Eski `#38A0E4` vitrin mavisi ve `rgba(56, 160, 228, ...)` gölgeleri yeni kodda kullanılmaz ve kademeli olarak `#147DFF` ailesine taşınır.
 2. **Koyu Lacivert Vitrin ve Panel (Varsayılan ve Tek Tema):** Dijital vitrin (`/v/[slug]`) ve esnaf paneli (`/app`) koyu lacivert tasarım dilini korur (`#050B1A` / `#08132D` / `#0B1730`). Beyaz arka planlı klasik e-ticaret temasına geçilmez.
-3. **Tek Resmi Logo — Orijinal Kristal V Maskot + `Vixrex`:** Canlı karşılama ekranının sağ altında duran orijinal kristal V maskotu tek resmi görsel kaynaktır. Tüm sayfalarda (Karşılama, Keşfet, Giriş, Panel, Vitrin, Üretici Portalı) yalnızca bu maskot ve yanında `Vixrex` marka yazısı kullanılır.
+3. **Tek Resmi Logo — Orijinal Kristal V Maskot + `Vixrex`:** Canlı karşılama ekranının sağ altında duran orijinal kristal V maskotu tek resmi görsel kaynaktır. Tüm sayfalarda (Karşılama, Keşfet, Giriş, Panel, Vitrin) yalnızca bu maskot ve yanında `Vixrex` marka yazısı kullanılır.
 4. **Ürün Kartı Birincil Aksiyonu — "Bugün Rafta Ayırt" + "WhatsApp'tan Sor" Önde:** Vixrex bir kargo pazaryeri değil, mahalle esnafının dijital vitrinidir. Ürün kartı ve ürün detayında birincil aksiyonlar sırasıyla **`Bugün Rafta Ayırt`** (Adıma Ayırt) ve **`WhatsApp'tan Sor`** butonlarıdır; sepet/listeye ekleme ikincil aksiyon olarak kalır.
-5. **Üstte %50 Geniş Resmi Marka Rafı (Üretici ↔ Esnaf Köprüsü):** Faturayla doğrulanmış ve üretici izni/kataloğu bağlı markalar (ör. Alize, İzeltaş), vitrinin üst bölümünde mağaza kimliğinin hemen altında, standart ürün raflarına göre **%50 daha geniş** özel **"Resmi Katalogdan Doğrulanmış"** rafı olarak öne çıkarılır. Mağazanın diğer ürünleri bu rafın altında standart ızgarada listelenir.
+5. **Üstte %50 Geniş Resmi Marka Rafı (Üretici ↔ Esnaf Köprüsü):** Faturayla doğrulanmış resmi katalog markaları (ör. Alize, İzeltaş), vitrinin üst bölümünde mağaza kimliğinin hemen altında, standart ürün raflarına göre **%50 daha geniş** özel **"Resmi Katalogdan Doğrulanmış"** rafı olarak öne çıkarılır. Mağazanın diğer ürünleri bu rafın altında standart ızgarada listelenir.
 6. **Görsel Atmosfer — Hafif Canlı Mavi Vurgulu Modern:** Mevcut Vixrex panelindeki temiz, koyu lacivert ve hafif canlı mavi vurgulu modern çizgi korunur. Kontrolsüz neon, çok renkli gökkuşağı gradyanları veya aşırı parlak animasyonlar yasaktır.
 
 ---
@@ -89,7 +89,7 @@ Her sayfa ve bileşen aşağıdaki üç genişlikte yatay taşma (`overflow-x = 
 ### 5.3. Ürün Kartı Anatomisi ve Görsel Kalite Standardı
 - **Tek Ürün = Tek Kart:** Aynı marka + normalize ürün adı + adet + varyant imzasına sahip kayıtlar tek kartta birleşir (`ayniUrunMu`); farklı barkoda (GTIN) sahip iki ürün asla birleştirilmez.
 - **Görsel Çözünürlük Tabanı:** `shared/product_image_policy.json` uyarınca ürün görselinin kısa kenarı **en az `1200 px`** olmalıdır. Mobil `390 px` ekranda 2x kart görseli en az `326×408 px` netliğinde sunulur.
-- **Telif Kilitli Ürünler:** Üretici onayı bekleyen ürünlerde dev boş gri/siyah kutular gösterilmez; kompakt, temiz bilgi satırı ve tek tıkla üretici onay akışı bağlantısı sunulur.
+- **Görselsiz Kart Düzeni:** Fotoğrafı henüz yüklenmemiş ürünlerde dev boş gri/siyah kutular gösterilmez; kompakt ve temiz kart düzeni korunur.
 - **Kart Aksiyon Sırası:**
   1. **`Bugün Rafta Ayırt`** (birincil `#147DFF` buton)
   2. **`WhatsApp'tan Sor`** (ikincil yeşil/kontrastlı hızlı erişim)
