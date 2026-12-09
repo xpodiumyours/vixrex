@@ -921,7 +921,7 @@ export function useOwnerActions({
       if ((taslakUrunSayisi ?? 0) > 0) {
         mesajEkle(
           "asistan",
-          `Faturadan gelen ${taslakUrunSayisi} taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.`
+          `Faturadan gelen ${taslakUrunSayisi} taslak ürün kartın şu an müşterilere kapalı. Fiyat onayı ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.`
         );
       }
       const yeniSlug = typeof govde?.slug === "string" ? govde.slug.trim() : "";

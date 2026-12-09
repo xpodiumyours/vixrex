@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
     },
     p_evidence: kanit.kanit,
     p_candidates: kanit.aday,
-    p_rights: kanit.gorsel,
+    p_rights: [],
     p_discovery: is.data.discovery_state ?? {},
   });
 

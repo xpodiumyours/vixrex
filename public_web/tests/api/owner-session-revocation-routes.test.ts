@@ -35,7 +35,6 @@ import { POST as invoice } from "@/app/api/fatura-oku/route";
 import { GET as faturaIslemGet, PUT as faturaIslemPut } from "@/app/api/fatura-islem/route";
 import { POST as faturaEslestirmePost } from "@/app/api/fatura-eslestirme/route";
 import { POST as faturaSatirDuzeltPost } from "@/app/api/fatura-satir-duzelt/route";
-import { POST as izinTalebiPost } from "@/app/api/izin-talebi/route";
 import { POST as faturaYayinlaPost } from "@/app/api/fatura-yayinla/route";
 import { POST as faturaAlisverisTeyitPost } from "@/app/api/fatura-alisveris-teyit/route";
 
@@ -129,7 +128,7 @@ describe("#611: iptal edilmiş fakat çerezi geçerli görünen oturum", () => {
     expect(m.admin.mock.results[0]?.value.from).not.toHaveBeenCalled();
   });
 
-  it("fatura-eslestirme, fatura-satir-duzelt ve izin-talebi POST isteklerinde 401 döner", async () => {
+  it("fatura-eslestirme ve fatura-satir-duzelt POST isteklerinde 401 döner", async () => {
     const uuid1 = "22222222-2222-4222-8222-222222222222";
     const eslestirmeRes = await faturaEslestirmePost(
       new NextRequest("http://localhost/api/fatura-eslestirme", {
@@ -158,20 +157,7 @@ describe("#611: iptal edilmiş fakat çerezi geçerli görünen oturum", () => {
       }),
     );
     expect(duzeltRes.status).toBe(401);
-
-    const izinRes = await izinTalebiPost(
-      new NextRequest("http://localhost/api/izin-talebi", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug: "esnaf",
-          brand: "Tutku",
-          lineIds: [uuid1],
-        }),
-      }),
-    );
-    expect(izinRes.status).toBe(401);
-    expect(m.active).toHaveBeenCalledTimes(3);
+    expect(m.active).toHaveBeenCalledTimes(2);
     expect(m.admin.mock.results[0]?.value.from).not.toHaveBeenCalled();
     expect(m.admin.mock.results[0]?.value.rpc).not.toHaveBeenCalled();
   });

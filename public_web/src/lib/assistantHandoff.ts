@@ -156,7 +156,7 @@ const EDIT_PROMPT =
   "Değiştirmek istediğin yazıya vitrinde tıkla — buradan düzenleriz.";
 
 export function yeniYayinlandiTaslakMesaji(taslakUrunSayisi: number): string {
-  return `Vitrinin yayınlandı! Faturadan gelen ${taslakUrunSayisi} taslak ürün kartın şu an müşterilere kapalı. Üretici görsel izni ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.`;
+  return `Vitrinin yayınlandı! Faturadan gelen ${taslakUrunSayisi} taslak ürün kartın şu an müşterilere kapalı. Fiyat onayı ve ürün yayını için Ürünlerim sayfasını kullanabilirsin.`;
 }
 
 function readinessMessages(

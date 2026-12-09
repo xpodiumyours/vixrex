@@ -36,7 +36,6 @@ function girdi(satirlar: EslesmisFaturaSatiri[]): IslemKaydiGirdisi {
       anahtar: "seher-mensucat",
       alan: "sehermensucat.com",
       platform: "",
-      izinDurumu: "yok",
       kaynak: "https://sehermensucat.com",
     },
     satirlar,
@@ -92,13 +91,13 @@ describe("fatura işlem kaydı tek transaction", () => {
     m.rpc.mockResolvedValue({ data: { success: true }, error: null });
     expect(await islemKaydet(girdi([satir({})]))).toBeNull();
   });
-  it("katalog kanıtı ve izin belirsizliği doğru kayda hazırlanır", () => {
+  it("katalog kanıtı ve kaynak adayı doğru kayda hazırlanır", () => {
     const kayit = satirKanitKayitlari("line-1", satir({ sonuc: "kanitli", katalog: {
-      firma: "Seher", kaynakFirma: "Seher", dayanak: "kod", izinDurumu: "bekliyor", resmiAd: "Resmî model",
+      firma: "Seher", kaynakFirma: "Seher", dayanak: "kod", resmiAd: "Resmî model",
       marka: "Seher", aciklama: "Ürün bilgisi", kaynak: "https://firma.example/ELT1302",
       gorseller: ["https://firma.example/model.jpg"], gorselAdaylari: ["https://firma.example/model.jpg"],
     }}), "site");
     expect(kayit.kanit).toContainEqual(expect.objectContaining({ field_name: "urun_adi", value_text: "Resmî model", strength: "strong" }));
-    expect(kayit.gorsel).toEqual([expect.objectContaining({ usage_status: "unknown", line_id: "line-1" })]);
+    expect(kayit.aday).toEqual([expect.objectContaining({ url: "https://firma.example/ELT1302", line_id: "line-1" })]);
   });
 });

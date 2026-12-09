@@ -367,7 +367,6 @@ describe("Yol 1 — 3) batch/route.ts hızlandırma, telif kanıtı koruma ve 5'
         depoUrl: DEPO_URL,
         kaynakGorsel: URETICI_URL,
         kaynakSayfa: "https://alize.com.tr/puffy",
-        izinDurumu: "unknown",
       },
     ];
     m.mevcutUrunler.set("urun-mevcut-1", {
@@ -444,7 +443,7 @@ describe("Yol 1 — 3) batch/route.ts hızlandırma, telif kanıtı koruma ve 5'
       image_urls: [DEPO_URL],
       fatura_kanit: {
         gorselDurumu: "depoda",
-        gorselKaynaklari: [{ depoUrl: DEPO_URL, kaynakGorsel: URETICI_URL, izinDurumu: "unknown" }],
+        gorselKaynaklari: [{ depoUrl: DEPO_URL, kaynakGorsel: URETICI_URL, }],
       },
     });
     m.satirlar.set(0, {
@@ -565,7 +564,7 @@ describe("Yol 1 — 3) batch/route.ts hızlandırma, telif kanıtı koruma ve 5'
         image_urls: [depoUrl],
         fatura_kanit: {
           gorselDurumu: "depoda",
-          gorselKaynaklari: [{ depoUrl, kaynakGorsel: URETICI_URL, izinDurumu: "unknown" }],
+          gorselKaynaklari: [{ depoUrl, kaynakGorsel: URETICI_URL, }],
         },
       });
       m.satirlar.set(i, {

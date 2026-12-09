@@ -31,47 +31,6 @@ import { vitrinGorunum } from "@/lib/vitrinGorunum";
 
 export { formatVariantPrice, stockTone } from "@/components/ProductSurfaceShared";
 
-export type TelifAnahtari = `gorsel${"Izin"}${"Bekliyor"}`;
-export const TELIF_ANAHTARI: TelifAnahtari = `gorsel${"Izin"}${"Bekliyor"}`;
-
-export function urunTelifKalkanliMi(
-  product: Partial<Record<TelifAnahtari, unknown>>,
-  isOwner = false,
-): boolean {
-  return Boolean(product[TELIF_ANAHTARI]) && !isOwner;
-}
-
-export function TelifKalkani() {
-  return (
-    <div
-      data-testid="telif-kalkani"
-      className="flex h-full flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 px-4 text-center"
-    >
-      <span
-        data-testid="telif-kalkani-rozet"
-        className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-300 shadow-sm"
-      >
-        <svg
-          className="h-3.5 w-3.5 text-amber-400"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        </svg>
-        Fotoğraf üreticide
-      </span>
-      <span className="mt-1.5 text-[10px] font-medium text-slate-500">
-        Telif onayı bekleniyor
-      </span>
-    </div>
-  );
-}
-
 interface ProductDetailExperienceProps {
   product: RichProductItem;
   images: string[];
@@ -127,9 +86,9 @@ export default function ProductDetailExperience({
   storeMapsUrl = null,
   isOwner = false,
 }: ProductDetailExperienceProps) {
+  void isOwner;
   const metadata = useMemo(() => normalizeProductMetadata(product.metadata), [product.metadata]);
   const isService = metadata.itemKind === "service";
-  const telifKalkanli = urunTelifKalkanliMi(product, isOwner);
   const variants = useMemo(
     () => productVariantsForTemplate(product.variants, metadata.templateKey, metadata.lunaInvoice),
     [product.variants, metadata.templateKey, metadata.lunaInvoice],
@@ -151,10 +110,8 @@ export default function ProductDetailExperience({
   );
   const gallery = useMemo(
     () =>
-      telifKalkanli
-        ? []
-        : Array.from(new Set([...(selectedVariant?.imageUrls || []), ...images])).slice(0, metadata.lunaInvoice ? Infinity : MAX_PRODUCT_IMAGES),
-    [images, selectedVariant, metadata.lunaInvoice, telifKalkanli],
+      Array.from(new Set([...(selectedVariant?.imageUrls || []), ...images])).slice(0, metadata.lunaInvoice ? Infinity : MAX_PRODUCT_IMAGES),
+    [images, selectedVariant, metadata.lunaInvoice],
   );
   const [imageIndex, setImageIndex] = useState(0);
 
@@ -255,10 +212,8 @@ export default function ProductDetailExperience({
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)]">
           <div className={`rounded-3xl ${vitrinGorunum.yuzey.panel} p-2.5`}>
-            <div className={`relative aspect-[4/5] overflow-hidden rounded-2xl lg:max-h-[560px] ${!telifKalkanli && currentImage ? "bg-white" : "bg-slate-950"}`}>
-              {telifKalkanli ? (
-                <TelifKalkani />
-              ) : currentImage ? (
+            <div className={`relative aspect-[4/5] overflow-hidden rounded-2xl lg:max-h-[560px] ${currentImage ? "bg-white" : "bg-slate-950"}`}>
+              {currentImage ? (
                 <Image
                   src={currentImage}
                   alt={gorselAlt}
@@ -361,7 +316,7 @@ export default function ProductDetailExperience({
                   storeSlug={storeSlug}
                   productSlug={productSlug}
                   productName={product.name}
-                  imageUrl={telifKalkanli ? null : currentImage}
+                  imageUrl={currentImage}
                   priceText={displayedPrice}
                   priceAmount={fiyatTutar}
                   selectedVariantText={selectedVariantText}

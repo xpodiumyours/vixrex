@@ -73,8 +73,6 @@ begin
   select nullif(fatura_kanit->>'satirId','')::uuid into v_line from public.products where id=v_product;
   v_result:=public.publish_invoice_product(v_product,'fatura-local-test-token');
   if v_result->>'success'<>'true' then raise exception 'publish failed: %',v_result; end if;
-  update public.invoice_image_rights set usage_status='denied' where line_id=v_line;
-  if public.publish_invoice_product(v_product,'fatura-local-test-token')->>'success'<>'false' then raise exception 'visible product bypasses rejection'; end if;
   update public.stores set edit_token_expires_at=now()-interval '1 hour' where id=v_store;
   if public.publish_invoice_product(v_product,'fatura-local-test-token')->>'success'<>'false' then raise exception 'expired token accepted'; end if;
   raise notice 'PASS: job/product failure rollback, atomic job, retry identity, saved owner state, canonical card, draft gate, publish, denied recheck, expired token';

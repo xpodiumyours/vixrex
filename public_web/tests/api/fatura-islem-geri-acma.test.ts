@@ -68,7 +68,6 @@ const KATALOG = {
   firma: "Işılay",
   kaynakFirma: "Işılay",
   dayanak: "kod",
-  izinDurumu: "yok",
   resmiAd: "IŞILAY 16747 İnterlok Penye Erkek Takım",
   marka: "Işılay",
   aciklama: "Pamuklu",

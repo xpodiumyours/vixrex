@@ -181,14 +181,6 @@ export function FaturaDetayCekmecesi({
                       <span>Hazır görsel</span>
                       <strong>{gorselSayisi} adet</strong>
                     </div>
-                    <div className="fatura-cekmece-satir">
-                      <span>Görsel izni</span>
-                      <strong className={katalog.izinDurumu === "var" ? "fatura-onay-renk" : "fatura-uyari-renk"}>
-                        {katalog.izinDurumu === "var"
-                          ? "Üretici izni var"
-                          : "Üretici onayı bekleniyor"}
-                      </strong>
-                    </div>
                     {katalog.gorselAdaylari.length > 0 && (
                       <div className="fatura-cekmece-satir">
                         <span>Fotoğraf adayları</span>

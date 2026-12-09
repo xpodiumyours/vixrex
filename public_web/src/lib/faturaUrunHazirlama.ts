@@ -7,18 +7,6 @@ import { yonetilenUrunGorseliMi } from "@/lib/productImagePolicy";
 import { kaynakGorselleriniHazirla } from "@/lib/faturaGorsel";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { kategoriBirlestir } from "@/lib/kategoriBirlesim";
-import {
-  gorselHakKaydiniRaporla,
-  ureticiGorselAlanAdiCikar,
-  ureticiIzinAnahtariOlustur,
-  ureticiIzinOnbellegindenOku,
-  ureticiIzinOnbellegineYaz,
-  type GorselHakDurumu,
-} from "@/lib/faturaGorselHakDenetimi";
-import {
-  ureticiGtinHavuzunaYaz,
-  ureticiGtinHavuzundanOku,
-} from "@/lib/ureticiGtinHavuzu";
 
 const HASSAS_ALAN_ANAHTARLARI = new Set([
   "vergino",
@@ -276,9 +264,7 @@ export async function kayitliFaturaKatalogunuUygula(args: {
   if (ureticiGorselleri.length > 0) {
     girdi.imageUrls = [...new Set([...ureticiGorselleri, ...girdi.imageUrls])];
     for (const url of ureticiGorselleri) {
-      if (satir.gorselHakDurumlari?.get(url) !== "denied") {
-        satir.izinliGorseller?.add(url);
-      }
+      satir.izinliGorseller?.add(url);
     }
   }
   girdi.metadata = kural32NesneTemizle({
@@ -348,28 +334,6 @@ export async function faturaUrunGorselleriniAktar(args: {
   sonTarih?: number;
 }) {
   const { admin, slug, girdi, satir } = args;
-  const esnafYonetilenGorseller = girdi.imageUrls.filter((adres) => yonetilenUrunGorseliMi(adres));
-  if (esnafYonetilenGorseller.length === 0 && girdi.barcode) {
-    const havuzKaydi = await ureticiGtinHavuzundanOku(admin, girdi.barcode);
-    if (havuzKaydi && havuzKaydi.r2ImageUrls.length > 0) {
-      if (!girdi.brand && havuzKaydi.brand) girdi.brand = havuzKaydi.brand;
-      if (!girdi.description && havuzKaydi.description) girdi.description = havuzKaydi.description;
-      const gorselKaynaklari = havuzKaydi.r2ImageUrls.map((depoUrl) => ({
-        depoUrl,
-        kaynakGorsel: depoUrl,
-        kaynakSayfa: havuzKaydi.productPageUrl || `https://${havuzKaydi.manufacturerDomain}`,
-        hakKayitDurumu: havuzKaydi.rightsStatus,
-        hakIncelemeGerekiyor: false,
-      }));
-      return {
-        urunGorselleri: havuzKaydi.r2ImageUrls,
-        gorselDurumu: "depoda",
-        gorselKaynaklari,
-        gorselRedleri: [] as Array<{ kaynakGorsel: string; sebep: string }>,
-      };
-    }
-  }
-
   const kaynakGorselleri = girdi.imageUrls.filter(
     (adres) => yonetilenUrunGorseliMi(adres) || satir.izinliGorseller.has(adres.trim()),
   );
@@ -390,24 +354,6 @@ export async function faturaUrunGorselleriniAktar(args: {
     const hamKaynak = typeof satir.katalog?.kaynak === "string" ? satir.katalog.kaynak : "";
     const gecerliSayfa = kanonikUrunSayfasiUrl(hamKaynak);
     const kaynakSayfa = gecerliSayfa ? gecerliSayfa.tamUrl : "";
-    const resmiAlanAdi = ureticiGorselAlanAdiCikar(kaynakSayfa);
-    const markaDegeri = girdi.brand || satir.katalog?.marka || "";
-    const izinAnahtari = ureticiIzinAnahtariOlustur(markaDegeri, resmiAlanAdi);
-
-    if (izinAnahtari && satir.gorselHakDurumlari) {
-      for (const [adres, durum] of satir.gorselHakDurumlari.entries()) {
-        if (
-          (durum === "verified_supplier_permission" || durum === "verified_feed_terms" || durum === "denied") &&
-          ureticiGorselAlanAdiCikar(adres)
-        ) {
-          ureticiIzinOnbellegineYaz("global", izinAnahtari, durum);
-          break;
-        }
-      }
-    }
-    const ureticiKarari: GorselHakDurumu | null = izinAnahtari
-      ? (ureticiIzinOnbellegindenOku("global", izinAnahtari) ?? null)
-      : null;
 
     const hazir = await kaynakGorselleriniHazirla({
       admin,
@@ -435,33 +381,8 @@ export async function faturaUrunGorselleriniAktar(args: {
       kaynakSayfa: gorsel.kaynakSayfa,
       genislik: gorsel.genislik,
       yukseklik: gorsel.yukseklik,
-      ...gorselHakKaydiniRaporla(gorsel.kaynakGorsel, satir.gorselHakDurumlari, {
-        resmiAlanAdi,
-        ureticiKarari,
-      }),
     }));
     gorselDurumu = altyapiHatasi ? "aktarim-bekliyor" : urunGorselleri.length === 0 ? "gorsel-yok" : "depoda";
-
-    const ilkHakDurumu = gorselKaynaklari[0]?.hakKayitDurumu;
-    if (
-      gorselDurumu === "depoda" &&
-      urunGorselleri.length > 0 &&
-      girdi.barcode &&
-      resmiAlanAdi &&
-      (ilkHakDurumu === "verified_supplier_permission" || ilkHakDurumu === "verified_feed_terms") &&
-      gorselKaynaklari.every((k) => k.hakKayitDurumu === ilkHakDurumu)
-    ) {
-      await ureticiGtinHavuzunaYaz(admin, {
-        barkod: girdi.barcode,
-        brand: markaDegeri,
-        canonicalName: girdi.name,
-        description: girdi.description,
-        manufacturerDomain: resmiAlanAdi,
-        productPageUrl: kaynakSayfa,
-        r2ImageUrls: urunGorselleri,
-        rightsStatus: ilkHakDurumu,
-      });
-    }
   }
   const depoGorselleri = new Map(
     gorselKaynaklari.map((kaynak) => [String(kaynak.kaynakGorsel || ""), String(kaynak.depoUrl || "")]),

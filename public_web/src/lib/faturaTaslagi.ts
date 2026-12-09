@@ -14,7 +14,6 @@ export interface FaturaTaslagi {
   ozellikler: ProductAttributeValue[];
   urunVaryantlari: Array<{ id: string; secenekler: Array<{ key: string; value: string }>; barkod: string; gorseller: string[] }>;
   gorselAdaylari: string[];
-  izinDurumu: "yok" | "bekliyor" | "var";
   kaynak: string;
   kaynakFirma: string;
   dayanak: "kod" | "barkod" | "ad";
@@ -57,14 +56,11 @@ export function satirdanFaturaTaslagi(
     brand: (katalog.marka ?? "").trim() || null,
     barcode: (satir.barkod ?? "").trim() || null,
     model: (satir.model ?? "").trim(),
-    // Kilitli kapsam: üretici fotoğrafı taslağa girer; kullanım izni sonra,
-    // çalışan sistemle istenir (izin takibi sunucu kayıtlarındadır).
     imageUrls: katalog.gorseller,
     kategori: katalog.kategori ?? "",
     ozellikler: katalog.ozellikler ?? [],
     urunVaryantlari: katalog.urunVaryantlari ?? [],
     gorselAdaylari: katalog.gorselAdaylari,
-    izinDurumu: katalog.izinDurumu,
     kaynak: katalog.kaynak,
     kaynakFirma: katalog.kaynakFirma || katalog.firma,
     dayanak: katalog.dayanak,

@@ -416,9 +416,7 @@ export async function POST(request: NextRequest) {
           sebep: kayitli?.gorunur ? undefined : faturaKapisiSebebi({ hazirlik, faturaKaynakli, faturaEksikleri, yayinIstegi }) };
         if (faturaKapisi) {
           const yayin = await publishInvoiceProduct({ admin, productId: olusan.id, editToken: aktifStore.edit_token });
-          if (yayin.success && yayin.gorunur === false) {
-            sonuc = { ...sonuc, durum: "hazir", sebep: "Kart hazır; üretici görsel izni doğrulanınca vitrinde görünecek." };
-          } else if (yayin.success) {
+          if (yayin.success) {
             sonuc = { ...sonuc, durum: "yayinda", sebep: undefined };
           } else {
             sonuc.sebep = yayin.hata ?? (sonuc.durum === "yayinda" ? "Yayın onayı yenilenemedi." : "Ürün yayınlanamadı; taslak kaydedildi.");
@@ -562,15 +560,7 @@ export async function POST(request: NextRequest) {
           productId: olusan.id,
           editToken: aktifStore.edit_token,
         });
-        if (yayin.success && yayin.gorunur === false) {
-          sonuc = {
-            sira: index,
-            ad,
-            durum: "hazir",
-            id: olusan.id,
-            sebep: "Kart hazır; üretici görsel izni doğrulanınca vitrinde görünecek.",
-          };
-        } else if (yayin.success) {
+        if (yayin.success) {
           sonuc = { sira: index, ad, durum: "yayinda", id: olusan.id };
         } else {
           sonuc = {

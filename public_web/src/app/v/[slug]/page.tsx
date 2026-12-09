@@ -33,7 +33,6 @@ import { parseAssistantHandoff } from "@/lib/assistantHandoff";
 import { loadAssistantMessagesForStore, loadOwnerFlowStateForStore } from "@/lib/assistantConversationServer";
 import { resolveVitrinProfile } from "@/lib/vitrinProfile";
 import { normalizeProductMetadata } from "@/lib/productRichData";
-import { gorselIzinBekliyorMu } from "@/lib/faturaGorselHakDenetimi";
 import {
   PUBLIC_STORE_SELECT,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
@@ -165,15 +164,6 @@ function bosGorunumDegeri(value: unknown): boolean {
   return value === null || value === undefined || (typeof value === "string" && value.trim() === "");
 }
 
-function maskVariantImages(variants: unknown): unknown {
-  if (!Array.isArray(variants)) return variants;
-  return variants.map((variant) =>
-    variant && typeof variant === "object"
-      ? { ...(variant as Record<string, unknown>), imageUrls: [] }
-      : variant,
-  );
-}
-
 /**
  * Kiralanan demo vitrinde gerçek işletme kimliği DB'ye bilinçli olarak boş
  * yazılır. Ancak sahip ekranı bu yüzden satın alınan/incelemede görülen kaliteli
@@ -261,35 +251,6 @@ async function _buildStoreDataBundle(
       productRows = (productResult.data || []) as Array<Record<string, unknown>>;
     }
 
-    const gorselIzinDurumlari = new Map<string, boolean>();
-    let kanitSorguBasarisiz = false;
-    try {
-      const urunKimlikleri = productRows
-        .map((p: Record<string, unknown>) => String(p.id ?? ""))
-        .filter(Boolean);
-      if (urunKimlikleri.length > 0) {
-        const { data: kanitSatirlari, error: kanitHatasi } = await supabase
-          .from("products")
-          .select("id,fatura_kanit")
-          .in("id", urunKimlikleri);
-        if (kanitHatasi || !Array.isArray(kanitSatirlari)) {
-          kanitSorguBasarisiz = true;
-        } else {
-          for (const satir of kanitSatirlari) {
-            const bekliyor = gorselIzinBekliyorMu(
-              (satir as { fatura_kanit?: unknown }).fatura_kanit,
-            );
-            if (bekliyor !== undefined) {
-              gorselIzinDurumlari.set(String((satir as { id?: unknown }).id ?? ""), bekliyor);
-            }
-          }
-        }
-      }
-    } catch {
-      gorselIzinDurumlari.clear();
-      kanitSorguBasarisiz = true;
-    }
-
     const categoryMap = new Map<string, string>();
     categories.forEach((cat) => {
       categoryMap.set(cat.id, cat.name);
@@ -297,46 +258,37 @@ async function _buildStoreDataBundle(
 
     const visibleProducts = productRows
       .filter((p: Record<string, unknown>) => (p.name as string)?.trim())
-      .map((p: Record<string, unknown>) => {
-        const telifBekliyor =
-          gorselIzinDurumlari.get(String(p.id ?? "")) === true ||
-          (kanitSorguBasarisiz && p.source_type === "invoice");
-        const gorselGizli = !ownerCatalog && telifBekliyor;
-        return {
-          id: p.id as string,
-          slug: p.slug as string,
-          name: p.name as string,
-          description: (p.description as string) || undefined,
-          price:
-            (p.price_text as string) ||
-            (p.price_amount != null
-              ? `${p.price_amount} ${p.currency}`
-              : undefined),
-          priceAmount: (p.price_amount as number | null) ?? null,
-          currency: (p.currency as string) || undefined,
-          stockQuantity: (p.stock_quantity as number | null) ?? null,
-          brand: (p.brand as string | null) ?? null,
-          barcode: (p.barcode as string | null) ?? null,
-          variants: gorselGizli ? maskVariantImages(p.variants) : p.variants,
-          oldPriceAmount: (p.old_price_amount as number | null) ?? null,
-          badgeTag: (p.badge_tag as string | null) ?? null,
-          fulfillmentRegion: (p.fulfillment_region as string | null) ?? null,
-          imageUrls: gorselGizli
-            ? []
-            : Array.isArray(p.image_urls)
-              ? (p.image_urls as string[])
-              : [],
-          categoryId: (p.category_id as string) || undefined,
-          category:
-            (p.category_id ? categoryMap.get(p.category_id as string) : undefined) ||
-            undefined,
-          stockStatus: (p.stock_status as string) || undefined,
-          isVisible: p.is_visible as boolean,
-          source: p.source_type as string,
-          metadata: p.metadata,
-          gorselIzinBekliyor: telifBekliyor,
-        };
-      })
+      .map((p: Record<string, unknown>) => ({
+        id: p.id as string,
+        slug: p.slug as string,
+        name: p.name as string,
+        description: (p.description as string) || undefined,
+        price:
+          (p.price_text as string) ||
+          (p.price_amount != null
+            ? `${p.price_amount} ${p.currency}`
+            : undefined),
+        priceAmount: (p.price_amount as number | null) ?? null,
+        currency: (p.currency as string) || undefined,
+        stockQuantity: (p.stock_quantity as number | null) ?? null,
+        brand: (p.brand as string | null) ?? null,
+        barcode: (p.barcode as string | null) ?? null,
+        variants: p.variants,
+        oldPriceAmount: (p.old_price_amount as number | null) ?? null,
+        badgeTag: (p.badge_tag as string | null) ?? null,
+        fulfillmentRegion: (p.fulfillment_region as string | null) ?? null,
+        imageUrls: Array.isArray(p.image_urls)
+          ? (p.image_urls as string[])
+          : [],
+        categoryId: (p.category_id as string) || undefined,
+        category:
+          (p.category_id ? categoryMap.get(p.category_id as string) : undefined) ||
+          undefined,
+        stockStatus: (p.stock_status as string) || undefined,
+        isVisible: p.is_visible as boolean,
+        source: p.source_type as string,
+        metadata: p.metadata,
+      }))
       .filter((p: ProductItem) =>
         Boolean(ownerCatalog) ? Boolean(p.name?.trim()) : isPublicCatalogProduct(p),
       );
@@ -643,15 +595,8 @@ export default async function StorePage(props: PageProps) {
       ? await loadOwnerFlowStateForStore(params.slug, ownerSession?.storeId ?? null)
       : null;
 
-  const { store, bookingSettings, articles, visibleProducts: rawVisibleProducts, categories } = data;
+  const { store, bookingSettings, articles, visibleProducts, categories } = data;
   const isOwner = Boolean(ownerSession && draft?.store_id === ownerSession.storeId);
-  const visibleProducts = isOwner
-    ? rawVisibleProducts
-    : rawVisibleProducts.map((p) =>
-        p.gorselIzinBekliyor
-          ? { ...p, imageUrls: [], variants: maskVariantImages(p.variants) }
-          : p,
-      );
   const storeIsPublished = store.is_published === true;
   const taslakUrunSayisi = visibleProducts.filter((p) => p.isVisible === false).length;
   const faturaKurulumModu = sp.fatura === "1" && !storeIsPublished && visibleProducts.length > 0;

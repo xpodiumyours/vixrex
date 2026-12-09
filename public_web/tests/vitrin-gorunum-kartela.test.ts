@@ -26,7 +26,6 @@ vi.mock("next/image", () => ({
 }));
 
 import ProductCatalog, { CatalogProductImage } from "../src/app/v/[slug]/ProductCatalog";
-import { TELIF_ANAHTARI } from "../src/components/ProductDetailExperienceBase";
 
 function kaynak(relative: string) {
   return readFileSync(fileURLToPath(new URL(`../${relative}`, import.meta.url)), "utf8");
@@ -149,12 +148,12 @@ describe("vitrin görünüm kartelası", () => {
     expect(profil).toContain('min-h-[2.5em] text-[15px] font-bold leading-tight text-white line-clamp-2');
 
     expect(pencere).toContain(
-      '${!telifKalkanli && currentImage ? "bg-white" : "bg-slate-900"}',
+      '${currentImage ? "bg-white" : "bg-slate-900"}',
     );
     expect(pencere).toContain("rounded-lg border bg-white transition");
 
     expect(detay).toContain(
-      '${!telifKalkanli && currentImage ? "bg-white" : "bg-slate-950"}',
+      '${currentImage ? "bg-white" : "bg-slate-950"}',
     );
     expect(detay).toContain("rounded-xl border bg-white transition");
   });
@@ -232,16 +231,7 @@ describe("vitrin görünüm kartelası", () => {
             ],
             metadata: { itemKind: "physical", templateKey: "fashion" },
           },
-          {
-            id: "t-1",
-            slug: "telifli-urun",
-            name: "Telifli Ürün",
-            price: "299 TL",
-            priceAmount: 299,
-            imageUrls: ["https://cdn.example/telif.jpg"],
-            [TELIF_ANAHTARI]: true,
-            metadata: { itemKind: "physical", templateKey: "generic" },
-          },
+
           {
             id: "y-1",
             slug: "gorselsiz-tukendi",
@@ -281,8 +271,6 @@ describe("vitrin görünüm kartelası", () => {
     expect(html).toContain("Tükendi");
     expect(html).toContain('aria-label="WhatsApp&#x27;tan Sor"');
     expect(html).toContain("https://wa.me/905551112233");
-    expect(html).toContain("Fotoğraf üreticide");
-    expect(html).not.toContain("telif.jpg");
     expect(html).toContain("flex-col gap-1.5");
     expect(html).toContain("Ürün görseli yok");
 
@@ -439,15 +427,6 @@ describe("vitrin görünüm kartelası", () => {
     );
     expect(fallbackHtml).toContain("flex h-full w-full flex-col");
 
-    const telifHtml = renderToStaticMarkup(
-      createElement(CatalogProductImage, {
-        src: "https://cdn.example/telif.jpg",
-        alt: "Telifli Ürün",
-        [TELIF_ANAHTARI]: true,
-        isOwner: false,
-      }),
-    );
-    expect(telifHtml).toContain('class="h-full w-full"');
-    expect(telifHtml).toContain("Fotoğraf üreticide");
+
   });
 });

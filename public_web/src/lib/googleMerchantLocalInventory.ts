@@ -23,7 +23,6 @@ export interface MerchantLocalProductInput {
   priceText?: string;
   currency?: string | null;
   imageUrls: readonly string[];
-  copyrightPending?: boolean;
   stockQuantity?: number | null;
   stockStatus?: string | null;
 }
@@ -53,7 +52,7 @@ export type MerchantLocalSyncOutcome =
       ok: false;
       reason:
         | "STORE_NOT_ELIGIBLE"
-        | "PRODUCT_IMAGE_OR_RIGHTS_MISSING"
+        | "PRODUCT_IMAGE_MISSING"
         | "PRODUCT_PRICE_MISSING"
         | "KURAL32_SECRET_DETECTED"
         | "INVALID_CREDENTIALS"
@@ -159,21 +158,18 @@ export function buildMerchantApiV1Payloads(input: MerchantLocalProductInput):
       ok: false;
       reason:
         | "STORE_NOT_ELIGIBLE"
-        | "PRODUCT_IMAGE_OR_RIGHTS_MISSING"
+        | "PRODUCT_IMAGE_MISSING"
         | "PRODUCT_PRICE_MISSING"
         | "KURAL32_SECRET_DETECTED";
     } {
   if (!input.isStorePublished || input.isDemoStore || !input.storeSlug.trim()) {
     return { ok: false, reason: "STORE_NOT_ELIGIBLE" };
   }
-  if (input.copyrightPending === true) {
-    return { ok: false, reason: "PRODUCT_IMAGE_OR_RIGHTS_MISSING" };
-  }
   const cleanImages = input.imageUrls
     .map((u) => String(u || "").trim())
     .filter((u) => /^https:\/\//i.test(u));
   if (cleanImages.length === 0) {
-    return { ok: false, reason: "PRODUCT_IMAGE_OR_RIGHTS_MISSING" };
+    return { ok: false, reason: "PRODUCT_IMAGE_MISSING" };
   }
 
   const rawTitle = String(input.title || "").replace(/\s+/g, " ").trim();

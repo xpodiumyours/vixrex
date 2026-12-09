@@ -31,12 +31,12 @@ describe("Luna kartı kayıt ve görünüm aktarımı", () => {
   it("uzun kaynak adresi kayıttan sonra aynı adresle doğrulanır", async () => {
     const adres = `https://cdn.example/photo.jpg?token=${"a".repeat(600)}`;
     const satir = { model: "M1", ad: "Ürün", barkod: "", varyant: "", beden: "", adet: 1, alisBirimFiyat: 2, satirToplam: 2, guven: 1, sonuc: "kanitli" as const,
-      katalog: { firma: "Firma", kaynakFirma: "Firma", dayanak: "ad" as const, izinDurumu: "yok" as const, resmiAd: "Ürün", marka: "Firma", aciklama: "", gorseller: [adres], gorselAdaylari: [adres], kaynak: "https://firma.example/urun" } };
+      katalog: { firma: "Firma", kaynakFirma: "Firma", dayanak: "ad" as const, resmiAd: "Ürün", marka: "Firma", aciklama: "", gorseller: [adres], gorselAdaylari: [adres], kaynak: "https://firma.example/urun" } };
     const kayit = satirKanitKayitlari("line", satir, "");
+    expect(kayit.aday[0]?.url).toBe("https://firma.example/urun");
     const admin = { from: (table: string) => {
       const query = { select: () => query, eq: () => query,
         maybeSingle: async () => ({ data: table === "invoice_jobs" ? { id: "job" } : { id: "line", outcome: "kanitli", catalog_snapshot: satir.katalog } }),
-        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: kayit.gorsel, error: null }).then(resolve),
       }; return query;
     } };
     const dogrulama = await satiriDogrula(admin as never, "store", { islemKimligi: "11111111-1111-4111-8111-111111111111", satirSirasi: 0 }, "kanitli");

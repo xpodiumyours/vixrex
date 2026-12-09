@@ -6,7 +6,6 @@ export interface TedarikciDijitalIzi {
   anahtar?: string;
   alan?: string;
   platform?: string;
-  izinDurumu?: string;
   kaynak?: string;
   dogrulama?: unknown;
 }
@@ -47,15 +46,6 @@ export interface IslemKaydiGirdisi {
   providerJobId?: string;
 }
 
-// Üretici görseli taslak karta girer; doğrulanmış izin yoksa `denied` değil
-// `unknown` (izin doğrulaması bekliyor) olarak kaydedilir ve yayın kapısı
-// (`publish_invoice_product`) izin doğrulanana kadar vitrin görünürlüğünü tutar.
-// `denied`, firmanın açıkça reddettiği durum için saklıdır.
-function gorselIzinDurumu(izin: "yok" | "bekliyor" | "var"): string {
-  if (izin === "var") return "verified_supplier_permission";
-  return "unknown";
-}
-
 function kanitGucu(satir: EslesmisFaturaSatiri): "strong" | "partial" | "weak" {
   // Araştırma adayında katalog/kaynak saklanmış olabilir. Onu güçlü kanıt
   // olarak etiketlemek, görsel ve varyant doğrulamasını atlamak olur.
@@ -71,11 +61,9 @@ export function satirKanitKayitlari(
 ): {
   kanit: Array<Record<string, unknown>>;
   aday: Array<Record<string, unknown>>;
-  gorsel: Array<Record<string, unknown>>;
 } {
   const kanit: Array<Record<string, unknown>> = [];
   const aday: Array<Record<string, unknown>> = [];
-  const gorsel: Array<Record<string, unknown>> = [];
 
   const kaynak = satir.katalog?.kaynak || "fatura";
   kanit.push({
@@ -99,19 +87,9 @@ export function satirKanitKayitlari(
       url: satir.katalog.kaynak,
       platform: platform,
     });
-
-    const durum = gorselIzinDurumu(satir.katalog.izinDurumu);
-    for (const adres of new Set([...satir.katalog.gorselAdaylari, ...(satir.katalog.urunVaryantlari ?? []).flatMap((varyant) => varyant.gorseller)])) {
-      gorsel.push({
-        line_id: lineId,
-        image_url: adres,
-        usage_status: durum,
-        source: satir.katalog.kaynak,
-      });
-    }
   }
 
-  return { kanit, aday, gorsel };
+  return { kanit, aday };
 }
 
 export async function islemKaydet(girdi: IslemKaydiGirdisi): Promise<string | null> {
@@ -141,7 +119,6 @@ export async function islemKaydet(girdi: IslemKaydiGirdisi): Promise<string | nu
                 anahtar: girdi.tedarikciIz.anahtar,
                 alan: girdi.tedarikciIz.alan,
                 platform: girdi.tedarikciIz.platform,
-                izinDurumu: girdi.tedarikciIz.izinDurumu,
                 kaynak: girdi.tedarikciIz.kaynak,
                 dogrulama: girdi.tedarikciIz.dogrulama ?? null,
               }

@@ -54,7 +54,6 @@ export interface KatalogBilgisi {
   firma: string;
   kaynakFirma: string;
   dayanak: "kod" | "barkod" | "ad";
-  izinDurumu: "yok" | "bekliyor" | "var";
   resmiAd: string;
   marka: string;
   aciklama: string;
@@ -175,7 +174,6 @@ export function siteKartiniUygula(satir: EslesmisFaturaSatiri): EslesmisFaturaSa
       firma: satir.katalog?.firma ?? "",
       kaynakFirma: satir.siteMarka || satir.katalog?.kaynakFirma || "",
       dayanak: satir.siteDayanak ?? "ad",
-      izinDurumu: satir.katalog?.izinDurumu ?? "yok",
       resmiAd, marka: satir.siteMarka || satir.marka || satir.katalog?.marka || "",
       aciklama: (satir.siteAciklama ?? "").trim(),
       gorseller, gorselAdaylari: gorseller,

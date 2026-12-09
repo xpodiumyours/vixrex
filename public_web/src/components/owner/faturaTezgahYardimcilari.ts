@@ -1,5 +1,4 @@
 import type { ProductAttributeValue } from "@/lib/productRichData";
-import { SUPPLIER_PERMISSION_UUID_RE, sanitizePermissionText } from "@/lib/supplierPermissionRequest";
 import { kartDegerlendir, type KartDurumu } from "@/lib/faturaKartDurumu";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 
@@ -32,7 +31,6 @@ export interface KatalogBilgisi {
   firma: string;
   kaynakFirma: string;
   dayanak: "kod" | "barkod" | "ad";
-  izinDurumu: "yok" | "bekliyor" | "var";
   resmiAd: string;
   marka: string;
   aciklama: string;
@@ -127,14 +125,6 @@ export interface SatirDurumu extends FaturaSatiri {
   birlestirmeAdayi?: { id: string; ad: string } | null;
 }
 
-export interface IzinTalebiGonderi {
-  slug: string;
-  supplierName: string;
-  brand: string;
-  lineIds: string[];
-  productIds: string[];
-}
-
 export const GUVEN_ESIGI = 0.7;
 export const MAKS_BAYT = 4 * 1024 * 1024;
 export const MAKS_SAYFA = 3;
@@ -211,78 +201,6 @@ export function faturaSatiriDurumunuHazirla(
     esnafGorselleri: kayitli?.esnafGorselleri ?? [],
     urunId: satir.urunId ?? null,
   };
-}
-
-export function izinAliciAdiCoz(
-  tedarikci: string | null | undefined,
-  satirlar: Array<{
-    marka?: string;
-    katalog?: { marka?: string } | null;
-  }>,
-): { temizTedarikci: string; ilkMarka: string; aliciAdi: string } {
-  const temizTedarikci = sanitizePermissionText(tedarikci);
-  const ilkMarka =
-    satirlar
-      .map((satir) => sanitizePermissionText(satir.katalog?.marka || satir.marka))
-      .find(Boolean) ?? "";
-  return {
-    temizTedarikci,
-    ilkMarka,
-    aliciAdi: temizTedarikci || ilkMarka,
-  };
-}
-
-export function izinTalebiIstekGovdesi(
-  storeSlug: string,
-  tedarikci: string | null | undefined,
-  satirlar: Array<{
-    satirId?: string;
-    urunId?: string | null;
-    marka?: string;
-    katalog?: { marka?: string } | null;
-  }>,
-): IzinTalebiGonderi | null {
-  const slug = storeSlug.trim();
-  const { temizTedarikci, ilkMarka, aliciAdi } = izinAliciAdiCoz(tedarikci, satirlar);
-  if (!slug || !aliciAdi) return null;
-
-  const lineIds = [
-    ...new Set(
-      satirlar
-        .map((satir) => (typeof satir.satirId === "string" ? satir.satirId.trim() : ""))
-        .filter((id) => SUPPLIER_PERMISSION_UUID_RE.test(id)),
-    ),
-  ];
-  const productIds = [
-    ...new Set(
-      satirlar
-        .map((satir) => (typeof satir.urunId === "string" ? satir.urunId.trim() : ""))
-        .filter((id) => SUPPLIER_PERMISSION_UUID_RE.test(id)),
-    ),
-  ];
-  if (lineIds.length === 0 && productIds.length === 0) return null;
-
-  return {
-    slug,
-    supplierName: aliciAdi,
-    brand: ilkMarka || temizTedarikci,
-    lineIds,
-    productIds,
-  };
-}
-
-export function tamIzinBaglantisi(urlYolu: string, origin: string): string {
-  const temiz = urlYolu.trim();
-  if (/^https?:\/\//i.test(temiz)) return temiz;
-  const taban = origin.replace(/\/+$/, "");
-  const yol = temiz.startsWith("/") ? temiz : `/${temiz}`;
-  return `${taban}${yol}`;
-}
-
-export function izinWhatsappPaylasimLinki(tedarikci: string, tamUrl: string): string {
-  const temizTedarikci = sanitizePermissionText(tedarikci) || "Yetkili";
-  const mesaj = `Merhaba, ${temizTedarikci} ürünlerinizi Vixrex vitrinimizde resmi görselleriyle sergileyebilmek için tek tıkla görsel kullanım izni onay bağlantımız: ${tamUrl}`;
-  return `https://wa.me/?text=${encodeURIComponent(mesaj)}`;
 }
 
 export function faturaUrunIstekGirdisi(

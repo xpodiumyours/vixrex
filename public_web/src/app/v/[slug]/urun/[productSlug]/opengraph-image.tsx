@@ -1,5 +1,4 @@
 import { supabase } from "@/lib/supabase";
-import { gorselIzinBekliyorMu } from "@/lib/faturaGorselHakDenetimi";
 import { tutarYazisi } from "@/lib/productCardPresentation";
 import { renderSafeOgImage } from "@/lib/ogImageRender";
 
@@ -21,8 +20,6 @@ interface ProductOgRow {
   price_text: string | null;
   price_amount: number | null;
   image_urls: unknown;
-  source_type: string | null;
-  fatura_kanit: unknown;
 }
 
 function firstHttpsUrl(raw: unknown): string | null {
@@ -64,7 +61,7 @@ export default async function ProductOpengraphImage({
       storeName = store.name;
       const { data: product } = await supabase
         .from("products")
-        .select("id,name,price_text,price_amount,image_urls,source_type,fatura_kanit")
+        .select("id,name,price_text,price_amount,image_urls")
         .eq("store_id", store.id)
         .eq("slug", productSlug)
         .eq("is_active", true)
@@ -79,11 +76,8 @@ export default async function ProductOpengraphImage({
           priceLabel = product.price_text.trim();
         }
 
-        const telifMaskeli =
-          product.source_type === "invoice" && gorselIzinBekliyorMu(product.fatura_kanit) === true;
-        imageUrl = telifMaskeli
-          ? safeHttps(store.shelf_image_url) || safeHttps(store.logo_url)
-          : firstHttpsUrl(product.image_urls) || safeHttps(store.shelf_image_url) || safeHttps(store.logo_url);
+        imageUrl =
+          firstHttpsUrl(product.image_urls) || safeHttps(store.shelf_image_url) || safeHttps(store.logo_url);
       }
     }
   } catch {

@@ -115,7 +115,6 @@ describe("GET /sitemap.xml product URLs", () => {
           name: 'Çay "Özel" & Kahve',
           image_urls: ["https://cdn.vixrex.test/urun.jpg?w=800&h=800"],
           source_type: "manual",
-          fatura_kanit: null,
           updated_at: "2026-08-20T11:30:00.000Z",
         },
         {
@@ -124,11 +123,6 @@ describe("GET /sitemap.xml product URLs", () => {
           name: "Fatura Ürünü",
           image_urls: fazlaGorseller,
           source_type: "invoice",
-          fatura_kanit: {
-            gorselKaynaklari: [
-              { hakKayitDurumu: "verified_supplier_permission" },
-            ],
-          },
           updated_at: "2026-08-20T11:35:00.000Z",
         },
       ]),
@@ -158,88 +152,6 @@ describe("GET /sitemap.xml product URLs", () => {
     expect(xml).not.toContain(`fatura-${MAX_PRODUCT_IMAGES + 1}.jpg`);
   });
 
-  it("blocks image:image tags when copyright permission is missing or pending while preserving product URL", async () => {
-    const queries: Record<string, QueryBuilder> = {
-      stores: createQueryBuilder([
-        {
-          id: "store-1",
-          slug: "ornek-magaza",
-          name: "Örnek Mağaza",
-          updated_at: "2026-08-19T10:00:00.000Z",
-          is_demo: false,
-        },
-      ]),
-      store_articles: createQueryBuilder([]),
-      products: createQueryBuilder([
-        {
-          store_id: "store-1",
-          slug: "fatura-kanitsiz",
-          name: "Kanıtsız Fatura Ürünü",
-          image_urls: ["https://cdn.vixrex.test/yasak-1.jpg"],
-          source_type: "invoice",
-          fatura_kanit: null,
-          updated_at: "2026-08-20T11:30:00.000Z",
-        },
-        {
-          store_id: "store-1",
-          slug: "fatura-bekleyen",
-          name: "Bekleyen Fatura Ürünü",
-          image_urls: ["https://cdn.vixrex.test/yasak-2.jpg"],
-          source_type: "invoice",
-          fatura_kanit: {
-            gorselKaynaklari: [{ hakKayitDurumu: "unknown" }],
-          },
-          updated_at: "2026-08-20T11:31:00.000Z",
-        },
-        {
-          store_id: "store-1",
-          slug: "fatura-bos-kanit",
-          name: "Boş Kanıtlı Fatura Ürünü",
-          image_urls: ["https://cdn.vixrex.test/yasak-3.jpg"],
-          source_type: "invoice",
-          fatura_kanit: {},
-          updated_at: "2026-08-20T11:32:00.000Z",
-        },
-        {
-          store_id: "store-1",
-          slug: "manuel-reddedilen",
-          name: "Reddedilen Görsel Ürünü",
-          image_urls: ["https://cdn.vixrex.test/yasak-4.jpg"],
-          source_type: "manual",
-          fatura_kanit: {
-            gorselKaynaklari: [{ hakKayitDurumu: "denied" }],
-          },
-          updated_at: "2026-08-20T11:33:00.000Z",
-        },
-      ]),
-    };
-
-    mocks.from.mockImplementation((table: string) => queries[table]);
-
-    const response = await GET();
-    const xml = await response.text();
-
-    expect(response.status).toBe(200);
-    expect(xml).toContain(
-      "<loc>https://vixrex.test/v/ornek-magaza/urun/fatura-kanitsiz</loc>",
-    );
-    expect(xml).toContain(
-      "<loc>https://vixrex.test/v/ornek-magaza/urun/fatura-bekleyen</loc>",
-    );
-    expect(xml).toContain(
-      "<loc>https://vixrex.test/v/ornek-magaza/urun/fatura-bos-kanit</loc>",
-    );
-    expect(xml).toContain(
-      "<loc>https://vixrex.test/v/ornek-magaza/urun/manuel-reddedilen</loc>",
-    );
-    expect(xml).not.toContain("<image:image>");
-    expect(xml).not.toContain("<image:loc>");
-    expect(xml).not.toContain("yasak-1.jpg");
-    expect(xml).not.toContain("yasak-2.jpg");
-    expect(xml).not.toContain("yasak-3.jpg");
-    expect(xml).not.toContain("yasak-4.jpg");
-  });
-
   it("filters out http, javascript, and invalid image URLs", async () => {
     const queries: Record<string, QueryBuilder> = {
       stores: createQueryBuilder([
@@ -266,7 +178,6 @@ describe("GET /sitemap.xml product URLs", () => {
             "https://cdn.vixrex.test/gecerli.jpg",
           ],
           source_type: "manual",
-          fatura_kanit: null,
           updated_at: "2026-08-20T11:30:00.000Z",
         },
         {
@@ -278,7 +189,6 @@ describe("GET /sitemap.xml product URLs", () => {
             "javascript:void(0)",
           ],
           source_type: "manual",
-          fatura_kanit: null,
           updated_at: "2026-08-20T11:31:00.000Z",
         },
       ]),

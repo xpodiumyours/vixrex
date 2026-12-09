@@ -15,7 +15,6 @@ function katalog(fazla: Partial<KatalogBilgisi> = {}): KatalogBilgisi {
     firma: "Seher Mensucat",
     kaynakFirma: "Seher Mensucat",
     dayanak: "kod",
-    izinDurumu: "var",
     resmiAd: "Elit Erkek Elastan Sıfır Yaka",
     marka: "Elit",
     aciklama: "Pamuklu, nefes alan kumaş.",
@@ -184,7 +183,6 @@ describe("kart durumu tek karar kaynagi", () => {
   it("izin yoksa ureticinin fotografi karta hicbir sekilde girmez", () => {
     const izinsiz = satir({
       katalog: katalog({
-        izinDurumu: "yok",
         gorseller: [],
         gorselAdaylari: ["https://sehermensucat.com/1.jpg"],
       }),
@@ -217,7 +215,6 @@ describe("kart durumu tek karar kaynagi", () => {
   it("izni bekleyen gorsel de kullanilamaz — resmi sitede gorunmek izin degildir", () => {
     const bekleyen = satir({
       katalog: katalog({
-        izinDurumu: "bekliyor",
         gorseller: [],
         gorselAdaylari: ["https://sehermensucat.com/1.jpg"],
       }),

@@ -49,7 +49,6 @@ export function FaturaIslemSonucu({ sonuc, kartlar, storeSlug, storePublished = 
                   : <div className="fatura-kart-gorselsiz">Görsel bulunamadı</div>}
                 <span>{kart.ad}</span>
                 {kart.fiyat && <strong>{kart.fiyat} TL</strong>}
-                {kart.durum === "hazir" && <small>İzin bekliyor — tüketici vitrininde görünmüyor</small>}
               </li>
             ))}
           </ul>
@@ -75,8 +74,7 @@ export function FaturaIslemSonucu({ sonuc, kartlar, storeSlug, storePublished = 
           : sonuc.tuketiciDogrulandi
             ? "vitrinde görünüyor"
             : "için yayın kaydı alındı; tüketici görünümü doğrulanamadı"}</li>}
-        {(sonuc.hazir ?? 0) > 0 && <li><strong>{sonuc.hazir}</strong> ürün hazır — üretici görsel izni
-          doğrulanınca vitrinde görünecek; şu an tüketiciye gösterilmiyor</li>}
+
         {sonuc.taslak > 0 && <li><strong>{sonuc.taslak}</strong> ürün taslak — yayınlamadan görünmez</li>}
         {sonuc.hatali > 0 && <li><strong>{sonuc.hatali}</strong> satır eklenemedi</li>}
       </ul>
