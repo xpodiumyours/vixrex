@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
   }
   const secilen = dosyalar as File[];
 
-  const yetki = await sahipYetkisi(slug, editToken);
+  const yetki = await sahipYetkisi(slug, editToken, request.headers.get("authorization"));
   if (!yetki.tamam) {
     return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
   }

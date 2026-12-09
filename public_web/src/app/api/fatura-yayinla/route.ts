@@ -1,24 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
-import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
+import {
+  renewOwnerSessionFromBearer,
+  renewOwnerSessionFromGuestDevice,
+  setOwnerSessionCookie,
+} from "@/lib/guestDeviceSession";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyStoreEditToken } from "@/lib/instagramServer";
 import { publishInvoiceProduct } from "@/lib/productCoreServer";
 import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
-import { syncPublishedProductsToMerchantFromEnv } from "@/lib/googleMerchantLocalInventory";
-
-// Fatura taslaklarının AYRI Yayınla ucu (P5 + P6).
-//
-// "Bilgileri onayla" (/api/products/batch, yayinIstegi yok) yalnız taslak
-// kaydeder; bu uç taslağı sunucuda tekrar okuyup görünür yapar. İki giriş
-// yolu var: tarayıcı çerezle (verifyOwnerSession), Flutter store
-// edit_token ile (verifyStoreEditToken) — /api/fatura-oku ile aynı desen,
-// böylece web ve telefon aynı kapıdan yayınlar.
-//
-// Kapılar publish_invoice_product RPC'sinde veritabanı düzeyinde de yeniden
-// okunur; bu uçtaki kontroller erken, anlaşılır hata içindir.
+import {
+  hasGoogleMerchantCredentialsFromEnv,
+  syncPublishedProductsToMerchantFromEnv,
+  type MerchantProductRowLike,
+} from "@/lib/googleMerchantLocalInventory";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +59,9 @@ export async function POST(request: NextRequest) {
 
   let oturumGecerli = Boolean(cerezliOturum && (await ownerSessionStillActive(admin, cerezliOturum)));
   if (!oturumGecerli && !editTokenGovde) {
-    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    const yenilenen =
+      (await renewOwnerSessionFromGuestDevice(cookieStore, slug)) ??
+      (await renewOwnerSessionFromBearer(request.headers.get("authorization"), slug));
     if (yenilenen) {
       cerezliOturum = yenilenen.session;
       yeniOturumCerez = yenilenen.yeniCerez;
@@ -165,28 +164,32 @@ export async function POST(request: NextRequest) {
     const kesinYayindakiler = sonuclar
       .filter((sonuc) => sonuc.durum === "yayinda")
       .map((sonuc) => sonuc.id);
-    if (
-      kesinYayindakiler.length > 0 &&
-      process.env.GOOGLE_MERCHANT_ACCESS_TOKEN &&
-      process.env.GOOGLE_MERCHANT_DATA_SOURCE
-    ) {
+    if (kesinYayindakiler.length > 0 && hasGoogleMerchantCredentialsFromEnv()) {
       try {
         const [{ data: magazaBilgi }, { data: urunSatirlari }] = await Promise.all([
           admin
             .from("stores")
-            .select("id, slug, is_published, is_demo")
+            .select("id, slug, is_published, is_demo, google_store_code")
             .eq("id", storeId)
             .maybeSingle(),
           admin
             .from("products")
-            .select("id, slug, name, description, brand, barcode, sku, price_amount, price_text, currency, image_urls, stock_quantity, stock_status")
+            .select(
+              "id, slug, name, description, brand, barcode, external_product_id, metadata, fatura_kanit, price_amount, price_text, currency, image_urls, stock_quantity, stock_status",
+            )
             .in("id", kesinYayindakiler)
             .eq("store_id", storeId),
         ]);
         if (magazaBilgi && Array.isArray(urunSatirlari) && urunSatirlari.length > 0) {
           await syncPublishedProductsToMerchantFromEnv({
-            store: magazaBilgi as { id: string; slug: string; is_published?: boolean | null; is_demo?: boolean | null },
-            products: urunSatirlari as Array<{ id: string; slug?: string | null; name?: string | null }>,
+            store: magazaBilgi as {
+              id: string;
+              slug: string;
+              is_published?: boolean | null;
+              is_demo?: boolean | null;
+              google_store_code?: string | null;
+            },
+            products: urunSatirlari as MerchantProductRowLike[],
           });
         }
       } catch {

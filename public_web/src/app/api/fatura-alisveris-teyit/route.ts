@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Cevap belirtilmedi." }, { status: 422 });
   }
 
-  const yetki = await sahipYetkisi(slug, editTokenGovde);
+  const yetki = await sahipYetkisi(slug, editTokenGovde, request.headers.get("authorization"));
   if (!yetki.tamam) {
     return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
   }

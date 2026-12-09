@@ -1,6 +1,7 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { sahipYetkisi } from "@/lib/faturaYetki";
+import { setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { arkaPlanFaturaSonucunuAl, arkaPlanFaturaHatasi } from "@/lib/faturaArkaPlanIslemi";
 import {
   islemiYukle,
@@ -45,13 +46,21 @@ const KALICI_FATURA_HATA_KODLARI: readonly string[] = [
   "FATURA_ISLEMI_BULUNAMADI",
 ];
 
+function cerezleDon(response: NextResponse, yeniOturumCerez?: string): NextResponse {
+  if (yeniOturumCerez) {
+    setOwnerSessionCookie(response, yeniOturumCerez);
+  }
+  return response;
+}
+
 export async function GET(request: NextRequest) {
   const slug = (request.nextUrl.searchParams.get("slug") ?? "").trim();
   const islemKimligi = (request.nextUrl.searchParams.get("islemKimligi") ?? "").trim();
   const editToken = (request.headers.get("x-vixrex-edit-token") ?? "").trim();
 
-  const yetki = await sahipYetkisi(slug, editToken);
+  const yetki = await sahipYetkisi(slug, editToken, request.headers.get("authorization"));
   if (!yetki.tamam) return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
+  const yeniCerez = yetki.yeniOturumCerez;
 
   const admin = getSupabaseAdmin();
   const durumSorgusu = Boolean(islemKimligi);
@@ -65,40 +74,46 @@ export async function GET(request: NextRequest) {
     console.error("[fatura-islem] kota sayaci kullanilamiyor", {
       code: limitSonucu.error?.code ?? "INVALID_RATE_LIMIT_RESPONSE",
     });
-    return NextResponse.json(
-      { hata: "Fatura işlemi geçici olarak kullanılamıyor. Bir dakika sonra tekrar dene." },
-      { status: 503, headers: { "Retry-After": "60" } },
+    return cerezleDon(
+      NextResponse.json(
+        { hata: "Fatura işlemi geçici olarak kullanılamıyor. Bir dakika sonra tekrar dene." },
+        { status: 503, headers: { "Retry-After": "60" } },
+      ),
+      yeniCerez,
     );
   }
   if (!limit.allowed) {
-    return NextResponse.json(
-      { hata: `Çok fazla fatura sorgusu yaptın. ${limit.retry_after_seconds} sn sonra dene.` },
-      { status: 429, headers: { "Retry-After": String(limit.retry_after_seconds ?? 60) } },
+    return cerezleDon(
+      NextResponse.json(
+        { hata: `Çok fazla fatura sorgusu yaptın. ${limit.retry_after_seconds} sn sonra dene.` },
+        { status: 429, headers: { "Retry-After": String(limit.retry_after_seconds ?? 60) } },
+      ),
+      yeniCerez,
     );
   }
 
   const urunId = (request.nextUrl.searchParams.get("urunId") ?? "").trim();
   if (urunId) {
     if (!KIMLIK.test(urunId)) {
-      return NextResponse.json({ hata: "Ürün kimliği geçersiz." }, { status: 422 });
+      return cerezleDon(NextResponse.json({ hata: "Ürün kimliği geçersiz." }, { status: 422 }), yeniCerez);
     }
     const bulunan = await urundenIslemBul(admin, yetki.storeId, urunId);
     if (!bulunan) {
-      return NextResponse.json({ hata: "Bu ürün bir faturadan gelmedi." }, { status: 404 });
+      return cerezleDon(NextResponse.json({ hata: "Bu ürün bir faturadan gelmedi." }, { status: 404 }), yeniCerez);
     }
-    return NextResponse.json({ tamam: true, islemKimligi: bulunan });
+    return cerezleDon(NextResponse.json({ tamam: true, islemKimligi: bulunan }), yeniCerez);
   }
 
   if (!islemKimligi) {
     const islemler = await islemleriListele(admin, yetki.storeId);
-    return NextResponse.json({ tamam: true, islemler });
+    return cerezleDon(NextResponse.json({ tamam: true, islemler }), yeniCerez);
   }
 
   if (!KIMLIK.test(islemKimligi)) {
-    return NextResponse.json({ hata: "İşlem kimliği geçersiz." }, { status: 422 });
+    return cerezleDon(NextResponse.json({ hata: "İşlem kimliği geçersiz." }, { status: 422 }), yeniCerez);
   }
   const islem = await islemiYukle(admin, yetki.storeId, islemKimligi);
-  if (!islem) return NextResponse.json({ hata: "İşlem bulunamadı." }, { status: 404 });
+  if (!islem) return cerezleDon(NextResponse.json({ hata: "İşlem bulunamadı." }, { status: 404 }), yeniCerez);
 
   if (islem.satirlar.length) {
     const ozet = faturaTaslakDurumOzeti(islem);
@@ -107,7 +122,10 @@ export async function GET(request: NextRequest) {
       (await faturaArkaPlanTaslakGerekliMi(admin, yetki.storeId, islemKimligi));
     if (!arkaPlanGerekli) {
       const sonuc = await faturaTaslakYanitiniHazirla(admin, yetki.storeId, slug, islem);
-      return NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } });
+      return cerezleDon(
+        NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
+        yeniCerez,
+      );
     }
     let arkaPlanaAlindi = false;
     const kira = await faturaArkaPlanTaslakKirasiAl(admin, yetki.storeId, islemKimligi);
@@ -151,32 +169,44 @@ export async function GET(request: NextRequest) {
           ...(satir.urunId ? { gorselHazir: true } : {}),
         };
       });
-      return NextResponse.json(
-        {
-          ...islemYaniti(islem),
-          tamam: false,
-          hazirlaniyor: true,
-          islemKimligi,
-          asama: "kartlaniyor",
-          hazirKartSayisi: ozet.hazirKartSayisi,
-          toplamKartSayisi: ozet.toplamKartSayisi,
-          okunanSatirlar,
-          ozet,
-          taslaklar: faturaTaslaklari(islem.satirlar, islemKimligi),
-        },
-        { status: 202, headers: { "Cache-Control": "private, no-store" } },
+      return cerezleDon(
+        NextResponse.json(
+          {
+            ...islemYaniti(islem),
+            tamam: false,
+            hazirlaniyor: true,
+            islemKimligi,
+            asama: "kartlaniyor",
+            hazirKartSayisi: ozet.hazirKartSayisi,
+            toplamKartSayisi: ozet.toplamKartSayisi,
+            okunanSatirlar,
+            ozet,
+            taslaklar: faturaTaslaklari(islem.satirlar, islemKimligi),
+          },
+          { status: 202, headers: { "Cache-Control": "private, no-store" } },
+        ),
+        yeniCerez,
       );
     }
     const sonuc = await faturaTaslakYanitiniHazirla(admin, yetki.storeId, slug, islem);
-    return NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } });
+    return cerezleDon(
+      NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
+      yeniCerez,
+    );
   }
   try {
     const sonuc = await arkaPlanFaturaSonucunuAl(admin, yetki.storeId, slug, islemKimligi);
-    return NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } });
+    return cerezleDon(
+      NextResponse.json(sonuc, { status: sonuc.hazirlaniyor ? 202 : 200, headers: { "Cache-Control": "private, no-store" } }),
+      yeniCerez,
+    );
   } catch (err) {
     const kod = err instanceof Error ? err.message : "OKUYUCU_CEVAP_VERMEDI";
     const durum = KALICI_FATURA_HATA_KODLARI.includes(kod) ? 422 : 503;
-    return NextResponse.json({ hata: arkaPlanFaturaHatasi(kod) }, { status: durum, headers: { "Cache-Control": "private, no-store" } });
+    return cerezleDon(
+      NextResponse.json({ hata: arkaPlanFaturaHatasi(kod) }, { status: durum, headers: { "Cache-Control": "private, no-store" } }),
+      yeniCerez,
+    );
   }
 }
 
@@ -224,13 +254,19 @@ export async function PUT(request: NextRequest) {
     guncellemeler.push({ satirSirasi: satir.satirSirasi, sahipDurumu });
   }
 
-  const yetki = await sahipYetkisi(slug, editToken);
+  const yetki = await sahipYetkisi(slug, editToken, request.headers.get("authorization"));
   if (!yetki.tamam) return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
 
   const admin = getSupabaseAdmin();
   const kaydedildi = await sahipDurumlariniKaydet(admin, yetki.storeId, islemKimligi, guncellemeler);
   if (!kaydedildi) {
-    return NextResponse.json({ hata: "İşlem bulunamadı ya da kaydedilemedi." }, { status: 404 });
+    return cerezleDon(
+      NextResponse.json({ hata: "İşlem bulunamadı ya da kaydedilemedi." }, { status: 404 }),
+      yetki.yeniOturumCerez,
+    );
   }
-  return NextResponse.json({ tamam: true, kaydedilen: guncellemeler.length });
+  return cerezleDon(
+    NextResponse.json({ tamam: true, kaydedilen: guncellemeler.length }),
+    yetki.yeniOturumCerez,
+  );
 }

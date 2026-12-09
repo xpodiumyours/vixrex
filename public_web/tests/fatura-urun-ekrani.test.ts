@@ -297,7 +297,7 @@ it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain g
     gorsel: gorselUrl,
   };
   const html = akisEkrani("urunler", [kart]);
-  expect(html).toContain("fatura-kart-medya relative w-full aspect-[4/3] bg-white");
+  expect(html).toContain("fatura-kart-medya relative w-full h-28 sm:h-32 bg-white");
   expect(html).toContain("fatura-kart-gorsel w-full h-full object-contain p-2");
   expect(html).not.toContain("fatura-kart-adet-hap");
   expect(html).toContain("fatura-kart-adet-rozet");
@@ -322,7 +322,7 @@ it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain g
   expect(cekmeceHtml).toContain("fatura-cekmece-gorsel object-contain");
 });
 
-it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fatura fotoğrafı veya iç kaydırma kilidi içermez, 3D üçlü Vixrex mavisi yörüngeyi ve sınırsız kâr girişini korur", () => {
+it("gerçek Vixrex ikonu + tek şeffaf dönen halka gösterir, ilk saniyeden Google adım sayacını basar ve okuma bitince bekleme alanını kapatır", () => {
   const okumaHtml = akisEkrani("okunuyor", []);
   expect(okumaHtml).toContain("1. Fatura Girişi");
   expect(okumaHtml).toContain("2. Okuma &amp; Ürün Kartları");
@@ -331,19 +331,26 @@ it("okuma ve ürün kartlarını tek akışta birleştirir, küçültülmüş fa
   expect(okumaHtml).not.toContain("fatura-belge-pul");
   expect(okumaHtml).not.toContain("fatura-akan-pencere");
   expect(okumaHtml).toContain("fatura-vektor-sahne");
-  expect(okumaHtml).toContain("fatura-vektor-h2-ic");
-  expect(okumaHtml).toContain("fatura-vektor-h3-orta");
-  expect(okumaHtml).toContain("fatura-vektor-h4-dis");
+  expect(okumaHtml).toContain("fatura-vektor-halka");
+  expect(okumaHtml).not.toContain("fatura-vektor-h2-ic");
+  expect(okumaHtml).not.toContain("fatura-vektor-h3-orta");
+  expect(okumaHtml).not.toContain("fatura-vektor-h4-dis");
   expect(okumaHtml).toContain("/images/vixrex_v_crystal_mascot.webp");
-  expect(okumaHtml).not.toContain("vixrex_okuma_kristal_dalga.webp");
-  expect(okumaHtml).not.toContain("vixrex_safir_hale.webp");
-  expect(okumaHtml).not.toContain("vixrex_kristal_ic_halka.webp");
-  expect(okumaHtml).not.toContain("vixrex_dis_yorunge_kusagi.webp");
-  expect(okumaHtml).not.toContain("fatura-kadran-kutu");
-  expect(okumaHtml).not.toContain("fatura-3d-yorunge");
+
+  state.index = 0;
+  state.values = {};
+  const ilkAdimHtml = renderToStaticMarkup(createElement(FaturaCanliAkisPaneli, {
+    asama: "okunuyor",
+    okunanSatirlar: [],
+    canliIzleme: { dusunmeAdimiSayisi: 1, aramaSorguSayisi: 0, incelenenSayfaSayisi: 0 },
+  }));
+  expect(ilkAdimHtml).toContain("Belge satırları çözümleniyor");
+  expect(ilkAdimHtml).toContain("1. adım");
+  expect(ilkAdimHtml).toContain("1 okuma adımı işlendi");
 
   const urunHtml = akisEkrani("urunler", [ornekKart()]);
-  expect(urunHtml).toContain("fatura-okuma-devam-serit");
+  expect(urunHtml).not.toContain("fatura-okuma-devam-serit");
+  expect(urunHtml).not.toContain("fatura-vektor-sahne");
   expect(urunHtml).toContain("2. Okuma &amp; Ürün Kartları");
   expect(urunHtml).toContain('aria-label="Alış fiyatının üzerine kâr yüzdesi"');
   expect(urunHtml).toContain('step="any"');
@@ -395,7 +402,7 @@ it("ürün kartlarının ön yüzüne fatura stok kodu veya barkod basmaz; tüke
   expect(canliHtml).not.toContain("8690000000012");
 });
 
-it("ürün kartlarında yapay Mağaza GPS ön eki eklemeden yalnızca gerçek mağaza adresini gösterir; adres yoksa boş yer tutucu basmaz", () => {
+it("esnafın kendi fatura taslak kartlarını kompakt tutar; mağaza adresini veya yapay Mağaza GPS satırını her kartta tekrar basmaz", () => {
   state.index = 0;
   state.values = {
     0: "urunler",
@@ -409,13 +416,10 @@ it("ürün kartlarında yapay Mağaza GPS ön eki eklemeden yalnızca gerçek ma
     storeProvinceName: "İstanbul",
     onUploaded: async () => {},
   }));
-  expect(adresliHtml).toContain("Güneşli Mah. Kirazlı Cad. No:14, Bağcılar, İstanbul");
+  expect(adresliHtml).not.toContain("fatura-kart-adres");
+  expect(adresliHtml).not.toContain("Güneşli Mah. Kirazlı Cad. No:14");
   expect(adresliHtml).not.toContain("Mağaza GPS");
   expect(adresliHtml).not.toContain("Rafta Hazır");
-
-  const adressizHtml = akisEkrani("urunler", [ornekKart()]);
-  expect(adressizHtml).not.toContain("fatura-kart-adres");
-  expect(adressizHtml).not.toContain("Mağaza GPS");
 });
 
 it("kâr marjı yanındaki Yayınla akışı yalnızca fiyatı girilmiş kartları güvenlik kapılarından geçirip doğrudan vitrin düzenle sayfasına yönlendirir", async () => {

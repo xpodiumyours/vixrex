@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { sahipYetkisi } from "@/lib/faturaYetki";
+import { setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { islemiYukle } from "@/lib/faturaIslemOku";
 import { faturaTaslakYanitiniHazirla } from "@/lib/faturaOtomatikTaslakKaydi";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
@@ -10,15 +11,13 @@ export const maxDuration = 300;
 
 const KIMLIK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Barkodsuz fatura satırı vitrindeki bir kartla "aynı ürün olabilir" görünüyorsa
- * kart sessizce açılmaz; esnafın cevabı bu uçtan yazılır.
- *
- * birlestir: satır var olan karta bağlanır, stok toplanır.
- * ayri     : satır normal yoldan kendi kartını açar.
- *
- * Cevap yazıldıktan sonra fatura yeniden işlenir ve güncel hâli döndürülür.
- */
+function cerezleDon(response: NextResponse, yeniOturumCerez?: string): NextResponse {
+  if (yeniOturumCerez) {
+    setOwnerSessionCookie(response, yeniOturumCerez);
+  }
+  return response;
+}
+
 export async function POST(request: NextRequest) {
   let govde: {
     slug?: unknown;
@@ -52,8 +51,9 @@ export async function POST(request: NextRequest) {
     (request.headers.get("x-vixrex-edit-token") ?? "").trim() ||
     (typeof govde.editToken === "string" ? govde.editToken.trim() : "");
 
-  const yetki = await sahipYetkisi(slug, editToken);
+  const yetki = await sahipYetkisi(slug, editToken, request.headers.get("authorization"));
   if (!yetki.tamam) return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
+  const yeniCerez = yetki.yeniOturumCerez;
 
   const admin = getSupabaseAdmin();
   const is = await admin
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     .eq("store_id", yetki.storeId)
     .maybeSingle();
   if (!is.data?.id) {
-    return NextResponse.json({ hata: "İşlem bulunamadı." }, { status: 404 });
+    return cerezleDon(NextResponse.json({ hata: "İşlem bulunamadı." }, { status: 404 }), yeniCerez);
   }
 
   const satir = await admin
@@ -73,12 +73,15 @@ export async function POST(request: NextRequest) {
     .eq("line_index", sira)
     .maybeSingle();
   if (!satir.data?.id) {
-    return NextResponse.json({ hata: "Satır bulunamadı." }, { status: 404 });
+    return cerezleDon(NextResponse.json({ hata: "Satır bulunamadı." }, { status: 404 }), yeniCerez);
   }
   if (satir.data.product_id) {
-    return NextResponse.json(
-      { hata: "Bu satır zaten bir karta bağlı." },
-      { status: 409, headers: { "Cache-Control": "private, no-store" } },
+    return cerezleDon(
+      NextResponse.json(
+        { hata: "Bu satır zaten bir karta bağlı." },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } },
+      ),
+      yeniCerez,
     );
   }
 
@@ -86,7 +89,7 @@ export async function POST(request: NextRequest) {
     ? String(satir.data.merge_candidate_product_id)
     : "";
   if (karar === "birlestir" && !adayId) {
-    return NextResponse.json({ hata: "Birleştirilecek kart bulunamadı." }, { status: 404 });
+    return cerezleDon(NextResponse.json({ hata: "Birleştirilecek kart bulunamadı." }, { status: 404 }), yeniCerez);
   }
 
   const yazma = await admin
@@ -98,20 +101,23 @@ export async function POST(request: NextRequest) {
     )
     .eq("id", satir.data.id);
   if (yazma.error) {
-    return NextResponse.json({ hata: "Karar kaydedilemedi." }, { status: 500 });
+    return cerezleDon(NextResponse.json({ hata: "Karar kaydedilemedi." }, { status: 500 }), yeniCerez);
   }
 
   const islem = await islemiYukle(admin, yetki.storeId, islemKimligi);
   if (!islem) {
-    return NextResponse.json({ hata: "İşlem bulunamadı." }, { status: 404 });
+    return cerezleDon(NextResponse.json({ hata: "İşlem bulunamadı." }, { status: 404 }), yeniCerez);
   }
 
   const sonuc = await faturaTaslakYanitiniHazirla(admin, yetki.storeId, yetki.slug, islem);
   if ((sonuc.satirlar as Array<{ urunId?: string | null }> | undefined)?.some((kayit) => kayit.urunId)) {
     vitrinOnbelleginiYenile(yetki.slug);
   }
-  return NextResponse.json(sonuc, {
-    status: sonuc.hazirlaniyor ? 202 : 200,
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  return cerezleDon(
+    NextResponse.json(sonuc, {
+      status: sonuc.hazirlaniyor ? 202 : 200,
+      headers: { "Cache-Control": "private, no-store" },
+    }),
+    yeniCerez,
+  );
 }

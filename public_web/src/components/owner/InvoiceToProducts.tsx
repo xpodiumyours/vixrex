@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { sahipFetch as sahipIstegi } from "@/lib/sahipIstegi";
 import { FaturaKartGorseli } from "./FaturaKartGorseli";
 import { buildProductCardFacts, buildProductDetailFacts, productPhotoCountBadge } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi, faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
@@ -97,7 +98,7 @@ export async function fiyatiGirilenKartlariYayinlaAkisi({
   categories,
   sahipSecimleriniKaydet,
   onUploaded,
-  fetcher = fetch,
+  fetcher = sahipIstegi,
   yonlendir,
 }: FiyatiGirilenYayinlaSecenekleri): Promise<{
   onaylananSatirlar: SatirDurumu[];
@@ -297,6 +298,7 @@ export default function InvoiceToProducts({
       const istek = faturaSonucunuBekle(ilk, {
         slug: storeSlug,
         signal: controller.signal,
+        fetcher: sahipIstegi,
         onDurum: (durum) => {
           setBeklemeAsamasi(durum.asama === "kartlaniyor" ? "kartlaniyor" : "okunuyor");
           if (durum.okunanSatirlar && durum.okunanSatirlar.length > 0) {
@@ -332,7 +334,7 @@ export default function InvoiceToProducts({
     if (!belge?.islemKimligi || kaydedilecek.length === 0) return Promise.resolve();
     const islemKimligi = belge.islemKimligi;
     const istek = kayitSirasi.current.catch(() => undefined).then(async () => {
-      const cevap = await fetch("/api/fatura-islem", {
+      const cevap = await sahipIstegi("/api/fatura-islem", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -440,7 +442,7 @@ export default function InvoiceToProducts({
 
   const oncekiIslemleriYenile = useCallback(async () => {
     try {
-      const cevap = await fetch(`/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}`);
+      const cevap = await sahipIstegi(`/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}`);
       if (!cevap.ok) return;
       const govde = await cevap.json().catch(() => null);
       if (govde && Array.isArray(govde.islemler)) {
@@ -455,7 +457,7 @@ export default function InvoiceToProducts({
     let iptal = false;
     void (async () => {
       try {
-        const cevap = await fetch(`/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}`);
+        const cevap = await sahipIstegi(`/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}`);
         if (!cevap.ok) return;
         const govde = await cevap.json().catch(() => null);
         if (!iptal && govde && Array.isArray(govde.islemler)) {
@@ -498,7 +500,7 @@ export default function InvoiceToProducts({
     setHata(null);
     setYukleniyor(true);
     try {
-      const cevap = await fetch(
+      const cevap = await sahipIstegi(
         `/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}&islemKimligi=${encodeURIComponent(islemKimligi)}`,
       );
       const govde = await cevap.json().catch(() => null);
@@ -535,7 +537,7 @@ export default function InvoiceToProducts({
     setHata(null);
     setYukleniyor(true);
     try {
-      const cevap = await fetch("/api/fatura-eslestirme", {
+      const cevap = await sahipIstegi("/api/fatura-eslestirme", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -577,7 +579,7 @@ export default function InvoiceToProducts({
     setDuzeltilen(index);
     try {
       await sahipSecimleriniKaydet(satirlar);
-      const cevap = await fetch("/api/fatura-satir-duzelt", {
+      const cevap = await sahipIstegi("/api/fatura-satir-duzelt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -615,7 +617,7 @@ export default function InvoiceToProducts({
     setDuzeltilen(index);
     try {
       await sahipSecimleriniKaydet(satirlar);
-      const cevap = await fetch("/api/fatura-satir-duzelt", {
+      const cevap = await sahipIstegi("/api/fatura-satir-duzelt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -690,7 +692,7 @@ export default function InvoiceToProducts({
         form.append("slug", storeSlug);
         for (const dosya of dosyalar) form.append("dosya", dosya);
 
-        const cevap = await fetch("/api/fatura-oku", { method: "POST", body: form });
+        const cevap = await sahipIstegi("/api/fatura-oku", { method: "POST", body: form });
         const govde = await cevap.json().catch(() => null);
 
         if (!cevap.ok) {
@@ -763,7 +765,7 @@ export default function InvoiceToProducts({
     if (!belge?.islemKimligi) return;
     setHata(null);
     try {
-      const cevap = await fetch("/api/fatura-alisveris-teyit", {
+      const cevap = await sahipIstegi("/api/fatura-alisveris-teyit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -844,7 +846,7 @@ export default function InvoiceToProducts({
       let hatali = 0;
       for (let baslangic = 0; baslangic < istekler.length; baslangic += TOPLU_UST_SINIR) {
         const parca = istekler.slice(baslangic, baslangic + TOPLU_UST_SINIR);
-        const cevap = await fetch("/api/products/batch", {
+        const cevap = await sahipIstegi("/api/products/batch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ slug: storeSlug, products: parca.map((istek) => istek.govde) }),
@@ -915,7 +917,7 @@ export default function InvoiceToProducts({
       let dogrulandi = true;
       for (let baslangic = 0; baslangic < taslakIdler.length; baslangic += TOPLU_UST_SINIR) {
         const parca = taslakIdler.slice(baslangic, baslangic + TOPLU_UST_SINIR);
-        const cevap = await fetch("/api/fatura-yayinla", {
+        const cevap = await sahipIstegi("/api/fatura-yayinla", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ slug: storeSlug, productIds: parca }),
@@ -1308,9 +1310,39 @@ export default function InvoiceToProducts({
         kartHazir={satirlar.length > 0}
       />
 
-      <div className="fatura-okuma-devam-serit fatura-vitrin-tezgah rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-center">
-        <VixrexVektorAsistanSahnesi />
-      </div>
+      {okumaDevamEdiyor && (
+        <div className="fatura-okuma-devam-serit rounded-2xl px-3.5 py-2.5 mb-3 flex items-center justify-between gap-3" role="status">
+          <div className="flex items-center gap-3 min-w-0">
+            <VixrexVektorAsistanSahnesi kompakt />
+            <div className="min-w-0">
+              <strong className="block text-xs font-bold text-white truncate">
+                {beklemeAsamasi === "kartlaniyor"
+                  ? "Arka planda görseller eşleştiriliyor"
+                  : "Arka planda fatura okunuyor"}
+              </strong>
+              <span className="block text-[11px] text-sky-300 truncate tabular-nums">
+                {kartIlerleme && kartIlerleme.toplam > 0
+                  ? `${kartIlerleme.hazir} / ${kartIlerleme.toplam} kart hazır`
+                  : okunanOnizlemeSatirlar.length > 0
+                    ? `${okunanOnizlemeSatirlar.length} satır okundu`
+                    : canliIzleme
+                      ? `${canliIzleme.dusunmeAdimiSayisi + canliIzleme.aramaSorguSayisi + canliIzleme.incelenenSayfaSayisi} okuma adımı işlendi`
+                      : "Okuma sürüyor"}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn-ghost px-3 py-1.5 rounded-xl text-xs font-bold text-sky-300 hover:text-white shrink-0 cursor-pointer"
+            onClick={() => {
+              setArkaPlanda(false);
+              setAdim("okunuyor");
+            }}
+          >
+            Canlı İzle
+          </button>
+        </div>
+      )}
 
       {/* Cam Üst Araç Çubuğu + Serbest Kâr Marjı + Filtreler */}
       <section className="fatura-arac-karti glass rounded-[24px] p-5 mb-7">
@@ -1496,10 +1528,10 @@ export default function InvoiceToProducts({
 
       {hata && <p className="fatura-hata" role="alert">{hata}</p>}
 
-      {/* Eşit Yükseklikli Cam Ürün Kartları Izgarası (grid-cols-1 md:grid-cols-2 lg:grid-cols-3) */}
-      <div className="fatura-izgara grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
+      {/* Kompakt, Mobil Uyumlu Ürün Kartları Izgarası */}
+      <div className="fatura-izgara grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-stretch">
         {gorunenSatirlar.length === 0 ? (
-          <div className="fatura-onceki-bos text-center py-12 text-xs text-slate-500" style={{ gridColumn: "1 / -1" }}>
+          <div className="fatura-onceki-bos text-center py-8 text-xs text-slate-500" style={{ gridColumn: "1 / -1" }}>
             Bu filtrede gösterilecek ürün kartı yok.
           </div>
         ) : (
@@ -1549,6 +1581,7 @@ export default function InvoiceToProducts({
               .filter((parca, idx, dizi) => dizi.indexOf(parca) === idx)
               .join(" · ");
             const fotoSayacRozeti = productPhotoCountBadge(degerlendirme.gorseller.length);
+            const kontrolSeridiGerekli = Boolean((satir.birlestirmeAdayi && !satir.urunId) || satir.sonuc !== "kanitli");
 
             return (
               <article
@@ -1557,7 +1590,7 @@ export default function InvoiceToProducts({
                 className={`fatura-kart product-card fatura-kart-${satir.sonuc}${satir.onayli ? " fatura-kart-onayli product-card-approved" : ""}`}
                 aria-label={tuketiciBasligi}
               >
-                <div className="fatura-kart-medya relative w-full aspect-[4/3] bg-white overflow-hidden group">
+                <div className="fatura-kart-medya relative w-full h-28 sm:h-32 bg-white overflow-hidden group">
                   {kartGorseli ? (
                     <FaturaKartGorseli
                       src={kartGorseli}
@@ -1569,13 +1602,13 @@ export default function InvoiceToProducts({
                     </div>
                   )}
 
-                  <div className="fatura-kart-ust-katman absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between pointer-events-none">
-                    <span className={`${rozetSinif} px-2.5 py-1 rounded-full text-[11px] font-bold backdrop-blur-md shadow-md ${satir.onayli ? "bg-emerald-500/90 text-white" : satir.sonuc === "kanitli" && !dusukGuven ? "bg-slate-900/80 text-sky-300 border border-white/10" : "bg-amber-500/80 text-white"}`}>
+                  <div className="fatura-kart-ust-katman absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none">
+                    <span className={`${rozetSinif} px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-md shadow-sm ${satir.onayli ? "bg-emerald-500/90 text-white" : satir.sonuc === "kanitli" && !dusukGuven ? "bg-slate-900/80 text-sky-300 border border-white/10" : "bg-amber-500/85 text-white"}`}>
                       {rozetYazi}
                     </span>
                     <button
                       type="button"
-                      className="fatura-kart-menu-btn pointer-events-auto w-7 h-7 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-300 flex items-center justify-center text-xs backdrop-blur-md transition-colors cursor-pointer"
+                      className="fatura-kart-menu-btn pointer-events-auto w-6 h-6 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-300 flex items-center justify-center text-[11px] backdrop-blur-md transition-colors cursor-pointer"
                       onClick={() => setCekmece({ mod: "kart", index })}
                       title="Detay ve kod düzeltme"
                       aria-label={`${tuketiciBasligi} detaylarını aç`}
@@ -1585,39 +1618,37 @@ export default function InvoiceToProducts({
                   </div>
 
                   {fotoSayacRozeti && (
-                    <span className="absolute bottom-2.5 right-3 z-10 rounded-full bg-slate-900/75 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                    <span className="absolute bottom-1.5 right-2 z-10 rounded-full bg-slate-900/75 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
                       {fotoSayacRozeti}
                     </span>
                   )}
                 </div>
 
-                <div className="fatura-kart-govde p-5 flex flex-col flex-1 justify-between gap-4">
+                <div className="fatura-kart-govde p-3 flex flex-col flex-1 justify-between gap-2">
                   <div>
-                    <div className="fatura-kart-ust-meta flex items-center justify-between gap-2 text-[10px] text-slate-400 mb-1.5">
-                      <span className="fatura-marka-etiket min-w-0 truncate uppercase tracking-[0.12em] font-extrabold text-sky-300">
+                    <div className="fatura-kart-ust-meta flex items-center justify-between gap-1.5 text-[10px] text-slate-400 mb-1">
+                      <span className="fatura-marka-etiket min-w-0 truncate uppercase tracking-[0.1em] font-extrabold text-sky-300">
                         {markaVeyaKategori}
                       </span>
-                      <span className="flex items-center gap-1.5 shrink-0">
-                        {satir.adet !== null && (
-                          <span className="fatura-kart-adet-rozet shrink-0">
-                            {satir.adet}{satir.birim?.trim() ? ` ${satir.birim.trim()}` : " adet"}
-                          </span>
-                        )}
-                      </span>
+                      {satir.adet !== null && (
+                        <span className="fatura-kart-adet-rozet shrink-0">
+                          {satir.adet}{satir.birim?.trim() ? ` ${satir.birim.trim()}` : " adet"}
+                        </span>
+                      )}
                     </div>
 
-                    <div className="fatura-ad text-sm font-extrabold text-white leading-snug line-clamp-2">{tuketiciBasligi}</div>
+                    <div className="fatura-ad text-[13px] font-extrabold text-white leading-snug line-clamp-2">{tuketiciBasligi}</div>
 
                     {(tuketiciAltOzellik || katalog?.kaynak) && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
                         {tuketiciAltOzellik && (
-                          <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 truncate max-w-full">
+                          <span className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 truncate max-w-full">
                             {tuketiciAltOzellik}
                           </span>
                         )}
                         {katalog?.kaynak && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                            <svg className="h-3 w-3 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                            <svg className="h-2.5 w-2.5 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                               <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
                             </svg>
                             <span>Resmî Katalog</span>
@@ -1626,24 +1657,20 @@ export default function InvoiceToProducts({
                       </div>
                     )}
 
-                    {magazaAdresi && (
-                      <p className="fatura-kart-adres mt-1.5 line-clamp-2 break-words text-left">
-                        {magazaAdresi}
-                      </p>
+                    {kontrolSeridiGerekli && (
+                      <button
+                        type="button"
+                        className="fatura-detay-serit text-[11px] text-sky-400 hover:text-sky-300 font-medium mt-1.5 flex items-center gap-1 cursor-pointer"
+                        onClick={() => setCekmece({ mod: "kart", index })}
+                      >
+                        <span>
+                          {satir.birlestirmeAdayi && !satir.urunId
+                            ? "Vitrinde benzer kart var — seçim yap"
+                            : bilgi.detay}
+                        </span>
+                        <strong>Detay</strong>
+                      </button>
                     )}
-
-                    <button
-                      type="button"
-                      className="fatura-detay-serit text-xs text-sky-400 hover:text-sky-300 font-medium mt-1.5 flex items-center gap-1 cursor-pointer"
-                      onClick={() => setCekmece({ mod: "kart", index })}
-                    >
-                      <span>
-                        {satir.birlestirmeAdayi && !satir.urunId
-                          ? "Vitrinde benzer kart var — seçim yap"
-                          : bilgi.detay}
-                      </span>
-                      <strong>Detay</strong>
-                    </button>
                   </div>
 
                   {satir.birlestirmeAdayi && !satir.urunId && (
@@ -1675,7 +1702,7 @@ export default function InvoiceToProducts({
                   )}
 
                   <details className="fatura-duzelt">
-                    <summary>Kaynak, fotoğraf ve ürün bilgileri</summary>
+                    <summary>Kaynak ve ürün bilgileri</summary>
 
                     {(satir.celiski?.adaylar.length ?? 0) > 0 && (
                       <ul className="fatura-adaylar">
@@ -1717,17 +1744,17 @@ export default function InvoiceToProducts({
                     )}
 
                     {katalog?.aciklama ? (
-                      <p className="fatura-aciklama" style={{ marginTop: "0.4rem" }}>{katalog.aciklama}</p>
+                      <p className="fatura-aciklama" style={{ marginTop: "0.3rem" }}>{katalog.aciklama}</p>
                     ) : katalog ? (
                       <div className="fatura-durum">Kaynaktan açıklama gelmedi.</div>
                     ) : null}
 
                     {urunBilgileri.length > 0 && (
-                      <section className="mt-2 rounded-xl border border-white/10 p-2.5" aria-label="Ürün bilgileri">
-                        <h4 className="mb-1.5 text-xs font-bold text-white">Ürün bilgileri</h4>
-                        <dl className="grid gap-1.5 text-xs">
+                      <section className="mt-2 rounded-lg border border-white/10 p-2" aria-label="Ürün bilgileri">
+                        <h4 className="mb-1 text-[11px] font-bold text-white">Ürün bilgileri</h4>
+                        <dl className="grid gap-1 text-[11px]">
                           {urunBilgileri.map((ozellik, sira) => (
-                            <div key={`${ozellik.key}-${sira}`} className="grid grid-cols-[minmax(80px,0.65fr)_minmax(0,1fr)] gap-2">
+                            <div key={`${ozellik.key}-${sira}`} className="grid grid-cols-[minmax(72px,0.65fr)_minmax(0,1fr)] gap-1.5">
                               <dt className="font-semibold text-slate-400">{ozellik.label}</dt>
                               <dd className="break-words text-slate-100">{ozellik.value}</dd>
                             </div>
@@ -1737,22 +1764,21 @@ export default function InvoiceToProducts({
                     )}
 
                     {katalog?.dogrulamaDurumu && (
-                      <p className="fatura-durum" style={{ marginTop: "0.35rem" }}>
+                      <p className="fatura-durum" style={{ marginTop: "0.25rem" }}>
                         Katalog doğrulaması: {katalog.dogrulamaDurumu}
                       </p>
                     )}
                   </details>
 
-                  {/* Alt Sabit Fiyat + Onay Bloğu */}
-                  <div className="fatura-kart-alt pt-4 border-t border-white/5 flex flex-col gap-3">
-                    <div className="fatura-fiyat-izgara grid grid-cols-2 gap-3">
-                      <div className="fatura-alis-kutu bg-black/30 rounded-xl p-2.5 border border-white/5">
-                        <span className="text-[10px] text-slate-400 font-medium block">Alış</span>
+                  <div className="fatura-kart-alt pt-2 border-t border-white/5 flex flex-col gap-2">
+                    <div className="fatura-fiyat-izgara grid grid-cols-2 gap-2">
+                      <div className="fatura-alis-kutu bg-black/30 rounded-lg px-2 py-1.5 border border-white/5">
+                        <span className="text-[9px] text-slate-400 font-medium block">Alış</span>
                         <strong className="text-xs font-bold text-slate-200 font-mono block mt-0.5">{paraYaz(satir.alisBirimFiyat)}</strong>
                       </div>
 
-                      <label className="fatura-fiyat bg-black/40 rounded-xl p-2.5 border border-sky-400/30 focus-within:border-sky-400 transition-colors block">
-                        <span className="fatura-satis-etiket flex items-center justify-between text-[10px] text-slate-400 font-medium">
+                      <label className="fatura-fiyat bg-black/40 rounded-lg px-2 py-1.5 border border-sky-400/30 focus-within:border-sky-400 transition-colors block">
+                        <span className="fatura-satis-etiket flex items-center justify-between text-[9px] text-slate-400 font-medium">
                           <span>Satış</span>
                           {karOrani !== null && <span className="fatura-kar-rozet text-[9px] font-bold text-emerald-400 font-mono">+%{karOrani}</span>}
                         </span>
@@ -1766,21 +1792,21 @@ export default function InvoiceToProducts({
                             disabled={yaziliyor}
                             className="w-full bg-transparent text-xs font-bold text-white font-mono focus:outline-none"
                           />
-                          <span className="fatura-tl-birim text-[10px] text-slate-400 ml-1">TL</span>
+                          <span className="fatura-tl-birim text-[9px] text-slate-400 ml-1">TL</span>
                         </span>
                       </label>
                     </div>
 
                     <button
                       type="button"
-                      className={`fatura-onay w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${satir.onayli ? "fatura-onay-acik bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30" : "btn-primary"}`}
+                      className={`fatura-onay w-full py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${satir.onayli ? "fatura-onay-acik bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30" : "btn-primary"}`}
                       aria-pressed={satir.onayli}
                       disabled={yaziliyor || satir.ayniAlisverisTekrari || Boolean(satir.birlestirmeAdayi && !satir.urunId) || (!degerlendirme.onaylanabilir && !satir.onayli)}
                       onClick={() => satirGuncelle(index, { onayli: !satir.onayli })}
                     >
                       {satir.onayli ? (
                         <>
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                           </svg>
                           Onaylandı

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { sahipYetkisi } from "@/lib/faturaYetki";
+import { setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { eslesmeyenSatir, siteKartiniUygula, type HamFaturaSatiri } from "@/lib/faturaEslestir";
 import { satirKanitKayitlari } from "@/lib/faturaIslemKaydi";
 
@@ -11,6 +12,13 @@ const KIMLIK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function alan(govde: Record<string, unknown>, ad: string, sinir: number): string | undefined {
   const deger = govde[ad];
   return typeof deger === "string" ? deger.trim().slice(0, sinir) : undefined;
+}
+
+function cerezleDon(response: NextResponse, yeniOturumCerez?: string): NextResponse {
+  if (yeniOturumCerez) {
+    setOwnerSessionCookie(response, yeniOturumCerez);
+  }
+  return response;
 }
 
 export async function POST(request: NextRequest) {
@@ -31,15 +39,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Satır belirtilmedi." }, { status: 422 });
   }
 
-  const yetki = await sahipYetkisi(slug, editToken);
+  const yetki = await sahipYetkisi(slug, editToken, request.headers.get("authorization"));
   if (!yetki.tamam) return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
+  const yeniCerez = yetki.yeniOturumCerez;
 
   const admin = getSupabaseAdmin();
   const is = await admin.from("invoice_jobs").select("id, status, supplier_name, supplier_site, discovery_state").eq("id", islemKimligi).eq("store_id", yetki.storeId).maybeSingle();
-  if (!is.data) return NextResponse.json({ hata: "Fatura işlemi bulunamadı." }, { status: 404 });
+  if (!is.data) return cerezleDon(NextResponse.json({ hata: "Fatura işlemi bulunamadı." }, { status: 404 }), yeniCerez);
 
   const kayit = await admin.from("invoice_job_lines").select("*").eq("job_id", islemKimligi).eq("line_index", satirSirasi).maybeSingle();
-  if (!kayit.data) return NextResponse.json({ hata: "Fatura satırı bulunamadı." }, { status: 404 });
+  if (!kayit.data) return cerezleDon(NextResponse.json({ hata: "Fatura satırı bulunamadı." }, { status: 404 }), yeniCerez);
 
   const duzeltilmis: HamFaturaSatiri = {
     hamSatir: String(kayit.data.raw_text ?? ""),
@@ -121,13 +130,16 @@ export async function POST(request: NextRequest) {
   });
 
   if (yazmaHatasi || duzeltme?.success !== true) {
-    return NextResponse.json({ hata: "Düzeltme kaydedilemedi." }, { status: 500 });
+    return cerezleDon(NextResponse.json({ hata: "Düzeltme kaydedilemedi." }, { status: 500 }), yeniCerez);
   }
 
-  return NextResponse.json({
-    tamam: true,
-    satir: yeni,
-    onaySifirlandi: duzeltme?.onaySifirlandi === true,
-    sahipDurumu: duzeltme?.sahipDurumu ?? null,
-  });
+  return cerezleDon(
+    NextResponse.json({
+      tamam: true,
+      satir: yeni,
+      onaySifirlandi: duzeltme?.onaySifirlandi === true,
+      sahipDurumu: duzeltme?.sahipDurumu ?? null,
+    }),
+    yeniCerez,
+  );
 }
