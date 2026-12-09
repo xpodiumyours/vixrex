@@ -110,12 +110,12 @@ export function StatusBar() {
 
   return (
     <>
-      <div className="flex min-h-[61px] items-center gap-3 border-b border-[#182E5B] bg-lp-bg-light px-5 py-3">
-        <div className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-[5px] text-[12px] font-bold ${yayinda ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400" : "border-lp-border bg-lp-surface-soft text-lp-muted"}`}>
+      <div className="flex min-h-[44px] items-center justify-between gap-2.5 border-b border-[#182E5B]/80 bg-lp-bg-light px-3.5 py-1.5 sm:px-5 sm:py-2">
+        <div className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${yayinda ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400" : "border-white/10 bg-white/[0.04] text-lp-muted"}`}>
           <span className={`h-1.5 w-1.5 rounded-full ${yayinda ? "bg-emerald-400" : "bg-lp-muted"}`} aria-hidden="true" />
           {yukleniyor ? "Yükleniyor…" : yayinda === null ? "Vitrin durumu" : yayinda ? "Yayında" : "Yayında değil"}
         </div>
-        <p className="hidden min-w-0 flex-1 truncate text-[12px] font-semibold text-lp-muted min-[901px]:block">
+        <p className="hidden min-w-0 flex-1 truncate text-[12px] font-medium text-lp-muted min-[901px]:block">
           {yayinda && slug ? `vixrex.com/v/${slug}` : yayinda === false ? "Vitrinin henüz yayınlanmadı" : yukleniyor ? "Vitrin bilgileri yükleniyor" : "Vitrin bilgisi doğrulanamadı"}
         </p>
 
@@ -126,13 +126,13 @@ export function StatusBar() {
         ) : null}
 
         {yayinda && slug ? (
-          <div className="hidden shrink-0 items-center gap-2 min-[901px]:flex">
-            <button type="button" onClick={() => void linkiKopyala()} className="min-h-9 rounded-xl border border-lp-border bg-lp-surface px-3 text-[12px] font-bold text-lp-text-alt hover:bg-lp-surface-soft">Kopyala</button>
-            <button type="button" onClick={() => setQrAcik(true)} className="min-h-9 rounded-xl border border-lp-border bg-lp-surface px-3 text-[12px] font-bold text-lp-text-alt hover:bg-lp-surface-soft">QR</button>
-            <button type="button" onClick={() => router.push(`/v/${slug}`)} className="min-h-9 rounded-xl bg-lp-primary px-4 text-[12px] font-black text-lp-on-primary hover:brightness-110">Vitrini aç</button>
+          <div className="hidden shrink-0 items-center gap-1.5 min-[901px]:flex">
+            <button type="button" onClick={() => void linkiKopyala()} className="h-7 rounded-lg border border-lp-border bg-lp-surface px-2.5 text-[11px] font-semibold text-lp-text-alt hover:bg-lp-surface-soft">Kopyala</button>
+            <button type="button" onClick={() => setQrAcik(true)} className="h-7 rounded-lg border border-lp-border bg-lp-surface px-2.5 text-[11px] font-semibold text-lp-text-alt hover:bg-lp-surface-soft">QR</button>
+            <button type="button" onClick={() => router.push(`/v/${slug}`)} className="h-7 rounded-lg bg-lp-primary px-3 text-[11px] font-bold text-lp-on-primary hover:brightness-110">Vitrini aç</button>
           </div>
         ) : (
-          <button type="button" onClick={() => router.push(yayinda === false ? "/app/vixrex" : "/app")} className="min-h-9 shrink-0 rounded-xl bg-lp-primary px-4 text-[12px] font-black text-lp-on-primary hover:brightness-110">{yayinda === false ? "Vitrini yayınla" : "Vitrinim"}</button>
+          <button type="button" onClick={() => router.push(yayinda === false ? "/app/vixrex" : "/app")} className="ml-auto h-7 shrink-0 rounded-lg bg-lp-primary px-3 text-[11px] font-bold text-lp-on-primary hover:brightness-110 min-[901px]:ml-0">{yayinda === false ? "Vitrini yayınla" : "Vitrinim"}</button>
         )}
       </div>
       <VitrinQrSheet slug={slug} acik={qrAcik} kapat={() => setQrAcik(false)} />

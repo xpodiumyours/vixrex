@@ -1196,7 +1196,7 @@ export default function InvoiceToProducts({
               ? "Ürün görselleri ve katalog bilgileri eşleştiriliyor"
               : "Belgedeki bilgiler çözülüyor"
           }
-          aciklama="Okunan her ürün satırı, adet ve alış tutarı aşağıya canlı olarak akar. Aynı faturayı tekrar yüklemene gerek yok."
+          aciklama=""
           onAdimSec={ustAdimSec}
           okumaAktif={true}
           kartHazir={satirlar.length > 0}
@@ -1410,7 +1410,7 @@ export default function InvoiceToProducts({
                   aria-label="Alış fiyatının üzerine kâr yüzdesi"
                   onChange={(e) => setKar(e.target.value)}
                   disabled={yaziliyor}
-                  className="fatura-kar-input w-14 sm:w-16 min-w-0 bg-transparent text-xs font-bold text-white text-center focus:outline-none"
+                  className="fatura-kar-input w-14 sm:w-16 min-w-0 bg-transparent text-[16px] sm:text-xs font-bold text-white text-center focus:outline-none"
                 />
               </span>
               <button
@@ -1790,7 +1790,7 @@ export default function InvoiceToProducts({
                             value={satir.satisFiyati}
                             onChange={(e) => satirGuncelle(index, { satisFiyati: e.target.value })}
                             disabled={yaziliyor}
-                            className="w-full bg-transparent text-xs font-bold text-white font-mono focus:outline-none"
+                            className="w-full bg-transparent text-[16px] sm:text-xs font-bold text-white font-mono focus:outline-none"
                           />
                           <span className="fatura-tl-birim text-[9px] text-slate-400 ml-1">TL</span>
                         </span>

@@ -312,6 +312,90 @@ export interface GoogleFaturaCanliIzleme {
   incelenenSayfaSayisi: number;
 }
 
+function interactionBloklariniTopla(veri: Record<string, unknown> | null): Record<string, unknown>[] {
+  if (!veri) return [];
+  const gorulen = new Set<object>();
+  const sonuc: Record<string, unknown>[] = [];
+  const yurut = (liste: unknown) => {
+    if (!Array.isArray(liste)) return;
+    for (const oge of liste) {
+      if (!oge || typeof oge !== "object" || Array.isArray(oge)) continue;
+      if (gorulen.has(oge)) continue;
+      gorulen.add(oge);
+      const kayit = oge as Record<string, unknown>;
+      sonuc.push(kayit);
+      if (Array.isArray(kayit.content)) yurut(kayit.content);
+      if (Array.isArray(kayit.parts)) yurut(kayit.parts);
+      if (Array.isArray(kayit.outputs)) yurut(kayit.outputs);
+    }
+  };
+  yurut(veri.steps);
+  yurut(veri.outputs);
+  yurut(veri.turns);
+  return sonuc;
+}
+
+function googleInteractionAraKartlariCikar(veri: Record<string, unknown> | null): GoogleFaturaUrunKarti[] {
+  if (!veri) return [];
+  const hamMetin = googleInteractionMetniniCikar(veri);
+  if (!hamMetin) return [];
+  const tam = googleFaturaHamKartlariCoz(hamMetin);
+  if (tam.kartlar.length > 0) return tam.kartlar;
+
+  const itemsKonumu = hamMetin.indexOf('"items"');
+  if (itemsKonumu === -1) return [];
+  const diziAcilis = hamMetin.indexOf("[", itemsKonumu);
+  if (diziAcilis === -1) return [];
+
+  const hamNesneler: unknown[] = [];
+  let derinlik = 0;
+  let baslangic = -1;
+  let dizgeIcinde = false;
+  let kacis = false;
+
+  for (let i = diziAcilis + 1; i < hamMetin.length; i += 1) {
+    const ch = hamMetin[i];
+    if (dizgeIcinde) {
+      if (kacis) {
+        kacis = false;
+      } else if (ch === "\\") {
+        kacis = true;
+      } else if (ch === '"') {
+        dizgeIcinde = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      dizgeIcinde = true;
+      continue;
+    }
+    if (ch === "{") {
+      if (derinlik === 0) baslangic = i;
+      derinlik += 1;
+    } else if (ch === "}") {
+      derinlik -= 1;
+      if (derinlik === 0 && baslangic !== -1) {
+        const aday = hamMetin.slice(baslangic, i + 1);
+        try {
+          hamNesneler.push(JSON.parse(aday));
+        } catch {
+          // Henüz tamamlanmamış son nesne
+        }
+        baslangic = -1;
+      } else if (derinlik < 0) {
+        break;
+      }
+    } else if (ch === "]" && derinlik === 0) {
+      break;
+    }
+  }
+
+  if (!hamNesneler.length) return [];
+  return googleFaturaHamKartlariCoz(
+    JSON.stringify({ subtotal_amount: null, vat_amount: null, total_amount: null, items: hamNesneler }),
+  ).kartlar;
+}
+
 function googleInteractionCanliIzlemeCikar(
   veri: Record<string, unknown> | null,
 ): GoogleFaturaCanliIzleme {
@@ -321,13 +405,9 @@ function googleInteractionCanliIzlemeCikar(
   const aramaSorguSayisi = googleInteractionAramaSorguSayisi(veri);
   let dusunmeAdimiSayisi = 0;
   const incelenenAdresler = new Set<string>();
-  const blokListeleri = [
-    ...(Array.isArray(veri.steps) ? veri.steps : []),
-    ...(Array.isArray(veri.outputs) ? veri.outputs : []),
-  ];
-  for (const blok of blokListeleri) {
-    if (!blok || typeof blok !== "object") continue;
-    const kayit = blok as Record<string, unknown>;
+  const bloklar = interactionBloklariniTopla(veri);
+
+  for (const kayit of bloklar) {
     if (kayit.type === "thought") {
       dusunmeAdimiSayisi += 1;
       continue;
@@ -344,14 +424,26 @@ function googleInteractionCanliIzlemeCikar(
       }
       continue;
     }
-    if (kayit.type === "url_context_result" && Array.isArray(kayit.result)) {
+    if ((kayit.type === "url_context_result" || kayit.type === "google_search_result") && Array.isArray(kayit.result)) {
       for (const r of kayit.result) {
         if (!r || typeof r !== "object") continue;
-        const url = (r as { url?: unknown }).url;
+        const url = (r as { url?: unknown; uri?: unknown }).url ?? (r as { uri?: unknown }).uri;
         if (typeof url === "string" && url.trim()) incelenenAdresler.add(url.trim());
       }
     }
   }
+
+  if (dusunmeAdimiSayisi === 0) {
+    const usage =
+      veri.usage && typeof veri.usage === "object" && !Array.isArray(veri.usage)
+        ? (veri.usage as Record<string, unknown>)
+        : null;
+    const thoughtTok = guvenliTokenSayisi(usage?.total_thought_tokens ?? usage?.thought_tokens);
+    if (thoughtTok > 0) {
+      dusunmeAdimiSayisi = 1;
+    }
+  }
+
   return {
     dusunmeAdimiSayisi,
     aramaSorguSayisi,
@@ -360,7 +452,7 @@ function googleInteractionCanliIzlemeCikar(
 }
 
 export type GoogleInteractionDurum =
-  | { durum: "in_progress"; izleme: GoogleFaturaCanliIzleme }
+  | { durum: "in_progress"; izleme: GoogleFaturaCanliIzleme; araKartlar?: GoogleFaturaUrunKarti[] }
   | { durum: "failed"; hata: string }
   | {
       durum: "completed";
@@ -537,7 +629,9 @@ function googleInteractionAramaSorguSayisi(veri: Record<string, unknown> | null)
   const stepSonuc = googleSearchCallSorgulariniSay(steps);
   if (stepSonuc.bulundu) return stepSonuc.sayi;
   const outputs = Array.isArray(veri.outputs) ? veri.outputs : [];
-  return googleSearchCallSorgulariniSay(outputs).sayi;
+  const outSonuc = googleSearchCallSorgulariniSay(outputs);
+  if (outSonuc.bulundu) return outSonuc.sayi;
+  return googleSearchCallSorgulariniSay(interactionBloklariniTopla(veri)).sayi;
 }
 
 interface GeminiTokenTarifesi {
@@ -762,7 +856,12 @@ export async function googleFaturaInteractionDurumOku(
 
   const status = metinVeyaNull(veri.status);
   if (status === "in_progress" || status === "queued") {
-    return { durum: "in_progress", izleme: googleInteractionCanliIzlemeCikar(veri) };
+    const araKartlar = googleInteractionAraKartlariCikar(veri);
+    return {
+      durum: "in_progress",
+      izleme: googleInteractionCanliIzlemeCikar(veri),
+      ...(araKartlar.length > 0 ? { araKartlar } : {}),
+    };
   }
   if (status && BASARISIZ_INTERACTION_DURUMLARI.has(status)) {
     return { durum: "failed", hata: "OKUYUCU_ISLEMI_TAMAMLANMADI" };

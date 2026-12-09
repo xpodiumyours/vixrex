@@ -168,9 +168,9 @@ export default function UrunlerPage() {
 
   if (yukleniyor && !store) {
     return (
-      <div className="owner-shell p-4 sm:p-6">
-        <div className="mx-auto max-w-7xl space-y-4">
-          <div className="h-8 w-40 animate-pulse rounded bg-white/10" />
+      <div className="owner-shell p-3 sm:p-6">
+        <div className="mx-auto max-w-7xl space-y-3">
+          <div className="h-7 w-36 animate-pulse rounded bg-white/10" />
           <div className="h-32 animate-pulse rounded-2xl bg-white/5" />
         </div>
       </div>
@@ -179,11 +179,11 @@ export default function UrunlerPage() {
 
   if (!store) {
     return (
-      <div className="owner-shell p-4 sm:p-6">
-        <div className="mx-auto max-w-7xl rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
+      <div className="owner-shell p-3 sm:p-6">
+        <div className="mx-auto max-w-7xl rounded-2xl border border-white/10 bg-white/5 p-6 text-center">
           <p className="text-sm font-bold text-white">{hata || "Henüz aktif vitrinin yok"}</p>
-          <p className="mt-2 text-xs text-white/60">Fatura yükleyerek ya da vitrinini adım adım kurarak hemen başlayabilirsin.</p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <p className="mt-1.5 text-xs text-white/60">Fatura yükleyerek ya da vitrinini adım adım kurarak hemen başlayabilirsin.</p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
             <Link href="/app/urunler?fatura=1" className="owner-button-primary inline-flex">Fatura ile vitrin oluştur</Link>
             <Link href="/app" className="owner-button-secondary inline-flex">Vitrinini kur</Link>
           </div>
@@ -193,45 +193,52 @@ export default function UrunlerPage() {
   }
 
   return (
-    <div className="owner-shell p-4 sm:p-6">
-      <div className="mx-auto max-w-7xl space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-[22px] font-black text-white">{faturaModu ? "Faturadan ürün kartı" : "Ürünlerim"}</h1>
-            <p className="text-sm text-white/60">{store.name}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1">
-              <Link
-                href="/app/urunler"
-                onClick={() => {
-                  setFaturaModu(false);
-                  if (typeof window !== "undefined") {
-                    window.dispatchEvent(new CustomEvent("vixrex:fatura-modu", { detail: { fatura: false } }));
-                  }
-                }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  !faturaModu ? "bg-white/15 text-white" : "text-white/65 hover:text-white"
-                }`}
-              >
-                Ürünlerim
-              </Link>
-              <Link
-                href="/app/urunler?fatura=1"
-                onClick={() => {
-                  setFaturaModu(true);
-                  if (typeof window !== "undefined") {
-                    window.dispatchEvent(new CustomEvent("vixrex:fatura-modu", { detail: { fatura: true } }));
-                  }
-                }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  faturaModu ? "bg-white/15 text-white" : "text-white/65 hover:text-white"
-                }`}
-              >
-                Faturadan Ürün Ekle
-              </Link>
+    <div className="owner-shell overflow-x-clip px-2.5 py-2.5 sm:p-6">
+      <div className="mx-auto max-w-7xl min-w-0 space-y-2.5 sm:space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link
+              href={`/v/${encodeURIComponent(store.slug)}?editor=1`}
+              className="inline-flex h-7 shrink-0 items-center rounded-lg border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
+            >
+              ← Vitrinime Dön
+            </Link>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-extrabold text-white sm:text-lg">
+                {store.name || (faturaModu ? "Faturadan ürün kartı" : "Ürünlerim")}
+              </h1>
             </div>
-            <Link href={`/v/${encodeURIComponent(store.slug)}?editor=1`} className="owner-button-secondary">← Vitrinime Dön</Link>
+          </div>
+
+          <div className="inline-flex shrink-0 rounded-lg border border-white/10 bg-white/[0.04] p-0.5">
+            <Link
+              href="/app/urunler"
+              onClick={() => {
+                setFaturaModu(false);
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("vixrex:fatura-modu", { detail: { fatura: false } }));
+                }
+              }}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                !faturaModu ? "bg-white/15 text-white shadow-sm" : "text-white/60 hover:text-white"
+              }`}
+            >
+              Ürünlerim
+            </Link>
+            <Link
+              href="/app/urunler?fatura=1"
+              onClick={() => {
+                setFaturaModu(true);
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("vixrex:fatura-modu", { detail: { fatura: true } }));
+                }
+              }}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                faturaModu ? "bg-[#147DFF] text-white shadow-sm" : "text-white/60 hover:text-white"
+              }`}
+            >
+              Faturadan Ürün Ekle
+            </Link>
           </div>
         </div>
         {hata && <p role="alert" className="owner-error text-sm">{hata}</p>}
