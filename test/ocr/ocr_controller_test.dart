@@ -114,7 +114,6 @@ void main() {
                     'firma': 'Korkmaz',
                     'resmiAd': 'Korkmaz Tombik Caydanlik',
                     'marka': 'Korkmaz',
-                    'izinDurumu': 'var',
                     'gorseller': ['https://cdn.vixrex.com/korkmaz.webp'],
                     'kaynak': 'https://korkmazstore.com.tr/a332',
                   },

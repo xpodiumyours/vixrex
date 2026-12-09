@@ -3,6 +3,7 @@ package com.vixrex.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.OpenableColumns
 import com.android.installreferrer.api.InstallReferrerClient
 import com.android.installreferrer.api.InstallReferrerStateListener
@@ -14,6 +15,14 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity : FlutterActivity() {
     private var bridgeChannel: MethodChannel? = null
+    private val pendingSharedFiles = mutableListOf<Map<String, Any>>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (captureSharedInvoiceIntent(intent)) {
+            setIntent(Intent(Intent.ACTION_MAIN))
+        }
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -24,8 +33,15 @@ class MainActivity : FlutterActivity() {
         bridgeChannel = channel
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "hasPendingSharedInvoiceFiles" -> {
+                    captureSharedInvoiceIntent(intent)
+                    result.success(pendingSharedFiles.isNotEmpty())
+                }
                 "consumeSharedInvoiceFiles" -> {
-                    result.success(consumeSharedInvoiceFiles())
+                    captureSharedInvoiceIntent(intent)
+                    val snapshot = pendingSharedFiles.toList()
+                    pendingSharedFiles.clear()
+                    result.success(snapshot)
                 }
                 "getInstallReferrer" -> {
                     fetchInstallReferrer(result)
@@ -39,84 +55,140 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        if (captureSharedInvoiceIntent(intent)) {
+            val cleanIntent = Intent(Intent.ACTION_MAIN)
+            super.onNewIntent(cleanIntent)
+            setIntent(cleanIntent)
+            bridgeChannel?.invokeMethod("onSharedInvoiceAvailable", null)
+            return
+        }
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == Intent.ACTION_SEND ||
-            intent.action == Intent.ACTION_SEND_MULTIPLE
-        ) {
-            bridgeChannel?.invokeMethod("onSharedInvoiceAvailable", null)
-        }
     }
 
-    private fun consumeSharedInvoiceFiles(): List<Map<String, Any>> {
-        val current = intent ?: return emptyList()
+    private fun captureSharedInvoiceIntent(source: Intent?): Boolean {
+        val current = source ?: return false
         val action = current.action
         if (action != Intent.ACTION_SEND &&
-            action != Intent.ACTION_SEND_MULTIPLE
+            action != Intent.ACTION_SEND_MULTIPLE &&
+            action != Intent.ACTION_VIEW
         ) {
-            return emptyList()
+            return false
         }
 
         val uris = extractStreamUris(current)
-        current.action = Intent.ACTION_MAIN
-        if (uris.isEmpty()) return emptyList()
+        if (uris.isEmpty()) return false
 
         val collected = mutableListOf<Map<String, Any>>()
         var totalBytes = 0
         for (uri in uris.take(MAX_SHARED_FILES)) {
-            val mimeType = (contentResolver.getType(uri) ?: "").lowercase()
-            val name = resolveDisplayName(uri, mimeType)
-            val allowed = mimeType == "application/pdf" ||
-                mimeType.startsWith("image/") ||
-                name.lowercase().endsWith(".pdf")
-            if (!allowed) continue
-
+            val rawMime = (contentResolver.getType(uri) ?: "").lowercase()
             val bytes = readBoundedBytes(uri, MAX_TOTAL_BYTES - totalBytes)
                 ?: continue
             if (bytes.isEmpty()) continue
+
+            val isPdf = rawMime == "application/pdf" || hasPdfSignature(bytes)
+            val resolvedMime = when {
+                isPdf -> "application/pdf"
+                rawMime.startsWith("image/") -> rawMime
+                else -> ""
+            }
+            val rawName = resolveDisplayName(uri, resolvedMime)
+            val allowed = isPdf ||
+                rawMime.startsWith("image/") ||
+                rawName.lowercase().endsWith(".pdf")
+            if (!allowed) continue
+
+            val finalMime = if (resolvedMime.isNotEmpty()) {
+                resolvedMime
+            } else {
+                "application/pdf"
+            }
+            val finalName = if (finalMime == "application/pdf" &&
+                !rawName.lowercase().endsWith(".pdf")
+            ) {
+                "$rawName.pdf"
+            } else {
+                rawName
+            }
+
             totalBytes += bytes.size
             collected.add(
                 mapOf(
-                    "name" to name,
-                    "mimeType" to if (mimeType.isNotEmpty()) {
-                        mimeType
-                    } else {
-                        "application/pdf"
-                    },
+                    "name" to finalName,
+                    "mimeType" to finalMime,
                     "bytes" to bytes
                 )
             )
             if (totalBytes >= MAX_TOTAL_BYTES) break
         }
-        return collected
+
+        current.action = Intent.ACTION_MAIN
+        current.data = null
+        if (collected.isEmpty()) return false
+
+        pendingSharedFiles.clear()
+        pendingSharedFiles.addAll(collected)
+        return true
+    }
+
+    private fun hasPdfSignature(bytes: ByteArray): Boolean {
+        return bytes.size >= 5 &&
+            bytes[0] == 0x25.toByte() &&
+            bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x44.toByte() &&
+            bytes[3] == 0x46.toByte() &&
+            bytes[4] == 0x2D.toByte()
     }
 
     private fun extractStreamUris(source: Intent): List<Uri> {
         val list = mutableListOf<Uri>()
-        if (source.action == Intent.ACTION_SEND) {
-            val single = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                source.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                source.getParcelableExtra(Intent.EXTRA_STREAM)
+        when (source.action) {
+            Intent.ACTION_SEND -> {
+                val single =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        source.getParcelableExtra(
+                            Intent.EXTRA_STREAM,
+                            Uri::class.java
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        source.getParcelableExtra(Intent.EXTRA_STREAM)
+                    }
+                if (single != null) list.add(single)
             }
-            if (single != null) list.add(single)
-        } else if (source.action == Intent.ACTION_SEND_MULTIPLE) {
-            val multi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                source.getParcelableArrayListExtra(
-                    Intent.EXTRA_STREAM,
-                    Uri::class.java
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                source.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val multi =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        source.getParcelableArrayListExtra(
+                            Intent.EXTRA_STREAM,
+                            Uri::class.java
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        source.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                    }
+                if (multi != null) list.addAll(multi.filterNotNull())
             }
-            if (multi != null) list.addAll(multi.filterNotNull())
+            Intent.ACTION_VIEW -> {
+                val dataUri = source.data
+                val scheme = dataUri?.scheme?.lowercase()
+                if (dataUri != null && (scheme == "content" || scheme == "file")) {
+                    list.add(dataUri)
+                }
+            }
         }
         if (list.isEmpty() && source.clipData != null) {
             val clip = source.clipData!!
             for (i in 0 until clip.itemCount) {
-                clip.getItemAt(i)?.uri?.let { list.add(it) }
+                val uri = clip.getItemAt(i)?.uri ?: continue
+                val scheme = uri.scheme?.lowercase()
+                if (source.action != Intent.ACTION_VIEW ||
+                    scheme == "content" ||
+                    scheme == "file"
+                ) {
+                    list.add(uri)
+                }
             }
         }
         return list
