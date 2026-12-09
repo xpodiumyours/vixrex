@@ -21,6 +21,7 @@ import 'package:vixrex/screens/vixrex_screen.dart';
 import 'package:vixrex/services/auth_service.dart';
 import 'package:vixrex/services/chatbot_service.dart';
 import 'package:vixrex/services/owner_bootstrap_service.dart';
+import 'package:vixrex/services/invoice_catalog/fatura_oku_servisi.dart';
 import 'package:vixrex/services/play_store_native_bridge_service.dart';
 import 'package:vixrex/services/store_local_storage_service.dart';
 import 'package:vixrex/services/vixrex_assistant_nlu_types.dart';
@@ -92,12 +93,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
       widget.initialVitrinName,
     );
     _loadVixRexSnapshot();
-    PlayStoreNativeBridgeService.instance.setSharedInvoiceListener(
+    PlayStoreNativeBridgeService.instance.addSharedInvoiceListener(
       _consumeIncomingSharedInvoice,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _consumeIncomingSharedInvoice();
+      unawaited(_consumeIncomingSharedInvoice());
       unawaited(PlayStoreNativeBridgeService.instance.getInstallReferrer());
     });
     if (_selectedIndex == 2) {
@@ -121,11 +122,19 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
     _consumingSharedInvoice = true;
     try {
       final bridge = PlayStoreNativeBridgeService.instance;
-      final sharedFiles = await bridge.consumeSharedInvoiceFiles();
-      if (sharedFiles.isEmpty || !mounted) return;
+      if (!await bridge.hasPendingSharedInvoiceFiles() || !mounted) return;
       await _editorInitialization;
       if (!mounted) return;
+      final sharedFiles = await bridge.consumeSharedInvoiceFiles();
+      if (sharedFiles.isEmpty || !mounted) return;
       final first = sharedFiles.first;
+      final isPdf =
+          first.mimeType.toLowerCase() == 'application/pdf' ||
+          FaturaOkuServisi.pdfBaytiMi(first.bytes);
+      final effectiveName =
+          isPdf && !first.fileName.toLowerCase().endsWith('.pdf')
+              ? '${first.fileName}.pdf'
+              : first.fileName;
       final ocrController = OcrController(editorController: _editorController);
       ocrController.scanMode = 'invoice';
       unawaited(
@@ -136,7 +145,7 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         ),
       );
       unawaited(
-        ocrController.analyzeImage(first.bytes, fileName: first.fileName),
+        ocrController.analyzeImage(first.bytes, fileName: effectiveName),
       );
     } finally {
       _consumingSharedInvoice = false;
@@ -168,7 +177,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
 
   @override
   void dispose() {
-    PlayStoreNativeBridgeService.instance.setSharedInvoiceListener(null);
+    PlayStoreNativeBridgeService.instance.removeSharedInvoiceListener(
+      _consumeIncomingSharedInvoice,
+    );
     _globalSearchController.dispose();
     _editorController.removeListener(_onEditorChanged);
     super.dispose();

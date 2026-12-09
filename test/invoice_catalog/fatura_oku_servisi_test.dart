@@ -40,7 +40,6 @@ void main() {
                   'katalog': {
                     'firma': 'Seher Mensucat',
                     'dayanak': 'kod',
-                    'izinDurumu': 'bekliyor',
                     'resmiAd': 'ELT1302 Elit Erkek Elastan Sıfır Yaka Uzun Kol',
                     'marka': 'Tutku Elit',
                     'aciklama': '',
@@ -149,7 +148,6 @@ void main() {
                     'katalog': {
                       'firma': 'Seher Mensucat',
                       'dayanak': 'kod',
-                      'izinDurumu': 'var',
                       'resmiAd':
                           'ELT1302 Elit Erkek Elastan Sıfır Yaka Uzun Kol',
                       'marka': 'Tutku Elit',
@@ -177,7 +175,6 @@ void main() {
         expect(taslak.productIdentityStrength, EvidenceStrength.strong);
         expect(taslak.normalizedName?.value, contains('ELT1302'));
         expect(taslak.imageCandidates, hasLength(1));
-        expect(taslak.rightsStatus, RightsStatus.verifiedSupplierPermission);
 
         final urun = sonuc.data!.products.single;
         expect(urun.isInvoiceSource, isTrue);
@@ -451,7 +448,6 @@ void main() {
                     'firma': 'Alize',
                     'resmiAd': 'Alize Puffy El Orgusu',
                     'marka': 'Alize',
-                    'izinDurumu': 'var',
                     'gorseller': ['https://cdn.vixrex.com/alize.webp'],
                     'kaynak': 'https://alize.gen.tr/puffy',
                   },

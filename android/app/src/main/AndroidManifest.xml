@@ -41,6 +41,13 @@
                 <data android:scheme="https" android:host="vixrex.com" android:pathPrefix="/kesfet"/>
                 <data android:scheme="https" android:host="vixrex.com" android:pathPrefix="/app"/>
             </intent-filter>
+            <intent-filter android:label="Fatura Oku - Vixrex">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/pdf"/>
+            </intent-filter>
             <intent-filter android:label="Paylaş - Vixrex">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>

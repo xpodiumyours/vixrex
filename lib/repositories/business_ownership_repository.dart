@@ -80,17 +80,34 @@ class BusinessOwnershipRepository {
     http.Client? httpClient,
     String? originOverride,
     String? Function()? sessionAccessTokenGetter,
+    Future<dynamic> Function()? ownerBootstrapFetcher,
+    bool Function()? hasPermanentUserGetter,
   }) : _client = client,
        _httpClient = httpClient,
        _originOverride = originOverride,
-       _sessionAccessTokenGetter = sessionAccessTokenGetter;
+       _sessionAccessTokenGetter = sessionAccessTokenGetter,
+       _ownerBootstrapFetcher = ownerBootstrapFetcher,
+       _hasPermanentUserGetter = hasPermanentUserGetter;
 
   final SupabaseClient? _client;
   final http.Client? _httpClient;
   final String? _originOverride;
   final String? Function()? _sessionAccessTokenGetter;
+  final Future<dynamic> Function()? _ownerBootstrapFetcher;
+  final bool Function()? _hasPermanentUserGetter;
 
   SupabaseClient get _supabase => _client ?? Supabase.instance.client;
+
+  bool _hasPermanentAccount({required bool allowTestFallback}) {
+    if (_hasPermanentUserGetter != null) {
+      return _hasPermanentUserGetter();
+    }
+    if (allowTestFallback) {
+      return true;
+    }
+    final user = _supabase.auth.currentUser;
+    return user != null && !user.isAnonymous;
+  }
 
   String _resolveSyncErrorMessage(Map<String, dynamic> data, String reason) {
     final rawHata = data['hata'] ?? data['error'];
@@ -110,36 +127,50 @@ class BusinessOwnershipRepository {
 
   Future<BusinessOwnershipStatus> getStatus({String? preferredSlug}) async {
     final cleanSlug = preferredSlug?.trim() ?? '';
-    final user = _supabase.auth.currentUser;
-    if (user == null) {
-      return BusinessOwnershipStatus(
-        storeSlug: cleanSlug.isNotEmpty ? cleanSlug : null,
-        isVerified: false,
-      );
-    }
-
-    var query = _supabase
-        .from('stores')
-        .select('id,slug,name,business_verified_at')
-        .eq('user_id', user.id)
-        .eq('is_published', true);
-
-    if (cleanSlug.isNotEmpty) {
-      query = query.eq('slug', cleanSlug);
-    }
-
-    final rows = await query.order('created_at').limit(1);
-
-    if (rows.isEmpty) {
+    final isPermanent = _hasPermanentAccount(
+      allowTestFallback: _ownerBootstrapFetcher != null,
+    );
+    if (!isPermanent) {
       return const BusinessOwnershipStatus(isVerified: false);
     }
 
-    final store = rows.first;
+    final raw =
+        _ownerBootstrapFetcher != null
+            ? await _ownerBootstrapFetcher()
+            : await _supabase.rpc('bootstrap_owner_state');
+    if (raw is! Map) {
+      return const BusinessOwnershipStatus(isVerified: false);
+    }
+
+    final payload = Map<String, dynamic>.from(raw);
+    if (payload['has_store'] != true || payload['is_published'] != true) {
+      return const BusinessOwnershipStatus(isVerified: false);
+    }
+
+    final slug = (payload['slug'] ?? '').toString().trim();
+    if (slug.isEmpty || (cleanSlug.isNotEmpty && slug != cleanSlug)) {
+      return const BusinessOwnershipStatus(isVerified: false);
+    }
+
+    final rawStoreData = payload['store_data'];
+    final storeData =
+        rawStoreData is Map
+            ? Map<String, dynamic>.from(rawStoreData)
+            : const <String, dynamic>{};
+    final storeId =
+        (storeData['id'] ?? payload['store_id'] ?? '').toString().trim();
+    final storeName =
+        (payload['name'] ?? storeData['name'] ?? '').toString().trim();
+    final verifiedRaw =
+        storeData['business_verified_at'] ?? payload['business_verified_at'];
+    final isVerified =
+        verifiedRaw != null && verifiedRaw.toString().trim().isNotEmpty;
+
     return BusinessOwnershipStatus(
-      storeId: store['id'] as String?,
-      storeSlug: store['slug'] as String?,
-      storeName: store['name'] as String?,
-      isVerified: store['business_verified_at'] != null,
+      storeId: storeId.isNotEmpty ? storeId : null,
+      storeSlug: slug,
+      storeName: storeName.isNotEmpty ? storeName : null,
+      isVerified: isVerified,
     );
   }
 
@@ -151,6 +182,15 @@ class BusinessOwnershipRepository {
     final trimmedSlug = storeSlug.trim();
     if (trimmedSlug.isEmpty) {
       throw const BusinessOwnershipException('Önce vitrininizi yayınlayın.');
+    }
+
+    final isPermanent = _hasPermanentAccount(
+      allowTestFallback: _sessionAccessTokenGetter != null,
+    );
+    if (!isPermanent) {
+      throw const BusinessOwnershipException(
+        'Önce hesabınızı Google ile bağlayın.',
+      );
     }
 
     final sessionToken =

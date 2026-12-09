@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import 'package:vixrex/config/app_router.dart';
 import 'package:vixrex/services/store_local_storage_service.dart';
 import 'package:vixrex/services/store_publish_service.dart';
 import 'package:vixrex/services/vixrex_profile_snapshot.dart';
+import 'package:vixrex/services/play_store_native_bridge_service.dart';
 import 'package:vixrex/services/vixrex_session_controller.dart';
 
 class LandingScreen extends StatefulWidget {
@@ -35,6 +37,7 @@ class _LandingScreenState extends State<LandingScreen>
   final ScrollController _landingScrollController = ScrollController();
   bool _hasSavedVitrin = false;
   bool _isCheckingSavedVitrin = true;
+  bool _routingSharedInvoice = false;
   VixRexProfileSnapshot? _vixrexSnapshot;
   final TextEditingController _storeNameController = TextEditingController();
 
@@ -227,6 +230,27 @@ class _LandingScreenState extends State<LandingScreen>
     });
     _loadSavedVitrinState();
     _loadCategoryGalleryImages();
+    PlayStoreNativeBridgeService.instance.addSharedInvoiceListener(
+      _routePendingSharedInvoiceIfAny,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_routePendingSharedInvoiceIfAny());
+    });
+  }
+
+  Future<void> _routePendingSharedInvoiceIfAny() async {
+    if (_routingSharedInvoice || !mounted) return;
+    _routingSharedInvoice = true;
+    try {
+      final hasPending =
+          await PlayStoreNativeBridgeService.instance
+              .hasPendingSharedInvoiceFiles();
+      if (!hasPending || !mounted) return;
+      AppRouter.navigateToHomeShell(context, initialIndex: 0);
+    } finally {
+      _routingSharedInvoice = false;
+    }
   }
 
   Future<void> _loadCategoryGalleryImages() async {
@@ -282,6 +306,9 @@ class _LandingScreenState extends State<LandingScreen>
 
   @override
   void dispose() {
+    PlayStoreNativeBridgeService.instance.removeSharedInvoiceListener(
+      _routePendingSharedInvoiceIfAny,
+    );
     _animController.dispose();
     _landingScrollController.dispose();
     _storeNameController.dispose();

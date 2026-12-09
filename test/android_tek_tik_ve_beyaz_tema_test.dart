@@ -27,6 +27,80 @@ void main() {
       expect(theme.textTheme.bodyMedium?.fontFamily, 'Outfit');
     });
 
+    test(
+      'BusinessOwnershipRepository.getStatus stores.user_id yerine bootstrap_owner_state kullanır',
+      () async {
+        var rpcSayisi = 0;
+        final anonRepo = BusinessOwnershipRepository(
+          hasPermanentUserGetter: () => false,
+          ownerBootstrapFetcher: () async {
+            rpcSayisi += 1;
+            return {'has_store': true};
+          },
+        );
+        final anonStatus = await anonRepo.getStatus(
+          preferredSlug: 'aymira-giyim',
+        );
+        expect(anonStatus.hasPublishedStore, isFalse);
+        expect(anonStatus.isVerified, isFalse);
+        expect(rpcSayisi, 0);
+
+        await expectLater(
+          () => anonRepo.syncOneClickWithGoogle(
+            storeSlug: 'aymira-giyim',
+            providerToken: 'google-token',
+          ),
+          throwsA(
+            isA<BusinessOwnershipException>().having(
+              (err) => err.message,
+              'message',
+              'Önce hesabınızı Google ile bağlayın.',
+            ),
+          ),
+        );
+
+        final taslakRepo = BusinessOwnershipRepository(
+          hasPermanentUserGetter: () => true,
+          ownerBootstrapFetcher:
+              () async => {
+                'has_store': true,
+                'is_published': false,
+                'slug': 'aymira-giyim',
+                'name': 'Aymira Giyim',
+              },
+        );
+        final taslakStatus = await taslakRepo.getStatus();
+        expect(taslakStatus.hasPublishedStore, isFalse);
+
+        final yayinliRepo = BusinessOwnershipRepository(
+          hasPermanentUserGetter: () => true,
+          ownerBootstrapFetcher:
+              () async => {
+                'has_store': true,
+                'is_published': true,
+                'slug': 'aymira-giyim',
+                'name': 'Aymira Giyim',
+                'store_data': {
+                  'id': 'store-aymira-1',
+                  'business_verified_at': '2026-12-09T09:00:00Z',
+                },
+              },
+        );
+
+        final yayinliStatus = await yayinliRepo.getStatus();
+        expect(yayinliStatus.hasPublishedStore, isTrue);
+        expect(yayinliStatus.storeId, 'store-aymira-1');
+        expect(yayinliStatus.storeSlug, 'aymira-giyim');
+        expect(yayinliStatus.storeName, 'Aymira Giyim');
+        expect(yayinliStatus.isVerified, isTrue);
+
+        final farkliSlugStatus = await yayinliRepo.getStatus(
+          preferredSlug: 'baska-magaza',
+        );
+        expect(farkliSlugStatus.hasPublishedStore, isFalse);
+      },
+    );
+
     test('BusinessOwnershipService one_click eşitlemeyi tamamlar', () async {
       const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Mercan';
       final gonderilenler = <Map<String, dynamic>>[];
@@ -114,53 +188,86 @@ void main() {
       expect(gonderilenler[1]['locationName'], 'locations/101');
     });
 
-    test('PlayStoreNativeBridgeService PDF ve Play köprüsünü taşır', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      const channel = MethodChannel('com.vixrex.app/native_bridge_test');
-      final binding = TestDefaultBinaryMessengerBinding.instance;
-      final messenger = binding.defaultBinaryMessenger;
+    test(
+      'PlayStoreNativeBridgeService soğuk açılış WhatsApp PDF tamponunu ve çoklu dinleyiciyi korur',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        const channel = MethodChannel('com.vixrex.app/native_bridge_test');
+        final binding = TestDefaultBinaryMessengerBinding.instance;
+        final messenger = binding.defaultBinaryMessenger;
+        var nativeQueue = <Map<String, Object>>[
+          {
+            'name': 'DOC-20261209-WA0001',
+            'mimeType': 'application/octet-stream',
+            'bytes': Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]),
+          },
+        ];
 
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'consumeSharedInvoiceFiles') {
-          return [
-            {
-              'name': 'whatsapp-efatura.pdf',
-              'mimeType': 'application/pdf',
-              'bytes': Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0x2d]),
-            },
-          ];
-        }
-        if (call.method == 'getInstallReferrer') {
-          return {
-            'installReferrer': 'utm_source=google-play&utm_medium=organic',
-            'referrerClickTimestampSeconds': 1700000100,
-            'installBeginTimestampSeconds': 1700000120,
-          };
-        }
-        if (call.method == 'requestInAppReview') {
-          return true;
-        }
-        return null;
-      });
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'hasPendingSharedInvoiceFiles') {
+            return nativeQueue.isNotEmpty;
+          }
+          if (call.method == 'consumeSharedInvoiceFiles') {
+            final copy = List<Map<String, Object>>.from(nativeQueue);
+            nativeQueue = <Map<String, Object>>[];
+            return copy;
+          }
+          if (call.method == 'getInstallReferrer') {
+            return {
+              'installReferrer': 'utm_source=google-play&utm_medium=organic',
+              'referrerClickTimestampSeconds': 1700000100,
+              'installBeginTimestampSeconds': 1700000120,
+            };
+          }
+          if (call.method == 'requestInAppReview') {
+            return true;
+          }
+          return null;
+        });
 
-      addTearDown(() {
-        messenger.setMockMethodCallHandler(channel, null);
-        debugDefaultTargetPlatformOverride = null;
-      });
+        addTearDown(() {
+          messenger.setMockMethodCallHandler(channel, null);
+          debugDefaultTargetPlatformOverride = null;
+        });
 
-      final bridge = PlayStoreNativeBridgeService(channel: channel);
-      final files = await bridge.consumeSharedInvoiceFiles();
-      expect(files, hasLength(1));
-      expect(files.single.fileName, 'whatsapp-efatura.pdf');
-      expect(files.single.mimeType, 'application/pdf');
-      expect(files.single.bytes.first, 0x25);
+        final bridge = PlayStoreNativeBridgeService(channel: channel);
+        expect(await bridge.hasPendingSharedInvoiceFiles(), isTrue);
 
-      final referrer = await bridge.getInstallReferrer();
-      expect(referrer, isNotNull);
-      expect(referrer!.installReferrer, contains('utm_source=google-play'));
+        final files = await bridge.consumeSharedInvoiceFiles();
+        expect(files, hasLength(1));
+        expect(files.single.fileName, 'DOC-20261209-WA0001.pdf');
+        expect(files.single.mimeType, 'application/pdf');
+        expect(files.single.bytes.first, 0x25);
+        expect(await bridge.hasPendingSharedInvoiceFiles(), isFalse);
+        expect(await bridge.consumeSharedInvoiceFiles(), isEmpty);
 
-      final reviewed = await bridge.requestInAppReview();
-      expect(reviewed, isTrue);
-    });
+        var landingSignals = 0;
+        var shellSignals = 0;
+        void landingListener() => landingSignals += 1;
+        void shellListener() => shellSignals += 1;
+
+        bridge.addSharedInvoiceListener(landingListener);
+        bridge.addSharedInvoiceListener(shellListener);
+        bridge.removeSharedInvoiceListener(landingListener);
+
+        final codec = const StandardMethodCodec();
+        await messenger.handlePlatformMessage(
+          channel.name,
+          codec.encodeMethodCall(
+            const MethodCall('onSharedInvoiceAvailable', null),
+          ),
+          (_) {},
+        );
+        expect(landingSignals, 0);
+        expect(shellSignals, 1);
+
+        final referrer = await bridge.getInstallReferrer();
+        expect(referrer, isNotNull);
+        expect(referrer!.installReferrer, contains('utm_source=google-play'));
+
+        final reviewed = await bridge.requestInAppReview();
+        expect(reviewed, isTrue);
+      },
+    );
   });
 }

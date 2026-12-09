@@ -22,7 +22,6 @@ Map<String, dynamic> invoice() => {
         'resmiAd': 'Gercek urun',
         'firma': 'uretici',
         'kaynak': 'https://uretici.example/16747',
-        'izinDurumu': 'denied',
         'gorseller': ['https://uretici.example/photo.jpg'],
       },
       'sahipDurumu': {
@@ -56,11 +55,11 @@ void main() {
     ]);
   });
 
-  test('reddedilmis gorsel kullanilmaz, esnafin kendi gorseli korunur', () {
+  test('resmi katalog ve esnaf gorselleri birlikte korunur', () {
     final result = const FaturaOkuServisi().cozumle(invoice());
     final images = result.data!.invoiceDrafts.single.imageCandidates;
-    expect(images.first.rightsStatus, RightsStatus.denied);
-    expect(images.first.canUse, isFalse);
+    expect(images.first.sourceType, EvidenceSourceType.officialProductPage);
+    expect(images.first.canUse, isTrue);
     expect(images.last.sourceType, EvidenceSourceType.merchantUpload);
     expect(images.last.canUse, isTrue);
   });

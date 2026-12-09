@@ -310,19 +310,11 @@ class FaturaOkuServisi {
     String resmiAd = ad;
     String marka = '';
     final gorseller = <InvoiceImageCandidate>[];
-    RightsStatus izinDurumu = RightsStatus.unknown;
 
     if (katalogVar) {
       resmiAd =
           metin(katalog['resmiAd']).isNotEmpty ? metin(katalog['resmiAd']) : ad;
       marka = metin(katalog['marka']);
-      final izinHam = metin(katalog['izinDurumu']);
-      izinDurumu =
-          izinHam == 'denied' || izinHam == 'reddedildi'
-              ? RightsStatus.denied
-              : izinHam == 'var'
-              ? RightsStatus.verifiedSupplierPermission
-              : RightsStatus.unknown;
 
       final gorselListesi = katalog['gorseller'];
       if (gorselListesi is List) {
@@ -335,7 +327,6 @@ class FaturaOkuServisi {
               sourceType: EvidenceSourceType.officialProductPage,
               sourceReference: kaynak.isNotEmpty ? kaynak : firma,
               strength: EvidenceStrength.strong,
-              rightsStatus: izinDurumu,
               selected: true,
             ),
           );
@@ -353,7 +344,6 @@ class FaturaOkuServisi {
             sourceType: EvidenceSourceType.merchantUpload,
             sourceReference: islemKimligi ?? id,
             strength: EvidenceStrength.strong,
-            rightsStatus: RightsStatus.merchantOwnedMedia,
             selected: true,
             isExternal: false,
           ),
@@ -398,7 +388,6 @@ class FaturaOkuServisi {
       size: beden.isNotEmpty ? beden : null,
       purchaseUnitPrice: alisFiyat,
       lineTotal: satirToplam,
-      rightsStatus: izinDurumu,
       isVisible:
           sahipDurumu['isVisible'] == true ||
           sahipDurumu['is_visible'] == true ||
@@ -511,7 +500,6 @@ class FaturaOkuServisi {
       stockQuantity: sahipStogu ?? hamAdet,
       supplierIdentityStrength: tedarikciGucu,
       productIdentityStrength: urunGucu,
-      rightsStatus: izinDurumu,
       isVisible:
           sahipDurumu['isVisible'] == true ||
           sahipDurumu['is_visible'] == true ||

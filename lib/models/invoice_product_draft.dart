@@ -14,15 +14,6 @@ enum EvidenceSourceType {
   aiDerived,
 }
 
-enum RightsStatus {
-  verifiedSupplierPermission,
-  verifiedFeedTerms,
-  merchantOwnedMedia,
-  merchantAttestation,
-  unknown,
-  denied,
-}
-
 enum AutomationDecision {
   autoPrepareDraft,
   askMissing,
@@ -52,20 +43,6 @@ extension EvidenceSourceTypeWire on EvidenceSourceType {
     EvidenceSourceType.webDiscovery => 'web_discovery',
     EvidenceSourceType.aiDerived => 'ai_derived',
   };
-}
-
-extension RightsStatusWire on RightsStatus {
-  String get wireValue => switch (this) {
-    RightsStatus.verifiedSupplierPermission => 'verified_supplier_permission',
-    RightsStatus.verifiedFeedTerms => 'verified_feed_terms',
-    RightsStatus.merchantOwnedMedia => 'merchant_owned_media',
-    RightsStatus.merchantAttestation => 'merchant_attestation',
-    RightsStatus.unknown => 'unknown',
-    RightsStatus.denied => 'denied',
-  };
-
-  bool get isUsableBasis =>
-      this != RightsStatus.unknown && this != RightsStatus.denied;
 }
 
 extension AutomationDecisionWire on AutomationDecision {
@@ -108,23 +85,6 @@ KartDurumu? kartDurumuFromWire(dynamic deger) {
     if (durum.wireValue == ham) return durum;
   }
   return null;
-}
-
-RightsStatus rightsStatusFromWire(dynamic deger) {
-  final ham = (deger ?? '').toString().trim().toLowerCase();
-  for (final status in RightsStatus.values) {
-    if (status.wireValue == ham) return status;
-  }
-  if (ham == 'var' || ham == 'izinli' || ham == 'onayli') {
-    return RightsStatus.verifiedSupplierPermission;
-  }
-  if (ham == 'reddedildi' || ham == 'red' || ham == 'denied') {
-    return RightsStatus.denied;
-  }
-  if (ham == 'esnaf' || ham == 'merchant') {
-    return RightsStatus.merchantOwnedMedia;
-  }
-  return RightsStatus.unknown;
 }
 
 /// Aynı kod/barkod birden çok ürüne düştüğünde gösterilen aday.
@@ -174,7 +134,6 @@ class InvoiceImageCandidate {
   final EvidenceSourceType sourceType;
   final String sourceReference;
   final EvidenceStrength strength;
-  final RightsStatus rightsStatus;
   final bool selected;
   final bool isExternal;
 
@@ -183,29 +142,24 @@ class InvoiceImageCandidate {
     required this.sourceType,
     required this.sourceReference,
     required this.strength,
-    required this.rightsStatus,
     this.selected = false,
     this.isExternal = true,
   });
 
-  bool get canUse =>
-      !isExternal ||
-      rightsStatus == RightsStatus.merchantOwnedMedia ||
-      rightsStatus != RightsStatus.denied;
+  bool get canUse => url.trim().isNotEmpty;
 
   Map<String, dynamic> toJson() => {
     'url': url,
     'source_type': sourceType.wireValue,
     'source_reference': sourceReference,
     'evidence_strength': strength.wireValue,
-    'rights_status': rightsStatus.wireValue,
     'selected': selected,
     'is_external': isExternal,
   };
 }
 
 /// Faturadan çıkan veri doğrudan Product değildir.
-/// Önce kanıtı, kimliği, kullanım hakkı ve esnaf onayı taşınır.
+/// Önce kanıtı, kimliği ve esnaf onayı taşınır.
 class InvoiceProductDraft {
   final String id;
   final String rawSourceLine;
@@ -237,7 +191,6 @@ class InvoiceProductDraft {
 
   final EvidenceStrength supplierIdentityStrength;
   final EvidenceStrength productIdentityStrength;
-  final RightsStatus rightsStatus;
 
   /// Sunucunun verdiği kart hâli. Boşsa kanıt gücünden türetilir.
   final KartDurumu? kartDurumu;
@@ -288,7 +241,6 @@ class InvoiceProductDraft {
     this.stockQuantity,
     required this.supplierIdentityStrength,
     required this.productIdentityStrength,
-    this.rightsStatus = RightsStatus.unknown,
     this.kartDurumu,
     this.celiskiAdaylari = const [],
     this.celiskiDayanak,
@@ -352,7 +304,6 @@ class InvoiceProductDraft {
     bool clearStockQuantity = false,
     EvidenceStrength? supplierIdentityStrength,
     EvidenceStrength? productIdentityStrength,
-    RightsStatus? rightsStatus,
     KartDurumu? kartDurumu,
     List<InvoiceConflictCandidate>? celiskiAdaylari,
     String? celiskiDayanak,
@@ -396,7 +347,6 @@ class InvoiceProductDraft {
           supplierIdentityStrength ?? this.supplierIdentityStrength,
       productIdentityStrength:
           productIdentityStrength ?? this.productIdentityStrength,
-      rightsStatus: rightsStatus ?? this.rightsStatus,
       kartDurumu: kartDurumu ?? this.kartDurumu,
       celiskiAdaylari: celiskiAdaylari ?? this.celiskiAdaylari,
       celiskiDayanak: celiskiDayanak ?? this.celiskiDayanak,
@@ -445,7 +395,6 @@ class InvoiceProductDraft {
     'stock_quantity': stockQuantity,
     'supplier_identity_strength': supplierIdentityStrength.wireValue,
     'product_identity_strength': productIdentityStrength.wireValue,
-    'rights_status': rightsStatus.wireValue,
     'card_state': etkinKartDurumu.wireValue,
     'conflict_candidates': celiskiAdaylari
         .map((aday) => aday.toJson())
