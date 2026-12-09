@@ -371,4 +371,89 @@ describe("Tek geçişli @google/genai faturada sıfır donma canlı akış ve 50
     );
     expect(panelHtml).toContain("%40 · 20 / 50 kart hazır");
   });
+
+  it("Aşama 1 in_progress sırasında iç içe steps[].content bloklarını ve kısmi akış satırlarını tek birleşik sahne kartında döner", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            id: "int_ic_ice_akis",
+            status: "in_progress",
+            model: "gemini-4-hydrogen",
+            steps: [
+              {
+                type: "model_output",
+                content: [
+                  { type: "thought", text: "Satirlar okunuyor" },
+                  {
+                    type: "google_search_call",
+                    arguments: { queries: ["LAV LV-BDG386", "LAV LV-MIS597"] },
+                  },
+                ],
+              },
+              {
+                type: "tool_execution",
+                content: [
+                  {
+                    type: "url_context_result",
+                    result: [{ url: "https://www.lav.com.tr/products/bodega-cam-saklama-kabi" }],
+                  },
+                ],
+              },
+              {
+                type: "model_output",
+                content: [
+                  {
+                    type: "text",
+                    text: '{"subtotal_amount":null,"items":[{"row_id":"1","title":"LAV Bodega Cam Saklama Kabı 340 cc","brand":"LAV","model":"LV-BDG386","barcode":"8692952063861","variant":"Şeffaf","size":"340 cc","quantity":12,"unit":"Adet","unit_price":42.5,"category":"Mutfak","short_description":"Cam saklama kabı","official_domain":"lav.com.tr","official_product_url":"https://www.lav.com.tr/products/bodega-cam-saklama-kabi","selected_image_url":"https://cdn.vixrex.com/test/lav-bdg386.webp","image_urls":["https://cdn.vixrex.com/test/lav-bdg386.webp"]},{"row_id":"2","title":"yarim_satir',
+                  },
+                ],
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    const yanit = (await arkaPlanFaturaSonucunuAl(
+      elliSatirliTabloAdmin(0),
+      "store-1",
+      "aymira-giyim",
+      ISLEM_ID,
+    )) as {
+      hazirlaniyor?: boolean;
+      asama?: string;
+      okunanSatirlar?: import('@/lib/faturaOtomatikBekleme').FaturaBeklemeSatir[];
+      canliIzleme?: {
+        dusunmeAdimiSayisi: number;
+        aramaSorguSayisi: number;
+        incelenenSayfaSayisi: number;
+      };
+    };
+
+    expect(yanit.hazirlaniyor).toBe(true);
+    expect(yanit.canliIzleme).toEqual({
+      dusunmeAdimiSayisi: 1,
+      aramaSorguSayisi: 2,
+      incelenenSayfaSayisi: 1,
+    });
+    expect(yanit.okunanSatirlar).toHaveLength(1);
+    expect(yanit.okunanSatirlar?.[0]?.ad).toBe("LAV Bodega Cam Saklama Kabı 340 cc");
+    expect(yanit.okunanSatirlar?.[0]?.birimFiyat).toBe(42.5);
+
+    const panelHtml = renderToStaticMarkup(
+      createElement(FaturaCanliAkisPaneli, {
+        asama: "okunuyor",
+        okunanSatirlar: yanit.okunanSatirlar ?? [],
+        canliIzleme: yanit.canliIzleme,
+      }),
+    );
+    expect(panelHtml).toContain("fatura-vitrin-tezgah");
+    expect(panelHtml).not.toContain("fatura-akan-liste");
+    expect(panelHtml).toContain("4. adım");
+  });
 });

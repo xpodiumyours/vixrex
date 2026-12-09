@@ -29,7 +29,7 @@ export function FaturaAkisBasligi({
     <header className="fatura-akis-basligi">
       <div className="fatura-ust-serit">
         <div className="fatura-marka-blok">
-          <VixrexAvatar size={28} decorative />
+          <VixrexAvatar size={22} decorative />
           <div>
             <span className="fatura-asistan-adi">Vixrex</span>
             <span className="fatura-marka-alt">Faturadan Vitrine</span>

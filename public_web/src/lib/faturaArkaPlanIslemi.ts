@@ -530,10 +530,14 @@ export async function arkaPlanFaturaSonucunuAl(
 
   const durum = await googleFaturaInteractionDurumOku(interactionId);
   if (durum.durum === "in_progress") {
+    const araSatirlar =
+      durum.araKartlar && durum.araKartlar.length > 0
+        ? beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(durum.araKartlar))
+        : undefined;
     return bekleyenFaturaYaniti(
       islemKimligi,
       "okunuyor",
-      undefined,
+      araSatirlar,
       undefined,
       undefined,
       durum.izleme,
