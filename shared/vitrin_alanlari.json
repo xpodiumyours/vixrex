@@ -86,9 +86,13 @@
         "Giyim",
         "Butik",
         "Gıda",
+        "Kırtasiye",
         "Kafe / Lokanta",
         "Kuaför",
-        "Teknik Servis"
+        "Teknik Servis",
+        "Tuhafiye & Hobi",
+        "Hırdavat & Nalbur",
+        "Züccaciye"
       ],
       "ipucu": null,
       "dogrulama": "kategori",

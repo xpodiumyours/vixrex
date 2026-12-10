@@ -45,6 +45,9 @@ const PRESENTATION: Record<string, CategoryPresentation> = {
   pet_shop_veteriner: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Bilgi Al", primaryActions: serviceActions, waMesaji: "Merhaba, randevu ve fiyat bilgisi almak istiyorum." },
   saglik_yasam: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Bilgi Al", primaryActions: serviceActions, waMesaji: "Merhaba, randevu ve bilgi almak istiyorum." },
   oto_arac: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Randevu Sor", primaryActions: serviceActions, waMesaji: "Merhaba, aracım için randevu almak istiyorum." },
+  tuhafiye_hobi: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  hirdavat_nalbur: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  zuccaciye: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
   diger: { family: "product", sectionTitle: "Öne çıkanlar", ctaLabel: "Bilgi Al", primaryActions: productActions },
 };
 

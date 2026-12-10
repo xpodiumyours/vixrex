@@ -11,11 +11,11 @@ import { VITRIN_FIELDS } from "../src/lib/vitrinFieldSchema";
 import { PROFILES } from "../src/lib/vitrinProfile";
 
 describe("ortak kategori core", () => {
-  it("19 benzersiz ID ve 1-19 sabit sıra taşır", () => {
-    expect(BUSINESS_CATEGORIES).toHaveLength(19);
-    expect(new Set(BUSINESS_CATEGORIES.map((category) => category.id)).size).toBe(19);
+  it("22 benzersiz ID ve 1-22 sabit sıra taşır", () => {
+    expect(BUSINESS_CATEGORIES).toHaveLength(22);
+    expect(new Set(BUSINESS_CATEGORIES.map((category) => category.id)).size).toBe(22);
     expect(BUSINESS_CATEGORIES.map((category) => category.order)).toEqual(
-      Array.from({ length: 19 }, (_, index) => index + 1),
+      Array.from({ length: 22 }, (_, index) => index + 1),
     );
   });
 
@@ -82,25 +82,32 @@ describe("ortak kategori core", () => {
 });
 
 describe("aktif kategori süzgeci", () => {
-  it("19 kaydın hepsi yerinde durur, 6'sı aktiftir", () => {
-    expect(BUSINESS_CATEGORIES).toHaveLength(19);
+  it("22 kaydın hepsi yerinde durur, üretici esnaf kollarıyla birlikte 10'u aktiftir", () => {
+    expect(BUSINESS_CATEGORIES).toHaveLength(22);
     expect(BUSINESS_CATEGORIES.every((k) => typeof k.aktif === "boolean")).toBe(true);
     expect(AKTIF_BUSINESS_CATEGORIES.map((k) => k.id)).toEqual([
       "giyim",
       "butik",
       "gida",
+      "kirtasiye",
       "kafe_lokanta",
       "kuafor",
       "teknik_servis",
+      "tuhafiye_hobi",
+      "hirdavat_nalbur",
+      "zuccaciye",
     ]);
   });
 
-  it("pasif kategori silinmez: adresi, alias'ı ve sırası korunur", () => {
+  it("üretici esnaf kategorileri ve pasif kategoriler kayıpsız çözülür", () => {
     expect(resolveBusinessCategory("Oto & Araç Hizmetleri")?.id).toBe("oto_arac");
     expect(resolveBusinessCategory("Sağlık & Yaşam")?.id).toBe("saglik_yasam");
     expect(resolveBusinessCategory("kırtasiye")?.id).toBe("kirtasiye");
+    expect(resolveBusinessCategory("Tuhafiye & Hobi")?.id).toBe("tuhafiye_hobi");
+    expect(resolveBusinessCategory("Hırdavat & Nalbur")?.id).toBe("hirdavat_nalbur");
+    expect(resolveBusinessCategory("Züccaciye")?.id).toBe("zuccaciye");
     expect(BUSINESS_CATEGORIES.map((k) => k.order)).toEqual(
-      Array.from({ length: 19 }, (_, i) => i + 1),
+      Array.from({ length: 22 }, (_, i) => i + 1),
     );
   });
 });

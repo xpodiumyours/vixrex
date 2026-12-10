@@ -70,8 +70,8 @@ export default async function KategoriPage({ params }: Props) {
   ].slice(0, 8);
 
   return (
-    <main className="px-6 py-12">
-      <div className="mx-auto w-full max-w-[1200px]">
+    <main className="min-w-0 overflow-x-clip px-4 py-10 sm:px-6 sm:py-12">
+      <div className="mx-auto w-full max-w-[1200px] min-w-0">
         <p className="text-[12px] font-black tracking-[1.5px] text-lp-primary">
           <Link href="/kesfet">KEŞFET</Link>
         </p>

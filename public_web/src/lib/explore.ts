@@ -1,5 +1,5 @@
 import { revalidateTag, unstable_cache } from "next/cache";
-import { supabase } from "./supabase";
+import { isSupabaseConfigured, supabase } from "./supabase";
 import { EXPLORE_STORE_SELECT } from "./publicStoreSelect";
 import { resolveBusinessCategory } from "./businessCategories";
 import { isTestOrDenemeStore } from "./testStoreFilter";
@@ -152,6 +152,12 @@ async function vitrinleriUrunlerleDoldur(hamSatirlar: StoreSatiri[]): Promise<Ke
 }
 
 async function _kesfetGetir(): Promise<KesfetVitrini[]> {
+  if (
+    process.env.NEXT_PHASE === "phase-production-build" &&
+    !isSupabaseConfigured()
+  ) {
+    return [];
+  }
   const { data, error } = await supabase
     .from("stores")
     .select(EXPLORE_STORE_SELECT)

@@ -145,6 +145,24 @@ const KATEGORIYE_OZEL_METIN: Record<string, Record<KategoriyeOzelAlan, string>> 
     kategoriBolumBaslik: "Hizmet Grupları",
     urunBolumBaslik: "Hizmetlerimiz",
   },
+  tuhafiye_hobi: {
+    heroRozet: "El İşi ve Hobi Malzemeleri",
+    kisaTanitim: "İplikten düğmeye, el işi ve hobi malzemelerinde zengin çeşit sunan yerel tuhafiye mağazası.",
+    kategoriBolumBaslik: "Ürün Grupları",
+    urunBolumBaslik: "Ürünlerimiz",
+  },
+  hirdavat_nalbur: {
+    heroRozet: "Sağlam Malzeme, Doğru Çözüm",
+    kisaTanitim: "El aletlerinden tesisat ve yapı malzemelerine aradığınız çeşitleri sunan mahalle nalburu.",
+    kategoriBolumBaslik: "Ürün Grupları",
+    urunBolumBaslik: "Ürünlerimiz",
+  },
+  zuccaciye: {
+    heroRozet: "Sofranıza ve Mutfağınıza Değer",
+    kisaTanitim: "Mutfak, sofra ve günlük ev gereçlerinde kaliteli ve kullanışlı ürünleri buluşturan züccaciye mağazası.",
+    kategoriBolumBaslik: "Ürün Grupları",
+    urunBolumBaslik: "Ürünlerimiz",
+  },
 };
 
 /** Kategoriden bağımsız, tek iyi metinle her işletmede çalışan alanlar. */

@@ -271,11 +271,11 @@ export function KesfetIcerik({
     : aciklama;
 
   return (
-    <main className="kesfet-ambient min-h-full min-w-0 bg-lp-bg-editor text-lp-text min-[901px]:pb-28">
+    <main className="kesfet-ambient min-h-full min-w-0 max-w-full overflow-x-clip bg-lp-bg-editor text-lp-text min-[901px]:pb-28">
       <MascotFab mesajGoster={false} onToggle={() => router.push("/app/vixrex")} />
 
       <section className="pb-[84px] min-[901px]:pb-0" aria-labelledby="kesfet-baslik">
-        <header className="px-4 pt-4 min-[901px]:px-6 min-[901px]:pt-5">
+        <header className="min-w-0 max-w-full px-4 pt-4 min-[901px]:px-6 min-[901px]:pt-5">
           <div className="flex flex-col gap-4 pb-4 min-[901px]:flex-row min-[901px]:items-end min-[901px]:justify-between">
             <div className="min-w-0">
               {sadeceKiralikAktif ? (
@@ -364,7 +364,7 @@ export function KesfetIcerik({
           </div>
 
           <nav
-            className="kesfet-drag kesfet-no-scrollbar flex gap-2 overflow-x-auto py-0.5"
+            className="kesfet-drag kesfet-no-scrollbar flex w-full max-w-full gap-2 overflow-x-auto py-0.5"
             aria-label="Vitrin kategorileri"
           >
             <button
