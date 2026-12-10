@@ -827,7 +827,7 @@ body.vixrex-kaydediliyor .vixrex-secili-alan {
 }
 
 .fatura-kart-gorsel {
-  background: #ffffff;
+  background: transparent;
   object-fit: contain;
 }
 

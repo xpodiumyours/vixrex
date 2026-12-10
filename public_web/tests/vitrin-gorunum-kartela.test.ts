@@ -143,19 +143,23 @@ describe("vitrin görünüm kartelası", () => {
     expect(oranHtml).not.toContain("aspect-[4/3]");
     expect(oranHtml).not.toContain("aspect-[4/5]");
 
-    expect(kart).not.toContain('"bg-white"');
+    expect(oranHtml).not.toContain("blur-xl");
+    expect(oranHtml).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
+
+    expect(kart).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
+    expect(kart).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
     expect(kart).not.toContain("from-[#0B1120]/45");
     expect(profil).toContain('min-h-[2.5em] text-[15px] font-bold leading-tight text-white line-clamp-2');
 
-    expect(pencere).toContain(
-      '${currentImage ? "bg-white" : "bg-slate-900"}',
-    );
-    expect(pencere).toContain("rounded-lg border bg-white transition");
+    expect(pencere).toContain("rounded-[22px] bg-[#0B1730]");
+    expect(pencere).toContain("rounded-lg border bg-[#0B1730] transition");
+    expect(pencere).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
+    expect(pencere).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
 
-    expect(detay).toContain(
-      '${currentImage ? "bg-white" : "bg-slate-950"}',
-    );
-    expect(detay).toContain("rounded-xl border bg-white transition");
+    expect(detay).toContain("rounded-2xl bg-[#0B1730]");
+    expect(detay).toContain("rounded-xl border bg-[#0B1730] transition");
+    expect(detay).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
+    expect(detay).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
   });
 
   it("fiyat biçimi iki kuruş basamağı ve ₺ simgesi üretir, geçersiz değerleri reddeder", () => {

@@ -1079,7 +1079,7 @@ export function OwnerProductManager({
 
                   {image ? (
                     <div className="relative">
-                      <div className="relative aspect-[16/11] w-full overflow-hidden bg-white">
+                      <div className="relative aspect-[16/11] w-full overflow-hidden bg-[#0B1730]">
                         <Image src={image} alt={`${product.name} ürün görseli`} fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-contain" />
                       </div>
                       <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
@@ -1610,7 +1610,7 @@ function ProductForm({ product, categories, busy, storeSlug, storeName, baslangi
         </div>
         <div className="vixrex-yatay-serit mt-2 flex gap-2 overflow-x-auto pb-2">
           {imageUrls.map((url, idx) => (
-            <div key={`${url}-${idx}`} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--owner-border)] bg-white">
+            <div key={`${url}-${idx}`} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--owner-border)] bg-[#0B1730]">
               {url ? <Image src={url} alt={`görsel ${idx + 1}`} fill unoptimized sizes="96px" className="object-contain" /> : null}
               <button type="button" onClick={() => setImageUrls((p) => p.filter((_, i) => i !== idx))} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-[10px] text-white">✕</button>
               <div className="absolute bottom-1 left-1 right-1 flex justify-between gap-1">

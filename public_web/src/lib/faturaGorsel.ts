@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { gorseliSikistir, ONBELLEK_SANIYE, UZUN_KENAR } from "@/lib/gorselSikistir";
+import { ONBELLEK_SANIYE, UZUN_KENAR } from "@/lib/gorselSikistir";
 import {
   gorselDepodaVarMi,
   gorselDepoyaYukle,
@@ -150,7 +150,27 @@ function alanAdiUyuyorMu(hostname: string, izinli: string[]): boolean {
 }
 
 const GORSEL_ESZAMANLILIK = 3;
-const TEK_MB = 1024 * 1024;
+
+type KaynakGorselUzantisi = "jpg" | "png" | "webp";
+
+function gorselUzantisiSec(tur: string): KaynakGorselUzantisi {
+  if (tur === "image/jpeg") return "jpg";
+  if (tur === "image/png") return "png";
+  return "webp";
+}
+
+function urlUzantiAdaylari(url: URL): KaynakGorselUzantisi[] {
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(url.pathname).toLowerCase();
+  } catch {
+    pathname = url.pathname.toLowerCase();
+  }
+  if (/\.jpe?g$/.test(pathname)) return ["jpg"];
+  if (/\.png$/.test(pathname)) return ["png"];
+  if (/\.webp$/.test(pathname)) return ["webp"];
+  return ["jpg", "png", "webp"];
+}
 
 function adayUrlNormalizeEt(aday: string): { normalized: string; hostname: string; url: URL } | null {
   let url: URL;
@@ -163,26 +183,6 @@ function adayUrlNormalizeEt(aday: string): { normalized: string; hostname: strin
   url.hash = "";
   url.hostname = url.hostname.toLowerCase();
   return { normalized: url.toString(), hostname: url.hostname, url };
-}
-
-async function kanonikWebpHazirla(bayt: Uint8Array, tur: string): Promise<Uint8Array> {
-  if (tur === "image/webp" && bayt.byteLength <= TEK_MB) {
-    return bayt;
-  }
-  const ilk = await sharp(Buffer.from(bayt))
-    .rotate()
-    .resize({ width: UZUN_KENAR, height: UZUN_KENAR, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 82 })
-    .toBuffer();
-  if (ilk.byteLength <= TEK_MB) {
-    return new Uint8Array(ilk);
-  }
-  const kucuk = await sharp(Buffer.from(bayt))
-    .rotate()
-    .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 65 })
-    .toBuffer();
-  return new Uint8Array(kucuk);
 }
 
 type AdayIslemSonucu =
@@ -233,21 +233,24 @@ export async function kaynakGorselleriniHazirla(args: {
       return { durum: "red", red: { kaynakGorsel: aday, sebep: "erisilemedi" }, altyapi: true };
     }
 
+    const hash = createHash("sha256").update(normal.normalized).digest("hex").slice(0, 24);
+
     if (r2Aktif) {
-      const hash = createHash("sha256").update(normal.normalized).digest("hex").slice(0, 24);
-      const paylasimliYol = `${PAYLASIMLI_R2_ONEK}products/fatura/u-${hash}.webp`;
-      const mevcut = await gorselDepodaVarMi({ yol: paylasimliYol, fetcher: depoFetcher });
-      if (mevcut.var) {
-        return {
-          durum: "tamam",
-          gorsel: {
-            url: mevcut.url,
-            kaynakGorsel: aday,
-            kaynakSayfa: args.kaynakSayfa,
-            genislik: mevcut.genislik ?? 0,
-            yukseklik: mevcut.yukseklik ?? 0,
-          },
-        };
+      for (const adayUzanti of urlUzantiAdaylari(normal.url)) {
+        const paylasimliYol = `${PAYLASIMLI_R2_ONEK}products/fatura/u-${hash}.${adayUzanti}`;
+        const mevcut = await gorselDepodaVarMi({ yol: paylasimliYol, fetcher: depoFetcher });
+        if (mevcut.var) {
+          return {
+            durum: "tamam",
+            gorsel: {
+              url: mevcut.url,
+              kaynakGorsel: aday,
+              kaynakSayfa: args.kaynakSayfa,
+              genislik: mevcut.genislik ?? 0,
+              yukseklik: mevcut.yukseklik ?? 0,
+            },
+          };
+        }
       }
     }
 
@@ -260,18 +263,18 @@ export async function kaynakGorselleriniHazirla(args: {
       return { durum: "red", red: { kaynakGorsel: aday, sebep }, altyapi: sebep === "erisilemedi" };
     }
 
+    const uzanti = gorselUzantisiSec(kontrol.tur);
+    const genislik = kontrol.genislik ?? 0;
+    const yukseklik = kontrol.yukseklik ?? 0;
+
     if (r2Aktif) {
-      const hash = createHash("sha256").update(normal.normalized).digest("hex").slice(0, 24);
-      const paylasimliYol = `${PAYLASIMLI_R2_ONEK}products/fatura/u-${hash}.webp`;
+      const paylasimliYol = `${PAYLASIMLI_R2_ONEK}products/fatura/u-${hash}.${uzanti}`;
       try {
-        const webpBayt = await kanonikWebpHazirla(kontrol.bayt, kontrol.tur);
-        const genislik = kontrol.genislik ?? 0;
-        const yukseklik = kontrol.yukseklik ?? 0;
         const url = await gorselDepoyaYukle({
           admin: args.admin,
           yol: paylasimliYol,
-          bayt: webpBayt,
-          contentType: "image/webp",
+          bayt: kontrol.bayt,
+          contentType: kontrol.tur,
           cacheControl: ONBELLEK_SANIYE,
           upsert: true,
           metadata: { width: String(genislik), height: String(yukseklik) },
@@ -295,14 +298,12 @@ export async function kaynakGorselleriniHazirla(args: {
     }
 
     try {
-      const sikistirilmis = await gorseliSikistir(kontrol.bayt, kontrol.tur);
-      const ozet = createHash("sha256").update(kontrol.bayt).digest("hex").slice(0, 24);
-      const yol = `${guvenliSlug}/products/fatura/${ozet}.${sikistirilmis.uzanti}`;
+      const yol = `${guvenliSlug}/products/fatura/u-${hash}.${uzanti}`;
       const url = await gorselDepoyaYukle({
         admin: args.admin,
         yol,
-        bayt: sikistirilmis.bayt,
-        contentType: sikistirilmis.tur,
+        bayt: kontrol.bayt,
+        contentType: kontrol.tur,
         cacheControl: ONBELLEK_SANIYE,
         upsert: true,
         r2Atla: true,
@@ -313,8 +314,8 @@ export async function kaynakGorselleriniHazirla(args: {
           url,
           kaynakGorsel: aday,
           kaynakSayfa: args.kaynakSayfa,
-          genislik: kontrol.genislik ?? 0,
-          yukseklik: kontrol.yukseklik ?? 0,
+          genislik,
+          yukseklik,
         },
       };
     } catch {
