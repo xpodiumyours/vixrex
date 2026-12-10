@@ -11,6 +11,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyStoreEditToken } from "@/lib/instagramServer";
 import { publishInvoiceProduct } from "@/lib/productCoreServer";
 import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
+import { yayinlananUrunlerinHamFaturasiniImhaEt } from "@/app/api/fatura-islem/hamBelgeImha";
 import {
   hasGoogleMerchantCredentialsFromEnv,
   syncPublishedProductsToMerchantFromEnv,
@@ -164,6 +165,14 @@ export async function POST(request: NextRequest) {
     const kesinYayindakiler = sonuclar
       .filter((sonuc) => sonuc.durum === "yayinda")
       .map((sonuc) => sonuc.id);
+    if (kesinYayindakiler.length > 0) {
+      await yayinlananUrunlerinHamFaturasiniImhaEt({
+        admin,
+        storeId,
+        slug,
+        productIds: kesinYayindakiler,
+      });
+    }
     if (kesinYayindakiler.length > 0 && hasGoogleMerchantCredentialsFromEnv()) {
       try {
         const [{ data: magazaBilgi }, { data: urunSatirlari }] = await Promise.all([

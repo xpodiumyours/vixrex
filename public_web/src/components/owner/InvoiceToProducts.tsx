@@ -1117,7 +1117,7 @@ export default function InvoiceToProducts({
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                   </svg>
                   <p className="leading-relaxed">
-                    <strong className="text-slate-300 font-semibold">Sıfır İhlal Güvencesi:</strong> Alış fiyatı, VKN, iskonto ve ETTN yalnızca senin kontrolün içindir; tüketici vitrininde asla paylaşılmaz.
+                    <strong className="text-slate-300 font-semibold">Sıfır İhlal Güvencesi:</strong> Fatura yanında fiyatsız sevk irsaliyesi belgesi de desteklenir. Alış fiyatı, VKN, iskonto ve ETTN yalnızca senin kontrolün içindir; tüketici vitrininde asla paylaşılmaz. Ürün kartları onaylandığında veya işlem iptal edildiğinde yüklenen ham belge görüntüsü arşivlenmeksizin kalıcı olarak silinir.
                   </p>
                 </div>
                 <p id="fatura-veri-aktarim-bilgisi" className="text-[11px] text-slate-400/90 leading-relaxed pl-8">

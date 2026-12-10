@@ -183,8 +183,6 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
     expect(mocks.publish).not.toHaveBeenCalled();
   });
 
-
-
   it("publish RPC kapıyı kapatırsa taslak kalır ve sebep yazar", async () => {
     mocks.publish.mockResolvedValue({ success: false, hata: "Satış fiyatı girilmedi." });
 
@@ -202,6 +200,7 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
     expect(cevap.status).toBe(422);
     expect(mocks.publish).not.toHaveBeenCalled();
   });
+
   it("yayındaki üründe güncel firma reddi başarılı yayın diye dönmez", async () => {
     urunSatiri = { ...TASLAK_FATURA_URUNU, is_visible: true };
     mocks.publish.mockResolvedValueOnce({ success: false, hata: "Firma içerik kullanımını reddetti." });
@@ -211,4 +210,165 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
     expect(body.satirlar[0].sebep).toContain("reddetti");
   });
 
+  it("ürün kartı yayınlandığında ham fatura depolama nesnesini, DB base64 yükünü ve uzak interaction kaydını kalıcı olarak temizler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const silinenUzakUrl: string[] = [];
+    const orijinalFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (method === "DELETE") {
+          silinenUzakUrl.push(url);
+          return new Response("", { status: 200 });
+        }
+        return new Response("{}", { status: 200 });
+      }),
+    );
+
+    const silinenDepoYollari: Array<{ kova: string; yollar: string[] }> = [];
+    let guncellenenDiscovery: Record<string, unknown> | null = null;
+    let temizlenenRunGovdesi: Record<string, unknown> | null = null;
+    const JOB_ID = "99999999-9999-4999-8999-999999999999";
+
+    mocks.admin.mockImplementation(() => ({
+      storage: {
+        from: (kova: string) => ({
+          remove: async (yollar: string[]) => {
+            silinenDepoYollari.push({ kova, yollar });
+            return { data: [], error: null };
+          },
+        }),
+      },
+      from: vi.fn((tablo: string) => {
+        if (tablo === "stores") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                single: vi.fn(async () => ({ data: STORE, error: null })),
+                maybeSingle: vi.fn(async () => ({ data: STORE, error: null })),
+              })),
+            })),
+          };
+        }
+        if (tablo === "products") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  maybeSingle: vi.fn(async () => ({ data: urunSatiri, error: null })),
+                })),
+              })),
+              in: vi.fn(() => ({
+                eq: vi.fn(async () => ({ data: [{ id: "urun-1", is_visible: true }], error: null })),
+              })),
+            })),
+          };
+        }
+        if (tablo === "invoice_job_lines") {
+          return {
+            select: vi.fn(() => ({
+              in: vi.fn(async () => ({ data: [{ job_id: JOB_ID }], error: null })),
+            })),
+          };
+        }
+        if (tablo === "invoice_jobs") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                in: vi.fn(async () => ({
+                  data: [
+                    {
+                      id: JOB_ID,
+                      discovery_state: {
+                        googleInteractionId: "int_yayin_imha_1",
+                        googleFileName: "files/faturaham123",
+                        rawStoragePath: "deneme-vitrin/fatura-ham/belge-1.pdf",
+                        rawBase64: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+                        ozetSatiri: "korunacak-ozet",
+                      },
+                    },
+                  ],
+                  error: null,
+                })),
+              })),
+            })),
+            update: vi.fn((govde: { discovery_state?: Record<string, unknown> }) => {
+              guncellenenDiscovery = govde.discovery_state ?? null;
+              return {
+                eq: vi.fn(() => ({
+                  eq: vi.fn(async () => ({ data: { id: JOB_ID }, error: null })),
+                })),
+              };
+            }),
+          };
+        }
+        if (tablo === "invoice_provider_runs") {
+          return {
+            select: vi.fn(() => ({
+              eq: vi.fn(() => ({
+                in: vi.fn(async () => ({ data: [], error: null })),
+              })),
+            })),
+            update: vi.fn((govde: Record<string, unknown>) => {
+              temizlenenRunGovdesi = govde;
+              return {
+                eq: vi.fn(() => ({
+                  in: vi.fn(async () => ({ data: [], error: null })),
+                })),
+              };
+            }),
+          };
+        }
+        throw new Error(`beklenmeyen tablo: ${tablo}`);
+      }),
+    }));
+
+    try {
+      const cevap = await faturaYayinla(istek({ slug: "deneme-vitrin", productIds: ["urun-1"] }));
+      const govde = await cevap.json();
+
+      expect(cevap.status).toBe(200);
+      expect(govde.yayinda).toBe(1);
+      expect(silinenUzakUrl.some((u) => u.includes("/interactions/int_yayin_imha_1"))).toBe(true);
+      expect(silinenUzakUrl.some((u) => u.includes("/files/faturaham123"))).toBe(true);
+      expect(silinenDepoYollari).toEqual([
+        { kova: "shelf-images", yollar: ["deneme-vitrin/fatura-ham/belge-1.pdf"] },
+      ]);
+      expect(guncellenenDiscovery).toMatchObject({
+        ozetSatiri: "korunacak-ozet",
+        hamBelgeImhaEdildi: true,
+      });
+      expect(guncellenenDiscovery).not.toHaveProperty("rawBase64");
+      expect(guncellenenDiscovery).not.toHaveProperty("rawStoragePath");
+      expect(guncellenenDiscovery).not.toHaveProperty("googleInteractionId");
+      expect(guncellenenDiscovery).not.toHaveProperty("googleFileName");
+      expect(temizlenenRunGovdesi).toEqual({ response_body: null, read_result: null });
+    } finally {
+      vi.stubGlobal("fetch", orijinalFetch);
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("ham fatura imha adımı hata fırlatsa bile ürün yayını kırılmaz ve 200 döner", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const orijinalFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("uzak-ag-hatasi");
+      }),
+    );
+
+    try {
+      const cevap = await faturaYayinla(istek({ slug: "deneme-vitrin", productIds: ["urun-1"] }));
+      const govde = await cevap.json();
+      expect(cevap.status).toBe(200);
+      expect(govde.yayinda).toBe(1);
+    } finally {
+      vi.stubGlobal("fetch", orijinalFetch);
+      vi.unstubAllEnvs();
+    }
+  });
 });

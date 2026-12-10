@@ -557,3 +557,12 @@ it("Yayınla akışında sunucu HTTP 200 dönse bile tüm kartlar taslakta kalı
 
   expect(yonlendirildi).toBe(false);
 });
+
+
+it("fatura giriş ekranı Sıfır İhlal Güvencesi altında fiyatsız sevk irsaliyesi desteğini ve ham belgenin arşivlenmeksizin silindiğini görünmez teknoloji diliyle açıklar", () => {
+  const girisHtml = akisEkrani("sec", []);
+  expect(girisHtml).toContain("Sıfır İhlal Güvencesi:");
+  expect(girisHtml).toContain("fiyatsız sevk irsaliyesi");
+  expect(girisHtml).toContain("arşivlenmeksizin kalıcı olarak silinir");
+  expect(girisHtml).not.toMatch(/yapay\s*zek[aâ]|\bAI\b|\bGemini\b|\bbot\b/i);
+});

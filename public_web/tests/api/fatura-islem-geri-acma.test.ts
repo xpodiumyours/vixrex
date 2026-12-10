@@ -24,7 +24,7 @@ vi.mock("@/lib/faturaArkaPlanIslemi", async (original) => ({
   arkaPlanFaturaSonucunuAl: mocks.arkaPlanSonuc,
 }));
 
-import { GET, PUT } from "@/app/api/fatura-islem/route";
+import { DELETE, GET, PUT } from "@/app/api/fatura-islem/route";
 import { islemiYukle, sahipDurumunuTemizle } from "@/lib/faturaIslemOku";
 
 const ISLEM = "22222222-2222-4222-8222-222222222222";
@@ -258,7 +258,6 @@ describe("fatura-islem ucu", () => {
       p_updates: [expect.objectContaining({ satirSirasi: 0, sahipDurumu: expect.objectContaining({ satisFiyati: "599" }) })],
     }));
   });
-
 
   it("RPC sıfır satır kaydettiyse başarılı PUT dönmez", async () => {
     mocks.admin.mockReturnValue(sahteAdmin({}));
@@ -781,5 +780,146 @@ describe("GET /api/fatura-islem arka plan after() ve sonsuz 202 kalkanı", () =>
     expect(gecici.status).toBe(503);
     expect(gecici.headers.get("cache-control")).toBe("private, no-store");
     expect(geciciGovde.hata).toContain("tamamlayamadı");
+  });
+});
+
+describe("DELETE /api/fatura-islem — yarım kalan fatura işlemini iptal etme ve ham belge imhası", () => {
+  const SIL_ISLEM = "77777777-7777-4777-8777-777777777777";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.rpc.mockResolvedValue({ data: [{ allowed: true, retry_after_seconds: 0 }], error: null });
+    mocks.yetki.mockResolvedValue({ tamam: true, storeId: "store-1", slug: "deneme-vitrin" });
+  });
+
+  it("yarım kalan fatura işlemini iptal ettiğinde uzak interaction, ham depo nesnesi, görünmez taslaklar ve iş kaydı silinir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const uzakSilmeler: string[] = [];
+    const orijinalFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (method === "DELETE") uzakSilmeler.push(url);
+        return new Response("", { status: 200 });
+      }),
+    );
+
+    const silinenTablolar: string[] = [];
+    const silinenDepo: string[] = [];
+    let isSilindi = false;
+
+    mocks.admin.mockReturnValue({
+      rpc: mocks.rpc,
+      storage: {
+        from: () => ({
+          remove: async (yollar: string[]) => {
+            silinenDepo.push(...yollar);
+            return { data: [], error: null };
+          },
+        }),
+      },
+      from: (tablo: string) => {
+        const z: Record<string, unknown> = {};
+        z.select = () => z;
+        z.eq = () => z;
+        z.in = () => z;
+        z.maybeSingle = async () => {
+          if (tablo === "invoice_jobs") {
+            return {
+              data: isSilindi
+                ? null
+                : {
+                    id: SIL_ISLEM,
+                    discovery_state: {
+                      googleInteractionId: "int_yarim_iptal_1",
+                      rawStoragePath: "deneme-vitrin/fatura-ham/irsaliye.jpg",
+                    },
+                  },
+              error: null,
+            };
+          }
+          return { data: null, error: null };
+        };
+        z.delete = () => {
+          const dz: Record<string, unknown> = {};
+          dz.eq = () => dz;
+          dz.in = () => dz;
+          dz.then = (basari: (v: { error: null }) => unknown) => {
+            silinenTablolar.push(tablo);
+            if (tablo === "invoice_jobs") isSilindi = true;
+            return Promise.resolve({ error: null }).then(basari);
+          };
+          return dz;
+        };
+        z.then = (basari: (v: { data: unknown[]; error: null }) => unknown) => {
+          if (tablo === "invoice_jobs") {
+            return Promise.resolve({
+              data: [
+                {
+                  id: SIL_ISLEM,
+                  discovery_state: {
+                    googleInteractionId: "int_yarim_iptal_1",
+                    rawStoragePath: "deneme-vitrin/fatura-ham/irsaliye.jpg",
+                  },
+                },
+              ],
+              error: null,
+            }).then(basari);
+          }
+          if (tablo === "invoice_job_lines") {
+            return Promise.resolve({
+              data: isSilindi ? [] : [{ product_id: "taslak-urun-1" }],
+              error: null,
+            }).then(basari);
+          }
+          return Promise.resolve({ data: [], error: null }).then(basari);
+        };
+        return z;
+      },
+    });
+
+    try {
+      const cevap = await DELETE(
+        new NextRequest(
+          `http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${SIL_ISLEM}`,
+          { method: "DELETE" },
+        ),
+      );
+      const govde = await cevap.json();
+      expect(cevap.status).toBe(200);
+      expect(govde).toEqual({
+        tamam: true,
+        silindi: true,
+        islemKimligi: SIL_ISLEM,
+        hamBelgeImhaEdildi: true,
+      });
+      expect(uzakSilmeler.some((u) => u.includes("/interactions/int_yarim_iptal_1"))).toBe(true);
+      expect(silinenDepo).toEqual(["deneme-vitrin/fatura-ham/irsaliye.jpg"]);
+      expect(silinenTablolar).toContain("invoice_jobs");
+      expect(silinenTablolar).toContain("products");
+    } finally {
+      vi.stubGlobal("fetch", orijinalFetch);
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("geçersiz işlem kimliğinde 422, bulunmayan işlemde 404 döner", async () => {
+    mocks.admin.mockReturnValue(sahteAdmin({ invoice_jobs: { tekil: null } }));
+
+    const gecersiz = await DELETE(
+      new NextRequest("http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=gecersiz", {
+        method: "DELETE",
+      }),
+    );
+    expect(gecersiz.status).toBe(422);
+
+    const yok = await DELETE(
+      new NextRequest(`http://localhost/api/fatura-islem?slug=deneme-vitrin&islemKimligi=${SIL_ISLEM}`, {
+        method: "DELETE",
+      }),
+    );
+    expect(yok.status).toBe(404);
   });
 });

@@ -15,6 +15,7 @@ import {
   parmakIzindenIslemBul,
   type KayitliIslem,
 } from "@/lib/faturaIslemOku";
+import { hamFaturaBelgesiniImhaEt } from "@/app/api/fatura-islem/hamBelgeImha";
 import {
   arkaPlanFaturaHatasi,
   bekleyenFaturaYaniti,
@@ -278,6 +279,13 @@ export async function POST(request: NextRequest) {
   }
   if (sifirlanacakOnceki) {
     try {
+      await hamFaturaBelgesiniImhaEt({
+        admin,
+        storeId,
+        slug: ownerSlug,
+        islemKimlikleri: [sifirlanacakOnceki.islemKimligi],
+        veritabaniKaydiSilinecekMi: true,
+      });
       await hataliOncekiIslemiSifirla(admin, storeId, sifirlanacakOnceki);
     } catch (err) {
       console.error("[fatura-oku] hatali onceki islem sifirlanamadi", {
@@ -290,6 +298,13 @@ export async function POST(request: NextRequest) {
       );
     }
   } else if (oluYarimId) {
+    await hamFaturaBelgesiniImhaEt({
+      admin,
+      storeId,
+      slug: ownerSlug,
+      islemKimlikleri: [oluYarimId],
+      veritabaniKaydiSilinecekMi: true,
+    });
     const { error: yarimSilmeHatasi } = await admin
       .from("invoice_jobs")
       .delete()
@@ -306,6 +321,7 @@ export async function POST(request: NextRequest) {
   const fotograflar = baytlar.map((b, i) => `data:${turler[i]};base64,${Buffer.from(b).toString("base64")}`);
   try {
     const id = await faturayiArkaPlanaGonder(admin, storeId, parmakIzi, fotograflar);
+    fotograflar.length = 0;
     return oturumCereziniEkle(
       NextResponse.json(bekleyenFaturaYaniti(id), {
         status: 202,
@@ -314,6 +330,7 @@ export async function POST(request: NextRequest) {
       yeniOturumCerez,
     );
   } catch (err) {
+    fotograflar.length = 0;
     const kod = err instanceof Error ? err.message : "OKUYUCU_CEVAP_VERMEDI";
     return oturumCereziniEkle(
       NextResponse.json({ hata: arkaPlanFaturaHatasi(kod) }, { status: 503 }),
