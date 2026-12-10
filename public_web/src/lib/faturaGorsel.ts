@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import sharp from "sharp";
-import { ONBELLEK_SANIYE, UZUN_KENAR } from "@/lib/gorselSikistir";
+import { ONBELLEK_SANIYE } from "@/lib/gorselSikistir";
 import {
   gorselDepodaVarMi,
   gorselDepoyaYukle,
@@ -79,8 +79,7 @@ function vektorDosyaUzantisiMi(url: URL): boolean {
 }
 
 async function baytlarirDogrulaVeOlc(hamBayt: Uint8Array): Promise<KaynakGorselDogrulamasi> {
-  let bayt = hamBayt;
-  if (bayt.byteLength > MAX_PRODUCT_IMAGE_SOURCE_BYTES) {
+  if (hamBayt.byteLength > MAX_PRODUCT_IMAGE_SOURCE_BYTES) {
     return { tamam: false, sebep: "cok-buyuk" };
   }
 
@@ -88,30 +87,23 @@ async function baytlarirDogrulaVeOlc(hamBayt: Uint8Array): Promise<KaynakGorselD
   let genislik: number;
   let yukseklik: number;
   try {
-    const goruntu = sharp(Buffer.from(bayt));
+    const goruntu = sharp(Buffer.from(hamBayt));
     const bilgi = await goruntu.metadata();
     if (bilgi.format === "svg") {
       return { tamam: false, sebep: "logo-veya-yer-tutucu" };
     }
-    const turler: Record<string, string> = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
-    tur = turler[bilgi.format ?? ""];
+    const turler: Record<string, string> = {
+      jpeg: "image/jpeg",
+      png: "image/png",
+      webp: "image/webp",
+      avif: "image/avif",
+    };
+    const hamFormat = bilgi.format === "heif" && bilgi.compression === "av1" ? "avif" : (bilgi.format ?? "");
+    tur = turler[hamFormat];
     genislik = bilgi.width ?? 0;
     yukseklik = bilgi.height ?? 0;
     if (!tur) {
-      const donusum = await goruntu
-        .rotate()
-        .resize({
-          width: UZUN_KENAR,
-          height: UZUN_KENAR,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .webp()
-        .toBuffer({ resolveWithObject: true });
-      bayt = new Uint8Array(donusum.data);
-      genislik = donusum.info.width;
-      yukseklik = donusum.info.height;
-      tur = "image/webp";
+      return { tamam: false, sebep: "gorsel-degil" };
     }
   } catch {
     return { tamam: false, sebep: "gorsel-degil" };
@@ -124,7 +116,7 @@ async function baytlarirDogrulaVeOlc(hamBayt: Uint8Array): Promise<KaynakGorselD
     genislik,
     yukseklik,
     tur,
-    bayt,
+    bayt: hamBayt,
   };
 }
 
@@ -166,11 +158,12 @@ function alanAdiUyuyorMu(hostname: string, izinli: string[]): boolean {
 
 const GORSEL_ESZAMANLILIK = 3;
 
-type KaynakGorselUzantisi = "jpg" | "png" | "webp";
+type KaynakGorselUzantisi = "jpg" | "png" | "webp" | "avif";
 
 function gorselUzantisiSec(tur: string): KaynakGorselUzantisi {
   if (tur === "image/jpeg") return "jpg";
   if (tur === "image/png") return "png";
+  if (tur === "image/avif") return "avif";
   return "webp";
 }
 
@@ -184,6 +177,7 @@ function urlUzantiAdaylari(url: URL): KaynakGorselUzantisi[] {
   if (/\.jpe?g$/.test(pathname)) return ["jpg"];
   if (/\.png$/.test(pathname)) return ["png"];
   if (/\.webp$/.test(pathname)) return ["webp"];
+  if (/\.avif$/.test(pathname)) return ["avif"];
   return ["jpg", "png", "webp"];
 }
 

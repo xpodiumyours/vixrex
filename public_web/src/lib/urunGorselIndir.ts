@@ -4,7 +4,7 @@ import { MAX_PRODUCT_IMAGE_SOURCE_BYTES } from "@/lib/productImagePolicy";
 
 export const VARSAYILAN_GORSEL_ZAMAN_ASIMI_MS = 12_000;
 
-const VARSAYILAN_ACCEPT = "image/avif,image/webp,image/png,image/jpeg,image/*,*/*;q=0.8";
+const VARSAYILAN_ACCEPT = "image/webp,image/png,image/jpeg,image/*;q=0.8";
 const VARSAYILAN_USER_AGENT = "Mozilla/5.0 (compatible; VixrexCatalogVerifier/1.0; +https://www.vixrex.com)";
 const YONLENDIRME_DURUMLARI = new Set([301, 302, 303, 307, 308]);
 

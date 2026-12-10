@@ -10,7 +10,8 @@ import {
   googleFaturaInteractionDurumOku,
   googleFaturaUrunKartiIstemi,
 } from "@/lib/faturaPriz";
-import { googleKartlariniSatirlaraCevir } from "@/lib/faturaArkaPlanIslemi";
+import { arkaPlanFaturaSonucunuAl, googleKartlariniSatirlaraCevir } from "@/lib/faturaArkaPlanIslemi";
+import { indirUrunGorselBayti } from "@/lib/urunGorselIndir";
 import { eslesmeyenSatir, siteKartiniUygula } from "@/lib/faturaEslestir";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { faturaUrunGorselleriniAktar } from "@/lib/faturaUrunHazirlama";
@@ -86,6 +87,8 @@ vi.mock("@/lib/supabaseAdmin", () => ({
     from: (tablo: string) => ({
       select: () => ({
         eq: () => ({
+          maybeSingle: async () =>
+            tablo === "stores" ? hookState.is() : hookState.satir(),
           eq: () => ({
             maybeSingle: async () =>
               tablo === "invoice_jobs" ? hookState.is() : hookState.satir(),
@@ -1075,5 +1078,317 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
     expect(
       elemanlar.find((e) => e.type === "button" && e.props["aria-label"] === "1. fotoğrafı göster")?.props["aria-pressed"],
     ).toBe(true);
+  });
+
+  it("indirUrunGorselBayti Accept başlığında image/avif istemez; kaynakGorseliniDogrula resmi AVIF baytlarını küçültmeden ve WebP'ye çevirmeden orijinal haliyle korur", async () => {
+    const hamAvif = await sharp({
+      create: { width: 800, height: 800, channels: 3, background: { r: 210, g: 120, b: 60 } },
+    })
+      .avif({ quality: 70 })
+      .toBuffer();
+
+    let gonderilenAccept = "";
+    const avifUrl = "https://cdn.uretici.example/urunler/orijinal-1.avif";
+    const indirme = await indirUrunGorselBayti(avifUrl, {
+      fetcher: async (_input, init) => {
+        const basliklar = new Headers(init?.headers);
+        gonderilenAccept = basliklar.get("accept") ?? "";
+        return new Response(new Uint8Array(hamAvif), {
+          status: 200,
+          headers: { "Content-Type": "image/avif" },
+        });
+      },
+      resolveHost,
+    });
+
+    expect(indirme.tamam).toBe(true);
+    expect(gonderilenAccept).not.toContain("image/avif");
+    expect(gonderilenAccept).toContain("image/webp,image/png,image/jpeg");
+
+    const dogrulama = await kaynakGorseliniDogrula(avifUrl, {
+      fetcher: async () =>
+        new Response(new Uint8Array(hamAvif), {
+          status: 200,
+          headers: { "Content-Type": "image/avif" },
+        }),
+      resolveHost,
+    });
+    expect(dogrulama.tamam).toBe(true);
+    expect(dogrulama.tur).toBe("image/avif");
+    expect(dogrulama.genislik).toBe(800);
+    expect(dogrulama.yukseklik).toBe(800);
+    expect(Buffer.from(dogrulama.bayt!).equals(hamAvif)).toBe(true);
+
+    const tiffBayt = await sharp({
+      create: { width: 400, height: 400, channels: 3, background: { r: 100, g: 100, b: 100 } },
+    })
+      .tiff()
+      .toBuffer();
+    const tiffSonuc = await kaynakGorseliniDogrula("https://cdn.uretici.example/eski.tiff", {
+      fetcher: async () => new Response(new Uint8Array(tiffBayt), { status: 200 }),
+      resolveHost,
+    });
+    expect(tiffSonuc).toEqual({ tamam: false, sebep: "gorsel-degil" });
+  });
+
+  it("20+ satırlı faturada url_context 20 sayfa tavanına takılıp görselsiz kalan satırları resmi previous_interaction_id devam çağrısıyla tamamlar ve tüm interaction kayıtlarını siler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-continuation-key");
+    const islemId = "44444444-4444-4444-8444-444444444444";
+    const storeId = "store-44";
+
+    const ilkTurItems = Array.from({ length: 25 }, (_, i) => {
+      const no = i + 1;
+      const gorselliMi = no <= 19;
+      return {
+        row_id: String(no),
+        title: `Alize Puffy El Örgü İpliği Renk ${no}`,
+        brand: "Alize",
+        model: `PUFFY-${no}`,
+        barcode: null,
+        variant: `Renk ${no}`,
+        size: "100 gr",
+        quantity: 5,
+        unit: "adet",
+        unit_price: 45,
+        category: "El Örgü İpliği",
+        short_description: "Yumuşak dokulu el örgü ipliği.",
+        official_domain: "alize.gen.tr",
+        official_product_url: gorselliMi ? `https://alize.gen.tr/urun/puffy-${no}` : null,
+        selected_image_url: gorselliMi ? `https://alize.gen.tr/img/puffy-${no}-1.jpg` : null,
+        image_urls: gorselliMi
+          ? [
+              `https://alize.gen.tr/img/puffy-${no}-1.jpg`,
+              `https://alize.gen.tr/img/puffy-${no}-2.jpg`,
+            ]
+          : [],
+      };
+    });
+
+    const ikinciTurItems = Array.from({ length: 6 }, (_, i) => {
+      const no = 20 + i;
+      return {
+        row_id: String(no),
+        title: `Alize Puffy El Örgü İpliği Renk ${no}`,
+        brand: "Alize",
+        model: `PUFFY-${no}`,
+        barcode: null,
+        variant: `Renk ${no}`,
+        size: "100 gr",
+        quantity: 5,
+        unit: "adet",
+        unit_price: 45,
+        category: "El Örgü İpliği",
+        short_description: "Yumuşak dokulu el örgü ipliği.",
+        official_domain: "alize.gen.tr",
+        official_product_url: `https://alize.gen.tr/urun/puffy-${no}`,
+        selected_image_url: `https://alize.gen.tr/img/puffy-${no}-1.jpg`,
+        image_urls: [
+          `https://alize.gen.tr/img/puffy-${no}-1.jpg`,
+          `https://alize.gen.tr/img/puffy-${no}-2.jpg`,
+          `https://alize.gen.tr/img/puffy-${no}-3.jpg`,
+        ],
+      };
+    });
+
+    let kaydedilenDiscovery: Record<string, unknown> = {
+      googleInteractionId: "int_tur_1",
+      googleInteractionStatus: "in_progress",
+    };
+    let kaydedilenSatirlar: Array<Record<string, unknown>> = [];
+    const silinenIdler: string[] = [];
+    const yakalananDevamGovdeleri: Array<Record<string, unknown>> = [];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+
+      if (method === "DELETE" && url.includes("/interactions/")) {
+        silinenIdler.push((url.split("/interactions/")[1] ?? "").split("?")[0] ?? "");
+        return new Response("", { status: 200 });
+      }
+      if (method === "POST" && /\/interactions(?:\?|$)/.test(url)) {
+        yakalananDevamGovdeleri.push(
+          input instanceof Request
+            ? ((await input.clone().json()) as Record<string, unknown>)
+            : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>),
+        );
+        return new Response(
+          JSON.stringify({ id: "int_tur_2", status: "in_progress" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (method === "GET" && url.includes("/interactions/int_tur_1")) {
+        return new Response(
+          JSON.stringify({
+            id: "int_tur_1",
+            status: "completed",
+            model: "gemini-4-hydrogen",
+            usage: {
+              total_input_tokens: 10_000,
+              total_cached_tokens: 0,
+              total_output_tokens: 3_000,
+              total_tokens: 13_000,
+              grounding_tool_count: [{ type: "google_search", count: 8 }],
+            },
+            steps: [
+              {
+                type: "url_context_call",
+                id: "uc_1",
+                arguments: {
+                  urls: Array.from({ length: 20 }, (_, idx) => `https://alize.gen.tr/urun/puffy-${idx}`),
+                },
+              },
+            ],
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  subtotal_amount: 5625,
+                  vat_amount: 562.5,
+                  total_amount: 6187.5,
+                  items: ilkTurItems,
+                }),
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (method === "GET" && url.includes("/interactions/int_tur_2")) {
+        return new Response(
+          JSON.stringify({
+            id: "int_tur_2",
+            status: "completed",
+            model: "gemini-4-hydrogen",
+            usage: {
+              total_input_tokens: 12_000,
+              total_cached_tokens: 10_000,
+              total_output_tokens: 1_500,
+              total_tokens: 13_500,
+              grounding_tool_count: [{ type: "google_search", count: 2 }],
+            },
+            steps: [
+              {
+                type: "url_context_call",
+                id: "uc_2",
+                arguments: {
+                  urls: Array.from({ length: 6 }, (_, idx) => `https://alize.gen.tr/urun/puffy-${20 + idx}`),
+                },
+              },
+            ],
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  subtotal_amount: null,
+                  vat_amount: null,
+                  total_amount: null,
+                  items: ikinciTurItems,
+                }),
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    hookState.is.mockResolvedValue({ data: { id: storeId }, error: null });
+    hookState.rpc.mockImplementation(async (fn: string, params: Record<string, unknown>) => {
+      if (fn === "save_invoice_job") {
+        kaydedilenSatirlar = (params.p_lines as Array<Record<string, unknown>>) ?? [];
+        return { data: { success: true, id: islemId }, error: null };
+      }
+      return { data: null, error: null };
+    });
+
+    const sahteSupabase = {
+      rpc: vi.fn(async () => ({ data: null, error: null })),
+      from: vi.fn((tablo: string) => {
+        if (tablo === "stores") {
+          const q = {
+            select: () => q,
+            eq: () => q,
+            single: async () => ({ data: { id: storeId, slug: "yun-dukkani" }, error: null }),
+            maybeSingle: async () => ({ data: { id: storeId, slug: "yun-dukkani" }, error: null }),
+          };
+          return q;
+        }
+        if (tablo === "invoice_jobs") {
+          return {
+            select: () => {
+              const q = {
+                eq: () => q,
+                maybeSingle: async () => ({
+                  data: {
+                    id: islemId,
+                    store_id: storeId,
+                    document_fingerprint: "fp-44",
+                    ingest_complete: false,
+                    discovery_state: kaydedilenDiscovery,
+                  },
+                  error: null,
+                }),
+              };
+              return q;
+            },
+            update: (degerler: Record<string, unknown>) => {
+              if (degerler.discovery_state && typeof degerler.discovery_state === "object") {
+                kaydedilenDiscovery = degerler.discovery_state as Record<string, unknown>;
+              }
+              const q = {
+                eq: () => q,
+              };
+              return Object.assign(Promise.resolve({ error: null }), q);
+            },
+          };
+        }
+        const bos = {
+          select: () => bos,
+          eq: () => bos,
+          order: () => Promise.resolve({ data: [], error: null }),
+          maybeSingle: async () => ({ data: null, error: null }),
+        };
+        return bos;
+      }),
+    } as unknown as SupabaseClient;
+
+    const ilkYoklama = await arkaPlanFaturaSonucunuAl(
+      sahteSupabase,
+      storeId,
+      "yun-dukkani",
+      islemId,
+    );
+    expect(ilkYoklama.hazirlaniyor).toBe(true);
+    expect(ilkYoklama.hazirKartSayisi).toBe(19);
+    expect(ilkYoklama.toplamKartSayisi).toBe(25);
+    expect(yakalananDevamGovdeleri[0]?.previous_interaction_id).toBe("int_tur_1");
+    expect(kaydedilenDiscovery.googleInteractionId).toBe("int_tur_2");
+    expect(silinenIdler).toEqual([]);
+
+    const ikinciYoklama = await arkaPlanFaturaSonucunuAl(
+      sahteSupabase,
+      storeId,
+      "yun-dukkani",
+      islemId,
+    );
+    expect(ikinciYoklama.hazirlaniyor).toBe(true);
+    expect(kaydedilenDiscovery.googleInteractionStatus).toBe("completed");
+    expect(kaydedilenDiscovery.belgeMalBedeli).toBe(5625);
+    expect(kaydedilenDiscovery.belgeToplami).toBe(6187.5);
+    expect(kaydedilenSatirlar).toHaveLength(25);
+    expect(kaydedilenSatirlar.every((s) => s.outcome === "kanitli")).toBe(true);
+    const sonSatirKatalog = kaydedilenSatirlar[24]?.catalog_snapshot as { gorseller?: string[] };
+    expect(sonSatirKatalog.gorseller).toEqual([
+      "https://alize.gen.tr/img/puffy-25-1.jpg",
+      "https://alize.gen.tr/img/puffy-25-2.jpg",
+      "https://alize.gen.tr/img/puffy-25-3.jpg",
+    ]);
+    const preset = (kaydedilenDiscovery.presetCevabi as { asamaKullanimlari?: { okuma?: { aramaSorguSayisi?: number } } })
+      ?.asamaKullanimlari?.okuma;
+    expect(preset?.aramaSorguSayisi).toBe(10);
+    expect(silinenIdler.sort()).toEqual(["int_tur_1", "int_tur_2"]);
   });
 });
