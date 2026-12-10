@@ -166,27 +166,14 @@ export function CatalogProductImage(props: {
   }
 
   return (
-    <>
-      {!isService ? (
-        <Image
-          src={imgSrc}
-          alt=""
-          aria-hidden="true"
-          fill
-          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-          onError={() => setHasError(true)}
-          className="scale-110 object-cover opacity-30 blur-xl"
-        />
-      ) : null}
-      <Image
-        src={imgSrc}
-        alt={alt}
-        fill
-        sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-        onError={() => setHasError(true)}
-        className={`${isService ? "object-cover object-top" : "object-contain max-h-full max-w-full object-center"} transition duration-500 group-hover:scale-[1.03]`}
-      />
-    </>
+    <Image
+      src={imgSrc}
+      alt={alt}
+      fill
+      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+      onError={() => setHasError(true)}
+      className={`${isService ? "object-cover object-top" : "object-contain max-h-full max-w-full object-center"} transition duration-500 group-hover:scale-[1.03]`}
+    />
   );
 }
 

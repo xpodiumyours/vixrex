@@ -67,7 +67,7 @@ export function FaturaKartGorseli({ src, alt }: { src: string; alt: string }) {
 
   return (
     <Image
-      className="fatura-kart-gorsel w-full h-full object-contain p-2"
+      className="fatura-kart-gorsel w-full h-full object-contain"
       src={aktifSrc}
       alt={alt}
       fill

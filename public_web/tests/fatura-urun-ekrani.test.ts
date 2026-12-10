@@ -288,7 +288,7 @@ it("FaturaCanliAkisPaneli sahte %89 göstermez; gerçek 9 / 10 ilerlemesini %90 
   expect(kartHtml).not.toContain("%89");
 });
 
-it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain gösterir; adet rozeti medya dışındadır", () => {
+it("fatura kartı ve detay çekmecesi görselleri doğal koyu zeminde (#0B1730) object-contain gösterir; adet rozeti medya dışındadır", () => {
   const gorselUrl = "https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/shelf-images/demo/products/fatura/test.webp";
   const kart = {
     ...ornekKart(),
@@ -297,8 +297,9 @@ it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain g
     gorsel: gorselUrl,
   };
   const html = akisEkrani("urunler", [kart]);
-  expect(html).toContain("fatura-kart-medya relative aspect-[16/11] w-full overflow-hidden bg-white");
-  expect(html).toContain("fatura-kart-gorsel w-full h-full object-contain p-2");
+  expect(html).toContain("fatura-kart-medya relative aspect-[16/11] w-full overflow-hidden bg-[#0B1730] border-b border-[var(--owner-border)]/60");
+  expect(html).toContain('class="fatura-kart-gorsel w-full h-full object-contain"');
+  expect(html).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
   expect(html).toContain("owner-card");
   expect(html).toContain("grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]");
   expect(html).not.toContain("fatura-kart-adet-hap");
@@ -320,7 +321,8 @@ it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain g
     onKapat: () => {},
     satir: kart,
   }));
-  expect(cekmeceHtml).toContain("fatura-cekmece-gorsel-kutu bg-white");
+  expect(cekmeceHtml).toContain("fatura-cekmece-gorsel-kutu bg-[#0B1730]");
+  expect(cekmeceHtml).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
   expect(cekmeceHtml).toContain("fatura-cekmece-gorsel object-contain");
 });
 

@@ -255,7 +255,7 @@ describe("paylaşımlı R2 üretici görsel önbelleği", () => {
     const kaynakUrl = "https://Firma.Example/urun/101.jpg?size=large#frag";
     const normalized = "https://firma.example/urun/101.jpg?size=large";
     const hash = createHash("sha256").update(normalized).digest("hex").slice(0, 24);
-    const beklenenYol = `_shared/products/fatura/u-${hash}.webp`;
+    const beklenenYol = `_shared/products/fatura/u-${hash}.jpg`;
     const cagrilar: Array<{ method: string; url: string }> = [];
 
     const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
@@ -293,22 +293,39 @@ describe("paylaşımlı R2 üretici görsel önbelleği", () => {
     expect(cagrilar.filter((c) => c.method === "PUT")).toHaveLength(0);
   });
 
-  it("R2 cache-miss durumunda kaynağı indirir, kanonik .webp olarak metadata ile PUT atar", async () => {
+  it("R2 cache-miss durumunda resmi JPEG ve PNG görselleri yeniden kodlamadan ham baytlarıyla ve orijinal MIME/uzantısıyla PUT atar", async () => {
     r2EnvAc();
-    const kaynakUrl = "https://firma.example/urun/202.jpg";
-    const hash = createHash("sha256").update(kaynakUrl).digest("hex").slice(0, 24);
-    const beklenenYol = `_shared/products/fatura/u-${hash}.webp`;
-    const jpgBayt = await fotograf(800, 600);
-    const putCagrilar: Array<{ url: string; headers: Record<string, string> }> = [];
+    const jpgUrl = "https://firma.example/urun/202.jpg";
+    const pngUrl = "https://firma.example/urun/203.png";
+    const jpgHash = createHash("sha256").update(jpgUrl).digest("hex").slice(0, 24);
+    const pngHash = createHash("sha256").update(pngUrl).digest("hex").slice(0, 24);
+    const beklenenJpgYol = `_shared/products/fatura/u-${jpgHash}.jpg`;
+    const beklenenPngYol = `_shared/products/fatura/u-${pngHash}.png`;
+    const jpgBayt = await fotograf(2200, 1800);
+    const pngBayt = await sharp({
+      create: { width: 1900, height: 1900, channels: 4, background: { r: 24, g: 82, b: 170, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+
+    const putCagrilar: Array<{ url: string; headers: Record<string, string>; body: Uint8Array }> = [];
 
     const fetcher = vi.fn(async (input: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (method === "HEAD") return new Response(null, { status: 404 });
-      if (method === "GET" && input === kaynakUrl) {
+      if (method === "GET" && input === jpgUrl) {
         return new Response(new Uint8Array(jpgBayt), { status: 200 });
       }
+      if (method === "GET" && input === pngUrl) {
+        return new Response(new Uint8Array(pngBayt), { status: 200 });
+      }
       if (method === "PUT") {
-        putCagrilar.push({ url: input, headers: (init?.headers ?? {}) as Record<string, string> });
+        const rawBody = init?.body instanceof Uint8Array ? init.body : new Uint8Array(init?.body as ArrayBuffer);
+        putCagrilar.push({
+          url: input,
+          headers: (init?.headers ?? {}) as Record<string, string>,
+          body: rawBody,
+        });
         return new Response(null, { status: 200 });
       }
       return new Response("yok", { status: 404 });
@@ -318,17 +335,28 @@ describe("paylaşımlı R2 üretici görsel önbelleği", () => {
       admin: bosAdmin,
       slug: "magaza-b",
       kaynakSayfa: "https://firma.example/urun/202",
-      adaylar: [kaynakUrl],
+      adaylar: [jpgUrl, pngUrl],
       bagimliliklar: { fetcher, resolveHost },
     });
 
-    expect(sonuc.gorseller).toHaveLength(1);
-    expect(sonuc.gorseller[0].url).toBe(`https://cdn.vixrex.com/${beklenenYol}`);
-    expect(putCagrilar).toHaveLength(1);
-    expect(putCagrilar[0].url).toBe(`https://acct999.r2.cloudflarestorage.com/vixrex-images/${beklenenYol}`);
-    expect(putCagrilar[0].headers["content-type"]).toBe("image/webp");
-    expect(putCagrilar[0].headers["x-amz-meta-width"]).toBe("800");
-    expect(putCagrilar[0].headers["x-amz-meta-height"]).toBe("600");
+    expect(sonuc.gorseller).toHaveLength(2);
+    expect(sonuc.gorseller[0].url).toBe(`https://cdn.vixrex.com/${beklenenJpgYol}`);
+    expect(sonuc.gorseller[1].url).toBe(`https://cdn.vixrex.com/${beklenenPngYol}`);
+    expect(putCagrilar).toHaveLength(2);
+
+    const jpgPut = putCagrilar.find((p) => p.url.endsWith(beklenenJpgYol))!;
+    expect(jpgPut.url).toBe(`https://acct999.r2.cloudflarestorage.com/vixrex-images/${beklenenJpgYol}`);
+    expect(jpgPut.headers["content-type"]).toBe("image/jpeg");
+    expect(jpgPut.headers["x-amz-meta-width"]).toBe("2200");
+    expect(jpgPut.headers["x-amz-meta-height"]).toBe("1800");
+    expect(Buffer.from(jpgPut.body).equals(jpgBayt)).toBe(true);
+
+    const pngPut = putCagrilar.find((p) => p.url.endsWith(beklenenPngYol))!;
+    expect(pngPut.url).toBe(`https://acct999.r2.cloudflarestorage.com/vixrex-images/${beklenenPngYol}`);
+    expect(pngPut.headers["content-type"]).toBe("image/png");
+    expect(pngPut.headers["x-amz-meta-width"]).toBe("1900");
+    expect(pngPut.headers["x-amz-meta-height"]).toBe("1900");
+    expect(Buffer.from(pngPut.body).equals(pngBayt)).toBe(true);
   });
 
   it("SSRF veya logo URL'lerinde hiçbir R2 HEAD veya PUT isteği atmaz", async () => {

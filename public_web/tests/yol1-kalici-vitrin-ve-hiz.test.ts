@@ -626,7 +626,7 @@ describe("Yol 1 — 4) FaturaKartGorseli SSR, 2x retry, unmount cleanup ve Tekra
     const html = renderToStaticMarkup(
       createElement(FaturaKartGorseli, { src: SRC, alt: "Alize Puffy" }),
     );
-    expect(html).toContain("fatura-kart-gorsel w-full h-full object-contain p-2");
+    expect(html).toContain('class="fatura-kart-gorsel w-full h-full object-contain"');
     expect(html).toContain(SRC);
   });
 
