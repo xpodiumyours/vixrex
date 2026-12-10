@@ -72,7 +72,7 @@ const List<BusinessCategoryCore> businessCategories = [
     id: 'kirtasiye',
     order: 8,
     label: 'Kırtasiye',
-    aliases: ['kirtasiye'],
+    aliases: ['kirtasiye', 'kitap kırtasiye', 'okul kırtasiye', 'ofis kırtasiye'],
     productTemplateKey: 'generic',
   ),
   BusinessCategoryCore(
@@ -152,6 +152,27 @@ const List<BusinessCategoryCore> businessCategories = [
     aliases: ['diger'],
     productTemplateKey: 'generic',
   ),
+  BusinessCategoryCore(
+    id: 'tuhafiye_hobi',
+    order: 20,
+    label: 'Tuhafiye & Hobi',
+    aliases: ['tuhafiye', 'hobi', 'tuhafiye ve hobi', 'manifatura', 'örgü', 'iplik'],
+    productTemplateKey: 'generic',
+  ),
+  BusinessCategoryCore(
+    id: 'hirdavat_nalbur',
+    order: 21,
+    label: 'Hırdavat & Nalbur',
+    aliases: ['hirdavat', 'nalbur', 'nalburiye', 'hırdavat ve nalbur', 'yapı market', 'el aletleri'],
+    productTemplateKey: 'generic',
+  ),
+  BusinessCategoryCore(
+    id: 'zuccaciye',
+    order: 22,
+    label: 'Züccaciye',
+    aliases: ['zuccaciye', 'züccaciye & mutfak', 'mutfak eşyaları', 'ev gereçleri', 'cam porselen'],
+    productTemplateKey: 'home',
+  ),
 ];
 
 final Map<String, BusinessCategoryCore> businessCategoryById = {
@@ -179,18 +200,17 @@ String? resolveBusinessCategoryId(String value) {
   if (normalized.isEmpty) return null;
   final exact = _businessCategoryTerms[normalized];
   if (exact != null) return exact;
-  final partialTerms =
-      _businessCategoryTerms.entries
-          .where((entry) => normalized.contains(entry.key))
-          .toList()
-        ..sort((left, right) {
-          final position = normalized
-              .indexOf(left.key)
-              .compareTo(normalized.indexOf(right.key));
-          return position != 0
-              ? position
-              : right.key.length.compareTo(left.key.length);
-        });
+  final partialTerms = _businessCategoryTerms.entries
+      .where((entry) => normalized.contains(entry.key))
+      .toList()
+    ..sort((left, right) {
+      final position = normalized.indexOf(left.key).compareTo(
+        normalized.indexOf(right.key),
+      );
+      return position != 0
+          ? position
+          : right.key.length.compareTo(left.key.length);
+    });
   for (final entry in partialTerms) {
     return entry.value;
   }

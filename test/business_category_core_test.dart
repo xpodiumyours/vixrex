@@ -4,10 +4,10 @@ import 'package:vixrex/config/business_category_config.dart';
 
 void main() {
   test('ortak kategori core 19 benzersiz ID ve sabit sıra taşır', () {
-    expect(businessCategories, hasLength(19));
+    expect(businessCategories, hasLength(22));
     expect(
       businessCategories.map((category) => category.id).toSet(),
-      hasLength(19),
+      hasLength(22),
     );
     expect(
       businessCategories.map((category) => category.order),
