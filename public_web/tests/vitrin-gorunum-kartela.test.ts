@@ -143,7 +143,7 @@ describe("vitrin görünüm kartelası", () => {
     expect(oranHtml).not.toContain("aspect-[4/3]");
     expect(oranHtml).not.toContain("aspect-[4/5]");
 
-    expect(kart).not.toContain('"bg-white"');
+    expect(kart).toContain('${isService ? "bg-[#0B1730]" : "bg-white"}');
     expect(kart).not.toContain("from-[#0B1120]/45");
     expect(profil).toContain('min-h-[2.5em] text-[15px] font-bold leading-tight text-white line-clamp-2');
 
