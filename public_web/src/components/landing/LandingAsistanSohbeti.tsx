@@ -47,6 +47,7 @@ const NIYET_KATEGORI_ACIKLAMA = vixRexMesajlari.niyet_kategori_aciklama;
 import { addressHataMesaji } from "@/lib/addressValidator";
 import { gpsAdresiniCoz } from "@/lib/konumCozumleme";
 import { supabase } from "@/lib/supabase";
+import { GOOGLE_ONE_CLICK_MERCHANT_SCOPES } from "@/lib/googleBusinessProfileSync";
 import {
   appendRawSharedAssistantMessage,
   ensureAnonymousSession,
@@ -491,9 +492,12 @@ export function LandingAsistanSohbeti({
     const { error } = await supabase.auth.linkIdentity({
       provider: "google",
       options: {
+        scopes: GOOGLE_ONE_CLICK_MERCHANT_SCOPES,
+        queryParams: { include_granted_scopes: "true" },
         redirectTo:
           `${window.location.origin}/hesap-bagla?slug=` +
-          encodeURIComponent(olusturulanSlug),
+          encodeURIComponent(olusturulanSlug) +
+          "&gbp=one_click",
       },
     });
     if (error) {

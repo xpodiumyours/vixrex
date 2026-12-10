@@ -27,6 +27,7 @@ import {
   type GbpLocation,
   type GbpLocationCandidate,
 } from "@/lib/googleBusinessProfileSync";
+import { onboardAndSyncMerchantOnGoogleConnect, type MerchantOneClickOnboardingResult } from "@/lib/googleMerchantLocalInventory";
 
 export const dynamic = "force-dynamic";
 
@@ -783,12 +784,24 @@ export async function POST(request: NextRequest) {
     requestedLocationName,
   );
   if (!locLookup.ok) {
+    let fallbackMerchant: MerchantOneClickOnboardingResult | null = null;
+    if (direction === "one_click") {
+      fallbackMerchant = await onboardAndSyncMerchantOnGoogleConnect({
+        admin,
+        store,
+        providerToken,
+        userEmail: user.email ?? null,
+      }).catch(() => null);
+    }
     if (locLookup.sebep === "GBP_UNAVAILABLE") {
       return NextResponse.json({
         tamam: false,
         sebep: "GBP_UNAVAILABLE",
         status: locLookup.status,
         yedek: "gps",
+        ...(fallbackMerchant && fallbackMerchant.mode !== "skipped"
+          ? { merchant: fallbackMerchant }
+          : {}),
       });
     }
     return NextResponse.json({
@@ -798,6 +811,9 @@ export async function POST(request: NextRequest) {
         ? { candidates: locLookup.candidates }
         : {}),
       yedek: "gps",
+      ...(fallbackMerchant && fallbackMerchant.mode !== "skipped"
+        ? { merchant: fallbackMerchant }
+        : {}),
     });
   }
 
@@ -927,6 +943,20 @@ export async function POST(request: NextRequest) {
       .eq("store_id", store.id);
   }
 
+  let merchantOnboarding: MerchantOneClickOnboardingResult | null = null;
+  if (direction === "one_click") {
+    merchantOnboarding = await onboardAndSyncMerchantOnGoogleConnect({
+      admin,
+      store: {
+        ...store,
+        name: typeof storeUpdate.name === "string" ? storeUpdate.name : store.name,
+        google_store_code: canonicalStoreCode,
+      },
+      providerToken,
+      userEmail: user.email ?? null,
+    }).catch(() => null);
+  }
+
   let oneClickUpdatedLabels: string[] = [];
   let placeActionSynced = false;
   if (direction === "one_click") {
@@ -1005,6 +1035,9 @@ export async function POST(request: NextRequest) {
         : "";
     return NextResponse.json({
       tamam: true,
+      ...(merchantOnboarding && merchantOnboarding.mode !== "skipped"
+        ? { merchant: merchantOnboarding }
+        : {}),
       ok: true,
       direction: "one_click",
       branchCode,
@@ -1029,6 +1062,9 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     tamam: true,
+    ...(merchantOnboarding && merchantOnboarding.mode !== "skipped"
+      ? { merchant: merchantOnboarding }
+      : {}),
     branchCode,
     address: guncelAdres,
     provinceName: guncelIl,

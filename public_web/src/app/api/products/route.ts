@@ -2,8 +2,18 @@ import { normalizeProductVariants } from "@/lib/productRichData";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import {
+  renewOwnerSessionFromBearer,
+  renewOwnerSessionFromGuestDevice,
+  setOwnerSessionCookie,
+} from "@/lib/guestDeviceSession";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
+import {
+  hasGoogleMerchantCredentialsFromEnv,
+  syncPublishedProductsToMerchantFromEnv,
+  type MerchantProductRowLike,
+} from "@/lib/googleMerchantLocalInventory";
 import {
   createRichCoreProduct,
   updateRichCoreProduct,
@@ -40,19 +50,45 @@ function sameStringList(left: string[], right: string[]) {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
-async function ownerContext(slug: string) {
+async function ownerContext(slug: string, request?: NextRequest) {
   const cookieStore = await cookies();
-  const ownerSession = verifyOwnerSession(cookieStore.get(OWNER_SESSION_COOKIE)?.value, slug);
-  if (!ownerSession) return null;
-  const admin = getSupabaseAdmin();
-  if (!(await ownerSessionStillActive(admin, ownerSession))) return null;
+  let admin: ReturnType<typeof getSupabaseAdmin> | null = null;
+  let ownerSession = verifyOwnerSession(cookieStore.get(OWNER_SESSION_COOKIE)?.value, slug);
+  let yeniOturumCerez: string | undefined;
+  let active = false;
+  if (ownerSession) {
+    admin = getSupabaseAdmin();
+    active = await ownerSessionStillActive(admin, ownerSession);
+  }
+  if (!active) {
+    const yenilenen =
+      (await renewOwnerSessionFromGuestDevice(cookieStore, slug)) ??
+      (request ? await renewOwnerSessionFromBearer(request.headers.get("authorization"), slug) : null);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+      active = true;
+    }
+  }
+  if (!ownerSession || !active) return null;
+  if (!admin) admin = getSupabaseAdmin();
   const { data: store } = await admin
     .from("stores")
-    .select("id, edit_token, name")
+    .select("id, slug, edit_token, name, is_published, is_demo, google_store_code")
     .eq("id", ownerSession.storeId)
     .single();
   if (!store?.id || !store.edit_token) return null;
-  return { admin, store };
+  return { admin, store, yeniOturumCerez };
+}
+
+function finalizeOwnedJson(
+  payload: Record<string, unknown>,
+  yeniOturumCerez?: string,
+  status = 200,
+) {
+  const res = NextResponse.json(payload, { status });
+  if (yeniOturumCerez) setOwnerSessionCookie(res, yeniOturumCerez);
+  return res;
 }
 
 export async function GET(request: NextRequest) {
@@ -61,7 +97,7 @@ export async function GET(request: NextRequest) {
   if (!slug || !productId) {
     return NextResponse.json({ hata: "Vitrin ve ürün ID zorunludur." }, { status: 422 });
   }
-  const owned = await ownerContext(slug);
+  const owned = await ownerContext(slug, request);
   if (!owned) return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
 
   const { data, error } = await owned.admin
@@ -70,8 +106,8 @@ export async function GET(request: NextRequest) {
     .eq("id", productId)
     .eq("store_id", owned.store.id)
     .maybeSingle();
-  if (error || !data) return NextResponse.json({ hata: "Ürün bulunamadı." }, { status: 404 });
-  return NextResponse.json({ tamam: true, product: data });
+  if (error || !data) return finalizeOwnedJson({ hata: "Ürün bulunamadı." }, owned.yeniOturumCerez, 404);
+  return finalizeOwnedJson({ tamam: true, product: data }, owned.yeniOturumCerez);
 }
 
 export async function POST(request: NextRequest) {
@@ -82,7 +118,7 @@ export async function POST(request: NextRequest) {
   const name = cleanString(govde.name) || "";
   if (!slug || !name) return NextResponse.json({ hata: "Vitrin ve ürün adı zorunludur." }, { status: 422 });
 
-  const owned = await ownerContext(slug);
+  const owned = await ownerContext(slug, request);
   if (!owned) return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
 
   const hazirlik = await urunGirdisiniHazirla({
@@ -125,14 +161,42 @@ export async function POST(request: NextRequest) {
       variants: hazirlik.girdi.variants,
       isVisible: gorunur,
     });
-    return NextResponse.json({
-      tamam: true,
-      id: result.id,
-      slug: result.slug,
-      taslak: !gorunur,
-      eksikFotografSayisi,
-      eksik: gorunur ? undefined : hazirlik.eksik,
-    });
+    if (gorunur && owned.store.is_published === true && owned.store.is_demo !== true && hasGoogleMerchantCredentialsFromEnv()) {
+      try {
+        await syncPublishedProductsToMerchantFromEnv({
+          store: owned.store,
+          products: [
+            {
+              id: result.id,
+              slug: result.slug,
+              name: hazirlik.girdi.name,
+              description: hazirlik.girdi.description,
+              brand: hazirlik.girdi.brand,
+              barcode: hazirlik.girdi.barcode,
+              metadata: hazirlik.girdi.metadata,
+              price_amount: hazirlik.girdi.priceAmount,
+              price_text: hazirlik.girdi.priceText,
+              currency: "TRY",
+              image_urls: hazirlik.girdi.imageUrls,
+              stock_quantity: hazirlik.girdi.stockQuantity,
+              stock_status: hazirlik.girdi.stockStatus,
+            } satisfies MerchantProductRowLike,
+          ],
+        });
+      } catch {
+      }
+    }
+    return finalizeOwnedJson(
+      {
+        tamam: true,
+        id: result.id,
+        slug: result.slug,
+        taslak: !gorunur,
+        eksikFotografSayisi,
+        eksik: gorunur ? undefined : hazirlik.eksik,
+      },
+      owned.yeniOturumCerez,
+    );
   } catch (err) {
     console.error("[products] create failed:", err);
     return NextResponse.json({ hata: "Ürün oluşturulamadı." }, { status: 500 });
@@ -147,12 +211,12 @@ export async function PATCH(request: NextRequest) {
   const slug = cleanString(govde.slug) || "";
   if (!productId || !slug) return NextResponse.json({ hata: "Ürün ID ve vitrin zorunludur." }, { status: 422 });
 
-  const owned = await ownerContext(slug);
+  const owned = await ownerContext(slug, request);
   if (!owned) return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
 
   const { data: current } = await owned.admin
     .from("products")
-    .select("name,description,price_text,price_amount,category_id,metadata,variants,brand,barcode,stock_quantity,stock_status,image_urls,old_price_amount,badge_tag,fulfillment_region,source_type,is_visible,fatura_kanit")
+    .select("slug,name,description,price_text,price_amount,category_id,metadata,variants,brand,barcode,external_product_id,stock_quantity,stock_status,image_urls,old_price_amount,badge_tag,fulfillment_region,source_type,is_visible,fatura_kanit")
     .eq("id", productId)
     .eq("store_id", owned.store.id)
     .maybeSingle();
@@ -319,12 +383,53 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({
-      tamam: true,
-      // Fatura taslağı fotoğrafı tam olsa da taslaktır; yalnız Yayınla açar.
-      taslak: faturaTaslak ? true : eksikFotografSayisi > 0,
-      eksikFotografSayisi,
-    });
+    const gorunurKayit = faturaTaslak
+      ? false
+      : gorunurlukYenidenHesaplanacak
+        ? eksikFotografSayisi === 0
+        : (current as { is_visible?: boolean }).is_visible === true;
+    if (
+      gorunurKayit &&
+      owned.store.is_published === true &&
+      owned.store.is_demo !== true &&
+      hasGoogleMerchantCredentialsFromEnv()
+    ) {
+      const updatedRow: MerchantProductRowLike = {
+        id: productId,
+        slug: cleanString((current as { slug?: string | null }).slug) || productId,
+        name,
+        description,
+        brand,
+        barcode,
+        external_product_id:
+          (current as { external_product_id?: string | null }).external_product_id ?? null,
+        metadata,
+        fatura_kanit:
+          (current as { fatura_kanit?: unknown }).fatura_kanit ?? null,
+        price_amount: priceAmount,
+        price_text: priceText,
+        currency: "TRY",
+        image_urls: imageUrls,
+        stock_quantity: stockQuantity,
+        stock_status: stockStatus,
+      };
+      await syncPublishedProductsToMerchantFromEnv({
+        store: owned.store,
+        products: [updatedRow],
+      }).catch((err) => {
+        console.warn("[products] merchant sync on patch warning:", err);
+      });
+    }
+
+    return finalizeOwnedJson(
+      {
+        tamam: true,
+        // Fatura taslağı fotoğrafı tam olsa da taslaktır; yalnız Yayınla açar.
+        taslak: faturaTaslak ? true : eksikFotografSayisi > 0,
+        eksikFotografSayisi,
+      },
+      owned.yeniOturumCerez,
+    );
   } catch (err) {
     console.error("[products] update failed:", err);
     return NextResponse.json({ hata: "Ürün güncellenemedi." }, { status: 500 });
@@ -339,7 +444,7 @@ export async function DELETE(request: NextRequest) {
   const slug = cleanString(govde.slug) || "";
   if (!productId || !slug) return NextResponse.json({ hata: "Ürün ID ve vitrin zorunludur." }, { status: 422 });
 
-  const owned = await ownerContext(slug);
+  const owned = await ownerContext(slug, request);
   if (!owned) return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
 
 
@@ -349,7 +454,7 @@ export async function DELETE(request: NextRequest) {
       p_edit_token: owned.store.edit_token,
     });
     if (error) return NextResponse.json({ hata: "Ürün silinemedi." }, { status: 500 });
-    return NextResponse.json({ tamam: true });
+    return finalizeOwnedJson({ tamam: true }, owned.yeniOturumCerez);
   } catch (err) {
     console.error("[products] delete failed:", err);
     return NextResponse.json({ hata: "Ürün silinemedi." }, { status: 500 });

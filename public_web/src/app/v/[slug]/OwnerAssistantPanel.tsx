@@ -34,7 +34,7 @@ import { yonetimOnerileriUret } from "@/lib/yonetimOnerileri";
 import { supabase } from "@/lib/supabase";
 import { ensureAnonymousSession } from "@/lib/assistantConversation";
 import { safeParseJson } from "@/lib/products";
-import { shouldStartGbpOAuthRedirect } from "@/lib/googleBusinessProfileSync";
+import { GOOGLE_ONE_CLICK_MERCHANT_SCOPES, shouldStartGbpOAuthRedirect } from "@/lib/googleBusinessProfileSync";
 import OwnerEditorBar from "./components/OwnerEditorBar";
 
 // Vixrex Asistan — sahip paneli (implementation_plan.md Commit 9;
@@ -764,7 +764,7 @@ export default function OwnerAssistantPanel({
       }
 
       const oauthOptions = {
-        scopes: "https://www.googleapis.com/auth/business.manage",
+        scopes: GOOGLE_ONE_CLICK_MERCHANT_SCOPES,
         queryParams: { include_granted_scopes: "true" },
         redirectTo: `${window.location.origin}/hesap-bagla?slug=${encodeURIComponent(slug)}&gbp=${gbpMode}`,
       };

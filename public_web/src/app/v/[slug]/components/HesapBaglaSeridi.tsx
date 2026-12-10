@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { GOOGLE_ONE_CLICK_MERCHANT_SCOPES } from "@/lib/googleBusinessProfileSync";
 
 /** Hesapsız vitrin uyarısı — Google ile hesap bağlama şeridi.
  *
@@ -37,7 +38,9 @@ export function HesapBaglaSeridi({
       const { error } = await supabase.auth.linkIdentity({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/hesap-bagla?slug=${encodeURIComponent(slug)}`,
+          scopes: GOOGLE_ONE_CLICK_MERCHANT_SCOPES,
+          queryParams: { include_granted_scopes: "true" },
+          redirectTo: `${window.location.origin}/hesap-bagla?slug=${encodeURIComponent(slug)}&gbp=one_click`,
         },
       });
       if (error) {

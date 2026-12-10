@@ -44,7 +44,7 @@ export function FaturaKartGorseli({ src, alt }: { src: string; alt: string }) {
 
   if (basarisiz) {
     return (
-      <div className="fatura-kart-gorselsiz w-full h-full flex flex-col items-center justify-center gap-2 px-3 text-center text-xs text-slate-400 bg-slate-900/80">
+      <div className="fatura-kart-gorselsiz w-full h-full flex flex-col items-center justify-center gap-2 px-3 text-center text-xs text-[var(--owner-muted)] bg-[var(--owner-bg-soft)]">
         <span>Görsel yüklenemedi</span>
         <button
           type="button"
@@ -54,7 +54,7 @@ export function FaturaKartGorseli({ src, alt }: { src: string; alt: string }) {
             setDeneme(0);
             setTur((onceki) => onceki + 1);
           }}
-          className="rounded-lg border border-sky-400/30 bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-300 hover:bg-sky-500/25 cursor-pointer"
+          className="rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--owner-text)] hover:border-[var(--owner-primary)] cursor-pointer"
         >
           Tekrar dene
         </button>
@@ -67,11 +67,11 @@ export function FaturaKartGorseli({ src, alt }: { src: string; alt: string }) {
 
   return (
     <Image
-      className="fatura-kart-gorsel w-full h-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.03]"
+      className="fatura-kart-gorsel w-full h-full object-contain p-2"
       src={aktifSrc}
       alt={alt}
-      width={360}
-      height={270}
+      fill
+      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
       loading="lazy"
       unoptimized
       onError={() => {
