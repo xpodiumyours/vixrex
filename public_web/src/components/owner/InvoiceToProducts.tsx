@@ -9,8 +9,7 @@ import { faturaSonucunuBekle, type FaturaBeklemeSatir, type FaturaCanliIzleme } 
 import { Fatura3DKristalSahne } from "./Fatura3DKristalSahne";
 import { FaturaCanliAkisPaneli, VixrexVektorAsistanSahnesi } from "./FaturaCanliAkisPaneli";
 import { FaturaDetayCekmecesi } from "./FaturaDetayCekmecesi";
-import { onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
-import { urunKayitliZeminRengi } from "@/lib/urunGorselZemini";
+import { onizlemeKartGorselleri, onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
 import { FaturaAkisBasligi } from "./FaturaAkisBasligi";
 import { FaturaIslemSonucu, type FaturaSonucKarti, type YazmaSonucu } from "./FaturaIslemSonucu";
 import "./faturaSinematik.css";
@@ -1299,7 +1298,7 @@ export default function InvoiceToProducts({
     });
 
   const cekmeceSatir = cekmece?.mod === "kart" ? satirlar[cekmece.index] : undefined;
-  const cekmeceDegerlendirme = cekmece?.mod === "kart" ? degerlendirmeler[cekmece.index] : undefined;
+  const cekmeceGorselSayisi = onizlemeKartGorselleri(cekmeceSatir).length;
 
   return (
     <div className="fatura-akis">
@@ -1545,7 +1544,8 @@ export default function InvoiceToProducts({
               ? buildProductDetailFacts({ metadata: faturaKatalogMetadatasi(katalog) })
               : [];
             const dusukGuven = satir.guven < GUVEN_ESIGI;
-            const kartGorseli = onizlemeKartiGorseli(satir.gorsel);
+            const kartGorselleri = onizlemeKartGorselleri(satir);
+            const kartGorseli = onizlemeKartiGorseli(satir.gorsel) ?? kartGorselleri[0] ?? null;
             const satisSayi = fiyatSayisi(satir.satisFiyati);
             const karOrani =
               satisSayi !== null && satir.alisBirimFiyat !== null && satir.alisBirimFiyat > 0
@@ -1582,7 +1582,7 @@ export default function InvoiceToProducts({
               .filter(Boolean)
               .filter((parca, idx, dizi) => dizi.indexOf(parca) === idx)
               .join(" · ");
-            const fotoSayacRozeti = productPhotoCountBadge(degerlendirme.gorseller.length);
+            const fotoSayacRozeti = productPhotoCountBadge(kartGorselleri.length);
             const kontrolSeridiGerekli = Boolean((satir.birlestirmeAdayi && !satir.urunId) || satir.sonuc !== "kanitli");
 
             return (
@@ -1594,17 +1594,12 @@ export default function InvoiceToProducts({
               >
                 <div
                   className={`fatura-kart-medya relative aspect-[16/11] w-full overflow-hidden ${kartGorseli ? "bg-[#0B1730] border-b border-[var(--owner-border)]/60" : "bg-[var(--owner-bg-soft)] border-b border-[var(--owner-border)]/60"}`}
-                  style={
-                    kartGorseli && urunKayitliZeminRengi(null, katalog?.gorselZeminRengi)
-                      ? { backgroundColor: urunKayitliZeminRengi(null, katalog?.gorselZeminRengi)! }
-                      : undefined
-                  }
                 >
                   {kartGorseli ? (
                     <FaturaKartGorseli
                       src={kartGorseli}
+                      images={kartGorselleri}
                       alt={tuketiciBasligi}
-                      surfaceColor={katalog?.gorselZeminRengi}
                     />
                   ) : (
                     <div className="fatura-kart-gorselsiz w-full h-full flex items-center justify-center text-xs text-[var(--owner-muted)] bg-[var(--owner-bg-soft)]">
@@ -1627,7 +1622,7 @@ export default function InvoiceToProducts({
                     </button>
                   </div>
 
-                  {fotoSayacRozeti && (
+                  {fotoSayacRozeti && kartGorselleri.length <= 1 && (
                     <span className="pointer-events-none absolute bottom-2 right-3 z-10 rounded-full border border-white/15 bg-[#091226]/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
                       {fotoSayacRozeti}
                     </span>
@@ -1930,7 +1925,7 @@ export default function InvoiceToProducts({
         onKapat={() => setCekmece(null)}
         satir={cekmeceSatir}
         satirIndex={cekmece?.mod === "kart" ? cekmece.index : undefined}
-        gorselSayisi={cekmeceDegerlendirme?.gorseller.length ?? 0}
+        gorselSayisi={cekmeceGorselSayisi}
         duzeltmeDegeri={cekmece?.mod === "kart" ? duzeltmeler[cekmece.index] : undefined}
         onDuzeltmeDegis={(alan, deger) => {
           if (cekmece?.mod !== "kart" || !cekmeceSatir) return;

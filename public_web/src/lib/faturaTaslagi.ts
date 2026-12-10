@@ -10,7 +10,6 @@ export interface FaturaTaslagi {
   barcode: string | null;
   model: string;
   imageUrls: string[];
-  gorselZeminRengi?: string | null;
   kategori: string;
   ozellikler: ProductAttributeValue[];
   urunVaryantlari: Array<{ id: string; secenekler: Array<{ key: string; value: string }>; barkod: string; gorseller: string[] }>;
@@ -58,7 +57,6 @@ export function satirdanFaturaTaslagi(
     barcode: (satir.barkod ?? "").trim() || null,
     model: (satir.model ?? "").trim(),
     imageUrls: katalog.gorseller,
-    ...(katalog.gorselZeminRengi ? { gorselZeminRengi: katalog.gorselZeminRengi } : {}),
     kategori: katalog.kategori ?? "",
     ozellikler: katalog.ozellikler ?? [],
     urunVaryantlari: katalog.urunVaryantlari ?? [],

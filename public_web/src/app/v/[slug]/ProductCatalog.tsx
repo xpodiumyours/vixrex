@@ -46,8 +46,6 @@ import { normalizeProductMetadata } from "@/lib/productRichData";
 import { faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
 import { kategoriBirlestir } from "@/lib/kategoriBirlesim";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
-import { urunKayitliZeminRengi } from "@/lib/urunGorselZemini";
-import { useResmiGorselZemini } from "@/lib/useResmiGorselZemini";
 import { prototipKartlari, PrototipAnahtar } from "./prototip/prototipOrtak";
 import PrototipVaryantA from "./prototip/VaryantA";
 import PrototipVaryantB from "./prototip/VaryantB";
@@ -139,16 +137,12 @@ export function CatalogProductImage(props: {
   emptyLabel?: string;
   isOwner?: boolean;
   isService?: boolean;
-  surfaceColor?: string | null;
-  isInvoiceProduct?: boolean;
 }) {
   const {
     src,
     alt,
     emptyLabel = "Ürün görseli yok",
     isService = false,
-    surfaceColor = null,
-    isInvoiceProduct = false,
   } = props;
   const [prevSrc, setPrevSrc] = useState(src);
   const [imgSrc, setImgSrc] = useState<string | null>(src);
@@ -159,13 +153,6 @@ export function CatalogProductImage(props: {
     setImgSrc(src);
     setHasError(false);
   }
-
-  const { zeminRengi, onGorselYuklendi } = useResmiGorselZemini({
-    src: imgSrc,
-    kayitliZeminRengi: surfaceColor,
-    faturaUrunuMu: isInvoiceProduct,
-    devreDisi: isService || !imgSrc || hasError,
-  });
 
   if (!imgSrc || hasError) {
     return (
@@ -179,18 +166,12 @@ export function CatalogProductImage(props: {
   }
 
   return (
-    <div
-      className="relative h-full w-full"
-      style={zeminRengi ? { backgroundColor: zeminRengi } : undefined}
-    >
+    <div className="relative h-full w-full">
       <Image
         src={imgSrc}
         alt={alt}
         fill
         sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-        onLoad={(event) => {
-          onGorselYuklendi(event.currentTarget);
-        }}
         onError={() => setHasError(true)}
         className={`${isService ? "object-cover object-top" : "object-contain max-h-full max-w-full object-center"} transition duration-500 group-hover:scale-[1.03]`}
       />
@@ -501,12 +482,7 @@ export default function ProductCatalog({
               >
                 <div
                   className="urun-karti-gorsel relative flex h-[155px] w-full items-center justify-center overflow-hidden bg-[#0B1730] sm:h-[185px] lg:h-[210px]"
-                  style={{
-                    minHeight: "140px",
-                    ...(image && !isService && urunKayitliZeminRengi(metadata)
-                      ? { backgroundColor: urunKayitliZeminRengi(metadata)! }
-                      : {}),
-                  }}
+                  style={{ minHeight: "140px" }}
                 >
                   <CatalogProductImage
                     src={image}
@@ -514,8 +490,6 @@ export default function ProductCatalog({
                     emptyLabel={isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
                     isOwner={isOwnerSession}
                     isService={isService}
-                    surfaceColor={metadata.imageSurfaceColor}
-                    isInvoiceProduct={isLunaInvoiceProduct(product)}
                   />
                   {rozet ? (
                     <span className={`absolute left-2 top-2 z-10 max-w-[70%] truncate ${vitrinGorunum.rozet.gorsel} px-2.5 py-1 text-[10px] font-extrabold shadow-md`}>

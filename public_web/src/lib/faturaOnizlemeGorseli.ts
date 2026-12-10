@@ -18,3 +18,27 @@ export function onizlemeKartiGorseli(adres: unknown): string | null {
     return null;
   }
 }
+
+export function onizlemeKartGorselleri(
+  satir:
+    | {
+        gorsel?: unknown;
+        katalog?: { gorseller?: readonly unknown[] | null } | null;
+        esnafGorselleri?: readonly unknown[] | null;
+      }
+    | null
+    | undefined,
+): string[] {
+  if (!satir) return [];
+  return [
+    ...new Set(
+      [
+        satir.gorsel,
+        ...(satir.katalog?.gorseller ?? []),
+        ...(satir.esnafGorselleri ?? []),
+      ]
+        .map((u) => onizlemeKartiGorseli(u))
+        .filter((u): u is string => Boolean(u)),
+    ),
+  ].slice(0, 3);
+}

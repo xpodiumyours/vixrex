@@ -51,7 +51,15 @@ sunmadan önce istisnasız bu 6 maddeyi denetler; tek bir ihlal dahi doğrudan i
    el yapımı kümeleme, parçalama, el yapımı retry döngüsü, bayt-ofset/adres süzgeci,
    el yapımı izin/barkod havuzu veya yapay orkestrasyon yazılamaz. Fatura hattında
    yalnızca doğrudan resmi `@google/genai` SDK, Kural 32 ticari sır temizliği ve
-   atomik yayın kapısı yaşar.
+   atomik yayın kapısı yaşar. Bulut Gemini dahil hiçbir ajan üreticinin resmi
+   ürün görsellerinin baytlarına, URL sorgu parametrelerine veya ön/arka zeminine
+   müdahale eden el yapımı piksel okuyucu (`getImageData`, `crossOrigin` ikinci
+   görsel indirme, `useResmiGorselZemini`, `urunGorselZemini`,
+   `kosePiksellerindenZeminRengiCoz`, `gorselZeminRenginiOku`), URL parametresi
+   budayıcı (`kucultmeParametresizTamBoyUrl`) veya arka plan boyama alanı
+   (`image_surface_color`, `imageSurfaceColor`) yazamaz; resmi sayfada 1 görsel
+   varsa 1, 2 varsa 2, 3+ varsa en fazla 3 görsel orijinal haliyle alınır ve
+   görselsiz (`0` görselli) fatura satırına `"kanitli"` damgası vurulamaz.
 
 Neden: 2026-11-15'te sahte "CANLI" rozetli sayfa açıldı; 2026-12-07'de ise resmi `@google/genai`
 yerleşik retry motoru `strategy: "none"` ile kapatılıp 50 ürünlük fatura el yapımı kümelere
@@ -451,7 +459,7 @@ Neden: 2026-11-14'te `kaydedince-sayfa-tazelenir.test.ts` testi kaynakta `setAla
 yeşil verdi; ancak arka planda İstanbul esnafına "Adalar", Ankara esnafına "Akyurt"
 atayarak adresi kalıcı bozan P0 hatası canlıya gitmek üzereydi; dış denetim yakaladı.
 
-Kalıcı Makine Kancası (2026-12-08): `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs` ve `tool/baslangic-kontrol.mjs`, uygulama kaynak kodunu (`src/` veya `lib/`) düz metin olarak okuyan (`readFileSync`, `readFile`, `readAsStringSync`, `readAsString`) yeni test dosyası açılmasını veya mevcut testlere yeni metin-kelepçesi eklenmesini; ayrıca sökülen eski yığının (eski üçüncü taraf yedek sağlayıcı kodları, `invoice_provider_ready`, el yapımı fatura kümelemesi, `@google/genai` yerleşik retry motorunu `strategy: "none"` ile kapatma) `public_web/src/` içine geri sokulmasını CI'da otomatik olarak reddeder. Dondurulmuş eski testlerin silinmesi veya çalışma zamanı testine dönüştürülmesi serbesttir; sayı yalnız azalabilir, artamaz.
+Kalıcı Makine Kancası (2026-12-08): `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs` ve `tool/baslangic-kontrol.mjs`, uygulama kaynak kodunu (`src/` veya `lib/`) düz metin olarak okuyan (`readFileSync`, `readFile`, `readAsStringSync`, `readAsString`) yeni test dosyası açılmasını veya mevcut testlere yeni metin-kelepçesi eklenmesini; ayrıca sökülen eski yığının (eski üçüncü taraf yedek sağlayıcı kodları, `invoice_provider_ready`, el yapımı fatura kümelemesi, `@google/genai` yerleşik retry motorunu `strategy: "none"` ile kapatma) `public_web/src/` içine geri sokulmasını CI'da otomatik olarak reddeder. Dondurulmuş eski testlerin silinmesi veya çalışma zamanı testine dönüştürülmesi serbesttir; sayı yalnız azalabilir, artamaz. Aynı bekçi kancası ürün görsellerine ön/arka piksel veya URL müdahalesi yapan yama sembollerini (`useResmiGorselZemini`, `urunGorselZemini`, `kosePiksellerindenZeminRengiCoz`, `gorselZeminRenginiOku`, `kucultmeParametresizTamBoyUrl`, `mevcutUrunCorsFallbackZemini`, `image_surface_color`, `imageSurfaceColor`, `getImageData`, `crossOrigin="anonymous"`) de otomatik olarak reddeder; resmi sayfada 1 görsel varsa 1, 2 varsa 2, 3+ varsa en fazla 3 görsel orijinal haliyle korunur ve 0 görselli fatura satırı `"kanitli"` sayılmaz.
 
 ### 31. Dosya varlığı canlı şema kanıtı değildir — canlı veritabanı ön-ölçümü (2026-11-14)
 `supabase/migrations/` klasöründe bir SQL dosyasının bulunması, o migration'ın canlıda

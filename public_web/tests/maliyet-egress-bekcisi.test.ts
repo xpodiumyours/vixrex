@@ -44,7 +44,7 @@ afterEach(() => {
   }
 });
 
-describe("maliyet-egress-bekcisi", () => {
+describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
   it("mevcut public_web uzerinde exit 0 verir", () => {
     const result = runGuard();
     expect(result.status).toBe(0);
@@ -306,5 +306,46 @@ describe("maliyet-egress-bekcisi", () => {
     const result = runGuard(tempRoot);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("invoiceScraper.ts");
+  });
+
+  it("src icinde useResmiGorselZemini veya image_surface_color yazilirsa non-zero cikisla reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "surfacePatchLeak.ts"),
+      'export const hook = "useResmiGorselZemini";\nexport const field = "image_surface_color";\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Yasak zombi kod");
+  });
+
+  it("src icinde getImageData veya crossOrigin anonymous kullanilirsa non-zero cikisla reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tempRoot, "src", "lib", "pixelCorsLeak.tsx"),
+      'export function Probe(ctx: CanvasRenderingContext2D, img: HTMLImageElement) { img.crossOrigin = "anonymous"; return ctx.getImageData(0, 0, 1, 1); }\n',
+      "utf8",
+    );
+
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("piksel/CORS okuma yamasi");
+  });
+
+  it("src icinde crossorigin='Anonymous', { crossOrigin: 'anonymous' }, setAttribute('crossOrigin','anonymous') ve gorselZeminRengi kullanilirsa reddeder", () => {
+    for (const [dosya, icerik, beklenenHata] of [
+      ["crossOriginAttr.tsx", 'export function El() { return <img crossorigin="Anonymous" alt="" />; }\n', "piksel/CORS okuma yamasi"],
+      ["crossOriginObj.ts", "export const opts = { crossOrigin: 'anonymous' };\n", "piksel/CORS okuma yamasi"],
+      ["crossOriginSetAttr.ts", 'export function bind(img: HTMLImageElement) { img.setAttribute("crossOrigin", "anonymous"); }\n', "piksel/CORS okuma yamasi"],
+      ["zeminField.ts", 'export const alan = { gorselZeminRengi: "#FFFFFF", siteGorselZeminRengi: "#FFFFFF" };\n', "Yasak zombi kod"],
+    ] as const) {
+      const tempRoot = createTempPublicWebCopy();
+      fs.writeFileSync(path.join(tempRoot, "src", "lib", dosya), icerik, "utf8");
+      const result = runGuard(tempRoot);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(beklenenHata);
+    }
   });
 });

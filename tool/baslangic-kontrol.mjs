@@ -77,6 +77,10 @@ must(
   /maliyet-egress-bekcisi\.mjs/.test(agents) && /Kural 30|Metin arayan sahte sözleşme testi yasağı/.test(agents),
   "AGENTS.md Kural 30 makine kancası kaydını içermiyor",
 );
+must(
+  /useResmiGorselZemini|getImageData/.test(agents) && /image_surface_color/.test(agents),
+  "AGENTS.md görsele ön/arka piksel ve URL müdahale yasağını içermiyor",
+);
 
 const readme = read("README.md");
 must(/docs\/AJAN-BASLANGIC\.md/.test(readme), "README.md başlangıç haritasına bağlantı vermiyor");

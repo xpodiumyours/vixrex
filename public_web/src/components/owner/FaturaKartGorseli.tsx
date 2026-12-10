@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { useResmiGorselZemini } from "@/lib/useResmiGorselZemini";
 
 const RETRY_GECIKMELERI_MS = [600, 1500] as const;
 
@@ -20,21 +19,38 @@ export function yenidenDenemeGorselUrl(src: string, deneme: number): string {
 
 export function FaturaKartGorseli({
   src,
+  images,
   alt,
-  surfaceColor,
 }: {
   src: string;
+  images?: readonly string[];
   alt: string;
-  surfaceColor?: string | null;
 }) {
-  const [oncekiSrc, setOncekiSrc] = useState(src);
+  const hamListe = (images && images.length > 0 ? images : [src])
+    .map((u) => (typeof u === "string" ? u.trim() : ""))
+    .filter(Boolean);
+  const benzersiz = [...new Set(hamListe)].slice(0, 3);
+  const liste = benzersiz.length > 0 ? benzersiz : [src];
+  const listeAnahtari = liste.join("\n");
+
+  const [oncekiUrl, setOncekiUrl] = useState(liste[0]);
   const [deneme, setDeneme] = useState(0);
   const [tur, setTur] = useState(0);
   const [bekleyenDeneme, setBekleyenDeneme] = useState<number | null>(null);
   const [basarisiz, setBasarisiz] = useState(false);
+  const [aktifIndeks, setAktifIndeks] = useState(0);
+  const [oncekiListeAnahtari, setOncekiListeAnahtari] = useState(listeAnahtari);
 
-  if (src !== oncekiSrc) {
-    setOncekiSrc(src);
+  let gecerliIndeks = aktifIndeks >= 0 && aktifIndeks < liste.length ? aktifIndeks : 0;
+  if (listeAnahtari !== oncekiListeAnahtari) {
+    setOncekiListeAnahtari(listeAnahtari);
+    setAktifIndeks(0);
+    gecerliIndeks = 0;
+  }
+
+  const mevcutUrl = liste[gecerliIndeks];
+  if (mevcutUrl !== oncekiUrl) {
+    setOncekiUrl(mevcutUrl);
     setDeneme(0);
     setTur(0);
     setBekleyenDeneme(null);
@@ -51,49 +67,35 @@ export function FaturaKartGorseli({
     return () => window.clearTimeout(zamanlayici);
   }, [bekleyenDeneme]);
 
-  const { zeminRengi, onGorselYuklendi } = useResmiGorselZemini({
-    src,
-    kayitliZeminRengi: surfaceColor,
-    faturaUrunuMu: true,
-    devreDisi: basarisiz,
-  });
-
-  if (basarisiz) {
-    return (
-      <div className="fatura-kart-gorselsiz w-full h-full flex flex-col items-center justify-center gap-2 px-3 text-center text-xs text-[var(--owner-muted)] bg-[var(--owner-bg-soft)]">
-        <span>Görsel yüklenemedi</span>
-        <button
-          type="button"
-          onClick={() => {
-            setBasarisiz(false);
-            setBekleyenDeneme(null);
-            setDeneme(0);
-            setTur((onceki) => onceki + 1);
-          }}
-          className="rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--owner-text)] hover:border-[var(--owner-primary)] cursor-pointer"
-        >
-          Tekrar dene
-        </button>
-      </div>
-    );
-  }
-
-  const sorguDeneme = tur > 0 ? tur * (RETRY_GECIKMELERI_MS.length + 1) + deneme : deneme;
-  const aktifSrc = yenidenDenemeGorselUrl(src, sorguDeneme);
-
-  return (
+  const gorselIcerik = basarisiz ? (
+    <div className="fatura-kart-gorselsiz w-full h-full flex flex-col items-center justify-center gap-2 px-3 text-center text-xs text-[var(--owner-muted)] bg-[var(--owner-bg-soft)]">
+      <span>Görsel yüklenemedi</span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e?.stopPropagation?.();
+          setBasarisiz(false);
+          setBekleyenDeneme(null);
+          setDeneme(0);
+          setTur((onceki) => onceki + 1);
+        }}
+        className="rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--owner-text)] hover:border-[var(--owner-primary)] cursor-pointer"
+      >
+        Tekrar dene
+      </button>
+    </div>
+  ) : (
     <Image
       className="fatura-kart-gorsel w-full h-full object-contain"
-      style={zeminRengi ? { backgroundColor: zeminRengi } : undefined}
-      src={aktifSrc}
+      src={yenidenDenemeGorselUrl(
+        mevcutUrl,
+        tur > 0 ? tur * (RETRY_GECIKMELERI_MS.length + 1) + deneme : deneme,
+      )}
       alt={alt}
       fill
       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
       loading="lazy"
       unoptimized
-      onLoad={(event) => {
-        onGorselYuklendi(event.currentTarget);
-      }}
       onError={() => {
         if (bekleyenDeneme !== null) return;
         if (deneme < RETRY_GECIKMELERI_MS.length) {
@@ -103,5 +105,40 @@ export function FaturaKartGorseli({
         setBasarisiz(true);
       }}
     />
+  );
+
+  if (liste.length <= 1) {
+    return gorselIcerik;
+  }
+
+  return (
+    <div className="relative h-full w-full">
+      {gorselIcerik}
+      <button
+        type="button"
+        onClick={(e) => {
+          e?.stopPropagation?.();
+          setAktifIndeks((onceki) => (onceki - 1 + liste.length) % liste.length);
+        }}
+        aria-label="Önceki fotoğraf"
+        className="absolute left-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#091226]/80 text-sm font-bold text-white backdrop-blur transition hover:border-white/40 cursor-pointer"
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        onClick={(e) => {
+          e?.stopPropagation?.();
+          setAktifIndeks((onceki) => (onceki + 1) % liste.length);
+        }}
+        aria-label="Sonraki fotoğraf"
+        className="absolute right-2 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#091226]/80 text-sm font-bold text-white backdrop-blur transition hover:border-white/40 cursor-pointer"
+      >
+        ›
+      </button>
+      <span className="pointer-events-none absolute bottom-2 right-3 z-10 rounded-full border border-white/15 bg-[#091226]/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
+        {gecerliIndeks + 1}/{liste.length}
+      </span>
+    </div>
   );
 }

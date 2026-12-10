@@ -1,5 +1,4 @@
 import { normalizeProductMetadata, type ProductMetadata } from "@/lib/productRichData";
-import { gecerliHexRenk } from "@/lib/urunGorselZemini";
 
 export interface FaturaKatalogIcerigi {
   uretici?: unknown;
@@ -10,8 +9,6 @@ export interface FaturaKatalogIcerigi {
   ozellikler?: unknown;
   kaynak?: unknown;
   dogrulamaDurumu?: unknown;
-  gorselZeminRengi?: unknown;
-  imageSurfaceColor?: unknown;
 }
 
 /** Yalnız alan taşıma ve sunum: araştırma, ürün doğrulama veya özellik üretme yoktur. */
@@ -40,12 +37,9 @@ export function faturaKatalogMetadatasi(katalog: FaturaKatalogIcerigi): ProductM
   ekle("variant", "Varyant", katalog.varyant);
   ekle("category", "Kategori", katalog.kategori);
 
-  const imageSurfaceColor = gecerliHexRenk(katalog.gorselZeminRengi ?? katalog.imageSurfaceColor);
-
   return normalizeProductMetadata({
     lunaInvoice: true,
     attributes,
-    ...(imageSurfaceColor ? { imageSurfaceColor } : {}),
     manufacturerSource: {
       url: katalog.kaynak,
       verificationStatus: katalog.dogrulamaDurumu,

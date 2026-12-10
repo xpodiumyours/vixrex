@@ -6,7 +6,7 @@
 // yazmaz — ikinci bir "hangi ürün bu" kararı hiçbir yerde tekrarlanmaz.
 
 import type { ProductAttributeValue } from "@/lib/productRichData";
-import { FATURA_MAKS_RESMI_GORSEL, gecerliHexRenk } from "@/lib/urunGorselZemini";
+import { FATURA_MAKS_RESMI_GORSEL } from "@/lib/productImagePolicy";
 
 export interface HamFaturaSatiri {
   hamSatir?: string;
@@ -24,7 +24,6 @@ export interface HamFaturaSatiri {
   siteAciklama?: string;
   siteGorsel?: string;
   siteGorseller?: string[];
-  siteGorselZeminRengi?: string;
   siteKategori?: string;
   siteOzellikler?: ProductAttributeValue[];
   uretici?: string;
@@ -61,7 +60,6 @@ export interface KatalogBilgisi {
   aciklama: string;
   gorseller: string[];
   gorselAdaylari: string[];
-  gorselZeminRengi?: string;
   kategori?: string;
   beden?: string;
   varyant?: string;
@@ -168,7 +166,7 @@ export function siteKartiniUygula(satir: EslesmisFaturaSatiri): EslesmisFaturaSa
   const sayfa = kanonikSiteSayfasi(satir.siteSayfa);
   const resmiAd = (satir.siteAd ?? "").trim();
   const gorseller = safGorselListesi(satir.siteGorsel, satir.siteGorseller ?? []);
-  if (satir.siteEslesti !== true || !resmiAd || !sayfa)
+  if (satir.siteEslesti !== true || !resmiAd || !sayfa || gorseller.length === 0)
     return satir.sonuc === "kanitli" ? { ...satir, sonuc: "eksik" } : satir;
   // Luna has decided the official product identity; technical transport never grades the match.
   return {
@@ -180,9 +178,6 @@ export function siteKartiniUygula(satir: EslesmisFaturaSatiri): EslesmisFaturaSa
       resmiAd, marka: satir.siteMarka || satir.marka || satir.katalog?.marka || "",
       aciklama: (satir.siteAciklama ?? "").trim(),
       gorseller, gorselAdaylari: gorseller,
-      ...(gecerliHexRenk(satir.siteGorselZeminRengi ?? satir.katalog?.gorselZeminRengi)
-        ? { gorselZeminRengi: gecerliHexRenk(satir.siteGorselZeminRengi ?? satir.katalog?.gorselZeminRengi)! }
-        : {}),
       kategori: satir.siteKategori ?? "",
       ozellikler: satir.siteOzellikler ?? [],
       urunVaryantlari: satir.siteUrunVaryantlari ?? [],

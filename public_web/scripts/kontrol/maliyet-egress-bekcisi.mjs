@@ -21,7 +21,8 @@ const EXTERNAL_GOOGLE_BUSINESS_API_HOSTS = [
   "mybusinessplaceactions.googleapis.com",
   "merchantapi.googleapis.com",
 ];
-const ZOMBIE_RE = /\b(?:openrouter|OPENROUTER_[A-Z0-9_]*|invoice_provider_ready|faturaKumeleri|kumelereBol|faturaAlisveris|siteAdayiniKoru)\b/i;
+const ZOMBIE_RE = /\b(?:openrouter|OPENROUTER_[A-Z0-9_]*|invoice_provider_ready|faturaKumeleri|kumelereBol|faturaAlisveris|siteAdayiniKoru|useResmiGorselZemini|urunGorselZemini|kosePiksellerindenZeminRengiCoz|gorselZeminRenginiOku|kucultmeParametresizTamBoyUrl|mevcutUrunCorsFallbackZemini|image_surface_color|imageSurfaceColor|gorselZeminRengi|siteGorselZeminRengi)\b/i;
+const IMAGE_PIXEL_OR_CORS_PATCH_RE = /\bgetImageData\s*\(|\bcrossorigin\s*[:=]\s*["'`]anonymous["'`]|\bsetAttribute\s*\(\s*["'`]crossorigin["'`]\s*,\s*["'`]anonymous["'`]\s*\)/i;
 const RETRY_STRATEGY_NONE_RE = /\bretries\s*:\s*\{[^}]*\bstrategy\s*:\s*["'`]none["'`]/;
 const SCRAPER_LIB_RE = /\b(?:cheerio|puppeteer|playwright|tesseract)\b/;
 const FATURA_DOM_OR_REDIRECT_RE = /\bnew\s+DOMParser\b|property\s*=\s*["']og:image["']|redirect\s*:\s*["']manual["']/;
@@ -361,6 +362,9 @@ function checkTombstoneAndOfficialSdkLock(errors) {
     }
     if (/(?:fatura|invoice)/i.test(relPath) && FATURA_DOM_OR_REDIRECT_RE.test(codeOnly)) {
       errors.push(`Fatura hattinda el yapimi kaziyici / yonlendirme cozucu yasak: ${relPath}`);
+    }
+    if (IMAGE_PIXEL_OR_CORS_PATCH_RE.test(codeOnly)) {
+      errors.push(`Urun gorsellerine piksel/CORS okuma yamasi ile mudahale yasaktir: ${relPath}`);
     }
   }
 }

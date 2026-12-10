@@ -3,7 +3,6 @@ import type { EslesmisFaturaSatiri, KatalogBilgisi } from "@/lib/faturaEslestir"
 import { sonucOzeti } from "@/lib/faturaEslestir";
 import { durumGecerliMi } from "@/lib/faturaKartDurumu";
 import { yonetilenUrunGorseliMi } from "@/lib/productImagePolicy";
-import { urunKayitliZeminRengi } from "@/lib/urunGorselZemini";
 import type { DijitalIzAramaDurumu } from "@/lib/faturaIslemKaydi";
 
 export interface SahipDurumu {
@@ -148,26 +147,16 @@ export async function islemiYukle(
   }
   const urunGorselleri = new Map<string, string>();
   const urunGorselDizileri = new Map<string, string[]>();
-  const urunZeminRenkleri = new Map<string, string>();
   const urunKimlikleri = [
     ...new Set(
       kayitlar.map((kayit) => (kayit.product_id ? String(kayit.product_id) : "")).filter(Boolean),
     ),
   ];
   if (urunKimlikleri.length > 0) {
-    let urunler = (await admin
+    const urunler = await admin
       .from("products")
-      .select("id,image_urls,metadata")
-      .in("id", urunKimlikleri)) as {
-      data: Array<{ id: unknown; image_urls?: unknown; metadata?: unknown }> | null;
-      error?: unknown;
-    };
-    if (urunler.error) {
-      urunler = (await admin
-        .from("products")
-        .select("id,image_urls")
-        .in("id", urunKimlikleri)) as typeof urunler;
-    }
+      .select("id,image_urls")
+      .in("id", urunKimlikleri);
     for (const urun of Array.isArray(urunler.data) ? urunler.data : []) {
       const yonetilenler = Array.isArray(urun.image_urls)
         ? urun.image_urls.filter((url): url is string => typeof url === "string" && yonetilenUrunGorseliMi(url))
@@ -175,10 +164,6 @@ export async function islemiYukle(
       if (yonetilenler.length > 0) {
         urunGorselleri.set(String(urun.id), yonetilenler[0]);
         urunGorselDizileri.set(String(urun.id), yonetilenler);
-      }
-      const zemin = urunKayitliZeminRengi(urun.metadata);
-      if (zemin) {
-        urunZeminRenkleri.set(String(urun.id), zemin);
       }
     }
   }
@@ -238,12 +223,10 @@ export async function islemiYukle(
         if (!hamKatalog) return null;
         const pid = kayit.product_id ? String(kayit.product_id) : "";
         const yonetilenListe = pid ? urunGorselDizileri.get(pid) : undefined;
-        const kayitliZemin = (pid ? urunZeminRenkleri.get(pid) : undefined) ?? urunKayitliZeminRengi(null, hamKatalog.gorselZeminRengi);
-        if (!yonetilenListe && !kayitliZemin) return hamKatalog;
+        if (!yonetilenListe || yonetilenListe.length === 0) return hamKatalog;
         return {
           ...hamKatalog,
-          ...(yonetilenListe && yonetilenListe.length > 0 ? { gorseller: yonetilenListe } : {}),
-          ...(kayitliZemin ? { gorselZeminRengi: kayitliZemin } : {}),
+          gorseller: yonetilenListe,
         };
       })(),
       sonuc: durumGecerliMi(kayit.outcome) ? kayit.outcome : "eksik",
