@@ -124,3 +124,14 @@ export function kategoriUrlParcasindanCoz(
   const id = parca.trim().toLowerCase().replace(/-/g, "_");
   return BUSINESS_CATEGORIES.find((kategori) => kategori.id === id) ?? null;
 }
+
+/**
+ * Veritabanında henüz özel şablon görseli bulunmayan yeni kategoriler için
+ * güvenli mevcut kategori kapak/galeri/ürün görsel fallback eşlemesi.
+ */
+export const KATEGORI_GORSEL_YEDEK_ANAHTARI: Readonly<Record<string, string>> = {
+  tuhafiye_hobi: "butik",
+  hirdavat_nalbur: "teknik_servis",
+  zuccaciye: "dekorasyon",
+  kirtasiye: "dekorasyon",
+};

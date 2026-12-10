@@ -298,7 +298,9 @@ export async function POST(request: NextRequest) {
       {
         p_slug: slug,
         p_edit_token: editToken,
-        p_store: {},
+        p_store: {
+          show_directions_link: true,
+        },
       },
     );
     if (olusturmaHatasi) {

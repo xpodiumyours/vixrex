@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { supabase } from "./supabase";
-import { BUSINESS_CATEGORIES } from "./businessCategories";
+import { BUSINESS_CATEGORIES, KATEGORI_GORSEL_YEDEK_ANAHTARI } from "./businessCategories";
 
 /**
  * Kategori şablon görselleri — ana sayfadaki katalog ve `/kesfet/[kategori]`
@@ -98,6 +98,19 @@ async function _sablonlariGetir(): Promise<KategoriSablonu[]> {
     else continue;
 
     kayit.toplam += 1;
+  }
+
+  for (const kategori of BUSINESS_CATEGORIES) {
+    const kayit = sonuc.get(kategori.id);
+    if (!kayit || kayit.toplam > 0) continue;
+    const yedekKimlik = KATEGORI_GORSEL_YEDEK_ANAHTARI[kategori.id];
+    const yedekKayit = yedekKimlik ? sonuc.get(yedekKimlik) : undefined;
+    if (yedekKayit && yedekKayit.toplam > 0) {
+      kayit.kapaklar = [...yedekKayit.kapaklar];
+      kayit.galeri = [...yedekKayit.galeri];
+      kayit.urunler = [...yedekKayit.urunler];
+      kayit.toplam = yedekKayit.toplam;
+    }
   }
 
   return [...sonuc.values()];

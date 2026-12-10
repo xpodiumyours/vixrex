@@ -23,8 +23,8 @@ void main() {
   final categories =
       (decoded['categories'] as List).cast<Map<String, dynamic>>();
 
-  if (categories.length != 19) {
-    throw StateError('Kategori sözleşmesi tam 19 kayıt taşımalı.');
+  if (categories.length != 22) {
+    throw StateError('Kategori sözleşmesi tam 22 kayıt taşımalı.');
   }
 
   final ids = <String>{};

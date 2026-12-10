@@ -143,7 +143,7 @@ describe("heroActions — kategori profiline göre butonlar", () => {
   });
 
   it("19 kategorinin HEPSİ patlamadan çalışır ve her butonun href'i boş değildir", () => {
-    expect(PROFILES.length).toBe(19);
+    expect(PROFILES.length).toBe(22);
     for (const p of PROFILES) {
       const butonlar = heroActions(p, doluVeri);
       for (const b of butonlar) {

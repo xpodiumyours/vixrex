@@ -286,25 +286,25 @@ describe("landing sinematik giydirme — gerçek girdi/çıktı doğrulaması", 
     });
   });
 
-  describe("TemplateCatalog 6 aktif kategori sözleşmesi", () => {
-    it("6 aktif kategoriyi gerçek /kesfet/... bağlantıları ve R2 görselleriyle üretir", async () => {
+  describe("TemplateCatalog aktif kategori sözleşmesi", () => {
+    it("10 aktif kategoriyi gerçek /kesfet/... bağlantıları ve R2 görselleriyle üretir", async () => {
       const element = await TemplateCatalog();
       const html = renderToStaticMarkup(element);
 
-      expect(AKTIF_BUSINESS_CATEGORIES).toHaveLength(6);
-      expect(html).toContain("6 farklı kategoride");
+      expect(AKTIF_BUSINESS_CATEGORIES).toHaveLength(10);
+      expect(html).toContain("10 farklı kategoride");
       expect(html).toContain("lg:grid-cols-3");
 
       for (const kat of AKTIF_BUSINESS_CATEGORIES) {
         const beklenenHref = `/kesfet/${kategoriUrlParcasi(kat.id)}`;
         expect(html).toContain(`href="${beklenenHref}"`);
-        expect(html).toContain(kat.label);
+        expect(html).toContain(kat.label.replaceAll("&", "&amp;"));
         expect(html).toContain(`https://cdn.vixrex.com/category-templates/${kat.id}/cover-1.webp`);
       }
       expect(html).not.toContain("data:image/");
     });
 
-    it("şablon görselleri eksik olsa bile tüm 6 kategori bağlantısı kırılmadan üretilir", async () => {
+    it("şablon görselleri eksik olsa bile tüm aktif kategori bağlantıları kırılmadan üretilir", async () => {
       mockSablonHaritasi.mockResolvedValue(new Map());
       const element = await TemplateCatalog();
       const html = renderToStaticMarkup(element);

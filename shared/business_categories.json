@@ -85,9 +85,12 @@
       "label": "Kırtasiye",
       "templateGroup": "perakende",
       "productTemplateKey": "generic",
-      "aktif": false,
+      "aktif": true,
       "aliases": [
-        "kirtasiye"
+        "kirtasiye",
+        "kitap kırtasiye",
+        "okul kırtasiye",
+        "ofis kırtasiye"
       ]
     },
     {
@@ -230,6 +233,53 @@
       "aktif": false,
       "aliases": [
         "diger"
+      ]
+    },
+    {
+      "id": "tuhafiye_hobi",
+      "order": 20,
+      "label": "Tuhafiye & Hobi",
+      "templateGroup": "perakende",
+      "productTemplateKey": "generic",
+      "aktif": true,
+      "aliases": [
+        "tuhafiye",
+        "hobi",
+        "tuhafiye ve hobi",
+        "manifatura",
+        "örgü",
+        "iplik"
+      ]
+    },
+    {
+      "id": "hirdavat_nalbur",
+      "order": 21,
+      "label": "Hırdavat & Nalbur",
+      "templateGroup": "perakende",
+      "productTemplateKey": "generic",
+      "aktif": true,
+      "aliases": [
+        "hirdavat",
+        "nalbur",
+        "nalburiye",
+        "hırdavat ve nalbur",
+        "yapı market",
+        "el aletleri"
+      ]
+    },
+    {
+      "id": "zuccaciye",
+      "order": 22,
+      "label": "Züccaciye",
+      "templateGroup": "perakende",
+      "productTemplateKey": "home",
+      "aktif": true,
+      "aliases": [
+        "zuccaciye",
+        "züccaciye & mutfak",
+        "mutfak eşyaları",
+        "ev gereçleri",
+        "cam porselen"
       ]
     }
   ]

@@ -138,8 +138,19 @@ function valueFor(draft: Draft, key: string): string {
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
-function boolFor(draft: Draft, key: string): boolean {
+export function normalizeEditorDraft(storeName: string, rawDraft: Draft): Draft {
+  return {
+    name: storeName,
+    ...rawDraft,
+    show_directions_link: rawDraft.show_directions_link !== false,
+  };
+}
+
+export function boolFor(draft: Draft, key: string): boolean {
   const column = FIELD_BY_KEY.get(key)?.kolon ?? key;
+  if (column === "show_directions_link") {
+    return draft[column] !== false;
+  }
   return draft[column] === true;
 }
 
@@ -158,7 +169,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     true,
     () => { void onRefresh(); }
   );
-  const [draft, setDraft] = useState<Draft>({ name: store.name, ...initialDraft });
+  const [draft, setDraft] = useState<Draft>(() => normalizeEditorDraft(store.name, initialDraft));
   const [openSection, setOpenSection] = useState(0);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -183,7 +194,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     let active = true;
     async function syncDraft() {
       await Promise.resolve();
-      if (active) setDraft({ name: store.name, ...initialDraft });
+      if (active) setDraft(normalizeEditorDraft(store.name, initialDraft));
     }
     void syncDraft();
     return () => { active = false; };
@@ -197,7 +208,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     const counts = [
       { done: count(["isletmeAdi", "kategori", "isletmeTuru", "kisaTanitim", "heroRozet", "logo"]) + (draft.show_storefront_rating === true ? 1 : 0), total: 7 },
       { done: count(["whatsapp", "telefon", "eposta", "instagram", "website"]), total: 5 },
-      { done: count(["adres", "il", "ilce", "mahalle", "konumMetni", "haritaEtiketi", "calismaSaatleri"]) + (draft.show_directions_link === true ? 1 : 0), total: 8 },
+      { done: count(["adres", "il", "ilce", "mahalle", "konumMetni", "haritaEtiketi", "calismaSaatleri"]) + (draft.show_directions_link !== false ? 1 : 0), total: 8 },
       { done: count(["kapakGorseli", "gallery_items", "galeriUstBaslik", "galeriBaslik", "galeriAksiyonMetni", "galeriAksiyonLinki"]), total: 6 },
       {
         done:
@@ -551,7 +562,16 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                           <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Hakkımızda</h3><AboutEditor inline slug={store.slug} mevcut={{ kicker: String(draft.about_kicker || ""), title: String(draft.about_title || ""), body: String(draft.corporate_bio || ""), imageUrl: String(draft.about_image_url || ""), imageCaption: String(draft.about_image_caption || ""), values: aboutValues }} onSaved={(d) => { setDraft((current) => ({ ...current, about_kicker: d.kicker, about_title: d.title, corporate_bio: d.body, about_image_url: d.imageUrl, about_image_caption: d.imageCaption, about_values: d.values })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
                           <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Öne çıkan kampanya</h3><CampaignEditor inline slug={store.slug} mevcut={{ label: String(draft.featured_banner_label || ""), title: String(draft.featured_banner_title || ""), description: String(draft.featured_banner_description || ""), priceText: String(draft.featured_banner_price_text || ""), imageUrl: String(draft.featured_banner_image_url || "") }} onSaved={(d) => { setDraft((current) => ({ ...current, featured_banner_label: d.label, featured_banner_title: d.title, featured_banner_description: d.description, featured_banner_price_text: d.priceText, featured_banner_image_url: d.imageUrl })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
                           <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Sık sorulanlar</h3><FaqEditor inline slug={store.slug} items={faqItems} onSaved={(items) => { setDraft((current) => ({ ...current, faq_items: items })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
-                          <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Pazar yeri bağlantıları</h3><MarketplaceEditor inline slug={store.slug} links={marketplaceLinks} onSaved={(links) => { setDraft((current) => ({ ...current, marketplace_links: links })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
+                          <details className="group rounded-xl border border-lp-border/80 bg-lp-bg-light/60">
+                            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[13px] font-bold text-lp-muted transition-colors hover:text-lp-text [&::-webkit-details-marker]:hidden">
+                              <span>İsteğe bağlı dış bağlantılar (Vixrex doğrudan yerel vitrin önceliklidir)</span>
+                              <span className="shrink-0 text-[11px] font-semibold text-lp-muted transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
+                            </summary>
+                            <div className="space-y-3 border-t border-lp-border/70 px-4 py-4">
+                              <p className="text-[12px] font-medium leading-relaxed text-lp-muted">Pazaryeri Bağlantıları (Trendyol, Hepsiburada vb.) isteğe bağlıdır. Mevcut bağlantılarınız korunur; doğrudan yerel vitrin sipariş ve iletişim kanallarınız önceliklidir.</p>
+                              <MarketplaceEditor inline slug={store.slug} links={marketplaceLinks} onSaved={(links) => { setDraft((current) => ({ ...current, marketplace_links: links })); void onRefresh(); }} onClose={() => { void onRefresh(); }} />
+                            </div>
+                          </details>
                           <Link href={`/v/${store.slug}/blog-yonetim`} className={`${editorButtonClass} flex items-center justify-center`}>Blog yönetimi</Link>
                         </div>
                       ) : null}

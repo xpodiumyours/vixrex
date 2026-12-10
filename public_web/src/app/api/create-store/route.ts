@@ -242,6 +242,10 @@ export async function POST(request: NextRequest) {
     status: "Açık",
     is_published: true,
     show_storefront_rating: false,
+    show_directions_link:
+      typeof govde.show_directions_link === "boolean"
+        ? govde.show_directions_link
+        : true,
     hero_badge: sektorelPaket.hero_badge,
     category_section_title: sektorelPaket.category_section_title,
     product_section_title: sektorelPaket.product_section_title,
