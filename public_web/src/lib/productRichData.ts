@@ -1,5 +1,4 @@
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
-import { gecerliHexRenk } from "@/lib/urunGorselZemini";
 
 export type ProductItemKind = "physical" | "service";
 export type ProductPriceMode = "fixed" | "starting_from" | "ask";
@@ -41,7 +40,6 @@ export interface ProductMetadata {
   attributes?: ProductAttributeValue[];
   service?: ProductServiceMetadata;
   manufacturerSource?: ProductManufacturerSource;
-  imageSurfaceColor?: string;
 }
 
 export interface ProductVariant {
@@ -88,8 +86,6 @@ export function normalizeProductMetadata(value: unknown): ProductMetadata {
     result.itemKind = root.itemKind;
   }
   result.templateKey = cleanString(root.templateKey);
-  const imageSurfaceColor = gecerliHexRenk(root.imageSurfaceColor);
-  if (imageSurfaceColor) result.imageSurfaceColor = imageSurfaceColor;
 
   const manufacturerSource = asObject(root.manufacturerSource);
   const sourceUrl = cleanString(manufacturerSource?.url);

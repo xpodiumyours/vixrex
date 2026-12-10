@@ -1,5 +1,5 @@
 import { GoogleGenAI, type Interactions } from "@google/genai";
-import { FATURA_MAKS_RESMI_GORSEL, gecerliHexRenk } from "@/lib/urunGorselZemini";
+import { FATURA_MAKS_RESMI_GORSEL } from "@/lib/productImagePolicy";
 import {
   alanAdiCikar,
   gorselAdaylariniSuz,
@@ -59,7 +59,6 @@ export interface GoogleFaturaUrunKarti {
   official_product_url: string | null;
   selected_image_url: string | null;
   image_urls: string[];
-  image_surface_color?: string | null;
   grounding_sources: string[];
 }
 
@@ -121,7 +120,6 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
           "official_product_url",
           "selected_image_url",
           "image_urls",
-          "image_surface_color",
         ],
         properties: {
           row_id: { type: "string" },
@@ -149,18 +147,13 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
           selected_image_url: {
             type: ["string", "null"],
             description:
-              "Doğrulanan resmî üretici/marka sayfasındaki birincil orijinal tam boy ürün fotoğrafının tam https:// URL'si (küçük kırpılmış önizleme yerine orijinal tam boy fotoğraf adresi tercih edilir; resmî CDN adresleri korunur, // ile başlayanlar https:// olarak tamamlanır; logo, favicon, banner, ikon, SVG/ICO yasak); yoksa null.",
+              "Doğrulanan resmî üretici/marka sayfasındaki birincil orijinal ürün fotoğrafının tam https:// URL'si (resmî sayfadaki URL'ye hiç müdahale edilmez, // ile başlayanlar https:// olarak tamamlanır; logo, favicon, banner, ikon, SVG/ICO ve başka ürün fotoğrafları yasak); gerçek ürün fotoğrafı yoksa null.",
           },
           image_urls: {
             type: "array",
             description:
-              "Doğrulanan aynı resmî ürün sayfasındaki en fazla 3 farklı orijinal tam boy ürün fotoğrafının tam https:// URL dizisi (1. ana ürün fotoğrafı + varsa 2. ve 3. farklı açı/galeri fotoğrafı; küçük kırpma parametreli ikon yerine tam boy fotoğraf URL'si tercih edilir; logo, ikon ve benzer/ilgili başka ürün fotoğrafları hariç); yoksa [].",
+              "Doğrulanan aynı resmî ürün sayfasındaki gerçek ürün fotoğraflarının tam https:// URL dizisi: sayfada 1 gerçek ürün fotoğrafı varsa o 1 fotoğrafı, 2 fotoğraf varsa 2 fotoğrafı, 3 veya daha fazla fotoğraf varsa en fazla 3 farklı ürün açısı fotoğrafını (1. ana fotoğraf + varsa 2. ve 3. farklı açı/galeri fotoğrafı) URL'sine hiç müdahale etmeden orijinal haliyle yaz. Tek fotoğrafı olan üründe 3 fotoğraf yok diye fotoğrafı asla atlama veya boş bırakma; logo, ikon ve başka ürün fotoğrafları hariç; gerçek ürün fotoğrafı hiç yoksa [].",
             items: { type: "string" },
-          },
-          image_surface_color: {
-            type: ["string", "null"],
-            description:
-              "Doğrulanan resmî ürün sayfasında ürün görselinin sergilendiği sahnenin/kutunun gerçek arka plan rengi (#RRGGBB hex biçiminde; standart açık/beyaz resmî web sayfasıysa #FFFFFF veya ilgili açık hex, koyu sahneli resmî siteyse ilgili koyu #RRGGBB hex); resmî sayfa doğrulanamadıysa null.",
           },
         },
       },
@@ -171,12 +164,12 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
 const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
   "Fatura veya irsaliye görsellerindeki ve PDF belgesindeki tüm satılabilir ürün kalemlerini ilk satırdan son satıra eksiksiz çıkar (row_id: \"1\"..\"N\") ve Google Search, url_context ve varsa file_search araçlarıyla üretici ürün kartlarını tek seferde oluştur.",
   "Çok markalı faturalarda hiçbir markayı ve sonraki satırları atlama; satırda açık marka basılı değilse fatura başlığındaki üretici unvanı veya stok/model kodlarının işaret ettiği ortak markayı ilgili satırların brand alanına yaz.",
-  "Arama Disiplini: Önce her marka için resmî üretici sitesini veya markanın kendi resmî tek-marka online satış mağazasını (official_domain) tek seferde tespit et; aynı (brand, model, variant) ürünün farklı beden/ölçü (size) satırları için tekrar arama yapma, tek seferde doğruladığın resmî sayfa ve ürün fotoğraflarını tüm beden satırlarına uygula. Bulduğun seri/katalog/ürün sayfalarını ek arama yerine url_context ile oku; resmî izi bulunamayan yerel veya sitesiz ürünlerde en fazla 1 ek aramayla durup ilgili alanları null / [] bırak.",
+  "Arama Disiplini: Önce her marka için resmî üretici sitesini veya markanın kendi resmî tek-marka online satış mağazasını (official_domain) tek seferde tespit et; genel ürün listesi bulunduğunda o liste sayfasında tekil ürünün gerçek görseli yer almıyorsa, ürünün kendi resmî tekil detay sayfasını (veya markanın kendi tek-marka resmî satış mağazasındaki ürün sayfasını) google_search ve url_context ile doğrula. Aynı (brand, model, variant) ürünün farklı beden/ölçü (size) satırları için tekrar arama yapma, tek seferde doğruladığın resmî sayfa ve ürün fotoğraflarını tüm beden satırlarına uygula. Bulduğun seri/katalog/ürün sayfalarını ek arama yerine url_context ile oku; resmî izi bulunamayan yerel veya sitesiz ürünlerde en fazla 1 ek aramayla durup ilgili alanları null / [] bırak.",
   "Faturadaki sektörel kısaltmaları, renk/beden/ölçü kodlarını ve toptan stok kodlarını çözümleyerek tüketici dostu tam Türkçe ürün adını (title), varyantını (variant), ölçüsünü (size), kategorisini (category) ve açıklamasını (short_description) oluştur.",
   "Kural 32 (Ticari Sır Kalkanı): Üretici/toptancı ve esnaf VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarası, seri, tarih/saat, irsaliye, özel iskonto ve vade/çek/dipnot gibi ticari sırları kesinlikle yok say ve hiçbir metin alanında yer verme. Ürünün birim alış fiyatını sayısal değerle unit_price alanına, KDV hariç ara toplamı subtotal_amount, KDV tutarını vat_amount ve genel toplamı total_amount alanına yaz (yazmıyorsa null); alış fiyatını title veya short_description içine yazma.",
   "Kural 1 (Yalnızca Resmî Üretici veya Tek-Marka Resmî Mağaza): official_domain, official_product_url, selected_image_url ve image_urls alanlarını yalnızca Google Search ve url_context ile doğruladığın resmî üretici sitesinden veya markanın kendi resmî tek-marka online mağazasından seç; resmî sayfanın kullandığı ürün fotoğrafı CDN URL'lerini (// ile başlayanları https:// yaparak) koru. Pazaryeri, çok markalı rakip dükkân, toptancı, blog veya fiyat karşılaştırma sitelerini kesinlikle reddet.",
   "Kural 2 (Resmî Ürün veya Resmî Seri/Katalog Alt Sayfası): Ürünün tekil detay sayfası varsa onu, üretici ürünleri renk/kod bazında tek bir resmî seri veya ürün grubu katalog alt sayfasında sunuyorsa o resmî seri/katalog alt sayfasını official_product_url alanına yaz. Kök ana sayfayı (https://firma.com/) veya doğrulanmamış tahmini URL'yi asla yazma; doğrulanamazsa null bırak.",
-  "Kural 3 (Aynı Resmî Sayfadan En Fazla 3 Orijinal Tam Boy Görsel ve Resmî Sahne Zemini): Ek arama yapmadan doğrulanan aynı resmî ürün sayfasındaki en fazla 3 farklı orijinal tam boy ürün fotoğrafını (1. ana fotoğraf + varsa 2. ve 3. farklı açı/galeri fotoğrafı; ?kirp=ok veya küçük thumbnail yerine sayfadaki tam boy orijinal görsel bağlantısını tercih ederek; logo, favicon, banner, ikon, SVG/ICO ve benzer/başka ürün fotoğrafları hariç) image_urls dizisine, 1. ana fotoğrafı selected_image_url alanına yaz. Resmî sayfada ürün fotoğrafının sergilendiği görsel kutusunun/sahnesinin arka plan rengini #RRGGBB hex biçiminde image_surface_color alanına yaz (standart açık/beyaz sayfaysa #FFFFFF veya açık kutu rengi, koyu sahneli resmî siteyse o koyu #RRGGBB rengi; resmî sayfa yoksa null). Gerçek ürün fotoğrafı yoksa selected_image_url alanını null ve image_urls alanını [] döndür.",
+  "Kural 3 (Aynı Resmî Sayfadan 1–3 Orijinal Ürün Görseli): Doğrulanan aynı resmî ürün sayfasında 1 gerçek ürün fotoğrafı varsa o 1 fotoğrafı, 2 fotoğraf varsa 2 fotoğrafı, 3 veya daha fazla fotoğraf varsa en fazla 3 farklı ürün açısı fotoğrafını (1. ana fotoğraf + varsa 2. ve 3. farklı açı/galeri fotoğrafı) URL'sine hiç müdahale etmeden orijinal tam https:// adresiyle (// ile başlayanları https:// tamamlayarak) image_urls dizisine, 1. ana fotoğrafı selected_image_url alanına yaz. Ürünün resmi sayfasında yalnızca tek bir fotoğraf varsa o tek fotoğrafı mutlaka döndür; 3 fotoğraf yok diye tek fotoğrafı asla atlama veya boş bırakma. Logo, favicon, banner, ikon, SVG/ICO ve başka ürün fotoğraflarını seçme; gerçek ürün fotoğrafı hiç yoksa selected_image_url alanını null ve image_urls alanını [] döndür.",
 ].join("\n");
 
 const GOOGLE_FATURA_GIRIS_METNI =
@@ -278,7 +271,6 @@ function googleFaturaHamKartlariCoz(hamMetin: string): {
       seciliGorsel: temiz.selected_image_url,
       ustSinir: FATURA_MAKS_RESMI_GORSEL,
     });
-    const imageSurfaceColor = officialDomain ? gecerliHexRenk(temiz.image_surface_color) : null;
 
     kartlar.push({
       row_id: metinVeyaNull(temiz.row_id) ?? String(sira + 1),
@@ -305,7 +297,6 @@ function googleFaturaHamKartlariCoz(hamMetin: string): {
       official_product_url: officialProductUrl,
       selected_image_url: imageUrls[0] ?? null,
       image_urls: imageUrls,
-      image_surface_color: imageSurfaceColor,
       grounding_sources: officialProductUrl ? [officialProductUrl] : [],
     });
   });
@@ -462,6 +453,56 @@ function googleInteractionCanliIzlemeCikar(
   };
 }
 
+function googleInteractionUrlContextSayisi(veri: Record<string, unknown> | null): number {
+  if (!veri) return 0;
+  const urlSeti = new Set<string>();
+  for (const kayit of interactionBloklariniTopla(veri)) {
+    if (kayit.type === "url_context_call") {
+      const arg =
+        kayit.arguments && typeof kayit.arguments === "object" && !Array.isArray(kayit.arguments)
+          ? (kayit.arguments as Record<string, unknown>)
+          : null;
+      if (Array.isArray(arg?.urls)) {
+        for (const u of arg.urls) {
+          if (typeof u === "string" && u.trim()) urlSeti.add(u.trim());
+        }
+      }
+    } else if (kayit.type === "url_context_result" && Array.isArray(kayit.result)) {
+      for (const r of kayit.result) {
+        if (!r || typeof r !== "object") continue;
+        const url = (r as { url?: unknown; uri?: unknown }).url ?? (r as { uri?: unknown }).uri;
+        if (typeof url === "string" && url.trim()) urlSeti.add(url.trim());
+      }
+    }
+  }
+  const meta =
+    veri.urlContextMetadata &&
+    typeof veri.urlContextMetadata === "object" &&
+    !Array.isArray(veri.urlContextMetadata)
+      ? (veri.urlContextMetadata as { urlMetadata?: unknown })
+      : null;
+  if (Array.isArray(meta?.urlMetadata)) {
+    for (const m of meta.urlMetadata) {
+      if (!m || typeof m !== "object") continue;
+      const u = (m as { retrievedUrl?: unknown }).retrievedUrl;
+      if (typeof u === "string" && u.trim()) urlSeti.add(u.trim());
+    }
+  }
+  return urlSeti.size;
+}
+
+export interface EksikGorselDevamSatiri {
+  row_id: string;
+  title: string;
+  brand: string | null;
+  model: string | null;
+  barcode: string | null;
+  variant: string | null;
+  size: string | null;
+  official_domain: string | null;
+  official_product_url: string | null;
+}
+
 export type GoogleInteractionDurum =
   | { durum: "in_progress"; izleme: GoogleFaturaCanliIzleme; araKartlar?: GoogleFaturaUrunKarti[] }
   | { durum: "failed"; hata: string }
@@ -472,6 +513,7 @@ export type GoogleInteractionDurum =
       malBedeli: number | null;
       kdvTutari: number | null;
       belgeToplami: number | null;
+      urlContextSayfaSayisi: number;
     };
 
 function fileSearchStoreAdlari(opsiyonlar?: { fileSearchStoreNames?: string[] }): string[] {
@@ -891,6 +933,7 @@ export async function googleFaturaInteractionDurumOku(
     malBedeli: cozulmus.malBedeli,
     kdvTutari: cozulmus.kdvTutari,
     belgeToplami: cozulmus.belgeToplami,
+    urlContextSayfaSayisi: googleInteractionUrlContextSayisi(veri),
   };
 }
 
@@ -910,4 +953,189 @@ export async function googleFaturaInteractionSil(
   } catch {
     return;
   }
+}
+
+export async function googleFaturaEksikGorselDevamBaslat(
+  previousInteractionId: string,
+  eksikSatirlar: readonly EksikGorselDevamSatiri[],
+  opsiyonlar?: { fetcher?: typeof fetch; fileSearchStoreNames?: string[] },
+): Promise<{ interactionId: string; status: string }> {
+  const temizOncekiId = typeof previousInteractionId === "string" ? previousInteractionId.trim() : "";
+  if (!temizOncekiId || !eksikSatirlar.length) {
+    throw new Error("OKUYUCU_EKSIK_CEVAP");
+  }
+  const anahtar = geminiPrizAnahtari();
+  if (!anahtar) throw new Error("OKUYUCU_HAZIR_DEGIL");
+
+  const satirListesiJson = JSON.stringify(
+    eksikSatirlar.map((satir) => ({
+      row_id: satir.row_id,
+      title: satir.title,
+      brand: satir.brand,
+      model: satir.model,
+      barcode: satir.barcode,
+      variant: satir.variant,
+      size: satir.size,
+      official_domain: satir.official_domain,
+      official_product_url: satir.official_product_url,
+    })),
+  );
+
+  const input: Interactions.Content[] = [
+    {
+      type: "text",
+      text: `Önceki adımda url_context 20 URL sınırı nedeniyle görseli tamamlanamayan aşağıdaki fatura satırlarının yalnızca resmi üretici veya tek-marka resmi mağaza ürün sayfalarını google_search ve url_context ile doğrula; aynı resmi sayfadaki 1–3 orijinal ürün görselini (1 varsa 1, 2 varsa 2, 3+ varsa en fazla 3) URL'sine müdahale etmeden image_urls ve selected_image_url alanlarına yaz ve yalnızca bu satırları JSON şemasına uygun döndür: ${satirListesiJson}`,
+    },
+  ];
+
+  const tools: Interactions.Tool[] = [{ type: "google_search" }, { type: "url_context" }];
+  const fileSearchStores = fileSearchStoreAdlari(opsiyonlar);
+  if (fileSearchStores.length) {
+    tools.push({ type: "file_search", file_search_store_names: fileSearchStores });
+  }
+
+  const istemci = googleInteractionsIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
+  let veri: Record<string, unknown> | null = null;
+  try {
+    const yanit = await istemci.interactions.create(
+      {
+        model: geminiFaturaModeli(),
+        background: true,
+        store: true,
+        previous_interaction_id: temizOncekiId,
+        system_instruction: googleFaturaUrunKartiIstemi(),
+        input,
+        tools,
+        generation_config: { thinking_level: "medium" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: GOOGLE_FATURA_URUN_KARTI_SEMASI,
+        },
+      },
+      { timeout_ms: faturaPrizZamanSiniri() },
+    );
+    veri = yanit && typeof yanit === "object" ? (yanit as unknown as Record<string, unknown>) : null;
+  } catch (hata) {
+    googleInteractionHatasiniFirlat(hata, "devam");
+  }
+
+  const interactionId = metinVeyaNull(veri?.id);
+  if (!interactionId) throw new Error("OKUYUCU_CEVAP_VERMEDI");
+  const status = metinVeyaNull(veri?.status) ?? "in_progress";
+  return { interactionId, status };
+}
+
+function urunGrupAnahtari(kart: {
+  brand: string | null;
+  model: string | null;
+  variant: string | null;
+  title: string;
+}): string {
+  const marka = (kart.brand ?? "").trim().toLocaleLowerCase("tr-TR");
+  const kod = (kart.model ?? "").trim().toLocaleLowerCase("tr-TR");
+  const varyant = (kart.variant ?? "").trim().toLocaleLowerCase("tr-TR");
+  if (marka && (kod || varyant)) {
+    return `${marka}|${kod}|${varyant}`;
+  }
+  const baslik = kart.title.trim().toLocaleLowerCase("tr-TR");
+  return `${marka}|${baslik}|${varyant}`;
+}
+
+export function googleFaturaEksikDevamHedefleriSec(
+  kartlar: readonly GoogleFaturaUrunKarti[],
+  maksHedef = 18,
+): EksikGorselDevamSatiri[] {
+  const gorulenGruplar = new Set<string>();
+  const hedefler: EksikGorselDevamSatiri[] = [];
+  for (const kart of kartlar) {
+    if (kart.image_urls.length > 0) continue;
+    const anahtar = urunGrupAnahtari(kart);
+    if (gorulenGruplar.has(anahtar)) continue;
+    gorulenGruplar.add(anahtar);
+    hedefler.push({
+      row_id: kart.row_id,
+      title: kart.title,
+      brand: kart.brand,
+      model: kart.model,
+      barcode: kart.barcode,
+      variant: kart.variant,
+      size: kart.size,
+      official_domain: kart.official_domain,
+      official_product_url: kart.official_product_url,
+    });
+    if (hedefler.length >= maksHedef) break;
+  }
+  return hedefler;
+}
+
+export function googleFaturaKartlariBirlestir(
+  mevcutKartlar: readonly GoogleFaturaUrunKarti[],
+  yeniKartlar: readonly GoogleFaturaUrunKarti[],
+): GoogleFaturaUrunKarti[] {
+  if (!mevcutKartlar.length) return [...yeniKartlar];
+  if (!yeniKartlar.length) return [...mevcutKartlar];
+
+  const rowHaritasi = new Map<string, GoogleFaturaUrunKarti>();
+  const grupHaritasi = new Map<string, GoogleFaturaUrunKarti>();
+  for (const yeni of yeniKartlar) {
+    if (yeni.image_urls.length > 0 || yeni.official_product_url) {
+      rowHaritasi.set(yeni.row_id, yeni);
+    }
+    if (yeni.image_urls.length > 0) {
+      const grup = urunGrupAnahtari(yeni);
+      if (!grupHaritasi.has(grup)) {
+        grupHaritasi.set(grup, yeni);
+      }
+    }
+  }
+
+  return mevcutKartlar.map((mevcut) => {
+    if (mevcut.image_urls.length > 0) return mevcut;
+    const eslesen = rowHaritasi.get(mevcut.row_id) ?? grupHaritasi.get(urunGrupAnahtari(mevcut));
+    if (!eslesen) return mevcut;
+    const gorseller = eslesen.image_urls.length > 0 ? eslesen.image_urls : mevcut.image_urls;
+    const sayfa = eslesen.official_product_url ?? mevcut.official_product_url;
+    const alanAdi = eslesen.official_domain ?? mevcut.official_domain;
+    return {
+      ...mevcut,
+      official_domain: alanAdi,
+      official_product_url: sayfa,
+      selected_image_url: gorseller[0] ?? mevcut.selected_image_url,
+      image_urls: gorseller,
+      grounding_sources:
+        eslesen.grounding_sources.length > 0 ? eslesen.grounding_sources : mevcut.grounding_sources,
+      short_description: mevcut.short_description ?? eslesen.short_description,
+      category: mevcut.category ?? eslesen.category,
+    };
+  });
+}
+
+export function googleFaturaKullanimBirlestir(
+  onceki: GoogleFaturaKullanim,
+  yeni: GoogleFaturaKullanim,
+): GoogleFaturaKullanim {
+  const aramaSorguSayisi = onceki.aramaSorguSayisi + yeni.aramaSorguSayisi;
+  const aramaAsimMaliyetiUsd = Number((aramaSorguSayisi * GOOGLE_ARAMA_SORGU_BIRIM_USD).toFixed(6));
+  const tokenMaliyetiUsd =
+    onceki.tokenMaliyetiUsd !== null || yeni.tokenMaliyetiUsd !== null
+      ? Number(((onceki.tokenMaliyetiUsd ?? 0) + (yeni.tokenMaliyetiUsd ?? 0)).toFixed(6))
+      : null;
+  return {
+    saglayici: "gemini",
+    model: yeni.model || onceki.model,
+    generationId: yeni.generationId ?? onceki.generationId,
+    maliyet: tokenMaliyetiUsd,
+    tokenMaliyetiUsd,
+    gercekMaliyet: null,
+    girdiToken: onceki.girdiToken + yeni.girdiToken,
+    onbellekGirdiToken: onceki.onbellekGirdiToken + yeni.onbellekGirdiToken,
+    ciktiToken: onceki.ciktiToken + yeni.ciktiToken,
+    akilToken: onceki.akilToken + yeni.akilToken,
+    aracGirdiToken: onceki.aracGirdiToken + yeni.aracGirdiToken,
+    toplamToken: onceki.toplamToken + yeni.toplamToken,
+    aramaSorguSayisi,
+    aramaUcretsizKota: GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA,
+    aramaAsimMaliyetiUsd,
+  };
 }

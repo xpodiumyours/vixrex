@@ -1,17 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
-import { onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
-import { useResmiGorselZemini } from "@/lib/useResmiGorselZemini";
+import { onizlemeKartGorselleri } from "@/lib/faturaOnizlemeGorseli";
 import type { FaturaSatiri } from "./InvoiceToProducts";
 
 interface FaturaDetayCekmecesiProps {
   acik: boolean;
   mod: "kart" | "fark";
   onKapat: () => void;
-  satir?: FaturaSatiri & { satisFiyati?: string; onayli?: boolean };
+  satir?: FaturaSatiri & { satisFiyati?: string; onayli?: boolean; esnafGorselleri?: string[] };
   satirIndex?: number;
   gorselSayisi?: number;
   duzeltmeDegeri?: { model: string; barkod: string; marka: string };
@@ -37,7 +37,6 @@ export function FaturaDetayCekmecesi({
   mod,
   onKapat,
   satir,
-  gorselSayisi = 0,
   duzeltmeDegeri,
   onDuzeltmeDegis,
   onSatirDuzelt,
@@ -48,13 +47,17 @@ export function FaturaDetayCekmecesi({
   farkOzeti,
 }: FaturaDetayCekmecesiProps) {
   const katalog = satir?.katalog ?? null;
-  const gorsel = acik && satir ? onizlemeKartiGorseli(satir.gorsel) : null;
-  const { zeminRengi: cekmeceZeminRengi, onGorselYuklendi: onCekmeceGorselYuklendi } = useResmiGorselZemini({
-    src: gorsel,
-    kayitliZeminRengi: katalog?.gorselZeminRengi,
-    faturaUrunuMu: true,
-    devreDisi: !acik || !gorsel,
-  });
+  const gorseller = acik && satir ? onizlemeKartGorselleri(satir) : [];
+  const gorselAnahtari = gorseller.join("\n");
+  const [aktifIndeks, setAktifIndeks] = useState(0);
+  const [oncekiAnahtar, setOncekiAnahtar] = useState(gorselAnahtari);
+  let gecerliIndeks = aktifIndeks >= 0 && aktifIndeks < gorseller.length ? aktifIndeks : 0;
+  if (gorselAnahtari !== oncekiAnahtar) {
+    setOncekiAnahtar(gorselAnahtari);
+    setAktifIndeks(0);
+    gecerliIndeks = 0;
+  }
+  const gorsel = gorseller[gecerliIndeks] ?? null;
 
   if (!acik) return null;
   const urunBilgileri = katalog
@@ -145,21 +148,44 @@ export function FaturaDetayCekmecesi({
           ) : satir ? (
             <div className="fatura-cekmece-bloklar">
               {gorsel ? (
-                <div
-                  className="fatura-cekmece-gorsel-kutu bg-[#0B1730]"
-                  style={cekmeceZeminRengi ? { backgroundColor: cekmeceZeminRengi } : undefined}
-                >
-                  <Image
-                    src={gorsel}
-                    alt={katalog?.resmiAd || satir.ad}
-                    width={420}
-                    height={260}
-                    unoptimized
-                    onLoad={(event) => {
-                      onCekmeceGorselYuklendi(event.currentTarget);
-                    }}
-                    className="fatura-cekmece-gorsel object-contain"
-                  />
+                <div>
+                  <div className="fatura-cekmece-gorsel-kutu bg-[#0B1730]">
+                    <Image
+                      src={gorsel}
+                      alt={katalog?.resmiAd || satir.ad}
+                      width={420}
+                      height={260}
+                      unoptimized
+                      className="fatura-cekmece-gorsel object-contain"
+                    />
+                  </div>
+                  {gorseller.length > 1 && (
+                    <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                      {gorseller.map((fotoUrl, idx) => (
+                        <button
+                          key={`${fotoUrl}-${idx}`}
+                          type="button"
+                          onClick={() => setAktifIndeks(idx)}
+                          aria-label={`${idx + 1}. fotoğrafı göster`}
+                          aria-pressed={idx === gecerliIndeks}
+                          className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-[#0B1730] transition cursor-pointer ${
+                            idx === gecerliIndeks
+                              ? "border-sky-400 ring-2 ring-sky-400/20"
+                              : "border-white/10 opacity-70 hover:opacity-100"
+                          }`}
+                        >
+                          <Image
+                            src={fotoUrl}
+                            alt={`${katalog?.resmiAd || satir.ad} - ${idx + 1}. fotoğraf`}
+                            fill
+                            sizes="64px"
+                            unoptimized
+                            className="object-contain p-1"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="fatura-cekmece-gorselsiz">Görsel bulunamadı</div>
@@ -192,7 +218,7 @@ export function FaturaDetayCekmecesi({
                     </div>
                     <div className="fatura-cekmece-satir">
                       <span>Hazır görsel</span>
-                      <strong>{gorselSayisi} adet</strong>
+                      <strong>{gorseller.length} adet</strong>
                     </div>
                     {katalog.gorselAdaylari.length > 0 && (
                       <div className="fatura-cekmece-satir">

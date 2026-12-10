@@ -167,4 +167,19 @@ describe("baslangic-kontrol", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("başlangıç haritası bütünlüğü tamam");
   });
+
+  it("AGENTS.md icinden gorsele on/arka piksel ve URL mudahale yasagi silinirse non-zero cikisla reddeder", () => {
+    const { tempRoot } = createTempRepo();
+    const agentsPath = path.join(tempRoot, "AGENTS.md");
+    const temizAgents = fs
+      .readFileSync(agentsPath, "utf8")
+      .replace(/useResmiGorselZemini/g, "removed")
+      .replace(/getImageData/g, "removed")
+      .replace(/image_surface_color/g, "removed");
+    fs.writeFileSync(agentsPath, temizAgents, "utf8");
+
+    const result = runBaslangic(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toContain("AGENTS.md görsele ön/arka piksel ve URL müdahale yasağını içermiyor");
+  });
 });
