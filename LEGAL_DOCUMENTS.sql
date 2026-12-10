@@ -1,122 +1,125 @@
--- Vixrex Yasal Belgeler (Aktif Versiyon)
--- Tarih: 2026-07-07
--- Durum: Şirket bilgileri eklenecek
+-- Vixrex Yasal Belgeler (Aktif Protokol Uyumlu Versiyon)
+-- Tarih: 2026-12-10
+-- Kapsam: Ham Fatura / Sevk İrsaliyesi Arşivsiz İmha + 14 Gün Misafir / 90 Gün Üretici Pilot Kuralı
+
+UPDATE public.legal_documents
+SET is_active = false
+WHERE is_active = true
+  AND document_type IN ('privacy', 'terms', 'consent', 'dataDeletion', 'data-deletion');
 
 -- ============================================
--- 1. GİZLİLİK VE KVKK POLİTİKASI
+-- 1. KVKK AYDINLATMA METNİ
 -- ============================================
 
 INSERT INTO public.legal_documents (
-  document_type, version, title, subtitle, sections, is_active, effective_at
+  document_type, version, title, subtitle, sections, content_hash, is_active, effective_at
 )
 VALUES
 (
   'privacy',
-  'privacy-2026-07-07-v1',
-  'Gizlilik ve KVKK Politikası',
-  'Kişisel verilerin işlenmesine ilişkin aydınlatma metni.',
-  '[
+  'privacy-2026-12-10',
+  'KVKK Aydınlatma Metni',
+  'Son güncelleme: 10 Aralık 2026 · Veri Sorumlusu: Aksakal Ticaret',
+  $json$[
     {
-      "title": "Veri Sorumlusu",
-      "body": "Vixrex kapsamında kişisel verileriniz [ŞİRKET ÜNVANI] tarafından veri sorumlusu sıfatıyla işlenir. Adres: [ADRES]. E-posta: [E-POSTA]."
+      "title": "1. Veri Sorumlusu",
+      "body": "6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) uyarınca veri sorumlusu Aksakal Ticaret (Yetkili: Furkan Aksakal, Adres: Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul, E-posta: destek@vixrex.com, Telefon: 0542 180 25 73) olup kişisel verileriniz aşağıda açıklanan kapsamda işlenmektedir."
     },
     {
-      "title": "İşlenen Veriler",
-      "body": "Vitrin adı, açıklama, kategori, adres, il/ilçe, konum, iletişim bilgileri (telefon, WhatsApp), sosyal bağlantılar, logo, galeri görselleri, ürün ve hizmet bilgileri, çalışma saatleri, hesap bilgileri (e-posta, şifre hash), teknik kayıtlar (IP, cihaz bilgisi, oturum geçmişi) işlenebilir."
+      "title": "2. Veri Sorumlusu / Veri İşleyen Rol Ayrımı",
+      "body": "Vixrex kullanan işletmelerin kendi vitrinleri, randevu formları veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verileri (müşteri adı, telefonu, randevu notları vb.) bakımından veri sorumlusu ilgili işletmedir; Aksakal Ticaret yalnızca teknik altyapı sağlayan veri işleyen konumundadır. İşletmelerin kendi müşterilerine karşı 6698 sayılı KVKK kapsamındaki aydınlatma ve açık rıza yükümlülüklerini yerine getirmemesinden doğacak her türlü hukuki ve idari sorumluluk ilgili işletmeye aittir."
     },
     {
-      "title": "İşleme Amaçları",
-      "body": "Kişisel verileriniz şu amaçlarla işlenir: (1) Vitrin oluşturma ve yönetme hizmetinin sunulması, (2) Müşterilerinizin sizi bulmasını sağlamak, (3) Randevu yönetimi, (4) Platform güvenliğinin sağlanması, (5) Yasal yükümlülüklerin yerine getirilmesi."
+      "title": "3. İşlenen Kişisel Veriler ve Fatura / İrsaliye Gizliliği",
+      "body": "Hesap ve oturum bilgileri (Google girişi openid, email, profile kapsamları ile alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; ücretsiz denemede anonim/misafir oturum kimliği), işletme ve vitrin bilgileri (işletme adı, adres, telefon, WhatsApp numarası, çalışma saatleri, ürün/hizmet katalogları), abonelik ve ödeme işlem kayıtları ile teknik güvenlik kayıtları işlenmektedir. Fatura ve fiyatsız sevk irsaliyesi görselleri/PDF belgeleri yalnızca ürün satırlarını ayrıştırmak için işlenir; toptan alış fiyatı, özel iskonto, VKN/TCKN ve ETTN bilgileri tüketici vitrinine yansıtılmaz. Ürün kartları onaylandığında veya işlem iptal edilerek sonlandırıldığında ham fatura/irsaliye görüntüsü arşivlenmeksizin kalıcı olarak silinir."
     },
     {
-      "title": "Hukuki Sebep",
-      "body": "Veri işlemenin hukuki sebepleri: (1) Sözleşmenin ifası (KVKK m.5/2-c), (2) Açık rıza (KVKK m.5/1), (3) Meşru menfaat (KVKK m.5/2-f) - platform güvenliği için."
+      "title": "4. Mobil Uygulama İzinleri",
+      "body": "Vixrex mobil uygulaması yalnızca kullanıcının açıkça başlattığı işlemler için Kamera (ürün, vitrin ve fatura/sevk irsaliyesi fotoğrafı çekimi), Ön Plan Konum (işletme adresinin haritada işaretlenmesi; arka planda sürekli konum takibi yapılmaz) ve Bildirim (randevu, işlem ve sistem bildirimleri) izinlerini kullanır."
     },
     {
-      "title": "Veri Saklama Süresi",
-      "body": "Hesabınız aktif olduğu sürece verileriniz saklanır. Hesap silindiğinde tüm veriler 30 gün içinde kalıcı olarak silinir. Zorunlu yasal saklama süreleri hariç."
+      "title": "5. İşleme Amaçları ve Hukuki Sebepler",
+      "body": "Kişisel verileriniz; üyelik ve vitrin hizmetlerinin sunulması, fatura/irsaliye belgelerinden yalnızca ürün satırlarının ayrıştırılarak katalog taslaklarının hazırlanması, abonelik ve ödeme süreçlerinin yürütülmesi, bilgi güvenliği ve kötüye kullanımın önlenmesi ile yasal yükümlülüklerin yerine getirilmesi amaçlarıyla KVKK Madde 5/2-a, 5/2-c, 5/2-ç, 5/2-f ve gerekli hâllerde Madde 5/1 (açık rıza) hukuki sebeplerine dayanılarak işlenmektedir."
     },
     {
-      "title": "Üçüncü Taraf Aktarımı",
-      "body": "Verileriniz şu üçüncü taraflarla paylaşılabilir: (1) Supabase - veritabanı ve barındırma hizmeti, (2) Vercel - web barındırma hizmeti, (3) Google - harita ve konum hizmetleri. Üçüncü taraflar yalnızca hizmetin sunulması amacıyla veri işler."
+      "title": "6. Yurt Dışına Aktarım",
+      "body": "Hizmetin sunulabilmesi için bulut barındırma, veritabanı, kimlik doğrulama, belge ayrıştırma, bildirim ve ödeme altyapısı sağlayıcıları (Supabase, Vercel, Cloudflare, Google, OneSignal, PayTR ve Google Play) ile çalışılmaktadır. Yurt dışında bulunan altyapı sağlayıcılarına aktarımlar, KVKK Madde 9 kapsamında öngörülen uygun güvenceler veya ilgili kişinin açık rızası çerçevesinde gerçekleştirilmektedir."
     },
     {
-      "title": "Instagram Entegrasyonu",
-      "body": "Instagram hesabınızı bağlamanız halinde, yalnızca açıkça izin verdiğiniz veriler Meta/Instagram APIleri üzerinden işlenir. Bu kapsamda kullanıcı adınız, hesap türünüz, izin kapsamları, medya içerikleriniz işlenebilir. Token bilgileriniz sunucu tarafında şifreli saklanır. Bağlantıyı kestiğinizde token bilgileriniz silinir."
+      "title": "7. Saklama Süreleri, Ham Belge İmhası ve 14 Gün / 90 Gün Pilot Kuralı",
+      "body": "Fatura ve fiyatsız sevk irsaliyesi görselleri/PDF belgeleri yalnızca ürün satırlarını ayrıştırmak için işlenir; toptan alış fiyatı, özel iskonto, VKN/TCKN ve ETTN bilgileri tüketici vitrinine yansıtılmaz. Ürün kartları onaylandığında veya işlem iptal edilerek sonlandırıldığında ham fatura/irsaliye görüntüsü arşivlenmeksizin kalıcı olarak silinir. Hesaba bağlanmamış geçici misafir deneme vitrinleri 14 gün sonunda otomatik olarak temizlenir; buna karşılık Google hesabına bağlanmış işletmelerde ve 90 günlük Üretici Pilot Uygulaması kapsamındaki işletmelerde süre sonunda ücretli pakete geçilmese dahi vitrin cezai biçimde silinmez, işletmenin tercihiyle ücretsiz temel vitrin katmanı sınırına (10 ürün kartı) çekilerek açık kalmaya devam eder veya işletme talebiyle kapatılır. İşlem güvenliği ve erişim log kayıtları 12 ay, vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar 5 yıl ve Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler 10 yıl süreyle saklanır; süre sonunda silinir, yok edilir veya anonim hâle getirilir."
     },
     {
-      "title": "Çerezler",
-      "body": "Platformumuz temel oturum çerezleri kullanır. Üçüncü taraf çerez veya izleme teknolojisi kullanılmaz. Oturum çerezleri yalnızca giriş işlemleriniz için gereklidir."
-    },
-    {
-      "title": "Haklarınız (KVKK m.11)",
-      "body": "KVKK kapsamında şu haklara sahipsiniz: (1) Kişisel verilerinizin işlenip işlenmediğini öğrenme, (2) İşlenen verileriniz hakkında bilgi talep etme, (3) İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, (4) Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme, (5) Eksik veya yanlış işlenmiş verilerin düzeltilmesini isteme, (6) Verilerinizin silinmesini veya yok edilmesini isteme, (7) Aktarıldığı üçüncü kişilere bildirilmesini isteme, (8) Otomatik sistemlerle analiz edilmesine itiraz etme, (9) Zarara uğramanız halinde tazminat talep etme."
-    },
-    {
-      "title": "Talepleriniz İçin",
-      "body": "KVKK kapsamındaki taleplerinizi [E-POSTA] adresine gönderebilirsiniz. Talebiniz 30 gün içinde yanıtlanır. Kimlik doğrulaması yapılabilir."
-    },
-    {
-      "title": "Değişiklikler",
-      "body": "Bu politika güncellendiğinde platform üzerinden bildirilir. Güncel politika her zaman erişilebilir olacaktır."
+      "title": "8. KVKK Madde 11 Kapsamındaki Haklarınız ve Başvuru",
+      "body": "KVKK Madde 11 uyarınca; kişisel verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amaca uygun kullanılıp kullanılmadığını öğrenme, yurt içi veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini isteme, şartları oluştuğunda silinmesini veya yok edilmesini ve bu işlemin aktarılan üçüncü kişilere bildirilmesini isteme, münhasıran otomatik sistemler ile analiz sonucu aleyhinize çıkan sonuca itiraz etme, kanuna aykırı işleme nedeniyle zararın giderilmesini talep etme ve başvurunuzun reddi veya yanıtsız kalması hâlinde Kişisel Verileri Koruma Kurulu'na şikâyette bulunma haklarına sahipsiniz. Başvurularınızı destek@vixrex.com adresine iletebilirsiniz; talepleriniz en geç 30 gün içinde ücretsiz sonuçlandırılır."
     }
-  ]'::jsonb,
+  ]$json$::jsonb,
+  encode(sha256('privacy-2026-12-10'::bytea), 'hex'),
   true,
   NOW()
 )
 ON CONFLICT (document_type, version) DO NOTHING;
 
 -- ============================================
--- 2. KULLANIM ŞARTLARI
+-- 2. KULLANIM ŞARTLARI VE TİCARİ KOŞULLAR
 -- ============================================
 
 INSERT INTO public.legal_documents (
-  document_type, version, title, subtitle, sections, is_active, effective_at
+  document_type, version, title, subtitle, sections, content_hash, is_active, effective_at
 )
 VALUES
 (
   'terms',
-  'terms-2026-07-07-v1',
-  'Kullanım Şartları',
-  'Vixrex platform kullanım kuralları ve koşulları.',
-  '[
+  'terms-2026-12-10',
+  'Kullanım Şartları ve Ticari Koşullar',
+  'Son güncelleme: 10 Aralık 2026 · Aksakal Ticaret',
+  $json$[
     {
-      "title": "Platform Niteliği",
-      "body": "Vixrex, küçük işletmelerin ürünlerini, hizmetlerini ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir platformdur. Platform yalnızca vitrin oluşturma ve yönetme hizmeti sunar; satış, ödeme veya kargo işlemi yapmaz."
+      "title": "1. Taraflar ve Hizmet",
+      "body": "Bu Kullanım Şartları, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret (Furkan Aksakal — destek@vixrex.com) ile Vixrex platformunu kullanan işletme veya bireysel kullanıcı arasında akdedilmiştir. Vixrex bir yazılım hizmeti (SaaS) platformudur; pazaryeri değildir ve kullanıcıların kendi müşterileriyle gerçekleştirdiği satış, tahsilat, kargo, iade veya garanti süreçlerine taraf değildir."
     },
     {
-      "title": "Hesap Oluşturma",
-      "body": "Platformu kullanmak için geçerli bir e-posta adresi ile hesap oluşturmanız gerekir. Hesap güvenliği sizin sorumluluğunuzdadır. Hesabınızın yetkisiz kullanımını fark ettiğinizde hemen bize bildirmelisiniz."
+      "title": "2. Hesap ve Kullanım",
+      "body": "Kullanıcı hesap oluştururken doğru ve güncel bilgi vermekle, hesap güvenliğini sağlamakla yükümlüdür. Her hesap tek bir vitrin için kullanılır; hesapların Aksakal Ticaret'in yazılı onayı olmaksızın üçüncü kişilere yetkisiz devri yasaktır."
     },
     {
-      "title": "Kullanıcı Yükümlülükleri",
-      "body": "Kullanıcı olarak şu yükümlülükleri kabul edersiniz: (1) Doğru ve güncel bilgi sağlamak, (2) Hukuka uygun içerik paylaşmak, (3) Başkalarının haklarını ihlal etmemek, (4) Platformu kötüye kullanmamak, (5) Diğer kullanıcılara saygılı olmak."
+      "title": "3. Fatura / Sevk İrsaliyesi İşleme, Ticari Sır Koruması ve Ham Belge İmhası",
+      "body": "Fatura ve fiyatsız sevk irsaliyesi görselleri/PDF belgeleri yalnızca ürün satırlarını ayrıştırmak için işlenir; toptan alış fiyatı, özel iskonto, VKN/TCKN ve ETTN bilgileri tüketici vitrinine yansıtılmaz. Ürün kartları onaylandığında veya işlem iptal edilerek sonlandırıldığında ham fatura/irsaliye görüntüsü arşivlenmeksizin kalıcı olarak silinir."
     },
     {
-      "title": "İçerik Sorumluluğu",
-      "body": "Paylaştığınız tüm içeriklerden (ürün, hizmet, fiyat, görsel, açıklama) siz sorumlusunuz. Hukuka aykırı, yanıltıcı veya yanıltıcı içerik paylaşmak yasaktır. Vixrex, uygunsuz içerikleri kaldırma hakkını saklı tutar."
+      "title": "4. Ücretlendirme, Zam Oranları ve Fiyat Güncelleme Hakkı",
+      "body": "Vixrex tarafından sunulan ücretli paketlerde sabit fiyat, ömür boyu fiyat kilidi veya tavan zam oranı taahhüdü yoktur. Aksakal Ticaret; enflasyon oranları, döviz kuru hareketleri, bulut/sunucu/depolama giderleri, belge işleme maliyetleri, vergi/KDV/stopaj artışları ve paket kapsamı değişikliklerine göre abonelik ücretlerini güncelleme hakkına sahiptir. Fiyat güncellemeleri en az 30 gün önceden bildirilir; ödenmiş mevcut dönem korunur, yeni döneme geçen kullanıcı güncel fiyatı kabul etmiş sayılır."
     },
     {
-      "title": "Fikri Mülkiyet",
-      "body": "Vixrex logosu, tasarımı ve yazılımı [ŞİRKET ÜNVANI]'na aittir. Kullanıcılar, kendi içeriklerinin fikri mülkiyet haklarını korur. Vixrex, kullanıcı içeriklerini yalnızca platform hizmetini sunmak amacıyla kullanır."
+      "title": "5. Platform Komisyonları ve Kanal Bazlı Fiyatlandırma",
+      "body": "Aksakal Ticaret, Web/PayTR ile Google Play ve App Store satış kanalları arasında farklı fiyatlandırma uygulama hakkına sahiptir. Uygulama mağazası komisyonları, ödeme kuruluşu kesintileri ve vergi artışları ilgili satış kanalının fiyatına yansıtılabilir. Kampanya ve lansman indirimleri tek seferlik olup kalıcı kazanılmış hak doğurmaz."
     },
     {
-      "title": "Sorumluluk Sınırı",
-      "body": "Vixrex: (1) Kullanıcı içeriklerinin doğruluğundan sorumlu değildir, (2) Üçüncü taraf hizmetlerinden kaynaklanan arızalardan sorumlu değildir, (3) Kullanıcılar arasındaki anlaşmazlıklara karışmaz, (4) Dolaylı veya sonuç zararlarından sorumlu değildir."
+      "title": "6. Adil Kullanım ve Altyapı Kota Koruması",
+      "body": "Fatura/irsaliye okuma, vitrin yönetim araçları, görsel depolama, veri trafiği ve bildirim gönderimi özellikleri paket bazlı adil kullanım kotalarına tabidir. Kota aşımı veya otomasyon kullanımı tespitinde Aksakal Ticaret ek paket talep etme, geçici hız sınırlama veya aşımı durdurma hakkını saklı tutar."
     },
     {
-      "title": "Hesap Askıya Alma ve Sonlandırma",
-      "body": "Vixrex, kuralları ihlal eden hesapları askıya alma veya sonlandırma hakkını saklı tutar. Kullanıcı kendi hesabını istediği zaman silebilir. Hesap silindiğinde tüm veriler kalıcı olarak silinir."
+      "title": "7. Abonelik Süresi, 14 Gün Misafir Denemesi ve 90 Gün Üretici Pilot Kuralı",
+      "body": "Web/PayTR aboneliklerinde iptal talebi dönem sonunda hüküm ifade eder ve kullanılmış dönemler için ücret iadesi yapılmaz. Google Play üzerinden alınan aboneliklerin yönetim, yenileme, iptal ve iade süreçleri Google Play kurallarına tabidir. Hesaba bağlanmamış geçici misafir deneme vitrinleri 14 gün sonunda otomatik olarak temizlenir; buna karşılık Google hesabına bağlanmış işletmelerde ve 90 günlük Üretici Pilot Uygulaması kapsamındaki işletmelerde süre sonunda ücretli pakete geçilmese dahi vitrin cezai biçimde silinmez, işletmenin tercihiyle ücretsiz temel vitrin katmanı sınırına (10 ürün kartı) çekilerek açık kalmaya devam eder veya işletme talebiyle kapatılır."
     },
     {
-      "title": "Değişiklikler",
-      "body": "Bu şartlar güncellendiğinde kullanıcılar bilgilendirilir. Güncel şartları kabul etmeyen kullanıcılar hesaplarını silebilir."
+      "title": "8. Fikri Mülkiyet, Marka ve Hak Devri Yasağı",
+      "body": "Vixrex adı, logosu, alan adları, yazılım kaynak kodları, arayüzü, veri yapısı ve tüm geliştirmeler münhasıran Aksakal Ticaret'e aittir. Ayrı ve açık bir yazılı sözleşme imzalanmadıkça fikri mülkiyet devri, ortaklık, münhasırlık veya kaynak kodu hakkı doğmaz."
     },
     {
-      "title": "Uyuşmazlıklar",
-      "body": "Bu şartlardan doğan uyuşmazlıklarda İstanbul mahkemeleri ve icra daireleri yetkilidir."
+      "title": "9. İçerik Sorumluluğu, KVKK Rol Ayrımı ve Rücu Hakkı",
+      "body": "Vitrinlerde yayımlanan satış fiyatı, ürün, görsel, marka, telif ve yasal uygunluktan; ayrıca vitrin üzerinden toplanan son müşteri verilerinde 6698 sayılı KVKK yükümlülüklerinden münhasıran kullanıcı sorumludur. Kullanıcının ihlali nedeniyle Aksakal Ticaret aleyhine kesilecek idari para cezası, tazminat ve yargılama giderleri ilgili kullanıcıya rücu edilir."
+    },
+    {
+      "title": "10. Hizmetin Askıya Alınması, Süreklilik ve Sorumluluğun Sınırı",
+      "body": "Kullanım şartlarının ihlali, ödeme temerrüdü veya güvenlik tehdidi hâlinde Aksakal Ticaret hesabı veya vitrini askıya alabilir ya da sözleşmeyi feshedebilir. Google, Supabase, Vercel, Cloudflare, PayTR, OneSignal ve Instagram kaynaklı kesintiler ile dolaylı zararlardan Aksakal Ticaret sorumlu değildir; toplam mali sorumluluk zarardan önceki son 12 ayda ödenen net hizmet bedeliyle sınırlıdır."
+    },
+    {
+      "title": "11. Uyuşmazlık, Delil Sözleşmesi ve Uygulanacak Hukuk",
+      "body": "Bu sözleşme Türkiye Cumhuriyeti hukukuna tabidir. HMK Madde 193 kapsamında Vixrex sistem ve ödeme kayıtları kesin delil niteliğindedir. Tacir ve işletme kullanıcılar bakımından İstanbul Anadolu Mahkemeleri ve İcra Daireleri münhasıran yetkilidir; tüketici sıfatına sahip kullanıcıların yasal hakları saklıdır. İletişim: destek@vixrex.com · 0542 180 25 73."
     }
-  ]'::jsonb,
+  ]$json$::jsonb,
+  encode(sha256('terms-2026-12-10'::bytea), 'hex'),
   true,
   NOW()
 )
@@ -127,32 +130,29 @@ ON CONFLICT (document_type, version) DO NOTHING;
 -- ============================================
 
 INSERT INTO public.legal_documents (
-  document_type, version, title, subtitle, sections, is_active, effective_at
+  document_type, version, title, subtitle, sections, content_hash, is_active, effective_at
 )
 VALUES
 (
   'consent',
-  'consent-2026-07-07-v1',
-  'Açık Rıza Beyanı',
-  'Vitrin bilgilerinin kamuya açık yayınlanmasına ilişkin rıza.',
-  '[
+  'consent-2026-12-10',
+  'Açık Rıza Metni',
+  'Son güncelleme: 10 Aralık 2026 · Aksakal Ticaret',
+  $json$[
     {
-      "title": "Yayınlama Açık Rızası",
-      "body": "Vitrin oluştururken paylaştığım mağaza adı, açıklama, kategori, adres, konum, iletişim bilgileri, sosyal bağlantılar, logo, galeri, ürün, hizmet ve çalışma saatlerinin Vixrex üzerindeki dijital vitrinimde kamuya açık şekilde yayınlanmasına açık rıza veriyorum."
+      "title": "1. Yurt Dışına Aktarım Rızası",
+      "body": "Vixrex hizmetlerinin sunulabilmesi amacıyla kimlik doğrulama, bulut barındırma, veritabanı, belge ayrıştırma, bildirim ve ödeme altyapısı sağlayan yurt dışı merkezli teknoloji tedarikçilerine (Google, Supabase, Vercel, Cloudflare, OneSignal) kişisel verilerimin 6698 sayılı KVKK Madde 9 kapsamında aktarılmasına açık rıza veriyorum."
     },
     {
-      "title": "Verilerin Görünürlüğü",
-      "body": "Yayınlanan vitrin bilgileri herkese açıktır ve Keşfet bölümünde, QR kod ile veya doğrudan link ile görüntülenebilir. Bu bilgiler arama motorları tarafından indekslenebilir."
+      "title": "2. Yayınlama Rızası",
+      "body": "Vixrex üzerinde oluşturduğum vitrin sayfasının, işletme adı, adres, iletişim/WhatsApp bilgileri, ürün ve hizmet görselleri ile satış fiyatı içeriklerinin herkese açık olarak yayımlanmasına ve arama/paylaşım bağlantıları üzerinden erişilebilir olmasına açık rıza veriyorum."
     },
     {
-      "title": "Geri Çekme Hakkı",
-      "body": "Bu rızamı her zaman geri çekebilirim. Rıza geri çekildiğinde vitrinim yayından kaldırılır ancak verilerim hesabım silinene kadar saklanır."
-    },
-    {
-      "title": "Rıza Olmadan Kullanım",
-      "body": "Bu rızayı vermediğimde yerel taslağımı düzenleyebileceğimi ancak herkese açık vitrin yayınlayamayacağımı biliyorum."
+      "title": "3. Fatura / Sevk İrsaliyesi Ayrıştırma ve Arşivsiz İmha Bilgilendirmesi",
+      "body": "Uygulama üzerinden yüklediğim fatura, fiyatsız sevk irsaliyesi ve ürün görsellerinin yalnızca ürün satırlarını ayrıştırmak ve katalog taslakları oluşturmak amacıyla işlenmesine açık rıza veriyorum. Fatura ve fiyatsız sevk irsaliyesi görselleri/PDF belgeleri yalnızca ürün satırlarını ayrıştırmak için işlenir; toptan alış fiyatı, özel iskonto, VKN/TCKN ve ETTN bilgileri tüketici vitrinine yansıtılmaz. Ürün kartları onaylandığında veya işlem iptal edilerek sonlandırıldığında ham fatura/irsaliye görüntüsü arşivlenmeksizin kalıcı olarak silinir."
     }
-  ]'::jsonb,
+  ]$json$::jsonb,
+  encode(sha256('consent-2026-12-10'::bytea), 'hex'),
   true,
   NOW()
 )
@@ -163,32 +163,29 @@ ON CONFLICT (document_type, version) DO NOTHING;
 -- ============================================
 
 INSERT INTO public.legal_documents (
-  document_type, version, title, subtitle, sections, is_active, effective_at
+  document_type, version, title, subtitle, sections, content_hash, is_active, effective_at
 )
 VALUES
 (
   'dataDeletion',
-  'data-deletion-2026-07-07-v1',
+  'data-deletion-2026-12-10',
   'Hesap ve Veri Silme',
   'Hesap, vitrin ve kişisel verilerin silinmesine ilişkin bilgilendirme.',
-  '[
+  $json$[
     {
-      "title": "Hesap Silme",
-      "body": "Hesabınızı uygulama içinden silebilirsiniz. Hesap silindiğinde tüm verileriniz (vitrin, ürün, galeri, randevu geçmişi) 30 gün içinde kalıcı olarak silinir."
+      "title": "Uygulama İçinden Silme ve Ham Belge İmhası",
+      "body": "Hesap ve Veri Yönetimi ekranından vitrininizi yayından kaldırabilir, vitrininizi kalıcı olarak silebilir veya hesabınızı tüm verileriyle birlikte silebilirsiniz. Fatura ve fiyatsız sevk irsaliyesi görselleri/PDF belgeleri yalnızca ürün satırlarını ayrıştırmak için işlenir; toptan alış fiyatı, özel iskonto, VKN/TCKN ve ETTN bilgileri tüketici vitrinine yansıtılmaz. Ürün kartları onaylandığında veya işlem iptal edilerek sonlandırıldığında ham fatura/irsaliye görüntüsü arşivlenmeksizin kalıcı olarak silinir."
     },
     {
-      "title": "Veri Silme Talebi",
-      "body": "Hesap silme dışında ek veri silme talebiniz varsa [E-POSTA] adresine yazabilirsiniz. Talebiniz 30 gün içinde değerlendirilir."
+      "title": "Silinen Veriler ve 14 Gün / 90 Gün Pilot Kuralı",
+      "body": "Hesap silindiğinde; giriş hesabınız, vitrininiz, ürünleriniz, blog yazılarınız, randevu kayıtlarınız, galeri görselleriniz ve bağlantılı kayıtlarınız silinir. Hesaba bağlanmamış geçici misafir deneme vitrinleri 14 gün sonunda otomatik olarak temizlenir; buna karşılık Google hesabına bağlanmış işletmelerde ve 90 günlük Üretici Pilot Uygulaması kapsamındaki işletmelerde süre sonunda ücretli pakete geçilmese dahi vitrin cezai biçimde silinmez, işletmenin tercihiyle ücretsiz temel vitrin katmanı sınırına (10 ürün kartı) çekilerek açık kalmaya devam eder veya işletme talebiyle kapatılır. Vergi ve ticaret mevzuatı gereği saklanması zorunlu olan faturalandırma ve muhasebe kayıtları, ilgili yasal süreler boyunca saklanmaya devam eder."
     },
     {
-      "title": "Silinmeyen Veriler",
-      "body": "Yasal yükümlülükler kapsamında bazı veriler belirli sürelerle saklanabilir (fatura, muhasebe kayıtları). Bu veriler yalnızca yasal zorunluluk kapsamında saklanır."
-    },
-    {
-      "title": "Silme Sonrası",
-      "body": "Veriler silindikten sonra geri yükleme mümkün değildir. Public vitrin linkiniz artık çalışmayacaktır."
+      "title": "E-posta ile Talep",
+      "body": "Uygulamaya erişemiyorsanız destek@vixrex.com adresine talebinizi iletebilirsiniz. Kimliğinizin doğrulanmasının ardından talep en geç 30 gün içinde sonuçlandırılır."
     }
-  ]'::jsonb,
+  ]$json$::jsonb,
+  encode(sha256('data-deletion-2026-12-10'::bytea), 'hex'),
   true,
   NOW()
 )

@@ -21,6 +21,7 @@ import {
   faturaTaslakYanitiniHazirla,
 } from "@/lib/faturaOtomatikTaslakKaydi";
 import { faturaTaslaklari } from "@/lib/faturaTaslagi";
+import { hamFaturaBelgesiniImhaEt } from "./hamBelgeImha";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -268,5 +269,164 @@ export async function PUT(request: NextRequest) {
   return cerezleDon(
     NextResponse.json({ tamam: true, kaydedilen: guncellemeler.length }),
     yetki.yeniOturumCerez,
+  );
+}
+
+export async function DELETE(request: NextRequest) {
+  let govde: { slug?: unknown; editToken?: unknown; islemKimligi?: unknown } | null = null;
+  const icerikTuru = request.headers.get("content-type") ?? "";
+  if (icerikTuru.includes("application/json")) {
+    govde = (await request.json().catch(() => null)) as {
+      slug?: unknown;
+      editToken?: unknown;
+      islemKimligi?: unknown;
+    } | null;
+  }
+
+  const slug =
+    (request.nextUrl.searchParams.get("slug") ?? "").trim() ||
+    (typeof govde?.slug === "string" ? govde.slug.trim() : "");
+  const islemKimligi =
+    (request.nextUrl.searchParams.get("islemKimligi") ?? "").trim() ||
+    (typeof govde?.islemKimligi === "string" ? govde.islemKimligi.trim() : "");
+  const editToken =
+    (request.headers.get("x-vixrex-edit-token") ?? "").trim() ||
+    (request.nextUrl.searchParams.get("editToken") ?? "").trim() ||
+    (typeof govde?.editToken === "string" ? govde.editToken.trim() : "");
+
+  if (!KIMLIK.test(islemKimligi)) {
+    return NextResponse.json({ hata: "İşlem kimliği geçersiz." }, { status: 422 });
+  }
+
+  const yetki = await sahipYetkisi(slug, editToken, request.headers.get("authorization"));
+  if (!yetki.tamam) return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
+  const yeniCerez = yetki.yeniOturumCerez;
+
+  const admin = getSupabaseAdmin();
+  const limitSonucu = await admin.rpc("consume_assistant_request", {
+    p_client_key: `fatura_islem:${yetki.storeId}`,
+    p_max_requests: ISLEM_OKUMA_SAATLIK_LIMIT,
+    p_window_seconds: PENCERE_SANIYE,
+  });
+  const limit = Array.isArray(limitSonucu.data) ? limitSonucu.data[0] : limitSonucu.data;
+  if (limitSonucu.error || typeof limit?.allowed !== "boolean") {
+    return cerezleDon(
+      NextResponse.json(
+        { hata: "Fatura işlemi geçici olarak kullanılamıyor. Bir dakika sonra tekrar dene." },
+        { status: 503, headers: { "Retry-After": "60" } },
+      ),
+      yeniCerez,
+    );
+  }
+  if (!limit.allowed) {
+    return cerezleDon(
+      NextResponse.json(
+        { hata: `Çok fazla fatura sorgusu yaptın. ${limit.retry_after_seconds} sn sonra dene.` },
+        { status: 429, headers: { "Retry-After": String(limit.retry_after_seconds ?? 60) } },
+      ),
+      yeniCerez,
+    );
+  }
+
+  const mevcutIs = await admin
+    .from("invoice_jobs")
+    .select("id")
+    .eq("id", islemKimligi)
+    .eq("store_id", yetki.storeId)
+    .maybeSingle();
+  if (mevcutIs.error) {
+    return cerezleDon(
+      NextResponse.json({ hata: "Fatura işlemi doğrulanamadı. Tekrar dene." }, { status: 503 }),
+      yeniCerez,
+    );
+  }
+  if (!mevcutIs.data?.id) {
+    return cerezleDon(NextResponse.json({ hata: "İşlem bulunamadı." }, { status: 404 }), yeniCerez);
+  }
+
+  let bagliUrunIdleri: string[] = [];
+  try {
+    const satirlar = await admin
+      .from("invoice_job_lines")
+      .select("product_id")
+      .eq("job_id", islemKimligi);
+    if (Array.isArray(satirlar.data)) {
+      bagliUrunIdleri = [
+        ...new Set(
+          satirlar.data
+            .map((satir) => (satir?.product_id ? String(satir.product_id).trim() : ""))
+            .filter(Boolean),
+        ),
+      ];
+    }
+  } catch {
+    bagliUrunIdleri = [];
+  }
+
+  await hamFaturaBelgesiniImhaEt({
+    admin,
+    storeId: yetki.storeId,
+    slug: yetki.slug,
+    islemKimlikleri: [islemKimligi],
+    veritabaniKaydiSilinecekMi: true,
+  });
+
+  try {
+    await admin
+      .from("invoice_provider_runs")
+      .delete()
+      .eq("job_id", islemKimligi)
+      .eq("store_id", yetki.storeId);
+  } catch {
+    // Opsiyonel saglayici tablosu.
+  }
+
+  const { error: isSilmeHatasi } = await admin
+    .from("invoice_jobs")
+    .delete()
+    .eq("id", islemKimligi)
+    .eq("store_id", yetki.storeId);
+  if (isSilmeHatasi) {
+    return cerezleDon(
+      NextResponse.json({ hata: "Fatura işlemi silinemedi. Tekrar dene." }, { status: 503 }),
+      yeniCerez,
+    );
+  }
+
+  if (bagliUrunIdleri.length > 0) {
+    try {
+      let baskaIseBagli = new Set<string>();
+      const digerBaglar = await admin
+        .from("invoice_job_lines")
+        .select("product_id")
+        .in("product_id", bagliUrunIdleri);
+      if (Array.isArray(digerBaglar.data)) {
+        baskaIseBagli = new Set(
+          digerBaglar.data
+            .map((satir) => (satir?.product_id ? String(satir.product_id).trim() : ""))
+            .filter(Boolean),
+        );
+      }
+      const silinecekTaslaklar = bagliUrunIdleri.filter((id) => !baskaIseBagli.has(id));
+      if (silinecekTaslaklar.length > 0) {
+        await admin
+          .from("products")
+          .delete()
+          .eq("store_id", yetki.storeId)
+          .in("id", silinecekTaslaklar)
+          .eq("is_visible", false)
+          .eq("source_type", "invoice");
+      }
+    } catch {
+      // Yalniz gorunmez yetim taslak temizligi; ana silme basarili tamamlandi.
+    }
+  }
+
+  return cerezleDon(
+    NextResponse.json(
+      { tamam: true, silindi: true, islemKimligi, hamBelgeImhaEdildi: true },
+      { headers: { "Cache-Control": "private, no-store" } },
+    ),
+    yeniCerez,
   );
 }
