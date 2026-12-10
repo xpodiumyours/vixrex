@@ -167,17 +167,6 @@ export function CatalogProductImage(props: {
 
   return (
     <>
-      {!isService ? (
-        <Image
-          src={imgSrc}
-          alt=""
-          aria-hidden="true"
-          fill
-          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-          onError={() => setHasError(true)}
-          className="scale-110 object-cover opacity-30 blur-xl"
-        />
-      ) : null}
       <Image
         src={imgSrc}
         alt={alt}
@@ -492,7 +481,7 @@ export default function ProductCatalog({
                 aria-label={`${kartBasligi} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
               >
                 <div
-                  className="urun-karti-gorsel relative flex h-[155px] w-full items-center justify-center overflow-hidden bg-[#0B1730] sm:h-[185px] lg:h-[210px]"
+                  className={`urun-karti-gorsel relative flex h-[155px] w-full items-center justify-center overflow-hidden ${isService ? "bg-[#0B1730]" : "bg-white"} sm:h-[185px] lg:h-[210px]`}
                   style={{ minHeight: "140px" }}
                 >
                   <CatalogProductImage
