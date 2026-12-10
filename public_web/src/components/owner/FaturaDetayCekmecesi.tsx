@@ -4,6 +4,7 @@ import Image from "next/image";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
+import { useResmiGorselZemini } from "@/lib/useResmiGorselZemini";
 import type { FaturaSatiri } from "./InvoiceToProducts";
 
 interface FaturaDetayCekmecesiProps {
@@ -46,10 +47,16 @@ export function FaturaDetayCekmecesi({
   islemKimligiVar = false,
   farkOzeti,
 }: FaturaDetayCekmecesiProps) {
-  if (!acik) return null;
-
   const katalog = satir?.katalog ?? null;
-  const gorsel = satir ? onizlemeKartiGorseli(satir.gorsel) : null;
+  const gorsel = acik && satir ? onizlemeKartiGorseli(satir.gorsel) : null;
+  const { zeminRengi: cekmeceZeminRengi, onGorselYuklendi: onCekmeceGorselYuklendi } = useResmiGorselZemini({
+    src: gorsel,
+    kayitliZeminRengi: katalog?.gorselZeminRengi,
+    faturaUrunuMu: true,
+    devreDisi: !acik || !gorsel,
+  });
+
+  if (!acik) return null;
   const urunBilgileri = katalog
     ? buildProductDetailFacts({ metadata: faturaKatalogMetadatasi(katalog) })
     : [];
@@ -138,13 +145,19 @@ export function FaturaDetayCekmecesi({
           ) : satir ? (
             <div className="fatura-cekmece-bloklar">
               {gorsel ? (
-                <div className="fatura-cekmece-gorsel-kutu bg-[#0B1730]">
+                <div
+                  className="fatura-cekmece-gorsel-kutu bg-[#0B1730]"
+                  style={cekmeceZeminRengi ? { backgroundColor: cekmeceZeminRengi } : undefined}
+                >
                   <Image
                     src={gorsel}
                     alt={katalog?.resmiAd || satir.ad}
                     width={420}
                     height={260}
                     unoptimized
+                    onLoad={(event) => {
+                      onCekmeceGorselYuklendi(event.currentTarget);
+                    }}
                     className="fatura-cekmece-gorsel object-contain"
                   />
                 </div>

@@ -6,6 +6,7 @@
 // yazmaz — ikinci bir "hangi ürün bu" kararı hiçbir yerde tekrarlanmaz.
 
 import type { ProductAttributeValue } from "@/lib/productRichData";
+import { FATURA_MAKS_RESMI_GORSEL, gecerliHexRenk } from "@/lib/urunGorselZemini";
 
 export interface HamFaturaSatiri {
   hamSatir?: string;
@@ -23,6 +24,7 @@ export interface HamFaturaSatiri {
   siteAciklama?: string;
   siteGorsel?: string;
   siteGorseller?: string[];
+  siteGorselZeminRengi?: string;
   siteKategori?: string;
   siteOzellikler?: ProductAttributeValue[];
   uretici?: string;
@@ -59,6 +61,7 @@ export interface KatalogBilgisi {
   aciklama: string;
   gorseller: string[];
   gorselAdaylari: string[];
+  gorselZeminRengi?: string;
   kategori?: string;
   beden?: string;
   varyant?: string;
@@ -158,7 +161,7 @@ function safGorselListesi(seciliGorsel: unknown, adaylar: readonly unknown[]): s
     if (!gecerliHttpsUrl(adayUrl)) continue;
     if (!sonuc.includes(adayUrl)) sonuc.push(adayUrl);
   }
-  return sonuc;
+  return sonuc.slice(0, FATURA_MAKS_RESMI_GORSEL);
 }
 
 export function siteKartiniUygula(satir: EslesmisFaturaSatiri): EslesmisFaturaSatiri {
@@ -177,6 +180,9 @@ export function siteKartiniUygula(satir: EslesmisFaturaSatiri): EslesmisFaturaSa
       resmiAd, marka: satir.siteMarka || satir.marka || satir.katalog?.marka || "",
       aciklama: (satir.siteAciklama ?? "").trim(),
       gorseller, gorselAdaylari: gorseller,
+      ...(gecerliHexRenk(satir.siteGorselZeminRengi ?? satir.katalog?.gorselZeminRengi)
+        ? { gorselZeminRengi: gecerliHexRenk(satir.siteGorselZeminRengi ?? satir.katalog?.gorselZeminRengi)! }
+        : {}),
       kategori: satir.siteKategori ?? "",
       ozellikler: satir.siteOzellikler ?? [],
       urunVaryantlari: satir.siteUrunVaryantlari ?? [],

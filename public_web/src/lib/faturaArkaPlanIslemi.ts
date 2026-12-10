@@ -21,6 +21,7 @@ import {
 } from "@/lib/faturaOtomatikTaslakKaydi";
 import { kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
+import { FATURA_MAKS_RESMI_GORSEL, gecerliHexRenk } from "@/lib/urunGorselZemini";
 import {
   faturaBaslangicZamani,
   faturaOzetSatiri,
@@ -115,7 +116,8 @@ export function googleKartlariniSatirlaraCevir(
   kartlar: readonly GoogleFaturaUrunKarti[],
 ): EslesmisFaturaSatiri[] {
   return kartlar.map((kart, sira) => {
-    const gorseller = [...new Set(kart.image_urls.map((u) => u.trim()).filter(Boolean))];
+    const gorseller = [...new Set(kart.image_urls.map((u) => u.trim()).filter(Boolean))].slice(0, FATURA_MAKS_RESMI_GORSEL);
+    const gorselZeminRengi = gecerliHexRenk(kart.image_surface_color);
     const dogrudanSayfa = kart.official_product_url
       ? kanonikUrunSayfasiUrl(kart.official_product_url)?.tamUrl ?? ""
       : "";
@@ -165,6 +167,7 @@ export function googleKartlariniSatirlaraCevir(
       siteAciklama: aciklama,
       siteGorsel: gorseller[0] ?? "",
       siteGorseller: gorseller,
+      ...(gorselZeminRengi ? { siteGorselZeminRengi: gorselZeminRengi } : {}),
       siteSayfa: kaynakSayfa,
       siteKategori: kategori,
       siteOzellikler: ozellikler,
@@ -185,6 +188,7 @@ export function googleKartlariniSatirlaraCevir(
         aciklama,
         gorseller,
         gorselAdaylari: gorseller,
+        ...(gorselZeminRengi ? { gorselZeminRengi } : {}),
         kaynak: kaynakSayfa,
         kategori,
         ozellikler,

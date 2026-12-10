@@ -1,5 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { yonetilenR2Originleri } from "@/lib/productImagePolicy";
+import { gecerliHexRenk } from "@/lib/urunGorselZemini";
 
 export { yonetilenR2Originleri };
 
@@ -268,7 +269,7 @@ function metadataBasliklari(metadata?: Record<string, string>): Record<string, s
 export async function gorselDepodaVarMi(istek: {
   yol: string;
   fetcher?: typeof fetch;
-}): Promise<{ var: true; url: string; genislik?: number; yukseklik?: number } | { var: false }> {
+}): Promise<{ var: true; url: string; genislik?: number; yukseklik?: number; zeminRengi?: string } | { var: false }> {
   let r2: R2Yapilandirmasi | null;
   try {
     r2 = r2Yapilandirmasi();
@@ -294,11 +295,14 @@ export async function gorselDepodaVarMi(istek: {
     const hamYukseklik = Number(yanit.headers.get("x-amz-meta-height"));
     const genislik = Number.isInteger(hamGenislik) && hamGenislik > 0 ? hamGenislik : undefined;
     const yukseklik = Number.isInteger(hamYukseklik) && hamYukseklik > 0 ? hamYukseklik : undefined;
+    const hamSurface = yanit.headers.get("x-amz-meta-surface");
+    const zeminRengi = hamSurface ? gecerliHexRenk(hamSurface.startsWith("#") ? hamSurface : `#${hamSurface}`) ?? undefined : undefined;
     return {
       var: true,
       url: `${r2.publicUrl}/${anahtarKodla(temizYol)}`,
       ...(genislik !== undefined ? { genislik } : {}),
       ...(yukseklik !== undefined ? { yukseklik } : {}),
+      ...(zeminRengi ? { zeminRengi } : {}),
     };
   } catch {
     return { var: false };

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { useResmiGorselZemini } from "@/lib/useResmiGorselZemini";
 
 const RETRY_GECIKMELERI_MS = [600, 1500] as const;
 
@@ -17,7 +18,15 @@ export function yenidenDenemeGorselUrl(src: string, deneme: number): string {
   }
 }
 
-export function FaturaKartGorseli({ src, alt }: { src: string; alt: string }) {
+export function FaturaKartGorseli({
+  src,
+  alt,
+  surfaceColor,
+}: {
+  src: string;
+  alt: string;
+  surfaceColor?: string | null;
+}) {
   const [oncekiSrc, setOncekiSrc] = useState(src);
   const [deneme, setDeneme] = useState(0);
   const [tur, setTur] = useState(0);
@@ -41,6 +50,13 @@ export function FaturaKartGorseli({ src, alt }: { src: string; alt: string }) {
     }, gecikme);
     return () => window.clearTimeout(zamanlayici);
   }, [bekleyenDeneme]);
+
+  const { zeminRengi, onGorselYuklendi } = useResmiGorselZemini({
+    src,
+    kayitliZeminRengi: surfaceColor,
+    faturaUrunuMu: true,
+    devreDisi: basarisiz,
+  });
 
   if (basarisiz) {
     return (
@@ -68,12 +84,16 @@ export function FaturaKartGorseli({ src, alt }: { src: string; alt: string }) {
   return (
     <Image
       className="fatura-kart-gorsel w-full h-full object-contain"
+      style={zeminRengi ? { backgroundColor: zeminRengi } : undefined}
       src={aktifSrc}
       alt={alt}
       fill
       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
       loading="lazy"
       unoptimized
+      onLoad={(event) => {
+        onGorselYuklendi(event.currentTarget);
+      }}
       onError={() => {
         if (bekleyenDeneme !== null) return;
         if (deneme < RETRY_GECIKMELERI_MS.length) {

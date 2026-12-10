@@ -6,6 +6,7 @@ import { normalizeProductVariants } from "@/lib/productRichData";
 import { yonetilenUrunGorseliMi } from "@/lib/productImagePolicy";
 import { kaynakGorselleriniHazirla } from "@/lib/faturaGorsel";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
+import { gecerliHexRenk } from "@/lib/urunGorselZemini";
 import { kategoriBirlestir } from "@/lib/kategoriBirlesim";
 
 const HASSAS_ALAN_ANAHTARLARI = new Set([
@@ -198,10 +199,13 @@ export function kural32NesneTemizle(kayit: Record<string, unknown>): Record<stri
 export function gorselAdaylariniSuz(args: {
   adaylar: readonly unknown[];
   seciliGorsel?: unknown;
+  ustSinir?: number;
 }): string[] {
   const hamSirali = [args.seciliGorsel, ...args.adaylar];
   const sonuc: string[] = [];
+  const sinir = typeof args.ustSinir === "number" && args.ustSinir > 0 ? args.ustSinir : Infinity;
   for (const ham of hamSirali) {
+    if (sonuc.length >= sinir) break;
     const hamMetin = metinDegeri(ham);
     if (!hamMetin) continue;
     const url =
@@ -355,12 +359,16 @@ export async function faturaUrunGorselleriniAktar(args: {
     const gecerliSayfa = kanonikUrunSayfasiUrl(hamKaynak);
     const kaynakSayfa = gecerliSayfa ? gecerliSayfa.tamUrl : "";
 
+    const sayfaZeminRengi = gecerliHexRenk(
+      satir.katalog?.gorselZeminRengi ?? satir.katalog?.imageSurfaceColor ?? girdi.metadata?.imageSurfaceColor,
+    );
     const hazir = await kaynakGorselleriniHazirla({
       admin,
       slug,
       kaynakSayfa,
       adaylar: aktarilacakGorseller,
       sonTarih: args.sonTarih,
+      sayfaZeminRengi,
     });
     gorselRedleri = hazir.reddedilenler.map((red) => ({
       kaynakGorsel: red.kaynakGorsel,
@@ -375,14 +383,33 @@ export async function faturaUrunGorselleriniAktar(args: {
       const kopya = depodaki.get(adres);
       return kopya ? [kopya.url] : [];
     });
+    const birincilZeminRengi =
+      (disGorseller[0] ? depodaki.get(disGorseller[0])?.zeminRengi : undefined) ??
+      hazir.gorseller.find((g) => Boolean(g.zeminRengi))?.zeminRengi ??
+      sayfaZeminRengi;
+    if (birincilZeminRengi) {
+      girdi.metadata = {
+        ...girdi.metadata,
+        imageSurfaceColor: birincilZeminRengi,
+      };
+      if (satir.katalog && typeof satir.katalog === "object") {
+        satir.katalog = { ...satir.katalog, gorselZeminRengi: birincilZeminRengi };
+      }
+    }
     gorselKaynaklari = hazir.gorseller.map((gorsel) => ({
       depoUrl: gorsel.url,
       kaynakGorsel: gorsel.kaynakGorsel,
       kaynakSayfa: gorsel.kaynakSayfa,
       genislik: gorsel.genislik,
       yukseklik: gorsel.yukseklik,
+      ...(gorsel.zeminRengi ? { zeminRengi: gorsel.zeminRengi } : {}),
     }));
-    gorselDurumu = altyapiHatasi ? "aktarim-bekliyor" : urunGorselleri.length === 0 ? "gorsel-yok" : "depoda";
+    gorselDurumu =
+      urunGorselleri.length > 0
+        ? "depoda"
+        : altyapiHatasi
+          ? "aktarim-bekliyor"
+          : "gorsel-yok";
   }
   const depoGorselleri = new Map(
     gorselKaynaklari.map((kaynak) => [String(kaynak.kaynakGorsel || ""), String(kaynak.depoUrl || "")]),

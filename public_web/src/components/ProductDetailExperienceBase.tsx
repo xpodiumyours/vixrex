@@ -27,6 +27,8 @@ import {
   type ProductQuickFact,
 } from "@/lib/productCardPresentation";
 import { normalizeProductMetadata } from "@/lib/productRichData";
+import { isLunaInvoiceProduct } from "@/lib/products";
+import { useResmiGorselZemini } from "@/lib/useResmiGorselZemini";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 
 export { formatVariantPrice, stockTone } from "@/components/ProductSurfaceShared";
@@ -152,6 +154,13 @@ export default function ProductDetailExperience({
     );
 
   const currentImage = gallery[imageIndex] || null;
+  const faturaUrunuMu = isLunaInvoiceProduct(product);
+  const { zeminRengi: resmiZeminRengi, onGorselYuklendi } = useResmiGorselZemini({
+    src: currentImage,
+    kayitliZeminRengi: metadata.imageSurfaceColor,
+    faturaUrunuMu,
+    devreDisi: isService || !currentImage,
+  });
   const rozet = String(product.badgeTag || "").trim() || null;
   const hamFiyat = selectedVariant?.priceAmount ?? product.priceAmount ?? null;
   const fiyatTutar =
@@ -212,13 +221,19 @@ export default function ProductDetailExperience({
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)]">
           <div className={`rounded-3xl ${vitrinGorunum.yuzey.panel} p-2.5`}>
-            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#0B1730] lg:max-h-[560px]">
+            <div
+              className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#0B1730] lg:max-h-[560px]"
+              style={currentImage && resmiZeminRengi ? { backgroundColor: resmiZeminRengi } : undefined}
+            >
               {currentImage ? (
                 <Image
                   src={currentImage}
                   alt={gorselAlt}
                   fill
                   sizes="(max-width: 1024px) 100vw, 55vw"
+                  onLoad={(event) => {
+                    onGorselYuklendi(event.currentTarget);
+                  }}
                   className="object-contain object-center"
                   priority
                 />
@@ -235,6 +250,7 @@ export default function ProductDetailExperience({
                     key={`${imageUrl}-${index}`}
                     type="button"
                     onClick={() => setImageIndex(index)}
+                    style={resmiZeminRengi ? { backgroundColor: resmiZeminRengi } : undefined}
                     className={`relative h-16 w-14 shrink-0 overflow-hidden rounded-xl border bg-[#0B1730] transition ${
                       index === imageIndex
                         ? "border-blue-400 ring-2 ring-blue-400/15"
