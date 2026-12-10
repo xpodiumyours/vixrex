@@ -163,12 +163,16 @@ export function bekleyenIslemKimliginiSil(storeSlug: string): void {
   }
 }
 
-export function paraYaz(n: number | null): string {
-  if (n === null) return "—";
-  return `${n.toLocaleString("tr-TR", {
+export function trFiyatSayiYaz(n: number): string {
+  return n.toLocaleString("tr-TR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })} TL`;
+  });
+}
+
+export function paraYaz(n: number | null): string {
+  if (n === null) return "—";
+  return `${trFiyatSayiYaz(n)} TL`;
 }
 
 export function fiyatSayisi(ham: string): number | null {
@@ -216,7 +220,7 @@ export function faturaUrunIstekGirdisi(
   return {
     name: katalog?.resmiAd || satir.ad || satir.model || satir.barkod || satir.hamSatir,
     description: katalog?.aciklama ?? "",
-    priceText: satisFiyati === null ? "" : `${satisFiyati} TL`,
+    priceText: satisFiyati === null ? "" : `${trFiyatSayiYaz(satisFiyati)} TL`,
     categoryId: satir.kategoriId,
     imageUrls: degerlendirme.gorseller,
     gorselKaynagi: katalog?.kaynak || undefined,

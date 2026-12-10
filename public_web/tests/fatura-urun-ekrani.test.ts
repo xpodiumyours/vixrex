@@ -297,8 +297,10 @@ it("fatura kartı ve detay çekmecesi görselleri beyaz zeminde object-contain g
     gorsel: gorselUrl,
   };
   const html = akisEkrani("urunler", [kart]);
-  expect(html).toContain("fatura-kart-medya relative w-full h-28 sm:h-32 bg-white");
+  expect(html).toContain("fatura-kart-medya relative aspect-[16/11] w-full overflow-hidden bg-white");
   expect(html).toContain("fatura-kart-gorsel w-full h-full object-contain p-2");
+  expect(html).toContain("owner-card");
+  expect(html).toContain("grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]");
   expect(html).not.toContain("fatura-kart-adet-hap");
   expect(html).toContain("fatura-kart-adet-rozet");
   expect(html).toContain("12 Adet");

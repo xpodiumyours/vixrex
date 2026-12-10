@@ -32,6 +32,7 @@ import {
   normalizeProductImageUrls,
 } from "@/lib/productImagePolicy";
 import { parseProductPriceNumber } from "@/lib/productPrice";
+import { sahipFetch } from "@/lib/sahipIstegi";
 import { fiyatUygula } from "@/lib/topluAlanGuncelle";
 import { eksikZorunluAlanlar, eksikZorunluAlanMesaji } from "@/lib/productRequiredFields";
 import { buildProductCardFacts } from "@/lib/productCardPresentation";
@@ -307,13 +308,13 @@ export function OwnerProductManager({
         try {
           let r: Response | null = null;
           if (op.type === "create") {
-            r = await fetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
+            r = await sahipFetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
           } else if (op.type === "update") {
-            r = await fetch("/api/products", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
+            r = await sahipFetch("/api/products", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
           } else if (op.type === "delete") {
-            r = await fetch("/api/products", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
+            r = await sahipFetch("/api/products", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
           } else if (op.type === "reorder") {
-            r = await fetch("/api/products/reorder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
+            r = await sahipFetch("/api/products/reorder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
           }
           if (!r) return false;
           if (r.ok) return true;
@@ -422,7 +423,7 @@ export function OwnerProductManager({
     setError("");
     setSuccess("");
     try {
-      const cevap = await fetch(
+      const cevap = await sahipFetch(
         `/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}&urunId=${encodeURIComponent(product.id)}`,
       );
       const govde = await cevap.json().catch(() => null);
@@ -462,7 +463,7 @@ export function OwnerProductManager({
 
   async function urunGuncelleBody(govde: Record<string, unknown>): Promise<{ ok: boolean; hata: string }> {
     try {
-      const cevap = await fetch("/api/products", {
+      const cevap = await sahipFetch("/api/products", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug: storeSlug, ...govde }),
@@ -559,7 +560,7 @@ export function OwnerProductManager({
     setError("");
     setSuccess("");
     try {
-      const cevap = await fetch("/api/products", {
+      const cevap = await sahipFetch("/api/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -713,7 +714,7 @@ export function OwnerProductManager({
     };
 
     try {
-      const response = await fetch("/api/products", {
+      const response = await sahipFetch("/api/products", {
         method: isNew ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -764,7 +765,7 @@ export function OwnerProductManager({
     setError("");
     setSuccess("");
     try {
-      const response = await fetch("/api/products", {
+      const response = await sahipFetch("/api/products", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug: storeSlug, productId: deleting.id }),
@@ -798,7 +799,7 @@ export function OwnerProductManager({
     reordered.splice(toIndex, 0, moved);
     const newIds = reordered.map((p) => p.id);
     try {
-      const response = await fetch("/api/products/reorder", {
+      const response = await sahipFetch("/api/products/reorder", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug: storeSlug, productIds: newIds }),
@@ -828,7 +829,7 @@ export function OwnerProductManager({
     setSuccess("");
     setPublishingId(product.id);
     try {
-      const cevap = await fetch("/api/fatura-yayinla", {
+      const cevap = await sahipFetch("/api/fatura-yayinla", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ slug: storeSlug, productIds: [product.id] }),
@@ -993,9 +994,16 @@ export function OwnerProductManager({
               !filterCategory &&
               !yalnizTaslak &&
               products.length > 1;
+            const hamKayitliFiyat = (product.price_text ?? "").trim();
+            const duzeltilmisKayitliFiyat =
+              /^\d+\.\d+(?:\s*(?:TL|₺))?$/i.test(hamKayitliFiyat) &&
+              typeof product.price_amount === "number" &&
+              Number.isFinite(product.price_amount)
+                ? `${product.price_amount.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${/(?:tl|₺)/i.test(hamKayitliFiyat) ? " TL" : ""}`
+                : hamKayitliFiyat;
             const fiyatDegeri = Object.hasOwn(fiyatTaslaklari, product.id)
               ? fiyatTaslaklari[product.id]
-              : (product.price_text ?? "");
+              : duzeltilmisKayitliFiyat;
             const mevcutStok = Object.hasOwn(stokTaslaklari, product.id)
               ? stokTaslaklari[product.id]
               : kartStokAdimiHesapla(product.stock_quantity, 0);
@@ -1133,7 +1141,7 @@ export function OwnerProductManager({
                         {isService ? (
                           <span className="rounded-full border border-[var(--owner-border)] px-2 py-0.5 text-[10px] text-[var(--owner-text-alt)]">Hizmet</span>
                         ) : null}
-                        {product.old_price_amount != null && <span className="text-[11px] line-through text-[var(--owner-muted)]">{product.old_price_amount} TL</span>}
+                        {product.old_price_amount != null && <span className="text-[11px] line-through tabular-nums text-[var(--owner-muted)]">{product.old_price_amount.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL</span>}
                         {product.fulfillment_region && <span className="text-[10px] text-[var(--owner-muted)]">• {product.fulfillment_region}</span>}
                       </div>
                     ) : null}

@@ -482,6 +482,10 @@ export async function ensureMerchantPrimaryDataSourceV1(args: {
             contentLanguage: "tr",
             feedLabel: "TR",
             countries: ["TR"],
+            destinations: [
+              { destination: "FREE_LISTINGS", state: "ENABLED" },
+              { destination: "FREE_LOCAL_LISTINGS", state: "ENABLED" },
+            ],
           },
         }),
         signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
@@ -927,4 +931,579 @@ export async function syncStorePublishedCatalogToMerchant(
     products: products as MerchantProductRowLike[],
     env,
   });
+}
+
+
+export interface MerchantOneClickOnboardingResult {
+  ok: boolean;
+  mode: "user_oauth" | "mca_subaccount" | "mca_direct" | "skipped";
+  merchantAccountId: string | null;
+  dataSourceName: string | null;
+  enabledPrograms: string[];
+  gbpLinked: boolean;
+  omnichannelConfigured: boolean;
+  attempted: number;
+  synced: number;
+}
+
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function sanitizeMerchantAccountName(
+  rawName?: string | null,
+  fallbackSlug?: string | null,
+): string {
+  const cleaned = String(rawName ?? "")
+    .replace(/[\u0000-\u001F\u007F<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const slugFallback = String(fallbackSlug ?? "")
+    .replace(/[\u0000-\u001F\u007F<>]/g, " ")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const candidate =
+    cleaned && !hasMerchantKural32Secret(cleaned)
+      ? cleaned
+      : slugFallback && !hasMerchantKural32Secret(slugFallback)
+        ? slugFallback
+        : "Vixrex Magaza";
+  return candidate.slice(0, 80).trim() || "Vixrex Magaza";
+}
+
+export async function listGoogleMerchantSubaccountsV1(
+  accessToken: string,
+  providerAccountId: string,
+): Promise<{ ok: true; accounts: MerchantAccountSummary[] } | { ok: false; status: number }> {
+  const token = accessToken.trim();
+  const cleanProvider = providerAccountId.trim().replace(/^accounts\//, "");
+  if (!token || !/^\d+$/.test(cleanProvider)) {
+    return { ok: false, status: 400 };
+  }
+  try {
+    const res = await fetch(
+      `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanProvider}:listSubaccounts?pageSize=250`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      },
+    );
+    if (!res.ok) {
+      return { ok: false, status: res.status };
+    }
+    const body = (await res.json()) as {
+      accounts?: Array<{ name?: unknown; accountId?: unknown; accountName?: unknown }>;
+    };
+    const accounts: MerchantAccountSummary[] = [];
+    for (const row of body.accounts ?? []) {
+      const name = typeof row.name === "string" ? row.name.trim() : "";
+      const accountId =
+        typeof row.accountId === "string" && /^\d+$/.test(row.accountId.trim())
+          ? row.accountId.trim()
+          : name.replace(/^accounts\//, "");
+      if (!/^\d+$/.test(accountId)) continue;
+      accounts.push({
+        accountId,
+        name: name || `accounts/${accountId}`,
+        accountName: typeof row.accountName === "string" ? row.accountName.trim() : "",
+      });
+    }
+    return { ok: true, accounts };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+export async function createAndConfigureMerchantSubaccountV1(args: {
+  accessToken: string;
+  providerAccountId: string;
+  accountName: string;
+  storeCode: string;
+  ownerEmail?: string | null;
+}): Promise<{ ok: true; account: MerchantAccountSummary } | { ok: false; status: number }> {
+  const token = args.accessToken.trim();
+  const cleanProvider = args.providerAccountId.trim().replace(/^(?:accounts|providers)\//, "");
+  if (!token || !/^\d+$/.test(cleanProvider)) {
+    return { ok: false, status: 400 };
+  }
+  const safeName = sanitizeMerchantAccountName(args.accountName);
+  const cleanEmail = String(args.ownerEmail ?? "").trim().toLowerCase();
+  const validEmail = SIMPLE_EMAIL_RE.test(cleanEmail) ? cleanEmail : "";
+
+  const requestBody: Record<string, unknown> = {
+    account: {
+      accountName: safeName,
+      adultContent: false,
+      timeZone: { id: "Europe/Istanbul" },
+      languageCode: "tr",
+    },
+    service: [
+      {
+        provider: `providers/${cleanProvider}`,
+        accountAggregation: {},
+        externalAccountId: args.storeCode,
+      },
+    ],
+    ...(validEmail
+      ? {
+          user: [
+            {
+              userId: validEmail,
+              user: { accessRights: ["ADMIN"] },
+              verificationMailSettings: {
+                verificationMailMode: "SUPPRESS_VERIFICATION_MAIL",
+              },
+            },
+          ],
+        }
+      : {}),
+  };
+
+  try {
+    const res = await fetch(
+      "https://merchantapi.googleapis.com/accounts/v1/accounts:createAndConfigure",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      },
+    );
+    if (!res.ok) {
+      return { ok: false, status: res.status };
+    }
+    const created = (await res.json()) as {
+      name?: unknown;
+      accountId?: unknown;
+      accountName?: unknown;
+    };
+    const name = typeof created.name === "string" ? created.name.trim() : "";
+    const accountId =
+      typeof created.accountId === "string" && /^\d+$/.test(created.accountId.trim())
+        ? created.accountId.trim()
+        : name.replace(/^accounts\//, "");
+    if (!/^\d+$/.test(accountId)) {
+      return { ok: false, status: 502 };
+    }
+    return {
+      ok: true,
+      account: {
+        accountId,
+        name: name || `accounts/${accountId}`,
+        accountName:
+          typeof created.accountName === "string" && created.accountName.trim()
+            ? created.accountName.trim()
+            : safeName,
+      },
+    };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+export async function enableMerchantFreeProgramsV1(args: {
+  accessToken: string;
+  merchantAccountId: string;
+}): Promise<{ enabledPrograms: string[] }> {
+  const token = args.accessToken.trim();
+  const cleanId = args.merchantAccountId.trim().replace(/^accounts\//, "");
+  if (!token || !/^\d+$/.test(cleanId)) {
+    return { enabledPrograms: [] };
+  }
+  const enabled = new Set<string>();
+  const toEnable = new Set<string>();
+  let sawFreeListings = false;
+
+  try {
+    const listRes = await fetch(
+      `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/programs`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      },
+    );
+    if (listRes.ok) {
+      const body = (await listRes.json()) as {
+        programs?: Array<{ name?: unknown; state?: unknown }>;
+      };
+      for (const prog of body.programs ?? []) {
+        const rawName = typeof prog.name === "string" ? prog.name.trim() : "";
+        const slug = rawName.split("/programs/")[1]?.trim() ?? "";
+        if (!slug || !/^[a-z0-9-]+$/i.test(slug)) continue;
+        const state = typeof prog.state === "string" ? prog.state.trim().toUpperCase() : "";
+        const isFreeProgram = slug === "free-listings" || slug.startsWith("free-");
+        if (!isFreeProgram) continue;
+        if (slug === "free-listings") sawFreeListings = true;
+        if (state === "ENABLED") {
+          enabled.add(slug);
+        } else if (state === "ELIGIBLE" || !state || state === "STATE_UNSPECIFIED") {
+          toEnable.add(slug);
+        }
+      }
+    }
+  } catch {
+  }
+
+  if (!sawFreeListings && !enabled.has("free-listings")) {
+    toEnable.add("free-listings");
+  }
+
+  for (const slug of toEnable) {
+    try {
+      const enableRes = await fetch(
+        `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/programs/${slug}:enable`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: "{}",
+          signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+        },
+      );
+      if (enableRes.ok) {
+        enabled.add(slug);
+      }
+    } catch {
+    }
+  }
+
+  return { enabledPrograms: Array.from(enabled) };
+}
+
+export async function ensureMerchantGbpAndOmnichannelV1(args: {
+  accessToken: string;
+  merchantAccountId: string;
+  gbpEmail?: string | null;
+}): Promise<{ gbpLinked: boolean; omnichannelConfigured: boolean }> {
+  const token = args.accessToken.trim();
+  const cleanId = args.merchantAccountId.trim().replace(/^accounts\//, "");
+  if (!token || !/^\d+$/.test(cleanId)) {
+    return { gbpLinked: false, omnichannelConfigured: false };
+  }
+
+  let gbpLinked = false;
+  const cleanEmail = String(args.gbpEmail ?? "").trim().toLowerCase();
+  if (SIMPLE_EMAIL_RE.test(cleanEmail)) {
+    try {
+      const gbpListRes = await fetch(
+        `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/gbpAccounts`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+        },
+      );
+      if (gbpListRes.ok) {
+        const gbpBody = (await gbpListRes.json()) as {
+          gbpAccounts?: Array<{ gbpEmail?: unknown; gbpAccountId?: unknown; name?: unknown }>;
+        };
+        gbpLinked = (gbpBody.gbpAccounts ?? []).some((item) => {
+          const email = typeof item.gbpEmail === "string" ? item.gbpEmail.trim().toLowerCase() : "";
+          return email === cleanEmail || Boolean(item.name);
+        });
+      }
+    } catch {
+    }
+
+    if (!gbpLinked) {
+      try {
+        const linkRes = await fetch(
+          `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/gbpAccounts:linkGbpAccount`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ gbpEmail: cleanEmail }),
+            signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+          },
+        );
+        if (linkRes.ok || linkRes.status === 409) {
+          gbpLinked = true;
+        }
+      } catch {
+      }
+    }
+  }
+
+  let omnichannelConfigured = false;
+  try {
+    const omniListRes = await fetch(
+      `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/omnichannelSettings?pageSize=50`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+      },
+    );
+    if (omniListRes.ok) {
+      const omniBody = (await omniListRes.json()) as {
+        omnichannelSettings?: Array<{ regionCode?: unknown }>;
+      };
+      omnichannelConfigured = (omniBody.omnichannelSettings ?? []).some(
+        (row) => typeof row.regionCode === "string" && row.regionCode.trim().toUpperCase() === "TR",
+      );
+    }
+  } catch {
+  }
+
+  if (!omnichannelConfigured) {
+    try {
+      const omniCreateRes = await fetch(
+        `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/omnichannelSettings`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            regionCode: "TR",
+            lsfType: "GHLSF",
+            inStock: {},
+          }),
+          signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+        },
+      );
+      if (omniCreateRes.ok || omniCreateRes.status === 409) {
+        omnichannelConfigured = true;
+      }
+    } catch {
+    }
+  }
+
+  return { gbpLinked, omnichannelConfigured };
+}
+
+export async function onboardAndSyncMerchantOnGoogleConnect(args: {
+  admin?: SupabaseClient | null;
+  store: {
+    id: string;
+    slug: string;
+    name?: string | null;
+    is_published?: boolean | null;
+    is_demo?: boolean | null;
+    google_store_code?: string | null;
+  };
+  providerToken?: string | null;
+  userEmail?: string | null;
+  products?: ReadonlyArray<MerchantProductRowLike>;
+  env?: NodeJS.ProcessEnv;
+}): Promise<MerchantOneClickOnboardingResult> {
+  const env = args.env ?? process.env;
+  const skipped: MerchantOneClickOnboardingResult = {
+    ok: false,
+    mode: "skipped",
+    merchantAccountId: null,
+    dataSourceName: null,
+    enabledPrograms: [],
+    gbpLinked: false,
+    omnichannelConfigured: false,
+    attempted: 0,
+    synced: 0,
+  };
+
+  if (!args.store.id || !args.store.slug || args.store.is_demo === true) {
+    return skipped;
+  }
+
+  const storeCode = resolveCanonicalMerchantStoreCode(
+    args.store.id,
+    args.store.google_store_code,
+  );
+  let activeToken = "";
+  let merchantAccountId = "";
+  let developerEmail: string | undefined;
+  let mode: MerchantOneClickOnboardingResult["mode"] = "skipped";
+
+  const userToken = String(args.providerToken ?? "").trim();
+  if (userToken) {
+    const userAccounts = await listGoogleMerchantAccountsV1(userToken);
+    if (userAccounts.ok && userAccounts.accounts.length > 0) {
+      const matchedUserAcc =
+        userAccounts.accounts.find((a) => a.accountName.includes(storeCode)) ??
+        userAccounts.accounts[0]!;
+      activeToken = userToken;
+      merchantAccountId = matchedUserAcc.accountId;
+      mode = "user_oauth";
+    }
+  }
+
+  if (!merchantAccountId && hasGoogleMerchantCredentialsFromEnv(env)) {
+    const mcaAuth = await resolveGoogleMerchantAccessTokenFromEnv(env);
+    if (mcaAuth?.accessToken) {
+      activeToken = mcaAuth.accessToken;
+      developerEmail = mcaAuth.developerEmail;
+      const configuredMcaId = (
+        env.GOOGLE_MERCHANT_MCA_ID ??
+        env.GOOGLE_MERCHANT_ACCOUNT_ID ??
+        ""
+      )
+        .trim()
+        .replace(/^accounts\//, "");
+
+      let rootAccountId = configuredMcaId;
+      if (!rootAccountId) {
+        const discovered = await listGoogleMerchantAccountsV1(activeToken);
+        if (discovered.ok && discovered.accounts.length > 0) {
+          rootAccountId = discovered.accounts[0]!.accountId;
+        }
+      }
+
+      if (/^\d+$/.test(rootAccountId)) {
+        const subRes = await listGoogleMerchantSubaccountsV1(activeToken, rootAccountId);
+        if (subRes.ok) {
+          const existingSub = subRes.accounts.find((acc) =>
+            acc.accountName.toUpperCase().includes(storeCode.toUpperCase()),
+          );
+          if (existingSub) {
+            merchantAccountId = existingSub.accountId;
+            mode = "mca_subaccount";
+          } else {
+            const subLabel = `${sanitizeMerchantAccountName(args.store.name, args.store.slug)} [${storeCode}]`.slice(
+              0,
+              100,
+            );
+            const createdSub = await createAndConfigureMerchantSubaccountV1({
+              accessToken: activeToken,
+              providerAccountId: rootAccountId,
+              accountName: subLabel,
+              storeCode,
+              ownerEmail: args.userEmail ?? null,
+            });
+            if (createdSub.ok) {
+              merchantAccountId = createdSub.account.accountId;
+              mode = "mca_subaccount";
+            }
+          }
+        }
+        if (!merchantAccountId) {
+          merchantAccountId = rootAccountId;
+          mode = "mca_direct";
+        }
+      }
+    }
+  }
+
+  if (!activeToken || !/^\d+$/.test(merchantAccountId)) {
+    return skipped;
+  }
+
+  if (developerEmail) {
+    await registerMerchantGcpDeveloperV1({
+      accessToken: activeToken,
+      merchantAccountId,
+      developerEmail,
+    });
+  }
+
+  const [{ enabledPrograms }, { gbpLinked, omnichannelConfigured }, resolvedDataSource] =
+    await Promise.all([
+      enableMerchantFreeProgramsV1({
+        accessToken: activeToken,
+        merchantAccountId,
+      }),
+      ensureMerchantGbpAndOmnichannelV1({
+        accessToken: activeToken,
+        merchantAccountId,
+        gbpEmail: args.userEmail ?? null,
+      }),
+      ensureMerchantPrimaryDataSourceV1({
+        accessToken: activeToken,
+        merchantAccountId,
+      }),
+    ]);
+
+  const configuredEnvDs =
+    mode === "mca_direct" ? (env.GOOGLE_MERCHANT_DATA_SOURCE ?? "").trim() : "";
+  const dataSourceName = configuredEnvDs || resolvedDataSource || null;
+
+  let attempted = 0;
+  let synced = 0;
+  if (args.store.is_published === true && dataSourceName) {
+    let catalogRows: ReadonlyArray<MerchantProductRowLike> = args.products ?? [];
+    if (!args.products && args.admin) {
+      const { data: rows } = await args.admin
+        .from("products")
+        .select(
+          "id, slug, name, description, brand, barcode, external_product_id, metadata, fatura_kanit, price_amount, price_text, currency, image_urls, stock_quantity, stock_status",
+        )
+        .eq("store_id", args.store.id)
+        .eq("is_visible", true)
+        .eq("is_active", true);
+      if (Array.isArray(rows)) {
+        catalogRows = rows as MerchantProductRowLike[];
+      }
+    }
+
+    for (const row of catalogRows) {
+      const productSlug = String(row.slug ?? "").trim();
+      const title = String(row.name ?? "").trim();
+      if (!row.id || !productSlug || !title) continue;
+      const imageUrls = Array.isArray(row.image_urls)
+        ? row.image_urls.filter((u): u is string => typeof u === "string")
+        : [];
+      const modelOrSku = extractMerchantProductModelCode(row);
+      attempted += 1;
+      const syncRes = await syncLocalProductToGoogleMerchantV1(
+        {
+          merchantAccountId,
+          dataSourceName,
+          accessToken: activeToken,
+        },
+        {
+          storeId: args.store.id,
+          googleStoreCode: storeCode,
+          storeSlug: args.store.slug,
+          isStorePublished: true,
+          isDemoStore: false,
+          productId: row.id,
+          productSlug,
+          title,
+          description: row.description ?? null,
+          brand: row.brand ?? null,
+          barcode: row.barcode ?? null,
+          sku: modelOrSku,
+          priceAmount: row.price_amount ?? null,
+          priceText: row.price_text ?? undefined,
+          currency: row.currency ?? "TRY",
+          imageUrls,
+          stockQuantity: row.stock_quantity ?? null,
+          stockStatus: row.stock_status ?? null,
+        },
+      );
+      if (syncRes.ok) synced += 1;
+    }
+  }
+
+  return {
+    ok: Boolean(dataSourceName) || enabledPrograms.length > 0,
+    mode,
+    merchantAccountId,
+    dataSourceName,
+    enabledPrograms,
+    gbpLinked,
+    omnichannelConfigured,
+    attempted,
+    synced,
+  };
 }

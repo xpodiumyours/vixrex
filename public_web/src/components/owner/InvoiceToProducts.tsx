@@ -27,6 +27,7 @@ import {
   bekleyenIslemKimliginiOku,
   bekleyenIslemKimliginiKaydet,
   bekleyenIslemKimliginiSil,
+  trFiyatSayiYaz,
   paraYaz,
   fiyatSayisi,
   stokSayisi,
@@ -742,7 +743,7 @@ export default function InvoiceToProducts({
       oncekiler.map((satir) => {
         if (satir.alisBirimFiyat === null) return satir;
         const hesap = Math.round(satir.alisBirimFiyat * (1 + oran / 100) * 100) / 100;
-        return { ...satir, satisFiyati: String(hesap), onayli: false };
+        return { ...satir, satisFiyati: trFiyatSayiYaz(hesap), onayli: false };
       }),
     );
   }
@@ -1529,7 +1530,7 @@ export default function InvoiceToProducts({
       {hata && <p className="fatura-hata" role="alert">{hata}</p>}
 
       {/* Kompakt, Mobil Uyumlu Ürün Kartları Izgarası */}
-      <div className="fatura-izgara grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 items-stretch">
+      <div className="fatura-izgara grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] items-stretch">
         {gorunenSatirlar.length === 0 ? (
           <div className="fatura-onceki-bos text-center py-8 text-xs text-slate-500" style={{ gridColumn: "1 / -1" }}>
             Bu filtrede gösterilecek ürün kartı yok.
@@ -1587,47 +1588,48 @@ export default function InvoiceToProducts({
               <article
                 key={`urun-karti-${index}`}
                 id={`card-${index}`}
-                className={`fatura-kart product-card fatura-kart-${satir.sonuc}${satir.onayli ? " fatura-kart-onayli product-card-approved" : ""}`}
+                className={`fatura-kart owner-card relative overflow-hidden fatura-kart-${satir.sonuc}${satir.onayli ? " fatura-kart-onayli ring-2 ring-emerald-400/60" : ""}`}
                 aria-label={tuketiciBasligi}
               >
-                <div className="fatura-kart-medya relative w-full h-28 sm:h-32 bg-white overflow-hidden group">
+                <div className={`fatura-kart-medya relative aspect-[16/11] w-full overflow-hidden ${kartGorseli ? "bg-white" : "bg-[var(--owner-bg-soft)] border-b border-[var(--owner-border)]/60"}`}>
                   {kartGorseli ? (
                     <FaturaKartGorseli
                       src={kartGorseli}
                       alt={tuketiciBasligi}
                     />
                   ) : (
-                    <div className="fatura-kart-gorselsiz w-full h-full flex items-center justify-center text-xs text-slate-500 bg-slate-900/80">
+                    <div className="fatura-kart-gorselsiz w-full h-full flex items-center justify-center text-xs text-[var(--owner-muted)] bg-[var(--owner-bg-soft)]">
                       {yukleniyor || belge?.aramaSuruyor ? "Görsel hazırlanıyor" : "Görsel bulunamadı"}
                     </div>
                   )}
 
-                  <div className="fatura-kart-ust-katman absolute top-2 left-2 right-2 flex items-center justify-between pointer-events-none">
-                    <span className={`${rozetSinif} px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-md shadow-sm ${satir.onayli ? "bg-emerald-500/90 text-white" : satir.sonuc === "kanitli" && !dusukGuven ? "bg-slate-900/80 text-sky-300 border border-white/10" : "bg-amber-500/85 text-white"}`}>
+                  <div className="fatura-kart-ust-katman pointer-events-none absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
+                    <span className={`${rozetSinif} rounded-full border px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-[0.06em] backdrop-blur ${satir.onayli ? "border-emerald-400/50 bg-[#091226]/85 text-emerald-300" : satir.sonuc === "kanitli" && !dusukGuven ? "border-blue-400/40 bg-[#091226]/85 text-blue-300" : "border-amber-500/45 bg-[#091226]/85 text-amber-300"}`}>
                       {rozetYazi}
                     </span>
                     <button
                       type="button"
-                      className="fatura-kart-menu-btn pointer-events-auto w-6 h-6 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-300 flex items-center justify-center text-[11px] backdrop-blur-md transition-colors cursor-pointer"
+                      className="fatura-kart-menu-btn pointer-events-auto rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)]/95 px-2.5 py-1 text-xs font-semibold text-[var(--owner-text)] shadow-sm backdrop-blur transition hover:border-[var(--owner-primary)] cursor-pointer"
                       onClick={() => setCekmece({ mod: "kart", index })}
                       title="Detay ve kod düzeltme"
                       aria-label={`${tuketiciBasligi} detaylarını aç`}
                     >
-                      •••
+                      Düzenle
                     </button>
                   </div>
 
                   {fotoSayacRozeti && (
-                    <span className="absolute bottom-1.5 right-2 z-10 rounded-full bg-slate-900/75 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                    <span className="pointer-events-none absolute bottom-2 right-3 z-10 rounded-full border border-white/15 bg-[#091226]/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
                       {fotoSayacRozeti}
                     </span>
                   )}
                 </div>
 
-                <div className="fatura-kart-govde p-3 flex flex-col flex-1 justify-between gap-2">
-                  <div>
-                    <div className="fatura-kart-ust-meta flex items-center justify-between gap-1.5 text-[10px] text-slate-400 mb-1">
-                      <span className="fatura-marka-etiket min-w-0 truncate uppercase tracking-[0.1em] font-extrabold text-sky-300">
+                <div className="fatura-kart-govde flex flex-1 flex-col justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <h3 className="fatura-ad line-clamp-2 min-h-[40px] text-[15px] font-bold leading-[1.32] text-[var(--owner-text)]">{tuketiciBasligi}</h3>
+                    <div className="fatura-kart-ust-meta mt-1 flex items-center justify-between gap-2 text-xs text-[var(--owner-muted)]">
+                      <span className="min-w-0 truncate">
                         {markaVeyaKategori}
                       </span>
                       {satir.adet !== null && (
@@ -1636,8 +1638,6 @@ export default function InvoiceToProducts({
                         </span>
                       )}
                     </div>
-
-                    <div className="fatura-ad text-[13px] font-extrabold text-white leading-snug line-clamp-2">{tuketiciBasligi}</div>
 
                     {(tuketiciAltOzellik || katalog?.kaynak) && (
                       <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -1770,36 +1770,48 @@ export default function InvoiceToProducts({
                     )}
                   </details>
 
-                  <div className="fatura-kart-alt pt-2 border-t border-white/5 flex flex-col gap-2">
-                    <div className="fatura-fiyat-izgara grid grid-cols-2 gap-2">
-                      <div className="fatura-alis-kutu bg-black/30 rounded-lg px-2 py-1.5 border border-white/5">
-                        <span className="text-[9px] text-slate-400 font-medium block">Alış</span>
-                        <strong className="text-xs font-bold text-slate-200 font-mono block mt-0.5">{paraYaz(satir.alisBirimFiyat)}</strong>
+                  <div className="fatura-kart-alt flex flex-col gap-3">
+                    <div className="h-px w-full bg-[#294D88]/55" />
+                    <div className="fatura-fiyat-izgara grid grid-cols-2 gap-2.5">
+                      <div className="fatura-alis-kutu rounded-xl border border-[var(--owner-border)]/70 bg-[var(--owner-bg-soft)] px-3 py-1.5">
+                        <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--owner-muted)]">Alış</span>
+                        <strong className="mt-1 block text-sm font-bold tabular-nums text-[var(--owner-text-alt)]">{paraYaz(satir.alisBirimFiyat)}</strong>
                       </div>
 
-                      <label className="fatura-fiyat bg-black/40 rounded-lg px-2 py-1.5 border border-sky-400/30 focus-within:border-sky-400 transition-colors block">
-                        <span className="fatura-satis-etiket flex items-center justify-between text-[9px] text-slate-400 font-medium">
-                          <span>Satış</span>
-                          {karOrani !== null && <span className="fatura-kar-rozet text-[9px] font-bold text-emerald-400 font-mono">+%{karOrani}</span>}
+                      <label className="fatura-fiyat block rounded-xl border border-[var(--owner-border)] bg-[var(--owner-bg-soft)] px-3 py-1.5 transition-colors focus-within:border-[#147DFF]">
+                        <span className="fatura-satis-etiket flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--owner-muted)]">
+                          <span>Satış fiyatı</span>
+                          {karOrani !== null && <span className="fatura-kar-rozet text-[10px] font-bold tabular-nums text-emerald-400">+%{karOrani}</span>}
                         </span>
-                        <span className="fatura-satis-giris-satir flex items-center mt-0.5">
+                        <span className="fatura-satis-giris-satir mt-1 flex items-center justify-between gap-1.5">
                           <input
                             aria-label={`${katalog?.resmiAd || satir.ad} satış fiyatı`}
                             inputMode="decimal"
                             placeholder="0,00"
                             value={satir.satisFiyati}
                             onChange={(e) => satirGuncelle(index, { satisFiyati: e.target.value })}
+                            onBlur={() => {
+                              const sayisal = fiyatSayisi(satir.satisFiyati);
+                              if (sayisal !== null) {
+                                const bicimli = trFiyatSayiYaz(sayisal);
+                                if (bicimli !== satir.satisFiyati) {
+                                  setSatirlar((oncekiler) =>
+                                    oncekiler.map((s, i) => (i === index ? { ...s, satisFiyati: bicimli } : s)),
+                                  );
+                                }
+                              }
+                            }}
                             disabled={yaziliyor}
-                            className="w-full bg-transparent text-[16px] sm:text-xs font-bold text-white font-mono focus:outline-none"
+                            className="min-w-0 flex-1 bg-transparent text-[16px] font-bold leading-none tracking-[-0.02em] tabular-nums text-[var(--owner-text)] outline-none placeholder:text-sm placeholder:font-medium placeholder:text-[var(--owner-muted)]/70"
                           />
-                          <span className="fatura-tl-birim text-[9px] text-slate-400 ml-1">TL</span>
+                          <span className="fatura-tl-birim shrink-0 text-xs font-bold text-[#57B7FF]">₺</span>
                         </span>
                       </label>
                     </div>
 
                     <button
                       type="button"
-                      className={`fatura-onay w-full py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${satir.onayli ? "fatura-onay-acik bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30" : "btn-primary"}`}
+                      className={`fatura-onay flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-[13.5px] font-bold tracking-[0.01em] transition cursor-pointer ${satir.onayli ? "fatura-onay-acik border border-[#10B981]/40 bg-[#10B981]/12 text-[#6EE7B7] hover:bg-[#10B981]/20" : "bg-[#147DFF] text-white shadow-sm hover:bg-[#147DFF]/90"}`}
                       aria-pressed={satir.onayli}
                       disabled={yaziliyor || satir.ayniAlisverisTekrari || Boolean(satir.birlestirmeAdayi && !satir.urunId) || (!degerlendirme.onaylanabilir && !satir.onayli)}
                       onClick={() => satirGuncelle(index, { onayli: !satir.onayli })}

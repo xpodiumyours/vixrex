@@ -9,9 +9,13 @@ import {
   listGoogleMerchantAccountsV1,
   resetMerchantAuthCacheForTests,
   resolveCanonicalMerchantStoreCode,
+  onboardAndSyncMerchantOnGoogleConnect,
+  sanitizeMerchantAccountName,
   syncLocalProductToGoogleMerchantV1,
   syncStorePublishedCatalogToMerchant,
 } from "../src/lib/googleMerchantLocalInventory";
+import { GOOGLE_ONE_CLICK_MERCHANT_SCOPES } from "../src/lib/googleBusinessProfileSync";
+import { trFiyatSayiYaz } from "../src/components/owner/faturaTezgahYardimcilari";
 import { PUT as faturaIslemPut } from "../src/app/api/fatura-islem/route";
 
 describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
@@ -127,7 +131,7 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
       return new Response(JSON.stringify({ name: "ok" }), { status: 200 });
     }) as unknown as typeof fetch;
 
-    const accountsRes = await listGoogleMerchantAccountsV1("ya29.mca");
+    const accountsRes = await listGoogleMerchantAccountsV1("test-oauth-provider-token-stub");
     expect(accountsRes).toEqual({
       ok: true,
       accounts: [{ accountId: "987654", name: "accounts/987654", accountName: "Vixrex MCA" }],
@@ -138,7 +142,7 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
     const res = await syncLocalProductToGoogleMerchantV1(
       {
         dataSourceName: "accounts/987654/dataSources/111",
-        accessToken: "ya29.mca",
+        accessToken: "test-oauth-provider-token-stub",
       },
       {
         storeId: "aabbccdd-1111-4222-8333-444455556666",
@@ -239,7 +243,7 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
       calls.push({ url, body });
       if (url === "https://oauth2.googleapis.com/token") {
         return new Response(
-          JSON.stringify({ access_token: "ya29.fresh-service-token", expires_in: 3600 }),
+          JSON.stringify({ access_token: "test-oauth-provider-token-stub", expires_in: 3600 }),
           { status: 200 },
         );
       }
@@ -327,5 +331,207 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("set-cookie")).toContain("vixrex_owner_session=imzali.taze.cerez");
+  });
+  it("tek tikla Google OAuth kapsamlarinda business.manage ve content birlikte yer alir ve TR fiyat ondaligi tutarlidir", () => {
+    expect(GOOGLE_ONE_CLICK_MERCHANT_SCOPES).toContain("https://www.googleapis.com/auth/business.manage");
+    expect(GOOGLE_ONE_CLICK_MERCHANT_SCOPES).toContain("https://www.googleapis.com/auth/content");
+    expect(sanitizeMerchantAccountName("  Mercan <Ticaret>  ", "mercan-ticaret")).toBe("Mercan Ticaret");
+    expect(sanitizeMerchantAccountName("Mercan VKN 1234567890", "mercan-ticaret")).toBe("mercan ticaret");
+    expect(trFiyatSayiYaz(149.9)).toBe("149,90");
+  });
+
+  it("esnaf Google ile baglandiginda kendi Merchant hesabini veya MCA alt hesabini kurup free-listings, GBP, omnichannel TR ve urun senkronunu tamamlar", async () => {
+    const calls: Array<{ url: string; method: string; body: string }> = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = typeof init?.body === "string" ? init.body : "";
+      calls.push({ url, method, body });
+
+      if (url.includes("/accounts/v1/accounts?pageSize=20")) {
+        return new Response(
+          JSON.stringify({
+            accounts: [{ name: "accounts/778899", accountId: "778899", accountName: "Mercan Magaza" }],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/accounts/v1/accounts/778899/programs") && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            programs: [{ name: "accounts/778899/programs/free-listings", state: "ELIGIBLE" }],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/accounts/v1/accounts/778899/programs/free-listings:enable") && method === "POST") {
+        return new Response(
+          JSON.stringify({ name: "accounts/778899/programs/free-listings", state: "ENABLED" }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/accounts/v1/accounts/778899/gbpAccounts") && method === "GET") {
+        return new Response(JSON.stringify({ gbpAccounts: [] }), { status: 200 });
+      }
+      if (url.endsWith("/accounts/v1/accounts/778899/gbpAccounts:linkGbpAccount") && method === "POST") {
+        return new Response(JSON.stringify({ gbpAccount: "accounts/778899/gbpAccounts/1" }), { status: 200 });
+      }
+      if (url.includes("/accounts/v1/accounts/778899/omnichannelSettings") && method === "GET") {
+        return new Response(JSON.stringify({ omnichannelSettings: [] }), { status: 200 });
+      }
+      if (url.endsWith("/accounts/v1/accounts/778899/omnichannelSettings") && method === "POST") {
+        return new Response(JSON.stringify({ name: "accounts/778899/omnichannelSettings/TR", regionCode: "TR" }), { status: 200 });
+      }
+      if (url.includes("/datasources/v1/accounts/778899/dataSources") && method === "GET") {
+        return new Response(JSON.stringify({ dataSources: [] }), { status: 200 });
+      }
+      if (url.endsWith("/datasources/v1/accounts/778899/dataSources") && method === "POST") {
+        return new Response(JSON.stringify({ name: "accounts/778899/dataSources/321" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ name: "ok" }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await onboardAndSyncMerchantOnGoogleConnect({
+      store: {
+        id: "aabbccdd-1111-4222-8333-444455556666",
+        slug: "mercan-ticaret",
+        name: "Mercan Ticaret",
+        is_published: true,
+        is_demo: false,
+      },
+      providerToken: "test-oauth-provider-token-stub",
+      userEmail: "esnaf@example.com",
+      products: [
+        {
+          id: "prod-1",
+          slug: "keten-gomlek",
+          name: "Keten Gömlek",
+          brand: "Mercan",
+          barcode: "8690000000005",
+          price_amount: 750,
+          currency: "TRY",
+          image_urls: ["https://cdn.vixrex.com/mercan/products/p1.webp"],
+          stock_quantity: 5,
+        },
+      ],
+      env: {} as NodeJS.ProcessEnv,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      mode: "user_oauth",
+      merchantAccountId: "778899",
+      dataSourceName: "accounts/778899/dataSources/321",
+      enabledPrograms: ["free-listings"],
+      gbpLinked: true,
+      omnichannelConfigured: true,
+      attempted: 1,
+      synced: 1,
+    });
+
+    const omniPost = calls.find((c) => c.url.endsWith("/omnichannelSettings") && c.method === "POST");
+    expect(JSON.parse(omniPost!.body)).toEqual({
+      regionCode: "TR",
+      lsfType: "GHLSF",
+      inStock: {},
+    });
+
+    const dsPost = calls.find((c) => c.url.endsWith("/dataSources") && c.method === "POST");
+    expect(JSON.parse(dsPost!.body)).toMatchObject({
+      primaryProductDataSource: {
+        contentLanguage: "tr",
+        feedLabel: "TR",
+        countries: ["TR"],
+        destinations: [
+          { destination: "FREE_LISTINGS", state: "ENABLED" },
+          { destination: "FREE_LOCAL_LISTINGS", state: "ENABLED" },
+        ],
+      },
+    });
+  });
+
+  it("esnafin kendi Merchant hesabi yoksa platform MCA altinda createAndConfigure ile alt hesap acar", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const saJson = JSON.stringify({
+      client_email: "merchant-sync@vixrex.iam.gserviceaccount.com",
+      private_key: pem,
+      token_uri: "https://oauth2.googleapis.com/token",
+    });
+
+    const calls: Array<{ url: string; method: string; body: string }> = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = typeof init?.body === "string" ? init.body : "";
+      calls.push({ url, method, body });
+
+      if (url === "https://oauth2.googleapis.com/token") {
+        return new Response(JSON.stringify({ access_token: "test-oauth-provider-token-stub", expires_in: 3600 }), { status: 200 });
+      }
+      if (url.includes("/accounts/v1/accounts?pageSize=20")) {
+        return new Response(JSON.stringify({ accounts: [] }), { status: 200 });
+      }
+      if (url.includes("/accounts/v1/accounts/100200:listSubaccounts")) {
+        return new Response(JSON.stringify({ accounts: [] }), { status: 200 });
+      }
+      if (url.endsWith("/accounts/v1/accounts:createAndConfigure") && method === "POST") {
+        return new Response(
+          JSON.stringify({
+            name: "accounts/300400",
+            accountId: "300400",
+            accountName: "Mercan Ticaret [VIXREX-AABBCCDD]",
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/datasources/v1/accounts/300400/dataSources") && method === "POST") {
+        return new Response(JSON.stringify({ name: "accounts/300400/dataSources/888" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const result = await onboardAndSyncMerchantOnGoogleConnect({
+      store: {
+        id: "aabbccdd-1111-4222-8333-444455556666",
+        slug: "mercan-ticaret",
+        name: "Mercan Ticaret",
+        is_published: false,
+        is_demo: false,
+      },
+      providerToken: "test-oauth-provider-token-stub",
+      userEmail: "esnaf@example.com",
+      env: {
+        GOOGLE_MERCHANT_SERVICE_ACCOUNT_JSON: saJson,
+        GOOGLE_MERCHANT_MCA_ID: "100200",
+      } as unknown as NodeJS.ProcessEnv,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.mode).toBe("mca_subaccount");
+    expect(result.merchantAccountId).toBe("300400");
+    const createCall = calls.find((c) => c.url.endsWith("/accounts:createAndConfigure"));
+    expect(createCall).toBeDefined();
+    expect(JSON.parse(createCall!.body)).toMatchObject({
+      account: {
+        adultContent: false,
+        timeZone: { id: "Europe/Istanbul" },
+        languageCode: "tr",
+      },
+      service: [
+        {
+          provider: "providers/100200",
+          accountAggregation: {},
+          externalAccountId: "VIXREX-AABBCCDD",
+        },
+      ],
+      user: [
+        {
+          userId: "esnaf@example.com",
+          user: { accessRights: ["ADMIN"] },
+          verificationMailSettings: { verificationMailMode: "SUPPRESS_VERIFICATION_MAIL" },
+        },
+      ],
+    });
   });
 });

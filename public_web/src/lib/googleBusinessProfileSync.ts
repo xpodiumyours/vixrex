@@ -12,6 +12,7 @@ export const GBP_ACCOUNT_MAX_PAGES = 5;
 export const GBP_LOCATION_MAX_PAGES_PER_ACCOUNT = 10;
 export const GBP_FETCH_TIMEOUT_MS = 5000;
 export const GBP_TOTAL_SYNC_BUDGET_MS = 12000;
+export const GOOGLE_ONE_CLICK_MERCHANT_SCOPES = "https://www.googleapis.com/auth/business.manage https://www.googleapis.com/auth/content";
 
 const GBP_DAY_NAMES: Record<string, string> = {
   "1": "MONDAY",
