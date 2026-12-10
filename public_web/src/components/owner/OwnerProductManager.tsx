@@ -1,6 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import { productPhotoCountBadge } from "@/lib/productCardPresentation";
+import { urunKayitliZeminRengi } from "@/lib/urunGorselZemini";
+import { useResmiGorselZemini } from "@/lib/useResmiGorselZemini";
 import Link from "next/link";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
@@ -84,6 +87,50 @@ interface OwnerProductManagerProps {
 }
 
 const STOCK_OPTIONS = ["Mevcut", "Tükendi", "Son birkaç adet"] as const;
+
+function OwnerUrunGorselKutusu(props: {
+  src: string;
+  alt: string;
+  sizes: string;
+  className: string;
+  metadata?: unknown;
+  sourceType?: string | null;
+  isService?: boolean;
+}) {
+  const kayitliZemin = urunKayitliZeminRengi(props.metadata);
+  const faturaMi =
+    props.sourceType === "invoice" ||
+    Boolean(
+      props.metadata &&
+        typeof props.metadata === "object" &&
+        (props.metadata as { lunaInvoice?: unknown }).lunaInvoice === true,
+    );
+  const { zeminRengi, onGorselYuklendi } = useResmiGorselZemini({
+    src: props.src,
+    kayitliZeminRengi: kayitliZemin,
+    faturaUrunuMu: faturaMi,
+    devreDisi: props.isService === true,
+  });
+
+  return (
+    <div
+      className={props.className}
+      style={zeminRengi ? { backgroundColor: zeminRengi } : undefined}
+    >
+      <Image
+        src={props.src}
+        alt={props.alt}
+        fill
+        unoptimized
+        sizes={props.sizes}
+        onLoad={(event) => {
+          onGorselYuklendi(event.currentTarget);
+        }}
+        className="object-contain"
+      />
+    </div>
+  );
+}
 
 function responseError(payload: unknown, fallback: string) {
   if (payload && typeof payload === "object" && "hata" in payload) {
@@ -1079,9 +1126,20 @@ export function OwnerProductManager({
 
                   {image ? (
                     <div className="relative">
-                      <div className="relative aspect-[16/11] w-full overflow-hidden bg-[#0B1730]">
-                        <Image src={image} alt={`${product.name} ürün görseli`} fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-contain" />
-                      </div>
+                      <OwnerUrunGorselKutusu
+                        src={image}
+                        alt={`${product.name} ürün görseli`}
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        className="relative aspect-[16/11] w-full overflow-hidden bg-[#0B1730]"
+                        metadata={product.metadata}
+                        sourceType={product.source_type}
+                        isService={isService}
+                      />
+                      {productPhotoCountBadge(normalizeProductImageUrls(product.image_urls).length) ? (
+                        <span className="pointer-events-none absolute bottom-2 right-3 z-10 rounded-full border border-white/15 bg-[#091226]/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
+                          {productPhotoCountBadge(normalizeProductImageUrls(product.image_urls).length)}
+                        </span>
+                      ) : null}
                       <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
                         {taslakMi ? (
                           <span className="rounded-full border border-amber-500/40 bg-[#091226]/80 px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-[0.08em] text-amber-300 backdrop-blur">Taslak</span>
@@ -1610,8 +1668,25 @@ function ProductForm({ product, categories, busy, storeSlug, storeName, baslangi
         </div>
         <div className="vixrex-yatay-serit mt-2 flex gap-2 overflow-x-auto pb-2">
           {imageUrls.map((url, idx) => (
-            <div key={`${url}-${idx}`} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--owner-border)] bg-[#0B1730]">
-              {url ? <Image src={url} alt={`görsel ${idx + 1}`} fill unoptimized sizes="96px" className="object-contain" /> : null}
+            <div
+              key={`${url}-${idx}`}
+              className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-[var(--owner-border)] bg-[#0B1730]"
+              style={
+                url && urunKayitliZeminRengi(rich.metadata)
+                  ? { backgroundColor: urunKayitliZeminRengi(rich.metadata)! }
+                  : undefined
+              }
+            >
+              {url ? (
+                <OwnerUrunGorselKutusu
+                  src={url}
+                  alt={`görsel ${idx + 1}`}
+                  sizes="96px"
+                  className="relative h-full w-full"
+                  metadata={rich.metadata}
+                  sourceType={product?.source_type}
+                />
+              ) : null}
               <button type="button" onClick={() => setImageUrls((p) => p.filter((_, i) => i !== idx))} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-[10px] text-white">✕</button>
               <div className="absolute bottom-1 left-1 right-1 flex justify-between gap-1">
                 <button type="button" onClick={() => moveImage(idx, -1)} disabled={idx === 0} className="flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-[10px] text-white disabled:opacity-30">‹</button>

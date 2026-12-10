@@ -36,6 +36,7 @@ export interface KatalogBilgisi {
   aciklama: string;
   gorseller: string[];
   gorselAdaylari: string[];
+  gorselZeminRengi?: string;
   kategori?: string;
   beden?: string;
   varyant?: string;

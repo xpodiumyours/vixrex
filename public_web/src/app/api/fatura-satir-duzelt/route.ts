@@ -89,6 +89,7 @@ export async function POST(request: NextRequest) {
   const siteGorseller = !kimlikDegisti ? gorseller : [];
   const siteKategori = !kimlikDegisti && typeof kart?.kategori === "string" ? kart.kategori : "";
   const siteSayfa = !kimlikDegisti && typeof kart?.kaynak === "string" ? kart.kaynak : "";
+  const siteGorselZeminRengi = !kimlikDegisti && typeof kart?.gorselZeminRengi === "string" ? kart.gorselZeminRengi : undefined;
   const siteEslesti = !kimlikDegisti && kayit.data.outcome === "kanitli" && Boolean(siteAd && siteSayfa);
 
   const yeni = siteKartiniUygula(eslesmeyenSatir({
@@ -102,6 +103,7 @@ export async function POST(request: NextRequest) {
     siteGorseller,
     siteKategori,
     siteSayfa,
+    siteGorselZeminRengi,
   }));
   if (kimlikDegisti && yeni.sonuc !== "kanitli") {
     yeni.uyari = "Kimlik değişti; ürün kartı yeniden hazırlanmalı.";

@@ -10,6 +10,7 @@ import { Fatura3DKristalSahne } from "./Fatura3DKristalSahne";
 import { FaturaCanliAkisPaneli, VixrexVektorAsistanSahnesi } from "./FaturaCanliAkisPaneli";
 import { FaturaDetayCekmecesi } from "./FaturaDetayCekmecesi";
 import { onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
+import { urunKayitliZeminRengi } from "@/lib/urunGorselZemini";
 import { FaturaAkisBasligi } from "./FaturaAkisBasligi";
 import { FaturaIslemSonucu, type FaturaSonucKarti, type YazmaSonucu } from "./FaturaIslemSonucu";
 import "./faturaSinematik.css";
@@ -1591,11 +1592,19 @@ export default function InvoiceToProducts({
                 className={`fatura-kart owner-card relative overflow-hidden fatura-kart-${satir.sonuc}${satir.onayli ? " fatura-kart-onayli ring-2 ring-emerald-400/60" : ""}`}
                 aria-label={tuketiciBasligi}
               >
-                <div className={`fatura-kart-medya relative aspect-[16/11] w-full overflow-hidden ${kartGorseli ? "bg-[#0B1730] border-b border-[var(--owner-border)]/60" : "bg-[var(--owner-bg-soft)] border-b border-[var(--owner-border)]/60"}`}>
+                <div
+                  className={`fatura-kart-medya relative aspect-[16/11] w-full overflow-hidden ${kartGorseli ? "bg-[#0B1730] border-b border-[var(--owner-border)]/60" : "bg-[var(--owner-bg-soft)] border-b border-[var(--owner-border)]/60"}`}
+                  style={
+                    kartGorseli && urunKayitliZeminRengi(null, katalog?.gorselZeminRengi)
+                      ? { backgroundColor: urunKayitliZeminRengi(null, katalog?.gorselZeminRengi)! }
+                      : undefined
+                  }
+                >
                   {kartGorseli ? (
                     <FaturaKartGorseli
                       src={kartGorseli}
                       alt={tuketiciBasligi}
+                      surfaceColor={katalog?.gorselZeminRengi}
                     />
                   ) : (
                     <div className="fatura-kart-gorselsiz w-full h-full flex items-center justify-center text-xs text-[var(--owner-muted)] bg-[var(--owner-bg-soft)]">

@@ -1,4 +1,5 @@
 import { GoogleGenAI, type Interactions } from "@google/genai";
+import { FATURA_MAKS_RESMI_GORSEL, gecerliHexRenk } from "@/lib/urunGorselZemini";
 import {
   alanAdiCikar,
   gorselAdaylariniSuz,
@@ -58,6 +59,7 @@ export interface GoogleFaturaUrunKarti {
   official_product_url: string | null;
   selected_image_url: string | null;
   image_urls: string[];
+  image_surface_color?: string | null;
   grounding_sources: string[];
 }
 
@@ -119,6 +121,7 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
           "official_product_url",
           "selected_image_url",
           "image_urls",
+          "image_surface_color",
         ],
         properties: {
           row_id: { type: "string" },
@@ -146,13 +149,18 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
           selected_image_url: {
             type: ["string", "null"],
             description:
-              "Doğrulanan resmî üretici/marka sayfasındaki birincil gerçek ürün fotoğrafının tam https:// URL'si (resmî CDN adresleri korunur, // ile başlayanlar https:// olarak tamamlanır; logo, favicon, banner, ikon, SVG/ICO yasak); yoksa null.",
+              "Doğrulanan resmî üretici/marka sayfasındaki birincil orijinal tam boy ürün fotoğrafının tam https:// URL'si (küçük kırpılmış önizleme yerine orijinal tam boy fotoğraf adresi tercih edilir; resmî CDN adresleri korunur, // ile başlayanlar https:// olarak tamamlanır; logo, favicon, banner, ikon, SVG/ICO yasak); yoksa null.",
           },
           image_urls: {
             type: "array",
             description:
-              "Doğrulanan resmî üretici/marka sayfasındaki gerçek ürün fotoğraflarının tam https:// URL dizisi (resmî CDN adresleri korunur); yoksa [].",
+              "Doğrulanan aynı resmî ürün sayfasındaki en fazla 3 farklı orijinal tam boy ürün fotoğrafının tam https:// URL dizisi (1. ana ürün fotoğrafı + varsa 2. ve 3. farklı açı/galeri fotoğrafı; küçük kırpma parametreli ikon yerine tam boy fotoğraf URL'si tercih edilir; logo, ikon ve benzer/ilgili başka ürün fotoğrafları hariç); yoksa [].",
             items: { type: "string" },
+          },
+          image_surface_color: {
+            type: ["string", "null"],
+            description:
+              "Doğrulanan resmî ürün sayfasında ürün görselinin sergilendiği sahnenin/kutunun gerçek arka plan rengi (#RRGGBB hex biçiminde; standart açık/beyaz resmî web sayfasıysa #FFFFFF veya ilgili açık hex, koyu sahneli resmî siteyse ilgili koyu #RRGGBB hex); resmî sayfa doğrulanamadıysa null.",
           },
         },
       },
@@ -168,7 +176,7 @@ const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
   "Kural 32 (Ticari Sır Kalkanı): Üretici/toptancı ve esnaf VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarası, seri, tarih/saat, irsaliye, özel iskonto ve vade/çek/dipnot gibi ticari sırları kesinlikle yok say ve hiçbir metin alanında yer verme. Ürünün birim alış fiyatını sayısal değerle unit_price alanına, KDV hariç ara toplamı subtotal_amount, KDV tutarını vat_amount ve genel toplamı total_amount alanına yaz (yazmıyorsa null); alış fiyatını title veya short_description içine yazma.",
   "Kural 1 (Yalnızca Resmî Üretici veya Tek-Marka Resmî Mağaza): official_domain, official_product_url, selected_image_url ve image_urls alanlarını yalnızca Google Search ve url_context ile doğruladığın resmî üretici sitesinden veya markanın kendi resmî tek-marka online mağazasından seç; resmî sayfanın kullandığı ürün fotoğrafı CDN URL'lerini (// ile başlayanları https:// yaparak) koru. Pazaryeri, çok markalı rakip dükkân, toptancı, blog veya fiyat karşılaştırma sitelerini kesinlikle reddet.",
   "Kural 2 (Resmî Ürün veya Resmî Seri/Katalog Alt Sayfası): Ürünün tekil detay sayfası varsa onu, üretici ürünleri renk/kod bazında tek bir resmî seri veya ürün grubu katalog alt sayfasında sunuyorsa o resmî seri/katalog alt sayfasını official_product_url alanına yaz. Kök ana sayfayı (https://firma.com/) veya doğrulanmamış tahmini URL'yi asla yazma; doğrulanamazsa null bırak.",
-  "Kural 3 (Gerçek Ürün Fotoğrafı): selected_image_url ve image_urls alanlarına yalnızca doğrulanan ürünün/rengin gerçek ürün fotoğraflarını yaz; logo, favicon, banner, ikon, SVG/ICO veya başka modelin fotoğrafını seçme. Gerçek ürün fotoğrafı yoksa selected_image_url alanını null ve image_urls alanını [] döndür.",
+  "Kural 3 (Aynı Resmî Sayfadan En Fazla 3 Orijinal Tam Boy Görsel ve Resmî Sahne Zemini): Ek arama yapmadan doğrulanan aynı resmî ürün sayfasındaki en fazla 3 farklı orijinal tam boy ürün fotoğrafını (1. ana fotoğraf + varsa 2. ve 3. farklı açı/galeri fotoğrafı; ?kirp=ok veya küçük thumbnail yerine sayfadaki tam boy orijinal görsel bağlantısını tercih ederek; logo, favicon, banner, ikon, SVG/ICO ve benzer/başka ürün fotoğrafları hariç) image_urls dizisine, 1. ana fotoğrafı selected_image_url alanına yaz. Resmî sayfada ürün fotoğrafının sergilendiği görsel kutusunun/sahnesinin arka plan rengini #RRGGBB hex biçiminde image_surface_color alanına yaz (standart açık/beyaz sayfaysa #FFFFFF veya açık kutu rengi, koyu sahneli resmî siteyse o koyu #RRGGBB rengi; resmî sayfa yoksa null). Gerçek ürün fotoğrafı yoksa selected_image_url alanını null ve image_urls alanını [] döndür.",
 ].join("\n");
 
 const GOOGLE_FATURA_GIRIS_METNI =
@@ -268,7 +276,9 @@ function googleFaturaHamKartlariCoz(hamMetin: string): {
     const imageUrls = gorselAdaylariniSuz({
       adaylar: Array.isArray(temiz.image_urls) ? temiz.image_urls : [],
       seciliGorsel: temiz.selected_image_url,
+      ustSinir: FATURA_MAKS_RESMI_GORSEL,
     });
+    const imageSurfaceColor = officialDomain ? gecerliHexRenk(temiz.image_surface_color) : null;
 
     kartlar.push({
       row_id: metinVeyaNull(temiz.row_id) ?? String(sira + 1),
@@ -295,6 +305,7 @@ function googleFaturaHamKartlariCoz(hamMetin: string): {
       official_product_url: officialProductUrl,
       selected_image_url: imageUrls[0] ?? null,
       image_urls: imageUrls,
+      image_surface_color: imageSurfaceColor,
       grounding_sources: officialProductUrl ? [officialProductUrl] : [],
     });
   });
