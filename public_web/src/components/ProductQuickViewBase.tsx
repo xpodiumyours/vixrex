@@ -378,6 +378,7 @@ export default function ProductQuickView({
 
             <ProductCommercePanel
               storeSlug={storeSlug}
+              storeName={storeName}
               productSlug={productSlug}
               productName={product.name}
               imageUrl={currentImage}

@@ -351,7 +351,7 @@ export function LandingAsistanSohbeti({
     return handoffMesajMetni(alan, cevaplar);
   }
 
-  const yasalOnayVerildi = aydinlatmaOnay && sartlarOnay && acikRizaOnay;
+  const yasalOnayVerildi = aydinlatmaOnay && sartlarOnay;
 
   const yayinla = useCallback(async () => {
     if (!yasalOnayVerildi || yayinliyor) return;
@@ -863,6 +863,9 @@ export function LandingAsistanSohbeti({
                   ? "GPS ile Konumumu Al (İl · İlçe · Adres Tek Tık)"
                   : `GPS konumu alındı ✓ (${il} / ${ilce})`}
             </button>
+            <p className="text-[11px] leading-relaxed text-lp-muted">
+              Butona bastığında anlık koordinatın yalnızca il, ilçe ve açık adres alanlarını otomatik doldurmak için OpenStreetMap Nominatim harita servisine iletilir; arka planda konum takibi yapılmaz.
+            </p>
             <div>
               <label htmlFor="asistan-adres" className="flex items-center text-[13px] font-bold text-lp-text">
                 Açık Adres (Mahalle, Cadde, Sokak, No) <span className="ml-0.5 text-red-500" aria-hidden="true"> *</span>
@@ -935,8 +938,9 @@ export function LandingAsistanSohbeti({
                 className="mt-0.5 h-4 w-4 rounded border-lp-border text-lp-primary focus:ring-lp-primary"
               />
               <span className="text-[13px] text-lp-text">
+                (İsteğe bağlı){" "}
                 <Link href="/legal/consent" className="text-lp-primary underline" target="_blank">Açık Rıza Beyanı</Link>
-                nı okudum, anladım ve kabul ediyorum.
+                &apos;nda açıklanan yenilik, kampanya ve vitrin geliştirme bildirimlerine kendi isteğimle rıza veriyorum.
               </span>
             </label>
             <button

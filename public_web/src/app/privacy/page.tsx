@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Gizlilik Politikası | Vixrex',
-  description: 'Vixrex gizlilik politikası ve KVKK aydınlatma metni.',
+  title: 'Gizlilik Politikası ve KVKK Aydınlatma Metni | Vixrex',
+  description: 'Vixrex gizlilik politikası ve 6698 sayılı KVKK aydınlatma metni.',
 };
 
 export default function PrivacyPage() {
@@ -13,98 +13,90 @@ export default function PrivacyPage() {
         <Link href="/" style={{ color: '#FFFFFF', fontWeight: 800, textDecoration: 'none', fontSize: 18 }}>Vixrex</Link>
         <div style={{ display: 'flex', gap: 16, fontSize: 14 }}>
           <Link href="/kesfet" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>Keşfet</Link>
+          <Link href="/cerez-politikasi" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>Çerez Politikası</Link>
           <Link href="/iletisim" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>İletişim</Link>
         </div>
       </nav>
-      <h1>Gizlilik Politikası</h1>
-      <p>Son güncelleme: 6 Aralık 2026</p>
+      <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
+      <p>Son güncelleme: 11 Aralık 2026</p>
 
       <h2>1. Veri Sorumlusu</h2>
       <p>
-        <strong>Veri sorumlusu:</strong> Furkan Aksakal (Aksakal Ticaret)<br />
-        Vixrex dijital vitrin ve yazılım hizmeti bu gerçek kişi işletmesi tarafından sunulmaktadır.<br />
-        Adres: Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul<br />
+        <strong>Veri sorumlusu:</strong> Furkan Aksakal (Aksakal Ticaret — gerçek kişi ticari işletmesi)<br />
+        Vixrex dijital vitrin yazılım hizmeti (SaaS platformu; pazaryeri veya satıcı değildir — vergi levhası NACE kodu: 479114) bu işletme tarafından sunulmaktadır.<br />
+        Adres: Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul<br />
+        Vergi Dairesi ve Vergi No: Ümraniye Vergi Dairesi · 0340472476<br />
         E-posta: <a href="mailto:destek@vixrex.com">destek@vixrex.com</a><br />
         Telefon: <a href="tel:+905421802573">0542 180 25 73</a>
       </p>
-<p><strong>Veri Sorumlusu / Veri İşleyen Rol Ayrımı:</strong> Vixrex kullanan işletmelerin kendi vitrinleri, randevu formları veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verileri (müşteri adı, telefonu, randevu notları vb.) bakımından veri sorumlusu ilgili işletmedir; Aksakal Ticaret yalnızca teknik altyapı sağlayan veri işleyen konumundadır. İşletmelerin kendi müşterilerine karşı 6698 sayılı KVKK kapsamındaki aydınlatma ve açık rıza yükümlülüklerini yerine getirmemesinden doğacak her türlü hukuki ve idari sorumluluk ilgili işletmeye aittir.</p>
+      <p>
+        <strong>Veri Sorumlusu / Veri İşleyen Rol Ayrımı:</strong> Vixrex kullanan işletmelerin kendi vitrinleri, Randevu Al formları, Adıma Ayırt (2 Saat) ürün ayırma formları veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verileri (müşteri adı, telefonu, randevu veya ayırtma notları) bakımından veri sorumlusu ilgili vitrin işletmesidir; Aksakal Ticaret yalnızca teknik barındırma ve iletim altyapısı sağlayan veri işleyen konumundadır. Müşteri adları açık randevu takviminde yayınlanmaz.
+      </p>
 
       <h2>2. Toplanan Veriler</h2>
       <ul>
-<li><strong>Hesap ve oturum bilgileri (Google OAuth ve misafir oturumu):</strong> Kalıcı hesaplarda şifresiz Google girişiyle (<code>openid</code>, <code>email</code>, <code>profile</code> kapsamları) alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; ücretsiz vitrin denemesinde anonim/misafir oturum kimliği işlenir (Vixrex parola saklamaz).</li>
-        <li><strong>İşletme bilgileri:</strong> Ad, adres, telefon, sosyal medya linkleri, ürünler, fotoğraflar</li>
-        <li><strong>Fatura, vitrin düzenleme ve yapay zekâ işleme verileri:</strong> İşletmenin yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge bilgileri, vergi numarası, fatura satırları, vitrin yönetim sohbetinde yazdığı alan düzenleme mesajları (ticari sırlar ayıklanarak), üretilen ürün ve yazı taslakları, model yanıtları ve işlem kullanım kayıtları.</li>
-        <li><strong>Randevu verileri:</strong> Müşteri adı, telefonu, notları, randevu saati</li>
-        <li><strong>Kullanım verileri:</strong> cihaz/tarayıcı bilgisi ve görüntülenme kayıtları. Web vitrin ölçümünde IP adresi ham olarak saklanmaz; kötüye kullanım kontrolü için tek yönlü teknik özet (hash) üretilir.</li>
-        <li><strong>Vitrin etkileşim verileri:</strong> ürün görüntüleme, beğeni, yorum, sepete ekleme ve WhatsApp sipariş geçişi. İşletme sahibine ham ziyaretçi kimliği gösterilmez.</li>
-        <li><strong>Sepet verisi:</strong> ürün, varyant ve adet bilgisi sipariş WhatsApp&apos;a aktarılana kadar tarayıcınızda yerel olarak tutulabilir.</li>
+        <li><strong>Hesap ve oturum bilgileri (Google OAuth ve misafir oturumu):</strong> Kalıcı hesaplarda şifresiz Google girişiyle (<code>openid</code>, <code>email</code>, <code>profile</code> kapsamları) alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; ücretsiz vitrin denemesinde cihaz bazlı anonim/misafir oturum kimliği işlenir (Vixrex kullanıcı parolası saklamaz).</li>
+        <li><strong>İşletme bilgileri:</strong> İşletme adı, açık adres, il/ilçe, telefon, WhatsApp numarası, çalışma saatleri, sosyal medya bağlantıları, ürün/hizmet katalogları ve görseller.</li>
+        <li><strong>Fatura, vitrin düzenleme ve yapay zekâ işleme verileri:</strong> İşletmenin kendi isteğiyle yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge satırları (alış fiyatı, VKN, iskonto ve ETTN tüketici vitrininde yayınlanmaz), vitrin yönetim sohbetinde yazdığı alan düzenleme mesajları, üretilen ürün kartı taslakları ve işlem kullanım kayıtları.</li>
+        <li><strong>Randevu ve 2 saatlik ürün ayırtma verileri:</strong> Müşteri adı, telefonu, isteğe bağlı notu ve randevu/ayırtma zamanı (yalnızca ilgili işletmeye ve takip bağlantısına sahip müşteriye gösterilir; açık takvimde isim yayınlanmaz).</li>
+        <li><strong>Kullanım ve güvenlik verileri:</strong> Cihaz/tarayıcı bilgisi, oturum güvenliği ve görüntülenme kayıtları. Web vitrin ölçümünde IP adresi ham olarak saklanmaz; kötüye kullanım kontrolü için tek yönlü teknik özet (hash) üretilir.</li>
+        <li><strong>Çerez ve yerel depolama verileri:</strong> Oturum, çerez tercihi, WhatsApp sepeti, favori vitrinler ve yalnızca açık rıza verilmesi hâlinde analitik/bildirim kayıtları. Tek tek tüm çerezlerin adı, amacı ve süresi <Link href="/cerez-politikasi">Çerez Politikası</Link> sayfasında listelenmiştir.</li>
       </ul>
 
-      <h2>Mobil Uygulama İzinleri ve Veri Paylaşımı</h2>
+      <h2>Mobil Uygulama ve Tarayıcı İzinleri</h2>
       <ul>
-        <li><strong>Kamera ve Fotoğraf İzni (Mobil Uygulama — CAMERA):</strong> Ürün veya fatura fotoğrafı çekerek katalog/vitrin oluşturmak için yalnızca kullanıcının açık izniyle kullanılır; zorunlu değildir.</li>
-        <li><strong>Konum İzni ve Ters Coğrafi Kodlama (Mobil Uygulama — ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION):</strong> İşletme adresini hızlı doldurmak için yalnızca kullanıcı isteğiyle alınır; koordinatlar adres çözümlemesi amacıyla OpenStreetMap Nominatim servisine iletilir, arka planda konum takibi yapılmaz.</li>
+        <li><strong>Kamera ve Fotoğraf İzni (Mobil Uygulama — CAMERA):</strong> Ürün veya fatura fotoğrafı çekerek katalog/vitrin oluşturmak için yalnızca kullanıcının açık isteğiyle kullanılır; zorunlu değildir.</li>
+        <li><strong>Konum İzni ve Ters Coğrafi Kodlama (Web ve Mobil — ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION):</strong> Yalnızca kullanıcı Konumumu Al veya Yakınımdakiler düğmesine bastığında anlık olarak alınır; adres doldurma işleminde koordinatlar OpenStreetMap Nominatim harita servisine, yakın vitrin sıralamasında ise Vixrex yakınlık sorgusuna tek seferlik iletilir, arka planda sürekli konum takibi yapılmaz.</li>
         <li><strong>Görsel Depolama ve CDN (Cloudflare R2):</strong> Yüklenen vitrin ve ürün görselleri Cloudflare R2 (cdn.vixrex.com) ve Supabase altyapısında barındırılır.</li>
       </ul>
 
-      <h2>3. Verilerin Kullanım Amacı</h2>
+      <h2>3. Verilerin Kullanım Amacı ve Hukuki Sebepleri</h2>
       <ul>
-        <li>Google girişiyle alınan kullanıcı verilerinin yalnızca kimlik doğrulama, oturum açma ve Vixrex hesabı oluşturma/yönetme amacıyla kullanılması</li>
-        <li>Hizmetin sağlanması ve işletilmesi</li>
-        <li>İşletmenin yüklediği faturalardan yapay zekâ destekli ürün kartı taslakları oluşturulması ve doğrulanması</li>
-        <li>Randevu yönetimi ve müşteri iletişimi</li>
-        <li>SEO ve arama motoru görünürlüğü</li>
-        <li>Vitrin sahibine toplulaştırılmış performans ölçümleri sunulması</li>
-        <li>Yasal yükümlülüklerin yerine getirilmesi</li>
+        <li>Google girişiyle alınan kullanıcı verilerinin yalnızca kimlik doğrulama, oturum açma ve Vixrex hesabı oluşturma/yönetme amacıyla kullanılması (KVKK m. 5/2-c)</li>
+        <li>Dijital vitrin yazılım hizmetinin kurulması ve işletmenin kendi vitrin bilgilerinin yayınlanması (KVKK m. 5/2-c sözleşmenin ifası ve m. 5/2-d ilgili kişinin kendisi tarafından alenileştirilmesi)</li>
+        <li>İşletmenin yüklediği faturalardan yapay zekâ destekli ürün kartı taslakları oluşturulması ve doğrulanması (KVKK m. 5/2-c)</li>
+        <li>Randevu ve 2 saatlik ürün ayırtma taleplerinin ilgili işletmeye iletilmesi (KVKK m. 5/2-c)</li>
+        <li>Bilgi güvenliği, bot/spam önleme ve toplulaştırılmış vitrin performans ölçümü (KVKK m. 5/2-f meşru menfaat)</li>
+        <li>Vergi, muhasebe ve resmi makam yükümlülüklerinin yerine getirilmesi (KVKK m. 5/2-a ve 5/2-ç)</li>
+        <li>Yalnızca ayrıca tercih edilmesi hâlinde analitik çerez ölçümü, tarayıcı bildirimleri ve kampanya/yenilik duyurularının gönderilmesi (KVKK m. 5/1 açık rıza — hizmet şartına bağlanmaz)</li>
       </ul>
 
-      <h2>4. Verilerin Paylaşılması</h2>
+      <h2>4. Verilerin Paylaşılması ve Yurt Dışına Aktarım (KVKK Madde 9)</h2>
       <p>
-        Verileriniz, hizmeti çalıştırmak için kullandığımız aşağıdaki hizmet
-        sağlayıcılarla ve yasal zorunluluk hâlinde yetkili mercilerle
-        paylaşılır. Bunların dışında, verileriniz satılmaz veya pazarlama
-        amacıyla üçüncü taraflara aktarılmaz.
+        Verileriniz, hizmeti çalıştırmak için kullandığımız aşağıdaki altyapı
+        sağlayıcılarıyla ve yasal zorunluluk hâlinde yetkili kamu mercileriyle
+        paylaşılır. Verileriniz üçüncü taraflara satılmaz.
       </p>
       <ul>
         <li><strong>Supabase:</strong> veritabanı, kimlik doğrulama ve dosya depolama altyapısı.</li>
-        <li><strong>Vercel:</strong> web sitemizi barındıran sunucu sağlayıcısı.</li>
-        <li><strong>Google Gemini API:</strong> İşletmenin başlattığı fatura okuma, belge analizi, ürün kartı oluşturma ve vitrin yönetim mesajlarından alan çıkarma işlemlerinde (Google OAuth kimlik bilgileri ve ticari sır alanları hariç tutularak) belge ve işletme vitrin bilgileri işlenir; ürün doğrulama ve eşleştirme amacıyla Google Arama temellendirme araçları kullanılabilir.</li>
-        <li><strong>Google Analytics:</strong> yalnızca çerez onayı verdiyseniz, kullanım istatistikleri için (IP adresi anonimleştirilir).</li>
-        <li><strong>Google reCAPTCHA:</strong> otomatik/kötüye kullanım (bot) girişlerini engellemek için.</li>
-        <li><strong>Cloudflare Turnstile:</strong> bazı formlarda (ör. içerik bildirimi) bot koruması için.</li>
+        <li><strong>Vercel:</strong> web uygulamasını barındıran sunucu sağlayıcısı.</li>
+        <li><strong>Google Gemini API:</strong> yalnızca işletmenin başlattığı fatura okuma, belge analizi, ürün kartı oluşturma ve vitrin alan çıkarma işlemlerinde (Google OAuth kimlik bilgileri ve ticari sır alanları tüketici vitrininden hariç tutularak) belge ve ürün bilgileri işlenir; ürün doğrulama amacıyla Google Arama temellendirme araçları kullanılabilir.</li>
+        <li><strong>Google Analytics:</strong> yalnızca Analitik çerez onayı verdiyseniz kullanım istatistikleri için (IP adresi anonimleştirilir).</li>
+        <li><strong>Google reCAPTCHA ve Cloudflare Turnstile:</strong> formlarda otomatik bot ve kötüye kullanım girişlerini engellemek için.</li>
         <li><strong>Cloudflare R2:</strong> yüklenen vitrin ve ürün görsellerinin CDN barındırma altyapısı.</li>
-        <li><strong>OpenStreetMap Nominatim:</strong> kullanıcı isteğiyle alınan koordinatların adres çözümlemesi için.</li>
+        <li><strong>OpenStreetMap Nominatim:</strong> yalnızca kullanıcı isteğiyle alınan anlık koordinatların açık adrese çevrilmesi için.</li>
         <li><strong>Sentry:</strong> uygulama hatalarını tespit edip düzeltebilmemiz için hata/performans kaydı.</li>
-        <li><strong>Meta / Instagram:</strong> yalnızca Instagram hesabınızı Vixrex&apos;e bağlarsanız, ürün fotoğraflarınızı içe aktarmak için.</li>
-        <li><strong>PayTR:</strong> premium abonelik ödemesi alıyorsanız, ödeme işlemini gerçekleştiren ödeme kuruluşu.</li>
-<li><strong>Google Play:</strong> Android uygulaması içinden abonelik veya dijital paket satın alınması hâlinde ödeme ve abonelik yönetimi Google Play faturalandırma altyapısı üzerinden yürütülür.</li>
-        <li><strong>OneSignal:</strong> abonelik/randevu hatırlatma bildirimleri gönderebilmemiz için.</li>
+        <li><strong>Meta / Instagram:</strong> yalnızca Instagram hesabınızı Vixrex&apos;e bağlarsanız ürün fotoğraflarınızı içe aktarmak için.</li>
+        <li><strong>PayTR ve Google Play:</strong> ücretli abonelik satın alınması hâlinde ödeme ve faturalandırma işlemini yürüten kuruluşlar.</li>
+        <li><strong>OneSignal:</strong> yalnızca Pazarlama ve Bildirim rızası ile tarayıcı/cihaz bildirim izni verdiğinizde bildirim iletmek için (yalnızca Analitik izni verildiğinde çalışmaz).</li>
       </ul>
       <p>
-        Bu sağlayıcıların bir kısmı (ör. Google, Sentry, Cloudflare)
-        yurt dışında veri işleyebilir. Kişisel verilerin yurt dışına aktarımında
-        6698 sayılı KVKK&apos;nın 9. maddesindeki şartlar esas alınır.
+        Bu altyapı sağlayıcılarının bir kısmı (ör. Google, Supabase, Vercel, Cloudflare, Sentry, OneSignal) yurt dışında bulunan sunucularda veri işleyebilir. 1 Eylül 2024 sonrası yürürlükteki güncel 6698 sayılı KVKK Madde 9 uyarınca yurt dışına veri aktarımları; Kurul tarafından ilan edilen uygun güvenceler (Standart Sözleşme hükümleri) veya isteğe bağlı/arızi işlemlerde ön bilgilendirmeye dayalı açık onayınız çerçevesinde yürütülür.
       </p>
 
-      <h2>5. Veri Saklama</h2>
+      <h2>5. Veri Saklama Süreleri ve Silme</h2>
       <p>
-        Hesap, vitrin ve diğer kişisel veriler için saklama ve silme koşulları veri türüne göre değişir.
-        Yasal saklama yükümlülüğü bulunan bazı kayıtlar hesap silindikten sonra da ilgili süreler boyunca saklanabilir.
-        Yürürlükteki veri işleme ve saklama açıklamaları için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link>ni inceleyebilirsiniz.
+        Kalıcı hesaba bağlanmamış ücretsiz deneme vitrinleri <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları <strong>12 ay</strong>, vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
       </p>
       <p>
-        Hesabınızı ve verilerinizi silmek için uygulama içindeki Hesap ve Veri Yönetimi ekranını kullanabilir,
-        {" "}<Link href="/legal/data-deletion">Veri Silme Talebi</Link> sayfasındaki adımları izleyebilir veya{" "}
+        Hesabınızı ve verilerinizi silmek için uygulama içindeki Hesap ve Veri Yönetimi ekranını kullanabilir,{" "}
+        <Link href="/legal/data-deletion">Veri Silme Talebi</Link> sayfasındaki adımları izleyebilir veya{" "}
         <a href="mailto:destek@vixrex.com">destek@vixrex.com</a> adresine e-posta gönderebilirsiniz.
         Kimlik doğrulamasının ardından veri silme talepleri en geç 30 gün içinde sonuçlandırılır.
       </p>
 
-      <h2>6. Haklarınız (KVKK)</h2>
+      <h2>6. Haklarınız (KVKK Madde 11) ve Başvuru Kanalları</h2>
       <ul>
-        <li>Verilerinize erişim talep etme</li>
-        <li>Verilerinizi düzeltme talep etme</li>
-        <li>Verilerinizi silme talep etme</li>
-        <li>Veri işlenmesine itiraz etme</li>
         <li>Kişisel verilerinizin işlenip işlenmediğini öğrenme ve işlenmişse buna ilişkin bilgi talep etme</li>
         <li>Kişisel verilerinizin işlenme amacını ve bunların amacına uygun kullanılıp kullanılmadığını öğrenme</li>
         <li>Yurt içinde veya yurt dışında kişisel verilerinizin aktarıldığı üçüncü kişileri bilme</li>
@@ -114,22 +106,27 @@ export default function PrivacyPage() {
         <li>Kişisel verilerinizin kanuna aykırı olarak işlenmesi sebebiyle zarara uğramanız hâlinde zararın giderilmesini talep etme</li>
         <li>Başvurunuzun reddedilmesi, verilen cevabın yetersiz bulunması veya süresinde başvuruya cevap verilmemesi hâllerinde Kişisel Verileri Koruma Kurulu&apos;na şikâyette bulunma</li>
       </ul>
+      <p>
+        <strong>Başvuru Yöntemleri:</strong> Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ uyarınca taleplerinizi; (1) <Link href="/kvkk-basvuru-formu">KVKK İlgili Kişi Başvuru Formu</Link>&apos;nu doldurarak <strong>Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul</strong> adresine yazılı olarak, (2) sistemimizde kayıtlı e-posta adresinizden <a href="mailto:destek@vixrex.com">destek@vixrex.com</a> adresine e-posta göndererek veya mevzuatta öngörülen diğer güvenli elektronik imza/mobil imza/KEP kanallarıyla iletebilirsiniz. Başvurular en geç <strong>30 gün</strong> içinde ücretsiz olarak yanıtlanır.
+      </p>
 
       <h2>7. İletişim</h2>
       <p>
-        Gizlilikle ilgili sorularınız için: <a href="mailto:destek@vixrex.com">destek@vixrex.com</a>.
-        KVKK başvuru yöntemleri için <a href="/iletisim">İletişim</a> sayfasını inceleyebilirsiniz.
+        Gizlilik ve kişisel verilerle ilgili her türlü sorunuz için: <a href="mailto:destek@vixrex.com">destek@vixrex.com</a> ·{" "}
+        <Link href="/kvkk-basvuru-formu">KVKK Başvuru Formu</Link> ·{" "}
+        <Link href="/cerez-politikasi">Çerez Politikası</Link> ·{" "}
+        <Link href="/iletisim">İletişim</Link>.
       </p>
 
-      <h2>English Summary (for Google OAuth & Play Store)</h2>
+      <h2>English Summary (for Google OAuth &amp; Play Store)</h2>
       <p>
-        <strong>Data Controller:</strong> Furkan Aksakal — Aksakal Ticaret, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul, Türkiye. Contact: destek@vixrex.com.
+        <strong>Data Controller:</strong> Furkan Aksakal — Aksakal Ticaret, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul, Türkiye. Contact: destek@vixrex.com.
       </p>
       <ul>
         <li><strong>OAuth scopes used:</strong> openid, email, profile (Limited Use — used only for authentication, account creation and management; not sold, not used for ads/AI training). Vixrex&apos;s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
-        <li><strong>Mobile permissions:</strong> Camera (optional, for OCR/product photo), Location (optional, store address autofill via OpenStreetMap Nominatim), Notifications (optional, via OneSignal).</li>
+        <li><strong>Mobile permissions:</strong> Camera (optional, for OCR/product photo), Location (optional, foreground store address autofill via OpenStreetMap Nominatim), Notifications (optional, via OneSignal upon separate explicit consent).</li>
         <li><strong>Account deletion:</strong> in-app Account &amp; Data Management screen or https://vixrex.com/legal/data-deletion; e-mail destek@vixrex.com. Requests fulfilled within 30 days.</li>
-        <li><strong>Privacy policy:</strong> https://vixrex.com/privacy — Data deletion: https://vixrex.com/legal/data-deletion.</li>
+        <li><strong>Privacy policy:</strong> https://vixrex.com/privacy — Cookie policy: https://vixrex.com/cerez-politikasi — Data deletion: https://vixrex.com/legal/data-deletion.</li>
       </ul>
 
       <h2>8. Google OAuth Kullanıcı Verileri ve Sınırlı Kullanım (Limited Use)</h2>

@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   type CookieConsent,
   parseConsentSnapshot,
+  readConsent,
   readConsentSnapshot,
   subscribeToConsent,
+  subscribeToCookiePreferencesOpen,
   writeConsent,
 } from "@/lib/cookieConsent";
 
@@ -31,6 +33,17 @@ export function CookieBanner() {
   const [customize, setCustomize] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
+
+  useEffect(() => {
+    return subscribeToCookiePreferencesOpen(() => {
+      const current = readConsent();
+      setAnalytics(current?.analytics ?? false);
+      setMarketing(current?.marketing ?? false);
+      setCustomize(true);
+      setReopened(true);
+      setDismissed(false);
+    });
+  }, []);
 
   function persist(next: Pick<CookieConsent, "analytics" | "marketing">) {
     writeConsent(next);
@@ -71,11 +84,15 @@ export function CookieBanner() {
       <div className="mx-auto flex max-w-6xl flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex-1">
           <p className="text-xs leading-relaxed text-lp-text-alt md:text-sm">
-            Sitemizde temel işlevler için gerekli çerezler kullanılmaktadır. Analitik ve pazarlama çerezleri yalnızca izninizle açılır. Detaylar için{" "}
+            Sitemizde oturum, sepet ve güvenlik için zorunlu çerezler kullanılır. Analitik (Google Analytics) ve pazarlama/bildirim (OneSignal) araçları yalnızca ayrı açık rızanızla çalıştırılır. Çerezlerin tek tek adı, amacı ve saklama süresi için{" "}
+            <Link href="/cerez-politikasi" className="underline hover:text-lp-text">
+              Çerez Politikası
+            </Link>{" "}
+            ve{" "}
             <Link href="/privacy" className="underline hover:text-lp-text">
               Gizlilik Politikası
-            </Link>
-            &apos;nı inceleyebilirsiniz.
+            </Link>{" "}
+            sayfalarını inceleyebilirsiniz.
           </p>
         </div>
 
@@ -116,11 +133,11 @@ export function CookieBanner() {
       {customize ? (
         <div className="mx-auto mt-3 max-w-6xl flex flex-col gap-2.5 rounded-xl border border-lp-border/70 bg-lp-surface-soft/60 p-3.5">
           <label className="flex items-center justify-between gap-3 text-xs md:text-sm font-medium text-lp-text cursor-pointer">
-            <span>Gerekli (zorunlu)</span>
+            <span>Gerekli (zorunlu — oturum, sepet, güvenlik)</span>
             <input type="checkbox" checked disabled readOnly className="accent-lp-primary opacity-60" />
           </label>
           <label className="flex items-center justify-between gap-3 text-xs md:text-sm font-medium text-lp-text cursor-pointer">
-            <span>Analitik</span>
+            <span>Analitik (Google Analytics — anonim ziyaret istatistiği)</span>
             <input
               type="checkbox"
               checked={analytics}
@@ -129,7 +146,7 @@ export function CookieBanner() {
             />
           </label>
           <label className="flex items-center justify-between gap-3 text-xs md:text-sm font-medium text-lp-text cursor-pointer">
-            <span>Pazarlama</span>
+            <span>Pazarlama ve Bildirim (OneSignal — anlık tarayıcı bildirimi)</span>
             <input
               type="checkbox"
               checked={marketing}

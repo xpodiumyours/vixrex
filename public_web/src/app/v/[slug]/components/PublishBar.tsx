@@ -51,7 +51,7 @@ export function PublishBar({
   const [publicationConsent, setPublicationConsent] = useState(false);
   const [reapproving, setReapproving] = useState(false);
   const [onayAcik, setOnayAcik] = useState(false);
-  const readyToRecord = privacyAcknowledged && termsAccepted && publicationConsent && !yayinlaniyor;
+  const readyToRecord = privacyAcknowledged && termsAccepted && !yayinlaniyor;
   const showConsentForm = !yasalOnayli || reapproving;
   const aktifOnayAcik = disOnayAcik !== undefined ? disOnayAcik : onayAcik;
   const gosterOnayFormu = !yasalOnayli && showConsentForm && aktifOnayAcik;
@@ -159,7 +159,7 @@ export function PublishBar({
           className="basis-full w-full mt-2 space-y-2 rounded-xl border border-[#294D88] bg-[#112448] p-3 text-[11px] leading-relaxed text-[#D9E7FF] shadow-lg"
         >
           <p className="font-bold text-[#F7FBFF] text-[11px]">Yayın Öncesi Yasal Onay</p>
-          <p className="text-[#A9BBDA]">Aydınlatma, kullanım şartları ve açık rıza birbirinden bağımsız beyanlardır.</p>
+          <p className="text-[#A9BBDA]">Aydınlatma Metni ve Kullanım Şartları yayınlama için gereklidir; Açık Rıza Beyanı isteğe bağlıdır.</p>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
@@ -198,8 +198,9 @@ export function PublishBar({
               className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#147DFF]"
             />
             <span>
+              {"(İsteğe bağlı) "}
               <a href="/legal/consent" target="_blank" rel="noopener noreferrer" className="font-semibold text-[#57B7FF] underline">Açık Rıza Beyanı</a>
-              {"'nda açıklanan işleme kendi isteğimle rıza veriyorum."}
+              {"'nda açıklanan yenilik, kampanya ve vitrin geliştirme bildirimlerine kendi isteğimle rıza veriyorum."}
             </span>
           </label>
           <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#294D88]">

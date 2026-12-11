@@ -136,7 +136,7 @@ describe("landing asistanı vitrini gerçekten yayınlar", () => {
     // ortada yayına alınamayan bir kayıt kalırdı. Artık baştan duruyoruz.
     expect(response.status).toBe(422);
     const govdeSonucu = await response.json();
-    expect(govdeSonucu.hata).toContain("üç yasal onayın tamamı gerekli");
+    expect(govdeSonucu.hata).toContain("Aydınlatma Metni ve Kullanım Şartları onayı gereklidir");
     expect(rpcCagrisi("create_store_with_token")).toBeUndefined();
     expect(rpcCagrisi("update_store_with_token")).toBeUndefined();
   });

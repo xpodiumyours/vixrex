@@ -61,14 +61,15 @@ export async function POST(request: NextRequest) {
 
   if (
     govde.privacyAcknowledged !== true ||
-    govde.termsAccepted !== true ||
-    govde.publicationConsent !== true
+    govde.termsAccepted !== true
   ) {
     return NextResponse.json(
-      { hata: "Aydınlatma, kullanım şartları ve açık rıza ayrı ayrı işaretlenmelidir." },
+      { hata: "Aydınlatma Metni ve Kullanım Şartları ayrı ayrı işaretlenmelidir." },
       { status: 422 }
     );
   }
+
+  const acikRiza = govde.publicationConsent === true;
 
   // Oturum YALNIZ çerezden okunur. Gövdeden gelen bir token kabul edilmez.
   const cookieStore = await cookies();
@@ -91,17 +92,24 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let sonuc = await supabaseAnon().rpc("accept_store_legal_consent", {
-    p_session_token: ownerSession.sessionToken,
-  });
+  const rpcArgumanlari = (sessionToken: string) =>
+    acikRiza
+      ? { p_session_token: sessionToken }
+      : { p_session_token: sessionToken, p_publication_consent: false };
+
+  let sonuc = await supabaseAnon().rpc(
+    "accept_store_legal_consent",
+    rpcArgumanlari(ownerSession.sessionToken),
+  );
   if (sonuc.error?.message === "INVALID_SESSION_TOKEN" && !yeniOturumCerez) {
     const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
     if (yenilenen) {
       ownerSession = yenilenen.session;
       yeniOturumCerez = yenilenen.yeniCerez;
-      sonuc = await supabaseAnon().rpc("accept_store_legal_consent", {
-        p_session_token: ownerSession.sessionToken,
-      });
+      sonuc = await supabaseAnon().rpc(
+        "accept_store_legal_consent",
+        rpcArgumanlari(ownerSession.sessionToken),
+      );
     }
   }
   const { error, data } = sonuc;

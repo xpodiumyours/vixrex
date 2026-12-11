@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-/**
- * İletişim — tek kapı.
- *
- * NEDEN VAR: 2026-08-29'a kadar sitede hiçbir iletişim sayfası yoktu;
- * e-posta adresi yalnız yasal metinlerin içinde geçiyordu. Hem ziyaretçi
- * hem de başvuru değerlendiren affiliate programları önce bu sayfayı
- * arıyor.
- */
-
 export const metadata: Metadata = {
   title: "İletişim | Vixrex",
   description:
-    "Vixrex ile iletişime geçin. Destek, iş birliği ve yasal konular için destek@vixrex.com adresine yazabilirsiniz.",
+    "Vixrex ile iletişime geçin. Destek, iş birliği ve KVKK başvuruları için iletişim ve resmi künye bilgileri.",
   alternates: { canonical: "/iletisim" },
 };
 
@@ -21,19 +12,19 @@ const KONULAR = [
   {
     baslik: "Vitrin ve hesap desteği",
     metin:
-      "Vitrin kurma, ürün ekleme, yayınlama veya hesabınızla ilgili her konu. Çoğu sorunun cevabı Yardım ve Destek sayfasında hazır duruyor.",
+      "Vitrin kurma, faturadan ürün ekleme, yayınlama veya hesabınızla ilgili her konu. Çoğu sorunun cevabı Yardım ve Destek sayfasında hazır duruyor.",
     baglanti: { yazi: "Yardım ve Destek", yol: "/yardim" },
   },
   {
     baslik: "İş birliği ve tedarikçilik",
     metin:
-      "Ürünlerinizin Vixrex vitrinlerinde yer almasını istiyorsanız, iş ortaklığı veya bayilik teklifleriniz için yazın.",
+      "Ürünlerinizin Vixrex vitrinlerinde yer almasını istiyorsanız, iş ortaklığı veya katalog pilot başvurularınız için yazın.",
   },
   {
-    baslik: "Yasal konular ve veri talepleri",
+    baslik: "KVKK başvuruları ve veri talepleri",
     metin:
-      "KVKK kapsamındaki başvurular, veri silme talepleri ve yasal bildirimler. Talebiniz mevzuattaki süreler içinde yanıtlanır.",
-    baglanti: { yazi: "KVKK Aydınlatma Metni", yol: "/legal/privacy" },
+      "6698 sayılı KVKK Madde 11 kapsamındaki bilgi edinme, düzeltme, silme ve itiraz başvurularınızı KVKK Başvuru Formu üzerinden veya yazılı olarak iletebilirsiniz. Başvurular en geç 30 gün içinde ücretsiz sonuçlandırılır.",
+    baglanti: { yazi: "KVKK Başvuru Formu", yol: "/kvkk-basvuru-formu" },
   },
 ];
 
@@ -49,8 +40,7 @@ export default function IletisimPage() {
             Bize ulaşın
           </h1>
           <p className="mt-4 text-[15px] leading-relaxed text-lp-muted">
-            Her konu için tek bir adres kullanıyoruz. Yazdığınızda hangi
-            konuda olduğunu belirtirseniz daha hızlı dönüş yapabiliyoruz.
+            Destek, ticari iletişim ve veri sahibi başvurularınız için aşağıdaki doğrulanmış kanallardan bize ulaşabilirsiniz.
           </p>
 
           <a
@@ -59,7 +49,7 @@ export default function IletisimPage() {
           >
             <span>
               <span className="block text-[13px] font-black uppercase tracking-wide text-lp-muted">
-                E-posta
+                Resmî İletişim E-postası
               </span>
               <span className="mt-0.5 block text-[17px] font-black text-lp-text">
                 destek@vixrex.com
@@ -106,29 +96,37 @@ export default function IletisimPage() {
           </div>
 
           <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">
-            KVKK başvuru yöntemleri
+            KVKK başvuru kanalları ve yanıt süresi
           </h2>
           <p className="mt-2 text-[14px] leading-relaxed text-lp-muted">
-            KVKK kapsamındaki taleplerinizi aşağıdaki işletme adresine yazılı olarak
-            veya Vixrex&apos;e daha önce bildirdiğiniz ve sistemimizde kayıtlı
-            e-posta adresinizden destek@vixrex.com adresine iletebilirsiniz.
-            KEP, güvenli elektronik imza ve mobil imza gibi diğer yasal başvuru
-            yöntemleri saklıdır. Başvurular en geç 30 gün içinde yanıtlanır.
+            Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ uyarınca KVKK Madde 11 kapsamındaki başvurularınızı;{" "}
+            <Link href="/kvkk-basvuru-formu" className="font-black text-lp-primary hover:underline">
+              KVKK İlgili Kişi Başvuru Formu
+            </Link>{" "}
+            ile aşağıdaki açık tebligat adresimize ıslak imzalı yazılı başvuru olarak veya sistemimizde kayıtlı e-posta adresinizden{" "}
+            <a href="mailto:destek@vixrex.com" className="font-black text-lp-primary hover:underline">
+              destek@vixrex.com
+            </a>{" "}
+            adresine gönderebilirsiniz (güvenli elektronik imza, mobil imza ve KEP dahil mevzuattaki diğer başvuru yolları saklıdır). Tüm başvurular kimlik teyidini takiben en geç <strong>30 gün</strong> içinde ücretsiz olarak yanıtlanır.
           </p>
 
           <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">
-            Yasal bilgiler
+            Resmî künye ve yasal bilgiler
           </h2>
           <dl className="mt-4 divide-y divide-lp-border overflow-hidden rounded-2xl border border-lp-border bg-lp-surface">
             {[
-              ["Ticaret unvanı", "Furkan Aksakal — Aksakal Ticaret"],
-              ["Vergi numarası", "0340472476"],
-              ["İşletme adresi", "Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul"],
+              ["Ticaret unvanı", "Furkan Aksakal — Aksakal Ticaret (Gerçek kişi ticari işletmesi)"],
+              ["Vergi dairesi ve no", "Ümraniye Vergi Dairesi · 0340472476"],
+              ["Tebligat ve iş yeri adresi", "Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul"],
               ["Telefon", "0542 180 25 73"],
-              ["Faaliyet konusu", "İnternet üzerinden perakende ticaret (479114)"],
+              ["E-posta", "destek@vixrex.com"],
+              [
+                "Hizmet niteliği ve NACE",
+                "Dijital vitrin yazılım hizmeti (SaaS platformu; pazaryeri veya satıcı değildir) — Vergi levhası NACE kodu: 479114",
+              ],
             ].map(([etiket, deger]) => (
               <div key={etiket} className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:gap-4">
-                <dt className="text-[13px] font-black uppercase tracking-wide text-lp-muted sm:w-44 sm:shrink-0">
+                <dt className="text-[13px] font-black uppercase tracking-wide text-lp-muted sm:w-48 sm:shrink-0">
                   {etiket}
                 </dt>
                 <dd className="text-[14px] font-semibold text-lp-text">{deger}</dd>
@@ -140,8 +138,16 @@ export default function IletisimPage() {
             Platform hakkında daha fazla bilgi için{" "}
             <Link href="/hakkimizda" className="font-black text-lp-primary hover:underline">
               Hakkımızda
+            </Link>
+            ,{" "}
+            <Link href="/privacy" className="font-black text-lp-primary hover:underline">
+              KVKK ve Gizlilik Politikası
             </Link>{" "}
-            sayfasına bakabilirsiniz.
+            ve{" "}
+            <Link href="/cerez-politikasi" className="font-black text-lp-primary hover:underline">
+              Çerez Politikası
+            </Link>{" "}
+            sayfalarına bakabilirsiniz.
           </p>
         </section>
       </div>

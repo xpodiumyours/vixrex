@@ -63,6 +63,7 @@ type AktifYasalBelgeler = Record<
 // asistanı da aynı damgayı, aynı kaynaktan üretmek zorunda.
 function aktifYasalBelgeleriHaritala(
   satirlar: unknown,
+  acikRizaGerekli = true,
 ): AktifYasalBelgeler | null {
   if (!Array.isArray(satirlar)) return null;
 
@@ -74,18 +75,23 @@ function aktifYasalBelgeleriHaritala(
     if (tur && version && hash) bulunan.set(tur, { version, content_hash: hash });
   }
 
-  const sonuc = {} as AktifYasalBelgeler;
-  for (const tur of YASAL_BELGE_TURLERI) {
-    const belge = bulunan.get(tur);
-    if (!belge) return null;
-    sonuc[tur] = belge;
-  }
-  return sonuc;
+  const privacy = bulunan.get("privacy");
+  const terms = bulunan.get("terms");
+  const consent = bulunan.get("consent");
+  if (!privacy || !terms) return null;
+  if (acikRizaGerekli && !consent) return null;
+
+  return {
+    privacy,
+    terms,
+    consent: consent ?? { version: "", content_hash: "" },
+  };
 }
 
 async function taslakYasalOnayiEsitle(
   slug: string,
   sektorelPaket?: SektorelVitrinPaketi,
+  acikRizaVerildi = false,
 ): Promise<void> {
   const admin = getSupabaseAdmin();
   const satir = await admin
@@ -110,7 +116,7 @@ async function taslakYasalOnayiEsitle(
         ...veri,
         privacy_notice_acknowledged: true,
         terms_accepted: true,
-        publication_consent_accepted: true,
+        publication_consent_accepted: acikRizaVerildi,
       },
       base_live_version: kayit.version,
       updated_at: new Date().toISOString(),
@@ -350,18 +356,19 @@ export async function POST(request: NextRequest) {
 
   // Yayın için üç ayrı, açık beyan gerekir. Tek bir toplu onay bayrağı
   // aydınlatma ve açık rıza yerine geçemez.
+  const acikRizaVerildi =
+    govde.publication_consent_accepted === true ||
+    govde.explicit_consent_given === true;
+
   const yayinOnayi =
     govde.privacy_notice_acknowledged === true &&
-    govde.terms_accepted === true &&
-    (govde.publication_consent_accepted === true ||
-      govde.explicit_consent_given === true);
+    govde.terms_accepted === true;
 
   if (!yayinOnayi) {
     return NextResponse.json(
       {
         hata:
-          "Vitrini yayınlamak için üç yasal onayın tamamı gerekli: " +
-          "Aydınlatma Metni, Kullanım Şartları ve Açık Rıza Beyanı. " +
+          "Vitrini yayınlamak için Aydınlatma Metni ve Kullanım Şartları onayı gereklidir. " +
           "Onayları işaretle, vitrinin anında yayında olsun.",
         eksik: ["yasal onay"],
       },
@@ -538,7 +545,7 @@ export async function POST(request: NextRequest) {
       .select("document_type, version, content_hash")
       .in("document_type", [...YASAL_BELGE_TURLERI])
       .eq("is_active", true);
-    belgeler = aktifYasalBelgeleriHaritala(belgeSatirlari);
+    belgeler = aktifYasalBelgeleriHaritala(belgeSatirlari, acikRizaVerildi);
 
     // Onay alındı ama sistemde aktif belge kaydı yoksa yayın kapısı
     // reddedecek. Sessizce taslak bırakmak yerine baştan söyleyelim.
@@ -564,9 +571,9 @@ export async function POST(request: NextRequest) {
           terms_accepted: true,
           terms_version: belgeler.terms.version,
           terms_hash: belgeler.terms.content_hash,
-          publication_consent_accepted: true,
-          publication_consent_version: belgeler.consent.version,
-          publication_consent_hash: belgeler.consent.content_hash,
+          publication_consent_accepted: acikRizaVerildi,
+          publication_consent_version: acikRizaVerildi ? belgeler.consent.version : null,
+          publication_consent_hash: acikRizaVerildi ? belgeler.consent.content_hash : null,
         }
       : {};
 
@@ -653,7 +660,9 @@ export async function POST(request: NextRequest) {
 
     const { error: onayHatasi } = await supabaseUser.rpc(
       "accept_store_legal_consent",
-      { p_session_token: gecerliOturumToken },
+      acikRizaVerildi
+        ? { p_session_token: gecerliOturumToken }
+        : { p_session_token: gecerliOturumToken, p_publication_consent: false },
     );
     if (onayHatasi) {
       console.error("[create-store] yasal onay kaydı başarısız:", onayHatasi.message);
@@ -672,7 +681,7 @@ export async function POST(request: NextRequest) {
 
   if (yasalOnay) {
     try {
-      await taslakYasalOnayiEsitle(slug, sektorelPaket);
+      await taslakYasalOnayiEsitle(slug, sektorelPaket, acikRizaVerildi);
     } catch (esitlemeHatasi) {
       console.error("[create-store] taslak onay eşitlenemedi:", esitlemeHatasi);
     }

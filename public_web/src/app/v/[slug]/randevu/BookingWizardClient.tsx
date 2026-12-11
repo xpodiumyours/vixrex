@@ -148,7 +148,7 @@ export default function BookingWizardClient({ store }: BookingWizardClientProps)
 
     // Flutter sihirbazı ile aynı kapı: KVKK onayı olmadan talep gönderilmez.
     if (!kvkkOnay) {
-      setErrorMessage("Lütfen tüm zorunlu alanları doldurun ve onay verin.");
+      setErrorMessage("Devam etmek için KVKK aydınlatma bildirimini okuduğunuzu onaylayın.");
       return;
     }
 
@@ -387,13 +387,9 @@ export default function BookingWizardClient({ store }: BookingWizardClientProps)
                 const isBlocked = slot.has_pending;
                 
                 let label = `${slot.slots_left} yer müsait`;
-                let subtext = "";
-                
+
                 if (isFull) {
                   label = "Dolu";
-                  if (slot.confirmed_names.length > 0) {
-                    subtext = slot.confirmed_names.join(", ");
-                  }
                 } else if (isBlocked) {
                   label = "Geçici ayrıldı";
                 }
@@ -416,11 +412,6 @@ export default function BookingWizardClient({ store }: BookingWizardClientProps)
                   >
                     <span className="font-extrabold text-sm">{slot.time}</span>
                     <span className="text-[10px] font-semibold">{label}</span>
-                    {subtext && (
-                      <span className="text-[9px] text-[#64748B] dark:text-[#94A3B8] font-medium max-w-full truncate">
-                        {subtext}
-                      </span>
-                    )}
                   </button>
                 );
               })}
@@ -488,7 +479,16 @@ export default function BookingWizardClient({ store }: BookingWizardClientProps)
             </div>
           </div>
 
-          {/* Flutter sihirbazı ile aynı kapı: KVKK onayı olmadan talep gönderilmez. */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3 text-[11px] leading-relaxed text-[#475569] dark:text-[#CBD5E1]">
+            <strong className="font-bold text-slate-800 dark:text-slate-100">KVKK Aydınlatma Bildirimi:</strong>{" "}
+            Ad-soyad, telefon ve randevu notu bilgileriniz; veri sorumlusu{" "}
+            <strong className="font-semibold">{store.name}</strong> adına randevu saatinizin ayrılması ve işletmenin sizinle iletişime geçmesi amacıyla KVKK m. 5/2-c (sözleşmenin kurulması ve ifası) kapsamında teknik altyapı sağlayıcısı (veri işleyen) Vixrex — Aksakal Ticaret üzerinden işlenir. İsim bilginiz açık randevu takviminde yayınlanmaz. Detaylar için{" "}
+            <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-[#0EA5E9] underline">
+              KVKK Aydınlatma Metni
+            </Link>
+            &apos;ni inceleyebilirsiniz.
+          </div>
+
           <label className="flex items-start gap-2.5 text-[11px] font-semibold leading-[1.4] text-[#475569] dark:text-[#CBD5E1]">
             <input
               id="kvkk-onay"
@@ -498,8 +498,11 @@ export default function BookingWizardClient({ store }: BookingWizardClientProps)
               className="mt-0.5 h-4 w-4 shrink-0 accent-[#10D8D8]"
             />
             <span>
-              Kişisel verilerimin işlenmesini ve isim maskeleme (A*** O***) yöntemiyle
-              public takvimde gösterilmesini kabul ediyorum.
+              Randevu talebime ilişkin{" "}
+              <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-[#0EA5E9] underline">
+                KVKK Aydınlatma Metni
+              </Link>
+              &apos;ni okudum ve bilgilendirildim.
             </span>
           </label>
 

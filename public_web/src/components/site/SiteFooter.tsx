@@ -1,20 +1,9 @@
 import Link from "next/link";
 import { blogYayindaMi } from "@/data/blogYazilari";
 import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
+import { CookiePreferencesButton } from "@/components/cookie-consent/CookiePreferencesButton";
 import { GOOGLE_PLAY_APP_URL } from "@/lib/jsonLd";
 
-/**
- * Platform altbilgisi (envanter §2.11) — aynı zamanda #346'nın çözümü.
- *
- * #346: yasal sayfalara sitenin hiçbir yerinden bağlantı yoktu. Sayfalar
- * yayındaydı ama ne kullanıcı ne de arama motoru onlara ulaşabiliyordu.
- *
- * Flutter altbilgisi üç bağlantı taşıyor; web'de ikisi var:
- *   - `/privacy`  → mevcut, statik KVKK metni
- *   - `/terms`    → BÖYLE BİR ROTA YOK. Doğrusu `/legal/terms`
- *                   (src/app/legal/[type], türler: privacy|terms|consent)
- *   - `/legal/data-deletion` → hesap ve veri silme metni (/legal/[type])
- */
 export function SiteFooter() {
   return (
     <footer className="border-t border-white/10 bg-lp-bg-editor py-[60px]">
@@ -39,9 +28,6 @@ export function SiteFooter() {
           aria-label="Yardım ve yasal bilgiler"
           className="flex flex-wrap items-center justify-center gap-2"
         >
-          {/* Blog bağlantısı YAYIN ANAHTARINA bağlı: hiç yayında yazı
-              yokken `/blog` 404 verdiği için bağlantı da gösterilmez.
-              Bkz. src/data/blogYazilari.ts */}
           {blogYayindaMi() ? (
             <Link
               href="/blog"
@@ -75,10 +61,23 @@ export function SiteFooter() {
             KVKK ve Gizlilik Politikası
           </Link>
           <Link
+            href="/cerez-politikasi"
+            className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
+          >
+            Çerez Politikası
+          </Link>
+          <CookiePreferencesButton />
+          <Link
             href="/legal/terms"
             className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
           >
             Kullanım Şartları
+          </Link>
+          <Link
+            href="/kvkk-basvuru-formu"
+            className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
+          >
+            KVKK Başvuru Formu
           </Link>
           <Link
             href="/legal/data-deletion"

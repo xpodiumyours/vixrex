@@ -1,5 +1,6 @@
 export const COOKIE_CONSENT_KEY = "vixrex_cookie_consent";
 const COOKIE_CONSENT_EVENT = "vixrex-cookie-consent";
+export const COOKIE_PREFERENCES_OPEN_EVENT = "vixrex-open-cookie-preferences";
 
 export type CookieConsent = {
   necessary: true;
@@ -53,6 +54,17 @@ export function subscribeToConsent(onStoreChange: () => void): () => void {
   if (typeof window === "undefined") return () => undefined;
   window.addEventListener(COOKIE_CONSENT_EVENT, onStoreChange);
   return () => window.removeEventListener(COOKIE_CONSENT_EVENT, onStoreChange);
+}
+
+export function openCookiePreferences(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(COOKIE_PREFERENCES_OPEN_EVENT));
+}
+
+export function subscribeToCookiePreferencesOpen(onOpen: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  window.addEventListener(COOKIE_PREFERENCES_OPEN_EVENT, onOpen);
+  return () => window.removeEventListener(COOKIE_PREFERENCES_OPEN_EVENT, onOpen);
 }
 
 function clearAnalyticsCookies(): void {

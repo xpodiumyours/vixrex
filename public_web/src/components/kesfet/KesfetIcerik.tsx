@@ -344,7 +344,7 @@ export function KesfetIcerik({
               <button
                 type="button"
                 aria-label="Yakınımdakiler"
-                title="Yakınımdakiler"
+                title="Yakınımdakiler — Tıkladığınızda anlık konumunuz yalnızca yakın vitrinleri sıralamak için tek seferlik kullanılır, arka planda izlenmez ve kalıcı kaydedilmez."
                 aria-pressed={sadeceYakinim}
                 disabled={konumYukleniyor}
                 onClick={yakinimdakileriAcKapat}
