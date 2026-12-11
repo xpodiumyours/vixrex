@@ -54,6 +54,7 @@ class ExploreScreenState extends State<ExploreScreen> {
     'giyim',
     'butik',
     'gida',
+    'dekorasyon',
     'kafe_lokanta',
     'kuafor',
     'teknik_servis',

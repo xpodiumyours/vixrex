@@ -92,6 +92,7 @@ const List<VitrinAlani> vitrinAlanlari = [
       'Giyim',
       'Butik',
       'Gıda',
+      'Dekorasyon',
       'Kafe / Lokanta',
       'Kuaför',
       'Teknik Servis',

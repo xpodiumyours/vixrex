@@ -29,6 +29,12 @@ const List<TemplateCategory> templateCategories = [
     Color(0xFF059669),
   ),
   TemplateCategory(
+    'dekorasyon',
+    'Dekorasyon',
+    Icons.weekend_rounded,
+    Color(0xFF0D9488),
+  ),
+  TemplateCategory(
     'kafe_lokanta',
     'Kafe / Lokanta',
     Icons.restaurant_menu_rounded,

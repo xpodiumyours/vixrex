@@ -75,11 +75,11 @@ void main() {
     expect(find.text('Vitrin, ürün veya il/ilçe ara'), findsOneWidget);
     expect(find.text('Tümü'), findsAtLeastNWidgets(1));
     expect(find.text('Giyim'), findsAtLeastNWidgets(1));
+    expect(find.text('Dekorasyon'), findsAtLeastNWidgets(1));
     expect(find.text('Perakende'), findsNothing);
     for (final legacyKategori in [
       'Fırın',
       'Kozmetik',
-      'Dekorasyon',
       'Elektronik',
       'Kırtasiye',
     ]) {

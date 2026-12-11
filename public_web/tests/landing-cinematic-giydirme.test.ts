@@ -291,8 +291,8 @@ describe("landing sinematik giydirme — gerçek girdi/çıktı doğrulaması", 
       const element = await TemplateCatalog();
       const html = renderToStaticMarkup(element);
 
-      expect(AKTIF_BUSINESS_CATEGORIES).toHaveLength(6);
-      expect(html).toContain("6 farklı kategoride");
+      expect(AKTIF_BUSINESS_CATEGORIES).toHaveLength(7);
+      expect(html).toContain("7 farklı kategoride");
       expect(html).toContain("lg:grid-cols-3");
 
       for (const kat of AKTIF_BUSINESS_CATEGORIES) {

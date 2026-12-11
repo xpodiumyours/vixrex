@@ -63,9 +63,13 @@
       "label": "Dekorasyon",
       "templateGroup": "perakende",
       "productTemplateKey": "home",
-      "aktif": false,
+      "aktif": true,
       "aliases": [
-        "dekorasyon"
+        "dekorasyon",
+        "Ev & Yaşam",
+        "Züccaciye",
+        "mutfak",
+        "sofra"
       ]
     },
     {

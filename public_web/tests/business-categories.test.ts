@@ -8,6 +8,7 @@ import {
 } from "../src/lib/businessCategories";
 import { productTemplateByKey } from "../src/lib/productAttributeSchema";
 import { VITRIN_FIELDS } from "../src/lib/vitrinFieldSchema";
+import { validateField } from "../src/lib/vitrinFieldValidation";
 import { PROFILES } from "../src/lib/vitrinProfile";
 
 describe("ortak kategori core", () => {
@@ -82,17 +83,26 @@ describe("ortak kategori core", () => {
 });
 
 describe("aktif kategori süzgeci", () => {
-  it("19 kaydın hepsi yerinde durur, 6'sı aktiftir", () => {
+  it("19 kaydın hepsi yerinde durur, Ev & Yaşam / Züccaciye dahil 7'si aktiftir", () => {
     expect(BUSINESS_CATEGORIES).toHaveLength(19);
     expect(BUSINESS_CATEGORIES.every((k) => typeof k.aktif === "boolean")).toBe(true);
     expect(AKTIF_BUSINESS_CATEGORIES.map((k) => k.id)).toEqual([
       "giyim",
       "butik",
       "gida",
+      "dekorasyon",
       "kafe_lokanta",
       "kuafor",
       "teknik_servis",
     ]);
+    for (const terim of ["Dekorasyon", "Ev & Yaşam", "Züccaciye", "Mutfak & Sofra"]) {
+      expect(resolveBusinessCategory(terim)?.id).toBe("dekorasyon");
+      expect(validateField("kategori", terim)).toEqual({
+        ok: true,
+        alan: expect.objectContaining({ anahtar: "kategori" }),
+        deger: "Dekorasyon",
+      });
+    }
   });
 
   it("pasif kategori silinmez: adresi, alias'ı ve sırası korunur", () => {
