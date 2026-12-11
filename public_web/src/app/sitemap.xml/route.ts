@@ -42,7 +42,7 @@ function isTestOrDenemeStore(store: {
     return true;
   }
 
-  if (/-mx[a-z0-9]{6,}$/.test(slug) || slug.startsWith("taslak-")) {
+  if (slug.startsWith("taslak-")) {
     return true;
   }
 
@@ -85,7 +85,7 @@ async function _getSitemapData() {
 
   const { data: products } = await supabase
     .from("products")
-    .select("store_id, slug, name, image_urls, source_type, fatura_kanit, updated_at")
+    .select("store_id, slug, name, image_urls, source_type, updated_at")
     .eq("is_active", true)
     .eq("is_visible", true);
 
@@ -129,7 +129,6 @@ export async function GET() {
         name: string;
         image_urls: unknown;
         source_type: string | null;
-        fatura_kanit: unknown;
         updated_at: string | null;
       }>
     >();
@@ -146,7 +145,6 @@ export async function GET() {
         image_urls: product.image_urls,
         source_type:
           typeof product.source_type === "string" ? product.source_type : null,
-        fatura_kanit: product.fatura_kanit,
         updated_at: product.updated_at || null,
       });
       productsByStoreId.set(storeId, storeProducts);
