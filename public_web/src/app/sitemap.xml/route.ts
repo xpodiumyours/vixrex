@@ -17,6 +17,7 @@ import { getProductImages } from "@/lib/products";
 export const revalidate = 3600;
 
 const SITEMAP_DISI_SLUGLAR = new Set([
+  "moda-sofra-ve-ev-gerecleri-mxipfmvb",
   "aasd-mwj3ln80",
   "sssss-mwpepeiq",
   "dename-mwjm5i7b",
