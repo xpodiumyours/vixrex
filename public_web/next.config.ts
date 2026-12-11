@@ -162,7 +162,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
     ...Object.fromEntries(
-      SHARP_ROUTES.map((route) => [route, SHARP_TRACE]),
+      [
+        ...SHARP_ROUTES,
+        "/v/[slug]/siparis/[orderKey]/opengraph-image",
+        "/v/[slug]/urun/[productSlug]/opengraph-image",
+      ].map((route) => [route, SHARP_TRACE]),
     ),
   },
   outputFileTracingExcludes: {

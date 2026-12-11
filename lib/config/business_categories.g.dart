@@ -58,7 +58,7 @@ const List<BusinessCategoryCore> businessCategories = [
     id: 'dekorasyon',
     order: 6,
     label: 'Dekorasyon',
-    aliases: ['dekorasyon'],
+    aliases: ['dekorasyon', 'Ev & Yaşam', 'Züccaciye', 'mutfak', 'sofra'],
     productTemplateKey: 'home',
   ),
   BusinessCategoryCore(

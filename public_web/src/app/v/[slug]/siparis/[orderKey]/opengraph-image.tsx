@@ -1,6 +1,6 @@
 import { getVitrinSiparisOzeti, type SiparisOzetVerisi } from "@/lib/vitrinSiparisOzet";
 import { tutarYazisi } from "@/lib/productCardPresentation";
-import { renderSafeOgImage } from "@/lib/ogImageRender";
+import { ogFiyatEtiketi, ogGorselListesiniHazirla, renderSafeOgImage } from "@/lib/ogImageRender";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -23,7 +23,7 @@ export default async function SiparisOpengraphImage({
   const shortCode = order?.shortCode || "SIPARIS";
   const totalQuantity = order?.totalQuantity ?? 0;
   const totalAmountLabel =
-    order?.totalAmount != null ? tutarYazisi(order.totalAmount) : "";
+    order?.totalAmount != null ? ogFiyatEtiketi(tutarYazisi(order.totalAmount)) : "";
   const images = (order?.items ?? [])
     .map((item) => item.image_url)
     .filter((url): url is string => Boolean(url && url.startsWith("https://")))
@@ -34,12 +34,14 @@ export default async function SiparisOpengraphImage({
     .map((item) => `${item.quantity}× ${item.name.slice(0, 34)}`);
   const remainingCount = Math.max(0, (order?.items.length ?? 0) - 3);
 
+  const hazirGorseller = images.length > 0 ? await ogGorselListesiniHazirla(images) : [];
+
   return renderSafeOgImage({
     size,
     contentType,
-    hasImages: images.length > 0,
+    hasImages: hazirGorseller.length > 0,
     renderCard: (includeImages) => {
-      const visibleImages = includeImages ? images : [];
+      const visibleImages = includeImages ? hazirGorseller : [];
       return (
         <div
           style={{
@@ -81,7 +83,6 @@ export default async function SiparisOpengraphImage({
                   padding: 12,
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={visibleImages[0]}
                   alt=""
@@ -106,8 +107,7 @@ export default async function SiparisOpengraphImage({
                     padding: 8,
                   }}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                    <img
                     src={url}
                     alt=""
                     width={227}

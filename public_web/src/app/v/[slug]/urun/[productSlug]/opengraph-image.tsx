@@ -1,6 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import { tutarYazisi } from "@/lib/productCardPresentation";
-import { renderSafeOgImage } from "@/lib/ogImageRender";
+import {
+  ogFiyatEtiketi,
+  ogGorselKaynaginiHazirla,
+  renderSafeOgImage,
+} from "@/lib/ogImageRender";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -71,9 +75,9 @@ export default async function ProductOpengraphImage({
       if (product?.name) {
         productName = product.name.trim();
         if (product.price_amount != null && Number.isFinite(Number(product.price_amount)) && Number(product.price_amount) > 0) {
-          priceLabel = tutarYazisi(Number(product.price_amount));
+          priceLabel = ogFiyatEtiketi(tutarYazisi(Number(product.price_amount)));
         } else if (product.price_text?.trim()) {
-          priceLabel = product.price_text.trim();
+          priceLabel = ogFiyatEtiketi(product.price_text);
         }
 
         imageUrl =
@@ -81,15 +85,17 @@ export default async function ProductOpengraphImage({
       }
     }
   } catch {
-    // Varsayılan sade karta düş
+    imageUrl = null;
   }
+
+  const hazirGorsel = imageUrl ? await ogGorselKaynaginiHazirla(imageUrl) : null;
 
   return renderSafeOgImage({
     size,
     contentType,
-    hasImages: Boolean(imageUrl),
+    hasImages: Boolean(hazirGorsel),
     renderCard: (includeImages) => {
-      const visibleImageUrl = includeImages ? imageUrl : null;
+      const visibleImageUrl = includeImages ? hazirGorsel : null;
       return (
         <div
           style={{
@@ -118,7 +124,6 @@ export default async function ProductOpengraphImage({
             }}
           >
             {visibleImageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={visibleImageUrl}
                 alt=""
