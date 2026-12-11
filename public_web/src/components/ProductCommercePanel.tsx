@@ -42,6 +42,7 @@ type SocialState = {
 
 interface ProductCommercePanelProps {
   storeSlug: string;
+  storeName?: string;
   productSlug: string;
   productName: string;
   imageUrl?: string | null;
@@ -57,6 +58,7 @@ interface ProductCommercePanelProps {
 
 export default function ProductCommercePanel({
   storeSlug,
+  storeName,
   productSlug,
   productName,
   imageUrl = null,
@@ -407,6 +409,15 @@ export default function ProductCommercePanel({
                 maxLength={240}
                 className="min-h-10 w-full rounded-lg border border-white/10 bg-slate-950 px-3 text-xs text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
               />
+              <p className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[11px] leading-relaxed text-white/75">
+                <strong className="font-bold text-white/95">KVKK Bilgilendirmesi:</strong>{" "}
+                Ad-soyad, telefon ve not bilgileriniz, veri sorumlusu{" "}
+                <strong className="font-semibold text-white/95">{storeName?.trim() || "ilgili vitrin işletmesi"}</strong>{" "}
+                adına ürünün 2 saat süreyle ayrılması amacıyla KVKK m. 5/2-c kapsamında Vixrex (veri işleyen — Aksakal Ticaret) altyapısında işlenir; açık takvimde yayınlanmaz.{" "}
+                <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-sky-300 underline">
+                  KVKK Aydınlatma Metni
+                </Link>
+              </p>
               {holdError ? (
                 <p role="alert" className={`text-xs font-semibold ${vitrinGorunum.durum.uyari}`}>
                   {holdError}

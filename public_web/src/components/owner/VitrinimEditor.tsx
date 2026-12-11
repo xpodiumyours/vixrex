@@ -172,10 +172,9 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     initialDraft.publication_consent_accepted === true || initialDraft.acik_riza_onay === true);
   const [legalAccepted, setLegalAccepted] = useState(() => Boolean(
     initialDraft.privacy_notice_acknowledged === true &&
-    initialDraft.terms_accepted === true &&
-    initialDraft.publication_consent_accepted === true
+    initialDraft.terms_accepted === true
   ));
-  const explicitDeclarationsReady = privacyAcknowledged && termsAccepted && publicationConsent;
+  const explicitDeclarationsReady = privacyAcknowledged && termsAccepted;
   const legalReady = isCreationMode ? explicitDeclarationsReady : legalAccepted;
   const [message, setMessage] = useState("");
   const [activeEditor, setActiveEditor] = useState<"about" | "campaign" | "faq" | "gallery" | "marketplace" | null>(null);
@@ -284,7 +283,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
           explicitDeclarationsReady
             ? { ...draft, legal_consent: true,
                 privacy_notice_acknowledged: true, terms_accepted: true,
-                publication_consent_accepted: true }
+                publication_consent_accepted: publicationConsent }
             : draft,
         );
         refreshShellStatus();
@@ -507,6 +506,9 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                       {section.title === "Konum ve saatler" ? (
                         <div className="space-y-2 pt-1">
                           <button type="button" onClick={() => void konumuAl()} disabled={locating} className={`${editorButtonClass} w-full`}>{locating ? "Konum alınıyor…" : "📍 Konumumu al (GPS — İl · İlçe · Adres Tek Tık)"}</button>
+                          <p className="text-[11px] leading-relaxed text-lp-muted">
+                            Butona bastığında anlık koordinatın yalnızca adres alanlarını doldurmak için OpenStreetMap Nominatim harita servisine iletilir; arka planda konum takibi yapılmaz.
+                          </p>
                           {(valueFor(draft, "enlem") && valueFor(draft, "boylam")) || (valueFor(draft, "il") && valueFor(draft, "ilce")) ? (
                             <p className="flex items-center gap-1.5 text-xs text-emerald-400">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -597,7 +599,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                     checked={publicationConsent} disabled={legalAccepted || publishing}
                     onChange={(event) => setPublicationConsent(event.target.checked)}
                     className="mt-0.5 h-5 w-5 shrink-0 accent-[#147DFF]" />
-                  <span><Link href="/legal/consent" target="_blank" className="font-bold text-lp-secondary underline">Açık Rıza Beyanı</Link>&apos;nda açıklanan işleme kendi isteğimle rıza veriyorum.</span>
+                  <span>(İsteğe bağlı) <Link href="/legal/consent" target="_blank" className="font-bold text-lp-secondary underline">Açık Rıza Beyanı</Link>&apos;nda açıklanan yenilik, kampanya ve vitrin geliştirme bildirimlerine kendi isteğimle rıza veriyorum.</span>
                 </label>
                 {!isCreationMode && !legalAccepted ? (
                   <button type="button" onClick={() => void acceptLegal()}

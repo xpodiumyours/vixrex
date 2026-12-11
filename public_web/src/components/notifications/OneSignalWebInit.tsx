@@ -28,7 +28,7 @@ export function oneSignalBaslatilabilirMi(
   appId: string | undefined,
   consent: CookieConsent | null,
 ): boolean {
-  return Boolean(appId?.trim()) && consent !== null && (consent.marketing === true || consent.analytics === true);
+  return Boolean(appId?.trim()) && consent !== null && consent.marketing === true;
 }
 
 export type OneSignalKimlikKarari =
@@ -103,21 +103,19 @@ export function OneSignalWebInit() {
       }
     };
 
-    supabase.auth.getSession().then(({ data }) => {
-      syncUser(data.session?.user);
+    void supabase.auth.getUser().then(({ data }) => {
+      syncUser(data.user);
     });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      syncUser(session?.user);
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncUser(session?.user ?? null);
     });
 
     return () => {
       unmounted = true;
-      subscription.unsubscribe();
+      authListener.subscription.unsubscribe();
     };
-  }, [appId, baslatilabilir]);
+  }, [baslatilabilir, appId]);
 
   return null;
 }

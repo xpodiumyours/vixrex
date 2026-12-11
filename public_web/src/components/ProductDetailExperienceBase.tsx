@@ -314,6 +314,7 @@ export default function ProductDetailExperience({
               <div className="mt-3 border-t border-white/10 pt-3">
                 <ProductCommercePanel
                   storeSlug={storeSlug}
+                  storeName={storeName}
                   productSlug={productSlug}
                   productName={product.name}
                   imageUrl={currentImage}

@@ -1121,8 +1121,12 @@ export default function InvoiceToProducts({
                   </p>
                 </div>
                 <p id="fatura-veri-aktarim-bilgisi" className="text-[11px] text-slate-400/90 leading-relaxed pl-8">
-                  Yüklediğin belge yalnızca ürün satırlarını okumak ve ürün kartlarını hazırlamak amacıyla güvenli şekilde işlenir.
-                  Belgede tedarikçi veya diğer kişilere ait bilgiler bulunabileceğinden, yalnız bu işlem için gerekli belgeyi yükleyin.
+                  <strong className="font-semibold text-slate-300">Yurt Dışı Yapay Zekâ İşleme Bilgilendirmesi (KVKK m. 9):</strong>{" "}
+                  Yüklediğin fatura görseli veya PDF belgesi, yalnızca senin talebinle ürün satırlarını okumak ve resmi ürün kartı taslaklarını eşleştirmek amacıyla yurt dışı bulut yapay zekâ altyapısına (Google Gemini API ve Google Arama doğrulaması) iletilir. Belgede üçüncü kişilere ait gereksiz kişisel veri varsa yüklemeden önce kapatabilirsin. Detaylar için{" "}
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-sky-400 underline">
+                    KVKK Aydınlatma Metni
+                  </a>
+                  &apos;ni inceleyebilirsin.
                 </p>
                 {onClose && (
                   <div className="pl-8 pt-1">

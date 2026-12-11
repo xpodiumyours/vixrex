@@ -642,8 +642,7 @@ export default function OwnerAssistantPanel({
   // engeller (bkz. accept_store_legal_consent RPC'si, /api/owner-accept-legal).
   const yasalOnayli = Boolean(
     yerelTaslak.privacy_notice_acknowledged &&
-      yerelTaslak.terms_accepted &&
-      yerelTaslak.publication_consent_accepted
+      yerelTaslak.terms_accepted
   );
 
   // Kutunun üst şeridi: hangi alana yazıldığı + kayıtlı değerin özeti.

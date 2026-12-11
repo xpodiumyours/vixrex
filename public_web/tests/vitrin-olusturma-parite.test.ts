@@ -168,12 +168,12 @@ describe("vitrin olusturma parite (Flutter referansiyla)", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it("yasal onay yoksa vitrin olusturmaz, neyin eksik oldugunu soyer", async () => {
-    const response = await POST(istek({ ...TAM_YUK, publication_consent_accepted: false }));
+  it("zorunlu yasal onay (aydinlatma veya sartlar) yoksa vitrin olusturmaz, neyin eksik oldugunu soyer", async () => {
+    const response = await POST(istek({ ...TAM_YUK, terms_accepted: false }));
 
     expect(response.status).toBe(422);
     const sonuc = await response.json();
-    expect(sonuc.hata).toContain("üç yasal onayın tamamı gerekli");
+    expect(sonuc.hata).toContain("Aydınlatma Metni ve Kullanım Şartları onayı gereklidir");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

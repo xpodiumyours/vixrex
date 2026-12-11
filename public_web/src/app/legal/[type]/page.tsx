@@ -45,7 +45,7 @@ const YEDEK_VERI_SILME_BELGESI = {
     },
     {
       title: "E-posta ile Talep",
-      body: "Uygulamaya erişemiyorsanız destek@vixrex.com adresine talebinizi iletebilirsiniz. Kimliğinizin doğrulanmasının ardından talep en geç 30 gün içinde sonuçlandırılır.",
+      body: "Uygulamaya erişemiyorsanız destek@vixrex.com adresine veya Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresine yazılı olarak (/kvkk-basvuru-formu üzerinden) talebinizi iletebilirsiniz. Kimliğinizin doğrulanmasının ardından talep en geç 30 gün içinde sonuçlandırılır.",
     },
   ] satisfies LegalSection[],
 };
@@ -57,7 +57,7 @@ const YEDEK_KULLANIM_SARTLARI_BELGESI = {
   sections: [
     {
       title: "Taraflar ve Hizmet",
-      body: "Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret — destek@vixrex.com (Furkan Aksakal) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir yazılım hizmetidir. Vixrex bir pazaryeri değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasındadır.",
+      body: "Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret — destek@vixrex.com (Furkan Aksakal, Ümraniye Vergi Dairesi · 0340472476, vergi levhası NACE kodu: 479114) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir dijital vitrin yazılım hizmeti (SaaS) platformudur. Vixrex bir pazaryeri veya satıcı değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasındadır.",
     },
     {
       title: "Hesap ve Kullanım",
