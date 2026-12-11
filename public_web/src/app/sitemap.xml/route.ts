@@ -129,7 +129,6 @@ export async function GET() {
         name: string;
         image_urls: unknown;
         source_type: string | null;
-        fatura_kanit: unknown;
         updated_at: string | null;
       }>
     >();
@@ -146,7 +145,6 @@ export async function GET() {
         image_urls: product.image_urls,
         source_type:
           typeof product.source_type === "string" ? product.source_type : null,
-        fatura_kanit: product.fatura_kanit,
         updated_at: product.updated_at || null,
       });
       productsByStoreId.set(storeId, storeProducts);
