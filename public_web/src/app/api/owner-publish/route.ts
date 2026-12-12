@@ -22,6 +22,8 @@ import {
   hasGoogleMerchantCredentialsFromEnv,
   syncStorePublishedCatalogToMerchant,
 } from "@/lib/googleMerchantLocalInventory";
+import { otomatikYerelSeoVeRehberGuncelle } from "@/lib/otomatikYerelSeo";
+import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 
 export const dynamic = "force-dynamic";
 
@@ -179,8 +181,16 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  try {
+    await otomatikYerelSeoVeRehberGuncelle(getSupabaseAdmin(), ownerSession.storeId);
+  } catch {
+  }
+
+  vitrinOnbelleginiYenile(slug);
+  if (finalSlug !== slug) vitrinOnbelleginiYenile(finalSlug);
   revalidatePath(`/v/${slug}`);
   if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
+  revalidatePath("/sitemap.xml");
   kesfetOnbelleginiYenile();
 
   const response = NextResponse.json({
