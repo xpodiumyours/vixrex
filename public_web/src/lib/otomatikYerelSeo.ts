@@ -123,7 +123,6 @@ function calismaSaatiMetni(workingHours: unknown): string {
     const satir = formatTodayLine(workingHours);
     if (satir && satir.trim()) return satir.trim();
   } catch {
-    // Çalışma saati formatı yoksa varsayılan metne geç.
   }
   return "hafta içi ve cumartesi mağaza mesai saatleri içinde";
 }
@@ -254,7 +253,6 @@ export async function otomatikYerelSeoVeRehberGuncelle(
     .filter(Boolean)
     .join(", ");
 
-  // 1. Elle yazılmış alanları ezmeden yalnız boş vitrin alanlarını doldur.
   const storePatch: Record<string, unknown> = {};
   const guncellenenAlanlar: string[] = [];
 
@@ -297,8 +295,6 @@ export async function otomatikYerelSeoVeRehberGuncelle(
     await admin.from("stores").update(storePatch).eq("id", storeId);
   }
 
-  // 2. Doğrulanmış marka ve ürün gruplarına göre yerel kullanım rehberlerini
-  // deterministik slug ile upsert et (yeni faturada çöp sayfa açmadan günceller).
   const gruplar = new Map<string, { grupAdi: string; urunler: ProductRowForSeo[] }>();
   for (const urun of urunler) {
     const grupAdi =
