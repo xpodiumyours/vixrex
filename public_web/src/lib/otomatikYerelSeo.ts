@@ -48,13 +48,13 @@ interface ProductRowForSeo {
 export function turkceSeoSlug(deger: string): string {
   return String(deger || "")
     .trim()
-    .toLowerCase()
+    .replace(/\u0130/g, "i").replace(/I/g, "i").replace(/\u011e/g, "g").replace(/\u00dc/g, "u").replace(/\u015e/g, "s").replace(/\u00d6/g, "o").replace(/\u00c7/g, "c")
     .replace(/ğ/g, "g")
     .replace(/ü/g, "u")
     .replace(/ş/g, "s")
     .replace(/ı/g, "i")
     .replace(/ö/g, "o")
-    .replace(/ç/g, "c")
+    .replace(/ç/g, "c").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
