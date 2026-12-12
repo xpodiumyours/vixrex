@@ -160,7 +160,7 @@ export default async function ArticleDetailPage(props: PageProps) {
       "name": "Vixrex",
       "logo": {
         "@type": "ImageObject",
-        "url": buildSiteUrl("/favicon.png"),
+        "url": buildSiteUrl("/icon-512.png"),
       },
     },
   };

@@ -14,6 +14,7 @@ Disallow: /api/*
 Disallow: /rent-demo
 
 Sitemap: ${buildSiteUrl("/sitemap.xml")}
+Sitemap: ${buildSiteUrl("/sitemap-yerel.xml")}
 `;
 
   return new NextResponse(robots, {

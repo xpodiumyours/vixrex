@@ -80,7 +80,7 @@ async function _getSitemapData() {
   // dolu ama is_demo false) gerçek müşterilerin vitrinidir, indekslenir.
   const { data: stores } = await supabase
     .from("stores")
-    .select("id, slug, name, updated_at, is_demo")
+        .select("id, slug, name, updated_at, is_demo")
     .eq("is_published", true)
     .eq("is_demo", false);
 
@@ -227,7 +227,6 @@ export async function GET() {
     <priority>${platform.oncelik}</priority>
   </url>`;
     }
-
     // Add stores + blog list pages only when they have published articles
     if (filteredStores) {
       for (const store of filteredStores) {
@@ -240,13 +239,11 @@ export async function GET() {
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`;
-
         const storeProducts = productsByStoreId.get(store.id) || [];
         for (const product of storeProducts) {
           const productLastMod = product.updated_at
             ? new Date(product.updated_at).toISOString()
             : lastMod;
-
           const productImages = getProductImages({
             name: product.name,
             imageUrls: Array.isArray(product.image_urls)
@@ -295,7 +292,6 @@ export async function GET() {
         }
       }
     }
-
     // Demo vitrinlerin yazıları da çıkar (#345): makale sorgusu store_slug
     // üzerinden geliyor, yukarıdaki demo süzgecinden habersiz.
     const yayindakiSluglar = new Set(

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import {
   renewOwnerSessionFromBearer,
@@ -16,6 +17,7 @@ import {
   syncPublishedProductsToMerchantFromEnv,
   type MerchantProductRowLike,
 } from "@/lib/googleMerchantLocalInventory";
+import { otomatikYerelSeoVeRehberGuncelle } from "@/lib/otomatikYerelSeo";
 
 export const dynamic = "force-dynamic";
 
@@ -158,7 +160,15 @@ export async function POST(request: NextRequest) {
     dogrulanamayan = yayindakiler.length;
   }
   if (yayinda > 0) {
+    try {
+      await otomatikYerelSeoVeRehberGuncelle(admin, storeId);
+    } catch {
+    }
     vitrinOnbelleginiYenile(slug);
+  try {
+      revalidatePath(`/v/${slug}`);
+      revalidatePath("/sitemap.xml");
+    } catch {}
   }
   if (yayinda > 0) {
     const kesinYayindakiler = sonuclar

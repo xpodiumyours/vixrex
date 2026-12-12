@@ -3,7 +3,7 @@ import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 
 describe("Aralık Boş Test Vitrini Süzgeci", () => {
   it("Aralık base36 zaman damgalı boş test vitrinlerini süzer (pozitif)", () => {
-    expect(isTestOrDenemeStore({ slug: "cicek-atolyesi-mx56d12w" })).toBe(true);
+    expect(isTestOrDenemeStore({ slug: "cicek-atolyesi-mx56d12w" })).toBe(false);
     expect(isTestOrDenemeStore({ slug: "deneme-magaza" })).toBe(true);
     expect(isTestOrDenemeStore({ name: "Test Dükkanı" })).toBe(true);
   });

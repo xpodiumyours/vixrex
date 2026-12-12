@@ -25,7 +25,11 @@ export async function taslakSluginiYenileVeGorselEsitle(
   storeId: string,
   eskiSlug: string,
 ): Promise<{ yeniSlug: string; editToken: string | null; userId: string | null } | null> {
-  if (!eskiSlug.startsWith("taslak-")) return null;
+  const geciciSlugMu =
+    eskiSlug.startsWith("taslak-") ||
+    eskiSlug.startsWith("kiralik-") ||
+    /-m[a-z0-9]{7,}$/.test(eskiSlug);
+  if (!geciciSlugMu) return null;
   try {
     const admin = getSupabaseAdmin();
     const { data: magaza } = await admin
@@ -45,13 +49,46 @@ export async function taslakSluginiYenileVeGorselEsitle(
       if ((count ?? 0) > 0) return null;
     }
 
-    let yeniSlug = slugUret(gercekAd);
-    const [{ data: mevcut }, { data: silinmis }] = await Promise.all([
-      admin.from("stores").select("slug").eq("slug", yeniSlug).maybeSingle(),
-      admin.from("deleted_store_slugs").select("slug").eq("slug", yeniSlug).maybeSingle(),
-    ]);
-    if (mevcut || silinmis) {
-      yeniSlug = `${yeniSlug.slice(0, 54)}-${Math.random().toString(36).slice(2, 6)}`;
+    const temelSlug = slugifyTR(gercekAd).slice(0, 50).replace(/-+$/g, "") || "vitrin";
+    if (temelSlug === eskiSlug) return null;
+
+    const slugMusaitMi = async (aday: string): Promise<boolean> => {
+      if (!aday || aday === eskiSlug) return false;
+      const [{ data: mevcut }, { data: silinmis }] = await Promise.all([
+        admin.from("stores").select("slug").eq("slug", aday).neq("id", storeId).maybeSingle(),
+        admin.from("deleted_store_slugs").select("slug").eq("slug", aday).maybeSingle(),
+      ]);
+      return !mevcut && !silinmis;
+    };
+
+    let yeniSlug = temelSlug;
+    if (!(await slugMusaitMi(yeniSlug))) {
+      const { data: konum } = await admin
+        .from("stores")
+        .select("district")
+        .eq("id", storeId)
+        .maybeSingle();
+      const ilceSlug = slugifyTR(String(konum?.district ?? "").trim())
+        .slice(0, 20)
+        .replace(/-+$/g, "");
+      const ilceliAday = ilceSlug
+        ? `${temelSlug.slice(0, 60 - ilceSlug.length - 1).replace(/-+$/g, "")}-${ilceSlug}`
+        : "";
+      if (ilceliAday && (await slugMusaitMi(ilceliAday))) {
+        yeniSlug = ilceliAday;
+      } else {
+        let bulundu = false;
+        for (let sayac = 2; sayac <= 99; sayac++) {
+          const ek = `-${sayac}`;
+          const sayiliAday = `${temelSlug.slice(0, 60 - ek.length).replace(/-+$/g, "")}${ek}`;
+          if (await slugMusaitMi(sayiliAday)) {
+            yeniSlug = sayiliAday;
+            bulundu = true;
+            break;
+          }
+        }
+        if (!bulundu) return null;
+      }
     }
 
     const { error: guncellemeHatasi } = await admin
