@@ -13,6 +13,7 @@ import {
 } from "@/data/blogYazilari";
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 import { getProductImages } from "@/lib/products";
+import { turkceSeoSlug } from "@/lib/otomatikYerelSeo";
 
 export const revalidate = 3600;
 
@@ -80,13 +81,13 @@ async function _getSitemapData() {
   // dolu ama is_demo false) gerçek müşterilerin vitrinidir, indekslenir.
   const { data: stores } = await supabase
     .from("stores")
-    .select("id, slug, name, updated_at, is_demo")
+    .select("id, slug, name, district_name, updated_at, is_demo")
     .eq("is_published", true)
     .eq("is_demo", false);
 
   const { data: products } = await supabase
     .from("products")
-    .select("store_id, slug, name, image_urls, source_type, updated_at")
+    .select("store_id, slug, name, brand, image_urls, source_type, updated_at")
     .eq("is_active", true)
     .eq("is_visible", true);
 
@@ -127,7 +128,7 @@ export async function GET() {
       string,
       Array<{
         slug: string;
-        name: string;
+        name: string; brand: string | null;
         image_urls: unknown;
         source_type: string | null;
         updated_at: string | null;
@@ -142,7 +143,7 @@ export async function GET() {
       const storeProducts = productsByStoreId.get(storeId) || [];
       storeProducts.push({
         slug: productSlug,
-        name: String(product.name || "").trim(),
+        name: String(product.name || "").trim(), brand: typeof product.brand === "string" ? product.brand.trim() : null,
         image_urls: product.image_urls,
         source_type:
           typeof product.source_type === "string" ? product.source_type : null,
@@ -227,7 +228,7 @@ export async function GET() {
     <priority>${platform.oncelik}</priority>
   </url>`;
     }
-
+    const yerelMarkaLastMod = new Map<string, string>();
     // Add stores + blog list pages only when they have published articles
     if (filteredStores) {
       for (const store of filteredStores) {
@@ -240,13 +241,13 @@ export async function GET() {
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`;
-
+        const ilceSlug = store.district_name ? turkceSeoSlug(store.district_name) : "";
         const storeProducts = productsByStoreId.get(store.id) || [];
         for (const product of storeProducts) {
           const productLastMod = product.updated_at
             ? new Date(product.updated_at).toISOString()
             : lastMod;
-
+          if (ilceSlug && product.brand) { const markaSlug = turkceSeoSlug(product.brand); if (markaSlug) { const yerelYol = `/kesfet/yerel/${ilceSlug}/${markaSlug}`; const mevcutLastMod = yerelMarkaLastMod.get(yerelYol); if (!mevcutLastMod || productLastMod > mevcutLastMod) { yerelMarkaLastMod.set(yerelYol, productLastMod); } } }
           const productImages = getProductImages({
             name: product.name,
             imageUrls: Array.isArray(product.image_urls)
@@ -295,7 +296,7 @@ export async function GET() {
         }
       }
     }
-
+    for (const [yerelYol, lastMod] of yerelMarkaLastMod.entries()) { xml += `\n  <url>\n    <loc>${escapeXml(`${baseUrl}${yerelYol}`)}</loc>\n    <lastmod>${lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.75</priority>\n  </url>`; }
     // Demo vitrinlerin yazıları da çıkar (#345): makale sorgusu store_slug
     // üzerinden geliyor, yukarıdaki demo süzgecinden habersiz.
     const yayindakiSluglar = new Set(
