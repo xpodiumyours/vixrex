@@ -165,8 +165,10 @@ export async function POST(request: NextRequest) {
     } catch {
     }
     vitrinOnbelleginiYenile(slug);
-    revalidatePath(`/v/${slug}`);
-    revalidatePath("/sitemap.xml");
+  try {
+      revalidatePath(`/v/${slug}`);
+      revalidatePath("/sitemap.xml");
+    } catch {}
   }
   if (yayinda > 0) {
     const kesinYayindakiler = sonuclar
