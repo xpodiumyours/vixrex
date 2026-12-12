@@ -188,9 +188,11 @@ export async function POST(request: NextRequest) {
 
   vitrinOnbelleginiYenile(slug);
   if (finalSlug !== slug) vitrinOnbelleginiYenile(finalSlug);
-  revalidatePath(`/v/${slug}`);
-  if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
-  revalidatePath("/sitemap.xml");
+  try {
+    revalidatePath(`/v/${slug}`);
+    if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
+    revalidatePath("/sitemap.xml");
+  } catch {}
   kesfetOnbelleginiYenile();
 
   const response = NextResponse.json({
