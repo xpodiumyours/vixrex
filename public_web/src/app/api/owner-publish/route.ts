@@ -22,7 +22,6 @@ import {
   hasGoogleMerchantCredentialsFromEnv,
   syncStorePublishedCatalogToMerchant,
 } from "@/lib/googleMerchantLocalInventory";
-import { otomatikYerelSeoVeRehberGuncelle } from "@/lib/otomatikYerelSeo";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 
 export const dynamic = "force-dynamic";
@@ -179,11 +178,6 @@ export async function POST(request: NextRequest) {
     } catch {
       // Harici Google eşitlemesi vitrin yayınını bloklamaz.
     }
-  }
-
-  try {
-    await otomatikYerelSeoVeRehberGuncelle(getSupabaseAdmin(), ownerSession.storeId);
-  } catch {
   }
 
   vitrinOnbelleginiYenile(slug);
