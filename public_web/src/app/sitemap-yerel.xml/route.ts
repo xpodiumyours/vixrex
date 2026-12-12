@@ -1,81 +1,110 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { isTestOrDenemeStore } from '@/lib/testStoreFilter';
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+import { turkceSeoSlug } from "@/lib/otomatikYerelSeo";
+import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
+import { buildSiteUrl } from "@/lib/siteUrl";
 
 export const revalidate = 3600;
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://' + 'vixrex.com';
-const SITEMAP_NS = 'http:' + '//www.sitemaps.org/schemas/sitemap/0.9';
+const SITEMAP_NS = "http:" + "//www.sitemaps.org/schemas/sitemap/0.9";
 
-function slugify(value: string): string {
-return value
-.toLowerCase()
-.replace(/ğ/g, 'g')
-.replace(/ü/g, 'u')
-.replace(/ş/g, 's')
-.replace(/ı/g, 'i')
-.replace(/ö/g, 'o')
-.replace(/ç/g, 'c')
-.replace(/[^a-z0-9]+/g, '-')
-.replace(/^-+|-+$/g, '');
-}
+type StoreRow = {
+id: string;
+slug: string | null;
+name: string | null;
+district_name: string | null;
+is_demo: boolean | null;
+updated_at: string | null;
+};
+
+type ProductRow = {
+store_id: string;
+brand: string | null;
+updated_at: string | null;
+};
 
 function escapeXml(value: string): string {
 return value
-.replace(/&/g, '&amp;')
-.replace(/</g, '&lt;')
-.replace(/>/g, '&gt;')
-.replace(/"/g, '&quot;')
-.replace(/'/g, '&apos;');
+.replaceAll("&", "&amp;")
+.replaceAll("<", "&lt;")
+.replaceAll(">", "&gt;")
+.replaceAll('"', "&quot;")
+.replaceAll("'", "&apos;");
+}
+
+function dahaYeniTarih(mevcut: string | undefined, aday: string | null | undefined): string | undefined {
+if (!aday) return mevcut;
+const adayZaman = new Date(aday).getTime();
+if (Number.isNaN(adayZaman)) return mevcut;
+if (!mevcut) return new Date(adayZaman).toISOString();
+const mevcutZaman = new Date(mevcut).getTime();
+return adayZaman > mevcutZaman ? new Date(adayZaman).toISOString() : mevcut;
 }
 
 export async function GET() {
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const entries: Array<{ loc: string; lastmod?: string }> = [{ loc: BASE_URL + '/uretici-pilot' }];
+const entries = new Map<string, string | undefined>();
+entries.set(buildSiteUrl("/uretici-pilot"), undefined);
 
-if (supabaseUrl && supabaseKey) {
-const supabase = createClient(supabaseUrl, supabaseKey);
-const { data } = await supabase
-.from('stores')
-.select('id, slug, name, district, brand_slug, district_slug, is_demo, is_published, updated_at, created_at')
-.eq('is_demo', false)
-.eq('is_published', true);
+const { data: storeRows } = await supabase
+.from("stores")
+.select("id, slug, name, district_name, is_demo, updated_at")
+.eq("is_published", true)
+.eq("is_demo", false);
 
-if (data) {
-const seen = new Set<string>();
-for (const store of data) {
-if (isTestOrDenemeStore(store)) continue;
-const ilceSlug = store.district_slug || (store.district ? slugify(store.district) : '');
-const markaSlug = store.brand_slug || store.slug || '';
-if (!ilceSlug || !markaSlug) continue;
-const loc = BASE_URL + '/kesfet/yerel/' + encodeURIComponent(ilceSlug) + '/' + encodeURIComponent(markaSlug);
-if (seen.has(loc)) continue;
-seen.add(loc);
-const lastmodRaw = store.updated_at || store.created_at;
-const lastmod = lastmodRaw ? new Date(lastmodRaw).toISOString() : undefined;
-entries.push({ loc, lastmod });
+const gecerliVitrinler = ((storeRows || []) as StoreRow[]).filter(
+(s) => !isTestOrDenemeStore(s) && Boolean(s.district_name && turkceSeoSlug(s.district_name))
+);
+
+if (gecerliVitrinler.length > 0) {
+const vitrinHaritasi = new Map<string, { ilceSlug: string; updatedAt: string | null }>();
+for (const vitrin of gecerliVitrinler) {
+const ilceSlug = turkceSeoSlug(vitrin.district_name || "");
+if (!ilceSlug) continue;
+vitrinHaritasi.set(vitrin.id, { ilceSlug, updatedAt: vitrin.updated_at });
+}
+
+const storeIds = Array.from(vitrinHaritasi.keys());
+if (storeIds.length > 0) {
+const { data: productRows } = await supabase
+.from("products")
+.select("store_id, brand, updated_at")
+.in("store_id", storeIds)
+.eq("is_active", true)
+.eq("is_visible", true);
+
+for (const urun of (productRows || []) as ProductRow[]) {
+const vitrinBilgisi = vitrinHaritasi.get(urun.store_id);
+if (!vitrinBilgisi || !urun.brand) continue;
+const markaSlug = turkceSeoSlug(urun.brand);
+if (!markaSlug) continue;
+const loc = buildSiteUrl("/kesfet/yerel/" + encodeURIComponent(vitrinBilgisi.ilceSlug) + "/" + encodeURIComponent(markaSlug));
+const guncelLastmod = dahaYeniTarih(
+dahaYeniTarih(entries.get(loc), vitrinBilgisi.updatedAt),
+urun.updated_at
+);
+entries.set(loc, guncelLastmod);
 }
 }
 }
 
-const urlBlocks = entries.map((entry) => {
-const lastmodTag = entry.lastmod ? '\n    <lastmod>' + escapeXml(entry.lastmod) + '</lastmod>' : '';
-return '  <url>\n    <loc>' + escapeXml(entry.loc) + '</loc>' + lastmodTag + '\n  </url>';
-});
+const urlBlocks: string[] = [];
+for (const [loc, lastmod] of entries.entries()) {
+const lastmodTag = lastmod ? "\n    <lastmod>" + escapeXml(lastmod) + "</lastmod>" : "";
+urlBlocks.push("  <url>\n    <loc>" + escapeXml(loc) + "</loc>" + lastmodTag + "\n  </url>");
+}
 
 const xml = [
 '<?xml version="1.0" encoding="UTF-8"?>',
 '<urlset xmlns="' + SITEMAP_NS + '">',
 ...urlBlocks,
-'</urlset>',
-].join('\n');
+"</urlset>",
+].join("\n");
 
 return new NextResponse(xml, {
 status: 200,
 headers: {
-'Content-Type': 'application/xml; charset=utf-8',
-'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+"Content-Type": "application/xml; charset=utf-8",
+"Cache-Control": "public, max-age=3600, s-maxage=3600",
 },
 });
 }
