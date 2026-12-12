@@ -249,7 +249,7 @@ function MarkaRafiSeridi({
           );
         })}
       </div>
-    </div> {ilceSlug ? (<div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-800/70 pt-2.5"><span className="text-[11px] font-semibold text-slate-400">{districtName} Yerel Marka Rehberi:</span>{markaRafi.map((oge) => (<Link key={`yerel-${oge.markaSlug}`} href={`/kesfet/yerel/${ilceSlug}/${oge.markaSlug}`} className="inline-flex items-center gap-1 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 transition hover:border-cyan-400/50 hover:bg-cyan-500/20 hover:text-white"><span>{oge.marka}</span><span aria-hidden="true">{"\u2197"}</span></Link>))}</div>) : null}
+      {ilceSlug ? (<div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-800/70 pt-2.5"><span className="text-[11px] font-semibold text-slate-400">{districtName} Yerel Marka Rehberi:</span>{markaRafi.map((oge) => (<Link key={`yerel-${oge.markaSlug}`} href={`/kesfet/yerel/${ilceSlug}/${oge.markaSlug}`} className="inline-flex items-center gap-1 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 transition hover:border-cyan-400/50 hover:bg-cyan-500/20 hover:text-white"><span>{oge.marka}</span><span aria-hidden="true">{"\u2197"}</span></Link>))}</div>) : null}</div>
   );
 }
 
