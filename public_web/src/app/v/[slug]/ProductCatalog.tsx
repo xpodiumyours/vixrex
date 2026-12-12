@@ -1,6 +1,7 @@
 "use client";
 
 import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
+import { turkceSeoSlug } from "@/lib/otomatikYerelSeo";
 
 import Link from "next/link";
 
@@ -224,7 +225,8 @@ export default function ProductCatalog({
   const currentPage = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
   const currentCategory = searchParams.get("category") || "";
   const currentQuery = searchParams.get("q") || "";
-
+  const currentBrand = searchParams.get("marka") || "";
+  
   const birlesikCipler = useMemo(() => {
     const gruplar = new Map<string, CategoryItem>();
     for (const cat of categoryMap) {
@@ -252,9 +254,10 @@ export default function ProductCatalog({
         const matchBrand = product.brand?.toLowerCase().includes(q) || false;
         if (!matchName && !matchDesc && !matchCat && !matchBrand) return false;
       }
+            if (currentBrand && turkceSeoSlug(String(product.brand || "")) !== currentBrand) return false;
       return true;
     });
-  }, [products, currentCategory, currentQuery, isOwnerSession]);
+  }, [products, currentCategory, currentQuery, currentBrand, isOwnerSession]);
 
   const totalCount = filteredProducts.length;
   useEffect(() => {
@@ -276,22 +279,22 @@ export default function ProductCatalog({
       const params = new URLSearchParams();
       if (pageNum > 1) params.set("page", String(pageNum));
       if (currentCategory) params.set("category", currentCategory);
-      if (currentQuery) params.set("q", currentQuery);
+      if (currentQuery) params.set("q", currentQuery); if (currentBrand) params.set("marka", currentBrand);
       const qs = params.toString();
       return `/v/${storeSlug}${qs ? `?${qs}` : ""}`;
     },
-    [storeSlug, currentCategory, currentQuery],
+    [storeSlug, currentCategory, currentQuery, currentBrand],
   );
 
   const buildCategoryUrl = useCallback(
     (catId: string) => {
       const params = new URLSearchParams();
       if (catId) params.set("category", catId);
-      if (currentQuery) params.set("q", currentQuery);
+      if (currentQuery) params.set("q", currentQuery); if (currentBrand) params.set("marka", currentBrand);
       const qs = params.toString();
       return `/v/${storeSlug}${qs ? `?${qs}` : ""}`;
     },
-    [storeSlug, currentQuery],
+    [storeSlug, currentQuery, currentBrand],
   );
 
   const prototipVaryant =
