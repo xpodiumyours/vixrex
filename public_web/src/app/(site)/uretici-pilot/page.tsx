@@ -46,10 +46,10 @@ const MIMARI_ADIMLAR = [
   },
   {
     adimNo: "02",
-    dayanak: "Ticari Sır Koruması · Onay Sonrası Ham Belge İmhası",
+    dayanak: "Ticari Sır Koruması",
     baslik: "Fatura veya Sevk İrsaliyesiyle Esnaf Kurulumu",
     aciklama:
-      "Esnaf, üretici ya da toptancıdan aldığı fatura veya sevk irsaliyesini yükleyerek ürün kartlarını taslak olarak hazırlar. Alış fiyatı, iskonto, vade, VKN ve IBAN bilgileri vitrine kesinlikle taşınmaz; esnaf onayının ardından ham belge kaydı silinir.",
+      "Esnaf, üretici ya da toptancıdan aldığı fatura veya sevk irsaliyesini yükleyerek ürün kartlarını taslak olarak hazırlar. Alış fiyatı, iskonto, vade, VKN ve IBAN bilgileri vitrine kesinlikle taşınmaz.",
   },
   {
     adimNo: "03",
