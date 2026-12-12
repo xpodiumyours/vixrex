@@ -23,7 +23,6 @@ import {
   syncPublishedProductsToMerchantFromEnv,
   type MerchantProductRowLike,
 } from "@/lib/googleMerchantLocalInventory";
-import { otomatikYerelSeoVeRehberGuncelle } from "@/lib/otomatikYerelSeo";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 
 export const dynamic = "force-dynamic";
@@ -186,10 +185,6 @@ export async function POST(request: NextRequest) {
         }
       } catch {
       }
-    }
-    try {
-      await otomatikYerelSeoVeRehberGuncelle(admin, storeId);
-    } catch {
     }
     vitrinOnbelleginiYenile(slug);
     if (finalSlug !== slug) vitrinOnbelleginiYenile(finalSlug);
