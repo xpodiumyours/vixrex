@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import ManufacturerProductSource from "@/components/ManufacturerProductSource";
 import type {
   ProductQuickFact,
   ProductVariantOptionGroup,
@@ -228,7 +227,6 @@ export function ProductInfoBody({
   stockStatus,
   stockQuantity,
   facts,
-  manufacturerSource,
   fulfillmentRegion,
   storeLocationLabel,
   storeAddress,
@@ -359,7 +357,6 @@ export function ProductInfoBody({
         </dl>
       ) : null}
 
-      <ManufacturerProductSource source={manufacturerSource} />
 
       <ProductLocationPanel
         isService={isService}
