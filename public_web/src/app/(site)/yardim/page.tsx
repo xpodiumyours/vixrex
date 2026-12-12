@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/yardim" },
 };
 
+
 const SORULAR = [
   {
     soru: "Vitrin nasıl yayınlanır?",
