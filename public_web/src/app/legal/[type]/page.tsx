@@ -132,7 +132,7 @@ async function belgeyiGetir(tur: GecerliTur) {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { type } = await params;
   if (!gecerliTurMu(type)) return { title: "Yasal Belge | Vixrex" };
-  return { title: `${BASLIK[type]} | Vixrex` };
+  return { title: `${BASLIK[type]} | Vixrex` , alternates: { canonical: type === "privacy" ? "/privacy" : `/legal/${type}` } };
 }
 
 export default async function LegalTypePage({ params }: Params) {

@@ -4,6 +4,7 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'Gizlilik Politikası ve KVKK Aydınlatma Metni | Vixrex',
   description: 'Vixrex gizlilik politikası ve 6698 sayılı KVKK aydınlatma metni.',
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {

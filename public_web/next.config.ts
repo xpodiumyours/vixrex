@@ -228,6 +228,7 @@ const nextConfig: NextConfig = {
         destination: "https://" + "vixrex" + ".com/:path*",
         statusCode: 301,
       },
+{       source: "/legal/privacy", destination: "/privacy", statusCode: 301 },
     ];
   },
 };

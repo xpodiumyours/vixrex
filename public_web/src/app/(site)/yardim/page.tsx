@@ -4,7 +4,9 @@ export const metadata: Metadata = {
   title: "Yardım ve Destek | Vixrex",
   description:
     "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, randevu yönetimi ve hesap işlemleri hakkında yardım.",
+  alternates: { canonical: "/yardim" },
 };
+
 
 const SORULAR = [
   {

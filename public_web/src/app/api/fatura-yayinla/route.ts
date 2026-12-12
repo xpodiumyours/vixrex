@@ -1,10 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import {
+  OWNER_SESSION_COOKIE,
+  signGuestDeviceBinding,
+  signOwnerSession,
+  verifyOwnerSession,
+} from "@/lib/ownerSession";
 import {
   renewOwnerSessionFromBearer,
   renewOwnerSessionFromGuestDevice,
+  setGuestDeviceCookie,
   setOwnerSessionCookie,
 } from "@/lib/guestDeviceSession";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
@@ -18,6 +24,7 @@ import {
   type MerchantProductRowLike,
 } from "@/lib/googleMerchantLocalInventory";
 import { otomatikYerelSeoVeRehberGuncelle } from "@/lib/otomatikYerelSeo";
+import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 
 export const dynamic = "force-dynamic";
 
@@ -159,14 +166,36 @@ export async function POST(request: NextRequest) {
   } else {
     dogrulanamayan = yayindakiler.length;
   }
+
+  let finalSlug = slug;
+  let yeniMisafirCerez: string | undefined;
   if (yayinda > 0) {
+    const yenilenenSlug = await taslakSluginiYenileVeGorselEsitle(storeId, slug);
+    if (yenilenenSlug) {
+      finalSlug = yenilenenSlug.yeniSlug;
+      try {
+        if (cerezliOturum) {
+          yeniOturumCerez = signOwnerSession(
+            storeId,
+            finalSlug,
+            cerezliOturum.sessionToken,
+          );
+        }
+        if (!yenilenenSlug.userId && yenilenenSlug.editToken) {
+          yeniMisafirCerez = signGuestDeviceBinding(finalSlug, yenilenenSlug.editToken);
+        }
+      } catch {
+      }
+    }
     try {
       await otomatikYerelSeoVeRehberGuncelle(admin, storeId);
     } catch {
     }
     vitrinOnbelleginiYenile(slug);
-  try {
+    if (finalSlug !== slug) vitrinOnbelleginiYenile(finalSlug);
+    try {
       revalidatePath(`/v/${slug}`);
+      if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
       revalidatePath("/sitemap.xml");
     } catch {}
   }
@@ -209,6 +238,7 @@ export async function POST(request: NextRequest) {
 
   const response = NextResponse.json({
     tamam: true,
+    slug: finalSlug,
     yayinda,
     hazir: 0,
     taslak,
@@ -216,5 +246,6 @@ export async function POST(request: NextRequest) {
     ...(dogrulanamayan > 0 ? { tuketiciDogrulamasi: "yapilamadi" } : { tuketiciDogrulamasi: "tamam" }),
   });
   if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
+  if (yeniMisafirCerez) setGuestDeviceCookie(response, yeniMisafirCerez);
   return response;
 }
