@@ -1,6 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import type { MarkaRafiOgesi } from "@/lib/otomatikYerelSeo";
+import { turkceSeoSlug, type MarkaRafiOgesi } from "@/lib/otomatikYerelSeo";
 
 import Image from "next/image";
 import { VitrinIkon } from "./components/VitrinIkon";
@@ -193,13 +193,13 @@ export interface VitrinProfileViewProps {
 
 function MarkaRafiSeridi({
   storeSlug,
-  markaRafi,
+  markaRafi, districtName,
 }: {
   storeSlug: string;
-  markaRafi: MarkaRafiOgesi[];
+  markaRafi: MarkaRafiOgesi[]; districtName?: string | null;
 }) {
   const searchParams = useSearchParams();
-  const aktifMarka = searchParams.get("marka") || "";
+  const aktifMarka = searchParams.get("marka") || ""; const ilceSlug = districtName?.trim() ? turkceSeoSlug(districtName) : "";
   const buildMarkaUrl = (markaSlug: string) => {
     const params = new URLSearchParams();
     const cat = searchParams.get("category") || "";
@@ -249,7 +249,7 @@ function MarkaRafiSeridi({
           );
         })}
       </div>
-    </div>
+    </div> {ilceSlug ? (<div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-800/70 pt-2.5"><span className="text-[11px] font-semibold text-slate-400">{districtName} Yerel Marka Rehberi:</span>{markaRafi.map((oge) => (<Link key={`yerel-${oge.markaSlug}`} href={`/kesfet/yerel/${ilceSlug}/${oge.markaSlug}`} className="inline-flex items-center gap-1 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 transition hover:border-cyan-400/50 hover:bg-cyan-500/20 hover:text-white"><span>{oge.marka}</span><span aria-hidden="true">{"\u2197"}</span></Link>))}</div>) : null}
   );
 }
 
@@ -893,7 +893,7 @@ export default function VitrinProfileView({
 
           {!isServiceStore && markaRafi.length > 0 ? (
             <Suspense fallback={null}>
-              <MarkaRafiSeridi storeSlug={storeSlug} markaRafi={markaRafi} />
+              <MarkaRafiSeridi storeSlug={storeSlug} markaRafi={markaRafi}  districtName={districtName}/>
             </Suspense>
           ) : null}
           <Suspense fallback={<div className="h-64 flex items-center justify-center text-slate-400">Ürünler yükleniyor...</div>}>
