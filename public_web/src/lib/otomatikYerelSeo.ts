@@ -1,4 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  BLOG_BASLIK_EN_AZ,
+  BLOG_BASLIK_EN_FAZLA,
+  BLOG_OZET_EN_AZ,
+  BLOG_OZET_EN_FAZLA,
+  blogKelimeSayisi,
+  blogSeoAnalizi,
+  blogYayinEngelleri,
+} from "@/lib/blogSeo";
 import { formatTodayLine } from "@/lib/workingHours";
 
 export interface MarkaRafiOgesi {
@@ -42,6 +51,9 @@ interface ProductRowForSeo {
   category_id: string | null;
   source_type: string | null;
   fatura_kanit: unknown;
+  image_urls: unknown;
+  seo_title: string | null;
+  seo_description: string | null;
   updated_at: string | null;
 }
 
@@ -61,6 +73,60 @@ export function turkceSeoSlug(deger: string): string {
 
 function bosMetin(deger: unknown): boolean {
   return typeof deger !== "string" || deger.trim().length === 0;
+}
+
+function boslukTemizle(metin: string): string {
+  return String(metin || "").replace(/\s+/g, " ").trim();
+}
+
+function kelimeSinirindaKisalt(metin: string, enFazla: number): string {
+  const temiz = boslukTemizle(metin);
+  if (temiz.length <= enFazla) return temiz;
+  const kesit = temiz.slice(0, enFazla + 1);
+  const sonBosluk = kesit.lastIndexOf(" ");
+  const ham = sonBosluk >= Math.floor(enFazla * 0.4) ? kesit.slice(0, sonBosluk) : temiz.slice(0, enFazla);
+  return ham.replace(/[,;:\-–—\s]+$/g, "").trim();
+}
+
+function araliktaMetinOlustur(
+  adaylar: string[],
+  yedekEkler: string[],
+  enAz: number,
+  enFazla: number,
+): string {
+  for (const hamAday of adaylar) {
+    const aday = boslukTemizle(hamAday);
+    if (!aday) continue;
+    if (aday.length >= enAz && aday.length <= enFazla) {
+      return aday;
+    }
+    if (aday.length > enFazla) {
+      const kisaltilmis = kelimeSinirindaKisalt(aday, enFazla);
+      if (kisaltilmis.length >= enAz && kisaltilmis.length <= enFazla) {
+        return kisaltilmis;
+      }
+    }
+    if (aday.length < enAz) {
+      let genisletilmis = aday;
+      for (const ek of yedekEkler) {
+        const birlesik = boslukTemizle(`${genisletilmis} ${ek}`);
+        if (birlesik.length <= enFazla) {
+          genisletilmis = birlesik;
+          if (genisletilmis.length >= enAz) {
+            return genisletilmis;
+          }
+        } else {
+          const kisaltilmis = kelimeSinirindaKisalt(birlesik, enFazla);
+          if (kisaltilmis.length >= enAz) {
+            return kisaltilmis;
+          }
+        }
+      }
+    }
+  }
+  const temel = boslukTemizle(adaylar[0] || "");
+  const birlesik = boslukTemizle(`${temel} ${yedekEkler.join(" ")}`);
+  return kelimeSinirindaKisalt(birlesik, enFazla);
 }
 
 function dogrulanmisMarkaMi(p: {
@@ -127,6 +193,54 @@ function calismaSaatiMetni(workingHours: unknown): string {
   return "hafta içi ve cumartesi mağaza mesai saatleri içinde";
 }
 
+function ilkCdnGorseliBul(urunler: ProductRowForSeo[]): string | null {
+  for (const urun of urunler) {
+    const gorseller = Array.isArray(urun.image_urls) ? urun.image_urls : [];
+    for (const oge of gorseller) {
+      if (typeof oge === "string") {
+        const temiz = oge.trim();
+        if (temiz.startsWith("http") && temiz.includes("cdn.vixrex.com")) {
+          return temiz;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function urunSeoBasligiUret(urun: ProductRowForSeo, store: StoreRowForSeo): string {
+  const urunAdi = boslukTemizle(urun.name);
+  const ilce = boslukTemizle(store.district_name || store.province_name || "Yerel");
+  const magaza = boslukTemizle(store.name);
+  return araliktaMetinOlustur(
+    [
+      `${urunAdi} — ${ilce} | ${magaza}`,
+      `${urunAdi} — ${magaza}`,
+      `${urunAdi} (${ilce})`,
+      `${urunAdi} — ${ilce} Mağaza Stoğu`,
+    ],
+    ["— Mağaza Stoğu", "— Yerinde İnceleme", "— Rafta Ayırtma ve Teslim"],
+    BLOG_BASLIK_EN_AZ,
+    BLOG_BASLIK_EN_FAZLA,
+  );
+}
+
+function urunSeoAciklamasiUret(urun: ProductRowForSeo, store: StoreRowForSeo): string {
+  const urunAdi = boslukTemizle(urun.name);
+  const konum = konumMetniOlustur(store);
+  const magaza = boslukTemizle(store.name);
+  return araliktaMetinOlustur(
+    [
+      `${konum} konumundaki ${magaza} mağaza stoğunda bulunan ${urunAdi} ürününü yerinde inceleyin, kargo beklemeden rafta ayırtın.`,
+      `${konum} ${magaza} mağaza stoğunda ${urunAdi} sizi bekliyor. Ürünü mağazada inceleyip hemen rafta ayırtabilirsiniz.`,
+      `${magaza} (${konum}) mağaza stoğundaki ${urunAdi} için yerinde inceleme ve rafta ayırtma imkanı.`,
+    ],
+    ["Mağazadan doğrudan teslim alabilirsiniz.", "Güncel raf stoğu ve konum bilgisi vitrinimizde."],
+    BLOG_OZET_EN_AZ,
+    BLOG_OZET_EN_FAZLA,
+  );
+}
+
 function dortYerelSssUret(
   store: StoreRowForSeo,
   urunler: ProductRowForSeo[],
@@ -174,36 +288,92 @@ function rehberIcerigiUret(params: {
   store: StoreRowForSeo;
   grupAdi: string;
   urunler: ProductRowForSeo[];
+  markalar: MarkaRafiOgesi[];
 }): { title: string; summary: string; content: string } {
-  const { store, grupAdi, urunler } = params;
+  const { store, grupAdi, urunler, markalar } = params;
+  const magaza = boslukTemizle(store.name);
   const konum = konumMetniOlustur(store);
-  const ilce = store.district_name?.trim() || store.province_name?.trim() || "Yerel";
+  const ilce = boslukTemizle(store.district_name || store.province_name || "Yerel");
+  const mahalle = boslukTemizle(store.neighborhood_name || "");
+  const acikAdres = boslukTemizle(store.address || "");
   const saat = calismaSaatiMetni(store.working_hours);
+
+  const grupMarkalari = Array.from(
+    new Set(
+      urunler
+        .map((u) => boslukTemizle(u.brand || ""))
+        .filter(Boolean),
+    ),
+  );
+  const genelMarkalar = markalar.slice(0, 5).map((m) => m.marka);
+  const markaOzeti = (grupMarkalari.length > 0 ? grupMarkalari : genelMarkalar).join(", ");
+
   const listeHtml = urunler
-    .slice(0, 8)
-    .map(
-      (u) =>
-        `<li><a href="/v/${store.slug}/urun/${u.slug}">${u.name}</a>${u.description ? ` — ${u.description.trim().slice(0, 120)}` : ""}</li>`,
-    )
+    .slice(0, 12)
+    .map((u) => {
+      const aciklama = u.description ? ` — ${kelimeSinirindaKisalt(u.description, 120)}` : "";
+      const markaEk = u.brand ? ` (${boslukTemizle(u.brand)})` : "";
+      return `<li><a href="/v/${store.slug}/urun/${u.slug}">${boslukTemizle(u.name)}</a>${markaEk}${aciklama}</li>`;
+    })
     .join("\n");
 
-  const title = `${ilce} ${grupAdi} Kullanım ve Mağaza Seçim Rehberi — ${store.name}`;
-  const summary = `${konum} konumundaki ${store.name} mağazasında bulunan ${grupAdi} ürünleri için yerel seçim, kullanım ve yerinde teslim alma rehberi.`;
-  const content = [
-    `<p>${konum} bölgesinde ${grupAdi} ürünlerini yakından inceleyerek seçmek isteyen müşteriler için ${store.name} mağazamızda güncel raf stoğumuzla hizmet veriyoruz.</p>`,
-    `<h2>Mağazamızda Bulunan ${grupAdi} Ürünleri</h2>`,
-    `<ul>\n${listeHtml}\n</ul>`,
-    `<h2>Yerinde İnceleme ve Teslim Alma</h2>`,
-    `<p>${store.name} fiziksel mağazamız ${saat} hizmet vermektedir. Kargo beklemeden ürünleri yerinde görüp karşılaştırabilir, mağaza ekibimizden kullanım ve uyumluluk bilgisi alabilirsiniz.</p>`,
-  ].join("\n\n");
+  const title = araliktaMetinOlustur(
+    [
+      `${ilce} ${grupAdi} Rehberi — ${magaza}`,
+      `${ilce} ${grupAdi} — ${magaza}`,
+      `${grupAdi} Seçim Rehberi — ${magaza}`,
+      `${ilce} ${grupAdi} Mağaza Rehberi`,
+    ],
+    ["— Mağaza Rehberi", "Yerinde İnceleme ve Stok Rehberi"],
+    BLOG_BASLIK_EN_AZ,
+    BLOG_BASLIK_EN_FAZLA,
+  );
 
-  return { title, summary, content };
+  const summary = araliktaMetinOlustur(
+    [
+      `${konum} konumundaki ${magaza} mağazasında ${grupAdi} ürünleri için yerel seçim, stok inceleme ve rafta ayırtma rehberi.`,
+      `${konum} ${magaza} mağazasındaki ${grupAdi} ürünleri için yerinde inceleme ve mağazadan teslim alma rehberi.`,
+    ],
+    ["Kargo beklemeden mağazada yerinde inceleyip rafta ayırtabilirsiniz."],
+    BLOG_OZET_EN_AZ,
+    BLOG_OZET_EN_FAZLA,
+  );
+
+  const bolumler: string[] = [
+    `<p>${konum} bölgesinde ${grupAdi} ürünlerini yakından inceleyerek seçmek isteyen müşteriler için ${magaza} mağazamızda güncel raf stoğumuzla hizmet veriyoruz. Fiziksel mağaza vitrinimizde yer alan tüm ${grupAdi} seçenekleri, doğrudan raflarımızda bulunan ve mağazamızda görüp teslim alabileceğiniz ürünlerden oluşur. Kargo sürecini beklemeden veya ürünün gerçek boyutunu, dokusunu ya da teknik uyumunu görmeden karar vermek istemeyen ziyaretçilerimiz için ${magaza}, ${ilce} içinde güvenilir bir yerel buluşma noktasıdır.</p>`,
+    `<h2>${ilce} Bölgesinde ${grupAdi} Ürün Seçimi ve Doğrulanmış Raf Stoğu</h2>`,
+    `<p>${mahalle ? `${mahalle} ve ${ilce} çevresinden` : `${ilce} ve çevresinden`} mağazamızı ziyaret eden müşterilerimiz, ${markaOzeti ? `${markaOzeti} başta olmak üzere` : "vitrinimizde yer alan"} doğrulanmış ürün gruplarımızı tek noktada karşılaştırabilir. Mağazamızda şu anda bu grupta ${urunler.length} farklı vitrin ürünü aktif olarak listelenmektedir. Her ürün kartına tıklayarak ürünün kendi detay sayfasına geçebilir, mağaza stoğumuzdaki yerini ve temel özelliklerini önceden inceleyebilirsiniz.</p>`,
+    `<h2>${magaza} Mağazasında Bulunan ${grupAdi} Ürünleri</h2>`,
+    `<ul>\n${listeHtml}\n</ul>`,
+    `<h2>Yerinde İnceleme, Rafta Ayırtma ve Mağazaya Yol Tarifi</h2>`,
+    `<p>${magaza} fiziksel mağazamız ${saat} düzeninde hizmet vermektedir. ${acikAdres ? `Açık adresimiz ${acikAdres} olarak kayıtlıdır; ` : ""}mağazamıza gelmeden önce <a href="/v/${store.slug}">${magaza} vitrin sayfası</a> üzerinden tek dokunuşla yol tarifi alabilirsiniz. Beğendiğiniz ${grupAdi} ürününü mağaza sayfamızdaki ürün kartı üzerinden seçerek rafta ayırtma talebi iletebilir, böylece mağazaya geldiğinizde ürününüzün sizin için hazır beklediğinden emin olabilirsiniz.</p>`,
+    `<h2>${magaza} Hakkında Yerel Sık Sorulan Bilgiler</h2>`,
+    `<h3>${magaza} nerede ve çalışma saatleri nedir?</h3>`,
+    `<p>Mağazamız ${konum} konumunda${acikAdres ? ` (${acikAdres})` : ""} yer almaktadır. Güncel çalışma saatlerimiz ${saat} şeklindedir. Ziyaret öncesinde vitrin sayfamızdan konum bilgisi ve yol tarifi alabilirsiniz.</p>`,
+    `<h3>Ürünleri rafta ayırtıp mağazadan teslim alabilir miyim?</h3>`,
+    `<p>Evet. Yukarıdaki listede yer alan tüm ${grupAdi} ürünlerinin üzerine tıklayarak ürün kartını açabilir, stok teyidi isteyebilir ve kargo beklemeden mağazamızdan elden teslim alabilirsiniz.</p>`,
+    `<h3>Mağazada hangi marka ve ürün grupları öne çıkıyor?</h3>`,
+    `<p>${magaza} vitrininde ${markaOzeti ? `${markaOzeti} gibi` : "seçili"} ürün gruplarımız güncel fiziksel raf stoğumuzla sunulmaktadır. Tüm seçenekleri görmek için <a href="/v/${store.slug}">${magaza} ana vitrinini</a> ziyaret edebilirsiniz.</p>`,
+  ];
+
+  const ekParagraflar = [
+    `<p>${ilce} ilçesinde ${grupAdi} alışverişi yaparken ürünleri bizzat görerek, mağaza ekibimizle birebir görüşerek ve uyumluluk detaylarını yerinde teyit ederek seçim yapmak büyük kolaylık sağlar. ${magaza} vitrinindeki her ürün bağlantısı, mağazamızdaki gerçek ürün kartına açılır.</p>`,
+    `<p>Mağaza ziyaretinizi planlarken ${saat} çalışma düzenimizi göz önünde bulundurabilir, <a href="/v/${store.slug}">${magaza} vitrin sayfası</a> aracılığıyla iletişim kanallarımıza ve yol tarifi bağlantımıza doğrudan ulaşabilirsiniz. ${konum} konumundaki mağazamızda sizleri ağırlamaktan memnuniyet duyarız.</p>`,
+  ];
+
+  let ekIndeks = 0;
+  while (blogKelimeSayisi(bolumler.join("\n\n")) < 320 && ekIndeks < ekParagraflar.length) {
+    bolumler.push(ekParagraflar[ekIndeks]);
+    ekIndeks += 1;
+  }
+
+  return { title, summary, content: bolumler.join("\n\n") };
 }
 
 export async function otomatikYerelSeoVeRehberGuncelle(
   admin: SupabaseClient,
   storeId: string,
-): Promise<{ guncellenenAlanlar: string[]; rehberSayisi: number }> {
+): Promise<{ guncellenenAlanlar: string[]; rehberSayisi: number; urunSeoSayisi: number }> {
   const { data: storeRow } = await admin
     .from("stores")
     .select(
@@ -214,14 +384,14 @@ export async function otomatikYerelSeoVeRehberGuncelle(
 
   const store = storeRow as StoreRowForSeo | null;
   if (!store || store.is_demo || !store.is_published) {
-    return { guncellenenAlanlar: [], rehberSayisi: 0 };
+    return { guncellenenAlanlar: [], rehberSayisi: 0, urunSeoSayisi: 0 };
   }
 
   const [{ data: productRows }, { data: categoryRows }] = await Promise.all([
     admin
       .from("products")
       .select(
-        "id, slug, name, brand, description, category_id, source_type, fatura_kanit, updated_at",
+        "id, slug, name, brand, description, category_id, source_type, fatura_kanit, image_urls, seo_title, seo_description, updated_at",
       )
       .eq("store_id", storeId)
       .eq("is_active", true)
@@ -236,7 +406,7 @@ export async function otomatikYerelSeoVeRehberGuncelle(
 
   const urunler = (productRows || []) as ProductRowForSeo[];
   if (urunler.length === 0) {
-    return { guncellenenAlanlar: [], rehberSayisi: 0 };
+    return { guncellenenAlanlar: [], rehberSayisi: 0, urunSeoSayisi: 0 };
   }
 
   const kategoriAdlari = new Map<string, string>();
@@ -295,6 +465,26 @@ export async function otomatikYerelSeoVeRehberGuncelle(
     await admin.from("stores").update(storePatch).eq("id", storeId);
   }
 
+  let urunSeoSayisi = 0;
+  for (const urun of urunler) {
+    const baslikBos = bosMetin(urun.seo_title);
+    const aciklamaBos = bosMetin(urun.seo_description);
+    if (!baslikBos && !aciklamaBos) continue;
+
+    const urunPatch: Record<string, unknown> = {
+      updated_at: nowIso,
+    };
+    if (baslikBos) {
+      urunPatch.seo_title = urunSeoBasligiUret(urun, store);
+    }
+    if (aciklamaBos) {
+      urunPatch.seo_description = urunSeoAciklamasiUret(urun, store);
+    }
+
+    await admin.from("products").update(urunPatch).eq("id", urun.id);
+    urunSeoSayisi += 1;
+  }
+
   const gruplar = new Map<string, { grupAdi: string; urunler: ProductRowForSeo[] }>();
   for (const urun of urunler) {
     const grupAdi =
@@ -313,13 +503,27 @@ export async function otomatikYerelSeoVeRehberGuncelle(
   }
 
   let rehberSayisi = 0;
+  const hedefSehir = store.district_name?.trim() || store.province_name?.trim() || null;
+
   for (const [grupSlug, grup] of Array.from(gruplar.entries()).slice(0, 6)) {
     const articleSlug = `yerel-rehber-${grupSlug}`;
     const { title, summary, content } = rehberIcerigiUret({
       store,
       grupAdi: grup.grupAdi,
       urunler: grup.urunler,
+      markalar,
     });
+    const coverImageUrl = ilkCdnGorseliBul(grup.urunler);
+    const seoGirdi = {
+      title,
+      summary,
+      content,
+      topic: grup.grupAdi,
+      city: hedefSehir || "",
+      hasCover: Boolean(coverImageUrl),
+    };
+    const seoSonuc = blogSeoAnalizi(seoGirdi);
+    const seoEngeller = blogYayinEngelleri(seoGirdi);
 
     const { data: mevcutYazi } = await admin
       .from("store_articles")
@@ -335,9 +539,14 @@ export async function otomatikYerelSeoVeRehberGuncelle(
           title,
           summary,
           content,
-          article_type: "Kullanım Rehberi",
-          target_city: store.district_name?.trim() || store.province_name?.trim() || null,
+          cover_image_url: coverImageUrl,
+          article_type: "standard",
+          target_topic: grup.grupAdi,
+          target_city: hedefSehir,
+          seo_score: seoSonuc.score,
+          seo_errors: seoEngeller,
           status: "published",
+          published_at: mevcutYazi.published_at || nowIso,
           updated_at: nowIso,
         })
         .eq("id", mevcutYazi.id);
@@ -348,8 +557,12 @@ export async function otomatikYerelSeoVeRehberGuncelle(
         title,
         summary,
         content,
-        article_type: "Kullanım Rehberi",
-        target_city: store.district_name?.trim() || store.province_name?.trim() || null,
+        cover_image_url: coverImageUrl,
+        article_type: "standard",
+        target_topic: grup.grupAdi,
+        target_city: hedefSehir,
+        seo_score: seoSonuc.score,
+        seo_errors: seoEngeller,
         status: "published",
         published_at: nowIso,
         updated_at: nowIso,
@@ -358,5 +571,5 @@ export async function otomatikYerelSeoVeRehberGuncelle(
     rehberSayisi += 1;
   }
 
-  return { guncellenenAlanlar, rehberSayisi };
+  return { guncellenenAlanlar, rehberSayisi, urunSeoSayisi };
 }
