@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import {
@@ -17,6 +17,7 @@ import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyStoreEditToken } from "@/lib/instagramServer";
 import { publishInvoiceProduct } from "@/lib/productCoreServer";
+import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import {
   hasGoogleMerchantCredentialsFromEnv,
@@ -24,8 +25,10 @@ import {
   type MerchantProductRowLike,
 } from "@/lib/googleMerchantLocalInventory";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
+import { vitrinGoogleSeoPriziniCalistir } from "@/lib/vitrinSeoPriz";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 interface YayinSonucu {
   id: string;
@@ -183,8 +186,7 @@ export async function POST(request: NextRequest) {
         if (!yenilenenSlug.userId && yenilenenSlug.editToken) {
           yeniMisafirCerez = signGuestDeviceBinding(finalSlug, yenilenenSlug.editToken);
         }
-      } catch {
-      }
+      } catch {}
     }
     vitrinOnbelleginiYenile(slug);
     if (finalSlug !== slug) vitrinOnbelleginiYenile(finalSlug);
@@ -192,6 +194,31 @@ export async function POST(request: NextRequest) {
       revalidatePath(`/v/${slug}`);
       if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
       revalidatePath("/sitemap.xml");
+    } catch {}
+
+    const hedefStoreId = storeId;
+    const hedefSlug = finalSlug;
+    try {
+      after(async () => {
+        try {
+          const sonuc = await vitrinGoogleSeoPriziniCalistir(getSupabaseAdmin(), hedefStoreId);
+          if (sonuc) {
+            vitrinOnbelleginiYenile(hedefSlug);
+            try {
+              revalidatePath(`/v/${hedefSlug}`);
+              revalidatePath(`/v/${hedefSlug}/yazilar`);
+              revalidatePath("/sitemap.xml");
+              revalidatePath("/sitemap-yerel.xml");
+            } catch {}
+            kesfetOnbelleginiYenile();
+          }
+        } catch (err) {
+          console.error(
+            "[fatura-yayinla] vitrin seo priz hatasi",
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+      });
     } catch {}
   }
   if (yayinda > 0) {
@@ -226,8 +253,7 @@ export async function POST(request: NextRequest) {
             products: urunSatirlari as MerchantProductRowLike[],
           });
         }
-      } catch {
-      }
+      } catch {}
     }
   }
 

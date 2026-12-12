@@ -33,13 +33,21 @@ async function vitrinOzeti(
 
   const { data: urunler, error: urunHatasi } = await admin
     .from("products")
-    .select("name")
+    .select("name,slug,brand")
     .eq("store_id", data.id)
-    .limit(8);
+    .eq("is_active", true)
+    .eq("is_visible", true)
+    .limit(20);
 
   if (urunHatasi) {
     console.error("[articles-assistant] products read failed:", urunHatasi.message);
   }
+
+  const urunSatirlari = (urunler ?? []) as Array<{
+    name?: string | null;
+    slug?: string | null;
+    brand?: string | null;
+  }>;
 
   return {
     slug: data.slug ?? slug,
@@ -50,9 +58,22 @@ async function vitrinOzeti(
     adres: data.address ?? "",
     calismaSaatleri: data.working_hours ?? "",
     whatsapp: data.whatsapp ?? "",
-    urunler: (urunler ?? [])
+    urunler: urunSatirlari
       .map((urun) => urun.name ?? "")
       .filter((ad) => ad.trim().length > 0),
+    urunBaglantilari: urunSatirlari
+      .filter(
+        (urun) =>
+          typeof urun.name === "string" &&
+          urun.name.trim().length > 0 &&
+          typeof urun.slug === "string" &&
+          urun.slug.trim().length > 0,
+      )
+      .map((urun) => ({
+        ad: urun.name!.trim(),
+        slug: urun.slug!.trim(),
+        marka: typeof urun.brand === "string" ? urun.brand.trim() : null,
+      })),
   };
 }
 
@@ -83,9 +104,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ hata: "Yazılar okunamadı." }, { status: 500 });
   }
 
+  const konular = await blogKonulariUret(vitrin);
+
   return NextResponse.json({
     tamam: true,
-    konular: blogKonulariUret(vitrin),
+    konular,
     tazeleme: tazelemeGerektirenler(
       (yazilar ?? []) as {
         slug: string;
@@ -176,7 +199,14 @@ export async function POST(request: NextRequest) {
   }
 
   const konu = typeof govde.konu === "string" ? govde.konu.trim() : "";
-  const taslak = blogTaslagiUret(vitrin, konu);
+  const taslak = await blogTaslagiUret(vitrin, konu);
+  if (!taslak) {
+    return NextResponse.json(
+      { hata: "Blog taslağı şu anda hazırlanamadı. Lütfen biraz sonra tekrar deneyin." },
+      { status: 503 },
+    );
+  }
+
   const analiz = blogSeoAnalizi({
     title: taslak.baslik,
     summary: taslak.ozet,

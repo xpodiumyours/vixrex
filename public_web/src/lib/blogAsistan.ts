@@ -1,9 +1,25 @@
+import type { Interactions } from "@google/genai";
+import sanitizeHtmlLib from "sanitize-html";
 import {
-  BLOG_BASLIK_EN_AZ,
-  BLOG_BASLIK_EN_FAZLA,
-  BLOG_OZET_EN_AZ,
-  BLOG_OZET_EN_FAZLA,
-} from "./blogSeo";
+  BLOG_YAYIN_ESIGI,
+  blogSeoAnalizi,
+  blogYayinEngelleri,
+} from "@/lib/blogSeo";
+import { geminiPrizAnahtari } from "@/lib/faturaPrizAyarlari";
+import { yasakAsistanTerimiVarMi } from "@/lib/vixrexAsistanKalkan";
+import {
+  asistanGirdisiniKural32Temizle,
+  googleAsistanInteractionMetniniCikar,
+  googleAsistanIstemcisiOlustur,
+  jsonCiktisiniCoz,
+  maskeliAsistanHatasi,
+} from "@/lib/vixrexAsistanPriz";
+
+export interface VitrinUrunBaglantisi {
+  ad: string;
+  slug: string;
+  marka?: string | null;
+}
 
 export interface VitrinOzeti {
   slug: string;
@@ -15,6 +31,7 @@ export interface VitrinOzeti {
   calismaSaatleri?: string;
   whatsapp?: string;
   urunler: string[];
+  urunBaglantilari?: VitrinUrunBaglantisi[];
 }
 
 export interface BlogKonusu {
@@ -35,177 +52,440 @@ export interface BlogTaslagi {
 
 export const BLOG_TAZELEME_GUN = 120;
 
-function temiz(deger: string | undefined): string {
-  return (deger ?? "").trim().replace(/\s+/g, " ");
-}
+const IZINLI_ETIKETLER = ["p", "h2", "h3", "ul", "li", "strong", "a"];
+const KONU_ZAMAN_SINIRI_MS = 30_000;
+const TASLAK_ZAMAN_SINIRI_MS = 45_000;
 
-function yer(vitrin: VitrinOzeti): string {
-  return temiz(vitrin.ilce) || temiz(vitrin.il);
-}
+export const BLOG_KONULARI_SEMASI = {
+  type: "object",
+  additionalProperties: false,
+  required: ["konular"],
+  properties: {
+    konular: {
+      type: "array",
+      description:
+        "3 veya 4 öğeli yerel fiziksel mağaza blog konusu önerisi dizisi; yalnızca vitrindeki gerçek ürün, marka, kategori ve ilçe/il verisine dayanır.",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["konu", "baslik", "gerekce"],
+        properties: {
+          konu: {
+            type: "string",
+            description:
+              "2-4 kelimelik hedef arama konusu (gerçek ürün, marka veya uzmanlık alanı).",
+          },
+          baslik: {
+            type: "string",
+            description:
+              "Kesinlikle 32 ile 58 karakter arası doğal Türkçe rehber başlığı; yapay zeka, AI, bot, Gemini, otomatik kelimeleri ve uydurma istatistik/fiyat içermez.",
+          },
+          gerekce: {
+            type: "string",
+            description:
+              "Bu konunun o ilçedeki mağaza müşterisinin arama niyetine neden hitap ettiğini açıklayan 1 cümlelik Türkçe gerekçe.",
+          },
+        },
+      },
+    },
+  },
+} as const;
 
-function olcuMetni(
-  metin: string,
-  enAz: number,
-  enFazla: number,
-  ekler: readonly string[]
-): string {
-  const kelimeler = temiz(metin).replace(/[:;,.\u2013-]+$/, "").split(" ");
-  let sonuc = kelimeler.join(" ");
-  while (sonuc.length > enFazla && kelimeler.length > 4) {
-    kelimeler.pop();
-    sonuc = kelimeler.join(" ").replace(/[:;,.\u2013-]+$/, "");
-  }
-  for (const ek of ekler) {
-    if (sonuc.length >= enAz) break;
-    if (sonuc.length + ek.length <= enFazla) sonuc = `${sonuc}${ek}`;
-  }
-  return sonuc;
-}
+export const BLOG_TASLAGI_SEMASI = {
+  type: "object",
+  additionalProperties: false,
+  required: ["baslik", "ozet", "icerik_html", "hedef_konu", "hedef_sehir", "notlar"],
+  properties: {
+    baslik: {
+      type: "string",
+      description:
+        "Kesinlikle 32 ile 58 karakter arası Türkçe makale başlığı; hedef_konu ve varsa hedef_sehir başlıkta doğal biçimde yer almalıdır.",
+    },
+    ozet: {
+      type: "string",
+      description:
+        "Kesinlikle 85 ile 155 karakter arası Türkçe Google arama özeti (meta description).",
+    },
+    icerik_html: {
+      type: "string",
+      description:
+        "Kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href=\"/v/<magazaSlug>/urun/<gercekUrunSlug>\"> veya <a href=\"/v/<magazaSlug>\"> temiz HTML etiketleriyle yazılmış özgün Türkçe mağaza rehberi. <h1> ve Markdown ## kesinlikle yasaktır.",
+    },
+    hedef_konu: {
+      type: "string",
+      description:
+        "2-4 kelimelik hedef konu; baslik ve icerik_html içinde birebir geçmelidir.",
+    },
+    hedef_sehir: {
+      type: "string",
+      description:
+        "Mağazanın ilçesi (yoksa ili, ikisi de yoksa boş metin); doluysa baslik ve icerik_html içinde birebir geçmelidir.",
+    },
+    notlar: {
+      type: "array",
+      description:
+        "Esnafa yazıyı yayınlamadan önce vitrinine özel kontrol edebileceği 1-3 kısa Türkçe editör notu.",
+      items: {
+        type: "string",
+      },
+    },
+  },
+} as const;
 
-/**
- * Konu listesi yalnız iki kaynaktan üretilir: işletmenin kategorisi ve kendi
- * ürün adları. Uydurma istatistik, fiyat veya iddia yok — yazı sahibin
- * kendi verisini anlattığı bir iskelet olarak kalır.
- */
-export function blogKonulariUret(vitrin: VitrinOzeti): BlogKonusu[] {
-  const kategori = temiz(vitrin.kategori) || "işletme";
-  const konum = yer(vitrin);
-  const konular: BlogKonusu[] = [];
-
-  if (konum) {
-    konular.push({
-      konu: `${konum} ${kategori}`,
-      baslik: `${konum} ${kategori}: nelere dikkat etmeli?`,
-      gerekce: `Şehir ve kategori adı geçen aramalar yerel sıralamada çalışır: “${konum} ${kategori}”.`,
-    });
-  }
-
-  konular.push({
-    konu: `${kategori} randevusu`,
-    baslik: `${kategori} randevusu nasıl alınır?`,
-    gerekce: "Randevu ve iletişim soruları, satın almaya en yakın arama niyetidir.",
-  });
-
-  const urun = temiz(vitrin.urunler[0]);
-  if (urun) {
-    konular.push({
-      konu: `${urun}`,
-      baslik: `${urun} hakkında bilmeniz gerekenler`,
-      gerekce: `Vitrininizde zaten sunduğunuz “${urun}” için arama hacmi olan bir konu.`,
-    });
-  }
-
-  konular.push({
-    konu: `${kategori} seçimi`,
-    baslik: `${kategori} seçerken nelere bakılır?`,
-    gerekce: "Karar aşamasındaki ziyaretçi için karşılaştırma içeriği; vitrine dönüş trafiği üretir.",
-  });
-
-  return konular;
-}
-
-function icerikMetni(vitrin: VitrinOzeti, konu: string): string {
-  const kategori = temiz(vitrin.kategori) || "işletme";
-  const konum = yer(vitrin);
-  const ad = temiz(vitrin.ad) || "işletmemiz";
-  const bolge = konum || "çevreniz";
-  const saatler = temiz(vitrin.calismaSaatleri);
-  const adres = temiz(vitrin.adres);
-  const whatsapp = temiz(vitrin.whatsapp);
-  const urunler = vitrin.urunler.map(temiz).filter(Boolean).slice(0, 8);
-
-  const hizmetListesi = urunler.length
-    ? `<ul>${urunler.map((urun) => `<li>${urun}</li>`).join("")}</ul>`
-    : `<p>${kategori} kapsamındaki hizmet ve ürünlerimizin güncel listesi vitrinimizde yer alır.</p>`;
-
-  const iletisimParcalari = [
-    adres
-      ? `Adresimiz: ${adres}. Tarif için vitrinimizdeki konum bölümünü kullanabilirsiniz.`
-      : `Konum ve tarif bilgisi vitrinimizin iletişim bölümünde yer alır.`,
-    saatler
-      ? `Çalışma saatlerimiz: ${saatler}.`
-      : "Çalışma saatlerimizi aramadan önce vitrinimizden kontrol edebilirsiniz.",
-    whatsapp
-      ? `WhatsApp üzerinden yazabilir, hizmet öncesi sorularınızı doğrudan iletebilirsiniz.`
-      : "Sorularınız için vitrinimizdeki iletişim kanallarını kullanabilirsiniz.",
-  ].join(" ");
-
-  return [
-    `<p>${bolge} çevresinde ${kategori} arıyorsanız, doğru işletmeyi seçmek ve süreci baştan bilmek işinizi kolaylaştırır. ${ad} olarak bu yazıda “${konu}” konusunu, hizmet almadan önce sorulması gereken sorularla birlikte topladık. Amaç net: görüşmeye hazır gitmeniz ve beklentinizi baştan netleştirmeniz.</p>`,
-    `<h2>${kategori} hizmeti almadan önce neye bakılır?</h2>`,
-    `<p>İlk bakılacak başlık kapsam: hangi hizmetlerin verildiği, çalışma saatleri ve işletmenin konumu. Aynı hizmet farklı işletmelerde farklı kapsamda sunulabilir; bu yüzden ihtiyacınızı önceden bir cümleyle yazmanız görüşmeyi kısaltır. İkinci başlık süreklilik: hizmet sonrası destek, garanti ve tekrar ihtiyaç hâlinde aynı ekibe ulaşabilme imkânı.</p>`,
-    `<p>Üçüncü başlık şeffaflık: hizmetin kapsamı, süresi ve fiyatın neye göre belirlendiği önceden açıkça konuşulmalı. Bu üç başlığı netleştiren bir işletmeyle çalışmak, sonradan yaşanan anlaşmazlıkların çoğunu baştan engeller.</p>`,
-    `<h2>Hizmetlerimiz</h2>`,
-    hizmetListesi,
-    `<p>Ürün ve hizmet listemizin tamamına, güncel görsellerle birlikte <a href="/v/${vitrin.slug}">vitrin sayfamızdan</a> ulaşabilirsiniz.</p>`,
-    `<h2>Nasıl çalışıyoruz?</h2>`,
-    `<p>Hizmet öncesinde ihtiyacınızı dinliyor, kapsamı ve süreyi birlikte netleştiriyoruz. ${iletisimParcalari}</p>`,
-    `<h2>Görüşmeye gitmeden önce hazırlık listesi</h2>`,
-    `<ul>`,
-    `<li>İhtiyacınızı tek cümleyle yazın: hangi hizmet, hangi bölge ve hangi zaman aralığı.</li>`,
-    `<li>Bütçe aralığınızı belirleyin; işletme size gerçekçi seçenekleri daha hızlı sunar.</li>`,
-    `<li>Varsa önceki deneyiminizi, tercih ettiğiniz ürün veya yöntemi paylaşın.</li>`,
-    `<li>Randevunun süresini ve olası değişiklik koşulunu önceden sorun.</li>`,
-    `<li>Hizmet sonrası bakım ve garanti koşullarını net olarak öğrenin.</li>`,
-    `</ul>`,
-    `<p>Bu maddeleri konuşmak, hizmet sırasında sürpriz yaşama ihtimalini azaltır ve iki tarafın da zamanını korur. Aynı listeyi birden fazla işletmeyle konuşursanız karşılaştırmanız da kolaylaşır.</p>`,
-    `<h2>Sık sorulan sorular</h2>`,
-    `<h3>Randevu gerekiyor mu?</h3>`,
-    `<p>Yoğunluğa göre değişir. Kesin bir saat için önceden haber vermeniz bekleme süresini azaltır; haber verirken hizmet adını da yazmanız hazırlığı hızlandırır.</p>`,
-    `<h3>Hizmet ne kadar sürer?</h3>`,
-    `<p>Süre, seçtiğiniz hizmetin kapsamına göre değişir. Görüşmeden önce süreyi sormanız, o güne dair planınızı ona göre kurmanızı sağlar.</p>`,
-    `<h3>Fiyat neye göre belirlenir?</h3>`,
-    `<p>Hizmetin kapsamı, süresi ve kullanılan ürünler fiyatı etkiler. Net bilgiyi, ihtiyacınızı paylaştıktan sonra doğrudan veriyoruz; bu yazı fiyat listesi yerine hazırlık rehberi olarak okunmalı.</p>`,
-    `<h3>Hangi bölgeye hizmet veriyorsunuz?</h3>`,
-    `<p>${bolge} çevresinde hizmet veriyoruz. Farklı bir bölgedeyseniz, önce bize yazıp uygunluk teyidi almanız en pratiği olur.</p>`,
-    `<h2>Bize ulaşın</h2>`,
-    `<p>${ad} hakkında daha fazlası ve diğer yazılarımız için <a href="/v/${vitrin.slug}/yazilar">yazılar sayfamıza</a> göz atabilirsiniz. Sorularınız için vitrinimizdeki iletişim kanallarından bize ulaşabilirsiniz.</p>`,
-    `<p>Bu yazı genel bilgi amaçlıdır: hizmetin kapsamı, süresi ve koşulları görüşmede netleşir. Aklınıza takılan bir soru kalırsa çekinmeden sorun; doğru bilgiyi baştan almak, sonradan düzeltmekten her zaman kolaydır.</p>`,
-  ].join("\n");
-}
-
-export function blogTaslagiUret(vitrin: VitrinOzeti, konu: string): BlogTaslagi {
-  const kategori = temiz(vitrin.kategori) || "işletme";
-  const konum = yer(vitrin);
-  const ad = temiz(vitrin.ad) || "işletmemiz";
-  const secilenKonu = temiz(konu) || `${kategori} hizmeti`;
-  const secilenBaslik =
-    blogKonulariUret(vitrin).find((aday) => aday.konu === secilenKonu)?.baslik ??
-    `${secilenKonu}: ${kategori} rehberi`;
-
-  const baslik = olcuMetni(secilenBaslik, BLOG_BASLIK_EN_AZ, BLOG_BASLIK_EN_FAZLA, [
-    " için rehber",
-    " hakkında bilmeniz gerekenler",
-    " ve öneriler",
-  ]);
-
-  const ozet = olcuMetni(
-    `${ad} olarak “${secilenKonu}” konusunu ${konum || "çevreniz"} için derledik; hizmet almadan önce sorulacak sorular ve bize ulaşma yolları bu rehberde.`,
-    BLOG_OZET_EN_AZ,
-    BLOG_OZET_EN_FAZLA,
-    [" Kısa ve uygulanabilir bir rehber."]
+function blogAsistanModeli(): string {
+  return (
+    (process.env.GEMINI_VITRIN_SEO_MODEL || "").trim() ||
+    (process.env.GEMINI_ASISTAN_MODEL || "").trim() ||
+    "gemini-4-hydrogen"
   );
+}
 
-  const notlar = [
-    "Metni kendi cümlelerinizle zenginleştirin; hazır iskelet yalnız başlangıç noktası.",
-    "Kendi deneyiminizden somut bir örnek ekleyin; uydurma istatistik veya fiyat yazmayın.",
-  ];
-  if (!temiz(vitrin.adres)) {
-    notlar.push("Adres ve konum bölümünü vitrin ayarlarından tamamlayın.");
+function tekSatir(deger: unknown): string {
+  if (typeof deger !== "string") return "";
+  return deger.trim().replace(/\s+/g, " ");
+}
+
+function turkceKatla(deger: string): string {
+  return deger
+    .replace(/\u0130/g, "i")
+    .replace(/I/g, "i")
+    .replace(/\u0131/g, "i")
+    .replace(/\u011e/g, "g")
+    .replace(/\u011f/g, "g")
+    .replace(/\u00dc/g, "u")
+    .replace(/\u00fc/g, "u")
+    .replace(/\u015e/g, "s")
+    .replace(/\u015f/g, "s")
+    .replace(/\u00d6/g, "o")
+    .replace(/\u00f6/g, "o")
+    .replace(/\u00c7/g, "c")
+    .replace(/\u00e7/g, "c")
+    .toLowerCase();
+}
+
+function gorunmezYapayZekaIhlaliVarMi(
+  metin: string,
+  izinliIfadeler: readonly string[],
+): boolean {
+  if (yasakAsistanTerimiVarMi(metin, izinliIfadeler)) return true;
+  let kontrol = turkceKatla(metin);
+  for (const ifade of izinliIfadeler) {
+    const katli = turkceKatla(ifade.trim());
+    if (katli.length >= 2) {
+      kontrol = kontrol.replaceAll(katli, " ");
+    }
   }
-  if (!vitrin.urunler.length) {
-    notlar.push("Hizmet listesi için vitrine ürün ekleyin; liste bölümü ondan beslenir.");
-  }
+  return /\b(?:otomatik|bot|yapay\s*zeka|ai|gemini)\b/.test(kontrol);
+}
+
+function vitrinBaglaminiHazirla(vitrin: VitrinOzeti) {
+  const slug = tekSatir(vitrin.slug);
+  const ad = asistanGirdisiniKural32Temizle(tekSatir(vitrin.ad));
+  const kategori = asistanGirdisiniKural32Temizle(tekSatir(vitrin.kategori));
+  const il = asistanGirdisiniKural32Temizle(tekSatir(vitrin.il));
+  const ilce = asistanGirdisiniKural32Temizle(tekSatir(vitrin.ilce));
+  const adres = asistanGirdisiniKural32Temizle(tekSatir(vitrin.adres));
+  const calismaSaatleri = asistanGirdisiniKural32Temizle(
+    tekSatir(vitrin.calismaSaatleri),
+  );
+  const urunler = (vitrin.urunler ?? [])
+    .map((u) => asistanGirdisiniKural32Temizle(tekSatir(u)))
+    .filter(Boolean)
+    .slice(0, 25);
+  const urunBaglantilari = (vitrin.urunBaglantilari ?? [])
+    .map((bag) => ({
+      ad: asistanGirdisiniKural32Temizle(tekSatir(bag.ad)),
+      slug: tekSatir(bag.slug),
+      marka: bag.marka
+        ? asistanGirdisiniKural32Temizle(tekSatir(bag.marka))
+        : null,
+    }))
+    .filter((bag) => Boolean(bag.ad) && Boolean(bag.slug))
+    .slice(0, 25);
+
+  const izinliIfadeler = [
+    ad,
+    kategori,
+    ...urunler,
+    ...urunBaglantilari.map((b) => b.ad),
+    ...urunBaglantilari.map((b) => b.marka ?? "").filter(Boolean),
+  ].filter(Boolean);
 
   return {
-    baslik,
-    ozet,
-    icerik: icerikMetni(vitrin, secilenKonu),
-    hedefKonu: secilenKonu,
-    hedefSehir: konum,
-    tur: "standard",
-    notlar,
+    slug,
+    ad,
+    kategori,
+    il,
+    ilce,
+    konum: ilce || il,
+    adres,
+    calismaSaatleri,
+    whatsappVar: Boolean(tekSatir(vitrin.whatsapp)),
+    urunler,
+    urunBaglantilari,
+    izinliIfadeler,
   };
+}
+
+function taslakHtmlTemizle(
+  hamHtml: string,
+  storeSlug: string,
+  gecerliUrunSluglari: ReadonlySet<string>,
+): string | null {
+  const ham = hamHtml.trim();
+  if (!ham) return null;
+  if (/<h1[\s>]/i.test(ham)) return null;
+  if (/(?:^|\n)\s*#{1,6}\s+\S/.test(ham)) return null;
+
+  const vitrinKok = `/v/${storeSlug}`;
+  const yazilarYolu = `/v/${storeSlug}/yazilar`;
+  const urunOneki = `/v/${storeSlug}/urun/`;
+
+  const temiz = sanitizeHtmlLib(ham, {
+    allowedTags: IZINLI_ETIKETLER,
+    allowedAttributes: {
+      a: ["href"],
+    },
+    allowedSchemes: ["https", "http"],
+    allowedSchemesAppliedToAttributes: ["href"],
+    allowProtocolRelative: false,
+    transformTags: {
+      a: (_etiket, oznitelikler) => {
+        const href = (oznitelikler.href ?? "").trim();
+        if (href === vitrinKok || href === yazilarYolu) {
+          const baglantiAttribs: Record<string, string> = { href };
+          return { tagName: "a", attribs: baglantiAttribs };
+        }
+        if (href.startsWith(urunOneki)) {
+          const adaySlug = href.slice(urunOneki.length).replace(/\/+$/, "");
+          if (adaySlug && gecerliUrunSluglari.has(adaySlug)) {
+            const urunAttribs: Record<string, string> = {
+              href: `${urunOneki}${adaySlug}`,
+            };
+            return {
+              tagName: "a",
+              attribs: urunAttribs,
+            };
+          }
+        }
+        const bosAttribs: Record<string, string> = {};
+        return { tagName: "span", attribs: bosAttribs };
+      },
+    },
+    disallowedTagsMode: "discard",
+  }).trim();
+
+  return temiz || null;
+}
+
+export async function blogKonulariUret(
+  vitrin: VitrinOzeti,
+  opsiyonlar?: { fetcher?: typeof fetch },
+): Promise<BlogKonusu[]> {
+  const anahtar = geminiPrizAnahtari();
+  if (!anahtar) return [];
+
+  const baglam = vitrinBaglaminiHazirla(vitrin);
+  if (!baglam.slug) return [];
+
+  const sistemTalimati = [
+    "Sen yerel fiziksel mağaza vitrinleri için Google Search destekli Türkçe içerik ve yerel SEO uzmanısın.",
+    "MUTLAK GÖRÜNMEZ YAPAY ZEKA KURALI: Ürettiğin hiçbir metinde kesinlikle 'yapay zeka', 'AI', 'bot', 'Gemini', 'otomatik', 'LLM' veya 'dil modeli' ifadeleri geçemez.",
+    "MUTLAK GERÇEKLİK KURALI: Yalnızca verilen gerçek mağaza kategorisi, ilçe/il ve vitrindeki gerçek ürün/marka verisini kullan; olmayan ürün, kuruluş yılı, sahte aile hikayesi, uydurma fiyat/istatistik, kargo veya online ödeme iddiası kesinlikle uydurma.",
+    "3 veya 4 adet yerel arama niyeti yüksek, mağazada yerinde inceleme ve ürün seçimi odaklı blog konusu öner; her baslik kesinlikle 32 ile 58 karakter arasında olmalıdır.",
+  ].join("\n");
+
+  const tools: Interactions.Tool[] = [{ type: "google_search" }];
+
+  try {
+    const istemci = googleAsistanIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
+    const yanit = await istemci.interactions.create(
+      {
+        model: blogAsistanModeli(),
+        system_instruction: sistemTalimati,
+        input: JSON.stringify({
+          magaza: {
+            slug: baglam.slug,
+            ad: baglam.ad || null,
+            kategori: baglam.kategori || null,
+            il: baglam.il || null,
+            ilce: baglam.ilce || null,
+          },
+          urunler: baglam.urunler,
+          urun_baglantilari: baglam.urunBaglantilari,
+        }),
+        tools,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: BLOG_KONULARI_SEMASI,
+        },
+        store: false,
+        background: false,
+      },
+      { timeout_ms: KONU_ZAMAN_SINIRI_MS },
+    );
+
+    const hamMetin = googleAsistanInteractionMetniniCikar(
+      yanit as unknown as Record<string, unknown>,
+    );
+    const cozulen = jsonCiktisiniCoz(hamMetin);
+    if (!cozulen || !Array.isArray(cozulen.konular)) return [];
+
+    const sonuc: BlogKonusu[] = [];
+    for (const oge of cozulen.konular.slice(0, 6)) {
+      if (!oge || typeof oge !== "object") continue;
+      const kayit = oge as Record<string, unknown>;
+      const konu = tekSatir(kayit.konu);
+      const baslik = tekSatir(kayit.baslik);
+      const gerekce = tekSatir(kayit.gerekce);
+      if (!konu || !baslik || !gerekce) continue;
+      if (
+        gorunmezYapayZekaIhlaliVarMi(konu, baglam.izinliIfadeler) ||
+        gorunmezYapayZekaIhlaliVarMi(baslik, baglam.izinliIfadeler) ||
+        gorunmezYapayZekaIhlaliVarMi(gerekce, baglam.izinliIfadeler)
+      ) {
+        continue;
+      }
+      sonuc.push({ konu, baslik, gerekce });
+    }
+    return sonuc;
+  } catch (hata) {
+    console.error("[blogAsistan] konu uretim hatasi:", maskeliAsistanHatasi(hata));
+    return [];
+  }
+}
+
+export async function blogTaslagiUret(
+  vitrin: VitrinOzeti,
+  konu: string,
+  opsiyonlar?: { fetcher?: typeof fetch },
+): Promise<BlogTaslagi | null> {
+  const anahtar = geminiPrizAnahtari();
+  if (!anahtar) return null;
+
+  const baglam = vitrinBaglaminiHazirla(vitrin);
+  if (!baglam.slug) return null;
+
+  const temizKonu = asistanGirdisiniKural32Temizle(tekSatir(konu));
+  const sistemTalimati = [
+    "Sen yerel fiziksel mağaza vitrinleri için Google Search doğrulamalı Türkçe uzman rehber yazarı ve yerel SEO uzmanısın.",
+    "MUTLAK GÖRÜNMEZ YAPAY ZEKA KURALI: Ürettiğin hiçbir metinde (baslik, ozet, icerik_html, notlar) kesinlikle 'yapay zeka', 'AI', 'bot', 'Gemini', 'otomatik', 'LLM' veya 'dil modeli' ifadeleri geçemez.",
+    "MUTLAK GERÇEKLİK KURALI: Asla kuruluş yılı, sahte aile hikayesi, uydurma istatistik/yüzde/fiyat, kargo ile gönderim veya online ödeme uydurma. Fiziksel mağaza vitrinini, raftaki gerçek ürün ve markaları, mağazada yerinde inceleyip teslim alma avantajını ve WhatsApp stok teyidini anlat.",
+    "KURAL 32 TİCARİ SIR KALKANI: Toptancı/tedarikçi unvanı, VKN/TCKN, IBAN, fatura numarası, ETTN veya alış fiyatı kesinlikle yazılmaz.",
+    "ZORUNLU UZUNLUK VE HTML KURALLARI (Google şema motoru minLength/maxLength anahtarlarını yok saydığı için bu sınırlara harfiyen uy):",
+    "1) baslik: Kesinlikle 32 ile 58 karakter arası Türkçe başlık; hedef_konu ve varsa hedef_sehir başlıkta doğal geçmelidir.",
+    "2) ozet: Kesinlikle 85 ile 155 karakter arası Türkçe Google arama özeti.",
+    "3) hedef_konu: 2-4 kelimelik ana konu; baslik ve icerik_html içinde birebir geçmelidir.",
+    `4) hedef_sehir: '${baglam.konum}' (doluysa baslik ve icerik_html içinde birebir geçmelidir).`,
+    `5) icerik_html: Kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="/v/${baglam.slug}/urun/<gercekUrunSlug>"> veya <a href="/v/${baglam.slug}"> temiz HTML etiketleriyle yazılmış özgün rehber (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK).`,
+  ].join("\n");
+
+  const tools: Interactions.Tool[] = [{ type: "google_search" }];
+  const gecerliUrunSluglari = new Set(
+    baglam.urunBaglantilari.map((b) => b.slug),
+  );
+
+  try {
+    const istemci = googleAsistanIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
+    const yanit = await istemci.interactions.create(
+      {
+        model: blogAsistanModeli(),
+        system_instruction: sistemTalimati,
+        input: JSON.stringify({
+          istenen_konu: temizKonu || null,
+          magaza: {
+            slug: baglam.slug,
+            ad: baglam.ad || null,
+            kategori: baglam.kategori || null,
+            il: baglam.il || null,
+            ilce: baglam.ilce || null,
+            adres: baglam.adres || null,
+            calisma_saatleri: baglam.calismaSaatleri || null,
+            whatsapp_aktif: baglam.whatsappVar,
+          },
+          urunler: baglam.urunler,
+          urun_baglantilari: baglam.urunBaglantilari,
+        }),
+        tools,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: BLOG_TASLAGI_SEMASI,
+        },
+        store: false,
+        background: false,
+      },
+      { timeout_ms: TASLAK_ZAMAN_SINIRI_MS },
+    );
+
+    const hamMetin = googleAsistanInteractionMetniniCikar(
+      yanit as unknown as Record<string, unknown>,
+    );
+    const cozulen = jsonCiktisiniCoz(hamMetin);
+    if (!cozulen) return null;
+
+    const baslik = tekSatir(cozulen.baslik);
+    const ozet = tekSatir(cozulen.ozet);
+    const hedefKonu = tekSatir(cozulen.hedef_konu) || temizKonu;
+    const hedefSehir = tekSatir(cozulen.hedef_sehir) || baglam.konum;
+    const hamHtml =
+      typeof cozulen.icerik_html === "string" ? cozulen.icerik_html : "";
+
+    if (!baslik || !ozet || !hamHtml) return null;
+    if (
+      gorunmezYapayZekaIhlaliVarMi(baslik, baglam.izinliIfadeler) ||
+      gorunmezYapayZekaIhlaliVarMi(ozet, baglam.izinliIfadeler) ||
+      gorunmezYapayZekaIhlaliVarMi(hamHtml, baglam.izinliIfadeler)
+    ) {
+      return null;
+    }
+
+    const temizHtml = taslakHtmlTemizle(
+      hamHtml,
+      baglam.slug,
+      gecerliUrunSluglari,
+    );
+    if (!temizHtml) return null;
+
+    const seoGirdi = {
+      title: baslik,
+      summary: ozet,
+      content: temizHtml,
+      topic: hedefKonu,
+      city: hedefSehir,
+      hasCover: false,
+    };
+    const engeller = blogYayinEngelleri(seoGirdi);
+    const analiz = blogSeoAnalizi(seoGirdi);
+    if (engeller.length > 0 || analiz.score < BLOG_YAYIN_ESIGI) {
+      return null;
+    }
+
+    const notlar = Array.isArray(cozulen.notlar)
+      ? cozulen.notlar
+          .map((n) => tekSatir(n))
+          .filter(
+            (n) =>
+              n.length > 0 &&
+              !gorunmezYapayZekaIhlaliVarMi(n, baglam.izinliIfadeler),
+          )
+          .slice(0, 5)
+      : [];
+
+    return {
+      baslik,
+      ozet,
+      icerik: temizHtml,
+      hedefKonu,
+      hedefSehir,
+      tur: "standard",
+      notlar,
+    };
+  } catch (hata) {
+    console.error("[blogAsistan] taslak uretim hatasi:", maskeliAsistanHatasi(hata));
+    return null;
+  }
 }
 
 export interface TazelenecekYazi {
@@ -222,7 +502,7 @@ export function tazelemeGerektirenler(
     updated_at: string;
   }[],
   gunEsigi: number = BLOG_TAZELEME_GUN,
-  simdi: number = Date.now()
+  simdi: number = Date.now(),
 ): TazelenecekYazi[] {
   return yazilar
     .filter((yazi) => yazi.status === "published")

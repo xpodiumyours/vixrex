@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  blogTaslagiUret,
-  blogKonulariUret,
-  tazelemeGerektirenler,
   BLOG_TAZELEME_GUN,
+  blogKonulariUret,
+  blogTaslagiUret,
+  tazelemeGerektirenler,
   type VitrinOzeti,
 } from "@/lib/blogAsistan";
 import {
@@ -18,118 +18,210 @@ import {
   blogYayinEngelleri,
 } from "@/lib/blogSeo";
 
-const vitrin: VitrinOzeti = {
-  slug: "kiralik-butik",
-  ad: "Butik Kiralık",
-  kategori: "kuaför",
+const ornekVitrin: VitrinOzeti = {
+  slug: "moda-orgu-evi",
+  ad: "Moda Örgü ve Tuhafiye",
+  kategori: "Butik",
   il: "İstanbul",
   ilce: "Kadıköy",
-  adres: "Caferağa Mah. Moda Cad. No 1",
-  calismaSaatleri: "09:00 - 19:00",
-  whatsapp: "05551234567",
-  urunler: ["Saç kesimi", "Bakım paketi"],
+  adres: "Caferağa Mah. Moda Cad. No:24 Kadıköy",
+  calismaSaatleri: "09:30 - 19:30",
+  whatsapp: "905321234567",
+  urunler: ["Alize Puffy El Örgü İpliği", "Nako Pırlanta El Örgü İpliği"],
+  urunBaglantilari: [
+    {
+      ad: "Alize Puffy El Örgü İpliği",
+      slug: "alize-puffy-el-orgu-ipligi",
+      marka: "Alize",
+    },
+    {
+      ad: "Nako Pırlanta El Örgü İpliği",
+      slug: "nako-pirlanta-el-orgu-ipligi",
+      marka: "Nako",
+    },
+  ],
 };
 
-const bosVitrin: VitrinOzeti = {
-  slug: "bos-vitrin",
-  ad: "",
-  kategori: "",
-  urunler: [],
-};
-
-function analiz(vitrinOzeti: VitrinOzeti, konu: string) {
-  const taslak = blogTaslagiUret(vitrinOzeti, konu);
-  const girdi = {
-    title: taslak.baslik,
-    summary: taslak.ozet,
-    content: taslak.icerik,
-    topic: taslak.hedefKonu,
-    city: taslak.hedefSehir,
-    hasCover: false,
-  };
-  return { taslak, girdi };
+function ornekUzmanRehberHtml(): string {
+  const paragraflar = [
+    '<p>Kadıköy çevresinde bebek battaniyesi, atkı veya dekoratif kırlent örmek isteyenler için doğru iplik dokusunu yakından görmek büyük fark yaratır. Moda Örgü ve Tuhafiye vitrinimizde yer alan <strong>Alize Puffy iplik</strong> çeşitleri, şiş veya tığ gerektirmeyen hazır ilmekli yapısıyla hem yeni başlayanlara hem de hızlı sonuç almak isteyen örgü severlere pratik bir kullanım sunar. Mağazamıza uğradığınızda yumakların gerçek renk tonlarını gün ışığında karşılaştırabilir ve dokusunu elinizle kontrol ederek projenize en uygun seriyi seçebilirsiniz.</p>',
+    '<h2>Kadıköy Mağazamızda Alize Puffy İplik Seçerken Nelere Bakılmalı?</h2>',
+    '<p>El örgüsü projelerinde yumak seçimi yaparken yalnızca ekran üzerindeki renge güvenmek bazen ton farklarına yol açabilir. Fiziksel mağaza rafımızda sergilenen <a href="/v/moda-orgu-evi/urun/alize-puffy-el-orgu-ipligi">Alize Puffy El Örgü İpliği</a> ve <a href="/v/moda-orgu-evi/urun/nako-pirlanta-el-orgu-ipligi">Nako Pırlanta El Örgü İpliği</a> alternatiflerini yan yana inceleyerek ilmek yüksekliğini, kadifemsi mikro polyester lif yapısını ve yumak gramajını doğrudan değerlendirebilirsiniz. Özellikle bebek odası tekstilinde yumuşaklık, tüy bırakmama ve kolay yıkanabilirlik temel seçim ölçütleridir.</p>',
+    '<ul><li>Projenizin en ve boy ölçüsüne göre kaç yumak gerektiğini aynı kazan parti numarasından seçerek renk bütünlüğünü koruyabilirsiniz.</li><li>Hazır ilmekli kadife dokulu yumaklarda ilmek sıklığını yerinde inceleyerek battaniye veya boyunluk için ideal kalınlığı belirleyebilirsiniz.</li><li>Daha ince tığ işi amigurumi veya hırka detayları düşünüyorsanız Nako Pırlanta serisinin parlak dokusunu rafımızda karşılaştırabilirsiniz.</li><li>Mağazamıza gelmeden önce WhatsApp hattımızdan aradığınız renk kodunun güncel raf stoğunu kolayca teyit edebilirsiniz.</li></ul>',
+    '<h2>Doğru Yumak Miktarı ve Parti Numarası Uyumu</h2>',
+    '<p>Örgü battaniye veya yatak örtüsü hazırlarken en sık karşılaşılan durum, sonradan alınan yumağın kazan numarası farkı nedeniyle hafif ton ayrımı göstermesidir. Caferağa Mahallesi Moda Caddesi üzerindeki dükkânımızda ihtiyacınız olan tüm yumakları aynı parti serisinden tek seferde kontrol ederek teslim alabilirsiniz. Böylece bekleme yaşamadan aynı gün projenize başlayabilir, eksik kalan yardımcı tuhafiye malzemelerini de rafta görerek tamamlayabilirsiniz.</p>',
+    '<h3>Bakım, Yıkama ve Uzun Ömürlü Kullanım İpuçları</h3>',
+    '<p>Mikro polyester dokulu örgü ürünlerin formunu uzun süre koruması için düşük sıcaklıkta hassas yıkama yapılması ve düz zeminde sererek kurutulması önerilir. Ütü gerektirmeyen bu özel ilmek yapısı, doğru bakım uygulandığında ilk günkü hacmini korur. Tüm güncel iplik çeşitlerimizi <a href="/v/moda-orgu-evi">mağaza vitrinimizden</a> inceleyebilir, Kadıköy dükkânımıza uğrayarak ürünleri yerinde görüp hemen teslim alabilirsiniz.</p>',
+  ];
+  return paragraflar.join("\n");
 }
 
-describe("vitrin blog asistanı", () => {
-  it("konuları yalnız vitrin verisinden üretir", () => {
-    const konular = blogKonulariUret(vitrin);
-    const metinler = konular.map((konu) => `${konu.konu} ${konu.baslik}`).join(" ");
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
-    expect(metinler).toContain("Kadıköy");
-    expect(metinler).toContain("kuaför");
-    expect(konular.some((konu) => konu.baslik.includes("Saç kesimi"))).toBe(true);
-    expect(metinler).not.toMatch(/%|\d+\s?(TL|₺)/);
+describe("vitrin blog asistanı resmi Google Interactions prizi", () => {
+  it("API anahtarı yokken hiçbir şablon metin üretmez ve fail-closed döner", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GOOGLE_API_KEY", "");
+    const sahteFetch = vi.fn() as unknown as typeof fetch;
+
+    const konular = await blogKonulariUret(ornekVitrin, { fetcher: sahteFetch });
+    const taslak = await blogTaslagiUret(ornekVitrin, "Alize Puffy iplik", {
+      fetcher: sahteFetch,
+    });
+
+    expect(konular).toEqual([]);
+    expect(taslak).toBeNull();
+    expect(sahteFetch).not.toHaveBeenCalled();
   });
 
-  it("ürün yoksa uydurmaz, kategoriye döner", () => {
-    const konular = blogKonulariUret(bosVitrin);
-    expect(konular.length).toBeGreaterThan(0);
-    expect(konular.every((konu) => konu.baslik.length > 0)).toBe(true);
-    expect(konular.some((konu) => /saç|bakım paketi/i.test(konu.baslik))).toBe(
-      false,
-    );
+  it("Google hata döndüğünde yedek kalıp üretmez ve boş/null döner", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const hataliFetch: typeof fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: { message: "Bad Request" } }), {
+          status: 400,
+          headers: { "content-type": "application/json" },
+        }),
+    ) as unknown as typeof fetch;
+
+    const konular = await blogKonulariUret(ornekVitrin, { fetcher: hataliFetch });
+    const taslak = await blogTaslagiUret(ornekVitrin, "Alize Puffy iplik", {
+      fetcher: hataliFetch,
+    });
+
+    expect(konular).toEqual([]);
+    expect(taslak).toBeNull();
   });
 
-  it("taslak yayın standardını geçer ve asgari puanı aşar", () => {
-    for (const konu of blogKonulariUret(vitrin)) {
-      const { taslak, girdi } = analiz(vitrin, konu.konu);
-      expect(blogYayinEngelleri(girdi)).toEqual([]);
-      expect(blogSeoAnalizi(girdi).score).toBeGreaterThanOrEqual(
-        BLOG_YAYIN_ESIGI,
-      );
-      expect(taslak.baslik.length).toBeGreaterThanOrEqual(BLOG_BASLIK_EN_AZ);
-      expect(taslak.baslik.length).toBeLessThanOrEqual(BLOG_BASLIK_EN_FAZLA);
-      expect(taslak.ozet.length).toBeGreaterThanOrEqual(BLOG_OZET_EN_AZ);
-      expect(taslak.ozet.length).toBeLessThanOrEqual(BLOG_OZET_EN_FAZLA);
-      expect(blogKelimeSayisi(taslak.icerik)).toBeGreaterThanOrEqual(
-        BLOG_EN_AZ_KELIME,
-      );
-    }
-  });
+  it("resmi @google/genai interactions.create ile google_search kullanarak Kural 32 temizlenmiş konular üretir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const yakalananGovdeler: Array<Record<string, unknown>> = [];
 
-  it("vitrin verisi boşken de standardı tutar", () => {
-    const { taslak, girdi } = analiz(bosVitrin, "");
-    expect(blogYayinEngelleri(girdi)).toEqual([]);
-    expect(taslak.icerik).not.toContain("undefined");
-    expect(taslak.icerik).not.toContain("null");
-  });
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        expect(url).toContain("/v1beta/interactions");
+        const ham =
+          input instanceof Request
+            ? await input.clone().text()
+            : String(init?.body ?? "{}");
+        yakalananGovdeler.push(JSON.parse(ham) as Record<string, unknown>);
 
-  it("uydurma sayı, fiyat ve iddia üretmez", () => {
-    const { taslak } = analiz(vitrin, "Kadıköy kuaför");
-    expect(taslak.baslik).not.toMatch(/\d/);
-    expect(taslak.icerik).not.toMatch(/%/);
-    expect(taslak.icerik).not.toMatch(/\d+\s?(TL|₺)/);
-    expect(taslak.icerik).not.toMatch(/araştırma|uzman onayı|istatistik/i);
-  });
+        return new Response(
+          JSON.stringify({
+            id: "int_blog_konu_1",
+            status: "completed",
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  konular: [
+                    {
+                      konu: "Alize Puffy iplik",
+                      baslik: "Kadıköy Alize Puffy İplik Seçimi ve Örgü Rehberi",
+                      gerekce:
+                        "Kadıköy çevresinde el örgüsü battaniye ipliği arayan müşterilerin doğrudan mağaza rafına yönelmesini sağlar.",
+                    },
+                    {
+                      konu: "Nako Pırlanta iplik",
+                      baslik: "Kadıköy Nako Pırlanta Amigurumi İplik Seçim Rehberi",
+                      gerekce:
+                        "Tığ işi ve amigurumi yapan yerel müşterilerin renk tonunu yerinde görerek alışveriş yapma niyetini yakalar.",
+                    },
+                  ],
+                }),
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    ) as unknown as typeof fetch;
 
-  it("kendi vitrinine ve yazı listesine bağlantı verir", () => {
-    const { taslak } = analiz(vitrin, "Kadıköy kuaför");
-    expect(taslak.icerik).toContain('href="/v/kiralik-butik"');
-    expect(taslak.icerik).toContain('href="/v/kiralik-butik/yazilar"');
-    expect(taslak.icerik).toContain("Saç kesimi");
-  });
-
-  it("aynı girdi için aynı taslağı üretir", () => {
-    const birinci = blogTaslagiUret(vitrin, "Kadıköy kuaför");
-    const ikinci = blogTaslagiUret(vitrin, "Kadıköy kuaför");
-    expect(ikinci).toEqual(birinci);
-  });
-
-  it("uzun başlık ve özeti aralığa çeker", () => {
-    const uzun: VitrinOzeti = {
-      ...vitrin,
-      ad: "Çok Uzun Bir İşletme Adı Buraya Yazıldığında Ne Olacak",
-      kategori: "güzellik ve kişisel bakım merkezi işletmesi",
+    const kirliVitrin: VitrinOzeti = {
+      ...ornekVitrin,
+      adres:
+        "Caferağa Mah. Moda Cad. No:24 VERGİ NO: 1234567890 GIB2026000001234 ALIŞ FİYATI: ₺145,50",
     };
-    const { taslak, girdi } = analiz(uzun, "güzellik bakımı randevusu");
-    expect(blogYayinEngelleri(girdi)).toEqual([]);
-    expect(taslak.baslik.length).toBeLessThanOrEqual(BLOG_BASLIK_EN_FAZLA);
-    expect(taslak.ozet.length).toBeLessThanOrEqual(BLOG_OZET_EN_FAZLA);
+
+    const konular = await blogKonulariUret(kirliVitrin, { fetcher: sahteFetch });
+
+    expect(konular).toHaveLength(2);
+    expect(konular[0]?.konu).toBe("Alize Puffy iplik");
+    const yakalananGovde = yakalananGovdeler[0];
+    expect(yakalananGovde?.store).toBe(false);
+    expect(yakalananGovde?.background).toBe(false);
+    expect(yakalananGovde?.tools).toEqual([{ type: "google_search" }]);
+    const gonderilenInput = String(yakalananGovde?.input ?? "");
+    expect(gonderilenInput).not.toContain("1234567890");
+    expect(gonderilenInput).not.toContain("GIB2026000001234");
+    expect(gonderilenInput).not.toContain("145,50");
+  });
+
+  it("resmi @google/genai interactions.create ile SEO eşiğini geçen temiz HTML blog taslağı üretir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+
+    const sahteFetch: typeof fetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          id: "int_blog_taslak_1",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                baslik: "Kadıköy Alize Puffy İplik Seçimi ve Battaniye Rehberi",
+                ozet: "Kadıköy Moda mağazamızda Alize Puffy iplik renklerini yerinde inceleyin, yumak dokusunu karşılaştırıp aynı parti serisinden hemen teslim alın.",
+                icerik_html: `${ornekUzmanRehberHtml()}<p><a href="/v/moda-orgu-evi/urun/olmayan-sahte-urun">Sahte bağlantı</a></p>`,
+                hedef_konu: "Alize Puffy iplik",
+                hedef_sehir: "Kadıköy",
+                notlar: [
+                  "Raftaki yeni sezon renk kodlarını yayın öncesi kontrol edebilirsiniz.",
+                ],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const taslak = await blogTaslagiUret(ornekVitrin, "Alize Puffy iplik", {
+      fetcher: sahteFetch,
+    });
+
+    expect(taslak).not.toBeNull();
+    expect(taslak!.baslik.length).toBeGreaterThanOrEqual(BLOG_BASLIK_EN_AZ);
+    expect(taslak!.baslik.length).toBeLessThanOrEqual(BLOG_BASLIK_EN_FAZLA);
+    expect(taslak!.ozet.length).toBeGreaterThanOrEqual(BLOG_OZET_EN_AZ);
+    expect(taslak!.ozet.length).toBeLessThanOrEqual(BLOG_OZET_EN_FAZLA);
+    expect(blogKelimeSayisi(taslak!.icerik)).toBeGreaterThanOrEqual(
+      BLOG_EN_AZ_KELIME,
+    );
+    expect(taslak!.icerik).toContain(
+      'href="/v/moda-orgu-evi/urun/alize-puffy-el-orgu-ipligi"',
+    );
+    expect(taslak!.icerik).not.toContain("olmayan-sahte-urun");
+
+    const seoGirdi = {
+      title: taslak!.baslik,
+      summary: taslak!.ozet,
+      content: taslak!.icerik,
+      topic: taslak!.hedefKonu,
+      city: taslak!.hedefSehir,
+      hasCover: false,
+    };
+    expect(blogYayinEngelleri(seoGirdi)).toEqual([]);
+    expect(blogSeoAnalizi(seoGirdi).score).toBeGreaterThanOrEqual(
+      BLOG_YAYIN_ESIGI,
+    );
   });
 });
 
 describe("içerik tazeleme sinyali", () => {
-  const simdi = Date.parse("2026-09-27T00:00:00Z");
+  const simdi = Date.parse("2026-12-12T00:00:00Z");
   const gunOnce = (gun: number) =>
     new Date(simdi - gun * 86_400_000).toISOString();
 
@@ -137,7 +229,12 @@ describe("içerik tazeleme sinyali", () => {
     const sonuc = tazelemeGerektirenler(
       [
         { slug: "a", title: "Eski", status: "published", updated_at: gunOnce(200) },
-        { slug: "b", title: "Orta", status: "published", updated_at: gunOnce(BLOG_TAZELEME_GUN) },
+        {
+          slug: "b",
+          title: "Orta",
+          status: "published",
+          updated_at: gunOnce(BLOG_TAZELEME_GUN),
+        },
         { slug: "c", title: "Yeni", status: "published", updated_at: gunOnce(10) },
         { slug: "d", title: "Taslak", status: "draft", updated_at: gunOnce(400) },
       ],
@@ -146,7 +243,7 @@ describe("içerik tazeleme sinyali", () => {
     );
 
     expect(sonuc.map((yazi) => yazi.slug)).toEqual(["a", "b"]);
-    expect(sonuc[0].gun).toBe(200);
+    expect(sonuc[0]?.gun).toBe(200);
   });
 
   it("bozuk tarihi tazeleme nedeni saymaz", () => {
