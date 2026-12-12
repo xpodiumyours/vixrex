@@ -26,7 +26,7 @@ interface ProductRow {
   slug: string;
   name: string;
   brand: string | null;
-  price: number | null;
+  price_amount: number | null;
   description: string | null;
   image_urls: string[] | null;
 }
@@ -73,7 +73,7 @@ async function yerelMarkaVerisiGetir(
   const storeIds = eslesenVitrinler.map((s) => s.id);
   const { data: productRows } = await supabase
     .from("products")
-    .select("id, store_id, slug, name, brand, price, description, image_urls")
+    .select("id, store_id, slug, name, brand, price_amount, description, image_urls")
     .in("store_id", storeIds)
     .eq("is_active", true)
     .eq("is_visible", true)
@@ -302,9 +302,9 @@ export default async function YerelMarkaPage({ params }: Props) {
                           <span className="font-semibold text-lp-muted">
                             {urun.brand || veri.markaAdi}
                           </span>
-                          {typeof urun.price === "number" ? (
+                          {typeof urun.price_amount === "number" ? (
                             <span className="font-black text-lp-text">
-                              {urun.price.toLocaleString("tr-TR")} TL
+                              {urun.price_amount.toLocaleString("tr-TR")} TL
                             </span>
                           ) : null}
                         </div>
