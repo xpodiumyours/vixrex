@@ -273,6 +273,7 @@ export default async function ProductDetailPage(props: PageProps) {
         ? [fallbackImage]
         : [];
   const productDescription =
+    product.seoDescription ||
     product.description ||
     store.description ||
     store.corporate_bio ||

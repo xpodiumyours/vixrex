@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
@@ -22,9 +22,11 @@ import {
   hasGoogleMerchantCredentialsFromEnv,
   syncStorePublishedCatalogToMerchant,
 } from "@/lib/googleMerchantLocalInventory";
+import { vitrinGoogleSeoPriziniCalistir } from "@/lib/vitrinSeoPriz";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 const HATA_METNI: Record<string, string> = {
   INVALID_SESSION_TOKEN:
@@ -167,17 +169,13 @@ export async function POST(request: NextRequest) {
       if (!yenilenenSlug.userId && yenilenenSlug.editToken) {
         yeniMisafirCerez = signGuestDeviceBinding(finalSlug, yenilenenSlug.editToken);
       }
-    } catch {
-      // İmza anahtarı test ortamında yoksa sessiz geç.
-    }
+    } catch {}
   }
 
   if (hasGoogleMerchantCredentialsFromEnv()) {
     try {
       await syncStorePublishedCatalogToMerchant(getSupabaseAdmin(), ownerSession.storeId);
-    } catch {
-      // Harici Google eşitlemesi vitrin yayınını bloklamaz.
-    }
+    } catch {}
   }
 
   vitrinOnbelleginiYenile(slug);
@@ -188,6 +186,31 @@ export async function POST(request: NextRequest) {
     revalidatePath("/sitemap.xml");
   } catch {}
   kesfetOnbelleginiYenile();
+
+  const hedefStoreId = ownerSession.storeId;
+  const hedefSlug = finalSlug;
+  try {
+    after(async () => {
+      try {
+        const sonuc = await vitrinGoogleSeoPriziniCalistir(getSupabaseAdmin(), hedefStoreId);
+        if (sonuc) {
+          vitrinOnbelleginiYenile(hedefSlug);
+          try {
+            revalidatePath(`/v/${hedefSlug}`);
+            revalidatePath(`/v/${hedefSlug}/yazilar`);
+            revalidatePath("/sitemap.xml");
+            revalidatePath("/sitemap-yerel.xml");
+          } catch {}
+          kesfetOnbelleginiYenile();
+        }
+      } catch (err) {
+        console.error(
+          "[owner-publish] vitrin seo priz hatasi",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    });
+  } catch {}
 
   const response = NextResponse.json({
     tamam: true,
