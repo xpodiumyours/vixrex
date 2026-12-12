@@ -65,10 +65,10 @@ export async function taslakSluginiYenileVeGorselEsitle(
     if (!(await slugMusaitMi(yeniSlug))) {
       const { data: konum } = await admin
         .from("stores")
-        .select("district")
+        .select("district_name")
         .eq("id", storeId)
         .maybeSingle();
-      const ilceSlug = slugifyTR(String(konum?.district ?? "").trim())
+      const ilceSlug = slugifyTR(String(konum?.district_name ?? "").trim())
         .slice(0, 20)
         .replace(/-+$/g, "");
       const ilceliAday = ilceSlug
