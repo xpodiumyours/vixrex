@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { getSiteUrl } from "@/lib/siteUrl";
 import {
-  BUSINESS_CATEGORIES,
+  AKTIF_BUSINESS_CATEGORIES,
   kategoriUrlParcasi,
 } from "@/lib/businessCategories";
 import {
@@ -179,7 +179,7 @@ export async function GET() {
     }> = [
       { yol: "/", oncelik: "1.0", siklik: "weekly" },
       { yol: "/kesfet", oncelik: "0.9", siklik: "daily" },
-      ...BUSINESS_CATEGORIES.map((kategori) => ({
+      ...AKTIF_BUSINESS_CATEGORIES.map((kategori) => ({
         yol: `/kesfet/${kategoriUrlParcasi(kategori.id)}`,
         oncelik: "0.7",
         siklik: "weekly",
