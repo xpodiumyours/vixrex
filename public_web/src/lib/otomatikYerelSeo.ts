@@ -120,7 +120,7 @@ function konumMetniOlustur(store: StoreRowForSeo): string {
 
 function calismaSaatiMetni(workingHours: unknown): string {
   try {
-    const satir = formatTodayLine(workingHours);
+    const satir = formatTodayLine(workingHours as Parameters<typeof formatTodayLine>[0]);
     if (satir && satir.trim()) return satir.trim();
   } catch {
   }
