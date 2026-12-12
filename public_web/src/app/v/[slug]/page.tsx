@@ -835,7 +835,7 @@ export default async function StorePage(props: PageProps) {
             },
           ]
         : []),
-      breadcrumbSchema,
+      breadcrumbSchema, ...(faqItems.length > 0 ? [{ "@type": "FAQPage", "@id": `${publicUrl}#faq`, mainEntity: faqItems.map((item) => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })) }] : []),
     ],
   }; const markaRafi = vitrinMarkaRafiniCikar(visibleProducts.map((p) => ({ id: p.id, slug: p.slug, name: p.name, brand: p.brand ?? null, source_type: p.source ?? null })));
 
