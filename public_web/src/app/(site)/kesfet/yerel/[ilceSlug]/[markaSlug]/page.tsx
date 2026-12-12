@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { turkceSeoSlug } from "@/lib/otomatikYerelSeo";
+import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
+import { safeJsonLdHtml } from "@/lib/jsonLd";
+import { buildSiteUrl } from "@/lib/siteUrl";
 
 export const revalidate = 900;
 
@@ -25,6 +28,7 @@ interface ProductRow {
   brand: string | null;
   price: number | null;
   description: string | null;
+  image_urls: string[] | null;
 }
 
 interface YerelMarkaVerisi {
@@ -33,6 +37,14 @@ interface YerelMarkaVerisi {
   markaAdi: string;
   vitrinler: Array<StoreRow & { urunler: ProductRow[] }>;
   toplamUrun: number;
+}
+
+function ilkUrunGorseli(imageUrls: string[] | null): string | null {
+  if (!Array.isArray(imageUrls)) return null;
+  const gecerli = imageUrls.find(
+    (url): url is string => typeof url === "string" && url.trim().length > 0,
+  );
+  return gecerli ? gecerli.trim() : null;
 }
 
 async function yerelMarkaVerisiGetir(
@@ -48,7 +60,10 @@ async function yerelMarkaVerisiGetir(
     .eq("is_demo", false);
 
   const eslesenVitrinler = ((storeRows || []) as StoreRow[]).filter(
-    (s) => s.district_name && turkceSeoSlug(s.district_name) === ilceSlug,
+    (s) =>
+      !isTestOrDenemeStore(s) &&
+      s.district_name &&
+      turkceSeoSlug(s.district_name) === ilceSlug,
   );
 
   if (eslesenVitrinler.length === 0) {
@@ -58,7 +73,7 @@ async function yerelMarkaVerisiGetir(
   const storeIds = eslesenVitrinler.map((s) => s.id);
   const { data: productRows } = await supabase
     .from("products")
-    .select("id, store_id, slug, name, brand, price, description")
+    .select("id, store_id, slug, name, brand, price, description, image_urls")
     .in("store_id", storeIds)
     .eq("is_active", true)
     .eq("is_visible", true)
@@ -140,9 +155,66 @@ export default async function YerelMarkaPage({ params }: Props) {
   }
 
   const konum = veri.ilAdi ? `${veri.ilceAdi}, ${veri.ilAdi}` : veri.ilceAdi;
+  const sayfaUrl = buildSiteUrl(`/kesfet/yerel/${ilceSlug}/${markaSlug}`);
+
+  const listeOgeleri = veri.vitrinler.flatMap((vitrin) =>
+    vitrin.urunler.map((urun) => ({
+      vitrinSlug: vitrin.slug,
+      urun,
+    })),
+  );
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Ana Sayfa",
+            item: buildSiteUrl("/"),
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Keşfet",
+            item: buildSiteUrl("/kesfet"),
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: `${veri.ilceAdi} ${veri.markaAdi}`,
+            item: sayfaUrl,
+          },
+        ],
+      },
+      {
+        "@type": "ItemList",
+        name: `${veri.ilceAdi} ${veri.markaAdi} Mağaza Ürünleri`,
+        url: sayfaUrl,
+        numberOfItems: listeOgeleri.length,
+        itemListElement: listeOgeleri.map((oge, index) => {
+          const gorsel = ilkUrunGorseli(oge.urun.image_urls);
+          return {
+            "@type": "ListItem",
+            position: index + 1,
+            url: buildSiteUrl(`/v/${oge.vitrinSlug}/urun/${oge.urun.slug}`),
+            name: oge.urun.name,
+            ...(gorsel ? { image: gorsel } : {}),
+          };
+        }),
+      },
+    ],
+  };
 
   return (
     <main className="px-6 py-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(jsonLd) }}
+      />
       <div className="mx-auto w-full max-w-[1200px]">
         <p className="text-[12px] font-black tracking-[1.5px] text-lp-primary">
           <Link href="/kesfet">KEŞFET</Link> / {veri.ilceAdi.toUpperCase()}
@@ -195,34 +267,50 @@ export default async function YerelMarkaPage({ params }: Props) {
                 </div>
 
                 <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {vitrin.urunler.map((urun) => (
-                    <li
-                      key={urun.id}
-                      className="rounded-xl border border-lp-border/80 bg-lp-surface p-4"
-                    >
-                      <Link
-                        href={`/v/${vitrin.slug}/urun/${urun.slug}`}
-                        className="block font-bold text-lp-text hover:text-lp-primary"
+                  {vitrin.urunler.map((urun) => {
+                    const gorsel = ilkUrunGorseli(urun.image_urls);
+                    return (
+                      <li
+                        key={urun.id}
+                        className="rounded-xl border border-lp-border/80 bg-lp-surface p-4"
                       >
-                        {urun.name}
-                      </Link>
-                      {urun.description ? (
-                        <p className="mt-1.5 line-clamp-2 text-[13px] text-lp-muted">
-                          {urun.description}
-                        </p>
-                      ) : null}
-                      <div className="mt-3 flex items-center justify-between text-[13px]">
-                        <span className="font-semibold text-lp-muted">
-                          {urun.brand || veri.markaAdi}
-                        </span>
-                        {typeof urun.price === "number" ? (
-                          <span className="font-black text-lp-text">
-                            {urun.price.toLocaleString("tr-TR")} TL
-                          </span>
+                        {gorsel ? (
+                          <Link
+                            href={`/v/${vitrin.slug}/urun/${urun.slug}`}
+                            className="mb-3 block overflow-hidden rounded-lg"
+                          >
+                            <img
+                              src={gorsel}
+                              alt={urun.name}
+                              loading="lazy"
+                              className="h-40 w-full object-cover"
+                            />
+                          </Link>
                         ) : null}
-                      </div>
-                    </li>
-                  ))}
+                        <Link
+                          href={`/v/${vitrin.slug}/urun/${urun.slug}`}
+                          className="block font-bold text-lp-text hover:text-lp-primary"
+                        >
+                          {urun.name}
+                        </Link>
+                        {urun.description ? (
+                          <p className="mt-1.5 line-clamp-2 text-[13px] text-lp-muted">
+                            {urun.description}
+                          </p>
+                        ) : null}
+                        <div className="mt-3 flex items-center justify-between text-[13px]">
+                          <span className="font-semibold text-lp-muted">
+                            {urun.brand || veri.markaAdi}
+                          </span>
+                          {typeof urun.price === "number" ? (
+                            <span className="font-black text-lp-text">
+                              {urun.price.toLocaleString("tr-TR")} TL
+                            </span>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             );
