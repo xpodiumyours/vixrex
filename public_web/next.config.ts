@@ -215,6 +215,21 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [
+          {
+            type: "host",
+            value: "vixrex-public\\.vercel\\.app",
+          },
+        ],
+        destination: "https://" + "vixrex" + ".com/:path*",
+        statusCode: 301,
+      },
+    ];
+  },
 };
 
 // Yalniz acikca secilmis yerel/izole derlemede harici Sentry build eklentisini
