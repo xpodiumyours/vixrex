@@ -603,10 +603,11 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
       selects.find((s) => s.table === "store_articles")?.columns ?? "";
     expect(articleSelect.trim().startsWith("*")).toBe(false);
     expect(articleSelect).not.toMatch(/(^|[,\s])\*([,\s]|$)/);
-    expect(articleSelect).toContain("store:stores(name, logo_url, slug)");
+    expect(articleSelect).toContain("store:stores(name, logo_url, slug, is_demo)");
     expect(articleSelect).toContain("updated_at");
 
     expect(meta.title).toContain("Keten Bakım Rehberi");
+    expect(meta.robots).toEqual({ index: true, follow: true });
     expect(meta.alternates?.canonical).toBe(
       `/v/${SAMPLE_STORE.slug}/yazilar/keten-bakim-rehberi`,
     );
@@ -625,6 +626,34 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
       ArticleDetailPage({ params: missingParams }),
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(await generateArticleMetadata({ params: missingParams })).toEqual({});
+
+    createTableRouter(() => ({
+      singleData: {
+        slug: "demo-yazi",
+        title: "Demo Rehberi",
+        summary: "Demo özet.",
+        content: "Demo içerik.",
+        cover_image_url: null,
+        article_type: "Rehber",
+        target_city: "İstanbul",
+        published_at: "2026-11-20T09:00:00.000Z",
+        created_at: "2026-11-19T09:00:00.000Z",
+        updated_at: "2026-11-21T09:00:00.000Z",
+        store: {
+          name: SAMPLE_STORE.name,
+          logo_url: SAMPLE_STORE.logo_url,
+          slug: SAMPLE_STORE.slug,
+          is_demo: true,
+        },
+      },
+    }));
+    const demoMeta = await generateArticleMetadata({
+      params: Promise.resolve({
+        slug: SAMPLE_STORE.slug,
+        articleSlug: "demo-yazi",
+      }),
+    });
+    expect(demoMeta.robots).toEqual({ index: false, follow: true });
   });
 
   it("v/[slug]/page.tsx booking_settings ve store_articles sorgularında select('*') kullanmaz ve cache süresini 300sn tutar", async () => {

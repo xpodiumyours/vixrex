@@ -29,6 +29,8 @@ interface ArticleRow {
     name: string;
     logo_url: string | null;
     slug: string;
+    is_demo?: boolean | null;
+    isDemo?: boolean;
   };
 }
 
@@ -75,7 +77,7 @@ async function _getArticleData(slug: string, articleSlug: string) {
   const { data: article, error } = await supabase
     .from("store_articles")
     .select(
-      "slug, title, summary, content, cover_image_url, article_type, target_city, published_at, created_at, updated_at, store:stores(name, logo_url, slug)",
+      "slug, title, summary, content, cover_image_url, article_type, target_city, published_at, created_at, updated_at, store:stores(name, logo_url, slug, is_demo)",
     )
     .eq("store_slug", slug)
     .eq("slug", articleSlug)
@@ -83,7 +85,13 @@ async function _getArticleData(slug: string, articleSlug: string) {
     .single<ArticleRow>();
 
   if (error || !article) return null;
-  return article;
+  return {
+    ...article,
+    store: {
+      ...article.store,
+      isDemo: Boolean(article.store.is_demo),
+    },
+  };
 }
 
 const getArticleData = (slug: string, articleSlug: string) =>
@@ -105,6 +113,9 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   return {
     title,
     description,
+    robots: article.store.isDemo
+      ? { index: false, follow: true }
+      : { index: true, follow: true },
     alternates: {
       canonical: `/v/${article.store.slug}/yazilar/${article.slug}`,
     },
