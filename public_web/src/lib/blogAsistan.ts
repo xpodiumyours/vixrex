@@ -6,6 +6,7 @@ import {
   blogYayinEngelleri,
 } from "@/lib/blogSeo";
 import { geminiPrizAnahtari } from "@/lib/faturaPrizAyarlari";
+import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { yasakAsistanTerimiVarMi } from "@/lib/vixrexAsistanKalkan";
 import {
   asistanGirdisiniKural32Temizle,
@@ -55,6 +56,9 @@ export const BLOG_TAZELEME_GUN = 120;
 const IZINLI_ETIKETLER = ["p", "h2", "h3", "ul", "li", "strong", "a"];
 const KONU_ZAMAN_SINIRI_MS = 30_000;
 const TASLAK_ZAMAN_SINIRI_MS = 45_000;
+const INTERACTION_SILME_ZAMAN_SINIRI_MS = 10_000;
+const YEREL_MARKA_SAYFASI_RE =
+  /^\/kesfet\/yerel\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
 
 export const BLOG_KONULARI_SEMASI = {
   type: "object",
@@ -109,7 +113,7 @@ export const BLOG_TASLAGI_SEMASI = {
     icerik_html: {
       type: "string",
       description:
-        "Kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href=\"/v/<magazaSlug>/urun/<gercekUrunSlug>\"> veya <a href=\"/v/<magazaSlug>\"> temiz HTML etiketleriyle yazılmış özgün Türkçe mağaza rehberi. <h1> ve Markdown ## kesinlikle yasaktır.",
+        "Kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href=\"/v/<magazaSlug>/urun/<gercekUrunSlug>\">, <a href=\"/v/<magazaSlug>\"> veya <a href=\"/kesfet/yerel/<ilceSlug>/<markaSlug>\"> temiz HTML etiketleriyle yazılmış özgün Türkçe mağaza rehberi. <h1> ve Markdown ## kesinlikle yasaktır.",
     },
     hedef_konu: {
       type: "string",
@@ -203,6 +207,22 @@ function vitrinBaglaminiHazirla(vitrin: VitrinOzeti) {
     .filter((bag) => Boolean(bag.ad) && Boolean(bag.slug))
     .slice(0, 25);
 
+  const ilceSlug = turkceSeoSlug(ilce);
+  const markaRafi = vitrinMarkaRafiniCikar(
+    urunBaglantilari.map((bag, idx) => ({
+      id: `${bag.slug}-${idx}`,
+      slug: bag.slug,
+      name: bag.ad,
+      brand: bag.marka,
+    })),
+  );
+  const yerelMarkaSayfalari: Array<{ marka: string; url: string }> = ilceSlug
+    ? markaRafi.map((marka) => ({
+        marka: marka.marka,
+        url: `/kesfet/yerel/${ilceSlug}/${marka.markaSlug}`,
+      }))
+    : [];
+
   const izinliIfadeler = [
     ad,
     kategori,
@@ -223,6 +243,7 @@ function vitrinBaglaminiHazirla(vitrin: VitrinOzeti) {
     whatsappVar: Boolean(tekSatir(vitrin.whatsapp)),
     urunler,
     urunBaglantilari,
+    yerelMarkaSayfalari,
     izinliIfadeler,
   };
 }
@@ -252,8 +273,9 @@ function taslakHtmlTemizle(
     transformTags: {
       a: (_etiket, oznitelikler) => {
         const href = (oznitelikler.href ?? "").trim();
-        if (href === vitrinKok || href === yazilarYolu) {
-          const baglantiAttribs: Record<string, string> = { href };
+        const normHref = href.replace(/\/+$/, "");
+        if (normHref === vitrinKok || normHref === yazilarYolu) {
+          const baglantiAttribs: Record<string, string> = { href: normHref };
           return { tagName: "a", attribs: baglantiAttribs };
         }
         if (href.startsWith(urunOneki)) {
@@ -268,6 +290,16 @@ function taslakHtmlTemizle(
             };
           }
         }
+        const yerelEslesme = YEREL_MARKA_SAYFASI_RE.exec(href);
+        if (yerelEslesme) {
+          const yerelAttribs: Record<string, string> = {
+            href: `/kesfet/yerel/${yerelEslesme[1]}/${yerelEslesme[2]}`,
+          };
+          return {
+            tagName: "a",
+            attribs: yerelAttribs,
+          };
+        }
         const bosAttribs: Record<string, string> = {};
         return { tagName: "span", attribs: bosAttribs };
       },
@@ -276,6 +308,67 @@ function taslakHtmlTemizle(
   }).trim();
 
   return temiz || null;
+}
+
+function taslakYanitiniDegerlendir(params: {
+  cozulen: Record<string, unknown>;
+  temizKonu: string;
+  baglam: ReturnType<typeof vitrinBaglaminiHazirla>;
+  gecerliUrunSluglari: ReadonlySet<string>;
+}) {
+  const { cozulen, temizKonu, baglam, gecerliUrunSluglari } = params;
+  const baslik = tekSatir(cozulen.baslik);
+  const ozet = tekSatir(cozulen.ozet);
+  const hedefKonu = tekSatir(cozulen.hedef_konu) || temizKonu;
+  const hedefSehir = tekSatir(cozulen.hedef_sehir) || baglam.konum;
+  const hamHtml =
+    typeof cozulen.icerik_html === "string" ? cozulen.icerik_html : "";
+
+  const aiIhlali =
+    (Boolean(baslik) &&
+      gorunmezYapayZekaIhlaliVarMi(baslik, baglam.izinliIfadeler)) ||
+    (Boolean(ozet) &&
+      gorunmezYapayZekaIhlaliVarMi(ozet, baglam.izinliIfadeler)) ||
+    (Boolean(hamHtml) &&
+      gorunmezYapayZekaIhlaliVarMi(hamHtml, baglam.izinliIfadeler));
+
+  const temizHtml = hamHtml
+    ? taslakHtmlTemizle(hamHtml, baglam.slug, gecerliUrunSluglari)
+    : null;
+
+  const seoGirdi = {
+    title: baslik,
+    summary: ozet,
+    content: temizHtml ?? "",
+    topic: hedefKonu,
+    city: hedefSehir,
+    hasCover: false,
+  };
+  const engeller = blogYayinEngelleri(seoGirdi);
+  const analiz = blogSeoAnalizi(seoGirdi);
+
+  const notlar = Array.isArray(cozulen.notlar)
+    ? cozulen.notlar
+        .map((n) => tekSatir(n))
+        .filter(
+          (n) =>
+            n.length > 0 &&
+            !gorunmezYapayZekaIhlaliVarMi(n, baglam.izinliIfadeler),
+        )
+        .slice(0, 5)
+    : [];
+
+  return {
+    baslik,
+    ozet,
+    hedefKonu,
+    hedefSehir,
+    temizHtml,
+    notlar,
+    aiIhlali,
+    engeller,
+    analiz,
+  };
 }
 
 export async function blogKonulariUret(
@@ -378,19 +471,21 @@ export async function blogTaslagiUret(
     "2) ozet: Kesinlikle 85 ile 155 karakter arası Türkçe Google arama özeti.",
     "3) hedef_konu: 2-4 kelimelik ana konu; baslik ve icerik_html içinde birebir geçmelidir.",
     `4) hedef_sehir: '${baglam.konum}' (doluysa baslik ve icerik_html içinde birebir geçmelidir).`,
-    `5) icerik_html: Kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="/v/${baglam.slug}/urun/<gercekUrunSlug>"> veya <a href="/v/${baglam.slug}"> temiz HTML etiketleriyle yazılmış özgün rehber (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK).`,
+    `5) icerik_html: Kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="/v/${baglam.slug}/urun/<gercekUrunSlug>">, <a href="/v/${baglam.slug}"> veya bağlamda verilmişse <a href="/kesfet/yerel/<ilceSlug>/<markaSlug>"> temiz HTML etiketleriyle yazılmış özgün rehber (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK).`,
   ].join("\n");
 
+  const model = blogAsistanModeli();
   const tools: Interactions.Tool[] = [{ type: "google_search" }];
   const gecerliUrunSluglari = new Set(
     baglam.urunBaglantilari.map((b) => b.slug),
   );
+  const istemci = googleAsistanIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
+  const silinecekIdler: string[] = [];
 
   try {
-    const istemci = googleAsistanIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
     const yanit = await istemci.interactions.create(
       {
-        model: blogAsistanModeli(),
+        model,
         system_instruction: sistemTalimati,
         input: JSON.stringify({
           istenen_konu: temizKonu || null,
@@ -406,6 +501,7 @@ export async function blogTaslagiUret(
           },
           urunler: baglam.urunler,
           urun_baglantilari: baglam.urunBaglantilari,
+          yerel_marka_sayfalari: baglam.yerelMarkaSayfalari,
         }),
         tools,
         response_format: {
@@ -413,78 +509,114 @@ export async function blogTaslagiUret(
           mime_type: "application/json",
           schema: BLOG_TASLAGI_SEMASI,
         },
-        store: false,
+        store: true,
         background: false,
       },
       { timeout_ms: TASLAK_ZAMAN_SINIRI_MS },
     );
 
+    const ilkId =
+      typeof (yanit as { id?: unknown })?.id === "string"
+        ? (yanit as { id: string }).id.trim()
+        : "";
+    if (ilkId && !silinecekIdler.includes(ilkId)) {
+      silinecekIdler.push(ilkId);
+    }
+
     const hamMetin = googleAsistanInteractionMetniniCikar(
       yanit as unknown as Record<string, unknown>,
     );
-    const cozulen = jsonCiktisiniCoz(hamMetin);
-    if (!cozulen) return null;
+    const ilkCozulen = jsonCiktisiniCoz(hamMetin);
+    if (!ilkCozulen) return null;
 
-    const baslik = tekSatir(cozulen.baslik);
-    const ozet = tekSatir(cozulen.ozet);
-    const hedefKonu = tekSatir(cozulen.hedef_konu) || temizKonu;
-    const hedefSehir = tekSatir(cozulen.hedef_sehir) || baglam.konum;
-    const hamHtml =
-      typeof cozulen.icerik_html === "string" ? cozulen.icerik_html : "";
+    let degerlendirme = taslakYanitiniDegerlendir({
+      cozulen: ilkCozulen,
+      temizKonu,
+      baglam,
+      gecerliUrunSluglari,
+    });
+    if (degerlendirme.aiIhlali) {
+      return null;
+    }
 
-    if (!baslik || !ozet || !hamHtml) return null;
+    const duzeltmeGerekceleri = [
+      ...(!degerlendirme.temizHtml
+        ? [
+            "icerik_html geçersiz HTML veya yasak etiket içeriyor; <h1> ve Markdown ## kullanmadan en az 300 kelime temiz HTML ile yeniden yaz.",
+          ]
+        : []),
+      ...degerlendirme.engeller,
+      ...(degerlendirme.analiz.score < BLOG_YAYIN_ESIGI
+        ? degerlendirme.analiz.recommendations
+        : []),
+    ];
+
+    if (duzeltmeGerekceleri.length > 0 && ilkId) {
+      const duzeltmeYaniti = await istemci.interactions.create(
+        {
+          model,
+          previous_interaction_id: ilkId,
+          system_instruction: sistemTalimati,
+          input: JSON.stringify({
+            duzeltilecek_alanlar: duzeltmeGerekceleri,
+          }),
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: BLOG_TASLAGI_SEMASI,
+          },
+          store: false,
+          background: false,
+        },
+        { timeout_ms: TASLAK_ZAMAN_SINIRI_MS },
+      );
+
+      const ikinciMetin = googleAsistanInteractionMetniniCikar(
+        duzeltmeYaniti as unknown as Record<string, unknown>,
+      );
+      const ikinciCozulen = jsonCiktisiniCoz(ikinciMetin);
+      if (!ikinciCozulen) return null;
+
+      degerlendirme = taslakYanitiniDegerlendir({
+        cozulen: ikinciCozulen,
+        temizKonu,
+        baglam,
+        gecerliUrunSluglari,
+      });
+    }
+
     if (
-      gorunmezYapayZekaIhlaliVarMi(baslik, baglam.izinliIfadeler) ||
-      gorunmezYapayZekaIhlaliVarMi(ozet, baglam.izinliIfadeler) ||
-      gorunmezYapayZekaIhlaliVarMi(hamHtml, baglam.izinliIfadeler)
+      degerlendirme.aiIhlali ||
+      !degerlendirme.baslik ||
+      !degerlendirme.ozet ||
+      !degerlendirme.temizHtml ||
+      degerlendirme.engeller.length > 0 ||
+      degerlendirme.analiz.score < BLOG_YAYIN_ESIGI
     ) {
       return null;
     }
 
-    const temizHtml = taslakHtmlTemizle(
-      hamHtml,
-      baglam.slug,
-      gecerliUrunSluglari,
-    );
-    if (!temizHtml) return null;
-
-    const seoGirdi = {
-      title: baslik,
-      summary: ozet,
-      content: temizHtml,
-      topic: hedefKonu,
-      city: hedefSehir,
-      hasCover: false,
-    };
-    const engeller = blogYayinEngelleri(seoGirdi);
-    const analiz = blogSeoAnalizi(seoGirdi);
-    if (engeller.length > 0 || analiz.score < BLOG_YAYIN_ESIGI) {
-      return null;
-    }
-
-    const notlar = Array.isArray(cozulen.notlar)
-      ? cozulen.notlar
-          .map((n) => tekSatir(n))
-          .filter(
-            (n) =>
-              n.length > 0 &&
-              !gorunmezYapayZekaIhlaliVarMi(n, baglam.izinliIfadeler),
-          )
-          .slice(0, 5)
-      : [];
-
     return {
-      baslik,
-      ozet,
-      icerik: temizHtml,
-      hedefKonu,
-      hedefSehir,
+      baslik: degerlendirme.baslik,
+      ozet: degerlendirme.ozet,
+      icerik: degerlendirme.temizHtml,
+      hedefKonu: degerlendirme.hedefKonu,
+      hedefSehir: degerlendirme.hedefSehir,
       tur: "standard",
-      notlar,
+      notlar: degerlendirme.notlar,
     };
   } catch (hata) {
     console.error("[blogAsistan] taslak uretim hatasi:", maskeliAsistanHatasi(hata));
     return null;
+  } finally {
+    for (const silinecekId of silinecekIdler) {
+      try {
+        await istemci.interactions.delete(silinecekId, undefined, {
+          timeout_ms: INTERACTION_SILME_ZAMAN_SINIRI_MS,
+          retries: { strategy: "none" },
+        });
+      } catch {}
+    }
   }
 }
 

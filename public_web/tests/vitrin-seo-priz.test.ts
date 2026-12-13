@@ -66,6 +66,7 @@ interface BellekUrun {
   image_urls: string[];
   seo_title: string | null;
   seo_description: string | null;
+  source_type?: string | null;
   fatura_kanit: unknown;
   is_active: boolean;
   is_visible: boolean;
@@ -139,7 +140,9 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
             if (db.draft && db.draft.store_id === storeId) {
               db.draft = {
                 ...db.draft,
-                draft_data: (yama.draft_data as Record<string, unknown>) ?? db.draft.draft_data,
+                draft_data:
+                  (yama.draft_data as Record<string, unknown>) ??
+                  db.draft.draft_data,
                 base_live_version:
                   typeof yama.base_live_version === "number"
                     ? yama.base_live_version
@@ -242,7 +245,9 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
             summary: String(yeni.summary ?? ""),
             content: String(yeni.content ?? ""),
             cover_image_url:
-              typeof yeni.cover_image_url === "string" ? yeni.cover_image_url : null,
+              typeof yeni.cover_image_url === "string"
+                ? yeni.cover_image_url
+                : null,
             article_type: String(yeni.article_type ?? "standard"),
             target_topic:
               typeof yeni.target_topic === "string" ? yeni.target_topic : null,
@@ -327,6 +332,7 @@ function ornekUrunlerOlustur(): BellekUrun[] {
       image_urls: ["https://cdn.vixrex.com/urun/pasabahce-elysia-1.webp"],
       seo_title: null,
       seo_description: null,
+      source_type: "invoice",
       fatura_kanit: {
         kartDurumu: "kanitli",
         tedarikciUnvan: "GİZLİ TOPTAN CAM A.Ş.",
@@ -358,6 +364,7 @@ function ornekUrunlerOlustur(): BellekUrun[] {
       image_urls: ["https://cdn.vixrex.com/urun/karaca-biogranit-26.webp"],
       seo_title: "Esnafın Özel Karaca Tencere Başlığı Kadıköy",
       seo_description: null,
+      source_type: "invoice",
       fatura_kanit: {
         gorselKaynaklari: [
           {
@@ -370,6 +377,38 @@ function ornekUrunlerOlustur(): BellekUrun[] {
       is_active: true,
       is_visible: true,
       sort_order: 2,
+    },
+  ];
+}
+
+function hirdavatUrunleriOlustur(): BellekUrun[] {
+  return [
+    {
+      id: "urun-iz-1",
+      store_id: "store-kadikoy-1",
+      slug: "izeltas-kurbagacik-anahtar-250mm",
+      name: "İzeltaş Kurbağacık Anahtar 250 mm",
+      brand: "İzeltaş",
+      description: "Krom vanadyum çelik dövme ayarlı kurbağacık anahtar.",
+      price_text: "780 TL",
+      currency: "TRY",
+      image_urls: ["https://cdn.vixrex.com/urun/izeltas-kurbagacik-250.webp"],
+      seo_title: null,
+      seo_description: null,
+      source_type: "invoice",
+      fatura_kanit: {
+        kartDurumu: "kanitli",
+        gorselKaynaklari: [
+          {
+            depoUrl: "https://cdn.vixrex.com/urun/izeltas-kurbagacik-250.webp",
+            kaynakSayfa:
+              "https://www.izeltas.com.tr/urun/kurbagacik-anahtar-250-mm",
+          },
+        ],
+      },
+      is_active: true,
+      is_visible: true,
+      sort_order: 1,
     },
   ];
 }
@@ -387,6 +426,19 @@ function zenginMakaleHtml(ekMetin = ""): string {
   ].join("\n");
 }
 
+function zenginHirdavatMakaleHtml(magazaSlug: string): string {
+  return [
+    `<p>Kadıköy Caferağa bölgesindeki atölye ustaları ve ev tadilatı yapan kullanıcılar için el aletinin çene boşluğunu ve çelik dengesini tezgahta deneyerek seçmek iş güvenliği açısından kritik önem taşır. Dükkânımızda yer alan <strong>İzeltaş kurbağacık anahtar</strong> modelleri, sıcak dövme krom vanadyum çeliği gövdesi sayesinde yüksek tork gerektiren tesisat ve somun sökme işlemlerinde uzun yıllar güvenle kullanılır. Kadıköy çevresindeki tüm güncel noktaları görmek için <a href="/kesfet/yerel/kadikoy/izeltas">Kadıköy İzeltaş satış noktaları</a> rehberini inceleyebilir veya doğrudan mağaza rafımıza uğrayabilirsiniz.</p>`,
+    "<h2>Kadıköy Mağazamızda İzeltaş Kurbağacık Anahtar Seçim Kriterleri</h2>",
+    `<p>Ayarlı anahtar satın alırken çene açılma kapasitesi, milimetrik lazer ölçü skalası ve tırtıllı ayar makarasının takılmadan dönmesi en önemli kalite göstergeleridir. Vitrinimizde sergilenen <a href="/v/${magazaSlug}/urun/izeltas-kurbagacik-anahtar-250mm">İzeltaş Kurbağacık Anahtar 250 mm</a> modeli, hem su tesisatı rekorlarında hem de mekanik montaj somunlarında kaydırma yapmadan tam kavrama sağlar. Mağazamıza geldiğinizde anahtarın sap ergonomisini elinizde tartarak işinize en uygun boyu yerinde belirleyebilirsiniz.</p>`,
+    "<ul><li>250 mm gövde uzunluğu ev tipi sıhhi tesisat bağlantılarında ve dar tezgah altı alanlarda ideal manivela kuvveti üretir.</li><li>Fosfat ve krom kaplama yüzey yapısı nemli çalışma ortamlarında paslanmaya karşı ekstra koruma sağlar.</li><li>Hareketli çene kızak toleransının sıkılığını mağazamızda teslim alırken bizzat test ederek somun köşe aşınmasını önleyebilirsiniz.</li><li>Dükkânımıza yola çıkmadan önce WhatsApp hattımızdan aradığınız anahtar ölçüsünün güncel raf adedini hızlıca sorabilirsiniz.</li></ul>",
+    "<h2>Tezgahta Deneyerek Hemen Teslim Alma ve Usta Desteği</h2>",
+    "<p>El aletlerinde yalnızca katalog ölçüsüne bakmak bazen kullanılacak somun veya boru rekoru çapıyla uyumsuzluk yaşanmasına neden olabilir. Kadıköy mağazamıza mevcut bağlantı parçanızla birlikte gelerek çene açıklığını birebir eşleştirebilir, beklemeden aynı gün takım çantanızı tamamlayabilirsiniz. Doğru anahtar boyunu seçmek hem bağlantı elemanının diş yapısını korur hem de çalışma süresini kısaltır.</p>",
+    "<h3>Krom Vanadyum El Aletlerinde Bakım ve Saklama İpuçları</h3>",
+    "<p>Ayarlı kurbağacık anahtarların sonsuz vida mekanizmasını toz ve metal talaşından arındırmak, gerektiğinde ince makine yağıyla hafifçe yağlamak çene hareketinin yıllarca ilk günkü akıcılığında kalmasını sağlar. İş bitiminde nemli yüzeyleri kuru bezle silerek takım çantasında muhafaza etmeniz çeliğin ömrünü uzatır. Caferağa Mahallesi Mühürdar Caddesi üzerindeki mağazamızda tüm el aleti çeşitlerimizi yakından inceleyip hemen teslim alabilirsiniz.</p>",
+  ].join("\n");
+}
+
 function ornekGoogleSeoCiktisi(
   sssBirinciSoru = "Paşabahçe Elysia bardak takımı Kadıköy mağazanızda stokta mı?",
   ekMakaleMetni = "",
@@ -400,6 +452,7 @@ function ornekGoogleSeoCiktisi(
     corporate_bio:
       "İstanbul Kadıköy Caferağa Mahallesi Mühürdar Caddesi üzerinde hizmet veren Anadolu Züccaciye, Paşabahçe cam sofra grupları ve Karaca pişirme gereçlerini tek çatı altında buluşturur.\n\nVitrinimizdeki tüm bardak takımlarını ve mutfak ürünlerini mağazamızda yakından inceleyebilir, gelmeden önce WhatsApp hattımızdan güncel stok teyidi alarak ürünlerinizi yerinde kontrol edip teslim alabilirsiniz.",
     kategori_label: "Dekorasyon",
+    business_type: "Züccaciye ve Mutfak",
     faq_items: [
       {
         question: sssBirinciSoru,
@@ -552,7 +605,9 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
             input instanceof Request
               ? await input.clone().text()
               : String(init?.body ?? "{}");
-          gonderilenCreateGovdeleri.push(JSON.parse(ham) as Record<string, unknown>);
+          gonderilenCreateGovdeleri.push(
+            JSON.parse(ham) as Record<string, unknown>,
+          );
           return new Response(
             JSON.stringify({
               id: "int_vitrin_seo_42",
@@ -562,7 +617,10 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
           );
         }
 
-        if (method === "GET" && url.includes("/v1beta/interactions/int_vitrin_seo_42")) {
+        if (
+          method === "GET" &&
+          url.includes("/v1beta/interactions/int_vitrin_seo_42")
+        ) {
           adimlar.push("get");
           return new Response(
             JSON.stringify({
@@ -579,7 +637,10 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
           );
         }
 
-        if (method === "DELETE" && url.includes("/v1beta/interactions/int_vitrin_seo_42")) {
+        if (
+          method === "DELETE" &&
+          url.includes("/v1beta/interactions/int_vitrin_seo_42")
+        ) {
           adimlar.push("delete");
           return new Response(JSON.stringify({}), {
             status: 200,
@@ -810,5 +871,354 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     expect(dbManuelSss.store?.corporate_bio).toBe(esnafBio);
     expect(dbManuelSss.store?.faq_items).toEqual(manuelSss);
     expect(dbManuelSss.draft?.draft_data.faq_items).toEqual(manuelSss);
+  });
+
+  it("7 aktif kategoriye girmeyen hırdavat/nalbur esnafında kategori_label boş döndüğünde yanlış kategori yazmaz, business_type alanını stores ve store_working_drafts içine eşitler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+
+    const magazaSlug = "kadikoy-usta-nalburiye";
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur({
+        slug: magazaSlug,
+        name: "Kadıköy Usta Nalburiye",
+        kategori: "",
+        business_type: "",
+      }),
+      draft: {
+        store_id: "store-kadikoy-1",
+        draft_data: {
+          name: "Kadıköy Usta Nalburiye",
+          kategori: "",
+          business_type: "",
+          faq_items: [],
+        },
+        base_live_version: 3,
+      },
+      articles: [],
+      products: hirdavatUrunleriOlustur(),
+    };
+
+    const hirdavatCiktisi = {
+      ...ornekGoogleSeoCiktisi(),
+      hero_badge: "Kadıköy El Aletleri Uzmanı",
+      description:
+        "Kadıköy Caferağa'da İzeltaş kurbağacık anahtar ve profesyonel el aletlerini Kadıköy Usta Nalburiye mağazamızda yerinde deneyip hemen teslim alın.",
+      about_kicker: "Kadıköy Nalbur ve Hırdavat",
+      about_title: "Kadıköy'de İzeltaş El Aletleri ve Hırdavat Mağazası",
+      corporate_bio:
+        "İstanbul Kadıköy Caferağa Mahallesi Mühürdar Caddesi üzerinde hizmet veren Kadıköy Usta Nalburiye, İzeltaş el aletleri ve tesisat ekipmanlarını ustalarla buluşturur.\n\nTezgahımızdaki tüm anahtar ve el aleti ölçülerini mağazamızda yerinde deneyebilir, gelmeden önce WhatsApp hattımızdan güncel raf stoğunu teyit ederek hemen teslim alabilirsiniz.",
+      kategori_label: "",
+      business_type: "Hırdavat ve El Aletleri",
+      articles: [
+        {
+          title: "Kadıköy İzeltaş Kurbağacık Anahtar Seçim Rehberi",
+          summary:
+            "Kadıköy mağazamızda İzeltaş kurbağacık anahtar ölçülerini tezgahta deneyerek doğru çene açıklığını seçme ve yerinde teslim alma rehberi.",
+          target_topic: "İzeltaş kurbağacık anahtar",
+          target_city: "Kadıköy",
+          cover_product_slug: "izeltas-kurbagacik-anahtar-250mm",
+          content_html: zenginHirdavatMakaleHtml(magazaSlug),
+        },
+      ],
+      product_seo: [
+        {
+          product_id: "urun-iz-1",
+          seo_title: "İzeltaş Kurbağacık Anahtar 250 mm | Kadıköy Mağaza",
+          seo_description:
+            "İzeltaş 250 mm krom vanadyum kurbağacık anahtar Kadıköy Usta Nalburiye mağaza stoğunda; çene açıklığını yerinde deneyip hemen teslim alın.",
+        },
+      ],
+    };
+
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            id: "int_hirdavat_1",
+            status: "completed",
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify(hirdavatCiktisi),
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc).not.toBeNull();
+    expect(sonuc!.magazaAlanlari).toContain("business_type");
+    expect(sonuc!.magazaAlanlari).not.toContain("kategori");
+    expect(db.store?.kategori).toBe("");
+    expect(db.store?.business_type).toBe("Hırdavat ve El Aletleri");
+    expect(db.draft?.draft_data.kategori).toBe("");
+    expect(db.draft?.draft_data.business_type).toBe("Hırdavat ve El Aletleri");
+  });
+
+  it("ilk turda 64 karakter makale başlığı ve 63 karakter ürün seo_title geldiğinde kesme yapmadan previous_interaction_id ile ikinci Google interaction çağırır, 48 karakterlik düzeltilmiş başlıkları kaydeder ve her iki interaction ID'yi siler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+
+    const uzunMakaleBasligi =
+      "Kadıköy Paşabahçe Elysia Bardak Takımı Seçimi ve Sofra Rehberler";
+    const uzunUrunSeoBasligi =
+      "Paşabahçe Elysia 6'lı Su Bardağı 355 cc Takımı | Kadıköy Mağaza";
+    const duzeltilmisMakaleBasligi =
+      "Kadıköy Paşabahçe Elysia Bardak ve Sofra Rehberi";
+    const duzeltilmisUrunSeoBasligi =
+      "Paşabahçe Elysia 6'lı Bardak 355cc | Kadıköy Raf";
+
+    expect(uzunMakaleBasligi).toHaveLength(64);
+    expect(uzunUrunSeoBasligi).toHaveLength(63);
+    expect(duzeltilmisMakaleBasligi).toHaveLength(48);
+    expect(duzeltilmisUrunSeoBasligi).toHaveLength(48);
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      draft: {
+        store_id: "store-kadikoy-1",
+        draft_data: {
+          name: "Anadolu Züccaciye",
+          kategori: "diger",
+          faq_items: [],
+        },
+        base_live_version: 3,
+      },
+      articles: [],
+      products: ornekUrunlerOlustur(),
+    };
+
+    const ilkTurCiktisi = ornekGoogleSeoCiktisi();
+    ilkTurCiktisi.articles[0]!.title = uzunMakaleBasligi;
+    ilkTurCiktisi.product_seo[0]!.seo_title = uzunUrunSeoBasligi;
+
+    const ikinciTurCiktisi = ornekGoogleSeoCiktisi();
+    ikinciTurCiktisi.articles[0]!.title = duzeltilmisMakaleBasligi;
+    ikinciTurCiktisi.product_seo[0]!.seo_title = duzeltilmisUrunSeoBasligi;
+
+    const createGovdeleri: Array<Record<string, unknown>> = [];
+    const silinenIdler: string[] = [];
+
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+
+        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+          const ham =
+            input instanceof Request
+              ? await input.clone().text()
+              : String(init?.body ?? "{}");
+          const govde = JSON.parse(ham) as Record<string, unknown>;
+          createGovdeleri.push(govde);
+
+          if (createGovdeleri.length === 1) {
+            return new Response(
+              JSON.stringify({
+                id: "int_ilk_tur_64",
+                status: "in_progress",
+              }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+
+          return new Response(
+            JSON.stringify({
+              id: "int_ikinci_tur_48",
+              status: "in_progress",
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (
+          method === "GET" &&
+          url.includes("/v1beta/interactions/int_ilk_tur_64")
+        ) {
+          return new Response(
+            JSON.stringify({
+              id: "int_ilk_tur_64",
+              status: "completed",
+              outputs: [
+                {
+                  type: "text",
+                  text: JSON.stringify(ilkTurCiktisi),
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (
+          method === "GET" &&
+          url.includes("/v1beta/interactions/int_ikinci_tur_48")
+        ) {
+          return new Response(
+            JSON.stringify({
+              id: "int_ikinci_tur_48",
+              status: "completed",
+              outputs: [
+                {
+                  type: "text",
+                  text: JSON.stringify(ikinciTurCiktisi),
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (method === "DELETE") {
+          const eslesme = /\/v1beta\/interactions\/([^/?]+)/.exec(url);
+          if (eslesme?.[1]) {
+            silinenIdler.push(eslesme[1]);
+          }
+          return new Response(JSON.stringify({}), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(createGovdeleri).toHaveLength(2);
+    expect(createGovdeleri[1]?.previous_interaction_id).toBe("int_ilk_tur_64");
+    expect(createGovdeleri[1]?.background).toBe(true);
+    expect(createGovdeleri[1]?.store).toBe(true);
+    const ikinciGirdi = String(createGovdeleri[1]?.input ?? "");
+    expect(ikinciGirdi).toContain("duzeltilecek_alanlar");
+    expect(ikinciGirdi).toContain("64");
+    expect(ikinciGirdi).toContain("63");
+
+    expect(sonuc).not.toBeNull();
+    expect(sonuc!.makaleSayisi).toBe(1);
+    expect(sonuc!.urunSayisi).toBe(2);
+    expect(db.articles).toHaveLength(1);
+    expect(db.articles[0]?.title).toBe(duzeltilmisMakaleBasligi);
+    expect(db.products[0]?.seo_title).toBe(duzeltilmisUrunSeoBasligi);
+    expect(silinenIdler).toEqual(["int_ilk_tur_64", "int_ikinci_tur_48"]);
+  });
+
+  it("Google girdi bağlamında yerel_marka_sayfalari listesini iletir ve makale içindeki hem /kesfet/yerel/kadikoy/izeltas hem /v/.../urun/... bağlantılarını koruyarak kaydeder", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+
+    const magazaSlug = "kadikoy-izeltas-nalbur";
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur({
+        slug: magazaSlug,
+        name: "Kadıköy İzeltaş Nalbur",
+        kategori: "",
+        business_type: "",
+      }),
+      draft: null,
+      articles: [],
+      products: hirdavatUrunleriOlustur(),
+    };
+
+    const gonderilenGovdeler: Array<Record<string, unknown>> = [];
+    const cikti = {
+      ...ornekGoogleSeoCiktisi(),
+      kategori_label: "",
+      business_type: "Hırdavat ve El Aletleri",
+      articles: [
+        {
+          title: "Kadıköy İzeltaş Kurbağacık Anahtar Seçim Rehberi",
+          summary:
+            "Kadıköy mağazamızda İzeltaş kurbağacık anahtar modellerini yerinde deneyerek doğru ölçüyü seçme ve aynı gün mağazadan teslim alma rehberi.",
+          target_topic: "İzeltaş kurbağacık anahtar",
+          target_city: "Kadıköy",
+          cover_product_slug: "izeltas-kurbagacik-anahtar-250mm",
+          content_html: zenginHirdavatMakaleHtml(magazaSlug),
+        },
+      ],
+      product_seo: [
+        {
+          product_id: "urun-iz-1",
+          seo_title: "İzeltaş Kurbağacık Anahtar 250 mm | Kadıköy Mağaza",
+          seo_description:
+            "İzeltaş 250 mm krom vanadyum kurbağacık anahtar Kadıköy İzeltaş Nalbur rafında; yerinde deneyip WhatsApp stok teyidiyle hemen teslim alın.",
+        },
+      ],
+    };
+
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+
+        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+          const ham =
+            input instanceof Request
+              ? await input.clone().text()
+              : String(init?.body ?? "{}");
+          gonderilenGovdeler.push(JSON.parse(ham) as Record<string, unknown>);
+          return new Response(
+            JSON.stringify({
+              id: "int_yerel_baglanti_1",
+              status: "completed",
+              outputs: [
+                {
+                  type: "text",
+                  text: JSON.stringify(cikti),
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc).not.toBeNull();
+    expect(sonuc!.makaleSayisi).toBe(1);
+    const ilkGirdiMetni = JSON.stringify(gonderilenGovdeler[0]?.input ?? "");
+    expect(ilkGirdiMetni).toContain("yerel_marka_sayfalari");
+    expect(ilkGirdiMetni).toContain("/kesfet/yerel/kadikoy/izeltas");
+
+    expect(db.articles).toHaveLength(1);
+    expect(db.articles[0]?.content).toContain(
+      '<a href="/kesfet/yerel/kadikoy/izeltas">',
+    );
+    expect(db.articles[0]?.content).toContain(
+      `<a href="/v/${magazaSlug}/urun/izeltas-kurbagacik-anahtar-250mm">`,
+    );
   });
 });
