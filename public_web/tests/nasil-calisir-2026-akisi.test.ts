@@ -184,6 +184,8 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
     expect(html).toContain("6 temel bilgiyi gir, tüm vitrinin kurulsun");
     expect(html).toContain("%0 Komisyon · Yerinde Teslim");
     expect(html).toContain("Mahalle müşterin rafta ayırtsın, dükkâna gelsin");
+    expect(html).toContain("Mahallendeki müşteri");
+    expect(html).not.toContain("Yakında");
     expect(html).toContain('href="/uretici-pilot"');
     expect(html).toContain("Üretici Pilot Programı →");
     expect(html).not.toContain("animate-pulse");
@@ -195,6 +197,8 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
     const headerBlogKapali = renderToStaticMarkup(createElement(SiteHeader));
     expect(headerBlogKapali).toContain('href="/#nasil-calisir"');
     expect(headerBlogKapali).toContain("Nasıl Çalışır?");
+    expect(headerBlogKapali).toContain("hidden");
+    expect(headerBlogKapali).toContain("sm:inline-flex");
     expect(headerBlogKapali).not.toContain('href="/blog"');
     expect(headerBlogKapali.indexOf('href="/#nasil-calisir"')).toBeLessThan(
       headerBlogKapali.indexOf('href="/kesfet"'),
@@ -243,6 +247,8 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
     expect(html).toContain("Randevu sistemi nasıl çalışır?");
     expect(html).toContain("Verilerimi nasıl silebilirim?");
     expect(html).toContain("2 Saat Rafta Ayırt");
+    expect(html).toContain("mahallendeki müşteri");
+    expect(html).not.toContain("Yakında");
     expect(html).toContain('href="/kvkk-basvuru-formu"');
     expect(html).toContain("KVKK Başvuru Formunu Aç");
     expect(gorunurMetniCikar(html)).not.toContain("/kvkk-basvuru-formu");

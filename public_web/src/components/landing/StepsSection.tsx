@@ -29,7 +29,7 @@ const ADIMLAR = [
     hap: "%0 Komisyon · Yerinde Teslim",
     baslik: "Mahalle müşterin rafta ayırtsın, dükkâna gelsin",
     aciklama:
-      "Yakındaki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; doğrudan fiziksel dükkânına ulaşır.",
+      "Mahallendeki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; doğrudan fiziksel dükkânına ulaşır.",
     maddeler: [
       "2 Saat Rafta Ayırt ile hazır mağaza müşterisi",
       "WhatsApp tek tık beden ve stok teyidi",

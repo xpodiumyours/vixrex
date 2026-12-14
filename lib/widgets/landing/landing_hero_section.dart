@@ -620,9 +620,9 @@ class LandingHeroSection extends StatelessWidget {
           children: [
             // Rozetler yalnız ürün özelliklerini anlatır.
             _buildCheckBadge('SSL Güvenli Koruma'),
-            _buildCheckBadge('Fişten Hazır Ürün Kartı'),
-            _buildCheckBadge('Hazır Tanıtım & Google Rafı'),
-            _buildCheckBadge('2 Saat Rafta Ayırt · %0 Komisyon'),
+            _buildCheckBadge('Fişten Hazır Kart'),
+            _buildCheckBadge('Hazır Google Rafı'),
+            _buildCheckBadge('2 Saat Rafta Ayırt'),
             _buildCheckBadge('Link ve QR hazır'),
           ],
         ),
@@ -647,12 +647,16 @@ class LandingHeroSection extends StatelessWidget {
             size: 16,
           ),
           const SizedBox(width: 8),
-          Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

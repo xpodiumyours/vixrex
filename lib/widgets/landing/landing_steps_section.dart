@@ -87,7 +87,7 @@ class LandingStepsSection extends StatelessWidget {
                       3,
                       '%0 Komisyon · Yerinde Teslim',
                       'Mahalle müşterin rafta ayırtsın, dükkâna gelsin',
-                      'Yakındaki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; doğrudan fiziksel dükkânına ulaşır.',
+                      'Mahallendeki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; doğrudan fiziksel dükkânına ulaşır.',
                     ),
                   ];
 

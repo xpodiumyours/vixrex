@@ -36,7 +36,7 @@ export function SiteHeader() {
           {blogYayindaMi() ? <Link href="/blog" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary">Blog</Link> : null}
           <Link
             href="/#nasil-calisir"
-            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-bold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary"
+            className="hidden min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-bold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary sm:inline-flex"
           >
             Nasıl Çalışır?
           </Link>

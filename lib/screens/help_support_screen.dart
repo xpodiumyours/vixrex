@@ -26,7 +26,7 @@ class HelpSupportScreen extends StatelessWidget {
     ),
     (
       q: 'Müşteriler vitrinimi nasıl görür?',
-      a: 'Yayınlanan vitrin kalıcı web linki ve QR kod ile paylaşılır. Vitrininiz ve ürünleriniz Keşfet sekmesinde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; yakındaki müşteri 2 Saat Rafta Ayırt ve açık adres yol tarifi ile dükkânınıza gelir.',
+      a: 'Yayınlanan vitrin kalıcı web linki ve QR kod ile paylaşılır. Vitrininiz ve ürünleriniz Keşfet sekmesinde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri 2 Saat Rafta Ayırt ve açık adres yol tarifi ile dükkânınıza gelir.',
     ),
     (
       q: 'Randevu sistemi nasıl çalışır?',
