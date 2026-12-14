@@ -6,6 +6,14 @@ import { faturaUrununuKaydet, satiriDogrula, satiriUrunleBagla } from "@/lib/fat
 import { kayitliFaturaKatalogunuUygula, faturaUrunGorselleriniAktar } from "@/lib/faturaUrunHazirlama";
 import { urunGirdisiniHazirla } from "@/lib/productIntake";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
+import {
+  bedensizTemizUrunAdi,
+  faturaBedenGrupAnahtari,
+  faturaVaryantiOlustur,
+  faturaVaryantlariniBirlestir,
+  gecerliBedenMi,
+  kokModelKoduCoz,
+} from "@/lib/faturaKokModel";
 import { barkodDenetimi } from "@/lib/faturaKapiDenetimi";
 import type { ProductAttributeValue, ProductMetadata } from "@/lib/productRichData";
 import { FATURA_MIN_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
@@ -91,16 +99,25 @@ async function tekSatirTaslakIsle(
   if (!sahip.durum) throw new Error("Fatura seçimleri okunamadı.");
   const kanonikSira = kanonikSatirIndeksi(satir, sira, kayit.satirlar.length);
   const kanonikUrunId = kanonikSira !== null ? olusanUrunIdleri.get(kanonikSira) : undefined;
-  if (kanonikUrunId && typeof satiriUrunleBagla === "function") {
+  const grupAnahtari = faturaBedenGrupAnahtari(satir);
+  const cokluBedenGrubu = Boolean(
+    grupAnahtari &&
+      kayit.satirlar.filter((diger) => faturaBedenGrupAnahtari(diger) === grupAnahtari).length > 1,
+  );
+  if (kanonikUrunId && dogrulanmis.sonuc !== "kanitli" && typeof satiriUrunleBagla === "function") {
     await satiriUrunleBagla(admin, dogrulanmis.satirId, kanonikUrunId);
     olusanUrunIdleri.set(sira, kanonikUrunId);
     return;
   }
   const durum = sahip.durum;
   const satisFiyati = fiyat(durum.satisFiyati);
+  const stokSayisi = stok(durum.stok);
   const katalog = satir.katalog;
   const barkodKontrolu = barkodDenetimi(satir.barkod);
   const barkodGecerli = !barkodKontrolu || barkodKontrolu.gecti;
+  const kokModel = kokModelKoduCoz(satir.model, satir.beden);
+  const hamAd = katalog?.resmiAd || satir.ad || satir.model || satir.barkod || satir.hamSatir || "";
+  const temizAd = cokluBedenGrubu ? bedensizTemizUrunAdi(hamAd, satir.beden) : hamAd;
   const metadata: ProductMetadata = katalog
     ? faturaKatalogMetadatasi(katalog)
     : { lunaInvoice: true };
@@ -120,14 +137,14 @@ async function tekSatirTaslakIsle(
     gorselPolitikasi: "toplu", lunaVaryantlariniKoru: true,
     enAzGorsel: FATURA_MIN_PRODUCT_IMAGES,
     govde: {
-      name: katalog?.resmiAd || satir.ad || satir.model || satir.barkod || satir.hamSatir,
+      name: temizAd,
       description: katalog?.aciklama ?? "", brand: satir.marka || katalog?.marka,
       barcode: barkodGecerli ? satir.barkod : "", categoryId: "",
       priceText: satisFiyati === null ? "" : `${satisFiyati} TL`,
       imageUrls: [...new Set([...(katalog?.gorseller ?? []), ...durum.esnafGorselleri])],
-      stockQuantity: stok(durum.stok),
+      stockQuantity: stokSayisi,
       metadata: {
-        ...(satir.model ? { identifiers: { sku: satir.model } } : {}),
+        ...(satir.model ? { identifiers: { sku: cokluBedenGrubu && kokModel ? kokModel : satir.model } } : {}),
         ...metadata,
         ...(ekBilgiler.length
           ? { attributes: [...(metadata.attributes ?? []), ...ekBilgiler] }
@@ -141,12 +158,36 @@ async function tekSatirTaslakIsle(
     satir: dogrulanmis, kategoriOnbellegi: new Map(),
   });
   if (katalogHatasi) throw new Error(katalogHatasi);
+  if (cokluBedenGrubu && temizAd) {
+    hazirlik.girdi.name = temizAd;
+  }
   const medya = await faturaUrunGorselleriniAktar({
     admin, slug, girdi: hazirlik.girdi, satir: dogrulanmis, sonTarih,
   });
+  const aktifBeden = (satir.beden || katalog?.beden || "").trim();
+  const aktifRenk = (satir.varyant || katalog?.varyant || "").trim();
+  const guncelVaryantlar = gecerliBedenMi(aktifBeden)
+    ? faturaVaryantlariniBirlestir(hazirlik.girdi.variants, [
+        faturaVaryantiOlustur({
+          renk: aktifRenk,
+          beden: aktifBeden,
+          model: satir.model,
+          barkod: barkodGecerli ? satir.barkod : "",
+          stok: stokSayisi,
+          satisFiyati,
+        }),
+      ])
+    : hazirlik.girdi.variants;
   const kayitSonucu = await faturaUrununuKaydet(admin, {
     storeId, editToken: storeData.edit_token, satirId: dogrulanmis.satirId,
-    girdi: { ...hazirlik.girdi, imageUrls: medya.urunGorselleri, sortOrder: sira },
+    girdi: {
+      ...hazirlik.girdi,
+      ...(kokModel ? { kokModelKodu: kokModel } : {}),
+      variants: guncelVaryantlar,
+      islemKimligi: kayit.islemKimligi,
+      imageUrls: medya.urunGorselleri,
+      sortOrder: sira,
+    },
     kanit: {
       automaticDraft: true, kartDurumu: dogrulanmis.sonuc,
       stokOnaylandi: durum.stokOnaylandi, esnafOnayladi: durum.onayli,
@@ -341,9 +382,15 @@ export async function faturaTaslakYanitiniHazirla(
           tekSatirTaslakIsle(admin, storeId, slug, storeData, kayit, satir, sira, sonTarih, olusanUrunIdleri),
         );
         if (zamanYetti) {
-          await paralelTaslakGrubuIsle(mukerrerEksik, sonTarih, rapor, ({ satir, sira }) =>
-            tekSatirTaslakIsle(admin, storeId, slug, storeData, kayit, satir, sira, sonTarih, olusanUrunIdleri),
-          );
+          for (const { satir, sira } of mukerrerEksik) {
+            if (Date.now() + 10_000 >= sonTarih) break;
+            try {
+              await tekSatirTaslakIsle(admin, storeId, slug, storeData, kayit, satir, sira, sonTarih, olusanUrunIdleri);
+            } catch (err) {
+              rapor.hatalar.push(err instanceof Error ? err.message : "Ürün taslağı kaydedilemedi.");
+              rapor.atlandi += 1;
+            }
+          }
         }
         const yenilenen = await islemiYukle(admin, storeId, kayit.islemKimligi);
         if (!yenilenen?.satirlar.length) throw new Error("Ürün taslağının kalıcı kaydı doğrulanamadı.");

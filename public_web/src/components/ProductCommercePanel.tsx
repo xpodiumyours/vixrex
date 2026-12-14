@@ -9,7 +9,23 @@ import { tutarYazisi } from "@/lib/productCardPresentation";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 import { useRecaptcha } from "@/components/recaptcha/RecaptchaProvider";
 
+export function clampCartQuantity(
+  current: number,
+  stockQuantity: number | null | undefined,
+): number {
+  if (stockQuantity != null && stockQuantity > 0) {
+    return Math.min(Math.max(1, current), stockQuantity);
+  }
+  return 1;
+}
+
 function holdErrorMessage(raw: string): string {
+  if (raw.includes("VARIANT_REQUIRED")) {
+    return "Lütfen önce beden seçin.";
+  }
+  if (raw.includes("VARIANT_NOT_FOUND")) {
+    return "Seçilen beden bulunamadı, lütfen tekrar seçin.";
+  }
   if (raw.includes("STOCK_UNAVAILABLE")) {
     return "Bu ürün için yeterli stok kalmadı.";
   }
@@ -51,6 +67,9 @@ interface ProductCommercePanelProps {
   selectedVariantText?: string;
   selectedVariantId?: string | null;
   stockQuantity?: number | null;
+  requiresVariantSelection?: boolean;
+  variantSelectionPrompt?: string;
+  onRequireVariantSelection?: () => void;
   cartEnabled?: boolean;
   cartDisabledReason?: string;
   enabled?: boolean;
@@ -67,6 +86,9 @@ export default function ProductCommercePanel({
   selectedVariantText = "",
   selectedVariantId = null,
   stockQuantity = null,
+  requiresVariantSelection = false,
+  variantSelectionPrompt = "Lütfen beden seçin",
+  onRequireVariantSelection,
   cartEnabled = true,
   cartDisabledReason = "",
   enabled = true,
@@ -90,6 +112,17 @@ export default function ProductCommercePanel({
   const [holdBusy, setHoldBusy] = useState(false);
   const [holdError, setHoldError] = useState("");
   const [holdSuccess, setHoldSuccess] = useState<{ token: string; expiresAt: string } | null>(null);
+  const [variantPromptShown, setVariantPromptShown] = useState(false);
+  const variantSyncKey = `${selectedVariantId ?? ""}:${stockQuantity ?? ""}`;
+  const [prevVariantSyncKey, setPrevVariantSyncKey] = useState(variantSyncKey);
+  if (prevVariantSyncKey !== variantSyncKey) {
+    setPrevVariantSyncKey(variantSyncKey);
+    setSepetTeyidi("");
+    setHoldError("");
+    setAdet((current) => clampCartQuantity(current, stockQuantity));
+  }
+  const activeVariantPrompt =
+    requiresVariantSelection && variantPromptShown ? variantSelectionPrompt : "";
 
   useEffect(() => {
     if (!enabled) return;
@@ -220,7 +253,17 @@ export default function ProductCommercePanel({
 
   const stokSinirinda = stockQuantity != null && adet >= stockQuantity;
 
+  function ensureVariantSelected(): boolean {
+    if (!requiresVariantSelection) return true;
+    setHoldError("");
+    setSepetTeyidi("");
+    setVariantPromptShown(true);
+    onRequireVariantSelection?.();
+    return false;
+  }
+
   async function addCart() {
+    if (!ensureVariantSelected()) return;
     if (!cartEnabled || stockQuantity === 0) return;
     const variantKey = selectedVariantId?.trim() || selectedVariantText.trim() || "standart";
     const guncel = addToVitrinCart(storeSlug, {
@@ -245,6 +288,7 @@ export default function ProductCommercePanel({
   }
 
   function openHoldForm() {
+    if (!ensureVariantSelected()) return;
     hazirla();
     setHoldError("");
     setHoldFormOpen((current) => !current);
@@ -252,6 +296,7 @@ export default function ProductCommercePanel({
 
   async function submitHold(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!ensureVariantSelected()) return;
     if (holdBusy || !cartEnabled || stockQuantity === 0) return;
 
     const customerName = holdName.trim();
@@ -374,6 +419,11 @@ export default function ProductCommercePanel({
           >
             Adıma Ayırt (2 Saat)
           </button>
+          {activeVariantPrompt ? (
+            <p role="alert" className="mt-2 text-center text-xs font-bold text-amber-300">
+              {activeVariantPrompt}
+            </p>
+          ) : null}
           {sepetTeyidi ? (
             <p aria-live="polite" className={`mt-2 text-center text-xs font-bold ${vitrinGorunum.durum.teyit}`}>
               {sepetTeyidi}

@@ -422,6 +422,28 @@ export function buildVariantOptionGroups(
   });
 }
 
+const KNOWN_SIZE_ORDER = new Map<string, number>([
+  ["XXS", 0],
+  ["XS", 1],
+  ["S", 2],
+  ["M", 3],
+  ["L", 4],
+  ["XL", 5],
+  ["XXL", 6],
+  ["2XL", 7],
+  ["3XL", 8],
+  ["4XL", 9],
+  ["5XL", 10],
+]);
+
+export function variantIsInStock(variant: ProductVariant): boolean {
+  if (typeof variant.stockQuantity === "number" && variant.stockQuantity <= 0) {
+    return false;
+  }
+  const status = String(variant.stockStatus ?? "").toLocaleLowerCase("tr-TR");
+  return !status.includes("tükendi");
+}
+
 export function findMatchingVariant(
   value: unknown,
   selectedOptions: Record<string, string>,
@@ -430,10 +452,14 @@ export function findMatchingVariant(
 ): ProductVariant | null {
   const variants = productVariantsForTemplate(value, templateKey, lunaInvoice);
   const selectedEntries = Object.entries(selectedOptions).filter(([, optionValue]) => optionValue);
-  if (!selectedEntries.length) return variants[0] ?? null;
+  if (!selectedEntries.length) {
+    return variants.length === 1 ? variants[0] : null;
+  }
   return (
-    variants.find((variant) =>
-      selectedEntries.every(([key, optionValue]) => variant.options[key] === optionValue),
+    variants.find(
+      (variant) =>
+        selectedEntries.every(([key, optionValue]) => variant.options[key] === optionValue) &&
+        Object.keys(variant.options).every((key) => Boolean(selectedOptions[key]?.trim())),
     ) ?? null
   );
 }
@@ -449,6 +475,7 @@ export function variantOptionIsAvailable(
   const variants = productVariantsForTemplate(value, templateKey, lunaInvoice);
   return variants.some((variant) => {
     if (variant.options[optionKey] !== optionValue) return false;
+    if (!variantIsInStock(variant)) return false;
     return Object.entries(selectedOptions).every(([key, selectedValue]) => {
       if (!selectedValue || key === optionKey) return true;
       return variant.options[key] === selectedValue;
@@ -456,13 +483,184 @@ export function variantOptionIsAvailable(
   });
 }
 
-export function productVariantCount(value: unknown, templateKey?: string | null): number {
-  return productVariantsForTemplate(value, templateKey).length;
+export function variantOptionCanBeSelected(
+  value: unknown,
+  selectedOptions: Record<string, string>,
+  optionKey: string,
+  optionValue: string,
+  groupIndex: number,
+  templateKey?: string | null,
+  lunaInvoice = false,
+): boolean {
+  if (groupIndex === 0) {
+    return variantOptionIsAvailable(
+      value,
+      {},
+      optionKey,
+      optionValue,
+      templateKey,
+      lunaInvoice,
+    );
+  }
+  return variantOptionIsAvailable(
+    value,
+    selectedOptions,
+    optionKey,
+    optionValue,
+    templateKey,
+    lunaInvoice,
+  );
 }
 
-export function productVariantLabel(value: unknown, templateKey?: string | null): string | null {
-  const count = productVariantCount(value, templateKey);
+export function resolveVariantSelectionPrompt(
+  variantGroups: ProductVariantOptionGroup[],
+  selectedOptions: Record<string, string>,
+): string {
+  const missingGroups = variantGroups.filter((group) => !selectedOptions[group.key]);
+  const hasMissingSize = missingGroups.some(
+    (group) =>
+      group.key === "size" ||
+      group.key === "beden" ||
+      group.label.toLocaleLowerCase("tr-TR").includes("beden"),
+  );
+  return hasMissingSize ? "Lütfen beden seçin" : "Lütfen seçenek belirleyin";
+}
+
+export function resolveInitialVariantOptions(
+  variants: ProductVariant[],
+  initialVariantId?: string | null,
+): Record<string, string> {
+  if (variants.length === 0) return {};
+  const cleanId = String(initialVariantId ?? "").trim();
+  if (cleanId) {
+    const matched = variants.find((variant) => variant.id === cleanId);
+    if (matched && variantIsInStock(matched)) {
+      return { ...matched.options };
+    }
+  }
+  if (variants.length === 1) {
+    return { ...variants[0].options };
+  }
+  const keys = new Set<string>();
+  for (const variant of variants) {
+    for (const key of Object.keys(variant.options)) {
+      keys.add(key);
+    }
+  }
+  const autoSelected: Record<string, string> = {};
+  for (const key of keys) {
+    const values = new Set(variants.map((variant) => variant.options[key]).filter(Boolean));
+    if (values.size === 1) {
+      const onlyValue = Array.from(values)[0];
+      if (onlyValue) autoSelected[key] = onlyValue;
+    }
+  }
+  return autoSelected;
+}
+
+export function nextSelectedVariantOptions(
+  variants: ProductVariant[],
+  selectedOptions: Record<string, string>,
+  key: string,
+  value: string,
+): Record<string, string> {
+  const nextOptions: Record<string, string> = { ...selectedOptions, [key]: value };
+  const stillValid = variants.some(
+    (variant) =>
+      variantIsInStock(variant) &&
+      Object.entries(nextOptions).every(([k, v]) => !v || variant.options[k] === v),
+  );
+  if (stillValid) return nextOptions;
+
+  const inStockWithKey = variants.filter(
+    (variant) => variantIsInStock(variant) && variant.options[key] === value,
+  );
+  if (inStockWithKey.length === 0) return selectedOptions;
+  if (inStockWithKey.length === 1) return { ...inStockWithKey[0].options };
+
+  const fallback: Record<string, string> = { [key]: value };
+  const otherKeys = new Set<string>();
+  for (const variant of inStockWithKey) {
+    for (const optionKey of Object.keys(variant.options)) {
+      if (optionKey !== key) otherKeys.add(optionKey);
+    }
+  }
+  for (const otherKey of otherKeys) {
+    const values = new Set(
+      inStockWithKey.map((variant) => variant.options[otherKey]).filter(Boolean),
+    );
+    if (values.size === 1) {
+      const onlyValue = Array.from(values)[0];
+      if (onlyValue) fallback[otherKey] = onlyValue;
+    }
+  }
+  return fallback;
+}
+
+export function productVariantCount(
+  value: unknown,
+  templateKey?: string | null,
+  lunaInvoice = false,
+): number {
+  return productVariantsForTemplate(value, templateKey, lunaInvoice).length;
+}
+
+export function productVariantLabel(
+  value: unknown,
+  templateKey?: string | null,
+  lunaInvoice = false,
+): string | null {
+  const count = productVariantCount(value, templateKey, lunaInvoice);
   return count > 1 ? `${count} seçenek` : null;
+}
+
+function sizeSortKey(label: string, firstIndex: number): { group: number; rank: number; index: number } {
+  const upper = label.trim().toUpperCase();
+  const knownRank = KNOWN_SIZE_ORDER.get(upper);
+  if (knownRank !== undefined) {
+    return { group: 0, rank: knownRank, index: firstIndex };
+  }
+  const numericMatch = upper.match(/^(\d+(?:[.,]\d+)?)/);
+  if (numericMatch) {
+    const parsed = Number(numericMatch[1].replace(",", "."));
+    if (Number.isFinite(parsed)) {
+      return { group: 1, rank: parsed, index: firstIndex };
+    }
+  }
+  return { group: 2, rank: firstIndex, index: firstIndex };
+}
+
+export function productCardSizePills(
+  value: unknown,
+  templateKey?: string | null,
+  lunaInvoice = false,
+): Array<{ label: string; available: boolean }> {
+  const variants = productVariantsForTemplate(value, templateKey, lunaInvoice);
+  const byLabel = new Map<string, { label: string; available: boolean; firstIndex: number }>();
+  let indexCounter = 0;
+
+  for (const variant of variants) {
+    const rawSize = (variant.options.size ?? variant.options.beden ?? "").trim();
+    if (!rawSize) continue;
+    const inStock = variantIsInStock(variant);
+    const existing = byLabel.get(rawSize);
+    if (existing) {
+      if (inStock) existing.available = true;
+    } else {
+      byLabel.set(rawSize, { label: rawSize, available: inStock, firstIndex: indexCounter });
+      indexCounter += 1;
+    }
+  }
+
+  return Array.from(byLabel.values())
+    .sort((a, b) => {
+      const ka = sizeSortKey(a.label, a.firstIndex);
+      const kb = sizeSortKey(b.label, b.firstIndex);
+      if (ka.group !== kb.group) return ka.group - kb.group;
+      if (ka.rank !== kb.rank) return ka.rank - kb.rank;
+      return ka.index - kb.index;
+    })
+    .map(({ label, available }) => ({ label, available }));
 }
 
 export interface ProductCardOfficialSource {

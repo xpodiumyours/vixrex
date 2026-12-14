@@ -1,12 +1,11 @@
 "use client";
 
-import { useMemo, type MouseEvent } from "react";
+import { type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import ProductDetailExperienceBase from "./ProductDetailExperienceBase";
 import { trackDirectionsClick } from "./TrackedContactLink";
 import type { RichProductItem } from "@/lib/richProductItem";
 import type { ProductQuickFact } from "@/lib/productCardPresentation";
-import { normalizeProductMetadata, normalizeProductVariants } from "@/lib/productRichData";
 
 interface ProductDetailExperienceProps {
   product: RichProductItem;
@@ -40,16 +39,6 @@ export default function ProductDetailExperience(props: ProductDetailExperiencePr
   const searchParams = useSearchParams();
   const selectedVariantId = searchParams.get("variant")?.trim() || "";
 
-  const product = useMemo(() => {
-    if (!selectedVariantId) return props.product;
-    const variants = normalizeProductVariants(props.product.variants, normalizeProductMetadata(props.product.metadata).lunaInvoice);
-    const selectedIndex = variants.findIndex((variant) => variant.id === selectedVariantId);
-    if (selectedIndex <= 0) return props.product;
-    const selected = variants[selectedIndex];
-    const reordered = [selected, ...variants.filter((_, index) => index !== selectedIndex)];
-    return { ...props.product, variants: reordered };
-  }, [props.product, selectedVariantId]);
-
   function handleClickCapture(event: MouseEvent<HTMLDivElement>) {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -64,7 +53,11 @@ export default function ProductDetailExperience(props: ProductDetailExperiencePr
 
   return (
     <div onClickCapture={handleClickCapture}>
-      <ProductDetailExperienceBase {...props} product={product} />
+      <ProductDetailExperienceBase
+        key={`${props.product.id || props.productSlug}:${selectedVariantId}`}
+        {...props}
+        initialVariantId={selectedVariantId || null}
+      />
     </div>
   );
 }

@@ -16,12 +16,17 @@ import {
   buildConsumerDetailFacts,
   buildVariantOptionGroups,
   findMatchingVariant,
+  nextSelectedVariantOptions,
   productVariantsForTemplate,
-  variantOptionIsAvailable,
+  resolveInitialVariantOptions,
+  resolveVariantSelectionPrompt,
+  variantIsInStock,
+  variantOptionCanBeSelected,
 } from "@/lib/productCardPresentation";
 import {
   normalizeProductMetadata,
   productIsService,
+  type ProductVariant,
 } from "@/lib/productRichData";
 import ProductCommercePanel from "@/components/ProductCommercePanel";
 import {
@@ -48,6 +53,8 @@ interface ProductQuickViewProps {
   storeProvinceName?: string | null;
   storeMapsUrl?: string | null;
   isOwner?: boolean;
+  initialVariantId?: string | null;
+  onSelectedVariantChange?: (variant: ProductVariant | null) => void;
   onClose: () => void;
 }
 
@@ -87,6 +94,8 @@ export default function ProductQuickView({
   storeProvinceName = null,
   storeMapsUrl = null,
   isOwner = false,
+  initialVariantId = null,
+  onSelectedVariantChange,
   onClose,
 }: ProductQuickViewProps) {
   const metadata = useMemo(
@@ -107,15 +116,46 @@ export default function ProductQuickView({
     () => new Set(variantGroups.map((group) => group.key)),
     [variantGroups],
   );
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
-    variants[0] ? { ...variants[0].options } : {},
+  const groupIndexByKey = useMemo(
+    () => new Map(variantGroups.map((group, index) => [group.key, index])),
+    [variantGroups],
   );
+  const resetKey = `${product.id || productSlug}:${initialVariantId ?? ""}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(() =>
+    resolveInitialVariantOptions(variants, initialVariantId),
+  );
+  const [variantWarningRequested, setVariantWarningRequested] = useState(false);
   const [imageIndex, setImageIndex] = useState(0);
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setSelectedOptions(resolveInitialVariantOptions(variants, initialVariantId));
+    setVariantWarningRequested(false);
+    setImageIndex(0);
+  }
 
   const selectedVariant = useMemo(
     () => findMatchingVariant(product.variants, selectedOptions, metadata.templateKey, metadata.lunaInvoice),
     [product.variants, selectedOptions, metadata.templateKey, metadata.lunaInvoice],
   );
+
+  useEffect(() => {
+    onSelectedVariantChange?.(selectedVariant);
+  }, [onSelectedVariantChange, selectedVariant]);
+
+  const requiresVariantSelection = !isService && variants.length > 1 && !selectedVariant;
+  const variantPromptText = resolveVariantSelectionPrompt(variantGroups, selectedOptions);
+  const variantSelectionAlert =
+    requiresVariantSelection && variantWarningRequested ? variantPromptText : null;
+
+  const triggerVariantSelectionWarning = () => {
+    setVariantWarningRequested(true);
+    if (typeof document !== "undefined") {
+      document
+        .getElementById("quick-view-variant-selector")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
 
   const displayImages = useMemo(() => {
     const variantImages = selectedVariant?.imageUrls || [];
@@ -144,40 +184,37 @@ export default function ProductQuickView({
   }, [displayImages.length, onClose]);
 
   const selectOption = (key: string, value: string) => {
+    const groupIndex = groupIndexByKey.get(key) ?? 0;
     if (
-      !variantOptionIsAvailable(
+      !variantOptionCanBeSelected(
         product.variants,
         selectedOptions,
         key,
         value,
-        metadata.templateKey, metadata.lunaInvoice,
+        groupIndex,
+        metadata.templateKey,
+        metadata.lunaInvoice,
       )
     ) {
       return;
     }
-    const preferred = variants.find(
-      (variant) =>
-        variant.options[key] === value &&
-        Object.entries(selectedOptions).every(([otherKey, otherValue]) =>
-          otherKey === key ? true : !otherValue || variant.options[otherKey] === otherValue,
-        ),
-    );
-    const fallback = variants.find((variant) => variant.options[key] === value);
-    const next = preferred || fallback;
-    if (next) {
-      setSelectedOptions({ ...next.options });
-      setImageIndex(0);
-    }
+    setSelectedOptions(nextSelectedVariantOptions(variants, selectedOptions, key, value));
+    setVariantWarningRequested(false);
+    setImageIndex(0);
   };
 
-  const isOptionAvailable = (key: string, value: string) =>
-    variantOptionIsAvailable(
+  const isOptionAvailable = (key: string, value: string) => {
+    const groupIndex = groupIndexByKey.get(key) ?? 0;
+    return variantOptionCanBeSelected(
       product.variants,
       selectedOptions,
       key,
       value,
-      metadata.templateKey, metadata.lunaInvoice,
+      groupIndex,
+      metadata.templateKey,
+      metadata.lunaInvoice,
     );
+  };
 
   const quickFacts = buildConsumerDetailFacts({
     brand: product.brand,
@@ -185,12 +222,33 @@ export default function ProductQuickView({
     metadata: product.metadata,
   }).filter((fact) => fact.key !== "brand" && !variantKeys.has(fact.key));
 
-  const selectedStockQuantity =
-    selectedVariant?.stockQuantity ?? product.stockQuantity ?? null;
-  const selectedStockStatus =
-    selectedStockQuantity === 0
+  const allVariantsOutOfStock = variants.length > 0 && !variants.some(variantIsInStock);
+  const selectedStockQuantity = selectedVariant
+    ? (selectedVariant.stockQuantity ?? null)
+    : allVariantsOutOfStock
+      ? 0
+      : variants.length > 0
+        ? null
+        : (product.stockQuantity ?? null);
+  const selectedStockStatus = selectedVariant
+    ? selectedVariant.stockQuantity === 0
       ? "Tükendi"
-      : selectedVariant?.stockStatus || product.stockStatus || undefined;
+      : selectedVariant.stockStatus || product.stockStatus || undefined
+    : allVariantsOutOfStock
+      ? "Tükendi"
+      : variants.length > 0
+        ? product.stockStatus || undefined
+        : product.stockQuantity === 0
+          ? "Tükendi"
+          : product.stockStatus || undefined;
+  const tukendi =
+    !isService &&
+    (variants.length > 0
+      ? selectedVariant
+        ? !variantIsInStock(selectedVariant)
+        : allVariantsOutOfStock
+      : selectedStockQuantity === 0 ||
+        String(selectedStockStatus || "").toLocaleLowerCase("tr-TR").includes("tükendi"));
   const seciliFiyat = selectedVariant?.priceAmount ?? product.priceAmount ?? null;
   const fiyatTutar =
     typeof seciliFiyat === "number" && Number.isFinite(seciliFiyat) && seciliFiyat > 0
@@ -220,7 +278,13 @@ export default function ProductQuickView({
     })
     .filter((value): value is string => Boolean(value))
     .join(", ");
-  const fullProductUrl = productUrl.startsWith("http") ? productUrl : buildSiteUrl(productUrl);
+  const detailProductUrl =
+    selectedVariant?.id && !productUrl.includes("variant=")
+      ? `${productUrl}?variant=${encodeURIComponent(selectedVariant.id)}`
+      : productUrl;
+  const fullProductUrl = detailProductUrl.startsWith("http")
+    ? detailProductUrl
+    : buildSiteUrl(detailProductUrl);
   const whatsappUrl = productWhatsappUrl(
     whatsappBaseUrl,
     storeName,
@@ -346,6 +410,9 @@ export default function ProductQuickView({
             selectedOptions={selectedOptions}
             onSelectOption={selectOption}
             isOptionAvailable={isOptionAvailable}
+            variantSelectionError={variantSelectionAlert}
+            variantSectionId="quick-view-variant-selector"
+            highlightVariantSelector={Boolean(variantSelectionAlert)}
             stockStatus={selectedStockStatus}
             stockQuantity={selectedStockQuantity}
             facts={quickFacts}
@@ -363,13 +430,19 @@ export default function ProductQuickView({
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(event) => {
+                    if (requiresVariantSelection) {
+                      event.preventDefault();
+                      triggerVariantSelectionWarning();
+                    }
+                  }}
                   className={`flex min-h-12 items-center justify-center rounded-xl px-5 text-center text-sm font-extrabold ${vitrinGorunum.buton.whatsapp}`}
                 >
                   {isService ? "WhatsApp'tan hizmeti sor" : "WhatsApp'tan ürünü sor"}
                 </a>
               ) : null}
               <a
-                href={productUrl}
+                href={detailProductUrl}
                 className={`flex min-h-12 items-center justify-center rounded-xl px-5 text-center text-sm font-extrabold ${vitrinGorunum.buton.ikincil}`}
               >
                 {isService ? "Tüm hizmet detayları" : "Tüm ürün detayları"}
@@ -387,16 +460,15 @@ export default function ProductQuickView({
               selectedVariantText={selectedVariantText}
               selectedVariantId={selectedVariant?.id ?? null}
               stockQuantity={selectedStockQuantity}
-              cartEnabled={
-                !isService &&
-                selectedStockQuantity !== 0 &&
-                !String(selectedStockStatus || "").toLocaleLowerCase("tr-TR").includes("tükendi")
-              }
+              requiresVariantSelection={requiresVariantSelection}
+              variantSelectionPrompt={variantPromptText}
+              onRequireVariantSelection={triggerVariantSelectionWarning}
+              cartEnabled={!isService && !tukendi}
               enabled={commerceEnabled}
               cartDisabledReason={
                 isService
                   ? "Hizmetler sipariş sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
-                  : String(selectedStockStatus || "").toLocaleLowerCase("tr-TR").includes("tükendi")
+                  : tukendi
                     ? "Bu seçenek şu anda stokta görünmüyor."
                     : ""
               }

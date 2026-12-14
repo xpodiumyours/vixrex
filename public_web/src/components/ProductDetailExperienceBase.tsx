@@ -22,8 +22,12 @@ import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 import {
   buildVariantOptionGroups,
   findMatchingVariant,
+  nextSelectedVariantOptions,
   productVariantsForTemplate,
-  variantOptionIsAvailable,
+  resolveInitialVariantOptions,
+  resolveVariantSelectionPrompt,
+  variantIsInStock,
+  variantOptionCanBeSelected,
   type ProductQuickFact,
 } from "@/lib/productCardPresentation";
 import { normalizeProductMetadata } from "@/lib/productRichData";
@@ -48,6 +52,7 @@ interface ProductDetailExperienceProps {
   storeProvinceName?: string | null;
   storeMapsUrl?: string | null;
   isOwner?: boolean;
+  initialVariantId?: string | null;
 }
 
 export function whatsappWithVariantSelection(
@@ -85,6 +90,7 @@ export default function ProductDetailExperience({
   storeProvinceName = null,
   storeMapsUrl = null,
   isOwner = false,
+  initialVariantId = null,
 }: ProductDetailExperienceProps) {
   void isOwner;
   const metadata = useMemo(() => normalizeProductMetadata(product.metadata), [product.metadata]);
@@ -101,55 +107,77 @@ export default function ProductDetailExperience({
     () => new Set(groups.map((group) => group.key)),
     [groups],
   );
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
-    variants[0] ? { ...variants[0].options } : {},
+  const groupIndexByKey = useMemo(
+    () => new Map(groups.map((group, index) => [group.key, index])),
+    [groups],
   );
+  const resetKey = `${product.id || productSlug}:${initialVariantId ?? ""}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(() =>
+    resolveInitialVariantOptions(variants, initialVariantId),
+  );
+  const [variantWarningRequested, setVariantWarningRequested] = useState(false);
+  const [imageIndex, setImageIndex] = useState(0);
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
+    setSelectedOptions(resolveInitialVariantOptions(variants, initialVariantId));
+    setVariantWarningRequested(false);
+    setImageIndex(0);
+  }
   const selectedVariant = useMemo(
     () => findMatchingVariant(product.variants, selectedOptions, metadata.templateKey, metadata.lunaInvoice),
     [product.variants, selectedOptions, metadata.templateKey, metadata.lunaInvoice],
   );
+  const requiresVariantSelection = !isService && variants.length > 1 && !selectedVariant;
+  const variantPromptText = resolveVariantSelectionPrompt(groups, selectedOptions);
+  const variantSelectionAlert =
+    requiresVariantSelection && variantWarningRequested ? variantPromptText : null;
+  const triggerVariantSelectionWarning = () => {
+    setVariantWarningRequested(true);
+    if (typeof document !== "undefined") {
+      document
+        .getElementById("detail-variant-selector")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
   const gallery = useMemo(
     () =>
       Array.from(new Set([...(selectedVariant?.imageUrls || []), ...images])).slice(0, metadata.lunaInvoice ? Infinity : MAX_PRODUCT_IMAGES),
     [images, selectedVariant, metadata.lunaInvoice],
   );
-  const [imageIndex, setImageIndex] = useState(0);
 
   const selectOption = (key: string, value: string) => {
+    const groupIndex = groupIndexByKey.get(key) ?? 0;
     if (
-      !variantOptionIsAvailable(
+      !variantOptionCanBeSelected(
         product.variants,
         selectedOptions,
         key,
         value,
-        metadata.templateKey, metadata.lunaInvoice,
+        groupIndex,
+        metadata.templateKey,
+        metadata.lunaInvoice,
       )
     ) {
       return;
     }
-    const preferred = variants.find(
-      (variant) =>
-        variant.options[key] === value &&
-        Object.entries(selectedOptions).every(([otherKey, otherValue]) =>
-          otherKey === key ? true : !otherValue || variant.options[otherKey] === otherValue,
-        ),
-    );
-    const fallback = variants.find((variant) => variant.options[key] === value);
-    const next = preferred || fallback;
-    if (next) {
-      setSelectedOptions({ ...next.options });
-      setImageIndex(0);
-    }
+    setSelectedOptions(nextSelectedVariantOptions(variants, selectedOptions, key, value));
+    setVariantWarningRequested(false);
+    setImageIndex(0);
   };
 
-  const isOptionAvailable = (key: string, value: string) =>
-    variantOptionIsAvailable(
+  const isOptionAvailable = (key: string, value: string) => {
+    const groupIndex = groupIndexByKey.get(key) ?? 0;
+    return variantOptionCanBeSelected(
       product.variants,
       selectedOptions,
       key,
       value,
-      metadata.templateKey, metadata.lunaInvoice,
+      groupIndex,
+      metadata.templateKey,
+      metadata.lunaInvoice,
     );
+  };
 
   const currentImage = gallery[imageIndex] || null;
   const rozet = String(product.badgeTag || "").trim() || null;
@@ -165,16 +193,35 @@ export default function ProductDetailExperience({
         })
       : null;
   const miktarBilgisi = isService ? null : birimFiyatBilgisi(product.metadata, fiyatTutar);
-  const stockQuantity = selectedVariant?.stockQuantity ?? product.stockQuantity ?? null;
-  const stockStatus =
-    stockQuantity === 0
+  const allVariantsOutOfStock = variants.length > 0 && !variants.some(variantIsInStock);
+  const stockQuantity = selectedVariant
+    ? (selectedVariant.stockQuantity ?? null)
+    : allVariantsOutOfStock
+      ? 0
+      : variants.length > 0
+        ? null
+        : (product.stockQuantity ?? null);
+  const stockStatus = selectedVariant
+    ? selectedVariant.stockQuantity === 0
       ? "Tükendi"
-      : selectedVariant?.stockStatus || product.stockStatus || undefined;
+      : selectedVariant.stockStatus || product.stockStatus || undefined
+    : allVariantsOutOfStock
+      ? "Tükendi"
+      : variants.length > 0
+        ? product.stockStatus || undefined
+        : product.stockQuantity === 0
+          ? "Tükendi"
+          : product.stockStatus || undefined;
   const tukendi =
-    stockQuantity === 0 ||
-    String(stockStatus || "")
-      .toLocaleLowerCase("tr-TR")
-      .includes("tükendi");
+    !isService &&
+    (variants.length > 0
+      ? selectedVariant
+        ? !variantIsInStock(selectedVariant)
+        : allVariantsOutOfStock
+      : stockQuantity === 0 ||
+        String(stockStatus || "")
+          .toLocaleLowerCase("tr-TR")
+          .includes("tükendi"));
   const fulfillmentRegion = String(product.fulfillmentRegion || "").trim();
   const storeLocationLabel = productLocationLabel({
     neighborhoodName: storeNeighborhoodName,
@@ -201,14 +248,32 @@ export default function ProductDetailExperience({
   );
 
   return (
-    <main className="min-h-screen bg-[#0c0d10] px-4 py-6 text-[#f4f1ea] sm:px-6 sm:py-10">
+    <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-4 py-6 text-[#F7FBFF] sm:px-6 sm:py-8">
       <section className="mx-auto w-full max-w-[1120px]">
-        <Link
-          href={storeUrl}
-          className="mb-5 inline-flex rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-extrabold text-white/70 transition hover:border-blue-500/30 hover:text-white"
-        >
-          ← {storeName} vitrinine dön
-        </Link>
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#294D88]/55 bg-[#0B1730]/95 px-3.5 py-3 shadow-[0_14px_32px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:px-4">
+          <Link
+            href={storeUrl}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF]"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 text-sm font-extrabold text-[#57B7FF]">
+              {(storeName.trim().charAt(0) || "V").toLocaleUpperCase("tr-TR")}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-extrabold leading-tight text-[#F7FBFF] sm:text-[15px]">
+                {storeName}
+              </span>
+              <span className="block truncate text-[11px] font-semibold text-[#A9BBDA]">
+                {storeLocationLabel || "Mağaza Vitrini"}
+              </span>
+            </span>
+          </Link>
+          <Link
+            href={storeUrl}
+            className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#147DFF] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(20,125,255,0.65)] transition hover:bg-[#0B5FD7]"
+          >
+            ← Vitrine Dön
+          </Link>
+        </header>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)]">
           <div className={`rounded-3xl ${vitrinGorunum.yuzey.panel} p-2.5`}>
@@ -271,6 +336,9 @@ export default function ProductDetailExperience({
               selectedOptions={selectedOptions}
               onSelectOption={selectOption}
               isOptionAvailable={isOptionAvailable}
+              variantSelectionError={variantSelectionAlert}
+              variantSectionId="detail-variant-selector"
+              highlightVariantSelector={Boolean(variantSelectionAlert)}
               stockStatus={stockStatus}
               stockQuantity={stockQuantity}
               facts={visibleDetailFacts}
@@ -288,6 +356,12 @@ export default function ProductDetailExperience({
                     storeSlug={storeSlug}
                     productSlug={productSlug}
                     clickLocation="product_detail"
+                    onClick={(event) => {
+                      if (requiresVariantSelection) {
+                        event.preventDefault();
+                        triggerVariantSelectionWarning();
+                      }
+                    }}
                     className={`flex min-h-12 items-center justify-center rounded-xl px-5 text-center text-sm font-extrabold ${vitrinGorunum.buton.whatsapp}`}
                   >
                     {isService ? "WhatsApp’tan hizmeti sor" : "WhatsApp’tan ürünü sor"}
@@ -323,6 +397,9 @@ export default function ProductDetailExperience({
                   selectedVariantText={selectedVariantText}
                   selectedVariantId={selectedVariant?.id ?? null}
                   stockQuantity={stockQuantity}
+                  requiresVariantSelection={requiresVariantSelection}
+                  variantSelectionPrompt={variantPromptText}
+                  onRequireVariantSelection={triggerVariantSelectionWarning}
                   cartEnabled={!isService && !tukendi}
                   cartDisabledReason={
                     isService

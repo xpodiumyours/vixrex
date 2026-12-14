@@ -1,6 +1,14 @@
 import type { ProductAttributeValue } from "@/lib/productRichData";
-import { kartDegerlendir, type KartDurumu } from "@/lib/faturaKartDurumu";
-import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
+import { durumBilgisi, kartDegerlendir, type KartDurumu } from "@/lib/faturaKartDurumu";
+import { faturaKatalogMetadatasi, faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
+import {
+  bedensizTemizUrunAdi,
+  faturaBedenGrupAnahtari,
+  faturaVaryantiOlustur,
+  faturaVaryantlariniBirlestir,
+  gecerliBedenMi,
+  kokModelKoduCoz,
+} from "@/lib/faturaKokModel";
 
 export interface CeliskiBilgisi {
   dayanak: "kod" | "barkod" | "ad";
@@ -172,7 +180,7 @@ export function trFiyatSayiYaz(n: number): string {
 
 export function paraYaz(n: number | null): string {
   if (n === null) return "—";
-  return `${trFiyatSayiYaz(n)} TL`;
+  return `${trFiyatSayiYaz(n)} ₺`;
 }
 
 export function fiyatSayisi(ham: string): number | null {
@@ -207,6 +215,166 @@ export function faturaSatiriDurumunuHazirla(
   };
 }
 
+export interface BedenGrupSatirOzeti {
+  index: number;
+  beden: string;
+  adet: number | null;
+  birim: string;
+  alisBirimFiyat: number | null;
+  stok: string;
+}
+
+export interface FaturaKartGrubu {
+  anahtar: string;
+  kanonikIndex: number;
+  indeksler: number[];
+  cokluBeden: boolean;
+  temizBaslik: string;
+  renk: string;
+  toplamAdet: number | null;
+  enYuksekAlisFiyati: number | null;
+  hepsiOnayli: boolean;
+  sonuc: KartDurumu;
+  bedenSatirlari: BedenGrupSatirOzeti[];
+}
+
+export function faturaSatirlariniGrupla(satirlar: readonly SatirDurumu[]): FaturaKartGrubu[] {
+  const grupIndeksleri = new Map<string, number[]>();
+  const siraliAnahtarlar: string[] = [];
+
+  satirlar.forEach((satir, index) => {
+    const grupAnahtari = faturaBedenGrupAnahtari(satir);
+    const anahtar = grupAnahtari ? `g:${grupAnahtari}` : `s:${index}`;
+    const mevcut = grupIndeksleri.get(anahtar);
+    if (mevcut) {
+      mevcut.push(index);
+    } else {
+      grupIndeksleri.set(anahtar, [index]);
+      siraliAnahtarlar.push(anahtar);
+    }
+  });
+
+  return siraliAnahtarlar.map((anahtar) => {
+    const indeksler = grupIndeksleri.get(anahtar) ?? [0];
+    const kanonikIndex = indeksler[0];
+    const kanonik = satirlar[kanonikIndex];
+    const cokluBeden = indeksler.length > 1;
+    const katalog = kanonik.katalog;
+    const renk = (katalog?.varyant || kanonik.varyant || "").trim();
+
+    const temizBaslik = cokluBeden
+      ? faturaUrunBasliginiZenginlestir(
+          bedensizTemizUrunAdi(katalog?.resmiAd || kanonik.ad, kanonik.beden),
+          { varyant: renk, gramaj: katalog?.gramaj },
+        ) ||
+        bedensizTemizUrunAdi(katalog?.resmiAd || kanonik.ad, kanonik.beden) ||
+        kanonik.ad ||
+        "Ürün Kartı"
+      : faturaUrunBasliginiZenginlestir(katalog?.resmiAd || kanonik.ad, {
+          varyant: renk,
+          beden: katalog?.beden || kanonik.beden,
+          gramaj: katalog?.gramaj,
+        }) ||
+        katalog?.resmiAd ||
+        kanonik.ad ||
+        "Ürün Kartı";
+
+    const adetler = indeksler.map((idx) => satirlar[idx].adet).filter((v): v is number => v !== null);
+    const toplamAdet = adetler.length > 0 ? adetler.reduce((toplam, d) => toplam + d, 0) : null;
+
+    const alislar = indeksler
+      .map((idx) => satirlar[idx].alisBirimFiyat)
+      .filter((v): v is number => v !== null && Number.isFinite(v));
+    const enYuksekAlisFiyati = alislar.length > 0 ? Math.max(...alislar) : null;
+
+    const hepsiOnayli = indeksler.every((idx) => satirlar[idx].onayli);
+    const sonuclar = indeksler.map((idx) => satirlar[idx].sonuc);
+    const sonuc: KartDurumu = sonuclar.every((s) => s === "kanitli")
+      ? "kanitli"
+      : sonuclar.find((s) => s === "celiski") ?? sonuclar.find((s) => s !== "kanitli") ?? kanonik.sonuc;
+
+    const bedenSatirlari: BedenGrupSatirOzeti[] = indeksler.map((idx) => {
+      const s = satirlar[idx];
+      return {
+        index: idx,
+        beden: (s.beden || s.katalog?.beden || "").trim(),
+        adet: s.adet,
+        birim: (s.birim ?? "").trim(),
+        alisBirimFiyat: s.alisBirimFiyat,
+        stok: s.stok,
+      };
+    });
+
+    return {
+      anahtar,
+      kanonikIndex,
+      indeksler,
+      cokluBeden,
+      temizBaslik,
+      renk,
+      toplamAdet,
+      enYuksekAlisFiyati,
+      hepsiOnayli,
+      sonuc,
+      bedenSatirlari,
+    };
+  });
+}
+
+export function grupEksikleriVeAdayi(
+  grup: FaturaKartGrubu,
+  satirlar: readonly SatirDurumu[],
+  degerlendirmeler: ReadonlyArray<ReturnType<typeof kartDegerlendir>>,
+): {
+  bekleyenAdayIndeksler: number[];
+  ilkBirlestirmeAdayi: { id: string; ad: string } | null;
+  bilgiEksikleri: string[];
+  uyariDetay: string;
+} {
+  const bekleyenAdayIndeksler = grup.indeksler.filter((idx) =>
+    Boolean(satirlar[idx]?.birlestirmeAdayi && !satirlar[idx]?.urunId),
+  );
+  const ilkBirlestirmeAdayi =
+    bekleyenAdayIndeksler.length > 0
+      ? (satirlar[bekleyenAdayIndeksler[0]]?.birlestirmeAdayi ?? null)
+      : null;
+  const bilgiEksikleri = [
+    ...new Set(grup.indeksler.flatMap((idx) => degerlendirmeler[idx]?.bilgiEksikleri ?? [])),
+  ];
+  const uyariDetay =
+    grup.indeksler.map((idx) => durumBilgisi(satirlar[idx]).detay).find(Boolean) ?? "";
+  return {
+    bekleyenAdayIndeksler,
+    ilkBirlestirmeAdayi,
+    bilgiEksikleri,
+    uyariDetay,
+  };
+}
+
+export function faturaSatirlarinaKarUygula(
+  satirlar: readonly SatirDurumu[],
+  karYuzdesi: string | number,
+): SatirDurumu[] {
+  const oran = Math.max(0, Number(karYuzdesi) || 0);
+  const gruplar = faturaSatirlariniGrupla(satirlar);
+  const grupFiyati = new Map<number, string>();
+
+  for (const grup of gruplar) {
+    if (grup.enYuksekAlisFiyati === null) continue;
+    const hesap = Math.round(grup.enYuksekAlisFiyati * (1 + oran / 100) * 100) / 100;
+    const bicimli = trFiyatSayiYaz(hesap);
+    for (const idx of grup.indeksler) {
+      grupFiyati.set(idx, bicimli);
+    }
+  }
+
+  return satirlar.map((satir, idx) => {
+    const yeniFiyat = grupFiyati.get(idx);
+    if (yeniFiyat === undefined) return satir;
+    return { ...satir, satisFiyati: yeniFiyat, onayli: false };
+  });
+}
+
 export function faturaUrunIstekGirdisi(
   satir: SatirDurumu,
   sira: number,
@@ -217,8 +385,32 @@ export function faturaUrunIstekGirdisi(
 ) {
   const satisFiyati = fiyatSayisi(satir.satisFiyati);
   const katalog = satir.katalog;
+  const aktifBeden = (satir.beden || katalog?.beden || "").trim();
+  const aktifRenk = (satir.varyant || katalog?.varyant || "").trim();
+  const kokModel = kokModelKoduCoz(satir.model, aktifBeden);
+  const hamAd = katalog?.resmiAd || satir.ad || satir.model || satir.barkod || satir.hamSatir || "";
+  const cokluVaryant = (katalog?.urunVaryantlari?.length ?? 0) > 1;
+  const urunAdi = cokluVaryant ? bedensizTemizUrunAdi(hamAd, aktifBeden) : hamAd;
+  const tabanVaryantlar = (katalog?.urunVaryantlari ?? []).map((varyant) => ({
+    id: varyant.id,
+    options: Object.fromEntries(varyant.secenekler.map((secenek) => [secenek.key, secenek.value])),
+    barcode: varyant.barkod || undefined,
+    imageUrls: varyant.gorseller,
+  }));
+  const varyantlar = gecerliBedenMi(aktifBeden)
+    ? faturaVaryantlariniBirlestir(tabanVaryantlar, [
+        faturaVaryantiOlustur({
+          renk: aktifRenk,
+          beden: aktifBeden,
+          model: satir.model,
+          barkod: satir.barkod,
+          stok: stokSayisi(satir.stok),
+          satisFiyati,
+        }),
+      ])
+    : tabanVaryantlar;
   return {
-    name: katalog?.resmiAd || satir.ad || satir.model || satir.barkod || satir.hamSatir,
+    name: urunAdi,
     description: katalog?.aciklama ?? "",
     priceText: satisFiyati === null ? "" : `${trFiyatSayiYaz(satisFiyati)} TL`,
     categoryId: satir.kategoriId,
@@ -239,18 +431,14 @@ export function faturaUrunIstekGirdisi(
     ownerApproved: satir.onayli,
     yayinIstegi,
     purchasePriceAmount: satir.alisBirimFiyat ?? undefined,
+    ...(kokModel ? { kokModelKodu: kokModel } : {}),
     metadata: (() => {
       return {
-        ...(satir.model ? { identifiers: { sku: satir.model } } : {}),
+        ...(satir.model ? { identifiers: { sku: cokluVaryant && kokModel ? kokModel : satir.model } } : {}),
         ...(katalog ? faturaKatalogMetadatasi(katalog) : {}),
       };
     })(),
-    variants: (katalog?.urunVaryantlari ?? []).map((varyant) => ({
-      id: varyant.id,
-      options: Object.fromEntries(varyant.secenekler.map((secenek) => [secenek.key, secenek.value])),
-      barcode: varyant.barkod || undefined,
-      imageUrls: varyant.gorseller,
-    })),
+    variants: varyantlar,
     sortOrder: sira,
   };
 }

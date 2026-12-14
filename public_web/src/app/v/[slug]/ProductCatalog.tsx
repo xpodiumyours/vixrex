@@ -38,6 +38,7 @@ import {
   buildProductCardFacts,
   eskiFiyatYazisi,
   kartRozeti,
+  productCardSizePills,
   productPhotoCountBadge,
   productVariantCount,
   productVariantLabel,
@@ -389,7 +390,10 @@ export default function ProductCatalog({
           const tone = stockTone(stockStatus);
           const variantLabel = isService
             ? null
-            : productVariantLabel(product.variants, metadata.templateKey);
+            : productVariantLabel(product.variants, metadata.templateKey, metadata.lunaInvoice);
+          const sizePills = isService
+            ? []
+            : productCardSizePills(product.variants, metadata.templateKey, metadata.lunaInvoice);
           const fulfillmentRegion = String(product.fulfillmentRegion || "").trim();
           const fulfillmentMapUrl = productLocationMapUrl(fulfillmentRegion);
           const storeLocationInput =
@@ -457,7 +461,10 @@ export default function ProductCatalog({
           const priceText =
             fiyatTutar != null ? tutarYazisi(fiyatTutar) : String(product.price || "").trim();
           const hasVariants =
-            !isService && productVariantCount(product.variants, metadata.templateKey) > 1;
+            !isService &&
+            (metadata.lunaInvoice
+              ? productVariantCount(product.variants, metadata.templateKey, true) > 1
+              : productVariantCount(product.variants, metadata.templateKey) > 1);
           const stokSinirinda = maxQuantity != null && totalProductCartQty >= maxQuantity;
           const whatsappAskUrl = productWhatsappUrl(
             whatsappBaseUrl,
@@ -587,6 +594,27 @@ export default function ProductCatalog({
                               <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
                             </svg>
                             <span className="truncate">{cardFacts.resmiKatalogRozeti}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {!isService && sizePills.length > 1 ? (
+                      <div className="flex flex-wrap items-center gap-1 pt-0.5" aria-label="Beden seçenekleri">
+                        {sizePills.slice(0, 6).map((pill) => (
+                          <span
+                            key={pill.label}
+                            className={`rounded-md border px-1.5 py-0.5 text-[9px] font-bold leading-none sm:text-[10px] ${
+                              pill.available
+                                ? "border-blue-400/25 bg-[#0B1730] text-slate-200"
+                                : "border-white/5 bg-white/[0.02] text-slate-500 line-through opacity-50"
+                            }`}
+                          >
+                            {pill.label}
+                          </span>
+                        ))}
+                        {sizePills.length > 6 ? (
+                          <span className="text-[9px] font-bold text-slate-400 sm:text-[10px]">
+                            +{sizePills.length - 6}
                           </span>
                         ) : null}
                       </div>
