@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { sahipDogrula } from "@/lib/ownerGuard";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { blogSeoAnalizi, blogYayinEngelleri, type BlogSeoInput } from "@/lib/blogSeo";
@@ -19,6 +19,22 @@ import { blogSlugUret } from "@/lib/blogSlug";
  * seoErrors yok sayılır. Aksi hâlde puanı tarayıcı belirler ve saklanan
  * "standart" hiçbir şeyi ölçmez.
  */
+
+function makaleVeSitemapOnbelleginiYenile(slug: string, articleSlug?: string): void {
+  try {
+    revalidateTag(`store-${slug}`, { expire: 0 });
+    if (articleSlug) {
+      revalidateTag(`article-${slug}-${articleSlug}`, { expire: 0 });
+    }
+    revalidateTag("sitemap", { expire: 0 });
+    revalidatePath("/sitemap.xml");
+  } catch (hata) {
+    console.warn(
+      "[articles] onbellek yenileme uyarisi:",
+      hata instanceof Error ? hata.message : String(hata),
+    );
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +100,7 @@ export async function GET(request: NextRequest) {
 }
 
 const SEO_ALANLARI =
-  "title, summary, content, cover_image_url, target_topic, target_city";
+  "slug, title, summary, content, cover_image_url, target_topic, target_city";
 
 function seoGirdisi(alanlar: {
   title?: unknown;
@@ -290,12 +306,12 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  if (typeof updatePayload.status === "string") {
-    revalidateTag(`store-${slug}`, { expire: 0 });
-    if (articleSlug) {
-      revalidateTag(`article-${slug}-${articleSlug}`, { expire: 0 });
-    }
-  }
+  const mevcutSlug =
+    typeof (mevcut as { slug?: unknown }).slug === "string"
+      ? ((mevcut as { slug?: string }).slug ?? "").trim()
+      : "";
+  const hedefSlug = articleSlug || mevcutSlug;
+  makaleVeSitemapOnbelleginiYenile(slug, hedefSlug);
 
   return NextResponse.json({ tamam: true });
 }
@@ -309,6 +325,8 @@ export async function DELETE(request: NextRequest) {
   }
 
   const articleId = typeof govde.articleId === "string" ? govde.articleId.trim() : "";
+  const articleSlug =
+    typeof govde.articleSlug === "string" ? govde.articleSlug.trim() : "";
   // Alan adı üç API'de aynı: `slug`. Burada `storeSlug` yazıyordu —
   // aynı kavramın iki farklı adı arayüzü yazan kişiyi yanıltır.
   const slug = typeof govde.slug === "string" ? govde.slug.trim() : "";
@@ -339,6 +357,8 @@ export async function DELETE(request: NextRequest) {
       { status: 500 }
     );
   }
+
+  makaleVeSitemapOnbelleginiYenile(slug, articleSlug);
 
   return NextResponse.json({ tamam: true });
 }

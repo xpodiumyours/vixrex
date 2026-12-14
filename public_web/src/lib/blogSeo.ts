@@ -19,8 +19,34 @@ export const BLOG_OZET_EN_AZ = 80;
 export const BLOG_OZET_EN_FAZLA = 160;
 export const BLOG_EN_AZ_KELIME = 300;
 
+const HTML_VARLIKLARI: Record<string, string> = {
+  "&nbsp;": " ",
+  "&amp;": "&",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&#x27;": "'",
+};
+
+const GERCEK_HTML_ETIKET_DESENI =
+  /<\s*\/?\s*(?:p|div|span|a|h[1-6]|ul|ol|li|strong|em|b|i|u|s|br|hr|blockquote|code|pre|table|thead|tbody|tfoot|tr|th|td|caption|colgroup|col|img|figure|figcaption|section|article|aside|header|footer|main|nav|mark|small|sub|sup|time|details|summary|dl|dt|dd|cite|q|abbr|address|del|ins|kbd|samp|var|wbr|ruby|rt|rp|button|label|input|select|option|textarea|form|fieldset|legend)\b[^>]*>/gi;
+
+export function duzMetinCikar(metin: string): string {
+  if (!metin) return "";
+
+  return metin
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(
+      /<(script|style|noscript|template|svg|iframe)\b[^>]*>[\s\S]*?<\/\1>/gi,
+      " "
+    )
+    .replace(GERCEK_HTML_ETIKET_DESENI, " ")
+    .replace(/&(nbsp|amp|quot|#39|#x27);/gi, (m) => HTML_VARLIKLARI[m.toLowerCase()] ?? m)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function blogKelimeSayisi(metin: string): number {
-  const temiz = metin.trim();
+  const temiz = duzMetinCikar(metin);
   return temiz ? temiz.split(/\s+/).length : 0;
 }
 
@@ -108,7 +134,7 @@ export function blogSeoAnalizi(input: BlogSeoInput): BlogSeoResult {
     recommendations.push("Yazıya bir kapak fotoğrafı ekleyin.");
   }
 
-  const searchText = `${title} ${content}`.toLocaleLowerCase("tr-TR");
+  const searchText = `${title} ${duzMetinCikar(content)}`.toLocaleLowerCase("tr-TR");
   if (!topic) {
     recommendations.push("Hedef anahtar kelime belirleyin.");
   } else if (searchText.includes(topic)) {

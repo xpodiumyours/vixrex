@@ -5,7 +5,8 @@ import Image from "next/image";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { sanitizeHtml } from "@/lib/sanitize";
-import { buildSiteUrl, getSiteUrl, isExternalHttpUrl } from "@/lib/siteUrl";
+import { duzMetinCikar } from "@/lib/blogSeo";
+import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 
 export const revalidate = 900; // Enable 5-minute ISR
@@ -22,6 +23,7 @@ interface ArticleRow {
   cover_image_url: string | null;
   article_type: string | null;
   target_city: string | null;
+  target_topic: string | null;
   published_at: string | null;
   created_at: string;
   updated_at: string | null;
@@ -34,50 +36,37 @@ interface ArticleRow {
   };
 }
 
-function sanitizeExternalLinks(htmlContent: string): string {
-  if (!htmlContent) return "";
-  
-  // Replace standard anchor tags targeting external URLs with nofollow ugc attributes
-  return htmlContent.replace(/<a\s+([^>]*?)href="([^"]+?)"([^>]*?)>/gi, (match, prefix, href, suffix) => {
-    const isExternal = isExternalHttpUrl(href);
-    if (isExternal) {
-      if (/rel=/i.test(match)) {
-        // Append ugc and nofollow to existing rel
-        return match.replace(/rel="([^"]+?)"/i, 'rel="$1 ugc nofollow"');
-      } else {
-        return `<a ${prefix}href="${href}"${suffix} rel="ugc nofollow">`;
-      }
-    }
-    return match;
-  });
-}
-
 // Convert plain text paragraph breaks into HTML paragraphs for better formatting
 function formatContent(text: string): string {
   if (!text) return "";
-  
-  // First sanitize the raw text/HTML against XSS vulnerabilities
+
   const sanitizedInput = sanitizeHtml(text);
 
-  // If it's already HTML (contains tag structures), just return sanitized
-  if (sanitizedInput.includes("<p>") || sanitizedInput.includes("<br") || sanitizedInput.includes("</div>")) {
-    return sanitizeExternalLinks(sanitizedInput);
+  if (
+    sanitizedInput.includes("<p>") ||
+    sanitizedInput.includes("<p ") ||
+    sanitizedInput.includes("<br") ||
+    sanitizedInput.includes("<h2>") ||
+    sanitizedInput.includes("<h3>") ||
+    sanitizedInput.includes("<h4>") ||
+    sanitizedInput.includes("<ul>") ||
+    sanitizedInput.includes("<ol>") ||
+    sanitizedInput.includes("<blockquote>")
+  ) {
+    return sanitizedInput;
   }
 
-  // Otherwise, split by double newlines and wrap in paragraphs
-  const paragraphs = sanitizedInput
+  return sanitizedInput
     .split(/\n\s*\n/)
     .map(p => `<p class="mb-4 leading-relaxed">${p.replace(/\n/g, "<br />")}</p>`)
     .join("");
-
-  return sanitizeExternalLinks(paragraphs);
 }
 
 async function _getArticleData(slug: string, articleSlug: string) {
   const { data: article, error } = await supabase
     .from("store_articles")
     .select(
-      "slug, title, summary, content, cover_image_url, article_type, target_city, published_at, created_at, updated_at, store:stores(name, logo_url, slug, is_demo)",
+      "slug, title, summary, content, cover_image_url, article_type, target_city, target_topic, published_at, created_at, updated_at, store:stores(name, logo_url, slug, is_demo)",
     )
     .eq("store_slug", slug)
     .eq("slug", articleSlug)
@@ -107,7 +96,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   if (!article) return {};
 
   const title = `${article.title} - ${article.store.name} | Vixrex`;
-  const description = article.summary || article.content.substring(0, 150);
+  const description = article.summary?.trim() || duzMetinCikar(article.content).substring(0, 150);
   const image = article.cover_image_url || "";
 
   return {
@@ -148,6 +137,12 @@ export default async function ArticleDetailPage(props: PageProps) {
     });
   };
 
+  const coverImage = article.cover_image_url?.trim() || "";
+  const storeLogo = article.store.logo_url?.trim() || "";
+  const targetCity = article.target_city?.trim() || "";
+  const targetTopic = article.target_topic?.trim() || "";
+  const descriptionText = article.summary?.trim() || duzMetinCikar(article.content).substring(0, 150);
+
   // BlogPosting Schema Markup
   const jsonLd = {
     "@context": "https://schema.org",
@@ -157,14 +152,32 @@ export default async function ArticleDetailPage(props: PageProps) {
       "@id": articleUrl,
     },
     "headline": article.title,
-    "image": article.cover_image_url,
+    ...(coverImage ? { "image": coverImage } : {}),
     "datePublished": article.published_at || article.created_at,
-    "dateModified": article.updated_at,
-    "description": article.summary || article.content.substring(0, 150),
+    "dateModified": article.updated_at || article.published_at || article.created_at,
+    "description": descriptionText,
+    "inLanguage": "tr-TR",
+    ...(targetCity
+      ? {
+          "spatialCoverage": {
+            "@type": "Place",
+            "name": targetCity,
+          },
+        }
+      : {}),
+    ...(targetTopic
+      ? {
+          "about": {
+            "@type": "Thing",
+            "name": targetTopic,
+          },
+        }
+      : {}),
     "author": {
       "@type": "Organization",
       "name": article.store.name,
-      "logo": article.store.logo_url,
+      "url": buildSiteUrl(`/v/${article.store.slug}`),
+      ...(storeLogo ? { "logo": storeLogo } : {}),
     },
     "publisher": {
       "@type": "Organization",
@@ -284,7 +297,7 @@ export default async function ArticleDetailPage(props: PageProps) {
             </div>
 
             <div
-              className="space-y-4 whitespace-pre-wrap border-t border-white/8 pt-6 text-sm leading-relaxed text-white/70 sm:text-base"
+              className="space-y-4 border-t border-white/8 pt-6 text-sm leading-relaxed text-white/70 sm:text-base [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:text-white [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-slate-100 [&_p]:mb-4 [&_p]:leading-relaxed [&_ul]:mb-5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-2 [&_ol]:mb-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-2 [&_li::marker]:text-[#57B7FF] [&_strong]:font-bold [&_strong]:text-white [&_a]:font-semibold [&_a]:text-[#57B7FF] [&_a]:underline [&_a]:decoration-[#57B7FF]/50 [&_a]:underline-offset-4 hover:[&_a]:text-sky-300"
               dangerouslySetInnerHTML={{ __html: formattedHtml }}
             />
           </article>

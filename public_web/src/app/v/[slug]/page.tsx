@@ -17,6 +17,7 @@ import {
 } from "@/lib/products";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
+import { qrSvgDataUriUret } from "@/lib/qrCode";
 import { getVitrinCopy, normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import {
   formatTodayLine,
@@ -650,6 +651,7 @@ export default async function StorePage(props: PageProps) {
 
   const siteUrl = getSiteUrl();
   const publicUrl = buildSiteUrl(`/v/${store.slug}`);
+  const qrCodeSrc = await qrSvgDataUriUret(publicUrl);
   const heroImage = store.shelf_image_url || "";
   const hasPhysicalLocation =
     store.address && store.latitude != null && store.longitude != null;
@@ -774,6 +776,12 @@ export default async function StorePage(props: PageProps) {
     ? toOpeningHoursSpecification(weekMap)
     : undefined;
 
+  const schemaDescription =
+    store.description?.trim() || store.corporate_bio?.trim() || "";
+  const schemaImage =
+    store.shelf_image_url?.trim() || store.logo_url?.trim() || "";
+  const schemaLogo = store.logo_url?.trim() || "";
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -782,9 +790,9 @@ export default async function StorePage(props: PageProps) {
         "@id": `${publicUrl}#store`,
         name: store.name,
         branchCode: canonicalBranchCode,
-        description: store.description || store.corporate_bio,
-        image: store.shelf_image_url || store.logo_url,
-        logo: store.logo_url,
+        ...(schemaDescription ? { description: schemaDescription } : {}),
+        ...(schemaImage ? { image: schemaImage } : {}),
+        ...(schemaLogo ? { logo: schemaLogo } : {}),
         telephone: phoneDigitsForSchema ? `+${phoneDigitsForSchema}` : undefined,
         url: publicUrl,
         address:
@@ -814,7 +822,7 @@ export default async function StorePage(props: PageProps) {
         "@id": `${publicUrl}#webpage`,
         url: publicUrl,
         name: `${store.name} | Vixrex`,
-        description: store.description || store.corporate_bio,
+        ...(schemaDescription ? { description: schemaDescription } : {}),
       },
       ...(visibleProducts.length > 0
         ? [
@@ -873,6 +881,7 @@ export default async function StorePage(props: PageProps) {
         workingHoursWeek={workingHoursWeek}
         googleBusinessLink={store.google_business_link}
         publicUrl={publicUrl}
+        qrCodeSrc={qrCodeSrc}
         whatsappUrl={whatsappActionUrl}
         instagramUrl={instagramUrl}
         websiteUrl={websiteUrl}

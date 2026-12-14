@@ -1,17 +1,36 @@
 import { NextResponse } from "next/server";
 import { buildSiteUrl } from "@/lib/siteUrl";
 
+const AI_ARAMA_BOTLARI = [
+  "OAI-SearchBot",
+  "ChatGPT-User",
+  "GPTBot",
+  "PerplexityBot",
+  "ClaudeBot",
+  "Google-Extended",
+  "Applebot-Extended",
+] as const;
+
+const ORTAK_ERISIM_KURALLARI = [
+  "Allow: /",
+  "Disallow: /app",
+  "Disallow: /giris",
+  "Disallow: /kayit",
+  "Disallow: /sifre-sifirla",
+  "Disallow: /hesap-bagla",
+  "Disallow: /v/*/randevu/*",
+  "Disallow: /v/*/blog-yonetim",
+  "Disallow: /v/*/randevu-yonetim",
+  "Disallow: /api/*",
+  "Disallow: /rent-demo",
+].join("\n");
+
 export function GET() {
-  const robots = `User-agent: *
-Allow: /
-Disallow: /app
-Disallow: /giris
-Disallow: /kayit
-Disallow: /sifre-sifirla
-Disallow: /hesap-bagla
-Disallow: /v/*/randevu/*
-Disallow: /api/*
-Disallow: /rent-demo
+  const botBloklari = ["*", ...AI_ARAMA_BOTLARI].map(
+    (bot) => `User-agent: ${bot}\n${ORTAK_ERISIM_KURALLARI}`,
+  );
+
+  const robots = `${botBloklari.join("\n\n")}
 
 Sitemap: ${buildSiteUrl("/sitemap.xml")}
 Sitemap: ${buildSiteUrl("/sitemap-yerel.xml")}
