@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Yardım ve Destek | Vixrex",
@@ -8,33 +9,51 @@ export const metadata: Metadata = {
 };
 
 
-const SORULAR = [
+type YardimSorusu = {
+  soru: string;
+  cevap: string;
+  ekBaglanti?: {
+    etiket: string;
+    href: string;
+  };
+};
+
+const SORULAR: readonly YardimSorusu[] = [
+  {
+    soru: "Vixrex nasıl çalışır?",
+    cevap:
+      "Toptancı fişini veya faturanı yüklediğinde ürün kodlarından üretici ve 1–3 resmî ürün fotoğrafı çözülerek ürün kartların hazırlanır. İşletme adı, kapak, WhatsApp ve açık adres gibi 6 temel bilgiyi tamamlayıp Yayınla'ya bastığında mağaza tanıtımın, ürün rehberin, ilçe-marka satış noktası sayfan ve Google ürün rafın vitrininle birlikte kurulur.",
+  },
   {
     soru: "Vitrin nasıl yayınlanır?",
     cevap:
-      "Vitrinim sayfasında işletme bilgilerini doldur, yasal onayları işaretle ve Yayınla düğmesine bas. Yayından sonra işletmene özel web bağlantısı oluşur.",
+      "Vitrinim sayfasında işletme adı, kapak, WhatsApp ve açık adres dahil 6 temel bilgiyi doldurup Yayınla düğmesine bas. Kalıcı mağaza adresin ve paylaşılabilir QR kodun açılır; Hakkımızda, SSS ve ürün rehberin vitrinine yerleşir.",
   },
   {
     soru: "Ürünleri nasıl eklerim?",
     cevap:
-      "Vitrinim içindeki Ürün Yönetimi bölümünden ürünlerini tek tek ekleyebilir veya CSV/Excel dosyasıyla toplu yükleyebilirsin.",
+      "Vitrinim içindeki Ürün Yönetimi bölümünden toptancı fişi veya faturası yükleyerek ürün kodlarından resmî fotoğraflı ürün kartları oluşturabilir, alış fiyatı, VKN ve iskontoyu gizli tutarak tek tek veya CSV/Excel dosyasıyla toplu ürün ekleyebilirsin.",
   },
   {
     soru: "Müşteriler vitrinimi nasıl görür?",
     cevap:
-      "Yayınlanan vitrini herkese açık web bağlantısı ve QR koduyla paylaşabilirsin. Yayındaki vitrinler Keşfet bölümünde de listelenir.",
+      "Yayınlanan vitrini kalıcı web bağlantısı ve QR kod ile paylaşabilirsin. Ayrıca vitrinin ve ürünlerin Keşfet bölümünde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri 2 Saat Rafta Ayırt, WhatsApp tek tık beden/stok teyidi ve açık adres yol tarifi ile doğrudan dükkânına gelir.",
   },
   {
     soru: "Randevu sistemi nasıl çalışır?",
     cevap:
-      "Randevu özelliğini destekleyen kategorilerde randevu ayarlarını açabilirsin. Gelen talepleri Randevu Yönetimi sayfasından onaylayabilir veya reddedebilirsin.",
+      "Randevu özelliğini destekleyen kategorilerde randevu ayarlarını açabilirsin. Gelen talepleri Randevu Yönetimi sayfasından onaylayabilir veya reddedebilirsin; ürün mağazalarında ise müşteriler 2 Saat Rafta Ayırt ve WhatsApp üzerinden stok teyidi isteyebilir.",
   },
   {
     soru: "Verilerimi nasıl silebilirim?",
     cevap:
-      "Hesap yönetimi sayfasından hesabını ve vitrini silebilirsin. Kişisel verilerinle ilgili ayrıca gizlilik sayfasındaki iletişim adresinden talep oluşturabilirsin.",
+      "Hesap yönetimi sayfasından hesabını ve vitrini silebilirsin. Kişisel verilerinle ilgili ayrıca KVKK Başvuru Formu üzerinden veya destek@vixrex.com adresinden talep oluşturabilirsin.",
+    ekBaglanti: {
+      etiket: "KVKK Başvuru Formunu Aç →",
+      href: "/kvkk-basvuru-formu",
+    },
   },
-] as const;
+];
 
 export default function YardimPage() {
   return (
@@ -63,9 +82,19 @@ export default function YardimPage() {
                   {item.soru}
                   <span className="text-xl text-lp-primary transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                 </summary>
-                <p className="border-t border-lp-border pb-5 pt-4 text-sm font-medium leading-7 text-lp-muted">
-                  {item.cevap}
-                </p>
+                <div className="border-t border-lp-border pb-5 pt-4 text-sm font-medium leading-7 text-lp-muted">
+                  <p>{item.cevap}</p>
+                  {item.ekBaglanti ? (
+                    <p className="mt-2">
+                      <Link
+                        href={item.ekBaglanti.href}
+                        className="font-bold text-lp-primary underline"
+                      >
+                        {item.ekBaglanti.etiket}
+                      </Link>
+                    </p>
+                  ) : null}
+                </div>
               </details>
             ))}
           </div>

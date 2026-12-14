@@ -13,24 +13,28 @@ class HelpSupportScreen extends StatelessWidget {
 
   static const _faqs = <({String q, String a})>[
     (
+      q: 'Vixrex nasıl çalışır?',
+      a: 'Toptancı fişini veya faturanı yüklediğinde ürün kodlarından üretici ve 1–3 resmî ürün fotoğrafı çözülerek ürün kartların hazırlanır. İşletme adı, kapak, WhatsApp ve açık adres gibi 6 temel bilgiyi tamamlayıp Yayınla’ya bastığında mağaza tanıtımın, ürün rehberin, ilçe-marka satış noktası sayfan ve Google ürün rafın vitrininle birlikte kurulur.',
+    ),
+    (
       q: 'Vitrin nasıl yayınlanır?',
-      a: 'Vitrinim sekmesinde işletme bilgilerinizi doldurun, yasal onayları işaretleyin ve Yayınla butonuna basın. Yayın sonrası size özel web linki oluşur.',
+      a: 'Vitrinim sekmesinde işletme adı, kapak, WhatsApp ve açık adres dahil 6 temel bilgiyi doldurun, yasal onayları işaretleyin ve Yayınla butonuna basın. Kalıcı mağaza adresiniz ve QR kodunuz açılır; Hakkımızda, SSS ve ürün rehberiniz vitrininize yerleşir.',
     ),
     (
       q: 'Ürünleri nasıl eklerim?',
-      a: 'Vitrinim içinde Ürün Yönetimi’nden tek tek ekleyebilir, fotoğraftan OCR ile çıkarabilir veya CSV/Excel ile toplu yükleyebilirsiniz.',
+      a: 'Vitrinim içinde Ürün Yönetimi’nden toptancı fişi veya faturası yükleyerek ürün kodlarından resmî fotoğraflı ürün kartları oluşturabilir, alış fiyatı, VKN ve iskontoyu gizli tutarak tek tek veya CSV/Excel ile toplu yükleyebilirsiniz.',
     ),
     (
       q: 'Müşteriler vitrinimi nasıl görür?',
-      a: 'Yayınlanan vitrin herkese açık web linki ve QR kod ile paylaşılır. Keşfet sekmesinde yayınlı vitrinler listelenir.',
+      a: 'Yayınlanan vitrin kalıcı web linki ve QR kod ile paylaşılır. Vitrininiz ve ürünleriniz Keşfet sekmesinde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri 2 Saat Rafta Ayırt ve açık adres yol tarifi ile dükkânınıza gelir.',
     ),
     (
       q: 'Randevu sistemi nasıl çalışır?',
-      a: 'Kuaför ve benzeri kategorilerde randevu ayarlarını açabilirsiniz. Gelen talepleri Randevu Yönetimi’nden onaylayıp WhatsApp ile bilgilendirebilirsiniz.',
+      a: 'Kuaför ve benzeri kategorilerde randevu ayarlarını açabilirsiniz. Gelen talepleri Randevu Yönetimi’nden onaylayıp WhatsApp ile bilgilendirebilirsiniz; ürün mağazalarında ise müşteriler 2 Saat Rafta Ayırt ve WhatsApp üzerinden stok teyidi isteyebilir.',
     ),
     (
       q: 'Verilerimi nasıl silebilirim?',
-      a: 'Gizlilik sayfasındaki veri silme talebi veya hesap silme işlemi ile kişisel verilerinizin silinmesini talep edebilirsiniz.',
+      a: 'Hesap yönetimi ekranından hesabınızı ve vitrininizi silebilirsiniz. Kişisel verilerinizle ilgili ayrıca KVKK Başvuru Formu ve gizlilik sayfasındaki iletişim kanalları üzerinden veri silme talebi oluşturabilirsiniz.',
     ),
   ];
 

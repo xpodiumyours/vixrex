@@ -361,7 +361,7 @@ class _LandingTemplateCatalogState extends State<LandingTemplateCatalog> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
                   child: Text(
-                    '6 farklı kategoride profesyonel, telifsiz görsellerle vitrinini saniyeler içinde oluştur.',
+                    '7 farklı kategoride profesyonel, telifsiz görsellerle vitrinini saniyeler içinde oluştur.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.mutedText,

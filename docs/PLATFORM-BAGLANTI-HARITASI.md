@@ -1,6 +1,6 @@
 # Vixrex platform ve bağlantı navigasyonu (Tek Adres Canlı Harita)
 
-> **Güncel bağlantı envanteri (`2026-12-09`), salt okunur tespit.** Temel kod tabanı: `718b01b`. Bu belge canlı fatura işleminin veya canlı Gemini kotalarının çalışma kanıtı değildir; yalnız kodda doğrulanan bağlantıları ve kuralları gösterir. Kurucunun aktif sohbet talimatı bu belgedeki tüm sınırlardan üstündür ([AGENTS.md](../AGENTS.md)). Makinece okunabilir eşlikçi: [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json).
+> **Güncel bağlantı envanteri (`2026-12-14`), salt okunur tespit.** Temel kod tabanı: `ab34e51`. Bu belge canlı fatura işleminin veya canlı Gemini kotalarının çalışma kanıtı değildir; yalnız kodda doğrulanan bağlantıları ve kuralları gösterir. Kurucunun aktif sohbet talimatı bu belgedeki tüm sınırlardan üstündür ([AGENTS.md](../AGENTS.md)). Makinece okunabilir eşlikçi: [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json).
 
 ---
 
@@ -14,7 +14,7 @@
 
 ---
 
-## 8 Adımlı Uçtan Uca Platform Zinciri (Faturadan Vitrine)
+## 9 Adımlı Uçtan Uca Platform Zinciri (Faturadan Vitrine ve Yerel SEO Ağına)
 
 ```text
 [1] Web / Mobil Giriş (/api/fatura-oku)
@@ -25,7 +25,7 @@
      ▼
 [3] TEK RESMÎ HAT: Google Gemini (@google/genai Interactions API)
      │  interactions.create (background: true) + yerleşik attempt-count-backoff retry
-     │  system_instruction + google_search + url_context + (opsiyonel file_search)
+     │  system_instruction + google_search + url_context + (opsiyonel file_search) + 20+ satırda previous_interaction_id devam turu
      ▼
 [4] Kural 32 Ticari Sır Temizliği (4 Sütunlu Maskeleme)
      │  VKN/TCKN/IBAN/adres/fatura no/özel iskonto kazınır; alış fiyatı esnaf ekranında korunur
@@ -34,13 +34,16 @@
      │  invoice_jobs + invoice_job_lines + invoice_line_evidence + invoice_line_candidates + ürün/beden eşlemesi
      ▼
 [6] Paralel Taslak Hazırlama + Görsel İşleme (sharp -> Cloudflare R2 / shelf-images)
-     │  Görseller SSRF kalkanıyla indirilip sıkıştırılır; yeni kartlar gizli taslaktır
+     │  Resmî 1–3 orijinal görsel SSRF kalkanıyla indirilip sıkıştırılır; yeni kartlar gizli taslaktır
      ▼
 [7] Esnaf Kontrol Masası (/api/fatura-islem — serbest gezinmeli canlı akış)
      │  Esnaf alış fiyatını görerek satış fiyatını, stoğu, kategoriyi ve görselleri onaylar
      ▼
 [8] Yayın Kapısı, Doğrudan Vitrin Düzenle Akışı ve Resmi Google Eşitlemesi
-      /api/fatura-yayinla -> publish_invoice_product -> /v/[slug]?editor=1&fatura=1 + Google Merchant API v1
+     │  /api/fatura-yayinla -> publish_invoice_product -> /v/[slug]?editor=1&fatura=1 + Google Merchant API v1
+     ▼
+[9] Yayın Sonrası Sıfır-Şablon Otomatik Vitrin SEO, SSS, Rehber Yazısı ve İlçe-Marka Ağı
+      after() -> vitrinSeoPriz.ts + blogAsistan.ts -> mağaza SEO/SSS/rehber + /kesfet/yerel/[ilceSlug]/[markaSlug] + /sitemap-yerel.xml
 ```
 
 ### Adımların Teknik ve Sade Karşılıkları
@@ -49,24 +52,26 @@
 |---|---|---|
 | **1. Web / Mobil Giriş** | Esnaf web panelinden veya Flutter mobil uygulamadan en fazla 3 sayfa (toplam 4 MB) fatura fotoğrafı veya PDF gönderir. Dosya uzantısına değil, dosya başındaki gerçek baytlara bakılır. | `public_web/src/app/api/fatura-oku/route.ts` |
 | **2. Yetki, Kota ve Parmak İzi** | Mağaza sahibi çerezi veya mobil düzenleme anahtarı doğrulanır. Saatlik 30 istek sınırı (`consume_assistant_request`) çalışmıyorsa sistem güvenlik gereği 503 ile durur (**fail-closed**). Aynı fatura yeniden yüklenirse SHA-256 parmak izi mevcut sonucu döndürür. | `public_web/src/app/api/fatura-oku/route.ts` |
-| **3. Resmi `@google/genai` Interactions API** | Sistem doğrudan resmi `@google/genai` SDK (`GoogleGenAI`) üzerinden tek bir `interactions.create` çağrısı açar. SDK'nın kendi yerleşik `attempt-count-backoff` retry motoru geçici `429/502/503/504` hatalarını yönetir; `google_search`, `url_context` ve tanımlıysa `file_search` araçlarıyla fatura satırlarını ve resmî üretici kartlarını tek geçişte üretir ve `usage.grounding_tool_count` ile arama sayısını kaydeder. | `public_web/src/lib/faturaPriz.ts` · `public_web/src/lib/faturaArkaPlanIslemi.ts` |
+| **3. Resmi `@google/genai` Interactions API** | Sistem doğrudan resmi `@google/genai` SDK (`GoogleGenAI`) üzerinden `interactions.create` çağrısı açar; 20+ satırlı faturalarda `previous_interaction_id` devam turu kullanır. SDK'nın yerleşik `attempt-count-backoff` retry motoru geçici `429/502/503/504` hatalarını yönetir; `google_search`, `url_context` ve tanımlıysa `file_search` araçlarıyla fatura satırlarını ve resmî üretici kartlarını üretir, `usage.grounding_tool_count` ile arama sayısını kaydeder. | `public_web/src/lib/faturaPriz.ts` · `public_web/src/lib/faturaArkaPlanIslemi.ts` |
 | **4. Kural 32 Ticari Sır Temizliği** | Dönen metin ve nesneler `kural32MetinTemizle` / `kural32NesneTemizle` filtresinden geçer; 4 sütunlu ticari sırlar (toptancı/alıcı kimliği, VKN/TCKN, IBAN, fatura kimliği, özel iskonto/vade) kazınır. Sayısal alış fiyatı (`unit_price`) esnafın kendi `/app/urunler` ekranında kâr marjı hesabı için açıkça gösterilir; yalnızca müşteri vitrininde ve dış beslemelerde gizlenir. | `public_web/src/lib/faturaUrunHazirlama.ts` |
 | **5. Supabase DB Kaydı** | Fatura işlemi (`invoice_jobs`), satırlar (`invoice_job_lines`), kanıt (`invoice_line_evidence`) ve adaylar (`invoice_line_candidates`) kaydedilir. Farklı beden/varyantlar `save_invoice_product` RPC'si içinde ayrıştırılır. | `public_web/src/lib/faturaIslemKaydi.ts` · `supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql` |
-| **6. Paralel Taslak + `sharp` + R2 / `shelf-images`** | Satırlar paralel olarak ürün taslağına dönüştürülür. Görseller SSRF korumalı `faturaGorsel.ts` ve `sharp` ile doğrulanıp `gorselDepo.ts` üzerinden Cloudflare R2'ye (`cdn.vixrex.com` veya `shelf-images` yedeğine) yüklenir. Yeni kartlar `is_visible = false` olarak açılır. | `public_web/src/lib/faturaOtomatikTaslakKaydi.ts` · `public_web/src/lib/faturaGorsel.ts` · `public_web/src/lib/gorselDepo.ts` |
+| **6. Paralel Taslak + `sharp` + R2 / `shelf-images`** | Satırlar paralel olarak ürün taslağına dönüştürülür. Resmî sitedeki 1–3 orijinal ürün görseli (piksel/zemin müdahalesi olmadan) SSRF korumalı `faturaGorsel.ts` ve `sharp` ile doğrulanıp `gorselDepo.ts` üzerinden Cloudflare R2'ye (`cdn.vixrex.com` veya `shelf-images` yedeğine) yüklenir. Yeni kartlar `is_visible = false` olarak açılır. | `public_web/src/lib/faturaOtomatikTaslakKaydi.ts` · `public_web/src/lib/faturaGorsel.ts` · `public_web/src/lib/gorselDepo.ts` |
 | **7. Esnaf Kontrol Masası** | Esnaf tek akışta serbest gezinerek taslakları görür, satış fiyatını/stoğunu düzenler, isterse kendi çektiği ürün fotoğrafını yükler ve bilgileri onaylar. | `public_web/src/app/api/fatura-islem/route.ts` · `public_web/src/app/api/fatura-okuyucu-durumu/route.ts` |
 | **8. Yayın Kapısı, Doğrudan Vitrin Düzenle ve Google Merchant Eşitlemesi** | `/api/fatura-yayinla` ve SQL `publish_invoice_product` RPC'si sahiplik, satış fiyatı ve esnaf onayını doğrular; yayınlanan ürünler vitrinde görünür, esnafı doğrudan `/v/[slug]?editor=1&fatura=1` Vitrin Düzenle ekranına geçirir ve resmi Google Merchant API v1 yerel envanterine iletilir. | `public_web/src/app/api/fatura-yayinla/route.ts` · `public_web/src/lib/googleMerchantLocalInventory.ts` |
+| **9. Yayın Sonrası Sıfır-Şablon Otomatik Vitrin SEO, SSS, Rehber Yazısı ve İlçe-Marka Ağı** | 6 zorunlu sahiplik alanı (`isletmeAdi`, `kapakGorseli`, `whatsapp`, `adres`, `il`, `ilce`) tamamlanıp yayınlanan gerçek vitrinlerde `after()` arka plan görevinde `@google/genai` Interactions (`previous_interaction_id` düzeltme turuyla) üzerinden mağaza rozeti, Google özeti, Hakkımızda, 4 yerel SSS (`FAQPage` JSON-LD), yerel rehber yazısı (`store_articles`) ve ürün SEO başlıkları üretilir; ilçe ve marka bazlı yerel stok ağı yayınlanır. | `public_web/src/lib/vitrinSeoPriz.ts` · `public_web/src/lib/blogAsistan.ts` · `public_web/src/app/(site)/kesfet/yerel/[ilceSlug]/[markaSlug]/page.tsx` · `public_web/src/app/sitemap-yerel.xml/route.ts` |
 
 ---
 
 ## Güvenlik ve Hukuk Sınırları
 
-> **Not (`2026-12-09`):** Eski el yapımı kümeleme, yedek servis ve el yapımı izin/barkod tabloları kurucu kararıyla tamamen sökülmüştür. Kurucunun aktif sohbet talimatı en üst kuraldır. Kod değişikliklerinde korunması gereken dar hukuki/güvenlik omurgaları şunlardır:
+> **Not (`2026-12-14`):** Eski el yapımı kümeleme, yedek servis ve el yapımı izin/barkod tabloları kurucu kararıyla tamamen sökülmüştür. Kurucunun aktif sohbet talimatı en üst kuraldır. Kod değişikliklerinde korunması gereken dar hukuki/güvenlik omurgaları şunlardır:
 
 | Korunan Hukuki / Güvenlik Omurgası | Kapsam | Kural |
 |---|---|---|
 | **1. Kural 32 Ticari Sır Temizliği** | `kural32MetinTemizle`, `kural32UrunKoduTemizle`, `kural32NesneTemizle` (`faturaUrunHazirlama.ts`) | 4 sütunlu ticari sır (tedarikçi/esnaf VKN-TCKN-IBAN-adres, fatura ETTN/seri no, özel iskonto/vade) dışarı sızdırılmaz; sayısal `unit_price` esnaf panelinde kâr marjı hesabında açık tutulur, müşteri vitrininde gizlenir. |
 | **2. Atomik Fatura Yayın Kapısı ve Resmi Google İzolasyonu** | `/api/fatura-yayinla`, SQL `publish_invoice_product`, `googleMerchantLocalInventory.ts` | Esnaf satış fiyatını ve kart onayını tamamlamadan hiçbir fatura taslağı müşteriye görünür olmaz; mağazalar resmi Google Merchant API v1 alt hesap/mağaza kodu (`VIXREX-8HEX`) yapısıyla izole edilir. |
 | **3. SSRF, Tek Konum Vekili ve R2 Maliyet Kalkanı** | `faturaGorsel.ts`, `gorselDepo.ts`, `gorselSikistir.ts`, `/api/location/reverse-geocode` | İç ağ/özel IP adreslerine görsel indirme isteği açılmaz; görseller tek R2/depo adaptörü üzerinden uzun ömürlü önbellekle yazılır; web ve mobil GPS konum çözümlemesi hız sınırlı ve önbellekli `/api/location/reverse-geocode` OSM Nominatim vekilinden geçer. |
+| **4. Resmî Ürün Görseline Sıfır Müdahale (`1–3` orijinal görsel, piksel/zemin boyama yasağı) & 2026 KVKK k-Anonim `/uretici-pilot`** | `faturaGorsel.ts`, `AGENTS.md` (Z.0.0), `public_web/src/app/(site)/uretici-pilot/page.tsx`, `public_web/src/app/(site)/kvkk-basvuru-formu/page.tsx` | Resmî üretici sayfasından alınan `1–3` orijinal görselin baytlarına, URL parametrelerine veya ön/arka zeminine piksel okuyucu/zemin boyama müdahalesi yapılamaz (`0` görselli satıra `"kanitli"` damgası vurulmaz); `/uretici-pilot` ekranı bayi/fiyat serbestisine (4054 s. Kanun) dokunmaz ve yalnızca k-anonim saha özeti gösterir. |
 
 ---
 
@@ -79,14 +84,14 @@
 | GitHub → Vercel `vixrex-public` | Proje kimliği `prj_dCMDIaefrTHg6ysiUDT7veiWI52h` (`public_web/`, bölge `fra1`) | Canlı `vixrex.com` yayını buradandır; Frankfurt (`fra1`) tek sunucu bölgesi ve `deploy-info.json` ile ölçülür |
 | GitHub → Vercel `vixrex-app` | Proje kimliği `prj_AfdnDnAcIwSCaJuBoCQh1TP1GvWR` (`lib/`) | Flutter kabuğu; test adresi olarak `vixrex-public` yerine verilmez (Kural 19) |
 | GitHub Actions → Google Play Console | `com.vixrex.app` (`1.0.1` / `10025`, `production`) · `.github/scripts/publish_google_play.py` | İmzalı AAB ve Türkçe sürüm notu (`whatsnew-tr-TR.txt`) resmî Google Play Developer API v3 ile doğrudan yayınlanır; App Links `/.well-known/assetlinks.json` üzerinden doğrulanır |
-| Vercel `vixrex-public` → Google Gemini | `public_web/src/lib/faturaPriz.ts` (`@google/genai` SDK) | Tek resmî fatura okuma + `google_search` + `url_context` (+ `file_search`) |
+| Vercel `vixrex-public` → Google Gemini | `public_web/src/lib/faturaPriz.ts`, `vixrexAsistanPriz.ts`, `vitrinSeoPriz.ts`, `blogAsistan.ts` (`@google/genai` SDK) | Tek resmî Interactions API: fatura okuma (`google_search` + `url_context` + `file_search`), sahip asistanı (46 alan şeması) ve yayın sonrası sıfır-şablon vitrin SEO/SSS/rehber |
 | Vercel `vixrex-public` → Google Merchant & GBP | `public_web/src/lib/googleMerchantLocalInventory.ts` | Resmî Google Merchant API v1 (`VIXREX-8HEX` `storeCode`) ve Google Business Profile API v1 eşitlemesi |
 | Vercel `vixrex-public` → Supabase | `public_web/src/lib/supabaseAdmin.ts` | `SUPABASE_SERVICE_ROLE_KEY` yalnız sunucudadır; tarayıcıya verilmez |
 | Vercel `vixrex-public` → Cloudflare R2 | `public_web/src/lib/gorselDepo.ts` (`cdn.vixrex.com`) | R2 ortam değişkenleri tam tanımlıysa SigV4 ile R2'ye yazar; hepsi boşsa Supabase `shelf-images` yedeği aktiftir |
 | Web & Mobil → Konum Vekili | `public_web/src/app/api/location/reverse-geocode/route.ts` · `lib/services/location_service.dart` | Tek tık nokta atışı GPS koordinatından hız sınırlı ve önbellekli OSM Nominatim açık adres çözümlemesi |
 | Ajan → Vercel / Supabase / Graphify | `.mcp.json` | MCP tanımı salt okunur bağlantı haritasıdır; aktif oturum kanıtı ayrı ölçülür |
 
-### Fatura ve Konum Hattı API Uçları
+### Fatura, Asistan, İçerik, Google Eşitleme ve Konum Hattı API Uçları
 
 - `/api/fatura-oku` (`public_web/src/app/api/fatura-oku/route.ts`) — Fatura görseli/PDF yükleme, kota, parmak izi ve `@google/genai` arka plan işlemi başlatma
 - `/api/fatura-islem` (`public_web/src/app/api/fatura-islem/route.ts`) — İşlem durumu sorgulama, taslak raporu döndürme ve esnaf satır seçimlerini kaydetme
@@ -94,7 +99,10 @@
 - `/api/fatura-eslestirme` (`public_web/src/app/api/fatura-eslestirme/route.ts`) — Mevcut mağaza ürünüyle birleştirme/yeni kart ayırma kararı
 - `/api/fatura-satir-duzelt` (`public_web/src/app/api/fatura-satir-duzelt/route.ts`) — Fatura satır düzeltme
 - `/api/fatura-alisveris-teyit` (`public_web/src/app/api/fatura-alisveris-teyit/route.ts`) — Alışveriş/işlem teyit ucu
-- `/api/fatura-yayinla` (`public_web/src/app/api/fatura-yayinla/route.ts`) — Fatura ürünlerini SQL yayın kapısından geçirip doğrudan Vitrin Düzenle (`/v/[slug]?editor=1&fatura=1`) akışına ve resmi Google Merchant yerel envanterine çıkarma
+- `/api/fatura-yayinla` (`public_web/src/app/api/fatura-yayinla/route.ts`) — Fatura ürünlerini SQL yayın kapısından geçirip doğrudan Vitrin Düzenle (`/v/[slug]?editor=1&fatura=1`) akışına, resmi Google Merchant yerel envanterine ve arka plan vitrin SEO prizine çıkarma
+- `/api/owner-assistant-nlu` (`public_web/src/app/api/owner-assistant-nlu/route.ts`) — Sahip modundaki vitrin üstü düzenleme asistanı NLU ucu (`vixrexAsistanPriz.ts`, 46 vitrin alan şeması, saatlik kota)
+- `/api/articles/assistant` (`public_web/src/app/api/articles/assistant/route.ts`) — Mağaza yerel rehber/yazı konusu ve taslağı üretim ucu (`blogAsistan.ts`)
+- `/api/account/google-business-sync` (`public_web/src/app/api/account/google-business-sync/route.ts`) — Tek tık Google Business Profile API v1 ve Google Merchant API v1 yerel envanter eşitleme ucu
 - `/api/location/reverse-geocode` (`public_web/src/app/api/location/reverse-geocode/route.ts`) — Web ve Flutter için tek tık GPS ters coğrafi kodlama (OSM Nominatim sunucu vekili)
 
 ---
@@ -105,8 +113,11 @@
 |---|---|---|
 | `GEMINI_API_KEY` | `public_web/src/lib/faturaPrizAyarlari.ts` (`vixrex-public` sunucu / `.env.local`) | Resmî Google Gemini (`@google/genai`) fatura okuma ve kart oluşturma anahtarı |
 | `GOOGLE_API_KEY` | `public_web/src/lib/faturaPrizAyarlari.ts` | `GEMINI_API_KEY` tanımlı değilse kullanılan alternatif Google API anahtarı |
-| `GEMINI_FATURA_MODEL` | `public_web/src/lib/faturaPrizAyarlari.ts` | Kullanılacak Gemini model adı (boşsa varsayılan: `gemini-4-hydrogen`) |
-| `GEMINI_FATURA_TIMEOUT_MS` | `public_web/src/lib/faturaPrizAyarlari.ts` | Gemini Interactions zaman aşımı (ms; `10000`–`300000`, varsayılan `30000`) |
+| `GEMINI_FATURA_MODEL` | `public_web/src/lib/faturaPrizAyarlari.ts` | Fatura okumada kullanılacak Gemini model adı (boşsa varsayılan: `gemini-4-hydrogen`) |
+| `GEMINI_FATURA_TIMEOUT_MS` | `public_web/src/lib/faturaPrizAyarlari.ts` | Gemini Interactions fatura zaman aşımı (ms; `10000`–`300000`, varsayılan `30000`) |
+| `GEMINI_ASISTAN_MODEL` | `public_web/src/lib/vixrexAsistanPriz.ts` | Sahip asistanında kullanılacak Gemini model adı (boşsa varsayılan: `gemini-4-hydrogen`) |
+| `GEMINI_ASISTAN_TIMEOUT_MS` | `public_web/src/lib/vixrexAsistanPriz.ts` | Sahip asistanı Gemini Interactions zaman aşımı (ms; `4000`–`30000`, varsayılan `12000`) |
+| `GEMINI_VITRIN_SEO_MODEL` | `public_web/src/lib/vitrinSeoPriz.ts`, `blogAsistan.ts` | Yayın sonrası vitrin SEO/SSS ve rehber yazısı prizinde kullanılacak Gemini model adı (boşsa `GEMINI_ASISTAN_MODEL` veya `gemini-4-hydrogen`) |
 | `GEMINI_FILE_SEARCH_STORE_NAMES` | `public_web/src/lib/faturaPriz.ts` | Virgülle ayrılmış opsiyonel Google File Search katalog deposu adları |
 | `GEMINI_FATURA_TALIMAT` | `public_web/src/lib/faturaPriz.ts` | İstenirse temel sistem talimatını geçersiz kılma metni |
 | `GEMINI_FATURA_EK_TALIMAT` | `public_web/src/lib/faturaPriz.ts` | Temel sistem talimatının sonuna eklenecek opsiyonel ek talimat metni |
