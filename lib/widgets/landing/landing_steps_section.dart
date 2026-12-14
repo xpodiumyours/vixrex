@@ -24,6 +24,27 @@ class LandingStepsSection extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: AppColors.landingColumn),
           child: Column(
             children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: brandBlue.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: brandBlue.withValues(alpha: 0.35)),
+                ),
+                child: const Text(
+                  'VİXREX NASIL ÇALIŞIR?',
+                  style: TextStyle(
+                    color: AppColors.secondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               const Text(
                 'Üç adımda dijital vitrinin hazır',
                 style: TextStyle(
@@ -34,25 +55,39 @@ class LandingStepsSection extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 56),
+              const SizedBox(height: 14),
+              const Text(
+                'Tek tek ürün fotoğrafı çekmeden, tek satır tanıtım yazısı yazmadan toptancı fişinden mahalle müşterisine uzanan gerçek mağaza akışı.',
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.55,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.mutedText,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 48),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final isDesktop = constraints.maxWidth > 800;
                   final steps = [
                     _buildStepTimeline(
                       1,
-                      'Vitrininizi kurun',
-                      'İşletme bilgilerini, görsellerini, ürün ve hizmetlerini ekle.',
+                      'Alış Fiyatın Gizli Kalır',
+                      'Fişini yükle, ürün kartların hazırlansın',
+                      'Toptancı fişini veya faturanı yükle. Fişte marka yazmasa bile ürün kodlarından üreticisi çözülür, resmî ürün fotoğrafları ve tam Türkçe ürün adları çekilir.',
                     ),
                     _buildStepTimeline(
                       2,
-                      'Yayınla',
-                      'Bilgilerinizi kontrol edin; vitrin linkinizi ve QR kodunuzu hazır edin.',
+                      'Tek Satır Yazı Yazmadan',
+                      '6 temel bilgiyi gir, tüm vitrinin kurulsun',
+                      'İşletme adı, kapak, WhatsApp ve açık adresini tamamlayıp Yayınla\'ya bas. Kalıcı mağaza adresin açılır; tanıtım yazın, ürün rehberin ve Google ürün rafın arka planda yerleşir.',
                     ),
                     _buildStepTimeline(
                       3,
-                      'Müşterilerinize duyurun',
-                      'Linkinizi WhatsApp, sosyal medya veya işletmenizdeki QR kod ile paylaşın.',
+                      '%0 Komisyon · Yerinde Teslim',
+                      'Mahalle müşterin rafta ayırtsın, dükkâna gelsin',
+                      'Yakındaki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; doğrudan fiziksel dükkânına ulaşır.',
                     ),
                   ];
 
@@ -80,7 +115,12 @@ class LandingStepsSection extends StatelessWidget {
     );
   }
 
-  Widget _buildStepTimeline(int step, String title, String description) {
+  Widget _buildStepTimeline(
+    int step,
+    String badge,
+    String title,
+    String description,
+  ) {
     return Column(
       children: [
         Container(
@@ -104,7 +144,24 @@ class LandingStepsSection extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          child: Text(
+            badge,
+            style: const TextStyle(
+              color: AppColors.secondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         Text(
           title,
           textAlign: TextAlign.center,

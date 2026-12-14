@@ -144,9 +144,9 @@ export function HeroSection({
             </h1>
 
             <p className="mt-5 max-w-[540px] text-[16px] font-medium leading-[1.58] text-white/75">
-              İşletme bilgilerini, fotoğraflarını, ürün ve hizmetlerini, adresini
-              ve WhatsApp iletişimini Vixrex Asistan ile konuşarak tek vitrinde
-              topla.
+              Toptancı fişini veya faturanı yükle; ürün kodlarından resmî
+              fotoğraflı ürün kartların hazırlansın, mağaza tanıtımın, ürün
+              rehberin ve Google ürün rafın tek vitrinde kurulsun.
             </p>
 
             {/*
@@ -184,6 +184,31 @@ export function HeroSection({
                   <IleriOkIkonu boyut={16} />
                 </button>
               </form>
+              <div className="mt-3.5">
+                <Link
+                  href="#nasil-calisir"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    document
+                      .getElementById("nasil-calisir")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="inline-flex min-h-[44px] w-full items-center justify-between gap-2 rounded-2xl border border-white/15 bg-white/[0.07] px-3.5 py-2.5 text-[13px] font-bold text-white backdrop-blur-md transition-colors hover:bg-white/[0.12] sm:w-auto sm:gap-3 sm:px-4 sm:text-[14px]"
+                >
+                  <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#147DFF]/25 text-[12px] font-black text-sky-300"
+                    >
+                      ↓
+                    </span>
+                    <span className="whitespace-nowrap">Vixrex Nasıl Çalışır?</span>
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap rounded-full border border-white/15 bg-white/[0.07] px-2 py-0.5 text-[11px] font-extrabold text-sky-200 sm:px-2.5">
+                    Fişten vitrine 3 adım
+                  </span>
+                </Link>
+              </div>
             </div>
 
             <ul className="mt-6 flex flex-wrap gap-2.5">
@@ -214,9 +239,21 @@ export function HeroSection({
 
         <div className="relative mx-auto mt-12 grid w-full max-w-lp grid-cols-1 gap-4 sm:grid-cols-3">
           {[
-            { simge: "⚡", baslik: "Hızlı Kurulum", alt: "Dakikalar içinde hazır" },
-            { simge: "👥", baslik: "Tüm İşletmeler İçin", alt: "Küçük, orta, büyük fark etmez" },
-            { simge: "💙", baslik: "Müşterine Daha Yakın", alt: "Tek link ile her yerde" },
+            {
+              simge: "🧾",
+              baslik: "Fişten Hazır Ürün Kartı",
+              alt: "Koddan marka ve resmî fotoğraf",
+            },
+            {
+              simge: "🏪",
+              baslik: "Hazır Tanıtım & Google Rafı",
+              alt: "Hakkımızda, SSS ve ürün rehberi",
+            },
+            {
+              simge: "📍",
+              baslik: "Mahalleden Dükkâna Müşteri",
+              alt: "2 saat rafta ayırt & yol tarifi",
+            },
           ].map((ozellik) => (
             <div
               key={ozellik.baslik}

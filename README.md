@@ -34,11 +34,16 @@ okuduğu her yüzey `public_web`'te üretilir:
 
 | Adres | İçerik |
 | :--- | :--- |
-| `/` | Ana sayfa (tanıtım) |
+| `/` | Ana sayfa (tanıtım ve etkileşimli başlangıç asistanı) |
 | `/kesfet` | Yayındaki vitrinlerin dizini |
-| `/kesfet/:kategori` | 19 kanonik kategori sayfası (adresler tireli: `kafe-lokanta`) |
+| `/kesfet/:kategori` | **7 aktif kategori** sayfası (Giyim, Butik, Gıda, Dekorasyon [Ev & Yaşam / Züccaciye], Kafe / Lokanta, Kuaför, Teknik Servis; `shared/business_categories.json` içinde toplam 19 kanonik kategori şeması, adresler tireli: `kafe-lokanta`) |
+| `/kesfet/yerel/:ilce/:marka` | İlçe ve marka bazlı yerel esnaf stok sayfası |
 | `/v/:slug` | Vitrin (ve sahip modunda doğrudan Vitrin Düzenle yüzeyi) |
-| `/sitemap.xml`, `/robots.txt`, `/.well-known/assetlinks.json` | Arama motoru ve Android App Links altyapısı |
+| `/v/:slug/urun/:urunSlug` | Ürün detay sayfası ve `2 Saat Rafta Ayırt` / WhatsApp akışı |
+| `/v/:slug/yazilar/:yaziSlug` | Mağaza yerel rehber / duyuru yazısı |
+| `/uretici-pilot` | 90 günlük bedelsiz üretici pilot ve KVKK k-anonim saha gözlem ekranı |
+| `/kvkk-basvuru-formu` | 2026 KVKK Madde 11 başvuru ekranı |
+| `/sitemap.xml`, `/sitemap-yerel.xml`, `/robots.txt`, `/llms.txt`, `/.well-known/assetlinks.json` | Arama motoru, yerel stok dizini, AI keşif ve Android App Links altyapısı |
 
 Flutter yüzeyi (`vixrex-app`) `X-Robots-Tag: noindex` ile aramadan çıkarılmıştır —
 aynı içeriğin iki adreste indekslenmesini önler.
@@ -60,16 +65,11 @@ Bir vitrin alanı iki yoldan düzenlenebilir:
 
 İkisi de aynı alan şemasına (`shared/vitrin_alanlari.json`) ve aynı doğrulamaya bakar, aynı taslağa yazar.
 
-### Ana sayfadaki asistan sohbeti bir makettir
+### Etkileşimli Başlangıç ve Sahip Modu Asistanları
 
-Ana sayfada telefon mockup'ının içinde açılan Vixrex Asistan sohbeti **sabit
-reklam metnidir** — kullanıcı yazamaz, hiçbir sunucuya bağlı değildir ve
-bağlanmayacaktır. Web'de gerçek asistan yalnız sahip panelindedir.
+Ana sayfadaki başlangıç asistanı (`LandingAsistanSohbeti`) artık etkileşimlidir: işletme adı, fatura ile başlangıç, tek tık GPS konum çözümü ve yasal onay adımlarıyla gerçek vitrin kurar.
 
-Bu kural 2026-08-26'da kondu: o gün ölçüldüğünde iki yüzeyde toplam **dokuz
-ayrı "Vixrex Asistan" parçası** vardı (Flutter'da 6, web'de 3). Maketi
-"çalışmıyor" sanıp motora bağlamak dördüncü bir web asistanı doğururdu.
-Tam metin: `AGENTS.md`.
+Sahip modundaki vitrin üstü düzenleme asistanı (`OwnerAssistantPanel` + `vixrexAsistanPriz.ts`) ise doğrudan `shared/vitrin_alanlari.json` içindeki **46 vitrin alan şemasına** bağlı resmî `@google/genai` Interactions katmanıyla çalışır ve kuralları `AGENTS.md` ile korunur.
 
 ### Vitrin kalıcı hesaba bağlıdır (2026-08-26)
 
@@ -92,10 +92,13 @@ sahiplenme hiç çalışmamıştı.
 - 💬 **Vixrex Asistan (tıkla-düzenle panel)** — herkese açık vitrin sayfasının üzerinde, sahip modunda açılan düzenleme paneli; ayrı bir form ekranı değildir.
 - 📍 **Tek tık nokta atışı konum** — elle il/ilçe listesi seçtirmeden, GPS koordinatından Vixrex sunucu vekili (`/api/location/reverse-geocode`, hız sınırlı ve önbellekli OSM Nominatim) üzerinden hem web hem Flutter'da açık sokak adresi çözümleme.
 - 🏷️ **Kiralık vitrin + premium abonelik** — hazır bir şablon 14 gün ücretsiz denenip kiralanabilir; süre dolduğunda 3 gün içinde yenilenmezse vitrin taslağa döner. Ödeme PayTR üzerinden alınır.
-- 📸 **Faturadan otomatik ürün kartı** — fatura/irsaliye görseli veya PDF'den doğrudan resmî `@google/genai` SDK ile Kural 32 ticari sır kalkanlı ürün taslağı oluşturma (alış fiyatı esnafın kendi ekranında açık, müşteri vitrininde gizli), yayından hemen sonra doğrudan Vitrin Düzenle (`/v/:slug?editor=1&fatura=1`) ekranına geçiş ve resmî Google Merchant API v1 yerel envanter eşitlemesi.
+- 📸 **Fiş/Faturadan resmî fotoğraflı ürün kartı (`faturaPriz.ts`)** — fatura/irsaliye görseli veya PDF'den doğrudan resmî `@google/genai` Interactions SDK ile markasız toptancı fişindeki ürün kodlarından bile üreticiyi çözüp resmî siteden 1–3 orijinal ürün fotoğrafını (piksel/zemin müdahalesi olmadan) Cloudflare R2 (`cdn.vixrex.com`) üzerine alma; 20+ satırlı faturalarda `previous_interaction_id` devam turu ve 4 sütunlu Kural 32 ticari sır kalkanı (alış fiyatı esnafın kendi ekranında açık, müşteri vitrininde gizli).
+- ✨ **Yayın Sonrası Sıfır-Şablon Otomatik Vitrin SEO, SSS & Uzman Rehber Prizi (`vitrinSeoPriz.ts` + `blogAsistan.ts`)** — 6 zorunlu sahiplik alanı (`isletmeAdi`, `kapakGorseli`, `whatsapp`, `adres`, `il`, `ilce`) tamamlanıp yayınlanan gerçek vitrinlerde arka planda (`after()`) `@google/genai` Interactions (`previous_interaction_id` düzeltme turuyla) üzerinden mağaza rozeti, Google özeti, Hakkımızda, 4 yerel SSS (`FAQPage` JSON-LD), yerel rehber yazısı (`store_articles`) ve ürün Google başlıklarının otomatik üretilmesi.
+- 🏷️ **İlçe + Marka Yerel Keşfet Ağı & Tek-Tık Google Ürün Rafı** — vitrinde `Marka Rafı`, `/kesfet/yerel/:ilce/:marka` sayfaları, `/sitemap-yerel.xml`, `Google Merchant API v1` (`VIXREX-8HEX`) yerel mağaza envanter eşitlemesi ve `2 Saat Rafta Ayırt` (`create_product_hold`).
+- 🛡️ **Üretici Pilot Gözlem (`/uretici-pilot`) ve 2026 KVKK/ETK Tam Uyumu (`/kvkk-basvuru-formu`)** — bayi zincirine ve perakende fiyat serbestisine (4054 s. Kanun) müdahale etmeyen 90 günlük bedelsiz üretici pilot programı ve güncel 2026 KVKK Madde 9/11 uyumu.
 - 📊 **Excel ile toplu veri aktarımı** — ürün/stok listelerini tek seferde sisteme aktarma.
 - 📅 **Randevu ve booking yönetimi** — hizmet bazlı takvim, onay/iptal, müşteri için takip bağlantısı (`/v/:slug/randevu/:token`).
-- 🔍 **Keşfet** — yayınlanmış vitrinlerin dizini. Flutter'da arama/filtre/favori ile; web'de ayrıca taranabilir bir dizin ve 19 kategori sayfası olarak (`/kesfet`, `/kesfet/:kategori`). Kategori süzgeçleri düz bağlantıdır: JavaScript'e bağlı süzgeç kategorileri arama motorundan gizler.
+- 🔍 **Keşfet** — yayınlanmış vitrinlerin dizini. Flutter'da arama/filtre/favori ile; web'de taranabilir dizin, **7 aktif kategori** (19 kanonik kategori şeması içinde `/kesfet/:kategori`) ve `/kesfet/yerel/:ilce/:marka` sayfaları olarak. Kategori süzgeçleri düz bağlantıdır: JavaScript'e bağlı süzgeç kategorileri arama motorundan gizler.
 - 🔐 **Kalıcı hesap sahipliği** — vitrin hesaba bağlanır, hesap başına tek vitrin kuralı vardır, yeni cihazda aynı hesapla girildiğinde vitrin kendiliğinden gelir.
 - 🆕 **"Hazır Vitrin Seç" onboarding** — sıfırdan kurmak yerine Keşfet'teki kiralık şablonlardan birini seçip kiralayarak başlama yolu.
 - 📝 **Blog / duyuru yönetimi** — işletmenin kendi vitrininde yazı paylaşması.
@@ -123,7 +126,7 @@ sahiplenme hiç çalışmamıştı.
 ### Next.js vitrin (`public_web/`)
 
 - **Framework:** Next.js (TypeScript, App Router, Vercel `fra1` Frankfurt bölgesi)
-- **Fatura Okuma & Katalog:** Resmî `@google/genai` SDK + Google Merchant API v1
+- **Fatura Okuma, Asistan & Otomatik Vitrin SEO:** Resmî `@google/genai` Interactions SDK (`faturaPriz.ts`, `vixrexAsistanPriz.ts`, `vitrinSeoPriz.ts`, `blogAsistan.ts`) + Google Merchant API v1 + Google Business Profile API v1
 - **Veri & Görsel Katmanı:** `@supabase/supabase-js` + Cloudflare R2 (`cdn.vixrex.com`)
 - **Stil:** Tailwind CSS
 - **Ödeme:** PayTR (kiralık vitrin/premium akışı)
@@ -212,8 +215,6 @@ Yeni gelen kişinin **yanlış deseni çoğaltmaması** için; issue listesi de�
 - ~~**Fiyat tek kaynakta değil.**~~ Çözüldü (#535): `shared/fiyatlandirma.json`
   tek kaynak; Flutter ve web bu dosyadan üretiliyor.
 - ~~**Renkler elle kopyalanmış.**~~ Ortak `shared/renkler.json` → `tool/renk_uret.dart` ile hem Flutter (`lib/theme/renkler.g.dart`) hem web (`public_web/src/app/globals.css`) CI sapma kontrolüne bağlıdır.
-- **Flutter ↔ web metin eşitliği tek yönlü.** `landing-esitlik-contract.test.ts`
-  web geride kalırsa yakalar, Flutter geride kalırsa yakalamaz.
 - **Keşfet sayfasının iki taraf arasındaki eşitliğine hiç bakılmadı.**
 
 **Doğru desen ise aynı depoda mevcut:** kategoriler
@@ -244,7 +245,7 @@ Kod içinde `String.fromEnvironment` / `bool.fromEnvironment` ile okunan tüm de
 
 ### Next.js (`public_web/.env.local`)
 
-`.env.example` dosyasındaki gerçek liste:
+Üretim (`vixrex-public`) ve yerel `public_web/.env.local` ortamlarında kullanılan değişken adları:
 
 ```env
 # Supabase
@@ -256,6 +257,10 @@ SUPABASE_SERVICE_ROLE_KEY=       # yalnız sunucu tarafı, NEXT_PUBLIC_ ÖNEKİ 
 REVALIDATION_SECRET=
 GEMINI_API_KEY=
 GEMINI_FATURA_MODEL=
+GEMINI_FATURA_TIMEOUT_MS=
+GEMINI_ASISTAN_MODEL=
+GEMINI_ASISTAN_TIMEOUT_MS=
+GEMINI_VITRIN_SEO_MODEL=
 TURNSTILE_SECRET_KEY=
 RECAPTCHA_SECRET_KEY=
 OWNER_SESSION_SECRET=            # sahip önizleme çerezini imzalar, en az 32 karakter
@@ -265,9 +270,17 @@ CRON_SECRET=
 ONESIGNAL_APP_ID=
 ONESIGNAL_REST_API_KEY=
 
+# Cloudflare R2 (cdn.vixrex.com)
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET_NAME=
+R2_PUBLIC_URL=
+
 # Herkese açık
 NEXT_PUBLIC_SITE_URL=https://vixrex.com
 NEXT_PUBLIC_APP_URL=https://app.vixrex.app
+NEXT_PUBLIC_R2_PUBLIC_URL=
 NEXT_PUBLIC_GA_ID=
 NEXT_PUBLIC_RECAPTCHA_SITE_KEY=
 

@@ -35,6 +35,12 @@ export function SiteHeader() {
         <div className="flex items-center gap-2.5">
           {blogYayindaMi() ? <Link href="/blog" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary">Blog</Link> : null}
           <Link
+            href="/#nasil-calisir"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-bold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary"
+          >
+            Nasıl Çalışır?
+          </Link>
+          <Link
             href="/kesfet"
             className="hidden items-center gap-2 rounded-full border border-lp-primary/45 bg-lp-surface-soft px-4 py-3 text-[12px] font-black text-lp-primary transition-colors hover:bg-lp-surface md:flex"
             aria-label="Vitrinleri Keşfet"

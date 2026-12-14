@@ -424,7 +424,7 @@ class LandingHeroSection extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         Text(
-          'İşletme bilgilerini, fotoğraflarını, ürün ve hizmetlerini, adresini ve WhatsApp iletişimini Vixrex Asistan ile konuşarak tek vitrinde topla.',
+          'Toptancı fişini veya faturanı yükle; ürün kodlarından resmî fotoğraflı ürün kartların hazırlansın, mağaza tanıtımın, ürün rehberin ve Google ürün rafın tek vitrinde kurulsun.',
           textAlign: isDesktop ? TextAlign.left : TextAlign.center,
           style: TextStyle(
             fontSize: 16,
@@ -620,8 +620,9 @@ class LandingHeroSection extends StatelessWidget {
           children: [
             // Rozetler yalnız ürün özelliklerini anlatır.
             _buildCheckBadge('SSL Güvenli Koruma'),
-            _buildCheckBadge('Hızlı kurulum'),
-            _buildCheckBadge('Doğrudan paylaşım'),
+            _buildCheckBadge('Fişten Hazır Ürün Kartı'),
+            _buildCheckBadge('Hazır Tanıtım & Google Rafı'),
+            _buildCheckBadge('2 Saat Rafta Ayırt · %0 Komisyon'),
             _buildCheckBadge('Link ve QR hazır'),
           ],
         ),
