@@ -195,6 +195,9 @@ export interface ProductInfoBodyProps {
   selectedOptions: Record<string, string>;
   onSelectOption: (key: string, value: string) => void;
   isOptionAvailable: (key: string, value: string) => boolean;
+  variantSelectionError?: string | null;
+  variantSectionId?: string;
+  highlightVariantSelector?: boolean;
   stockStatus?: string | null;
   stockQuantity?: number | null;
   facts: ProductQuickFact[];
@@ -224,6 +227,9 @@ export function ProductInfoBody({
   selectedOptions,
   onSelectOption,
   isOptionAvailable,
+  variantSelectionError = null,
+  variantSectionId,
+  highlightVariantSelector = false,
   stockStatus,
   stockQuantity,
   facts,
@@ -287,39 +293,66 @@ export function ProductInfoBody({
       ) : null}
 
       {!isService && variantGroups.length > 0 ? (
-        <div className="mt-5 space-y-4 border-t border-white/10 pt-5">
-          {variantGroups.map((group) => (
-            <div key={group.key}>
-              <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                {group.label}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {group.values.map((value) => {
-                  const selected = selectedOptions[group.key] === value;
-                  const available = isOptionAvailable(group.key, value);
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => onSelectOption(group.key, value)}
-                      disabled={!available}
-                      className={`min-h-10 rounded-xl border px-3 text-xs font-extrabold transition ${
-                        selected
-                          ? "border-blue-400 bg-blue-500/20 text-white ring-2 ring-blue-400/15"
-                          : available
-                            ? "border-white/10 bg-white/[0.03] text-slate-300 hover:border-blue-500/35"
-                            : "cursor-not-allowed border-white/5 bg-white/[0.02] text-slate-600 line-through"
-                      }`}
-                      aria-pressed={selected}
-                      aria-disabled={!available}
-                    >
-                      {value}
-                    </button>
-                  );
-                })}
+        <div
+          id={variantSectionId}
+          className={`mt-5 space-y-4 ${
+            highlightVariantSelector
+              ? "rounded-2xl border border-amber-400/55 bg-amber-500/10 p-3"
+              : "border-t border-white/10 pt-5"
+          }`}
+        >
+          {variantGroups.map((group) => {
+            const missingSelection = !selectedOptions[group.key];
+            const isSizeGroup =
+              group.key === "size" ||
+              group.key === "beden" ||
+              group.label.toLocaleLowerCase("tr-TR").includes("beden");
+            const alertMessage =
+              variantSelectionError && missingSelection
+                ? isSizeGroup
+                  ? "Lütfen beden seçin"
+                  : "Lütfen seçenek belirleyin"
+                : null;
+            return (
+              <div key={group.key}>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                    {group.label}
+                  </p>
+                  {alertMessage ? (
+                    <span role="alert" className="text-[11px] font-bold text-amber-300">
+                      {alertMessage}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {group.values.map((value) => {
+                    const selected = selectedOptions[group.key] === value;
+                    const available = isOptionAvailable(group.key, value);
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => onSelectOption(group.key, value)}
+                        disabled={!available}
+                        className={`min-h-10 rounded-xl border px-3 text-xs font-extrabold transition ${
+                          selected
+                            ? "border-blue-400 bg-blue-500/20 text-white ring-2 ring-blue-400/15"
+                            : available
+                              ? "border-white/10 bg-white/[0.03] text-slate-300 hover:border-blue-500/35"
+                              : "cursor-not-allowed border-white/5 bg-white/[0.02] text-slate-500 line-through opacity-45"
+                        }`}
+                        aria-pressed={selected}
+                        aria-disabled={!available ? "true" : undefined}
+                      >
+                        {value}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : null}
 

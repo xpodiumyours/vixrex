@@ -43,7 +43,7 @@ describe("Fatura Tezgâh Yardımcıları Modülü", () => {
     expect(fiyatSayisi("0")).toBeNull();
     expect(stokSayisi("15")).toBe(15);
     expect(stokSayisi("-5")).toBeNull();
-    expect(paraYaz(1250.5)).toBe("1.250,50 TL");
+    expect(paraYaz(1250.5)).toBe("1.250,50 ₺");
     expect(paraYaz(null)).toBe("—");
   });
 

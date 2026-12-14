@@ -385,4 +385,67 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
     expect(ikinci).toMatchObject({ hazirlaniyor: false, tamam: true, hazirKartSayisi: 5, toplamKartSayisi: 5 });
     saat.mockRestore();
   });
+
+  it("çoklu beden grubundaki kanonik ve kardeş satırlar kokModelKodu, bedensiz ad ve varyantlarla kaydedilir", async () => {
+    const kayit = invoice(2);
+    kayit.satirlar[0] = {
+      ...kayit.satirlar[0],
+      model: "167-1-XXL",
+      ad: "Ceylanoğlu Beyaz Atlet XXL",
+      varyant: "Beyaz",
+      beden: "XXL",
+      marka: "Ceylanoğlu",
+      sonuc: "kanitli",
+      katalog: {
+        firma: "Ceylanoğlu",
+        kaynakFirma: "Ceylanoğlu",
+        dayanak: "kod",
+        resmiAd: "Ceylanoğlu Beyaz Atlet",
+        marka: "Ceylanoğlu",
+        aciklama: "Ribana atlet",
+        gorseller: ["https://cdn.example.com/167-1.jpg"],
+        gorselAdaylari: ["https://cdn.example.com/167-1.jpg"],
+        kaynak: "https://ceylanoglu.example/167-1",
+        beden: "XXL",
+        varyant: "Beyaz",
+        canonicalRowId: null,
+        urunVaryantlari: [
+          { id: "iv-beyaz-xxl", secenekler: [{ key: "color", value: "Beyaz" }, { key: "size", value: "XXL" }], barkod: "", gorseller: [] },
+          { id: "iv-beyaz-xl", secenekler: [{ key: "color", value: "Beyaz" }, { key: "size", value: "XL" }], barkod: "", gorseller: [] },
+        ],
+      },
+    };
+    kayit.satirlar[1] = {
+      ...kayit.satirlar[1],
+      model: "167-1-XL",
+      ad: "Ceylanoğlu Beyaz Atlet XL",
+      varyant: "Beyaz",
+      beden: "XL",
+      marka: "Ceylanoğlu",
+      sonuc: "kanitli",
+      katalog: {
+        ...kayit.satirlar[0].katalog!,
+        beden: "XL",
+        canonicalRowId: "1",
+      },
+    };
+    const c = client(kayit);
+    await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(kayit));
+
+    expect(m.save).toHaveBeenCalledTimes(2);
+    expect(m.save.mock.calls[0][1].girdi).toMatchObject({
+      name: "Ceylanoğlu Beyaz Atlet",
+      kokModelKodu: "167-1",
+    });
+    expect(m.save.mock.calls[1][1].girdi).toMatchObject({
+      name: "Ceylanoğlu Beyaz Atlet",
+      kokModelKodu: "167-1",
+    });
+    expect(m.save.mock.calls[0][1].girdi.variants).toEqual([
+      expect.objectContaining({ id: "iv-beyaz-xxl", sku: "167-1-XXL", stockQuantity: 2 }),
+    ]);
+    expect(m.save.mock.calls[1][1].girdi.variants).toEqual([
+      expect.objectContaining({ id: "iv-beyaz-xl", sku: "167-1-XL", stockQuantity: 2 }),
+    ]);
+  });
 });

@@ -1,6 +1,7 @@
-import { createSign } from "node:crypto";
+import { createHash, createSign } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildSiteUrl } from "./siteUrl";
+import { normalizeProductMetadata, normalizeProductVariants } from "./productRichData";
 import { normalizeGoogleGtin, parseProductPriceAmount } from "./productStructuredData";
 
 const CANONICAL_STORE_CODE_RE = /^VIXREX-[0-9A-F]{8}$/;
@@ -30,6 +31,11 @@ export interface MerchantLocalProductInput {
   imageUrls: readonly string[];
   stockQuantity?: number | null;
   stockStatus?: string | null;
+  itemGroupId?: string | null;
+  offerIdSuffix?: string | null;
+  size?: string | null;
+  color?: string | null;
+  variantQueryId?: string | null;
 }
 
 export interface MerchantMcaCredentials {
@@ -67,6 +73,7 @@ export interface MerchantProductRowLike {
   image_urls?: unknown;
   stock_quantity?: number | null;
   stock_status?: string | null;
+  variants?: unknown;
 }
 
 export type MerchantLocalSyncOutcome =
@@ -535,6 +542,35 @@ function resolveLocalAvailability(
   return "IN_STOCK";
 }
 
+function buildMerchantOfferId(
+  storeCode: string,
+  productId: string,
+  offerIdSuffix?: string,
+  variantQueryId?: string,
+): string {
+  if (!offerIdSuffix && !variantQueryId) {
+    return `${storeCode}-${productId.trim()}`.slice(0, 50);
+  }
+  const cleanProduct = productId.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+  const cleanSuffix = (offerIdSuffix || variantQueryId || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "");
+  const direct = cleanSuffix
+    ? `${storeCode}-${cleanProduct}-${cleanSuffix}`
+    : `${storeCode}-${cleanProduct}`;
+  if (direct.length <= 50) return direct;
+  const compactProduct = cleanProduct.replace(/-/g, "").slice(0, 14) || "p";
+  const hash8 = createHash("sha256")
+    .update(`${productId}:${cleanSuffix}`)
+    .digest("base64url")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 8);
+  const prefix = `${storeCode}-${compactProduct}-`;
+  const suffixMax = Math.max(0, 50 - prefix.length - hash8.length - 1);
+  const shortSuffix = cleanSuffix.slice(0, suffixMax);
+  return (shortSuffix ? `${prefix}${shortSuffix}-${hash8}` : `${prefix}${hash8}`).slice(0, 50);
+}
+
 export function buildMerchantApiV1Payloads(input: MerchantLocalProductInput):
   | {
       ok: true;
@@ -568,13 +604,20 @@ export function buildMerchantApiV1Payloads(input: MerchantLocalProductInput):
   const rawDesc = String(input.description ?? "").replace(/\s+/g, " ").trim();
   const rawBrand = String(input.brand ?? "").replace(/\s+/g, " ").trim();
   const rawSku = String(input.sku ?? "").replace(/\s+/g, " ").trim();
+  const rawSize = String(input.size ?? "").replace(/\s+/g, " ").trim();
+  const rawColor = String(input.color ?? "").replace(/\s+/g, " ").trim();
+  const rawItemGroupId = String(input.itemGroupId ?? "").replace(/\s+/g, " ").trim();
+  const rawOfferIdSuffix = String(input.offerIdSuffix ?? "").replace(/\s+/g, " ").trim();
+  const rawVariantQueryId = String(input.variantQueryId ?? "").replace(/\s+/g, " ").trim();
 
   if (
     !rawTitle ||
     hasMerchantKural32Secret(rawTitle) ||
     hasMerchantKural32Secret(rawDesc) ||
     hasMerchantKural32Secret(rawBrand) ||
-    hasMerchantKural32Secret(rawSku)
+    hasMerchantKural32Secret(rawSku) ||
+    hasMerchantKural32Secret(rawSize) ||
+    hasMerchantKural32Secret(rawColor)
   ) {
     return { ok: false, reason: "KURAL32_SECRET_DETECTED" };
   }
@@ -594,10 +637,18 @@ export function buildMerchantApiV1Payloads(input: MerchantLocalProductInput):
   const gtin = normalizeGoogleGtin(input.barcode);
   const mpn = rawSku || undefined;
   const currencyCode = (input.currency || "TRY").trim().toUpperCase();
-  const offerId = `${storeCode}-${input.productId.trim()}`.slice(0, 50);
-  const productUrl = buildSiteUrl(
+  const offerId = buildMerchantOfferId(
+    storeCode,
+    input.productId,
+    rawOfferIdSuffix || undefined,
+    rawVariantQueryId || undefined,
+  );
+  const baseProductUrl = buildSiteUrl(
     `/v/${encodeURIComponent(input.storeSlug.trim())}/urun/${encodeURIComponent(input.productSlug.trim())}`,
   );
+  const productUrl = rawVariantQueryId
+    ? `${baseProductUrl}?variant=${encodeURIComponent(rawVariantQueryId)}`
+    : baseProductUrl;
   const availability = resolveLocalAvailability(
     input.stockQuantity,
     input.stockStatus,
@@ -620,6 +671,9 @@ export function buildMerchantApiV1Payloads(input: MerchantLocalProductInput):
     ...(cleanBrand ? { brand: cleanBrand } : {}),
     ...(gtin ? { gtins: [gtin] } : {}),
     ...(mpn ? { mpn } : {}),
+    ...(rawItemGroupId ? { itemGroupId: rawItemGroupId } : {}),
+    ...(rawSize ? { sizes: [rawSize] } : {}),
+    ...(rawColor ? { color: rawColor } : {}),
     ...(!gtin && !cleanBrand ? { identifierExists: false } : {}),
   };
 
@@ -796,6 +850,93 @@ export async function syncLocalProductToGoogleMerchantV1(
   };
 }
 
+async function syncMerchantCatalogRows(args: {
+  credentials: MerchantMcaCredentials;
+  store: {
+    id: string;
+    slug: string;
+    google_store_code?: string | null;
+  };
+  products: ReadonlyArray<MerchantProductRowLike>;
+}): Promise<{ attempted: number; synced: number }> {
+  let attempted = 0;
+  let synced = 0;
+
+  for (const row of args.products) {
+    const productSlug = String(row.slug ?? "").trim();
+    const title = String(row.name ?? "").trim();
+    if (!row.id || !productSlug || !title) continue;
+    const rowImages = Array.isArray(row.image_urls)
+      ? row.image_urls.filter((u): u is string => typeof u === "string")
+      : [];
+    const modelOrSku = extractMerchantProductModelCode(row);
+    const metadata = normalizeProductMetadata(row.metadata);
+    const variants = normalizeProductVariants(row.variants, metadata.lunaInvoice);
+
+    if (variants.length > 1) {
+      for (const variant of variants) {
+        const size = variant.options.size || variant.options.beden || null;
+        const color = variant.options.color || variant.options.renk || null;
+        const variantImages = Array.from(new Set([...(variant.imageUrls ?? []), ...rowImages]));
+        attempted += 1;
+        const outcome = await syncLocalProductToGoogleMerchantV1(args.credentials, {
+          storeId: args.store.id,
+          googleStoreCode: args.store.google_store_code ?? null,
+          storeSlug: args.store.slug,
+          isStorePublished: true,
+          isDemoStore: false,
+          productId: row.id,
+          productSlug,
+          title,
+          description: row.description ?? null,
+          brand: row.brand ?? null,
+          barcode: variant.barcode ?? row.barcode ?? null,
+          sku: variant.sku ?? modelOrSku,
+          priceAmount: variant.priceAmount ?? row.price_amount ?? null,
+          priceText:
+            variant.priceAmount != null ? undefined : (row.price_text ?? undefined),
+          currency: row.currency ?? "TRY",
+          imageUrls: variantImages,
+          stockQuantity: variant.stockQuantity ?? null,
+          stockStatus: variant.stockStatus ?? row.stock_status ?? null,
+          itemGroupId: row.id,
+          offerIdSuffix: variant.id,
+          variantQueryId: variant.id,
+          size,
+          color,
+        });
+        if (outcome.ok) synced += 1;
+      }
+      continue;
+    }
+
+    attempted += 1;
+    const outcome = await syncLocalProductToGoogleMerchantV1(args.credentials, {
+      storeId: args.store.id,
+      googleStoreCode: args.store.google_store_code ?? null,
+      storeSlug: args.store.slug,
+      isStorePublished: true,
+      isDemoStore: false,
+      productId: row.id,
+      productSlug,
+      title,
+      description: row.description ?? null,
+      brand: row.brand ?? null,
+      barcode: row.barcode ?? null,
+      sku: modelOrSku,
+      priceAmount: row.price_amount ?? null,
+      priceText: row.price_text ?? undefined,
+      currency: row.currency ?? "TRY",
+      imageUrls: rowImages,
+      stockQuantity: row.stock_quantity ?? null,
+      stockStatus: row.stock_status ?? null,
+    });
+    if (outcome.ok) synced += 1;
+  }
+
+  return { attempted, synced };
+}
+
 export async function syncPublishedProductsToMerchantFromEnv(args: {
   store: {
     id: string;
@@ -849,47 +990,15 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
     return { attempted: 0, synced: 0 };
   }
 
-  let attempted = 0;
-  let synced = 0;
-  for (const row of args.products) {
-    const productSlug = String(row.slug ?? "").trim();
-    const title = String(row.name ?? "").trim();
-    if (!row.id || !productSlug || !title) continue;
-    const imageUrls = Array.isArray(row.image_urls)
-      ? row.image_urls.filter((u): u is string => typeof u === "string")
-      : [];
-    const modelOrSku = extractMerchantProductModelCode(row);
-    attempted += 1;
-    const outcome = await syncLocalProductToGoogleMerchantV1(
-      {
-        merchantAccountId,
-        dataSourceName,
-        accessToken,
-      },
-      {
-        storeId: args.store.id,
-        googleStoreCode: args.store.google_store_code ?? null,
-        storeSlug: args.store.slug,
-        isStorePublished: true,
-        isDemoStore: false,
-        productId: row.id,
-        productSlug,
-        title,
-        description: row.description ?? null,
-        brand: row.brand ?? null,
-        barcode: row.barcode ?? null,
-        sku: modelOrSku,
-        priceAmount: row.price_amount ?? null,
-        priceText: row.price_text ?? undefined,
-        currency: row.currency ?? "TRY",
-        imageUrls,
-        stockQuantity: row.stock_quantity ?? null,
-        stockStatus: row.stock_status ?? null,
-      },
-    );
-    if (outcome.ok) synced += 1;
-  }
-  return { attempted, synced };
+  return syncMerchantCatalogRows({
+    credentials: {
+      merchantAccountId,
+      dataSourceName,
+      accessToken,
+    },
+    store: args.store,
+    products: args.products,
+  });
 }
 
 export async function syncStorePublishedCatalogToMerchant(
@@ -909,7 +1018,7 @@ export async function syncStorePublishedCatalogToMerchant(
     admin
       .from("products")
       .select(
-        "id, slug, name, description, brand, barcode, external_product_id, metadata, fatura_kanit, price_amount, price_text, currency, image_urls, stock_quantity, stock_status",
+        "id, slug, name, description, brand, barcode, external_product_id, metadata, fatura_kanit, price_amount, price_text, currency, image_urls, stock_quantity, stock_status, variants",
       )
       .eq("store_id", storeId)
       .eq("is_visible", true)
@@ -1445,7 +1554,7 @@ export async function onboardAndSyncMerchantOnGoogleConnect(args: {
       const { data: rows } = await args.admin
         .from("products")
         .select(
-          "id, slug, name, description, brand, barcode, external_product_id, metadata, fatura_kanit, price_amount, price_text, currency, image_urls, stock_quantity, stock_status",
+          "id, slug, name, description, brand, barcode, external_product_id, metadata, fatura_kanit, price_amount, price_text, currency, image_urls, stock_quantity, stock_status, variants",
         )
         .eq("store_id", args.store.id)
         .eq("is_visible", true)
@@ -1455,44 +1564,21 @@ export async function onboardAndSyncMerchantOnGoogleConnect(args: {
       }
     }
 
-    for (const row of catalogRows) {
-      const productSlug = String(row.slug ?? "").trim();
-      const title = String(row.name ?? "").trim();
-      if (!row.id || !productSlug || !title) continue;
-      const imageUrls = Array.isArray(row.image_urls)
-        ? row.image_urls.filter((u): u is string => typeof u === "string")
-        : [];
-      const modelOrSku = extractMerchantProductModelCode(row);
-      attempted += 1;
-      const syncRes = await syncLocalProductToGoogleMerchantV1(
-        {
-          merchantAccountId,
-          dataSourceName,
-          accessToken: activeToken,
-        },
-        {
-          storeId: args.store.id,
-          googleStoreCode: storeCode,
-          storeSlug: args.store.slug,
-          isStorePublished: true,
-          isDemoStore: false,
-          productId: row.id,
-          productSlug,
-          title,
-          description: row.description ?? null,
-          brand: row.brand ?? null,
-          barcode: row.barcode ?? null,
-          sku: modelOrSku,
-          priceAmount: row.price_amount ?? null,
-          priceText: row.price_text ?? undefined,
-          currency: row.currency ?? "TRY",
-          imageUrls,
-          stockQuantity: row.stock_quantity ?? null,
-          stockStatus: row.stock_status ?? null,
-        },
-      );
-      if (syncRes.ok) synced += 1;
-    }
+    const syncedResult = await syncMerchantCatalogRows({
+      credentials: {
+        merchantAccountId,
+        dataSourceName,
+        accessToken: activeToken,
+      },
+      store: {
+        id: args.store.id,
+        slug: args.store.slug,
+        google_store_code: storeCode,
+      },
+      products: catalogRows,
+    });
+    attempted = syncedResult.attempted;
+    synced = syncedResult.synced;
   }
 
   return {

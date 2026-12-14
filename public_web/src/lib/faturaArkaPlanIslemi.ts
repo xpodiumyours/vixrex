@@ -23,6 +23,12 @@ import {
   faturaTaslakDurumOzeti,
   faturaTaslakYanitiniHazirla,
 } from "@/lib/faturaOtomatikTaslakKaydi";
+import {
+  bedensizTemizUrunAdi,
+  deterministikVaryantId,
+  faturaBedenGrupAnahtari,
+  renkBedenImzasi,
+} from "@/lib/faturaKokModel";
 import { kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { FATURA_MAKS_RESMI_GORSEL } from "@/lib/productImagePolicy";
@@ -119,7 +125,7 @@ export function bekleyenFaturaYaniti(
 export function googleKartlariniSatirlaraCevir(
   kartlar: readonly GoogleFaturaUrunKarti[],
 ): EslesmisFaturaSatiri[] {
-  return kartlar.map((kart, sira) => {
+  const satirlar: EslesmisFaturaSatiri[] = kartlar.map((kart, sira) => {
     const gorseller = [...new Set(kart.image_urls.map((u) => u.trim()).filter(Boolean))].slice(0, FATURA_MAKS_RESMI_GORSEL);
     const dogrudanSayfa = kart.official_product_url
       ? kanonikUrunSayfasiUrl(kart.official_product_url)?.tamUrl ?? ""
@@ -198,6 +204,73 @@ export function googleKartlariniSatirlaraCevir(
       },
     };
   });
+
+  const gruplar = new Map<string, number[]>();
+  satirlar.forEach((satir, idx) => {
+    const anahtar = faturaBedenGrupAnahtari(satir);
+    if (!anahtar) return;
+    const liste = gruplar.get(anahtar) ?? [];
+    liste.push(idx);
+    gruplar.set(anahtar, liste);
+  });
+
+  for (const [grupAnahtari, indeksler] of gruplar.entries()) {
+    if (indeksler.length <= 1) continue;
+    const kanonikIndeks = indeksler[0];
+    const kanonikSatirNo = String(satirlar[kanonikIndeks].satirNo ?? kanonikIndeks + 1);
+    const varyantHaritasi = new Map<
+      string,
+      { id: string; secenekler: Array<{ key: string; value: string }>; barkod: string; gorseller: string[] }
+    >();
+    for (const idx of indeksler) {
+      const s = satirlar[idx];
+      const renk = (s.varyant || s.katalog?.varyant || "").trim();
+      const beden = (s.beden || s.katalog?.beden || "").trim();
+      const imza = renkBedenImzasi(renk, beden);
+      const mevcut = varyantHaritasi.get(imza);
+      const satirGorselleri = s.katalog?.gorseller ?? [];
+      if (!mevcut) {
+        varyantHaritasi.set(imza, {
+          id: deterministikVaryantId(renk, beden),
+          secenekler: [
+            ...(renk ? [{ key: "color", value: renk }] : []),
+            ...(beden ? [{ key: "size", value: beden }] : []),
+          ],
+          barkod: s.barkod.trim(),
+          gorseller: [...satirGorselleri].slice(0, FATURA_MAKS_RESMI_GORSEL),
+        });
+      } else {
+        if (!mevcut.barkod && s.barkod.trim()) mevcut.barkod = s.barkod.trim();
+        mevcut.gorseller = [...new Set([...mevcut.gorseller, ...satirGorselleri])].slice(
+          0,
+          FATURA_MAKS_RESMI_GORSEL,
+        );
+      }
+    }
+    const grupVaryantlari = [...varyantHaritasi.values()];
+    for (const idx of indeksler) {
+      const s = satirlar[idx];
+      const temizSatirAd = bedensizTemizUrunAdi(s.katalog?.resmiAd || s.ad, s.beden);
+      const canonicalRowId = idx === kanonikIndeks ? null : kanonikSatirNo;
+      satirlar[idx] = {
+        ...s,
+        duplicateGroup: grupAnahtari,
+        canonicalRowId,
+        siteAd: temizSatirAd || s.siteAd,
+        katalog: s.katalog
+          ? {
+              ...s.katalog,
+              duplicateGroup: grupAnahtari,
+              canonicalRowId,
+              resmiAd: temizSatirAd || s.katalog.resmiAd,
+              urunVaryantlari: grupVaryantlari,
+            }
+          : null,
+      };
+    }
+  }
+
+  return satirlar;
 }
 
 function gecerliBelgeTutari(deger: unknown): number | null {

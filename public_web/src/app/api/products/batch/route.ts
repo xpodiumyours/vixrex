@@ -21,6 +21,13 @@ import { durumGecerliMi, yayinEksikleri } from "@/lib/faturaKartDurumu";
 import { FATURA_MIN_PRODUCT_IMAGES, yonetilenUrunGorseliMi } from "@/lib/productImagePolicy";
 import { kayitliFaturaKatalogunuUygula, faturaUrunGorselleriniAktar } from "@/lib/faturaUrunHazirlama";
 import { faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
+import {
+  bedensizTemizUrunAdi,
+  faturaVaryantiOlustur,
+  faturaVaryantlariniBirlestir,
+  gecerliBedenMi,
+  kokModelKoduCoz,
+} from "@/lib/faturaKokModel";
 import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 
 /**
@@ -298,9 +305,14 @@ export async function POST(request: NextRequest) {
       if (hata) {
         return { sira: index, ad, durum: "atlandi", sebep: hata };
       }
-      hazirlik.girdi.name = faturaUrunBasliginiZenginlestir(hazirlik.girdi.name, {
+      const aktifBeden = (dogrulanmis.beden || String(dogrulanmis.katalog?.beden ?? "")).trim();
+      const cokluVaryant = hazirlik.girdi.variants.length > 1;
+      const temizBaslik = cokluVaryant
+        ? bedensizTemizUrunAdi(hazirlik.girdi.name, aktifBeden)
+        : hazirlik.girdi.name;
+      hazirlik.girdi.name = faturaUrunBasliginiZenginlestir(temizBaslik, {
         varyant: dogrulanmis.varyant || dogrulanmis.katalog?.varyant,
-        beden: dogrulanmis.beden || dogrulanmis.katalog?.beden,
+        beden: cokluVaryant ? undefined : aktifBeden,
         gramaj: dogrulanmis.katalog?.gramaj,
       });
     }
@@ -394,11 +406,35 @@ export async function POST(request: NextRequest) {
 
     try {
       if (faturaKaynakli && dogrulanmis) {
+        const aktifBeden = (dogrulanmis.beden || String(dogrulanmis.katalog?.beden ?? "")).trim();
+        const aktifRenk = (dogrulanmis.varyant || String(dogrulanmis.katalog?.varyant ?? "")).trim();
+        const kokModel = kokModelKoduCoz(dogrulanmis.model ?? "", aktifBeden);
+        const varyantlar = gecerliBedenMi(aktifBeden)
+          ? faturaVaryantlariniBirlestir(hazirlik.girdi.variants, [
+              faturaVaryantiOlustur({
+                renk: aktifRenk,
+                beden: aktifBeden,
+                model: dogrulanmis.model ?? "",
+                barkod: hazirlik.girdi.barcode ?? "",
+                stok: hazirlik.girdi.stockQuantity,
+                satisFiyati: hazirlik.girdi.priceAmount,
+              }),
+            ])
+          : hazirlik.girdi.variants;
         const olusan = await faturaUrununuKaydet(admin, {
           storeId: aktifStore.id,
           editToken: aktifStore.edit_token,
           satirId: dogrulanmis.satirId,
-          girdi: { ...hazirlik.girdi, imageUrls: urunGorselleri, sortOrder: ham.sortOrder ?? ham.sort_order ?? index },
+          girdi: {
+            ...hazirlik.girdi,
+            ...(kokModel ? { kokModelKodu: kokModel } : {}),
+            ...(typeof ham.islemKimligi === "string" && ham.islemKimligi.trim()
+              ? { islemKimligi: ham.islemKimligi.trim() }
+              : {}),
+            variants: varyantlar,
+            imageUrls: urunGorselleri,
+            sortOrder: ham.sortOrder ?? ham.sort_order ?? index,
+          },
           kanit: { kartDurumu, stokOnaylandi, esnafOnayladi, sablonTam, ureticiGorsel: ureticiGorselVar, gorselDurumu, gorselKaynaklari },
           alisFiyati: dogrulanmis.alisBirimFiyati,
         });

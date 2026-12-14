@@ -1,16 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import ProductQuickViewBase from "./ProductQuickViewBase";
 import { trackDirectionsClick } from "./TrackedContactLink";
 import { trackWhatsAppClick } from "./TrackedWhatsAppLink";
 import type { RichProductItem } from "@/lib/richProductItem";
-import {
-  buildVariantOptionGroups,
-  findMatchingVariant,
-  productVariantsForTemplate,
-} from "@/lib/productCardPresentation";
-import { normalizeProductMetadata } from "@/lib/productRichData";
+import type { ProductVariant } from "@/lib/productRichData";
 
 interface ProductQuickViewProps {
   product: RichProductItem;
@@ -85,18 +80,7 @@ function ProductQuickViewSession({
 }: ProductQuickViewProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  const metadata = useMemo(() => normalizeProductMetadata(product.metadata), [product.metadata]);
-  const variants = useMemo(
-    () => productVariantsForTemplate(product.variants, metadata.templateKey, metadata.lunaInvoice),
-    [product.variants, metadata.templateKey, metadata.lunaInvoice],
-  );
-  const groups = useMemo(
-    () => buildVariantOptionGroups(product.variants, metadata.templateKey, metadata.lunaInvoice),
-    [product.variants, metadata.templateKey, metadata.lunaInvoice],
-  );
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
-    variants[0] ? { ...variants[0].options } : {},
-  );
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
 
   useEffect(() => {
     returnFocusRef.current = document.activeElement instanceof HTMLElement
@@ -142,41 +126,13 @@ function ProductQuickViewSession({
     };
   }, []);
 
-  const selectedVariant = useMemo(
-    () => findMatchingVariant(product.variants, selectedOptions, metadata.templateKey, metadata.lunaInvoice),
-    [product.variants, selectedOptions, metadata.templateKey, metadata.lunaInvoice],
-  );
-
   const detailUrl = selectedVariant?.id
     ? `${productUrl}?variant=${encodeURIComponent(selectedVariant.id)}`
     : productUrl;
 
-  function mirrorVariantSelection(button: HTMLButtonElement) {
-    if (!button.hasAttribute("aria-pressed")) return;
-    const value = button.textContent?.trim() || "";
-    const label = button.parentElement?.previousElementSibling?.textContent?.trim() || "";
-    if (!value || !label) return;
-    const group = groups.find((candidate) => candidate.label === label);
-    if (!group) return;
-
-    const preferred = variants.find(
-      (variant) =>
-        variant.options[group.key] === value &&
-        Object.entries(selectedOptions).every(([otherKey, otherValue]) =>
-          otherKey === group.key ? true : !otherValue || variant.options[otherKey] === otherValue,
-        ),
-    );
-    const fallback = variants.find((variant) => variant.options[group.key] === value);
-    const next = preferred || fallback;
-    if (next) setSelectedOptions({ ...next.options });
-  }
-
   function handleClickCapture(event: MouseEvent<HTMLDivElement>) {
     const target = event.target;
     if (!(target instanceof Element)) return;
-
-    const button = target.closest("button");
-    if (button instanceof HTMLButtonElement) mirrorVariantSelection(button);
 
     const anchor = target.closest("a");
     if (!(anchor instanceof HTMLAnchorElement)) return;
@@ -217,6 +173,7 @@ function ProductQuickViewSession({
         storeProvinceName={storeProvinceName}
         storeMapsUrl={storeMapsUrl}
         isOwner={isOwner}
+        onSelectedVariantChange={setSelectedVariant}
         onClose={onClose}
       />
     </div>
