@@ -234,6 +234,29 @@ describe("vitrin UI yüzeyleri: zorunlu beden seçimi, tükenen beden görünüm
     expect(seciliHtml).toContain("Se%C3%A7enek%3A+Beden%3A+XL");
   });
 
+  it("ProductDetailExperienceBase Vixrex Koyu Lacivert #050B1A, Marka Mavisi #147DFF ve kurumsal üst barı üretir; eski kömür tonları taşımaz", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductDetailExperienceBase, {
+        product: ornekUrun,
+        images: ["https://cdn.vixrex.com/p/keten.webp"],
+        storeName: "Örnek Butik",
+        storeSlug: "ornek-butik",
+        storeUrl: "/v/ornek-butik",
+        productSlug: "keten-gomlek",
+        detailFacts: [],
+        storeDistrictName: "Kadıköy",
+        storeProvinceName: "İstanbul",
+      }),
+    );
+
+    expect(html).toContain("#050B1A");
+    expect(html).toContain("#147DFF");
+    expect(html).toContain("← Vitrine Dön");
+    expect(html).toContain("Örnek Butik");
+    expect(html).not.toContain("#0c0d10");
+    expect(html).not.toContain("#f4f1ea");
+  });
+
   it("ProductQuickViewBase seçimsiz başlar ve initialVariantId ile linke ?variant ekler", () => {
     const html = renderToStaticMarkup(
       createElement(ProductQuickViewBase, {

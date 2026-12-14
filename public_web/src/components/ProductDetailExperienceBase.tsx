@@ -248,14 +248,32 @@ export default function ProductDetailExperience({
   );
 
   return (
-    <main className="min-h-screen bg-[#0c0d10] px-4 py-6 text-[#f4f1ea] sm:px-6 sm:py-10">
+    <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-4 py-6 text-[#F7FBFF] sm:px-6 sm:py-8">
       <section className="mx-auto w-full max-w-[1120px]">
-        <Link
-          href={storeUrl}
-          className="mb-5 inline-flex rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-extrabold text-white/70 transition hover:border-blue-500/30 hover:text-white"
-        >
-          ← {storeName} vitrinine dön
-        </Link>
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#294D88]/55 bg-[#0B1730]/95 px-3.5 py-3 shadow-[0_14px_32px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:px-4">
+          <Link
+            href={storeUrl}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF]"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 text-sm font-extrabold text-[#57B7FF]">
+              {(storeName.trim().charAt(0) || "V").toLocaleUpperCase("tr-TR")}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-extrabold leading-tight text-[#F7FBFF] sm:text-[15px]">
+                {storeName}
+              </span>
+              <span className="block truncate text-[11px] font-semibold text-[#A9BBDA]">
+                {storeLocationLabel || "Mağaza Vitrini"}
+              </span>
+            </span>
+          </Link>
+          <Link
+            href={storeUrl}
+            className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#147DFF] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(20,125,255,0.65)] transition hover:bg-[#0B5FD7]"
+          >
+            ← Vitrine Dön
+          </Link>
+        </header>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)]">
           <div className={`rounded-3xl ${vitrinGorunum.yuzey.panel} p-2.5`}>
