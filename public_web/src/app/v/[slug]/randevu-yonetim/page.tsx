@@ -227,26 +227,10 @@ export default function RandevuYonetimPage() {
       <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6">
         {/* Başlık */}
         <div className="flex items-center justify-between gap-3 rounded-2xl owner-card px-4 py-3">
-          <Link
-            href={`/v/${slug}`}
-            className="inline-flex items-center gap-1 text-sm font-extrabold text-[var(--owner-secondary)]"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            >
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-            Vitrine Dön
-          </Link>
           <span className="text-xs font-extrabold text-[var(--owner-muted)]">
             Randevu Yönetimi
           </span>
+          <Link href={`/v/${slug}`} aria-label="Kapat" title="Kapat" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A6E]/70 bg-[#0B1730]/90 text-lg leading-none font-medium text-[#DCEBFF] transition hover:border-[#147DFF] hover:bg-[#147DFF]/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147DFF]">×</Link>
         </div>
 
         <h1 className="text-2xl font-extrabold text-[var(--owner-text)]">

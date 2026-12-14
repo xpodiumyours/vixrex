@@ -195,22 +195,14 @@ export default function UrunlerPage() {
   return (
     <div className="owner-shell overflow-x-clip px-2.5 py-2.5 sm:p-6">
       <div className="mx-auto max-w-7xl min-w-0 space-y-2.5 sm:space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Link
-              href={`/v/${encodeURIComponent(store.slug)}?editor=1`}
-              className="inline-flex h-7 shrink-0 items-center rounded-lg border border-white/10 bg-white/[0.05] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/10 hover:text-white"
-            >
-              ← Vitrinime Dön
-            </Link>
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-extrabold text-white sm:text-lg">
-                {store.name || (faturaModu ? "Faturadan ürün kartı" : "Ürünlerim")}
-              </h1>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="order-1 min-w-0 flex-1">
+            <h1 className="truncate text-sm font-extrabold text-white sm:text-lg">
+              {store.name || (faturaModu ? "Faturadan ürün kartı" : "Ürünlerim")}
+            </h1>
           </div>
 
-          <div className="inline-flex shrink-0 rounded-lg border border-white/10 bg-white/[0.04] p-0.5">
+          <div className="order-3 inline-flex w-full shrink-0 rounded-lg border border-white/10 bg-white/[0.04] p-0.5 min-[768px]:order-2 min-[768px]:w-auto">
             <Link
               href="/app/urunler"
               onClick={() => {
@@ -240,6 +232,14 @@ export default function UrunlerPage() {
               Faturadan Ürün Ekle
             </Link>
           </div>
+          <Link
+            href={`/v/${encodeURIComponent(store.slug)}?editor=1`}
+            aria-label="Kapat"
+            title="Kapat"
+            className="order-2 ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A6E]/70 bg-[#0B1730]/90 text-lg leading-none font-medium text-[#DCEBFF] transition hover:border-[#147DFF] hover:bg-[#147DFF]/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147DFF] min-[768px]:order-3"
+          >
+            ×
+          </Link>
         </div>
         {hata && <p role="alert" className="owner-error text-sm">{hata}</p>}
         <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} storeAddress={store.address ?? null} storeDistrictName={store.district_name ?? null} storeProvinceName={store.province_name ?? null} storeGoogleBusinessLink={store.google_business_link ?? null} onRefresh={yukle} />

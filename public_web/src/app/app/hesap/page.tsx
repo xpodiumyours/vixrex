@@ -192,9 +192,13 @@ export default function HesapPage() {
     <main className="owner-shell px-4 py-8 sm:px-6">
       <div className="mx-auto flex max-w-3xl flex-col gap-5" aria-busy={mesgul}>
         <header className="owner-card p-5">
-          <Link href="/app" className="text-sm font-bold text-[var(--owner-secondary)]">← Vitrinime Dön</Link>
-          <h1 className="mt-2 text-2xl font-extrabold text-[var(--owner-text)]">Hesap ve Veri Yönetimi</h1>
-          <p className="mt-2 text-sm text-[var(--owner-muted)]">{email}</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-extrabold text-[var(--owner-text)]">Hesap ve Veri Yönetimi</h1>
+              <p className="mt-2 text-sm text-[var(--owner-muted)]">{email}</p>
+            </div>
+            <Link href="/app" aria-label="Kapat" title="Kapat" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A6E]/70 bg-[#0B1730]/90 text-lg leading-none font-medium text-[#DCEBFF] transition hover:border-[#147DFF] hover:bg-[#147DFF]/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147DFF]">×</Link>
+          </div>
         </header>
 
         {hata ? <p className="owner-error" role="alert">{hata}</p> : null}

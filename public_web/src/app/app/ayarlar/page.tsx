@@ -131,10 +131,8 @@ export default function AyarlarPage() {
     <main className="owner-shell">
       <header className="border-b border-[var(--owner-border)] bg-[var(--owner-bg)]/90 px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-5xl items-center gap-3">
-          <Link href="/app" className="owner-button-secondary px-3 py-2 text-xs">
-            ← Geri
-          </Link>
           <h1 className="text-xl font-bold text-[var(--owner-text)]">Ayarlar</h1>
+          <Link href="/app" aria-label="Kapat" title="Kapat" className="ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A6E]/70 bg-[#0B1730]/90 text-lg leading-none font-medium text-[#DCEBFF] transition hover:border-[#147DFF] hover:bg-[#147DFF]/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147DFF]">×</Link>
         </div>
       </header>
 
