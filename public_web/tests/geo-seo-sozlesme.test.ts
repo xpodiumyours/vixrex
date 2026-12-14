@@ -61,6 +61,15 @@ vi.mock("next/link", () => ({
     ),
 }));
 
+vi.mock("next/image", () => ({
+  default: (props: { src: string; alt: string; className?: string }) =>
+    createElement("img", {
+      src: props.src,
+      alt: props.alt,
+      className: props.className,
+    }),
+}));
+
 vi.mock("@/lib/siteUrl", () => ({
   getSiteUrl: () => "https://vixrex.test",
   buildSiteUrl: (path = "/") => new URL(path, "https://vixrex.test/").toString(),
@@ -79,6 +88,8 @@ import YerelMarkaPage, {
   generateMetadata as yerelMarkaMetadata,
   revalidate as yerelMarkaRevalidate,
 } from "@/app/(site)/kesfet/yerel/[ilceSlug]/[markaSlug]/page";
+import BlogIndexPage from "@/app/v/[slug]/yazilar/page";
+import ArticleDetailPage from "@/app/v/[slug]/yazilar/[articleSlug]/page";
 
 type QueryResult = {
   data: unknown;
@@ -112,6 +123,7 @@ function createSelectTracker() {
             return builder;
           },
           maybeSingle: async () => resolveResult(),
+          single: async () => resolveResult(),
           then: (
             onFulfilled: (val: QueryResult) => unknown,
             onRejected?: (err: unknown) => unknown,
@@ -743,6 +755,152 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
         }),
       ).rejects.toThrow("NEXT_NOT_FOUND");
       expect(mocks.notFound).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("Vitrin alt sayfaları Vixrex tek mavi + koyu lacivert kimliği ve Türkçe yazı türleri", () => {
+    it.each([
+      { raw: "standard", expected: "Rehber" },
+      { raw: "news", expected: "Duyuru" },
+      { raw: "promotion", expected: "Kampanya" },
+    ])(
+      "ArticleDetailPage article_type=$raw değerini $expected rozeti ve koyu lacivert Vixrex temasıyla render eder",
+      async ({ raw, expected }) => {
+        const tracker = createSelectTracker();
+        tracker.register({
+          store_articles: () => ({
+            data: {
+              slug: "ceylanoglu-ribana-atlet",
+              title: "Ceylanoğlu Ribana Atlet Rehberi",
+              summary: "Pamuklu dokuma ve kalıp özellikleri.",
+              content: "<p>Detaylı ürün karşılaştırma rehberi.</p>",
+              cover_image_url: null,
+              article_type: raw,
+              target_city: "Ümraniye",
+              target_topic: "ribana atlet",
+              published_at: "2026-12-01T10:00:00.000Z",
+              created_at: "2026-12-01T09:00:00.000Z",
+              updated_at: "2026-12-02T10:00:00.000Z",
+              store: {
+                name: "Aksakal İç Giyim",
+                logo_url: null,
+                slug: "aksakal-ic-giyim",
+                is_demo: false,
+              },
+            },
+            error: null,
+          }),
+        });
+
+        const html = renderToStaticMarkup(
+          await ArticleDetailPage({
+            params: Promise.resolve({
+              slug: "aksakal-ic-giyim",
+              articleSlug: "ceylanoglu-ribana-atlet",
+            }),
+          }),
+        );
+
+        expect(html).toContain(expected);
+        expect(html).toContain("← Vitrine Dön");
+        expect(html).toContain("#050B1A");
+        expect(html).toContain("#0B1730");
+        expect(html).toContain("#147DFF");
+        for (const yasak of [
+          "#E8A87C",
+          "#f0d0b4",
+          "#0c0d10",
+          "#15171c",
+          "#f4f1ea",
+          ">STANDARD<",
+          ">standard<",
+        ]) {
+          expect(html).not.toContain(yasak);
+        }
+      },
+    );
+
+    it("BlogIndexPage tüm yazı türlerini Türkçe rozetlerle ve Vixrex koyu lacivert kimliğiyle render eder", async () => {
+      const tracker = createSelectTracker();
+      tracker.register({
+        stores: () => ({
+          data: {
+            slug: "aksakal-ic-giyim",
+            name: "Aksakal İç Giyim",
+            logo_url: null,
+            is_demo: false,
+          },
+          error: null,
+        }),
+        store_articles: () => ({
+          data: [
+            {
+              id: "a1",
+              slug: "yazi-1",
+              title: "Ribana Atlet Rehberi",
+              summary: null,
+              content: "<p>Doğal pamuk dokuma avantajları.</p>",
+              cover_image_url: null,
+              article_type: "standard",
+              published_at: "2026-12-01T10:00:00.000Z",
+              created_at: "2026-12-01T09:00:00.000Z",
+              target_city: "Ümraniye",
+            },
+            {
+              id: "a2",
+              slug: "yazi-2",
+              title: "Yeni Sezon Stokları Geldi",
+              summary: "Mağazamızda yeni ürünler rafta.",
+              content: "Detaylar.",
+              cover_image_url: null,
+              article_type: "news",
+              published_at: "2026-12-02T10:00:00.000Z",
+              created_at: "2026-12-02T09:00:00.000Z",
+              target_city: null,
+            },
+            {
+              id: "a3",
+              slug: "yazi-3",
+              title: "Kış İndirimleri Başladı",
+              summary: "Seçili ürünlerde fırsat.",
+              content: "Detaylar.",
+              cover_image_url: null,
+              article_type: "promotion",
+              published_at: "2026-12-03T10:00:00.000Z",
+              created_at: "2026-12-03T09:00:00.000Z",
+              target_city: null,
+            },
+          ],
+          error: null,
+        }),
+      });
+
+      const html = renderToStaticMarkup(
+        await BlogIndexPage({
+          params: Promise.resolve({ slug: "aksakal-ic-giyim" }),
+        }),
+      );
+
+      expect(html).toContain("Rehber");
+      expect(html).toContain("Duyuru");
+      expect(html).toContain("Kampanya");
+      expect(html).toContain("← Vitrine Dön");
+      expect(html).toContain("#050B1A");
+      expect(html).toContain("#0B1730");
+      expect(html).toContain("#147DFF");
+      expect(html).toContain("Doğal pamuk dokuma avantajları.");
+      expect(html).not.toContain("<p>Doğal pamuk dokuma avantajları.</p>");
+      for (const yasak of [
+        "#E8A87C",
+        "#f0d0b4",
+        "#0c0d10",
+        "#15171c",
+        "#f4f1ea",
+        ">STANDARD<",
+        ">standard<",
+      ]) {
+        expect(html).not.toContain(yasak);
+      }
     });
   });
 });

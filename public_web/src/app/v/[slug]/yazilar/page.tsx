@@ -6,6 +6,8 @@ import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
+import { duzMetinCikar } from "@/lib/blogSeo";
+import { VitrinSubpageHeader, yaziTuruEtiketi } from "@/components/VitrinSubpageHeader";
 
 export const revalidate = 900;
 
@@ -114,86 +116,67 @@ export default async function BlogIndexPage(props: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(jsonLd) }}
       />
-      <div className="min-h-screen bg-[#0c0d10] px-4 py-8 text-[#f4f1ea] sm:px-6">
+      <div className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.16),transparent_36rem)] px-4 py-6 text-[#F7FBFF] sm:px-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6 animate-fade-in">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/8 bg-[#15171c] px-4 py-3">
-            <Link
-              href={`/v/${store.slug}`}
-              className="inline-flex items-center gap-1 text-sm font-extrabold text-[#E8A87C]"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-              >
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-              {store.name}
-            </Link>
-            <span className="text-xs font-extrabold text-white/45">Yazılar</span>
-          </div>
+          <VitrinSubpageHeader
+            storeName={store.name}
+            storeSlug={store.slug}
+            storeLogoUrl={store.logo_url}
+            sectionLabel="Rehber ve Duyurular"
+            primaryLabel="← Vitrine Dön"
+          />
 
-          <div className="space-y-2 py-4 text-center">
-            {store.logo_url && (
-              <Image
-                src={store.logo_url}
-                alt={store.name}
-                width={64}
-                height={64}
-                className="mx-auto mb-3 h-16 w-16 rounded-full border border-white/15 bg-white object-contain"
-              />
-            )}
-            <h1 className="font-vitrin-display text-3xl font-normal text-white">
-              {store.name} yazıları
+          <div className="space-y-2 py-2 text-center">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#F7FBFF] sm:text-3xl">
+              {store.name} Rehber ve Yazıları
             </h1>
-            <p className="text-xs font-semibold text-white/45">
+            <p className="text-xs font-semibold text-[#A9BBDA]">
               Güncel paylaşımlar, rehberler ve duyurular.
             </p>
           </div>
 
           <div className="grid gap-3">
-            {articles.map((article) => (
-              <Link
-                key={article.id}
-                href={`/v/${store.slug}/yazilar/${article.slug}`}
-                className="flex flex-col gap-4 rounded-2xl border border-white/8 bg-[#15171c] p-4 transition hover:-translate-y-0.5 hover:border-white/20 md:flex-row"
-              >
-                {article.cover_image_url && (
-                  <Image
-                    src={article.cover_image_url}
-                    alt={article.title}
-                    width={128}
-                    height={128}
-                    className="aspect-video w-full shrink-0 rounded-xl object-cover md:aspect-square md:w-32"
-                  />
-                )}
-                <div className="flex flex-1 flex-col justify-between gap-3">
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#E8A87C]">
-                      {article.article_type || "Paylaşım"}
-                    </span>
-                    <h2 className="text-base font-extrabold leading-snug text-white">
-                      {article.title}
-                    </h2>
-                    <p className="line-clamp-2 text-xs font-medium leading-relaxed text-white/50">
-                      {article.summary || article.content.substring(0, 150)}
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-white/8 pt-2 text-[10px] font-bold text-white/35">
-                    <span>{formatDateTR(article.published_at || article.created_at)}</span>
-                    {article.target_city && (
-                      <span className="rounded-full bg-white/5 px-2 py-0.5 text-white/50">
-                        {article.target_city}
+            {articles.map((article) => {
+              const coverSrc = article.cover_image_url?.trim() || "";
+              return (
+                <Link
+                  key={article.id}
+                  href={`/v/${store.slug}/yazilar/${article.slug}`}
+                  className="flex flex-col gap-4 rounded-2xl border border-[#294D88]/55 bg-[#0B1730] p-4 transition hover:-translate-y-0.5 hover:border-[#147DFF]/60 md:flex-row"
+                >
+                  {coverSrc && (
+                    <Image
+                      src={coverSrc}
+                      alt={article.title}
+                      width={128}
+                      height={128}
+                      className="aspect-video w-full shrink-0 rounded-xl bg-[#0B1730] object-contain p-1.5 md:aspect-square md:w-32"
+                    />
+                  )}
+                  <div className="flex flex-1 flex-col justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <span className="inline-flex items-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-[#57B7FF]">
+                        {yaziTuruEtiketi(article.article_type, "Rehber")}
                       </span>
-                    )}
+                      <h2 className="text-base font-extrabold leading-snug text-[#F7FBFF]">
+                        {article.title}
+                      </h2>
+                      <p className="line-clamp-2 text-xs font-medium leading-relaxed text-[#D9E7FF]/85">
+                        {article.summary || duzMetinCikar(article.content).slice(0, 150)}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-[#294D88]/45 pt-2 text-[11px] font-semibold text-[#A9BBDA]">
+                      <span>{formatDateTR(article.published_at || article.created_at)}</span>
+                      {article.target_city && (
+                        <span className="rounded-full border border-[#294D88]/60 bg-[#112448]/70 px-2.5 py-0.5 text-[#D9E7FF]">
+                          {article.target_city}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         </div>
       </div>

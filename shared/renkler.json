@@ -1,5 +1,5 @@
 {
-  "_not": "Flutter paneli ile Next.js landing yüzeyinin ORTAK renklerinin tek kaynağı. tool/renk_uret.dart hem lib/theme/renkler.g.dart dosyasını üretir hem public_web/src/app/globals.css içindeki --color-lp-* satırlarını bu değerlerle yazar. Canlı vitrin sayfalarının kendi paleti (#38A0E4 ailesi) bilinçli olarak ayrıdır ve buraya girmez.",
+  "_not": "Flutter paneli ile Next.js landing yüzeyinin ORTAK renklerinin tek kaynağı. tool/renk_uret.dart hem lib/theme/renkler.g.dart dosyasını üretir hem public_web/src/app/globals.css içindeki --color-lp-* satırlarını bu değerlerle yazar. Tüm yüzeyler DESIGN.md uyarınca tek marka mavisi (#147DFF) ve koyu lacivert (#050B1A / #0B1730) ailesini kullanır.",
   "renkler": [
     { "anahtar": "primary", "hex": "#147DFF", "cssDegisken": "--color-lp-primary", "dartAdi": "lpPrimary" },
     { "anahtar": "secondary", "hex": "#57B7FF", "cssDegisken": "--color-lp-secondary", "dartAdi": "lpSecondary" },

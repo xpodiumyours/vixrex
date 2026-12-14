@@ -66,5 +66,6 @@ describe("manifest — kurulabilirlik ölçütleri", () => {
   it("açılış zemini uygulamanın ilk boyadığı renkle aynı", () => {
     // Farklıysa açılışta beyaz/ters renk parlaması olur.
     expect(m.background_color).toBe("#050B1A");
+    expect(m.theme_color).toBe("#050B1A");
   });
 });

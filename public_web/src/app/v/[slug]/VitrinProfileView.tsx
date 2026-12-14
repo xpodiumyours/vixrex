@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { turkceSeoSlug, type MarkaRafiOgesi } from "@/lib/otomatikYerelSeo";
+import { duzMetinCikar } from "@/lib/blogSeo";
 
 import Image from "next/image";
 import { VitrinIkon } from "./components/VitrinIkon";
@@ -1068,7 +1069,7 @@ export default function VitrinProfileView({
               >
                 <h3 className="text-base font-bold text-white mb-2 line-clamp-2">{article.title}</h3>
                 <p className="text-xs text-slate-400 line-clamp-3">
-                  {article.summary || article.content}
+                  {article.summary || duzMetinCikar(article.content)}
                 </p>
                 <span className="mt-4 inline-block text-xs font-semibold text-blue-400">Yazıyı oku →</span>
               </Link>
