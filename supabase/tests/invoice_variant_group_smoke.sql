@@ -1,6 +1,26 @@
 \set ON_ERROR_STOP on
 begin;
-insert into public.stores(id,slug,name,edit_token,is_published) values('20000000-0000-4000-8000-000000000001','fatura-varyant-test','Fatura varyant test','fatura-varyant-local-token',true);
+insert into public.stores(
+  id, slug, name, edit_token, is_published,
+  shelf_image_url, whatsapp, address, province_name, district_name,
+  privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash,
+  terms_accepted, terms_version, terms_hash
+)
+select
+  '20000000-0000-4000-8000-000000000001',
+  'fatura-varyant-test',
+  'Fatura varyant test',
+  'fatura-varyant-local-token',
+  true,
+  'https://depo.example/kapak.webp',
+  '905551112233',
+  'Alemdağ Caddesi No:84',
+  'İstanbul',
+  'Ümraniye',
+  true, p.version, p.content_hash,
+  true, t.version, t.content_hash
+from (select version, content_hash from public.legal_documents where document_type = 'privacy' and is_active = true limit 1) p
+cross join (select version, content_hash from public.legal_documents where document_type = 'terms' and is_active = true limit 1) t;
 do $$
 declare
   v_store uuid:='20000000-0000-4000-8000-000000000001';
