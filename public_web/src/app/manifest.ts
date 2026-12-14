@@ -45,7 +45,7 @@ export default function manifest(): MetadataRoute.Manifest {
     // (--color-lp-bg-editor). Böylece açılışta beyaz parlama olmaz.
     background_color: "#050B1A",
     // Tarayıcı/sistem çubuğu rengi — layout.tsx'teki themeColor ile aynı.
-    theme_color: "#0c0d10",
+    theme_color: "#050B1A",
 
     categories: ["business", "productivity"],
 

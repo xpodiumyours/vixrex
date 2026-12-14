@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { turkceSeoSlug, type MarkaRafiOgesi } from "@/lib/otomatikYerelSeo";
+import { duzMetinCikar } from "@/lib/blogSeo";
 
 import Image from "next/image";
 import { VitrinIkon } from "./components/VitrinIkon";
@@ -139,6 +140,7 @@ export interface VitrinProfileViewProps {
   workingHoursWeek: Array<{ day: string; hours: string; isToday: boolean }>;
   googleBusinessLink: string | null;
   publicUrl: string;
+  qrCodeSrc?: string | null;
   whatsappUrl: string | null;
   instagramUrl: string | null;
   websiteUrl: string | null;
@@ -279,6 +281,7 @@ export default function VitrinProfileView({
   workingHoursWeek,
   googleBusinessLink,
   publicUrl,
+  qrCodeSrc,
   whatsappUrl,
   instagramUrl,
   websiteUrl,
@@ -1066,7 +1069,7 @@ export default function VitrinProfileView({
               >
                 <h3 className="text-base font-bold text-white mb-2 line-clamp-2">{article.title}</h3>
                 <p className="text-xs text-slate-400 line-clamp-3">
-                  {article.summary || article.content}
+                  {article.summary || duzMetinCikar(article.content)}
                 </p>
                 <span className="mt-4 inline-block text-xs font-semibold text-blue-400">Yazıyı oku →</span>
               </Link>
@@ -1397,22 +1400,24 @@ export default function VitrinProfileView({
             </div>
           </div>
 
-          <div className="grid min-w-0 lg:grid-cols-[auto_1fr] gap-8 items-center">
-            {/* QR Code */}
-            <div className="relative p-1 rounded-3xl bg-gradient-to-r from-blue-500/25 to-cyan-500/15 mx-auto">
-              <div className="bg-white p-5 rounded-2xl relative text-center">
-                <Image
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(publicUrl)}`}
-                  alt="QR Code"
-                  width={160}
-                  height={160}
-                  className="rounded-lg block"
-                />
-                <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-[#0B1120] border border-blue-500/30 text-blue-400 text-[11px] font-bold px-4 py-1 rounded-full whitespace-nowrap shadow-lg">
-                  Tara ve ziyaret et
-                </span>
+          <div className={`grid min-w-0 ${qrCodeSrc?.trim() ? "lg:grid-cols-[auto_1fr]" : ""} gap-8 items-center`}>
+            {qrCodeSrc?.trim() ? (
+              <div className="relative p-1 rounded-3xl bg-gradient-to-r from-blue-500/25 to-cyan-500/15 mx-auto">
+                <div className="bg-white p-5 rounded-2xl relative text-center">
+                  <Image
+                    src={qrCodeSrc}
+                    alt={`${storeName} vitrin QR kodu`}
+                    width={160}
+                    height={160}
+                    unoptimized
+                    className="rounded-lg block"
+                  />
+                  <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-[#0B1120] border border-blue-500/30 text-blue-400 text-[11px] font-bold px-4 py-1 rounded-full whitespace-nowrap shadow-lg">
+                    Tara ve ziyaret et
+                  </span>
+                </div>
               </div>
-            </div>
+            ) : null}
 
             {/* Share Links & URL Box */}
             <div className="space-y-5 min-w-0">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeHtml } from "../src/lib/sanitize";
+import { icBaglantiMi, sanitizeHtml } from "../src/lib/sanitize";
 
 // Blog içeriğini esnaf yazıyor ve sayfaya dangerouslySetInnerHTML ile
 // basılıyor. Girdi güvenilmez, çıktı herkese görünür — bu testler o
@@ -73,11 +73,96 @@ describe("sanitizeHtml — meşru içerik korunur", () => {
     expect(c).toContain("<li>madde</li>");
   });
 
-  it("güvenli bağlantı kalır ve nofollow kazanır", () => {
-    const c = sanitizeHtml('<a href="https://vixrex.com">site</a>');
-    expect(c).toContain('href="https://vixrex.com"');
+  it("dış bağlantı kalır ve nofollow ugc kazanır", () => {
+    const c = sanitizeHtml('<a href="https://example.com">site</a>');
+    expect(c).toContain('href="https://example.com"');
+    expect(c).toContain('target="_blank"');
     expect(c).toContain("noopener");
+    expect(c).toContain("noreferrer");
     expect(c).toContain("nofollow");
+    expect(c).toContain("ugc");
+  });
+
+  it("iç bağlantılarda nofollow olmaz ve enjekte edilen rel=nofollow temizlenir", () => {
+    const goreli = sanitizeHtml(
+      '<a href="/v/aksakal-ic-giyim/urun/x" rel="nofollow">ürün</a>'
+    );
+    expect(goreli).toContain('href="/v/aksakal-ic-giyim/urun/x"');
+    expect(goreli).not.toContain("nofollow");
+    expect(goreli).not.toContain('target="_blank"');
+
+    const yerel = sanitizeHtml(
+      '<a href="/kesfet/yerel/umraniye/ceylanoglu" rel="noopener nofollow">rehber</a>'
+    );
+    expect(yerel).toContain('href="/kesfet/yerel/umraniye/ceylanoglu"');
+    expect(yerel).not.toContain("nofollow");
+
+    const mutlakIc = sanitizeHtml(
+      '<a href="https://vixrex.com/v/x" rel="nofollow ugc">vitrin</a>'
+    );
+    expect(mutlakIc).toContain('href="https://vixrex.com/v/x"');
+    expect(mutlakIc).not.toContain("nofollow");
+    expect(mutlakIc).not.toContain("ugc");
+  });
+
+  it("protocol-relative //evil.com ve boş href span olarak düşer", () => {
+    const proto = sanitizeHtml('<a href="//evil.com/phish">tıkla</a>');
+    expect(proto).not.toContain("<a");
+    expect(proto).not.toContain("href");
+    expect(proto).not.toContain("evil.com");
+    expect(proto).toContain("tıkla");
+
+    const bos = sanitizeHtml('<a href="   ">boş</a>');
+    expect(bos).not.toContain("<a");
+    expect(bos).not.toContain("href");
+    expect(bos).toContain("boş");
+  });
+
+  it("icBaglantiMi iç ve dış adresleri doğru ayırır", () => {
+    expect(icBaglantiMi("/v/aksakal-ic-giyim/urun/x")).toBe(true);
+    expect(icBaglantiMi("/kesfet/yerel/umraniye/ceylanoglu")).toBe(true);
+    expect(icBaglantiMi("#iletisim")).toBe(true);
+    expect(icBaglantiMi("https://vixrex.com/v/x")).toBe(true);
+    expect(icBaglantiMi("https://www.vixrex.com/v/x")).toBe(true);
+    expect(icBaglantiMi("http://localhost/v/x")).toBe(true);
+    expect(icBaglantiMi("//evil.com")).toBe(false);
+    expect(icBaglantiMi("/\\evil.com")).toBe(false);
+    expect(icBaglantiMi("/\\/evil.com")).toBe(false);
+    expect(icBaglantiMi("\\/evil.com")).toBe(false);
+    expect(icBaglantiMi("")).toBe(false);
+    expect(icBaglantiMi("https://user:pass@vixrex.com/v/x")).toBe(false);
+    expect(icBaglantiMi("https://vixrex.com.evil.com/x")).toBe(false);
+    expect(icBaglantiMi("https://evilvixrex.com/x")).toBe(false);
+    expect(icBaglantiMi("https://example.com")).toBe(false);
+    expect(icBaglantiMi("javascript:alert(1)")).toBe(false);
+    expect(icBaglantiMi("java\tscript:alert(1)")).toBe(false);
+  });
+
+  it("ters-slash ve kontrol karakterli şemalar nofollowsuz <a> veya boş <a> bırakmaz", () => {
+    for (const kotuHref of [
+      "/\\evil.com",
+      "/\\/evil.com",
+      "\\/evil.com",
+      "java\tscript:alert(1)",
+      "java\nscript:alert(1)",
+    ]) {
+      const c = sanitizeHtml(`<a href="${kotuHref}">tıkla</a>`);
+      expect(c, kotuHref).not.toContain("<a");
+      expect(c, kotuHref).not.toContain("href");
+      expect(c, kotuHref).toContain("tıkla");
+    }
+  });
+
+  it("vixrex.com benzeri sahte alan adları dış bağlantı olarak nofollow ugc alır", () => {
+    for (const sahte of [
+      "https://vixrex.com.evil.com/x",
+      "https://evilvixrex.com/x",
+    ]) {
+      const c = sanitizeHtml(`<a href="${sahte}">bak</a>`);
+      expect(c, sahte).toContain(`href="${sahte}"`);
+      expect(c, sahte).toContain('target="_blank"');
+      expect(c, sahte).toContain('rel="noopener noreferrer nofollow ugc"');
+    }
   });
 
   it("mailto ve tel bağlantıları kalır", () => {

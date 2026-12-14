@@ -149,7 +149,7 @@ export default async function BlogYaziPage({ params }: SayfaProps) {
       "@type": "Organization",
       name: "Vixrex",
       url: siteUrl,
-      logo: { "@type": "ImageObject", url: buildSiteUrl("/favicon.png") },
+      logo: { "@type": "ImageObject", url: buildSiteUrl("/icon-512.png") },
     },
     ...(kapakUrl ? { image: [kapakUrl] } : {}),
   };

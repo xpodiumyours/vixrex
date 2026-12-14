@@ -261,20 +261,32 @@ export default function BookingTrackerClient({ initialAppointment, token }: Book
 
   return (
     <div className="space-y-6">
-      {/* Back button and page title */}
-      <div className="flex justify-between items-center bg-white dark:bg-[#131A22] border border-[#D0E4E8] dark:border-[#243141] rounded-2xl p-4 shadow-sm">
-        <Link href={`/v/${appointment.store_slug}`} className="text-sm font-bold text-[#64748B] hover:text-[#10D8D8] flex items-center gap-1">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-          {appointment.store_name}
-        </Link>
-        <button 
-          onClick={fetchLatestInfo}
-          disabled={loading}
-          className="text-xs font-bold text-[#147DFF] hover:text-[#10D8D8] flex items-center gap-1 disabled:opacity-50"
-        >
-          {loading ? "Güncelleniyor..." : "Yenile"}
-        </button>
-      </div>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#294D88]/55 bg-[#0B1730]/95 px-3.5 py-3 shadow-[0_14px_32px_-18px_rgba(5,11,26,0.9)]">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-extrabold text-[#F7FBFF]">
+            {appointment.store_name}
+          </p>
+          <p className="truncate text-[11px] font-semibold text-[#A9BBDA]">
+            Randevu Takibi
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={fetchLatestInfo}
+            disabled={loading}
+            className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[#294D88]/75 bg-[#112448]/70 px-3 py-1.5 text-xs font-bold text-[#57B7FF] transition hover:border-[#147DFF] hover:text-white disabled:opacity-50"
+          >
+            {loading ? "Güncelleniyor..." : "Yenile"}
+          </button>
+          <Link
+            href={`/v/${appointment.store_slug}`}
+            className="inline-flex min-h-9 items-center justify-center rounded-xl bg-[#147DFF] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(20,125,255,0.65)] transition hover:bg-[#0B5FD7]"
+          >
+            ← Vitrine Dön
+          </Link>
+        </div>
+      </header>
 
       {successMessage && (
         <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold rounded-xl">

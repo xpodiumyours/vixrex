@@ -184,6 +184,8 @@ export async function POST(request: NextRequest) {
     revalidatePath(`/v/${slug}`);
     if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
     revalidatePath("/sitemap.xml");
+    revalidatePath("/sitemap-yerel.xml");
+    revalidatePath("/llms-full.txt");
   } catch {}
   kesfetOnbelleginiYenile();
 
@@ -200,6 +202,7 @@ export async function POST(request: NextRequest) {
             revalidatePath(`/v/${hedefSlug}/yazilar`);
             revalidatePath("/sitemap.xml");
             revalidatePath("/sitemap-yerel.xml");
+            revalidatePath("/llms-full.txt");
           } catch {}
           kesfetOnbelleginiYenile();
         }

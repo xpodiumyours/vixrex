@@ -230,6 +230,24 @@ class _ArticleReviewCard extends StatelessWidget {
     required this.onReject,
   });
 
+  static String _articleTypeLabel(String raw) {
+    switch (raw.trim().toLowerCase()) {
+      case '':
+      case 'standard':
+      case 'guide':
+      case 'blog':
+        return 'Rehber';
+      case 'news':
+      case 'announcement':
+        return 'Duyuru';
+      case 'promotion':
+      case 'campaign':
+        return 'Kampanya';
+      default:
+        return raw.trim();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = article['title']?.toString() ?? 'Başlıksız';
@@ -288,7 +306,10 @@ class _ArticleReviewCard extends StatelessWidget {
             runSpacing: 4,
             children: [
               _MetaChip(label: storeSlug, icon: Icons.storefront_rounded),
-              _MetaChip(label: articleType, icon: Icons.article_rounded),
+              _MetaChip(
+                label: _articleTypeLabel(articleType),
+                icon: Icons.article_rounded,
+              ),
               if (targetCity.isNotEmpty)
                 _MetaChip(label: targetCity, icon: Icons.location_city_rounded),
               _MetaChip(label: createdAt, icon: Icons.calendar_today_rounded),
