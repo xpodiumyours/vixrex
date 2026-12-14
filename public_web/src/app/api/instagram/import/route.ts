@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import dns from "node:dns";
 import {
@@ -21,6 +21,7 @@ import {
   updateCoreProduct,
   upsertCoreCategory,
 } from "@/lib/productCoreServer";
+import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 
 export const runtime = "nodejs";
 
@@ -390,6 +391,16 @@ export async function POST(req: NextRequest) {
       .eq("id", connection.id);
 
     revalidateProductTargets(store.slug, productSlug, isNewProduct);
+
+    try {
+      after(() =>
+        vitrinYayinSonrasiSeoVeMerchantTetikle({
+          storeId,
+          slug: store.slug,
+          syncFullMerchantCatalog: true,
+        }),
+      );
+    } catch {}
 
     return instagramJson(req, {
       product,

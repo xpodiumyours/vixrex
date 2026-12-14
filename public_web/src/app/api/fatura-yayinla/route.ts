@@ -17,7 +17,6 @@ import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyStoreEditToken } from "@/lib/instagramServer";
 import { publishInvoiceProduct } from "@/lib/productCoreServer";
-import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import {
   hasGoogleMerchantCredentialsFromEnv,
@@ -25,7 +24,7 @@ import {
   type MerchantProductRowLike,
 } from "@/lib/googleMerchantLocalInventory";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
-import { vitrinGoogleSeoPriziniCalistir } from "@/lib/vitrinSeoPriz";
+import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -203,18 +202,11 @@ export async function POST(request: NextRequest) {
     try {
       after(async () => {
         try {
-          const sonuc = await vitrinGoogleSeoPriziniCalistir(getSupabaseAdmin(), hedefStoreId);
-          if (sonuc) {
-            vitrinOnbelleginiYenile(hedefSlug);
-            try {
-              revalidatePath(`/v/${hedefSlug}`);
-              revalidatePath(`/v/${hedefSlug}/yazilar`);
-              revalidatePath("/sitemap.xml");
-              revalidatePath("/sitemap-yerel.xml");
-              revalidatePath("/llms-full.txt");
-            } catch {}
-            kesfetOnbelleginiYenile();
-          }
+          await vitrinYayinSonrasiSeoVeMerchantTetikle({
+            storeId: hedefStoreId,
+            slug: hedefSlug,
+            syncFullMerchantCatalog: false,
+          });
         } catch (err) {
           console.error(
             "[fatura-yayinla] vitrin seo priz hatasi",

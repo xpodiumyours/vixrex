@@ -1,5 +1,5 @@
 import { normalizeProductVariants } from "@/lib/productRichData";
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import {
@@ -18,6 +18,7 @@ import {
   createRichCoreProduct,
   updateRichCoreProduct,
 } from "@/lib/productCoreServer";
+import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 import {
   FATURA_MIN_PRODUCT_IMAGES,
   MIN_PRODUCT_IMAGES,
@@ -185,6 +186,17 @@ export async function POST(request: NextRequest) {
         });
       } catch {
       }
+    }
+    if (gorunur) {
+      try {
+        after(() =>
+          vitrinYayinSonrasiSeoVeMerchantTetikle({
+            storeId: owned.store.id,
+            slug: owned.store.slug,
+            syncFullMerchantCatalog: false,
+          }),
+        );
+      } catch {}
     }
     return finalizeOwnedJson(
       {
@@ -419,6 +431,18 @@ export async function PATCH(request: NextRequest) {
       }).catch((err) => {
         console.warn("[products] merchant sync on patch warning:", err);
       });
+    }
+
+    if (gorunurKayit) {
+      try {
+        after(() =>
+          vitrinYayinSonrasiSeoVeMerchantTetikle({
+            storeId: owned.store.id,
+            slug: owned.store.slug,
+            syncFullMerchantCatalog: false,
+          }),
+        );
+      } catch {}
     }
 
     return finalizeOwnedJson(

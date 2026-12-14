@@ -65,6 +65,7 @@ export interface OwnerProduct {
   old_price_amount?: number | null;
   badge_tag?: string | null;
   fulfillment_region?: string | null;
+  is_active?: boolean | null;
   is_visible?: boolean | null;
   source_type?: string | null;
 }
@@ -362,8 +363,11 @@ export function OwnerProductManager({
   const [stokTaslaklari, setStokTaslaklari] = useState<Record<string, number>>({});
   const [satirGuncellenenId, setSatirGuncellenenId] = useState<string | null>(null);
   const [acikMenuId, setAcikMenuId] = useState<string | null>(null);
+  const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
+  const [vitrinTaslakHazir, setVitrinTaslakHazir] = useState(false);
   const fiyatKayitIslemleriRef = useRef<Map<string, Promise<boolean>>>(new Map());
   const yayinKilidiRef = useRef<string | null>(null);
+  const vitrinYenilemeKilidiRef = useRef(false);
 
   useEffect(() => {
     if (!acikMenuId) return;
@@ -553,6 +557,35 @@ export function OwnerProductManager({
       else setSuccess("Ürün başlıkları zaten düzenli görünüyor.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function vitrinUrunlereGoreYenile() {
+    if (vitrinYenilemeKilidiRef.current) return;
+    vitrinYenilemeKilidiRef.current = true;
+    setVitrinYenileniyor(true);
+    setError("");
+    setSuccess("");
+    try {
+      const cevap = await sahipFetch("/api/owner-seo-refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: storeSlug }),
+      });
+      const govde = await cevap.json().catch(() => null);
+      if (!cevap.ok) {
+        setError(responseError(govde, "Vitrin yenilenemedi. Lütfen tekrar dene."));
+        setVitrinTaslakHazir(false);
+        return;
+      }
+      await refreshAll();
+      setVitrinTaslakHazir(true);
+    } catch {
+      setError("Vitrin yenilenemedi. Lütfen tekrar dene.");
+      setVitrinTaslakHazir(false);
+    } finally {
+      vitrinYenilemeKilidiRef.current = false;
+      setVitrinYenileniyor(false);
     }
   }
 
@@ -866,6 +899,9 @@ export function OwnerProductManager({
     }
   }
 
+  const gorunurUrunVar = products.some((p) => p.is_active !== false && p.is_visible === true);
+  const vitrinYenileGoster = storePublished !== false && Boolean(storeSlug) && gorunurUrunVar;
+
   return (
     <section className={onClose ? "" : "mt-8"} aria-labelledby="products-title" aria-busy={busy}>
       <div className={onClose ? "mb-4 flex items-start justify-between gap-3" : "sr-only"}>
@@ -883,10 +919,20 @@ export function OwnerProductManager({
       {success ? <p className="mb-4 rounded-xl border border-[var(--owner-success)]/40 bg-[var(--owner-success)]/10 p-3 text-sm text-[var(--owner-success)]" role="status">{success}</p> : null}
 
       {!showInvoice ? (
-      <OwnerKatalogAsistani
-        onFaturaCikar={() => { setError(""); setSuccess(""); setShowBulkUpload(false); setEditing(null); setShowInvoice(true); }}
-        onBaslikOnerileri={() => { void baslikOnerileriniUygula(); }}
-      />
+      <>
+        {vitrinTaslakHazir ? (
+          <div className="mb-3 rounded-xl border border-[#10B981] bg-[#10B981]/10 p-3" role="status">
+            <p className="text-xs font-semibold leading-5 text-[#6EE7B7]">Ürün Google başlıkların ve rehber yazın yenilendi; yeni Hakkımızda ve SSS metinleri vitrin önizleme taslağına hazırlandı.</p>
+            <Link href={`/v/${encodeURIComponent(storeSlug)}?editor=1`} className="mt-2 inline-flex text-xs font-extrabold text-[#147DFF]">Taslağı İncele &amp; Yayınla →</Link>
+          </div>
+        ) : null}
+        <OwnerKatalogAsistani
+          onFaturaCikar={() => { setError(""); setSuccess(""); setShowBulkUpload(false); setEditing(null); setShowInvoice(true); }}
+          onBaslikOnerileri={() => { void baslikOnerileriniUygula(); }}
+          onVitrinYenile={vitrinYenileGoster ? vitrinUrunlereGoreYenile : undefined}
+          vitrinYenileniyor={vitrinYenileniyor}
+        />
+      </>
       ) : null}
 
       {!showInvoice ? (

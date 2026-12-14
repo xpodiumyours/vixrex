@@ -22,7 +22,7 @@ import {
   hasGoogleMerchantCredentialsFromEnv,
   syncStorePublishedCatalogToMerchant,
 } from "@/lib/googleMerchantLocalInventory";
-import { vitrinGoogleSeoPriziniCalistir } from "@/lib/vitrinSeoPriz";
+import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 
 export const dynamic = "force-dynamic";
@@ -194,18 +194,11 @@ export async function POST(request: NextRequest) {
   try {
     after(async () => {
       try {
-        const sonuc = await vitrinGoogleSeoPriziniCalistir(getSupabaseAdmin(), hedefStoreId);
-        if (sonuc) {
-          vitrinOnbelleginiYenile(hedefSlug);
-          try {
-            revalidatePath(`/v/${hedefSlug}`);
-            revalidatePath(`/v/${hedefSlug}/yazilar`);
-            revalidatePath("/sitemap.xml");
-            revalidatePath("/sitemap-yerel.xml");
-            revalidatePath("/llms-full.txt");
-          } catch {}
-          kesfetOnbelleginiYenile();
-        }
+        await vitrinYayinSonrasiSeoVeMerchantTetikle({
+          storeId: hedefStoreId,
+          slug: hedefSlug,
+          syncFullMerchantCatalog: false,
+        });
       } catch (err) {
         console.error(
           "[owner-publish] vitrin seo priz hatasi",

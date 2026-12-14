@@ -1,7 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+}));
 import { BLOG_YAYIN_ESIGI } from "@/lib/blogSeo";
-import { vitrinGoogleSeoPriziniCalistir } from "@/lib/vitrinSeoPriz";
+import {
+  vitrinGoogleSeoPriziniCalistir,
+  vitrinYayinSonrasiSeoVeMerchantTetikle,
+} from "@/lib/vitrinSeoPriz";
 
 interface BellekMagaza {
   id: string;
@@ -82,6 +91,7 @@ interface BellekVeritabani {
 }
 
 function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
+  const rpcSayimlari = new Map<string, number>();
   const from = (tablo: string) => {
     if (tablo === "stores") {
       return {
@@ -161,29 +171,64 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
 
     if (tablo === "products") {
       return {
-        select: () => ({
-          eq: (_a1: string, storeId: unknown) => ({
-            eq: (_a2: string, activeVal: unknown) => ({
-              eq: (_a3: string, visibleVal: unknown) => ({
-                order: () => ({
-                  limit: async (sinir: number) => ({
-                    data: db.products
-                      .filter(
-                        (u) =>
-                          u.store_id === storeId &&
-                          u.is_active === activeVal &&
-                          u.is_visible === visibleVal,
-                      )
-                      .sort((a, b) => a.sort_order - b.sort_order)
-                      .slice(0, sinir)
-                      .map((u) => ({ ...u })),
-                    error: null,
-                  }),
-                }),
-              }),
-            }),
-          }),
-        }),
+        select: () => {
+          const filtreler: Array<(u: BellekUrun) => boolean> = [];
+          let siralamaAlani: string | null = null;
+          let artan = true;
+          const calistir = (sinir?: number) => {
+            let sonuc = db.products.filter((u) =>
+              filtreler.every((filtre) => filtre(u)),
+            );
+            if (siralamaAlani) {
+              const alan = siralamaAlani;
+              sonuc = [...sonuc].sort((a, b) => {
+                const av = (a as unknown as Record<string, unknown>)[alan];
+                const bv = (b as unknown as Record<string, unknown>)[alan];
+                const karsilastirma =
+                  typeof av === "number" && typeof bv === "number"
+                    ? av - bv
+                    : String(av ?? "").localeCompare(String(bv ?? ""));
+                return artan ? karsilastirma : -karsilastirma;
+              });
+            }
+            if (typeof sinir === "number") sonuc = sonuc.slice(0, sinir);
+            return {
+              data: sonuc.map((u) => ({ ...u })),
+              error: null,
+            };
+          };
+          const builder: Record<string, unknown> = {
+            eq: (alan: string, deger: unknown) => {
+              filtreler.push(
+                (u) =>
+                  (u as unknown as Record<string, unknown>)[alan] === deger,
+              );
+              return builder;
+            },
+            is: (alan: string, deger: unknown) => {
+              filtreler.push(
+                (u) =>
+                  (u as unknown as Record<string, unknown>)[alan] === deger,
+              );
+              return builder;
+            },
+            order: (alan: string, secenek?: { ascending?: boolean }) => {
+              siralamaAlani = alan;
+              artan = secenek?.ascending !== false;
+              return builder;
+            },
+            limit: async (sinir: number) => calistir(sinir),
+            maybeSingle: async () => {
+              const sonuc = calistir(1);
+              return { data: sonuc.data[0] ?? null, error: null };
+            },
+            then: (
+              resolve: (deger: unknown) => unknown,
+              reject?: (hata: unknown) => unknown,
+            ) => Promise.resolve(calistir()).then(resolve, reject),
+          };
+          return builder;
+        },
         update: (yama: Record<string, unknown>) => ({
           eq: (_a1: string, urunId: unknown) => ({
             eq: async (_a2: string, storeId: unknown) => {
@@ -288,7 +333,25 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
     throw new Error(`Beklenmeyen tablo: ${tablo}`);
   };
 
-  return { from } as unknown as SupabaseClient;
+  const rpc = async (
+    fonksiyon: string,
+    argumanlar: Record<string, unknown>,
+  ) => {
+    if (fonksiyon === "consume_assistant_request") {
+      const anahtar = String(argumanlar.p_client_key ?? "");
+      const maksimum = Number(argumanlar.p_max_requests ?? 0);
+      const yeniSayi = (rpcSayimlari.get(anahtar) ?? 0) + 1;
+      rpcSayimlari.set(anahtar, yeniSayi);
+      const izinli = yeniSayi <= maksimum;
+      return {
+        data: [{ allowed: izinli, retry_after_seconds: izinli ? 0 : 900 }],
+        error: null,
+      };
+    }
+    return { data: null, error: null };
+  };
+
+  return { from, rpc } as unknown as SupabaseClient;
 }
 
 function tamMagazaOlustur(ek?: Partial<BellekMagaza>): BellekMagaza {
@@ -509,7 +572,7 @@ afterEach(() => {
 
 describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interactions SEO prizi", () => {
   it("zorunlu 6 adımdan biri boşken veya is_published false iken Google API'yi hiç çağırmadan null döner", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
     const sahteFetch = vi.fn() as unknown as typeof fetch;
 
     const yayindaDegilDb: BellekVeritabani = {
@@ -572,7 +635,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
   });
 
   it("6 adım dolu ve yayındayken interactions create -> get -> delete akışıyla stores, store_working_drafts, store_articles ve products kayıtlarını günceller", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
 
     const db: BellekVeritabani = {
       store: tamMagazaOlustur(),
@@ -734,7 +797,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
   });
 
   it("esnafın elle yazdığı corporate_bio ve manuel faq_items alanlarını asla ezmez, ancak oto-sss-* olan otomatik SSS'leri yeni faturada tazeler", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
 
     const esnafBio =
       "Esnafın kendi kalemiyle yazdığı özel mağaza tanıtımı kesinlikle korunmalıdır.";
@@ -874,7 +937,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
   });
 
   it("7 aktif kategoriye girmeyen hırdavat/nalbur esnafında kategori_label boş döndüğünde yanlış kategori yazmaz, business_type alanını stores ve store_working_drafts içine eşitler", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
 
     const magazaSlug = "kadikoy-usta-nalburiye";
     const db: BellekVeritabani = {
@@ -970,7 +1033,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
   });
 
   it("ilk turda 64 karakter makale başlığı ve 63 karakter ürün seo_title geldiğinde kesme yapmadan previous_interaction_id ile ikinci Google interaction çağırır, 48 karakterlik düzeltilmiş başlıkları kaydeder ve her iki interaction ID'yi siler", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
 
     const uzunMakaleBasligi =
       "Kadıköy Paşabahçe Elysia Bardak Takımı Seçimi ve Sofra Rehberler";
@@ -1124,7 +1187,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
   });
 
   it("Google girdi bağlamında yerel_marka_sayfalari listesini iletir ve makale içindeki hem /kesfet/yerel/kadikoy/izeltas hem /v/.../urun/... bağlantılarını koruyarak kaydeder", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
 
     const magazaSlug = "kadikoy-izeltas-nalbur";
     const db: BellekVeritabani = {
@@ -1220,5 +1283,258 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     expect(db.articles[0]?.content).toContain(
       `<a href="/v/${magazaSlug}/urun/izeltas-kurbagacik-anahtar-250mm">`,
     );
+  });
+
+  it("55 ürünlü mağazada 53. sıradaki seo_title null ürün 50 ürünlük çalışma listesine öncelikle girer", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+
+    const urunler: BellekUrun[] = Array.from({ length: 55 }, (_, idx) => {
+      const sira = idx + 1;
+      return {
+        id: `urun-${sira}`,
+        store_id: "store-kadikoy-1",
+        slug: `urun-${sira}-slug`,
+        name: `Kadıköy Mutfak Ürünü ${sira}`,
+        brand: "Paşabahçe",
+        description: "Kadıköy mağaza rafında yerinde incelenebilir mutfak ürünü.",
+        price_text: "100 TL",
+        currency: "TRY",
+        image_urls: ["https://cdn.vixrex.com/urun/genel-1.webp"],
+        seo_title:
+          sira === 53 ? null : `Dolu SEO Başlığı Ürün ${sira} Kadıköy Mağaza`,
+        seo_description: `Dolu ürün açıklaması ${sira} Kadıköy mağaza rafında yerinde kontrol edilip hemen teslim alınabilir ürün bilgisi burada yer alır.`,
+        source_type: "invoice",
+        fatura_kanit: {},
+        is_active: true,
+        is_visible: true,
+        sort_order: sira,
+      };
+    });
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      draft: null,
+      articles: [],
+      products: urunler,
+    };
+
+    const gonderilenGovdeler: Array<Record<string, unknown>> = [];
+    const cikti = {
+      ...ornekGoogleSeoCiktisi(),
+      articles: [],
+      product_seo: [
+        {
+          product_id: "urun-53",
+          seo_title: "Kadıköy Raf Ürün 53 İçin Özel SEO Başlığı",
+          seo_description:
+            "Kadıköy Anadolu Züccaciye rafındaki 53 numaralı mutfak ürünü mağaza stoğunda; yerinde inceleyip hemen teslim alabilirsiniz.",
+        },
+      ],
+    };
+
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+          const ham =
+            input instanceof Request
+              ? await input.clone().text()
+              : String(init?.body ?? "{}");
+          gonderilenGovdeler.push(JSON.parse(ham) as Record<string, unknown>);
+          return new Response(
+            JSON.stringify({
+              id: "int_55urun_1",
+              status: "completed",
+              outputs: [{ type: "text", text: JSON.stringify(cikti) }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc).not.toBeNull();
+    const ilkGirdi = gonderilenGovdeler[0]?.input as
+      | Array<{ text?: unknown }>
+      | undefined;
+    const ilkGirdiMetni = String(ilkGirdi?.[0]?.text ?? "");
+    const baglamPayload = JSON.parse(
+      ilkGirdiMetni.slice(ilkGirdiMetni.indexOf("{")),
+    ) as { urunler: Array<{ id: string }> };
+    const baglamUrunIdleri = baglamPayload.urunler.map((u) => u.id);
+    expect(baglamUrunIdleri).toHaveLength(50);
+    expect(baglamUrunIdleri).toContain("urun-53");
+    expect(baglamUrunIdleri[0]).toBe("urun-53");
+    expect(db.products.find((u) => u.id === "urun-53")?.seo_title).toBe(
+      "Kadıköy Raf Ürün 53 İçin Özel SEO Başlığı",
+    );
+  });
+
+  it("taslak_yenile modunda canlı stores alanları ezilmez, yeni metinler taslakDegisiklikleri içinde döner ve ürün SEO alanları güncellenir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+
+    const canliBio =
+      "Esnafın canlıda duran kendi özel mağaza tanıtımı kesinlikle korunmalıdır ve taslak yenilemede ezilmemelidir.";
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur({
+        hero_badge: "Canlı Rozet",
+        description: "Canlı kısa tanıtım metni burada duruyor.",
+        about_kicker: "Canlı Üst Başlık",
+        about_title: "Canlı Başlık",
+        corporate_bio: canliBio,
+        kategori: "Butik",
+        business_type: "Züccaciye ve Mutfak",
+        faq_items: [
+          {
+            id: "oto-sss-1",
+            question: "Eski otomatik soru Kadıköy mağazanızda stokta mı?",
+            answer: "Eski otomatik yanıt burada yer alıyor.",
+          },
+        ],
+      }),
+      draft: null,
+      articles: [],
+      products: ornekUrunlerOlustur(),
+    };
+
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            id: "int_taslak_1",
+            status: "completed",
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify(ornekGoogleSeoCiktisi()),
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0, uygulamaModu: "taslak_yenile" },
+    );
+
+    expect(sonuc).not.toBeNull();
+    expect(db.store?.corporate_bio).toBe(canliBio);
+    expect(db.store?.hero_badge).toBe("Canlı Rozet");
+    expect(db.store?.description).toBe("Canlı kısa tanıtım metni burada duruyor.");
+    expect(db.store?.about_title).toBe("Canlı Başlık");
+    expect(db.store?.version).toBe(3);
+
+    expect(sonuc!.taslakDegisiklikleri.hakkindaMetin).toContain(
+      "Caferağa Mahallesi",
+    );
+    expect(sonuc!.taslakDegisiklikleri.hakkindaBaslik).toBe(
+      "Kadıköy'de Seçkin Cam ve Mutfak Gereçleri Vitrini",
+    );
+    expect(sonuc!.taslakDegisiklikleri.heroRozet).toBe(
+      "Kadıköy Sofra ve Mutfak Uzmanı",
+    );
+    expect(sonuc!.taslakDegisiklikleri.kisaTanitim).toContain("Kadıköy");
+    expect(sonuc!.taslakDegisiklikleri.hakkindaUstBaslik).toBe(
+      "Kadıköy Caferağa Mağazamız",
+    );
+    const taslakSss = JSON.parse(
+      sonuc!.taslakDegisiklikleri.faq_items ?? "[]",
+    ) as Array<{ id: string }>;
+    expect(taslakSss.map((s) => s.id)).toEqual([
+      "oto-sss-1",
+      "oto-sss-2",
+      "oto-sss-3",
+      "oto-sss-4",
+    ]);
+
+    expect(db.products[0]?.seo_title).toBe(
+      "Paşabahçe Elysia 6'lı Su Bardağı 355 cc | Kadıköy Mağaza",
+    );
+    expect(sonuc!.makaleSlug).toBe("rehber-pasabahce-elysia-bardak");
+  });
+
+  it("aynı katalog özetiyle ikinci vitrinYayinSonrasiSeoVeMerchantTetikle çağrısı 15 dakika içinde Gemini'yi çağırmaz", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      draft: null,
+      articles: [],
+      products: ornekUrunlerOlustur(),
+    };
+    const admin = sahteAdminOlustur(db);
+
+    let createSayisi = 0;
+    const cikti = {
+      ...ornekGoogleSeoCiktisi(),
+      articles: [],
+      product_seo: [],
+    };
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+          createSayisi += 1;
+          return new Response(
+            JSON.stringify({
+              id: "int_oto_1",
+              status: "completed",
+              outputs: [{ type: "text", text: JSON.stringify(cikti) }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const ilkSonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-kadikoy-1",
+      slug: "anadolu-züccaciye-kadikoy",
+      admin,
+      fetcher: sahteFetch,
+      beklemeMs: 0,
+    });
+    expect(ilkSonuc).not.toBeNull();
+    expect(createSayisi).toBe(1);
+
+    const ikinciSonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-kadikoy-1",
+      slug: "anadolu-züccaciye-kadikoy",
+      admin,
+      fetcher: sahteFetch,
+      beklemeMs: 0,
+    });
+    expect(ikinciSonuc).toBeNull();
+    expect(createSayisi).toBe(1);
   });
 });

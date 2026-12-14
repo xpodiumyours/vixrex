@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import { renewOwnerSessionFromBearer, renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
@@ -29,6 +29,7 @@ import {
   kokModelKoduCoz,
 } from "@/lib/faturaKokModel";
 import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
+import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 
 /**
  * Toplu ürün oluşturma API'si.
@@ -683,7 +684,18 @@ export async function POST(request: NextRequest) {
       }
     }
   }
-  if (yayinda > 0) vitrinOnbelleginiYenile(slug);
+  if (yayinda > 0) {
+    vitrinOnbelleginiYenile(slug);
+    try {
+      after(() =>
+        vitrinYayinSonrasiSeoVeMerchantTetikle({
+          storeId: aktifStore.id,
+          slug,
+          syncFullMerchantCatalog: true,
+        }),
+      );
+    } catch {}
+  }
 
   // "İstek işlendi" (tamam) ve "gerçek ürün ID'si kaydedildi"
   // farklı sonuçlardır. Sıfır ürün yazıldığında sahte başarı üretme.
