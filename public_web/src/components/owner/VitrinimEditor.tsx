@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { OnayIkonu, StorefrontIkonu } from "@/components/site/icons";
 import { useAppShell } from "@/components/app/AppShellContext";
 import { useCanliVitrinSenkron } from "@/lib/canliVitrinSenkron";
+import { sahipFetch } from "@/lib/sahipIstegi";
 import { VitrinPaylasimKarti } from "@/components/owner/VitrinPaylasimKarti";
 import { OwnerDashboardMetrics } from "@/components/owner/OwnerDashboardMetrics";
 import { FIELD_BY_KEY } from "@/lib/vitrinFieldSchema";
@@ -177,6 +178,8 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
   const explicitDeclarationsReady = privacyAcknowledged && termsAccepted;
   const legalReady = isCreationMode ? explicitDeclarationsReady : legalAccepted;
   const [message, setMessage] = useState("");
+  const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
+  const vitrinYenilemeKilidiRef = useRef(false);
   const [activeEditor, setActiveEditor] = useState<"about" | "campaign" | "faq" | "gallery" | "marketplace" | null>(null);
   useEffect(() => {
     let active = true;
@@ -340,6 +343,31 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     }
   }
 
+  async function vitrinUrunlereGoreYenile() {
+    if (vitrinYenilemeKilidiRef.current || vitrinYenileniyor) return;
+    vitrinYenilemeKilidiRef.current = true;
+    setVitrinYenileniyor(true);
+    setMessage("");
+    try {
+      const response = await sahipFetch("/api/owner-seo-refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: store.slug }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(body?.hata ?? "Vitrin yenilenemedi. Lütfen tekrar dene.");
+      }
+      await onRefresh();
+      setMessage("Vitrin taslağın, ürün Google başlıkların ve rehber yazın güncel ürünlerine göre yenilendi. Bilgileri inceleyip yayınlayabilirsin.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Vitrin yenilenemedi. Lütfen tekrar dene.");
+    } finally {
+      vitrinYenilemeKilidiRef.current = false;
+      setVitrinYenileniyor(false);
+    }
+  }
+
   async function uploadGorsel(file: File, anahtar: string) {
     if (isCreationMode) {
       setMessage("Görsel önizlemesi eklendi — vitrin oluşturulunca yüklenecek.");
@@ -473,6 +501,16 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
               >
                 Ürünlerimi Yönet
               </Link>
+              {store.is_published && !isCreationMode && (store.products ?? []).some((p) => p.is_active !== false && p.is_visible === true) ? (
+                <button
+                  type="button"
+                  onClick={() => { void vitrinUrunlereGoreYenile(); }}
+                  disabled={vitrinYenileniyor}
+                  className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#147DFF]/55 bg-[#112448] px-3.5 text-[12px] font-extrabold text-[#F7FBFF] transition-colors hover:border-[#147DFF] disabled:opacity-50"
+                >
+                  Vitrinimi Ürünlerime Göre Yenile
+                </button>
+              ) : null}
             </div>
           </section>
         </div>

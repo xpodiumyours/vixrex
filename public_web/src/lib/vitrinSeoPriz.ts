@@ -1,6 +1,15 @@
+import { createHash } from "node:crypto";
 import type { Interactions } from "@google/genai";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
 import sanitizeHtmlLib from "sanitize-html";
+import { kesfetOnbelleginiYenile } from "@/lib/explore";
+import {
+  hasGoogleMerchantCredentialsFromEnv,
+  syncStorePublishedCatalogToMerchant,
+} from "@/lib/googleMerchantLocalInventory";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import { AKTIF_BUSINESS_CATEGORIES } from "@/lib/businessCategories";
 import {
   BLOG_YAYIN_ESIGI,
@@ -22,9 +31,21 @@ export interface VitrinSeoPrizSonucu {
   magazaAlanlari: string[];
   makaleSayisi: number;
   urunSayisi: number;
+  taslakDegisiklikleri: Record<string, string>;
+  makaleSlug: string | null;
 }
 
 export interface VitrinSeoPrizOpsiyonlari {
+  fetcher?: typeof fetch;
+  beklemeMs?: number;
+  uygulamaModu?: "otomatik" | "taslak_yenile";
+}
+
+export interface VitrinYayinSonrasiSecenekleri {
+  storeId: string;
+  slug: string;
+  syncFullMerchantCatalog?: boolean;
+  admin?: SupabaseClient;
   fetcher?: typeof fetch;
   beklemeMs?: number;
 }
@@ -692,6 +713,26 @@ export async function vitrinGoogleSeoPriziniCalistir(
     return null;
   }
 
+  const { data: hamEksikNullUrunler } = await admin
+    .from("products")
+    .select(URUN_SECIM_SUTUNLARI)
+    .eq("store_id", temizStoreId)
+    .eq("is_active", true)
+    .eq("is_visible", true)
+    .is("seo_title", null)
+    .order("sort_order", { ascending: true })
+    .limit(50);
+
+  const { data: hamEksikBosUrunler } = await admin
+    .from("products")
+    .select(URUN_SECIM_SUTUNLARI)
+    .eq("store_id", temizStoreId)
+    .eq("is_active", true)
+    .eq("is_visible", true)
+    .eq("seo_title", "")
+    .order("sort_order", { ascending: true })
+    .limit(50);
+
   const { data: hamUrunler, error: urunHatasi } = await admin
     .from("products")
     .select(URUN_SECIM_SUTUNLARI)
@@ -701,10 +742,30 @@ export async function vitrinGoogleSeoPriziniCalistir(
     .order("sort_order", { ascending: true })
     .limit(50);
 
-  if (urunHatasi || !Array.isArray(hamUrunler) || hamUrunler.length === 0) {
+  if (urunHatasi || !Array.isArray(hamUrunler)) {
     return null;
   }
-  const urunler = hamUrunler as unknown as UrunSatiri[];
+  const gorulenUrunIdleri = new Set<string>();
+  const birlesikUrunler: UrunSatiri[] = [];
+  for (const satir of [
+    ...(Array.isArray(hamEksikNullUrunler)
+      ? (hamEksikNullUrunler as unknown as UrunSatiri[])
+      : []),
+    ...(Array.isArray(hamEksikBosUrunler)
+      ? (hamEksikBosUrunler as unknown as UrunSatiri[])
+      : []),
+    ...(hamUrunler as unknown as UrunSatiri[]),
+  ]) {
+    if (!satir || typeof satir.id !== "string" || gorulenUrunIdleri.has(satir.id)) {
+      continue;
+    }
+    gorulenUrunIdleri.add(satir.id);
+    birlesikUrunler.push(satir);
+  }
+  const urunler = birlesikUrunler.slice(0, 50);
+  if (urunler.length === 0) {
+    return null;
+  }
 
   const anahtar = geminiPrizAnahtari();
   if (!anahtar) return null;
@@ -946,41 +1007,58 @@ export async function vitrinGoogleSeoPriziniCalistir(
   const nowIso = new Date().toISOString();
   const storePatch: Record<string, unknown> = {};
   const magazaAlanlari: string[] = [];
+  const taslakModu = opsiyonlar?.uygulamaModu === "taslak_yenile";
+  const taslakDegisiklikleri: Record<string, string> = {};
 
-  if (bosMu(store.hero_badge)) {
-    const aday = tekSatirTemizle(cozulen.hero_badge);
-    if (
-      aday.length >= 3 &&
-      aday.length <= 60 &&
-      !gorunmezYapayZekaIhlaliVarMi(aday, izinliIfadeler)
-    ) {
-      storePatch.hero_badge = aday;
+  const adayHeroBadge = tekSatirTemizle(cozulen.hero_badge);
+  const gecerliHeroBadge =
+    adayHeroBadge.length >= 3 &&
+    adayHeroBadge.length <= 60 &&
+    !gorunmezYapayZekaIhlaliVarMi(adayHeroBadge, izinliIfadeler)
+      ? adayHeroBadge
+      : "";
+  if (taslakModu) {
+    if (gecerliHeroBadge) {
+      taslakDegisiklikleri.heroRozet = gecerliHeroBadge;
       magazaAlanlari.push("hero_badge");
     }
+  } else if (bosMu(store.hero_badge) && gecerliHeroBadge) {
+    storePatch.hero_badge = gecerliHeroBadge;
+    magazaAlanlari.push("hero_badge");
   }
 
-  if (bosMu(store.description)) {
-    const aday = tekSatirTemizle(cozulen.description);
-    if (
-      aday.length >= 70 &&
-      aday.length <= 220 &&
-      !gorunmezYapayZekaIhlaliVarMi(aday, izinliIfadeler)
-    ) {
-      storePatch.description = aday;
+  const adayDescription = tekSatirTemizle(cozulen.description);
+  const gecerliDescription =
+    adayDescription.length >= 70 &&
+    adayDescription.length <= 220 &&
+    !gorunmezYapayZekaIhlaliVarMi(adayDescription, izinliIfadeler)
+      ? adayDescription
+      : "";
+  if (taslakModu) {
+    if (gecerliDescription) {
+      taslakDegisiklikleri.kisaTanitim = gecerliDescription;
       magazaAlanlari.push("description");
     }
+  } else if (bosMu(store.description) && gecerliDescription) {
+    storePatch.description = gecerliDescription;
+    magazaAlanlari.push("description");
   }
 
-  if (bosMu(store.about_kicker)) {
-    const aday = tekSatirTemizle(cozulen.about_kicker);
-    if (
-      aday.length >= 2 &&
-      aday.length <= 40 &&
-      !gorunmezYapayZekaIhlaliVarMi(aday, izinliIfadeler)
-    ) {
-      storePatch.about_kicker = aday;
+  const adayAboutKicker = tekSatirTemizle(cozulen.about_kicker);
+  const gecerliAboutKicker =
+    adayAboutKicker.length >= 2 &&
+    adayAboutKicker.length <= 40 &&
+    !gorunmezYapayZekaIhlaliVarMi(adayAboutKicker, izinliIfadeler)
+      ? adayAboutKicker
+      : "";
+  if (taslakModu) {
+    if (gecerliAboutKicker) {
+      taslakDegisiklikleri.hakkindaUstBaslik = gecerliAboutKicker;
       magazaAlanlari.push("about_kicker");
     }
+  } else if (bosMu(store.about_kicker) && gecerliAboutKicker) {
+    storePatch.about_kicker = gecerliAboutKicker;
+    magazaAlanlari.push("about_kicker");
   }
 
   const adayAboutTitle = tekSatirTemizle(cozulen.about_title);
@@ -999,7 +1077,16 @@ export async function vitrinGoogleSeoPriziniCalistir(
       ? adayCorporateBio
       : "";
 
-  if (bosMu(store.about_title) && bosMu(store.corporate_bio)) {
+  if (taslakModu) {
+    if (gecerliAboutTitle) {
+      taslakDegisiklikleri.hakkindaBaslik = gecerliAboutTitle;
+      magazaAlanlari.push("about_title");
+    }
+    if (gecerliCorporateBio) {
+      taslakDegisiklikleri.hakkindaMetin = gecerliCorporateBio;
+      magazaAlanlari.push("corporate_bio");
+    }
+  } else if (bosMu(store.about_title) && bosMu(store.corporate_bio)) {
     if (gecerliAboutTitle && gecerliCorporateBio) {
       storePatch.about_title = gecerliAboutTitle;
       storePatch.corporate_bio = gecerliCorporateBio;
@@ -1016,7 +1103,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
     magazaAlanlari.push("corporate_bio");
   }
 
-  if (kategoriBosVeyaDigerMi(store.kategori)) {
+  if (!taslakModu && kategoriBosVeyaDigerMi(store.kategori)) {
     const adayKategori = tekSatirTemizle(cozulen.kategori_label);
     if (adayKategori) {
       const eslesenKategori = AKTIF_BUSINESS_CATEGORIES.find(
@@ -1029,7 +1116,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
     }
   }
 
-  if (bosMu(store.business_type)) {
+  if (!taslakModu && bosMu(store.business_type)) {
     const adayIsletmeTuru = tekSatirTemizle(cozulen.business_type);
     if (
       adayIsletmeTuru.length >= 2 &&
@@ -1069,7 +1156,11 @@ export async function vitrinGoogleSeoPriziniCalistir(
       });
     }
     if (temizSss.length >= 3) {
-      storePatch.faq_items = temizSss;
+      if (taslakModu) {
+        taslakDegisiklikleri.faq_items = JSON.stringify(temizSss);
+      } else {
+        storePatch.faq_items = temizSss;
+      }
       magazaAlanlari.push("faq_items");
     }
   }
@@ -1139,6 +1230,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
   }
 
   let makaleSayisi = 0;
+  let ilkMakaleSlug: string | null = null;
 
   if (Array.isArray(cozulen.articles) && cozulen.articles.length > 0) {
     const yirmiDortSaatOnceIso = new Date(
@@ -1240,6 +1332,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
             .eq("store_slug", storeSlug);
           if (!yaziGuncelleHatasi) {
             makaleSayisi += 1;
+            if (!ilkMakaleSlug) ilkMakaleSlug = makaleSlug;
           }
         }
       } else if (kalanKota > 0) {
@@ -1264,6 +1357,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
         if (!yaziEkleHatasi) {
           kalanKota -= 1;
           makaleSayisi += 1;
+          if (!ilkMakaleSlug) ilkMakaleSlug = makaleSlug;
         }
       }
     }
@@ -1322,5 +1416,137 @@ export async function vitrinGoogleSeoPriziniCalistir(
     magazaAlanlari,
     makaleSayisi,
     urunSayisi,
+    taslakDegisiklikleri,
+    makaleSlug: ilkMakaleSlug,
   };
+}
+
+export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
+  secenekler: VitrinYayinSonrasiSecenekleri,
+): Promise<VitrinSeoPrizSonucu | null> {
+  const storeId = typeof secenekler?.storeId === "string" ? secenekler.storeId.trim() : "";
+  const slug = typeof secenekler?.slug === "string" ? secenekler.slug.trim() : "";
+  if (!storeId || !slug) return null;
+
+  let admin: SupabaseClient;
+  try {
+    admin = secenekler.admin ?? getSupabaseAdmin();
+  } catch (hata) {
+    console.error(
+      "[vitrinYayinSonrasiSeoVeMerchantTetikle] admin istemcisi olusturulamadi:",
+      maskeliAsistanHatasi(hata),
+    );
+    return null;
+  }
+
+  const { data: magaza, error: magazaHatasi } = await admin
+    .from("stores")
+    .select("id, is_published, is_demo")
+    .eq("id", storeId)
+    .maybeSingle();
+
+  if (magazaHatasi || !magaza) return null;
+  const magazaKaydi = magaza as { is_published?: unknown; is_demo?: unknown };
+  if (magazaKaydi.is_published !== true || magazaKaydi.is_demo === true) {
+    return null;
+  }
+
+  if (
+    secenekler.syncFullMerchantCatalog === true &&
+    hasGoogleMerchantCredentialsFromEnv()
+  ) {
+    try {
+      await syncStorePublishedCatalogToMerchant(admin, storeId);
+    } catch {}
+  }
+
+  const { data: hamUrunler, error: urunHatasi } = await admin
+    .from("products")
+    .select("id, name, brand, price_amount, updated_at, slug")
+    .eq("store_id", storeId)
+    .eq("is_active", true)
+    .eq("is_visible", true)
+    .order("id", { ascending: true });
+
+  if (urunHatasi || !Array.isArray(hamUrunler)) return null;
+
+  const ozet = createHash("sha256")
+    .update(
+      JSON.stringify(
+        [...hamUrunler]
+          .sort((a, b) =>
+            String((a as { id?: unknown }).id ?? "").localeCompare(
+              String((b as { id?: unknown }).id ?? ""),
+            ),
+          )
+          .map((urun) => {
+            const satir = urun as {
+              id?: unknown;
+              name?: unknown;
+              brand?: unknown;
+              price_amount?: unknown;
+              updated_at?: unknown;
+              slug?: unknown;
+            };
+            return [
+              satir.id ?? null,
+              satir.name ?? null,
+              satir.brand ?? null,
+              satir.price_amount ?? null,
+              satir.updated_at ?? null,
+              satir.slug ?? null,
+            ];
+          }),
+      ),
+    )
+    .digest("hex");
+
+  const izinVarMi = async (
+    istemciAnahtari: string,
+    maksimum: number,
+    pencereSaniye: number,
+  ): Promise<boolean> => {
+    const { data, error } = await admin.rpc("consume_assistant_request", {
+      p_client_key: istemciAnahtari,
+      p_max_requests: maksimum,
+      p_window_seconds: pencereSaniye,
+    });
+    if (error) return false;
+    const sonuc = Array.isArray(data) ? data[0] : data;
+    if (!sonuc || typeof sonuc !== "object") return false;
+    const izinDegeri = (sonuc as { allowed?: unknown }).allowed;
+    return typeof izinDegeri === "boolean" && izinDegeri === true;
+  };
+
+  const ozetIzni = await izinVarMi(
+    `vitrin_seo_oto:${storeId}:${ozet.slice(0, 16)}`,
+    1,
+    900,
+  );
+  if (!ozetIzni) return null;
+
+  const tavanIzni = await izinVarMi(
+    `vitrin_seo_oto_tavan:${storeId}`,
+    4,
+    900,
+  );
+  if (!tavanIzni) return null;
+
+  const sonuc = await vitrinGoogleSeoPriziniCalistir(admin, storeId, {
+    fetcher: secenekler.fetcher,
+    beklemeMs: secenekler.beklemeMs,
+  });
+  if (!sonuc) return null;
+
+  vitrinOnbelleginiYenile(slug);
+  try {
+    revalidatePath(`/v/${slug}`);
+    revalidatePath(`/v/${slug}/yazilar`);
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/sitemap-yerel.xml");
+    revalidatePath("/llms-full.txt");
+  } catch {}
+  kesfetOnbelleginiYenile();
+
+  return sonuc;
 }
