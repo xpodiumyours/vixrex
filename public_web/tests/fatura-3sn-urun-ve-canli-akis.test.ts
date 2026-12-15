@@ -490,8 +490,8 @@ describe("Fatura 3. saniye gerçek ürün listesi ve resmi SSE canlı adım akı
               },
             ]);
           }
-          return new Response(JSON.stringify({ error: { message: "Preview unavailable" } }), {
-            status: 503,
+          return new Response(JSON.stringify({ error: { message: "Preview invalid request" } }), {
+            status: 400,
             headers: { "Content-Type": "application/json" },
           });
         }
