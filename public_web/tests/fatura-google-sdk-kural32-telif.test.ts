@@ -4,7 +4,11 @@ import {
   GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA,
   GOOGLE_ARAMA_SORGU_BIRIM_USD,
   gercekUrunGorseliMiDogrula,
+  googleFaturaCanliDevamAkisBaslat,
+  googleFaturaDevamSatirAnahtari,
+  googleFaturaEksikDevamHedefleriSec,
   googleFaturaInteractionBaslat,
+  type GoogleFaturaUrunKarti,
   googleFaturaInteractionDurumOku,
   googleFaturaInteractionSil,
   ureticiKatalogBelgesiniFileSearchYukle,
@@ -56,7 +60,7 @@ describe("Resmi @google/genai SDK fatura motoru", () => {
     expect(yakalananGovde.background).toBe(true);
     expect(yakalananGovde.store).toBe(true);
     expect(typeof yakalananGovde.system_instruction).toBe("string");
-    expect(yakalananGovde.generation_config).toEqual({ thinking_level: "medium" });
+    expect(yakalananGovde.generation_config).toEqual({ thinking_level: "low" });
     expect(yakalananGovde.tools).toEqual([
       { type: "file_search", file_search_store_names: ["fileSearchStores/ornek-depo"] },
       { type: "google_search" },
@@ -96,6 +100,84 @@ describe("Resmi @google/genai SDK fatura motoru", () => {
     expect(istem).toContain("url_context");
     expect(istem).toContain("file_search ile sorgula");
     expect(istem).toContain("gereksiz google_search çalıştırma");
+    expect(istem).toContain(
+      "aynı doğrulanmış resmî ürün/seri sayfasındaki ana gerçek ürün fotoğrafını seç",
+    );
+  });
+
+  it("googleFaturaEksikDevamHedefleriSec model null ve aynı renk adına sahip farklı serileri çakıştırmaz, denenen satırları tekrar başa koymaz", async () => {
+    const bosKart = (
+      rowId: string,
+      title: string,
+      model: string | null,
+      variant: string | null,
+    ): GoogleFaturaUrunKarti => ({
+      row_id: rowId,
+      title,
+      brand: "Alize",
+      model,
+      barcode: null,
+      variant,
+      size: "100 gr",
+      quantity: 5,
+      unit: "Yumak",
+      unit_price: 55,
+      category: "Tuhafiye",
+      short_description: null,
+      official_domain: null,
+      official_product_url: null,
+      selected_image_url: null,
+      image_urls: [],
+      grounding_sources: [],
+    });
+
+    const kartlar: GoogleFaturaUrunKarti[] = [
+      bosKart("3", "Alize Angora Gold Simli El Örgü İpliği", null, "Renk 404"),
+      bosKart("30", "Alize Puffy El Örgü İpliği", null, "Renk 111"),
+      bosKart("49", "Alize Velluto El Örgü İpliği", null, "Renk 111"),
+      bosKart("50", "Alize Velluto El Örgü İpliği", null, "Renk 111"),
+    ];
+
+    const ilkTurHedefler = googleFaturaEksikDevamHedefleriSec(kartlar, 2);
+    expect(ilkTurHedefler.map((h) => h.row_id)).toEqual(["3", "30"]);
+
+    const denenen = new Set(ilkTurHedefler.map((h) => googleFaturaDevamSatirAnahtari(h)));
+    const ikinciTurHedefler = googleFaturaEksikDevamHedefleriSec(kartlar, 18, denenen);
+    expect(ikinciTurHedefler.map((h) => h.row_id)).toEqual(["49"]);
+
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-canli-devam-key");
+    let yakalananDevamGovdesi: Record<string, unknown> = {};
+    const devamBaslangic = await googleFaturaCanliDevamAkisBaslat(
+      "int_onceki_1",
+      ikinciTurHedefler,
+      {
+        fetcher: (async (input: RequestInfo | URL, init?: RequestInit) => {
+          yakalananDevamGovdesi =
+            input instanceof Request
+              ? ((await input.clone().json()) as Record<string, unknown>)
+              : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          const sse = [
+            `data: ${JSON.stringify({
+              event_id: "evt_devam_1",
+              event_type: "interaction.created",
+              interaction: { id: "int_canli_devam_2", status: "in_progress" },
+            })}\n`,
+            "data: [DONE]\n\n",
+          ].join("\n");
+          return new Response(sse, {
+            status: 200,
+            headers: { "Content-Type": "text/event-stream; charset=utf-8" },
+          });
+        }) as unknown as typeof fetch,
+      },
+    );
+    await devamBaslangic.kapat();
+    expect(devamBaslangic.interactionId).toBe("int_canli_devam_2");
+    expect(yakalananDevamGovdesi.stream).toBe(true);
+    expect(yakalananDevamGovdesi.background).toBe(true);
+    expect(yakalananDevamGovdesi.store).toBe(true);
+    expect(yakalananDevamGovdesi.previous_interaction_id).toBe("int_onceki_1");
+    expect(yakalananDevamGovdesi.generation_config).toEqual({ thinking_level: "low" });
   });
 
   it("ureticiKatalogBelgesiniFileSearchYukle yeni depo oluşturur, mevcut depoya yükler ve tamamlanana kadar bekler", async () => {
@@ -681,6 +763,9 @@ describe("Decisions API ile ürün görseli logo kararı", () => {
     expect(yakalananlar[0]?.govde.model).toBe("gemini-decision-1");
     expect(yakalananlar[0]?.govde.questions.gercek_urun_gorseli.type).toBe("noul");
     expect(yakalananlar[0]?.govde.questions.gercek_urun_gorseli.instructions).toContain("HAYIR");
+    expect(yakalananlar[0]?.govde.questions.gercek_urun_gorseli.instructions).toContain(
+      "herhangi bir renk veya açıda",
+    );
     expect(yakalananlar[0]?.govde.input[0]).toEqual({
       type: "image",
       data: bayt.toString("base64"),

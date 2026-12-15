@@ -40,6 +40,7 @@ vi.mock("@/lib/faturaOtomatikTaslakKaydi", async (importOriginal) => {
 });
 
 import {
+  MAKS_FATURA_DEVAM_TUR_SAYISI,
   arkaPlanFaturaSonucunuAl,
   faturayiArkaPlanaGonder,
 } from "@/lib/faturaArkaPlanIslemi";
@@ -562,5 +563,416 @@ describe("Fatura 3. saniye gerçek ürün listesi ve resmi SSE canlı adım akı
     expect(sonDiscovery.googleOnizlemeSatirlar).toBeUndefined();
     expect(sonDiscovery.googleCanliIzleme).toBeUndefined();
     expect(sonDiscovery.googleCanliAraKartlar).toBeUndefined();
+  });
+
+  it("50 farklı ürünlü faturada SSE devam turlarını after() içinde tarayıcı yoklaması beklemeden zincirler, çözülemeyen 3. satırı tekrar denemeyip 30 ve 49. Renk 111 serilerini kurtarır", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-50-urun-zincir-key");
+    const admin = bellekliInvoiceJobsAdmin();
+    const sseIstekleri: Array<{
+      previousInteractionId: unknown;
+      stream: unknown;
+      thinkingLevel: unknown;
+      text: string;
+    }> = [];
+    const silinenInteractionlar: string[] = [];
+
+    const kartUret = (sira: number, gorselli: boolean) => {
+      const seriler = [
+        "Cotton Gold",
+        "Superlana Klasik",
+        "Angora Gold",
+        "Lanagold",
+        "Baby Best",
+      ];
+      const ozelBaslik =
+        sira === 30
+          ? "Alize Puffy El Örgü İpliği"
+          : sira === 49
+            ? "Alize Velluto El Örgü İpliği"
+            : `Alize ${seriler[sira % seriler.length]} Seri ${sira}`;
+      const ozelModel = sira === 30 || sira === 49 ? null : `ALZ-${100 + sira}`;
+      const ozelVaryant = sira === 30 || sira === 49 ? "Renk 111" : `Renk ${200 + sira}`;
+      const url = `https://alize.gen.tr/yumak/urun-${sira}`;
+      const img = `https://alize.gen.tr/upload/images/urun-${sira}.jpg`;
+      return {
+        row_id: String(sira),
+        title: ozelBaslik,
+        brand: "Alize",
+        model: ozelModel,
+        barcode: null,
+        variant: ozelVaryant,
+        size: "100 gr",
+        quantity: 5,
+        unit: "Yumak",
+        unit_price: 45 + sira,
+        category: "Tuhafiye",
+        short_description: "El örgü ipliği",
+        official_domain: gorselli ? "alize.gen.tr" : null,
+        official_product_url: gorselli ? url : null,
+        selected_image_url: gorselli ? img : null,
+        image_urls: gorselli ? [img] : [],
+      };
+    };
+
+    let turSayaci = 0;
+    const tamamlananYanitlar = new Map<
+      string,
+      { items: Array<ReturnType<typeof kartUret>>; urlSayisi: number; aramaSayisi: number }
+    >();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+
+        if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) silinenInteractionlar.push(id);
+          return new Response("", { status: 200 });
+        }
+
+        if (method === "POST" && url.endsWith("/interactions")) {
+          const govde =
+            input instanceof Request
+              ? ((await input.clone().json()) as Record<string, unknown>)
+              : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+
+          if (govde.model === "gemini-3.5-flash-lite") {
+            return new Response(
+              JSON.stringify({
+                id: "int_50_onizleme",
+                status: "completed",
+                model: "gemini-3.5-flash-lite",
+                outputs: [
+                  {
+                    type: "text",
+                    text: JSON.stringify({
+                      items: Array.from({ length: 50 }, (_, idx) => ({
+                        row_id: String(idx + 1),
+                        title: `Alize Ürün ${idx + 1}`,
+                        brand: "Alize",
+                        model: `ALZ-${101 + idx}`,
+                        variant: `Renk ${201 + idx}`,
+                        size: "100 gr",
+                        quantity: 5,
+                        unit: "Yumak",
+                        unit_price: 46 + idx,
+                      })),
+                    }),
+                  },
+                ],
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+
+          const inputDizisi = Array.isArray(govde.input)
+            ? (govde.input as Array<{ text?: string }>)
+            : [];
+          const girisMetni = String(inputDizisi[0]?.text ?? "");
+          const genConfig = (govde.generation_config ?? {}) as Record<string, unknown>;
+          sseIstekleri.push({
+            previousInteractionId: govde.previous_interaction_id,
+            stream: govde.stream,
+            thinkingLevel: genConfig.thinking_level,
+            text: girisMetni,
+          });
+
+          const yeniId = `int_50_tur_${turSayaci}`;
+          if (turSayaci === 0) {
+            const ilkKartlar = Array.from({ length: 50 }, (_, idx) => {
+              const sira = idx + 1;
+              const gorselli = sira !== 3 && sira <= 15;
+              return kartUret(sira, gorselli);
+            });
+            tamamlananYanitlar.set(yeniId, {
+              items: ilkKartlar,
+              urlSayisi: 18,
+              aramaSayisi: 4,
+            });
+          } else {
+            const jsonBaslangic = girisMetni.indexOf("[{");
+            const gonderilenSatirlar =
+              jsonBaslangic >= 0
+                ? (JSON.parse(girisMetni.slice(jsonBaslangic)) as Array<{ row_id: string }>)
+                : [];
+            const donenKartlar = gonderilenSatirlar.map((satir) => {
+              const sira = Number(satir.row_id);
+              return kartUret(sira, sira !== 3);
+            });
+            tamamlananYanitlar.set(yeniId, {
+              items: donenKartlar,
+              urlSayisi: donenKartlar.filter((k) => k.image_urls.length > 0).length,
+              aramaSayisi: 2,
+            });
+          }
+          turSayaci += 1;
+
+          return sseYaniti([
+            {
+              event_id: `${yeniId}_evt_1`,
+              event_type: "interaction.created",
+              interaction: { id: yeniId, status: "in_progress", model: "gemini-4-hydrogen" },
+            },
+            {
+              event_id: `${yeniId}_evt_2`,
+              event_type: "step.start",
+              index: 0,
+              step: { type: "thought" },
+            },
+            {
+              event_id: `${yeniId}_evt_3`,
+              event_type: "step.delta",
+              index: 1,
+              delta: {
+                type: "google_search_call",
+                arguments: { queries: ['site:alize.gen.tr ("ALZ")'] },
+              },
+            },
+            {
+              event_id: `${yeniId}_evt_4`,
+              event_type: "interaction.completed",
+              interaction: { id: yeniId, status: "completed", model: "gemini-4-hydrogen" },
+            },
+          ]);
+        }
+
+        const okunanId = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        const kayitliTur = tamamlananYanitlar.get(okunanId);
+        const urlAdimlari = Array.from({ length: kayitliTur?.urlSayisi ?? 1 }, (_, i) => ({
+          type: "url_context_call",
+          arguments: { urls: [`https://alize.gen.tr/yumak/sayfa-${okunanId}-${i}`] },
+        }));
+        return new Response(
+          JSON.stringify({
+            id: okunanId,
+            status: "completed",
+            model: "gemini-4-hydrogen",
+            steps: urlAdimlari,
+            usage: {
+              total_input_tokens: 20_000,
+              total_cached_tokens: 12_000,
+              total_output_tokens: 4_000,
+              total_thought_tokens: 1_500,
+              total_tokens: 25_500,
+              grounding_tool_count: [
+                { type: "google_search", count: kayitliTur?.aramaSayisi ?? 2 },
+              ],
+            },
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  subtotal_amount: 17_500,
+                  vat_amount: 1_750,
+                  total_amount: 19_250,
+                  items: kayitliTur?.items ?? [],
+                }),
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    expect(MAKS_FATURA_DEVAM_TUR_SAYISI).toBe(4);
+
+    await faturayiArkaPlanaGonder(
+      admin,
+      "store-1",
+      "fp-50-urun-zincir",
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    );
+
+    for (const gorev of [...mocks.afterGorevleri]) {
+      await gorev();
+    }
+
+    expect(sseIstekleri).toHaveLength(3);
+    expect(sseIstekleri.every((istek) => istek.stream === true)).toBe(true);
+    expect(sseIstekleri.every((istek) => istek.thinkingLevel === "low")).toBe(true);
+    expect(sseIstekleri[0]?.previousInteractionId).toBeUndefined();
+    expect(sseIstekleri[1]?.previousInteractionId).toBe("int_50_tur_0");
+    expect(sseIstekleri[2]?.previousInteractionId).toBe("int_50_tur_1");
+    expect(sseIstekleri[1]?.text).toContain('"row_id":"3"');
+    expect(sseIstekleri[1]?.text).toContain('"row_id":"30"');
+    expect(sseIstekleri[2]?.text).not.toContain('"row_id":"3"');
+    expect(sseIstekleri[2]?.text).toContain('"row_id":"49"');
+
+    const araDiscovery = admin.kaydiOku()?.discovery_state ?? {};
+    const araCanliIzleme = araDiscovery.googleCanliIzleme as FaturaCanliIzleme | undefined;
+    expect((araCanliIzleme?.incelenenSayfaSayisi ?? 0) >= 35).toBe(true);
+    expect(araDiscovery.googleCanliZincirBitis).toBeUndefined();
+
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "aymira-tuhafiye", ISLEM_ID);
+
+    expect(mocks.islemKaydet).toHaveBeenCalledTimes(1);
+    const kaydedilenSatirlar = mocks.islemKaydet.mock.calls[0]?.[0]?.satirlar as Array<{
+      ad: string;
+      sonuc: string;
+      siteGorsel: string;
+    }>;
+    expect(kaydedilenSatirlar).toHaveLength(50);
+    const kanitliSatirlar = kaydedilenSatirlar.filter((s) => s.sonuc === "kanitli");
+    expect(kanitliSatirlar).toHaveLength(49);
+    expect(kaydedilenSatirlar[2]?.sonuc).toBe("eksik");
+    expect(kaydedilenSatirlar[29]?.sonuc).toBe("kanitli");
+    expect(kaydedilenSatirlar[29]?.siteGorsel).toBe("https://alize.gen.tr/upload/images/urun-30.jpg");
+    expect(kaydedilenSatirlar[48]?.sonuc).toBe("kanitli");
+    expect(kaydedilenSatirlar[48]?.siteGorsel).toBe("https://alize.gen.tr/upload/images/urun-49.jpg");
+
+    expect(silinenInteractionlar).toEqual(
+      expect.arrayContaining(["int_50_tur_0", "int_50_tur_1", "int_50_tur_2"]),
+    );
+    const sonDiscovery = admin.kaydiOku()?.discovery_state ?? {};
+    expect(sonDiscovery.googleInteractionStatus).toBe("completed");
+    expect(sonDiscovery.googleDenenenDevamAnahtarlari).toBeUndefined();
+    expect(sonDiscovery.googleTabanCanliIzleme).toBeUndefined();
+    expect(sonDiscovery.googleCanliZincirBitis).toBeUndefined();
+  });
+
+  it("85 farklı ürünlü çok büyük faturada devam turu tavanı 2'de kesilmeyip 4 devam turuna (toplam 5 SSE turu) kadar ilerler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-4-devam-turu-key");
+    const admin = bellekliInvoiceJobsAdmin();
+    const devamZinciri: Array<string | null> = [];
+    let turNo = 0;
+    const turCevaplari = new Map<string, Array<Record<string, unknown>>>();
+
+    const basitKart = (sira: number, gorselli: boolean) => ({
+      row_id: String(sira),
+      title: `Üretici Seri Ürün ${sira}`,
+      brand: "ÖrnekÜretici",
+      model: `ORN-${1000 + sira}`,
+      barcode: null,
+      variant: `Renk ${sira}`,
+      size: null,
+      quantity: 2,
+      unit: "Adet",
+      unit_price: 100 + sira,
+      category: "Ev",
+      short_description: null,
+      official_domain: gorselli ? "ornekuretici.com.tr" : null,
+      official_product_url: gorselli ? `https://ornekuretici.com.tr/urun/${sira}` : null,
+      selected_image_url: gorselli ? `https://ornekuretici.com.tr/img/${sira}.jpg` : null,
+      image_urls: gorselli ? [`https://ornekuretici.com.tr/img/${sira}.jpg`] : [],
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+        if (method === "DELETE") {
+          return new Response("", { status: 200 });
+        }
+        if (method === "POST" && url.endsWith("/interactions")) {
+          const govde =
+            input instanceof Request
+              ? ((await input.clone().json()) as Record<string, unknown>)
+              : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+          if (govde.model === "gemini-3.5-flash-lite") {
+            return new Response(
+              JSON.stringify({
+                id: "int_85_onizleme",
+                status: "completed",
+                model: "gemini-3.5-flash-lite",
+                outputs: [{ type: "text", text: JSON.stringify({ items: [] }) }],
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            );
+          }
+
+          devamZinciri.push(
+            typeof govde.previous_interaction_id === "string"
+              ? govde.previous_interaction_id
+              : null,
+          );
+          const id = `int_85_tur_${turNo}`;
+          if (turNo === 0) {
+            turCevaplari.set(
+              id,
+              Array.from({ length: 85 }, (_, idx) => basitKart(idx + 1, idx < 13)),
+            );
+          } else {
+            const metin = String(
+              ((govde.input as Array<{ text?: string }> | undefined)?.[0]?.text) ?? "",
+            );
+            const idx = metin.indexOf("[{");
+            const hedefler =
+              idx >= 0 ? (JSON.parse(metin.slice(idx)) as Array<{ row_id: string }>) : [];
+            turCevaplari.set(
+              id,
+              hedefler.map((h) => basitKart(Number(h.row_id), true)),
+            );
+          }
+          turNo += 1;
+
+          return sseYaniti([
+            {
+              event_id: `${id}_e1`,
+              event_type: "interaction.created",
+              interaction: { id, status: "in_progress", model: "gemini-4-hydrogen" },
+            },
+            {
+              event_id: `${id}_e2`,
+              event_type: "interaction.completed",
+              interaction: { id, status: "completed", model: "gemini-4-hydrogen" },
+            },
+          ]);
+        }
+
+        const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        return new Response(
+          JSON.stringify({
+            id,
+            status: "completed",
+            model: "gemini-4-hydrogen",
+            steps: Array.from({ length: 18 }, (_, i) => ({
+              type: "url_context_call",
+              arguments: { urls: [`https://ornekuretici.com.tr/urun/${id}-${i}`] },
+            })),
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  subtotal_amount: 10_000,
+                  vat_amount: 1_000,
+                  total_amount: 11_000,
+                  items: turCevaplari.get(id) ?? [],
+                }),
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    await faturayiArkaPlanaGonder(
+      admin,
+      "store-1",
+      "fp-85-urun-4-devam",
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+    );
+    for (const gorev of [...mocks.afterGorevleri]) {
+      await gorev();
+    }
+
+    expect(devamZinciri).toEqual([
+      null,
+      "int_85_tur_0",
+      "int_85_tur_1",
+      "int_85_tur_2",
+      "int_85_tur_3",
+    ]);
+
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-magaza", ISLEM_ID);
+    const kaydedilenSatirlar = mocks.islemKaydet.mock.calls[0]?.[0]?.satirlar as Array<{
+      sonuc: string;
+    }>;
+    expect(kaydedilenSatirlar).toHaveLength(85);
+    expect(kaydedilenSatirlar.filter((s) => s.sonuc === "kanitli")).toHaveLength(85);
   });
 });
