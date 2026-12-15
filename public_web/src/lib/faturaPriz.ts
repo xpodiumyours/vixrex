@@ -13,6 +13,7 @@ import {
   faturaPrizAnahtari,
   faturaPrizZamanSiniri,
   geminiFaturaModeli,
+  geminiFaturaOnizlemeModeli,
   geminiInteractionsAdresi,
   geminiPrizAktifMi,
   geminiPrizAnahtari,
@@ -23,6 +24,7 @@ export {
   faturaPrizAnahtari,
   faturaPrizZamanSiniri,
   geminiFaturaModeli,
+  geminiFaturaOnizlemeModeli,
   geminiInteractionsAdresi,
   geminiPrizAktifMi,
   geminiPrizAnahtari,
@@ -32,6 +34,8 @@ export const GOOGLE_ARAMA_SORGU_BIRIM_USD = 0.014;
 export const GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA = 5_000;
 const GEMINI_INTERACTION_SILME_ZAMAN_ASIMI_MS = 10_000;
 const URUN_GORSELI_KARAR_ZAMAN_ASIMI_MS = 12_000;
+const FATURA_HIZLI_ONIZLEME_ZAMAN_ASIMI_MS = 10_000;
+const FATURA_CANLI_AKIS_ZAMAN_SINIRI_MS = 240_000;
 
 function maskeliHataMesaji(hata: unknown): string {
   const ham = hata instanceof Error ? hata.message : String(hata ?? "");
@@ -448,10 +452,8 @@ function interactionBloklariniTopla(veri: Record<string, unknown> | null): Recor
   return sonuc;
 }
 
-function googleInteractionAraKartlariCikar(veri: Record<string, unknown> | null): GoogleFaturaUrunKarti[] {
-  if (!veri) return [];
-  const hamMetin = googleInteractionMetniniCikar(veri);
-  if (!hamMetin) return [];
+export function googleFaturaMetindenAraKartlariCikar(hamMetin: string): GoogleFaturaUrunKarti[] {
+  if (!hamMetin.trim()) return [];
   const tam = googleFaturaHamKartlariCoz(hamMetin);
   if (tam.kartlar.length > 0) return tam.kartlar;
 
@@ -507,6 +509,13 @@ function googleInteractionAraKartlariCikar(veri: Record<string, unknown> | null)
   return googleFaturaHamKartlariCoz(
     JSON.stringify({ subtotal_amount: null, vat_amount: null, total_amount: null, items: hamNesneler }),
   ).kartlar;
+}
+
+function googleInteractionAraKartlariCikar(veri: Record<string, unknown> | null): GoogleFaturaUrunKarti[] {
+  if (!veri) return [];
+  const hamMetin = googleInteractionMetniniCikar(veri);
+  if (!hamMetin) return [];
+  return googleFaturaMetindenAraKartlariCikar(hamMetin);
 }
 
 function googleInteractionCanliIzlemeCikar(
@@ -1384,5 +1393,569 @@ export function googleFaturaKullanimBirlestir(
     urlContextSayisi: (onceki.urlContextSayisi ?? 0) + (yeni.urlContextSayisi ?? 0),
     aramaUcretsizKota: GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA,
     aramaAsimMaliyetiUsd,
+  };
+}
+
+export interface FaturaHizliOnizlemeSatiri {
+  row_id: string;
+  title: string;
+  brand: string | null;
+  model: string | null;
+  variant: string | null;
+  size: string | null;
+  quantity: number | null;
+  unit: string | null;
+  unit_price: number | null;
+}
+
+const GOOGLE_FATURA_HIZLI_ONIZLEME_SEMASI = {
+  type: "object",
+  additionalProperties: false,
+  required: ["items"],
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "row_id",
+          "title",
+          "brand",
+          "model",
+          "variant",
+          "size",
+          "quantity",
+          "unit",
+          "unit_price",
+        ],
+        properties: {
+          row_id: { type: "string" },
+          title: { type: "string" },
+          brand: { type: ["string", "null"] },
+          model: { type: ["string", "null"] },
+          variant: { type: ["string", "null"] },
+          size: { type: ["string", "null"] },
+          quantity: { type: ["number", "null"] },
+          unit: { type: ["string", "null"] },
+          unit_price: { type: ["number", "null"] },
+        },
+      },
+    },
+  },
+} as const;
+
+const GOOGLE_FATURA_HIZLI_ONIZLEME_ISTEMI = [
+  "Fatura veya irsaliye görselindeki ya da PDF belgesindeki satılabilir tüm ürün kalemlerini ilk satırdan son satıra sırasıyla hızlıca oku (row_id: \"1\"..\"N\").",
+  "Kısaltılmış ürün adlarını sade ve anlaşılır Türkçe ürün adına (title) çevir; satırda varsa markayı (brand), stok/model kodunu (model), renk/deseni (variant), beden/ölçüyü (size), miktarı (quantity), birimi (unit) ve sayısal birim alış fiyatını (unit_price) çıkar.",
+  "Kural 32 (Ticari Sır Kalkanı): Tedarikçi veya alıcı firma unvanı, şahıs adı, VKN, TCKN, vergi dairesi, IBAN, açık adres, cari kodu, ETTN, fatura numarası, seri, tarih, saat, irsaliye numarası, iskonto oranı ve ödeme vadesini kesinlikle yok say ve hiçbir metin alanına yazma; alış fiyatını title içine yazma.",
+].join("\n");
+
+const GOOGLE_FATURA_HIZLI_ONIZLEME_GIRIS_METNI =
+  "Belgedeki tüm satılabilir ürün satırlarını hızlıca oku ve şemaya uygun JSON olarak döndür.";
+
+export async function googleFaturaHizliSatirOnizle(
+  fotograflar: string | string[],
+  fetcher?: typeof fetch,
+): Promise<FaturaHizliOnizlemeSatiri[]> {
+  const liste = (Array.isArray(fotograflar) ? fotograflar : [fotograflar])
+    .map((deger) => (typeof deger === "string" ? deger.trim() : ""))
+    .filter(Boolean);
+  if (!liste.length) return [];
+
+  const anahtar = geminiPrizAnahtari();
+  if (!anahtar) return [];
+
+  const input: Interactions.Content[] = [
+    { type: "text", text: GOOGLE_FATURA_HIZLI_ONIZLEME_GIRIS_METNI },
+    ...liste.map(dataUrlToInteractionPart),
+  ];
+
+  const istemci = googleInteractionsIstemcisiOlustur(anahtar, fetcher);
+  try {
+    const yanit = await istemci.interactions.create(
+      {
+        model: geminiFaturaOnizlemeModeli(),
+        store: false,
+        system_instruction: GOOGLE_FATURA_HIZLI_ONIZLEME_ISTEMI,
+        input,
+        generation_config: { thinking_level: "minimal" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: GOOGLE_FATURA_HIZLI_ONIZLEME_SEMASI,
+        },
+      },
+      { timeout_ms: FATURA_HIZLI_ONIZLEME_ZAMAN_ASIMI_MS },
+    );
+    const veri =
+      yanit && typeof yanit === "object" ? (yanit as unknown as Record<string, unknown>) : null;
+    if (!veri) return [];
+    const hamMetin = googleInteractionMetniniCikar(veri);
+    const cozulen = jsonNesnesiniCoz(hamMetin);
+    const hamItems = Array.isArray(cozulen?.items) ? cozulen.items : [];
+    if (!hamItems.length) return [];
+
+    const satirlar: FaturaHizliOnizlemeSatiri[] = [];
+    hamItems.forEach((hamItem, sira) => {
+      if (!hamItem || typeof hamItem !== "object" || Array.isArray(hamItem)) return;
+      const temiz = kural32NesneTemizle(hamItem as Record<string, unknown>);
+      const title = temizMetinVeyaNull(temiz.title);
+      const model = temizUrunKoduVeyaNull(temiz.model);
+      if (!title && !model) return;
+      satirlar.push({
+        row_id: metinVeyaNull(temiz.row_id) ?? String(sira + 1),
+        title: title ?? model ?? "Ürün",
+        brand: temizMetinVeyaNull(temiz.brand),
+        model,
+        variant: temizMetinVeyaNull(temiz.variant),
+        size: temizMetinVeyaNull(temiz.size),
+        quantity:
+          typeof temiz.quantity === "number" && Number.isFinite(temiz.quantity) && temiz.quantity > 0
+            ? temiz.quantity
+            : null,
+        unit: temizMetinVeyaNull(temiz.unit),
+        unit_price:
+          typeof temiz.unit_price === "number" &&
+          Number.isFinite(temiz.unit_price) &&
+          temiz.unit_price >= 0
+            ? Number(temiz.unit_price.toFixed(2))
+            : null,
+      });
+    });
+    return satirlar;
+  } catch (hata) {
+    console.warn("[faturaPriz] Hızlı satır önizlemesi atlandı:", maskeliHataMesaji(hata));
+    return [];
+  }
+}
+
+export interface GoogleCanliAkisAnlikDurum {
+  izleme: GoogleFaturaCanliIzleme;
+  araKartlar: GoogleFaturaUrunKarti[];
+  sonEventId: string | null;
+  durum: string;
+  tamamlandi: boolean;
+}
+
+export interface GoogleCanliInteractionBaslangici {
+  interactionId: string;
+  status: string;
+  anlikDurum: GoogleCanliAkisAnlikDurum;
+  izle: (onIlerleme: (anlik: GoogleCanliAkisAnlikDurum) => Promise<void> | void) => Promise<void>;
+  kapat: () => Promise<void>;
+}
+
+function canliAkisUyumluFetcher(temelFetcher?: typeof fetch): typeof fetch {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
+    const aktifFetch = temelFetcher ?? globalThis.fetch;
+    const yanit = await aktifFetch(input, init);
+    if (!yanit.ok) return yanit;
+    const istekAccept =
+      (input instanceof Request ? input.headers.get("accept") : new Headers(init?.headers).get("accept")) ??
+      "";
+    const yanitTipi = (yanit.headers.get("content-type") ?? "").toLowerCase();
+    if (!istekAccept.includes("text/event-stream") || yanitTipi.includes("text/event-stream")) {
+      return yanit;
+    }
+    if (!yanitTipi.includes("application/json")) {
+      return yanit;
+    }
+    const govde = (await yanit.clone().json().catch(() => null)) as Record<string, unknown> | null;
+    const id = metinVeyaNull(govde?.id);
+    if (!govde || !id) return yanit;
+    const durum = metinVeyaNull(govde.status) ?? "in_progress";
+    const sseMetin = [
+      `data: ${JSON.stringify({
+        event_id: "evt_json_uyum_1",
+        event_type: "interaction.created",
+        interaction: { ...govde, id, status: durum },
+      })}`,
+      "",
+      ...(durum === "completed" || BASARISIZ_INTERACTION_DURUMLARI.has(durum)
+        ? [
+            `data: ${JSON.stringify({
+              event_id: "evt_json_uyum_2",
+              event_type: "interaction.completed",
+              interaction: { ...govde, id, status: durum },
+            })}`,
+            "",
+          ]
+        : []),
+      "data: [DONE]",
+      "",
+    ].join("\n");
+    const basliklar = new Headers(yanit.headers);
+    basliklar.set("Content-Type", "text/event-stream; charset=utf-8");
+    return new Response(sseMetin, { status: yanit.status, headers: basliklar });
+  };
+}
+
+class GoogleCanliOlayBiriktirici {
+  interactionId = "";
+  durum = "in_progress";
+  sonEventId: string | null = null;
+  tamamlandi = false;
+  private dusunmeAdimlari = new Set<string>();
+  private aramaSorgulari = new Set<string>();
+  private incelenenSayfalar = new Set<string>();
+  private metinParcalari = new Map<number, string>();
+  private birikenAraKartlar: GoogleFaturaUrunKarti[] = [];
+
+  private usageEkle(usageHam: unknown): void {
+    if (!usageHam || typeof usageHam !== "object" || Array.isArray(usageHam)) return;
+    const usage = usageHam as Record<string, unknown>;
+    const thoughtTok = guvenliTokenSayisi(usage.total_thought_tokens ?? usage.thought_tokens);
+    if (thoughtTok > 0 && this.dusunmeAdimlari.size === 0) {
+      this.dusunmeAdimlari.add("thought:usage");
+    }
+    const groundingList = usage.grounding_tool_count;
+    if (Array.isArray(groundingList)) {
+      for (const oge of groundingList) {
+        if (!oge || typeof oge !== "object") continue;
+        const kayit = oge as { type?: unknown; count?: unknown };
+        if (
+          kayit.type === "google_search" &&
+          typeof kayit.count === "number" &&
+          Number.isFinite(kayit.count)
+        ) {
+          const hedef = Math.max(0, Math.trunc(kayit.count));
+          for (let i = this.aramaSorgulari.size; i < hedef; i += 1) {
+            this.aramaSorgulari.add(`grounding:${i + 1}`);
+          }
+        }
+      }
+    }
+  }
+
+  private blokIsle(indeksAnahtari: string, blokHam: unknown, metinIndeksi?: number): void {
+    if (!blokHam || typeof blokHam !== "object" || Array.isArray(blokHam)) return;
+    const blok = blokHam as Record<string, unknown>;
+    const tip = metinVeyaNull(blok.type);
+    if (!tip) return;
+
+    if (tip === "thought" || tip === "thought_summary" || tip === "thought_signature") {
+      this.dusunmeAdimlari.add(`thought:${indeksAnahtari}`);
+      return;
+    }
+    if (tip === "file_search_call") {
+      this.aramaSorgulari.add(`fs:${indeksAnahtari}`);
+      return;
+    }
+    if (tip === "google_search_call") {
+      const arg =
+        blok.arguments && typeof blok.arguments === "object" && !Array.isArray(blok.arguments)
+          ? (blok.arguments as Record<string, unknown>)
+          : null;
+      const sorgular = Array.isArray(arg?.queries)
+        ? arg.queries.filter((q): q is string => typeof q === "string" && q.trim().length > 0)
+        : typeof arg?.query === "string" && arg.query.trim()
+          ? [arg.query.trim()]
+          : [];
+      if (sorgular.length > 0) {
+        this.aramaSorgulari.delete(`gs:${indeksAnahtari}`);
+        for (const sorgu of sorgular) {
+          this.aramaSorgulari.add(`q:${sorgu.trim()}`);
+        }
+      } else {
+        this.aramaSorgulari.add(`gs:${indeksAnahtari}`);
+      }
+      return;
+    }
+    if (tip === "url_context_call") {
+      const arg =
+        blok.arguments && typeof blok.arguments === "object" && !Array.isArray(blok.arguments)
+          ? (blok.arguments as Record<string, unknown>)
+          : null;
+      if (Array.isArray(arg?.urls)) {
+        for (const u of arg.urls) {
+          if (typeof u === "string" && u.trim()) this.incelenenSayfalar.add(u.trim());
+        }
+      }
+      return;
+    }
+    if ((tip === "url_context_result" || tip === "google_search_result") && Array.isArray(blok.result)) {
+      for (const r of blok.result) {
+        if (!r || typeof r !== "object") continue;
+        const url = (r as { url?: unknown; uri?: unknown }).url ?? (r as { uri?: unknown }).uri;
+        if (typeof url === "string" && url.trim()) this.incelenenSayfalar.add(url.trim());
+      }
+      return;
+    }
+    if (tip === "text" && typeof blok.text === "string" && blok.text.length > 0) {
+      const sira = typeof metinIndeksi === "number" ? metinIndeksi : 0;
+      this.metinParcalari.set(sira, (this.metinParcalari.get(sira) ?? "") + blok.text);
+      this.metindenAraKartlariGuncelle();
+      return;
+    }
+    if (Array.isArray(blok.content)) {
+      for (const alt of blok.content) {
+        this.blokIsle(indeksAnahtari, alt, metinIndeksi);
+      }
+    }
+  }
+
+  private metindenAraKartlariGuncelle(): void {
+    const siraliAnahtarlar = [...this.metinParcalari.keys()].sort((a, b) => a - b);
+    const birlesikMetin = siraliAnahtarlar.map((k) => this.metinParcalari.get(k) ?? "").join("");
+    if (!birlesikMetin) return;
+    const bulunan = googleFaturaMetindenAraKartlariCikar(birlesikMetin);
+    if (bulunan.length >= this.birikenAraKartlar.length && bulunan.length > 0) {
+      this.birikenAraKartlar = bulunan;
+    }
+  }
+
+  private interactionKaydiniIsle(kayitHam: unknown): void {
+    if (!kayitHam || typeof kayitHam !== "object" || Array.isArray(kayitHam)) return;
+    const kayit = kayitHam as Record<string, unknown>;
+    const id = metinVeyaNull(kayit.id);
+    if (id) this.interactionId = id;
+    const yeniDurum = metinVeyaNull(kayit.status);
+    if (yeniDurum) {
+      this.durum = yeniDurum;
+      if (yeniDurum === "completed" || BASARISIZ_INTERACTION_DURUMLARI.has(yeniDurum)) {
+        this.tamamlandi = true;
+      }
+    }
+    this.usageEkle(kayit.usage);
+    if (Array.isArray(kayit.steps)) {
+      kayit.steps.forEach((adim, sira) => {
+        this.blokIsle(String(sira), adim, sira);
+      });
+    }
+  }
+
+  olayIsle(olayHam: unknown): void {
+    if (!olayHam || typeof olayHam !== "object" || Array.isArray(olayHam)) return;
+    const olay = olayHam as Record<string, unknown>;
+    const eventId = metinVeyaNull(olay.event_id);
+    if (eventId) this.sonEventId = eventId;
+    const tip = metinVeyaNull(olay.event_type);
+
+    if (tip === "interaction.created") {
+      this.interactionKaydiniIsle(olay.interaction);
+      return;
+    }
+    if (tip === "interaction.completed") {
+      this.tamamlandi = true;
+      this.interactionKaydiniIsle(olay.interaction);
+      return;
+    }
+    if (tip === "interaction.status_update") {
+      const id = metinVeyaNull(olay.interaction_id);
+      if (id) this.interactionId = id;
+      const yeniDurum = metinVeyaNull(olay.status);
+      if (yeniDurum) {
+        this.durum = yeniDurum;
+        if (yeniDurum === "completed" || BASARISIZ_INTERACTION_DURUMLARI.has(yeniDurum)) {
+          this.tamamlandi = true;
+        }
+      }
+      this.usageEkle(olay.usage);
+      return;
+    }
+    if (tip === "step.start") {
+      const sira = typeof olay.index === "number" && Number.isFinite(olay.index) ? olay.index : 0;
+      this.blokIsle(String(sira), olay.step, sira);
+      return;
+    }
+    if (tip === "step.delta") {
+      const sira = typeof olay.index === "number" && Number.isFinite(olay.index) ? olay.index : 0;
+      this.blokIsle(String(sira), olay.delta, sira);
+      const meta =
+        olay.metadata && typeof olay.metadata === "object" && !Array.isArray(olay.metadata)
+          ? (olay.metadata as Record<string, unknown>)
+          : null;
+      this.usageEkle(meta?.total_usage);
+      return;
+    }
+    if (tip === "step.stop") {
+      this.usageEkle(olay.usage);
+      this.usageEkle(olay.step_usage);
+      return;
+    }
+    if (tip === "error") {
+      this.tamamlandi = true;
+    }
+  }
+
+  anlikDurum(): GoogleCanliAkisAnlikDurum {
+    return {
+      izleme: {
+        dusunmeAdimiSayisi: this.dusunmeAdimlari.size,
+        aramaSorguSayisi: this.aramaSorgulari.size,
+        incelenenSayfaSayisi: this.incelenenSayfalar.size,
+      },
+      araKartlar: [...this.birikenAraKartlar],
+      sonEventId: this.sonEventId,
+      durum: this.durum,
+      tamamlandi: this.tamamlandi,
+    };
+  }
+}
+
+export async function googleFaturaCanliAkisBaslat(
+  fotograflar: string | string[],
+  opsiyonlar?: {
+    fetcher?: typeof fetch;
+    fileSearchStoreNames?: string[];
+    fileSearchMetadataFilter?: string;
+  },
+): Promise<GoogleCanliInteractionBaslangici> {
+  const liste = (Array.isArray(fotograflar) ? fotograflar : [fotograflar])
+    .map((deger) => (typeof deger === "string" ? deger.trim() : ""))
+    .filter(Boolean);
+  if (!liste.length) throw new Error("FOTOGRAFTA_YAZI_YOK");
+
+  const anahtar = geminiPrizAnahtari();
+  if (!anahtar) throw new Error("OKUYUCU_HAZIR_DEGIL");
+
+  const input: Interactions.Content[] = [
+    { type: "text", text: GOOGLE_FATURA_GIRIS_METNI },
+    ...liste.map(dataUrlToInteractionPart),
+  ];
+
+  const tools = faturaAraclariOlustur(opsiyonlar);
+  const uyumluFetch = canliAkisUyumluFetcher(opsiyonlar?.fetcher);
+  const istemci = googleInteractionsIstemcisiOlustur(anahtar, uyumluFetch);
+  const biriktirici = new GoogleCanliOlayBiriktirici();
+
+  let iterator: AsyncIterator<Interactions.InteractionSSEEvent> | null = null;
+  const iteratoruKapat = async () => {
+    const mevcut = iterator;
+    iterator = null;
+    if (mevcut && typeof mevcut.return === "function") {
+      try {
+        await mevcut.return();
+      } catch {
+        return;
+      }
+    }
+  };
+
+  try {
+    const akis = await istemci.interactions.create(
+      {
+        model: geminiFaturaModeli(),
+        background: true,
+        store: true,
+        stream: true,
+        system_instruction: googleFaturaUrunKartiIstemi(),
+        input,
+        tools,
+        generation_config: { thinking_level: "medium" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: GOOGLE_FATURA_URUN_KARTI_SEMASI,
+        },
+      },
+      { timeout_ms: FATURA_CANLI_AKIS_ZAMAN_SINIRI_MS },
+    );
+
+    iterator = akis[Symbol.asyncIterator]();
+    const baslangicBitis = Date.now() + faturaPrizZamanSiniri();
+
+    while (!biriktirici.interactionId) {
+      const kalanMs = Math.max(250, baslangicBitis - Date.now());
+      let zamanlayici: ReturnType<typeof setTimeout> | null = null;
+      const sonraki = await Promise.race([
+        iterator.next(),
+        new Promise<never>((_, reject) => {
+          zamanlayici = setTimeout(() => {
+            const zamanHatasi = new Error("OKUYUCU_ZAMAN_ASIMI");
+            zamanHatasi.name = "TimeoutError";
+            reject(zamanHatasi);
+          }, kalanMs);
+        }),
+      ]).finally(() => {
+        if (zamanlayici) clearTimeout(zamanlayici);
+      });
+
+      if (sonraki.done) break;
+      const hamOlay = sonraki.value as unknown as Record<string, unknown>;
+      if (hamOlay?.event_type === "error" && !biriktirici.interactionId) {
+        throw new Error("OKUYUCU_CEVAP_VERMEDI");
+      }
+      biriktirici.olayIsle(sonraki.value);
+    }
+  } catch (hata) {
+    await iteratoruKapat();
+    googleInteractionHatasiniFirlat(hata, "canli-baslatma");
+  }
+
+  if (!biriktirici.interactionId) {
+    await iteratoruKapat();
+    throw new Error("OKUYUCU_CEVAP_VERMEDI");
+  }
+
+  const izle = async (
+    onIlerleme: (anlik: GoogleCanliAkisAnlikDurum) => Promise<void> | void,
+  ): Promise<void> => {
+    let sonImza = "";
+    const bildir = async () => {
+      const anlik = biriktirici.anlikDurum();
+      const imza = `${anlik.izleme.dusunmeAdimiSayisi}|${anlik.izleme.aramaSorguSayisi}|${anlik.izleme.incelenenSayfaSayisi}|${anlik.araKartlar.length}|${anlik.tamamlandi ? 1 : 0}`;
+      if (imza === sonImza) return;
+      sonImza = imza;
+      await onIlerleme(anlik);
+    };
+
+    try {
+      const ilkAnlik = biriktirici.anlikDurum();
+      if (
+        ilkAnlik.izleme.dusunmeAdimiSayisi > 0 ||
+        ilkAnlik.izleme.aramaSorguSayisi > 0 ||
+        ilkAnlik.izleme.incelenenSayfaSayisi > 0 ||
+        ilkAnlik.araKartlar.length > 0
+      ) {
+        await bildir();
+      }
+
+      let yenidenBaglanmaSayisi = 0;
+      while (!biriktirici.tamamlandi) {
+        try {
+          if (!iterator) {
+            if (!biriktirici.sonEventId || yenidenBaglanmaSayisi >= 2) break;
+            yenidenBaglanmaSayisi += 1;
+            const devamAkisi = await istemci.interactions.get(
+              biriktirici.interactionId,
+              {
+                stream: true,
+                last_event_id: biriktirici.sonEventId,
+              },
+              { timeout_ms: FATURA_CANLI_AKIS_ZAMAN_SINIRI_MS },
+            );
+            iterator = devamAkisi[Symbol.asyncIterator]();
+          }
+          const parca = await iterator.next();
+          if (parca.done) {
+            await iteratoruKapat();
+            if (biriktirici.tamamlandi || !biriktirici.sonEventId || yenidenBaglanmaSayisi >= 2) {
+              break;
+            }
+            continue;
+          }
+          biriktirici.olayIsle(parca.value);
+          await bildir();
+        } catch (akisHatasi) {
+          await iteratoruKapat();
+          if (biriktirici.tamamlandi || !biriktirici.sonEventId || yenidenBaglanmaSayisi >= 2) {
+            console.warn("[faturaPriz] Canlı akış izleme kapandı:", maskeliHataMesaji(akisHatasi));
+            break;
+          }
+        }
+      }
+    } finally {
+      await iteratoruKapat();
+    }
+  };
+
+  return {
+    interactionId: biriktirici.interactionId,
+    status: biriktirici.durum,
+    anlikDurum: biriktirici.anlikDurum(),
+    izle,
+    kapat: iteratoruKapat,
   };
 }
