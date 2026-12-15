@@ -265,11 +265,6 @@ export default async function YerelMarkaPage({ params }: Props) {
     })),
   );
 
-  const gecerliFiyatlar = listeOgeleri
-    .map((oge) => Number(oge.urun.price_amount))
-    .filter((fiyat) => Number.isFinite(fiyat) && fiyat > 0);
-  const enDusukFiyat = gecerliFiyatlar.length > 0 ? Math.min(...gecerliFiyatlar) : null;
-  const enYuksekFiyat = gecerliFiyatlar.length > 0 ? Math.max(...gecerliFiyatlar) : null;
   const magazaAdlari = veri.vitrinler.map((v) => guvenliKural32Metin(v.name, "Mağaza"));
 
   const jsonLd = {
@@ -406,11 +401,6 @@ export default async function YerelMarkaPage({ params }: Props) {
             {konum} bölgesinde {veri.markaAdi} ürünleri şu an {veri.vitrinler.length}{" "}
             fiziksel esnaf mağazasında toplam {veri.toplamUrun} aktif modelle
             doğrudan mağaza rafında sunulmaktadır.{" "}
-            {enDusukFiyat !== null && enYuksekFiyat !== null
-              ? enDusukFiyat === enYuksekFiyat
-                ? `Güncel mağaza raf fiyatı ${tutarYazisi(enDusukFiyat)} seviyesindedir. `
-                : `Güncel mağaza raf fiyatları ${tutarYazisi(enDusukFiyat)} – ${tutarYazisi(enYuksekFiyat)} aralığındadır. `
-              : ""}
             {magazaAdlari.length > 0
               ? `Stoğu bulunan mağazalar: ${magazaAdlari.join(", ")}. `
               : ""}

@@ -712,6 +712,15 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).toContain('aria-label="Yerel stok özeti"');
       expect(html).toContain("Yerel Stok Özeti");
       expect(html).toContain("2 fiziksel esnaf mağazasında toplam 2 aktif modelle");
+      const ozetEslesme = html.match(/<aside aria-label="Yerel stok özeti"[^>]*>[\s\S]*?<\/aside>/);
+      expect(ozetEslesme).not.toBeNull();
+      const ozetHtml = ozetEslesme?.[0] ?? "";
+      expect(ozetHtml).not.toContain("Güncel mağaza raf fiyat");
+      expect(ozetHtml).not.toContain("aralığındadır");
+      expect(ozetHtml).not.toContain("seviyesindedir");
+      expect(ozetHtml).not.toContain("₺");
+      expect(ozetHtml).not.toContain("2.450");
+      expect(ozetHtml).not.toContain("3.150");
       expect(html).toContain("2.450,00 ₺");
       expect(html).toContain("3.150,00 ₺");
       expect(html).not.toContain(" TL");
