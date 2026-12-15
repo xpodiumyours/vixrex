@@ -76,6 +76,8 @@ export interface GoogleFaturaKullanim {
   aracGirdiToken: number;
   toplamToken: number;
   aramaSorguSayisi: number;
+  fileSearchSayisi: number;
+  urlContextSayisi: number;
   aramaUcretsizKota: number;
   aramaAsimMaliyetiUsd: number;
 }
@@ -164,7 +166,7 @@ export const GOOGLE_FATURA_URUN_KARTI_SEMASI = {
 const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
   "Fatura veya irsaliye görsellerindeki ve PDF belgesindeki tüm satılabilir ürün kalemlerini ilk satırdan son satıra eksiksiz çıkar (row_id: \"1\"..\"N\") ve Google Search, url_context ve varsa file_search araçlarıyla üretici ürün kartlarını tek seferde oluştur.",
   "Çok markalı faturalarda hiçbir markayı ve sonraki satırları atlama; satırda açık marka basılı değilse fatura başlığındaki üretici unvanı veya stok/model kodlarının işaret ettiği ortak markayı ilgili satırların brand alanına yaz.",
-  "Arama Disiplini: Önce her marka için resmî üretici sitesini veya markanın kendi resmî tek-marka online satış mağazasını (official_domain) tek seferde tespit et; genel ürün listesi bulunduğunda o liste sayfasında tekil ürünün gerçek görseli yer almıyorsa, ürünün kendi resmî tekil detay sayfasını (veya markanın kendi tek-marka resmî satış mağazasındaki ürün sayfasını) google_search ve url_context ile doğrula. Aynı (brand, model, variant) ürünün farklı beden/ölçü (size) satırları için tekrar arama yapma, tek seferde doğruladığın resmî sayfa ve ürün fotoğraflarını tüm beden satırlarına uygula. Bulduğun seri/katalog/ürün sayfalarını ek arama yerine url_context ile oku; resmî izi bulunamayan yerel veya sitesiz ürünlerde en fazla 1 ek aramayla durup ilgili alanları null / [] bırak.",
+  "Arama Disiplini: Önce her marka için resmî üretici sitesini veya markanın kendi resmî tek-marka online satış mağazasını (official_domain) tek seferde tespit et; genel ürün listesi bulunduğunda o liste sayfasında tekil ürünün gerçek görseli yer almıyorsa, ürünün kendi resmî tekil detay sayfasını (veya markanın kendi tek-marka resmî satış mağazasındaki ürün sayfasını) google_search ve url_context ile doğrula. Aynı (brand, model, variant) ürünün farklı beden/ölçü (size) satırları için tekrar arama yapma, tek seferde doğruladığın resmî sayfa ve ürün fotoğraflarını tüm beden satırlarına uygula. Bulduğun seri/katalog/ürün sayfalarını ek arama yerine url_context ile oku; resmî izi bulunamayan yerel veya sitesiz ürünlerde en fazla 1 ek aramayla durup ilgili alanları null / [] bırak. file_search aracı etkinse önce resmî üretici katalog belgelerini file_search ile sorgula; ürün file_search ile doğrulanırsa gereksiz google_search çalıştırma. Aynı markanın farklı model kodlarını tek tek arama; önce official_domain tespit edip site:<official_domain> (\"KOD1\" OR \"KOD2\" OR \"KOD3\" OR \"KOD4\") biçiminde 3-5 kodluk birleşik sorguyla resmî ürün sayfalarını bul, sayfa detaylarını sorgu ücreti olmayan url_context ile oku.",
   "Faturadaki sektörel kısaltmaları, renk/beden/ölçü kodlarını ve toptan stok kodlarını çözümleyerek tüketici dostu tam Türkçe ürün adını (title), varyantını (variant), ölçüsünü (size), kategorisini (category) ve açıklamasını (short_description) oluştur.",
   "Kural 32 (Ticari Sır Kalkanı): Üretici/toptancı ve esnaf VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarası, seri, tarih/saat, irsaliye, özel iskonto ve vade/çek/dipnot gibi ticari sırları kesinlikle yok say ve hiçbir metin alanında yer verme. Ürünün birim alış fiyatını sayısal değerle unit_price alanına, KDV hariç ara toplamı subtotal_amount, KDV tutarını vat_amount ve genel toplamı total_amount alanına yaz (yazmıyorsa null); alış fiyatını title veya short_description içine yazma.",
   "Kural 1 (Yalnızca Resmî Üretici veya Tek-Marka Resmî Mağaza): official_domain, official_product_url, selected_image_url ve image_urls alanlarını yalnızca Google Search ve url_context ile doğruladığın resmî üretici sitesinden veya markanın kendi resmî tek-marka online mağazasından seç; resmî sayfanın kullandığı ürün fotoğrafı CDN URL'lerini (// ile başlayanları https:// yaparak) koru. Pazaryeri, çok markalı rakip dükkân, toptancı, blog veya fiyat karşılaştırma sitelerini kesinlikle reddet.",
@@ -491,6 +493,19 @@ function googleInteractionUrlContextSayisi(veri: Record<string, unknown> | null)
   return urlSeti.size;
 }
 
+function googleInteractionFileSearchSayisi(veri: Record<string, unknown> | null): number {
+  if (!veri) return 0;
+  return interactionBloklariniTopla(veri).filter((kayit) => kayit.type === "file_search_call").length;
+}
+
+function googleInteractionUrlContextAdimSayisi(veri: Record<string, unknown> | null): number {
+  if (!veri) return 0;
+  const bloklar = interactionBloklariniTopla(veri);
+  const cagriSayisi = bloklar.filter((kayit) => kayit.type === "url_context_call").length;
+  if (cagriSayisi > 0) return cagriSayisi;
+  return bloklar.filter((kayit) => kayit.type === "url_context_result").length;
+}
+
 export interface EksikGorselDevamSatiri {
   row_id: string;
   title: string;
@@ -524,6 +539,127 @@ function fileSearchStoreAdlari(opsiyonlar?: { fileSearchStoreNames?: string[] })
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+function fileSearchMetadataFiltresi(opsiyonlar?: { fileSearchMetadataFilter?: string }): string | null {
+  const ozel = (opsiyonlar?.fileSearchMetadataFilter ?? "").trim();
+  if (ozel) return ozel;
+  const ortam = (process.env.GEMINI_FILE_SEARCH_METADATA_FILTER || "").trim();
+  return ortam || null;
+}
+
+function faturaAraclariOlustur(opsiyonlar?: {
+  fileSearchStoreNames?: string[];
+  fileSearchMetadataFilter?: string;
+}): Interactions.Tool[] {
+  const fileSearchStores = fileSearchStoreAdlari(opsiyonlar);
+  const metadataFilter = fileSearchMetadataFiltresi(opsiyonlar);
+  const tools: Interactions.Tool[] = [];
+  if (fileSearchStores.length) {
+    tools.push({
+      type: "file_search",
+      file_search_store_names: fileSearchStores,
+      ...(metadataFilter ? { metadata_filter: metadataFilter } : {}),
+    });
+  }
+  tools.push({ type: "google_search" }, { type: "url_context" });
+  return tools;
+}
+
+export interface UreticiKatalogFileSearchOperasyonu {
+  name?: string;
+  done?: boolean;
+  error?: unknown;
+  response?: { documentName?: string; parent?: string };
+}
+
+export interface UreticiKatalogFileSearchIstemcisi {
+  fileSearchStores: {
+    create: (params: { config?: { displayName?: string } }) => Promise<{ name?: string }>;
+    uploadToFileSearchStore: (params: {
+      fileSearchStoreName: string;
+      file: string | Blob;
+      config?: { displayName?: string };
+    }) => Promise<UreticiKatalogFileSearchOperasyonu>;
+  };
+  operations: {
+    get: (params: {
+      operation: UreticiKatalogFileSearchOperasyonu;
+    }) => Promise<UreticiKatalogFileSearchOperasyonu>;
+  };
+}
+
+export interface UreticiKatalogBelgesiYukleParametreleri {
+  file: string | Blob;
+  displayName: string;
+  fileSearchStoreName?: string;
+  storeDisplayName?: string;
+  pollIntervalMs?: number;
+  timeoutMs?: number;
+  client?: UreticiKatalogFileSearchIstemcisi;
+}
+
+export async function ureticiKatalogBelgesiniFileSearchYukle(
+  parametreler: UreticiKatalogBelgesiYukleParametreleri,
+): Promise<{ fileSearchStoreName: string; documentName: string | null }> {
+  const displayName = (parametreler.displayName ?? "").trim();
+  if (!displayName) throw new Error("URETICI_KATALOG_BELGE_ADI_GEREKLI");
+  const file = parametreler.file;
+  if (!file || (typeof file === "string" && !file.trim())) {
+    throw new Error("URETICI_KATALOG_BELGESI_GEREKLI");
+  }
+  let istemci = parametreler.client;
+  if (!istemci) {
+    const anahtar = geminiPrizAnahtari();
+    if (!anahtar) throw new Error("OKUYUCU_HAZIR_DEGIL");
+    istemci = new GoogleGenAI({ apiKey: anahtar, apiVersion: "v1beta" }) as unknown as UreticiKatalogFileSearchIstemcisi;
+  }
+  if (
+    typeof istemci.fileSearchStores?.create !== "function" ||
+    typeof istemci.fileSearchStores?.uploadToFileSearchStore !== "function" ||
+    typeof istemci.operations?.get !== "function"
+  ) {
+    throw new Error("FILE_SEARCH_STORE_HAZIR_DEGIL");
+  }
+  let fileSearchStoreName = (parametreler.fileSearchStoreName ?? "").trim();
+  if (!fileSearchStoreName) {
+    const storeDisplayName = (parametreler.storeDisplayName ?? "").trim();
+    const olusan = await istemci.fileSearchStores.create({
+      config: storeDisplayName ? { displayName: storeDisplayName } : {},
+    });
+    fileSearchStoreName = (olusan?.name ?? "").trim();
+    if (!fileSearchStoreName) throw new Error("FILE_SEARCH_STORE_OLUSTURULAMADI");
+  }
+  let operasyon = await istemci.fileSearchStores.uploadToFileSearchStore({
+    fileSearchStoreName,
+    file,
+    config: { displayName },
+  });
+  const pollIntervalMs =
+    typeof parametreler.pollIntervalMs === "number" &&
+    Number.isFinite(parametreler.pollIntervalMs) &&
+    parametreler.pollIntervalMs > 0
+      ? Math.trunc(parametreler.pollIntervalMs)
+      : 2_000;
+  const timeoutMs =
+    typeof parametreler.timeoutMs === "number" &&
+    Number.isFinite(parametreler.timeoutMs) &&
+    parametreler.timeoutMs > 0
+      ? Math.trunc(parametreler.timeoutMs)
+      : 120_000;
+  const baslangic = Date.now();
+  while (!operasyon?.done) {
+    if (Date.now() - baslangic >= timeoutMs) throw new Error("FILE_SEARCH_YUKLEME_ZAMAN_ASIMI");
+    if (!(operasyon?.name ?? "").trim()) throw new Error("FILE_SEARCH_OPERASYONU_EKSIK");
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, pollIntervalMs);
+    });
+    if (Date.now() - baslangic >= timeoutMs) throw new Error("FILE_SEARCH_YUKLEME_ZAMAN_ASIMI");
+    operasyon = await istemci.operations.get({ operation: operasyon });
+  }
+  if (operasyon.error) throw new Error("FILE_SEARCH_YUKLEME_HATASI");
+  const documentName = metinVeyaNull(operasyon.response?.documentName);
+  return { fileSearchStoreName, documentName };
 }
 
 const ZAMAN_ASIMI_HATA_ADLARI = new Set([
@@ -809,6 +945,8 @@ function googleInteractionKullaniminiCoz(veri: Record<string, unknown> | null): 
     aracGirdiToken,
     toplamToken,
     aramaSorguSayisi,
+    fileSearchSayisi: googleInteractionFileSearchSayisi(veri),
+    urlContextSayisi: googleInteractionUrlContextAdimSayisi(veri),
     aramaUcretsizKota: GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA,
     aramaAsimMaliyetiUsd,
   };
@@ -816,17 +954,19 @@ function googleInteractionKullaniminiCoz(veri: Record<string, unknown> | null): 
 
 export async function googleFaturaInteractionBaslat(
   fotograflar: string | string[],
-  opsiyonlar?: { fileSearchStoreNames?: string[] },
+  opsiyonlar?: { fileSearchStoreNames?: string[]; fileSearchMetadataFilter?: string },
 ): Promise<{ interactionId: string; status: string }>;
 export async function googleFaturaInteractionBaslat(
   fotograflar: string | string[],
   fetcher?: typeof fetch,
-  opsiyonlar?: { fileSearchStoreNames?: string[] },
+  opsiyonlar?: { fileSearchStoreNames?: string[]; fileSearchMetadataFilter?: string },
 ): Promise<{ interactionId: string; status: string }>;
 export async function googleFaturaInteractionBaslat(
   fotograflar: string | string[],
-  fetcherVeyaOpsiyonlar?: typeof fetch | { fileSearchStoreNames?: string[] },
-  opsiyonlar?: { fileSearchStoreNames?: string[] },
+  fetcherVeyaOpsiyonlar?:
+    | typeof fetch
+    | { fileSearchStoreNames?: string[]; fileSearchMetadataFilter?: string },
+  opsiyonlar?: { fileSearchStoreNames?: string[]; fileSearchMetadataFilter?: string },
 ): Promise<{ interactionId: string; status: string }> {
   const fetcher = typeof fetcherVeyaOpsiyonlar === "function" ? fetcherVeyaOpsiyonlar : undefined;
   const secenekler =
@@ -847,11 +987,7 @@ export async function googleFaturaInteractionBaslat(
     ...liste.map(dataUrlToInteractionPart),
   ];
 
-  const tools: Interactions.Tool[] = [{ type: "google_search" }, { type: "url_context" }];
-  const fileSearchStores = fileSearchStoreAdlari(secenekler);
-  if (fileSearchStores.length) {
-    tools.push({ type: "file_search", file_search_store_names: fileSearchStores });
-  }
+  const tools = faturaAraclariOlustur(secenekler);
 
   const istemci = googleInteractionsIstemcisiOlustur(anahtar, fetcher);
   let veri: Record<string, unknown> | null = null;
@@ -958,7 +1094,11 @@ export async function googleFaturaInteractionSil(
 export async function googleFaturaEksikGorselDevamBaslat(
   previousInteractionId: string,
   eksikSatirlar: readonly EksikGorselDevamSatiri[],
-  opsiyonlar?: { fetcher?: typeof fetch; fileSearchStoreNames?: string[] },
+  opsiyonlar?: {
+    fetcher?: typeof fetch;
+    fileSearchStoreNames?: string[];
+    fileSearchMetadataFilter?: string;
+  },
 ): Promise<{ interactionId: string; status: string }> {
   const temizOncekiId = typeof previousInteractionId === "string" ? previousInteractionId.trim() : "";
   if (!temizOncekiId || !eksikSatirlar.length) {
@@ -988,11 +1128,7 @@ export async function googleFaturaEksikGorselDevamBaslat(
     },
   ];
 
-  const tools: Interactions.Tool[] = [{ type: "google_search" }, { type: "url_context" }];
-  const fileSearchStores = fileSearchStoreAdlari(opsiyonlar);
-  if (fileSearchStores.length) {
-    tools.push({ type: "file_search", file_search_store_names: fileSearchStores });
-  }
+  const tools = faturaAraclariOlustur(opsiyonlar);
 
   const istemci = googleInteractionsIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
   let veri: Record<string, unknown> | null = null;
@@ -1135,6 +1271,8 @@ export function googleFaturaKullanimBirlestir(
     aracGirdiToken: onceki.aracGirdiToken + yeni.aracGirdiToken,
     toplamToken: onceki.toplamToken + yeni.toplamToken,
     aramaSorguSayisi,
+    fileSearchSayisi: (onceki.fileSearchSayisi ?? 0) + (yeni.fileSearchSayisi ?? 0),
+    urlContextSayisi: (onceki.urlContextSayisi ?? 0) + (yeni.urlContextSayisi ?? 0),
     aramaUcretsizKota: GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA,
     aramaAsimMaliyetiUsd,
   };

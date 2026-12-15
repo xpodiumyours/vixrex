@@ -52,6 +52,42 @@ vi.mock("next/navigation", () => ({
   notFound: mocks.notFound,
 }));
 
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(async () => ({ get: () => undefined })),
+}));
+
+vi.mock("@/lib/assistantConversationServer", () => ({
+  loadAssistantMessagesForStore: vi.fn(async () => ({
+    conversationId: null,
+    messages: [],
+  })),
+  loadOwnerFlowStateForStore: vi.fn(async () => null),
+}));
+
+vi.mock("@/lib/ownerSessionValidity", () => ({
+  ownerSessionStillActive: vi.fn(async () => false),
+}));
+
+vi.mock("@/app/v/[slug]/ProductCatalog", () => ({
+  default: () => null,
+}));
+
+vi.mock("@/app/v/[slug]/VitrinProfileView", () => ({
+  default: () => null,
+}));
+
+vi.mock("@/app/v/[slug]/components/VixrexAvatar", () => ({
+  VixrexAvatar: () => null,
+}));
+
+vi.mock("@/components/ProductDetailExperience", () => ({
+  default: () => null,
+}));
+
+vi.mock("@/components/VitrinCartDock", () => ({
+  default: () => null,
+}));
+
 vi.mock("next/link", () => ({
   default: (props: { href: string; children?: unknown; className?: string }) =>
     createElement(
@@ -90,6 +126,7 @@ import YerelMarkaPage, {
 } from "@/app/(site)/kesfet/yerel/[ilceSlug]/[markaSlug]/page";
 import BlogIndexPage from "@/app/v/[slug]/yazilar/page";
 import ArticleDetailPage from "@/app/v/[slug]/yazilar/[articleSlug]/page";
+import { generateMetadata as vitrinMetadata } from "@/app/v/[slug]/page";
 
 type QueryResult = {
   data: unknown;
@@ -578,7 +615,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
   });
 
   describe("/kesfet/yerel/[ilceSlug]/[markaSlug]", () => {
-    it("CollectionPage, InStoreOnly JSON-LD ve Yerel stok özeti kutusunu render eder, Kural 32 adresi süzer", async () => {
+    it("CollectionPage, gerçek stoktan InStock ve OutOfStock üreten Offer JSON-LD ve Yerel stok özeti kutusunu render eder, Kural 32 adresi süzer", async () => {
       const tracker = createSelectTracker();
       tracker.register({
         stores: () => ({
@@ -633,8 +670,8 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
               brand: "Bosch",
               price_amount: 3150,
               currency: "TRY",
-              stock_status: "stokta",
-              stock_quantity: 2,
+              stock_status: "out_of_stock",
+              stock_quantity: 0,
               source_type: "invoice",
               fatura_kanit: { ok: true },
               description: "750W taşlama makinesi",
@@ -680,14 +717,145 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).not.toContain(" TL");
       expect(html).toContain("2 saatliğine rafta ayırtabilirsiniz");
       expect(html).toContain("Mağaza");
+      expect(meta.robots).toEqual({ index: true, follow: true });
       expect(html).toContain('"@type":"CollectionPage"');
-      expect(html).toContain("https://schema.org/InStoreOnly");
+      expect(html).toContain('"availability":"https://schema.org/InStock"');
+      expect(html).toContain(
+        '"availability":"https://schema.org/OutOfStock"',
+      );
+      expect(html).not.toContain("https://schema.org/InStoreOnly");
       expect(html).toContain('"@type":"PostalAddress"');
       expect(html).toContain("Mühürdar Cad. No: 42");
       expect(html).not.toContain("1234567890");
       expect(html).not.toContain("TR120006200000000012345678");
       expect(html).not.toContain("gizli@ornek.com");
       expect(html).not.toContain("iletisim@ornek.com");
+    });
+
+    it.each([
+      {
+        ad: "stock_status Tükendi ve stock_quantity null",
+        stock_status: "Tükendi",
+        stock_quantity: null,
+      },
+      {
+        ad: "stock_quantity 0 ve stock_status Mevcut",
+        stock_status: "Mevcut",
+        stock_quantity: 0,
+      },
+    ])(
+      "$ad durumunda Offer.availability OutOfStock olur",
+      async ({ stock_status, stock_quantity }) => {
+        const tracker = createSelectTracker();
+        tracker.register({
+          stores: () => ({
+            data: [
+              {
+                id: "s1",
+                slug: "kadikoy-nalbur",
+                name: "Kadıköy Nalbur",
+                district_name: "Kadıköy",
+                province_name: "İstanbul",
+                neighborhood_name: "Caferağa",
+                address: "Mühürdar Cad. No: 42",
+                kategori: "Yapı Market",
+                is_demo: false,
+              },
+            ],
+            error: null,
+          }),
+          products: () => ({
+            data: [
+              {
+                id: "u1",
+                store_id: "s1",
+                slug: "bosch-matkap",
+                name: "Bosch Matkap",
+                brand: "Bosch",
+                price_amount: 2450,
+                currency: "TRY",
+                stock_status,
+                stock_quantity,
+                source_type: "invoice",
+                fatura_kanit: { ok: true },
+                description: "Darbeli matkap",
+                image_urls: null,
+              },
+            ],
+            error: null,
+          }),
+        });
+
+        const html = renderToStaticMarkup(
+          await YerelMarkaPage({
+            params: Promise.resolve({
+              ilceSlug: "kadikoy",
+              markaSlug: "bosch",
+            }),
+          }),
+        );
+
+        expect(html).toContain(
+          '"availability":"https://schema.org/OutOfStock"',
+        );
+        expect(html).not.toContain(
+          '"availability":"https://schema.org/InStock"',
+        );
+      },
+    );
+
+    it("1 mağaza ve 1 üründe ince sayfa kalkanıyla noindex, follow döner; 1 mağaza ve 2 üründe index, follow döner", async () => {
+      const tekMagaza = {
+        id: "s1",
+        slug: "kadikoy-nalbur",
+        name: "Kadıköy Nalbur",
+        district_name: "Kadıköy",
+        province_name: "İstanbul",
+        neighborhood_name: "Caferağa",
+        address: "Mühürdar Cad. No: 42",
+        kategori: "Yapı Market",
+        is_demo: false,
+      };
+      const tekUrun = {
+        id: "u1",
+        store_id: "s1",
+        slug: "bosch-matkap",
+        name: "Bosch Matkap",
+        brand: "Bosch",
+        price_amount: 2450,
+        currency: "TRY",
+        stock_status: "stokta",
+        stock_quantity: 5,
+        source_type: "invoice",
+        fatura_kanit: { ok: true },
+        description: "Darbeli matkap",
+        image_urls: null,
+      };
+      const ikinciUrun = {
+        ...tekUrun,
+        id: "u2",
+        slug: "bosch-taslama",
+        name: "Bosch Taşlama",
+      };
+
+      const tracker = createSelectTracker();
+      tracker.register({
+        stores: () => ({ data: [tekMagaza], error: null }),
+        products: () => ({ data: [tekUrun], error: null }),
+      });
+      const inceMeta = await yerelMarkaMetadata({
+        params: Promise.resolve({ ilceSlug: "kadikoy", markaSlug: "bosch" }),
+      });
+      expect(inceMeta.robots).toEqual({ index: false, follow: true });
+
+      tracker.register({
+        stores: () => ({ data: [tekMagaza], error: null }),
+        products: () => ({ data: [tekUrun, ikinciUrun], error: null }),
+      });
+      const dolgunMeta = await yerelMarkaMetadata({
+        params: Promise.resolve({ ilceSlug: "kadikoy", markaSlug: "bosch" }),
+      });
+      expect(dolgunMeta.robots).toEqual({ index: true, follow: true });
     });
 
     it("eşleşen ilçe/marka yoksa veya mağazada fatura kanıtlı başka marka varken yalnız kanıtsız ürün varsa notFound fırlatır", async () => {
@@ -755,6 +923,104 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
         }),
       ).rejects.toThrow("NEXT_NOT_FOUND");
       expect(mocks.notFound).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("Vitrin generateMetadata ilçe ve uzmanlık başlığı", () => {
+    it("district_name doluysa ilçe ve uzmanlığı başlığa işler, mağaza adı uzmanlığı içeriyorsa Mağazası biçimine döner, ilçe boşsa jenerik başlığı korur", async () => {
+      let sahteMagaza: Record<string, unknown> = {
+        id: "store-1",
+        slug: "moda-orgu-evi",
+        name: "Moda Örgü Evi",
+        district_name: "Kadıköy",
+        business_type: "Tuhafiye",
+        kategori: "Butik",
+        description: "Kadıköy mağaza açıklaması",
+        corporate_bio: null,
+        shelf_image_url: "https://vixrex.test/raf.webp",
+        logo_url: null,
+        is_demo: false,
+      };
+
+      const tracker = createSelectTracker();
+      tracker.register({
+        stores: () => ({ data: sahteMagaza, error: null }),
+        booking_settings: () => ({ data: null, error: null }),
+        store_articles: () => ({ data: [], error: null }),
+        product_categories: () => ({ data: [], error: null }),
+        products: () => ({ data: [], error: null }),
+      });
+
+      const ilkMeta = await vitrinMetadata({
+        params: Promise.resolve({ slug: "moda-orgu-evi" }),
+        searchParams: Promise.resolve({}),
+      });
+      expect(ilkMeta.title).toBe("Moda Örgü Evi | Kadıköy Tuhafiye - Vixrex");
+
+      sahteMagaza = { ...sahteMagaza, name: "Kadıköy Tuhafiye" };
+      const ikinciMeta = await vitrinMetadata({
+        params: Promise.resolve({ slug: "moda-orgu-evi" }),
+        searchParams: Promise.resolve({}),
+      });
+      expect(ikinciMeta.title).toBe(
+        "Kadıköy Tuhafiye | Kadıköy Mağazası - Vixrex",
+      );
+
+      sahteMagaza = {
+        ...sahteMagaza,
+        name: "Moda Örgü Evi",
+        district_name: "",
+      };
+      const ucuncuMeta = await vitrinMetadata({
+        params: Promise.resolve({ slug: "moda-orgu-evi" }),
+        searchParams: Promise.resolve({}),
+      });
+      expect(ucuncuMeta.title).toBe("Moda Örgü Evi - Vixrex");
+    });
+
+    it("kategori Diğer ise başlıkta Diğer geçmez, district_name null ise trimli mağaza adı döner", async () => {
+      let sahteMagaza: Record<string, unknown> = {
+        id: "store-1",
+        slug: "moda-orgu-evi",
+        name: "Moda Örgü Evi",
+        district_name: "Kadıköy",
+        business_type: null,
+        kategori: "Diğer",
+        description: "Kadıköy mağaza açıklaması",
+        corporate_bio: null,
+        shelf_image_url: "https://vixrex.test/raf.webp",
+        logo_url: null,
+        is_demo: false,
+      };
+
+      const tracker = createSelectTracker();
+      tracker.register({
+        stores: () => ({ data: sahteMagaza, error: null }),
+        booking_settings: () => ({ data: null, error: null }),
+        store_articles: () => ({ data: [], error: null }),
+        product_categories: () => ({ data: [], error: null }),
+        products: () => ({ data: [], error: null }),
+      });
+
+      const digerMeta = await vitrinMetadata({
+        params: Promise.resolve({ slug: "moda-orgu-evi" }),
+        searchParams: Promise.resolve({}),
+      });
+      expect(digerMeta.title).toBe(
+        "Moda Örgü Evi | Kadıköy Mağazası - Vixrex",
+      );
+      expect(String(digerMeta.title)).not.toContain("Diğer");
+
+      sahteMagaza = {
+        ...sahteMagaza,
+        name: "  Moda Örgü Evi  ",
+        district_name: null,
+      };
+      const ilcesizMeta = await vitrinMetadata({
+        params: Promise.resolve({ slug: "moda-orgu-evi" }),
+        searchParams: Promise.resolve({}),
+      });
+      expect(ilcesizMeta.title).toBe("Moda Örgü Evi - Vixrex");
     });
   });
 

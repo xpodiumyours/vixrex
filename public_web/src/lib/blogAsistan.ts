@@ -1,4 +1,3 @@
-import type { Interactions } from "@google/genai";
 import sanitizeHtmlLib from "sanitize-html";
 import {
   BLOG_YAYIN_ESIGI,
@@ -33,6 +32,7 @@ export interface VitrinOzeti {
   whatsapp?: string;
   urunler: string[];
   urunBaglantilari?: VitrinUrunBaglantisi[];
+  yasakliIlceBasliklari?: string[];
 }
 
 export interface BlogKonusu {
@@ -167,6 +167,14 @@ function turkceKatla(deger: string): string {
     .toLowerCase();
 }
 
+const SABIT_FIYAT_YASAGI =
+  "FİYAT KURALI: Blog gövdesine bayatlayacak sabit TL rakamı yazma; bunun yerine ürün bağlantısı ve mevcut beden/kumaş bilgisini kullan.";
+
+function ilceTekrarYasagiCumlesi(basliklar: readonly string[]): string | null {
+  if (basliklar.length === 0) return null;
+  return `İLÇEDEKİ MEVCUT BAŞLIKLAR — TEKRAR YASAĞI: Aynı ilçede diğer mağazalarda şu rehber başlıkları zaten yayınlandı: ${basliklar.join(", ")}. Kopya içerik oluşmaması için bu başlıkları, aynı açıyı ve kalıp soruları kesinlikle tekrarlama; bu mağazanın kendi mahallesi ve rafındaki ürün-beden kombinasyonuna özel farklı bir açı üret.`;
+}
+
 function gorunmezYapayZekaIhlaliVarMi(
   metin: string,
   izinliIfadeler: readonly string[],
@@ -194,6 +202,10 @@ function vitrinBaglaminiHazirla(vitrin: VitrinOzeti) {
   );
   const urunler = (vitrin.urunler ?? [])
     .map((u) => asistanGirdisiniKural32Temizle(tekSatir(u)))
+    .filter(Boolean)
+    .slice(0, 25);
+  const yasakliIlceBasliklari = (vitrin.yasakliIlceBasliklari ?? [])
+    .map((baslik) => asistanGirdisiniKural32Temizle(tekSatir(baslik)))
     .filter(Boolean)
     .slice(0, 25);
   const urunBaglantilari = (vitrin.urunBaglantilari ?? [])
@@ -243,6 +255,7 @@ function vitrinBaglaminiHazirla(vitrin: VitrinOzeti) {
     whatsappVar: Boolean(tekSatir(vitrin.whatsapp)),
     urunler,
     urunBaglantilari,
+    yasakliIlceBasliklari,
     yerelMarkaSayfalari,
     izinliIfadeler,
   };
@@ -381,14 +394,17 @@ export async function blogKonulariUret(
   const baglam = vitrinBaglaminiHazirla(vitrin);
   if (!baglam.slug) return [];
 
+  const ilceTekrarYasagi = ilceTekrarYasagiCumlesi(
+    baglam.yasakliIlceBasliklari,
+  );
   const sistemTalimati = [
-    "Sen yerel fiziksel mağaza vitrinleri için Google Search destekli Türkçe içerik ve yerel SEO uzmanısın.",
+    "Sen yerel fiziksel mağaza vitrinleri için Türkçe içerik ve yerel SEO uzmanısın.",
     "MUTLAK GÖRÜNMEZ YAPAY ZEKA KURALI: Ürettiğin hiçbir metinde kesinlikle 'yapay zeka', 'AI', 'bot', 'Gemini', 'otomatik', 'LLM' veya 'dil modeli' ifadeleri geçemez.",
     "MUTLAK GERÇEKLİK KURALI: Yalnızca verilen gerçek mağaza kategorisi, ilçe/il ve vitrindeki gerçek ürün/marka verisini kullan; olmayan ürün, kuruluş yılı, sahte aile hikayesi, uydurma fiyat/istatistik, kargo veya online ödeme iddiası kesinlikle uydurma.",
+    SABIT_FIYAT_YASAGI,
+    ...(ilceTekrarYasagi ? [ilceTekrarYasagi] : []),
     "3 veya 4 adet yerel arama niyeti yüksek, mağazada yerinde inceleme ve ürün seçimi odaklı blog konusu öner; her baslik kesinlikle 32 ile 58 karakter arasında olmalıdır.",
   ].join("\n");
-
-  const tools: Interactions.Tool[] = [{ type: "google_search" }];
 
   try {
     const istemci = googleAsistanIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
@@ -406,8 +422,8 @@ export async function blogKonulariUret(
           },
           urunler: baglam.urunler,
           urun_baglantilari: baglam.urunBaglantilari,
+          yasakli_ilce_basliklari: baglam.yasakliIlceBasliklari,
         }),
-        tools,
         response_format: {
           type: "text",
           mime_type: "application/json",
@@ -461,8 +477,11 @@ export async function blogTaslagiUret(
   if (!baglam.slug) return null;
 
   const temizKonu = asistanGirdisiniKural32Temizle(tekSatir(konu));
+  const ilceTekrarYasagi = ilceTekrarYasagiCumlesi(
+    baglam.yasakliIlceBasliklari,
+  );
   const sistemTalimati = [
-    "Sen yerel fiziksel mağaza vitrinleri için Google Search doğrulamalı Türkçe uzman rehber yazarı ve yerel SEO uzmanısın.",
+    "Sen yerel fiziksel mağaza vitrinleri için Türkçe uzman rehber yazarı ve yerel SEO uzmanısın.",
     "MUTLAK GÖRÜNMEZ YAPAY ZEKA KURALI: Ürettiğin hiçbir metinde (baslik, ozet, icerik_html, notlar) kesinlikle 'yapay zeka', 'AI', 'bot', 'Gemini', 'otomatik', 'LLM' veya 'dil modeli' ifadeleri geçemez.",
     "MUTLAK GERÇEKLİK KURALI: Asla kuruluş yılı, sahte aile hikayesi, uydurma istatistik/yüzde/fiyat, kargo ile gönderim veya online ödeme uydurma. Fiziksel mağaza vitrinini, raftaki gerçek ürün ve markaları, mağazada yerinde inceleyip teslim alma avantajını ve WhatsApp stok teyidini anlat.",
     "KURAL 32 TİCARİ SIR KALKANI: Toptancı/tedarikçi unvanı, VKN/TCKN, IBAN, fatura numarası, ETTN veya alış fiyatı kesinlikle yazılmaz.",
@@ -472,10 +491,11 @@ export async function blogTaslagiUret(
     "3) hedef_konu: 2-4 kelimelik ana konu; baslik ve icerik_html içinde birebir geçmelidir.",
     `4) hedef_sehir: '${baglam.konum}' (doluysa baslik ve icerik_html içinde birebir geçmelidir).`,
     `5) icerik_html: Kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="/v/${baglam.slug}/urun/<gercekUrunSlug>">, <a href="/v/${baglam.slug}"> veya bağlamda verilmişse <a href="/kesfet/yerel/<ilceSlug>/<markaSlug>"> temiz HTML etiketleriyle yazılmış özgün rehber (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK).`,
+    `6) ${SABIT_FIYAT_YASAGI}`,
+    ...(ilceTekrarYasagi ? [ilceTekrarYasagi] : []),
   ].join("\n");
 
   const model = blogAsistanModeli();
-  const tools: Interactions.Tool[] = [{ type: "google_search" }];
   const gecerliUrunSluglari = new Set(
     baglam.urunBaglantilari.map((b) => b.slug),
   );
@@ -501,9 +521,9 @@ export async function blogTaslagiUret(
           },
           urunler: baglam.urunler,
           urun_baglantilari: baglam.urunBaglantilari,
+          yasakli_ilce_basliklari: baglam.yasakliIlceBasliklari,
           yerel_marka_sayfalari: baglam.yerelMarkaSayfalari,
         }),
-        tools,
         response_format: {
           type: "text",
           mime_type: "application/json",

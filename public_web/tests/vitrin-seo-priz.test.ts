@@ -77,6 +77,9 @@ interface BellekUrun {
   seo_description: string | null;
   source_type?: string | null;
   fatura_kanit: unknown;
+  variants?: unknown;
+  stock_quantity?: number | null;
+  stock_status?: string | null;
   is_active: boolean;
   is_visible: boolean;
   sort_order: number;
@@ -85,6 +88,7 @@ interface BellekUrun {
 
 interface BellekVeritabani {
   store: BellekMagaza | null;
+  digerMagazalar?: BellekMagaza[];
   draft: BellekTaslak | null;
   articles: BellekMakale[];
   products: BellekUrun[];
@@ -95,14 +99,57 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
   const from = (tablo: string) => {
     if (tablo === "stores") {
       return {
-        select: () => ({
-          eq: (_alan: string, deger: unknown) => ({
-            maybeSingle: async () => ({
-              data: db.store && db.store.id === deger ? { ...db.store } : null,
-              error: null,
-            }),
-          }),
-        }),
+        select: () => {
+          const filtreler: Array<(m: BellekMagaza) => boolean> = [];
+          let sinir: number | undefined;
+          const tumMagazalar = () =>
+            [db.store, ...(db.digerMagazalar ?? [])].filter(
+              (m): m is BellekMagaza => Boolean(m),
+            );
+          const cozulenListeyiAl = () => {
+            let sonuc = tumMagazalar().filter((m) =>
+              filtreler.every((filtre) => filtre(m)),
+            );
+            if (typeof sinir === "number") sonuc = sonuc.slice(0, sinir);
+            return sonuc;
+          };
+          const builder: Record<string, unknown> = {
+            eq: (alan: string, deger: unknown) => {
+              filtreler.push(
+                (m) =>
+                  (m as unknown as Record<string, unknown>)[alan] === deger,
+              );
+              return builder;
+            },
+            neq: (alan: string, deger: unknown) => {
+              filtreler.push(
+                (m) =>
+                  (m as unknown as Record<string, unknown>)[alan] !== deger,
+              );
+              return builder;
+            },
+            limit: (n: number) => {
+              sinir = n;
+              return builder;
+            },
+            maybeSingle: async () => {
+              const sonuc = cozulenListeyiAl();
+              return {
+                data: sonuc[0] ? { ...sonuc[0] } : null,
+                error: null,
+              };
+            },
+            then: (
+              resolve: (deger: unknown) => unknown,
+              reject?: (hata: unknown) => unknown,
+            ) =>
+              Promise.resolve({
+                data: cozulenListeyiAl().map((m) => ({ ...m })),
+                error: null,
+              }).then(resolve, reject),
+          };
+          return builder;
+        },
         update: (yama: Record<string, unknown>) => ({
           eq: (_a1: string, idDegeri: unknown) => ({
             eq: (_a2: string, demoDegeri: unknown) => ({
@@ -250,37 +297,82 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
 
     if (tablo === "store_articles") {
       return {
-        select: () => ({
-          eq: (_a1: string, storeSlug: unknown) => ({
-            gte: async (_a2: string, tarihIso: string) => ({
-              data: db.articles
-                .filter(
-                  (m) =>
-                    m.store_slug === storeSlug &&
-                    Date.parse(m.created_at) >= Date.parse(tarihIso),
-                )
-                .map((m) => ({ id: m.id })),
+        select: () => {
+          const filtreler: Array<(m: BellekMakale) => boolean> = [];
+          let siralamaAlani: string | null = null;
+          let artan = true;
+          let sinir: number | undefined;
+          const calistir = () => {
+            let sonuc = db.articles.filter((m) =>
+              filtreler.every((filtre) => filtre(m)),
+            );
+            if (siralamaAlani) {
+              const alan = siralamaAlani;
+              sonuc = [...sonuc].sort((a, b) => {
+                const av = (a as unknown as Record<string, unknown>)[alan];
+                const bv = (b as unknown as Record<string, unknown>)[alan];
+                const karsilastirma =
+                  typeof av === "number" && typeof bv === "number"
+                    ? av - bv
+                    : String(av ?? "").localeCompare(String(bv ?? ""));
+                return artan ? karsilastirma : -karsilastirma;
+              });
+            }
+            if (typeof sinir === "number") sonuc = sonuc.slice(0, sinir);
+            return {
+              data: sonuc.map((m) => ({ ...m })),
               error: null,
-            }),
-            eq: (_a2: string, makaleSlug: unknown) => ({
-              maybeSingle: async () => {
-                const bulunan = db.articles.find(
-                  (m) => m.store_slug === storeSlug && m.slug === makaleSlug,
-                );
-                return {
-                  data: bulunan
-                    ? {
-                        id: bulunan.id,
-                        published_at: bulunan.published_at,
-                        updated_at: bulunan.updated_at,
-                      }
-                    : null,
-                  error: null,
-                };
-              },
-            }),
-          }),
-        }),
+            };
+          };
+          const builder: Record<string, unknown> = {
+            eq: (alan: string, deger: unknown) => {
+              filtreler.push(
+                (m) =>
+                  (m as unknown as Record<string, unknown>)[alan] === deger,
+              );
+              return builder;
+            },
+            in: (alan: string, degerler: unknown) => {
+              filtreler.push((m) =>
+                Array.isArray(degerler)
+                  ? degerler.includes(
+                      (m as unknown as Record<string, unknown>)[alan],
+                    )
+                  : false,
+              );
+              return builder;
+            },
+            gte: (alan: string, tarihIso: string) => {
+              filtreler.push(
+                (m) =>
+                  Date.parse(
+                    String(
+                      (m as unknown as Record<string, unknown>)[alan] ?? "",
+                    ),
+                  ) >= Date.parse(tarihIso),
+              );
+              return builder;
+            },
+            order: (alan: string, secenek?: { ascending?: boolean }) => {
+              siralamaAlani = alan;
+              artan = secenek?.ascending !== false;
+              return builder;
+            },
+            limit: (n: number) => {
+              sinir = n;
+              return builder;
+            },
+            maybeSingle: async () => {
+              const sonuc = calistir();
+              return { data: sonuc.data[0] ?? null, error: null };
+            },
+            then: (
+              resolve: (deger: unknown) => unknown,
+              reject?: (hata: unknown) => unknown,
+            ) => Promise.resolve(calistir()).then(resolve, reject),
+          };
+          return builder;
+        },
         insert: async (yeni: Record<string, unknown>) => {
           db.articles.push({
             id: `art-${db.articles.length + 1}`,
@@ -354,6 +446,122 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
   return { from, rpc } as unknown as SupabaseClient;
 }
 
+function ilceSorgusuBozukAdminOlustur(
+  db: BellekVeritabani,
+  mod: "hata" | "patlat",
+): SupabaseClient {
+  const gercekAdmin = sahteAdminOlustur(db) as unknown as {
+    from: (tablo: string) => {
+      select: (sutunlar: string) => unknown;
+      update: (yama: Record<string, unknown>) => unknown;
+    };
+    rpc: (
+      fonksiyon: string,
+      argumanlar: Record<string, unknown>,
+    ) => Promise<unknown>;
+  };
+  const from = (tablo: string) => {
+    const gercekTablo = gercekAdmin.from(tablo);
+    if (tablo !== "stores") return gercekTablo;
+    return {
+      ...gercekTablo,
+      select: (sutunlar: string) => {
+        if (sutunlar !== "id, slug") return gercekTablo.select(sutunlar);
+        const builder: Record<string, unknown> = {
+          eq: () => builder,
+          neq: () => builder,
+          then: (
+            resolve: (deger: unknown) => unknown,
+            reject?: (hata: unknown) => unknown,
+          ) =>
+            mod === "patlat"
+              ? Promise.reject(new Error("stores baglanti koptu")).then(
+                  resolve,
+                  reject,
+                )
+              : Promise.resolve({
+                  data: null,
+                  error: { message: "stores sorgu hatasi" },
+                }).then(resolve, reject),
+        };
+        return builder;
+      },
+    };
+  };
+  return { from, rpc: gercekAdmin.rpc } as unknown as SupabaseClient;
+}
+
+function ilceNegatifFetchOlustur(
+  gonderilenGovdeler: Array<Record<string, unknown>>,
+): typeof fetch {
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const method = (
+      input instanceof Request ? input.method : (init?.method ?? "GET")
+    ).toUpperCase();
+    if (method === "POST") {
+      const ham =
+        input instanceof Request
+          ? await input.clone().text()
+          : String(init?.body ?? "{}");
+      gonderilenGovdeler.push(JSON.parse(ham) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({
+          id: "int_ilce_negatif_1",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify(ornekGoogleSeoCiktisi()),
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (method === "DELETE") {
+      return new Response("{}", { status: 200 });
+    }
+    return new Response("Not Found", { status: 404 });
+  }) as unknown as typeof fetch;
+}
+
+function govdedenIlceMakaleleriniCikar(
+  govde: Record<string, unknown> | undefined,
+): Array<{ title: string; slug: string }> {
+  const girdiDizisi = govde?.input as Array<{ text?: unknown }> | undefined;
+  const girdiMetni = String(girdiDizisi?.[0]?.text ?? "");
+  const baglamPayload = JSON.parse(
+    girdiMetni.slice(girdiMetni.indexOf("{")),
+  ) as {
+    ilcedeki_mevcut_makaleler: Array<{ title: string; slug: string }>;
+  };
+  return baglamPayload.ilcedeki_mevcut_makaleler;
+}
+
+function ilceNegatifDbOlustur(): BellekVeritabani {
+  return {
+    store: tamMagazaOlustur(),
+    digerMagazalar: [
+      tamMagazaOlustur({
+        id: "store-diger-1",
+        slug: "moda-cam-ev",
+        name: "Moda Cam Ev",
+      }),
+    ],
+    draft: {
+      store_id: "store-kadikoy-1",
+      draft_data: {
+        name: "Anadolu Züccaciye",
+        kategori: "diger",
+        faq_items: [],
+      },
+      base_live_version: 3,
+    },
+    articles: [],
+    products: ornekUrunlerOlustur(),
+  };
+}
+
 function tamMagazaOlustur(ek?: Partial<BellekMagaza>): BellekMagaza {
   return {
     id: "store-kadikoy-1",
@@ -396,6 +604,16 @@ function ornekUrunlerOlustur(): BellekUrun[] {
       seo_title: null,
       seo_description: null,
       source_type: "invoice",
+      variants: [
+        {
+          id: "varyant-elysia-1",
+          options: { beden: "6'lı 355 cc", renk: "Kristal Desenli" },
+          stockQuantity: 12,
+          stockStatus: "mevcut",
+        },
+      ],
+      stock_quantity: 12,
+      stock_status: "in_stock",
       fatura_kanit: {
         kartDurumu: "kanitli",
         tedarikciUnvan: "GİZLİ TOPTAN CAM A.Ş.",
@@ -725,15 +943,15 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     const gonderilenCreateGovdesi = gonderilenCreateGovdeleri[0];
     expect(gonderilenCreateGovdesi?.background).toBe(true);
     expect(gonderilenCreateGovdesi?.store).toBe(true);
-    expect(gonderilenCreateGovdesi?.tools).toEqual([
-      { type: "google_search" },
-      { type: "url_context" },
-    ]);
+    expect(gonderilenCreateGovdesi?.tools).toBeUndefined();
     expect(gonderilenCreateGovdesi?.generation_config).toEqual({
       thinking_level: "medium",
     });
 
     const istekMetni = JSON.stringify(gonderilenCreateGovdesi?.input ?? "");
+    expect(istekMetni).toContain("Kristal Desenli");
+    expect(istekMetni).toContain("stok_adedi");
+    expect(istekMetni).toContain("sabit TL rakamı yazma");
     expect(istekMetni).toContain("pasabahcemagazalari.com");
     expect(istekMetni).not.toContain("GİZLİ TOPTAN CAM");
     expect(istekMetni).not.toContain("1234567890");
@@ -794,6 +1012,195 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
       "Esnafın Özel Karaca Tencere Başlığı Kadıköy",
     );
     expect(db.products[1]?.seo_description).toContain("Karaca Biogranit");
+  });
+
+  it("aynı ilçedeki diğer mağazaların yayınlanmış başlıklarını isteme tekrar yasağı olarak verir ve slug çakışmasında mağaza slug'ıyla ayrıştırır", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      digerMagazalar: [
+        tamMagazaOlustur({
+          id: "store-kadikoy-2",
+          slug: "moda-cam-ev",
+          name: "Moda Cam Ev",
+        }),
+      ],
+      draft: null,
+      articles: [
+        {
+          id: "art-diger-1",
+          store_slug: "moda-cam-ev",
+          slug: "rehber-pasabahce-elysia-bardak",
+          title: "Kadıköy Paşabahçe Elysia Bardak Seçimi ve Sofra Rehberi",
+          summary: "Diğer mağazanın yayınlanmış özeti burada yer alıyor.",
+          content: "<p>Diğer mağazanın yayınlanmış rehberi.</p>",
+          cover_image_url: null,
+          article_type: "standard",
+          target_topic: "Paşabahçe Elysia bardak",
+          target_city: "Kadıköy",
+          seo_score: 85,
+          seo_errors: [],
+          status: "published",
+          created_at: "2026-12-14T10:00:00.000Z",
+          published_at: "2026-12-14T10:00:00.000Z",
+          updated_at: "2026-12-14T10:00:00.000Z",
+        },
+        {
+          id: "art-diger-taslak",
+          store_slug: "moda-cam-ev",
+          slug: "rehber-yayinlanmamis-bosch",
+          title: "Yayınlanmamış Taslak Başlığı Kesinlikle Görünmemeli",
+          summary: "Taslak özeti burada yer alıyor.",
+          content: "<p>Taslak içerik.</p>",
+          cover_image_url: null,
+          article_type: "standard",
+          target_topic: "Bosch",
+          target_city: "Kadıköy",
+          seo_score: 10,
+          seo_errors: [],
+          status: "draft",
+          created_at: "2026-12-15T10:00:00.000Z",
+          published_at: null,
+          updated_at: "2026-12-15T10:00:00.000Z",
+        },
+      ],
+      products: ornekUrunlerOlustur(),
+    };
+
+    const gonderilenGovdeler: Array<Record<string, unknown>> = [];
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST") {
+          const ham =
+            input instanceof Request
+              ? await input.clone().text()
+              : String(init?.body ?? "{}");
+          gonderilenGovdeler.push(JSON.parse(ham) as Record<string, unknown>);
+          return new Response(
+            JSON.stringify({
+              id: "int_ilce_tekrar_1",
+              status: "completed",
+              outputs: [
+                {
+                  type: "text",
+                  text: JSON.stringify(ornekGoogleSeoCiktisi()),
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc).not.toBeNull();
+    expect(sonuc!.makaleSayisi).toBe(1);
+    expect(gonderilenGovdeler[0]?.tools).toBeUndefined();
+    const govdeMetni = JSON.stringify(gonderilenGovdeler[0] ?? "");
+    expect(govdeMetni).toContain("İLÇEDEKİ MEVCUT BAŞLIKLAR — TEKRAR YASAĞI");
+    expect(govdeMetni).toContain(
+      "Kadıköy Paşabahçe Elysia Bardak Seçimi ve Sofra Rehberi",
+    );
+    expect(govdeMetni).not.toContain("Yayınlanmamış Taslak Başlığı");
+    expect(govdeMetni).toContain("sabit TL rakamı yazma");
+
+    const girdiDizisi = gonderilenGovdeler[0]?.input as
+      | Array<{ text?: unknown }>
+      | undefined;
+    const girdiMetni = String(girdiDizisi?.[0]?.text ?? "");
+    const baglamPayload = JSON.parse(
+      girdiMetni.slice(girdiMetni.indexOf("{")),
+    ) as {
+      ilcedeki_mevcut_makaleler: Array<{ title: string; slug: string }>;
+    };
+    expect(baglamPayload.ilcedeki_mevcut_makaleler).toEqual([
+      {
+        title: "Kadıköy Paşabahçe Elysia Bardak Seçimi ve Sofra Rehberi",
+        slug: "rehber-pasabahce-elysia-bardak",
+      },
+    ]);
+
+    const eklenenMakale = db.articles.find(
+      (m) => m.store_slug === "anadolu-züccaciye-kadikoy",
+    );
+    expect(eklenenMakale?.slug).toBe(
+      "rehber-anadolu-züccaciye-kadikoy-pasabahce-elysia-bardak",
+    );
+    expect(sonuc!.makaleSlug).toBe(eklenenMakale?.slug);
+  });
+
+  it("ilce mağaza sorgusu hata döndürürse console.warn basar ve yayın akışı boş ilçe listesiyle sürer", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const gonderilenGovdeler: Array<Record<string, unknown>> = [];
+      const sonuc = await vitrinGoogleSeoPriziniCalistir(
+        ilceSorgusuBozukAdminOlustur(ilceNegatifDbOlustur(), "hata"),
+        "store-kadikoy-1",
+        { fetcher: ilceNegatifFetchOlustur(gonderilenGovdeler), beklemeMs: 0 },
+      );
+      expect(sonuc).not.toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith(
+        "[vitrinSeoPriz] ilce makaleleri okunamadi:",
+        expect.stringContaining("stores sorgu hatasi"),
+      );
+      expect(govdedenIlceMakaleleriniCikar(gonderilenGovdeler[0])).toEqual(
+        [],
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("ilce mağaza sorgusu istisna fırlatırsa console.warn basar ve yayın akışı boş ilçe listesiyle sürer", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const gonderilenGovdeler: Array<Record<string, unknown>> = [];
+      const sonuc = await vitrinGoogleSeoPriziniCalistir(
+        ilceSorgusuBozukAdminOlustur(ilceNegatifDbOlustur(), "patlat"),
+        "store-kadikoy-1",
+        { fetcher: ilceNegatifFetchOlustur(gonderilenGovdeler), beklemeMs: 0 },
+      );
+      expect(sonuc).not.toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith(
+        "[vitrinSeoPriz] ilce makaleleri okunamadi:",
+        expect.stringContaining("stores baglanti koptu"),
+      );
+      expect(govdedenIlceMakaleleriniCikar(gonderilenGovdeler[0])).toEqual(
+        [],
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it("district_name null iken priz Google API'yi hiç çağırmadan null döner", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const db = ilceNegatifDbOlustur();
+    db.store = tamMagazaOlustur({ district_name: null });
+    const hicCagrilmayanFetch = vi.fn() as unknown as typeof fetch;
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: hicCagrilmayanFetch, beklemeMs: 0 },
+    );
+    expect(sonuc).toBeNull();
+    expect(hicCagrilmayanFetch).not.toHaveBeenCalled();
   });
 
   it("esnafın elle yazdığı corporate_bio ve manuel faq_items alanlarını asla ezmez, ancak oto-sss-* olan otomatik SSS'leri yeni faturada tazeler", async () => {
