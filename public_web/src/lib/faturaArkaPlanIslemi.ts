@@ -4,8 +4,9 @@ import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 import {
   geminiPrizAnahtari,
   googleFaturaCanliAkisBaslat,
+  googleFaturaCanliDevamAkisBaslat,
+  googleFaturaDevamSatirAnahtari,
   googleFaturaEksikDevamHedefleriSec,
-  googleFaturaEksikGorselDevamBaslat,
   googleFaturaHizliSatirOnizle,
   googleFaturaInteractionDurumOku,
   googleFaturaInteractionSil,
@@ -160,22 +161,68 @@ function canliSatirlariOnizlemeyleBirlestir(
   return onizlemeOzetler.map((onizlemeSatir, idx) => canliOzetler[idx] ?? onizlemeSatir);
 }
 
+export const MAKS_FATURA_DEVAM_TUR_SAYISI = 4;
 const CANLI_DISCOVERY_YAZMA_ARALIGI_MS = 750;
+const CANLI_ZINCIR_KIRA_MS = 90_000;
+
+function denenenDevamAnahtarlariniCoz(deger: unknown): string[] {
+  if (!Array.isArray(deger)) return [];
+  const tekil = new Set<string>();
+  for (const oge of deger) {
+    if (typeof oge === "string" && oge.trim()) {
+      tekil.add(oge.trim());
+    }
+  }
+  return [...tekil];
+}
+
+function canliIzlemeleriTopla(
+  taban: GoogleFaturaCanliIzleme | null,
+  aktif: GoogleFaturaCanliIzleme,
+): GoogleFaturaCanliIzleme {
+  return {
+    dusunmeAdimiSayisi: (taban?.dusunmeAdimiSayisi ?? 0) + aktif.dusunmeAdimiSayisi,
+    aramaSorguSayisi: (taban?.aramaSorguSayisi ?? 0) + aktif.aramaSorguSayisi,
+    incelenenSayfaSayisi: (taban?.incelenenSayfaSayisi ?? 0) + aktif.incelenenSayfaSayisi,
+  };
+}
+
+function canliIzlemeEnBuyuk(
+  sol: GoogleFaturaCanliIzleme | null,
+  sag: GoogleFaturaCanliIzleme | null,
+): GoogleFaturaCanliIzleme {
+  return {
+    dusunmeAdimiSayisi: Math.max(sol?.dusunmeAdimiSayisi ?? 0, sag?.dusunmeAdimiSayisi ?? 0),
+    aramaSorguSayisi: Math.max(sol?.aramaSorguSayisi ?? 0, sag?.aramaSorguSayisi ?? 0),
+    incelenenSayfaSayisi: Math.max(sol?.incelenenSayfaSayisi ?? 0, sag?.incelenenSayfaSayisi ?? 0),
+  };
+}
+
+function canliZincirKirasiAktifMi(deger: unknown): boolean {
+  if (typeof deger !== "string" || !deger.trim()) return false;
+  const bitisMs = Date.parse(deger);
+  return Number.isFinite(bitisMs) && bitisMs > Date.now();
+}
 
 function faturaCanliArkaPlanIzleyiciPlanla(args: {
   admin: SupabaseClient;
   storeId: string;
   islemKimligi: string;
   interactionId: string;
-  goruntu: string | string[];
+  goruntu?: string | string[];
   canliBaslangic: GoogleCanliInteractionBaslangici;
+  baslangicTabanIzleme?: GoogleFaturaCanliIzleme | null;
 }): void {
-  const { admin, storeId, islemKimligi, interactionId, goruntu, canliBaslangic } = args;
+  const { admin, storeId, islemKimligi, goruntu } = args;
 
-  let guncelIzleme: GoogleFaturaCanliIzleme = { ...canliBaslangic.anlikDurum.izleme };
-  let guncelAraKartlar: GoogleFaturaUrunKarti[] = [...canliBaslangic.anlikDurum.araKartlar];
+  let aktifInteractionId = args.interactionId;
+  let aktifCanli: GoogleCanliInteractionBaslangici | null = args.canliBaslangic;
+  let tabanIzleme: GoogleFaturaCanliIzleme | null = args.baslangicTabanIzleme ?? null;
+  let guncelIzleme: GoogleFaturaCanliIzleme = { ...args.canliBaslangic.anlikDurum.izleme };
+  let guncelAraKartlar: GoogleFaturaUrunKarti[] = [...args.canliBaslangic.anlikDurum.araKartlar];
   let guncelOnizlemeSatirlar: FaturaHizliOnizlemeSatiri[] = [];
-  let guncelSonEventId: string | null = canliBaslangic.anlikDurum.sonEventId;
+  let guncelSonEventId: string | null = args.canliBaslangic.anlikDurum.sonEventId;
+  let zincirKiraAktif = true;
   let durduruldu = false;
   let sonYazimZamani = 0;
   let bekleyenZamanlayici: ReturnType<typeof setTimeout> | null = null;
@@ -183,18 +230,28 @@ function faturaCanliArkaPlanIzleyiciPlanla(args: {
 
   const veritabaninaYaz = () => {
     if (durduruldu) return yazmaZinciri;
+    const hedefInteractionId = aktifInteractionId;
+    const hedefTabanIzleme = tabanIzleme;
+    const hedefIzleme = { ...guncelIzleme };
+    const hedefAraKartlar = [...guncelAraKartlar];
+    const hedefOnizleme = [...guncelOnizlemeSatirlar];
+    const hedefSonEventId = guncelSonEventId;
+    const hedefKiraAktif = zincirKiraAktif;
+
     yazmaZinciri = yazmaZinciri
       .then(async () => {
         if (durduruldu) return;
+        const toplamAktifIzleme = canliIzlemeleriTopla(hedefTabanIzleme, hedefIzleme);
         const izlemeVar =
-          guncelIzleme.dusunmeAdimiSayisi > 0 ||
-          guncelIzleme.aramaSorguSayisi > 0 ||
-          guncelIzleme.incelenenSayfaSayisi > 0;
+          toplamAktifIzleme.dusunmeAdimiSayisi > 0 ||
+          toplamAktifIzleme.aramaSorguSayisi > 0 ||
+          toplamAktifIzleme.incelenenSayfaSayisi > 0;
         if (
           !izlemeVar &&
-          guncelAraKartlar.length === 0 &&
-          guncelOnizlemeSatirlar.length === 0 &&
-          !guncelSonEventId
+          hedefAraKartlar.length === 0 &&
+          hedefOnizleme.length === 0 &&
+          !hedefSonEventId &&
+          hedefKiraAktif
         ) {
           return;
         }
@@ -219,27 +276,14 @@ function faturaCanliArkaPlanIzleyiciPlanla(args: {
             ? mevcutDiscovery.googleInteractionStatus
             : "";
         if (
-          mevcutDiscovery.googleInteractionId !== interactionId ||
+          mevcutDiscovery.googleInteractionId !== hedefInteractionId ||
           (aktifDurum !== "in_progress" && aktifDurum !== "queued")
         ) {
           durduruldu = true;
           return;
         }
         const oncekiIzleme = kayitliCanliIzlemeCoz(mevcutDiscovery.googleCanliIzleme);
-        const birlesikIzleme: GoogleFaturaCanliIzleme = {
-          dusunmeAdimiSayisi: Math.max(
-            guncelIzleme.dusunmeAdimiSayisi,
-            oncekiIzleme?.dusunmeAdimiSayisi ?? 0,
-          ),
-          aramaSorguSayisi: Math.max(
-            guncelIzleme.aramaSorguSayisi,
-            oncekiIzleme?.aramaSorguSayisi ?? 0,
-          ),
-          incelenenSayfaSayisi: Math.max(
-            guncelIzleme.incelenenSayfaSayisi,
-            oncekiIzleme?.incelenenSayfaSayisi ?? 0,
-          ),
-        };
+        const birlesikIzleme = canliIzlemeEnBuyuk(toplamAktifIzleme, oncekiIzleme);
         const birlesikIzlemeVar =
           birlesikIzleme.dusunmeAdimiSayisi > 0 ||
           birlesikIzleme.aramaSorguSayisi > 0 ||
@@ -247,12 +291,17 @@ function faturaCanliArkaPlanIzleyiciPlanla(args: {
         const yeniDiscovery: Record<string, unknown> = {
           ...mevcutDiscovery,
           ...(birlesikIzlemeVar ? { googleCanliIzleme: birlesikIzleme } : {}),
-          ...(guncelAraKartlar.length > 0 ? { googleCanliAraKartlar: guncelAraKartlar } : {}),
-          ...(guncelOnizlemeSatirlar.length > 0
-            ? { googleOnizlemeSatirlar: guncelOnizlemeSatirlar }
-            : {}),
-          ...(guncelSonEventId ? { googleSonEventId: guncelSonEventId } : {}),
+          ...(hedefAraKartlar.length > 0 ? { googleCanliAraKartlar: hedefAraKartlar } : {}),
+          ...(hedefOnizleme.length > 0 ? { googleOnizlemeSatirlar: hedefOnizleme } : {}),
+          ...(hedefSonEventId ? { googleSonEventId: hedefSonEventId } : {}),
         };
+        if (hedefKiraAktif) {
+          yeniDiscovery.googleCanliZincirBitis = new Date(
+            Date.now() + CANLI_ZINCIR_KIRA_MS,
+          ).toISOString();
+        } else {
+          delete yeniDiscovery.googleCanliZincirBitis;
+        }
         sonYazimZamani = Date.now();
         await admin
           .from("invoice_jobs")
@@ -263,7 +312,7 @@ function faturaCanliArkaPlanIzleyiciPlanla(args: {
           .eq("id", islemKimligi)
           .eq("store_id", storeId)
           .eq("ingest_complete", false)
-          .eq("discovery_state->>googleInteractionId", interactionId)
+          .eq("discovery_state->>googleInteractionId", hedefInteractionId)
           .eq("discovery_state->>googleInteractionStatus", aktifDurum);
       })
       .catch(() => {
@@ -293,38 +342,266 @@ function faturaCanliArkaPlanIzleyiciPlanla(args: {
 
   try {
     after(async () => {
+      const onizlemeGorevi =
+        goruntu !== undefined
+          ? (async () => {
+              const onizleme = await googleFaturaHizliSatirOnizle(goruntu);
+              if (onizleme.length > 0 && !durduruldu) {
+                guncelOnizlemeSatirlar = onizleme;
+                await planliYaz(true);
+              }
+            })()
+          : Promise.resolve();
+
       try {
-        await Promise.allSettled([
-          (async () => {
-            const onizleme = await googleFaturaHizliSatirOnizle(goruntu);
-            if (onizleme.length > 0 && !durduruldu) {
-              guncelOnizlemeSatirlar = onizleme;
-              await planliYaz(true);
+        while (aktifCanli && !durduruldu) {
+          const suankiCanli = aktifCanli;
+          try {
+            await suankiCanli.izle(async (anlik) => {
+              if (durduruldu) return;
+              guncelIzleme = anlik.izleme;
+              if (anlik.araKartlar.length >= guncelAraKartlar.length) {
+                guncelAraKartlar = anlik.araKartlar;
+              }
+              if (anlik.sonEventId) {
+                guncelSonEventId = anlik.sonEventId;
+              }
+              await planliYaz(anlik.tamamlandi);
+            });
+          } finally {
+            await suankiCanli.kapat();
+            if (aktifCanli === suankiCanli) {
+              aktifCanli = null;
             }
-          })(),
-          canliBaslangic.izle(async (anlik) => {
-            if (durduruldu) return;
-            guncelIzleme = anlik.izleme;
-            if (anlik.araKartlar.length >= guncelAraKartlar.length) {
-              guncelAraKartlar = anlik.araKartlar;
+          }
+
+          if (bekleyenZamanlayici) {
+            clearTimeout(bekleyenZamanlayici);
+            bekleyenZamanlayici = null;
+          }
+          await veritabaninaYaz();
+          if (durduruldu) break;
+
+          const mevcutSorgu = await admin
+            .from("invoice_jobs")
+            .select("ingest_complete,discovery_state")
+            .eq("id", islemKimligi)
+            .eq("store_id", storeId)
+            .maybeSingle();
+          if (mevcutSorgu.error || !mevcutSorgu.data || mevcutSorgu.data.ingest_complete === true) {
+            break;
+          }
+          const mevcutDiscovery =
+            mevcutSorgu.data.discovery_state &&
+            typeof mevcutSorgu.data.discovery_state === "object" &&
+            !Array.isArray(mevcutSorgu.data.discovery_state)
+              ? (mevcutSorgu.data.discovery_state as Record<string, unknown>)
+              : {};
+          if (mevcutDiscovery.googleInteractionId !== aktifInteractionId) {
+            break;
+          }
+
+          let durum: Awaited<ReturnType<typeof googleFaturaInteractionDurumOku>>;
+          try {
+            durum = await googleFaturaInteractionDurumOku(aktifInteractionId);
+          } catch {
+            break;
+          }
+          if (durum.durum !== "completed" || !durum.kartlar.length) {
+            break;
+          }
+
+          const oncekiKartlar = Array.isArray(mevcutDiscovery.googleBirikmisKartlar)
+            ? (mevcutDiscovery.googleBirikmisKartlar as GoogleFaturaUrunKarti[])
+            : [];
+          const oncekiKullanim =
+            mevcutDiscovery.googleBirikmisKullanim &&
+            typeof mevcutDiscovery.googleBirikmisKullanim === "object" &&
+            !Array.isArray(mevcutDiscovery.googleBirikmisKullanim)
+              ? (mevcutDiscovery.googleBirikmisKullanim as GoogleFaturaKullanim)
+              : null;
+          const oncekiIdler = Array.isArray(mevcutDiscovery.googleOncekiInteractionIdler)
+            ? mevcutDiscovery.googleOncekiInteractionIdler.filter(
+                (deger): deger is string => typeof deger === "string" && Boolean(deger.trim()),
+              )
+            : [];
+          const devamTurSayisi =
+            typeof mevcutDiscovery.googleDevamTurSayisi === "number" &&
+            Number.isFinite(mevcutDiscovery.googleDevamTurSayisi)
+              ? Math.max(0, Math.trunc(mevcutDiscovery.googleDevamTurSayisi))
+              : 0;
+          const denenenAnahtarlar = denenenDevamAnahtarlariniCoz(
+            mevcutDiscovery.googleDenenenDevamAnahtarlari,
+          );
+          const denenenSet = new Set(denenenAnahtarlar);
+
+          const birlesikKartlar =
+            oncekiKartlar.length > 0
+              ? googleFaturaKartlariBirlestir(oncekiKartlar, durum.kartlar)
+              : durum.kartlar;
+          const birlesikKullanim = oncekiKullanim
+            ? googleFaturaKullanimBirlestir(oncekiKullanim, durum.kullanim)
+            : durum.kullanim;
+          const guncelBelgeTutarlari = {
+            belgeMalBedeli: durum.malBedeli ?? mevcutDiscovery.belgeMalBedeli ?? null,
+            belgeKdvTutari: durum.kdvTutari ?? mevcutDiscovery.belgeKdvTutari ?? null,
+            belgeToplami: durum.belgeToplami ?? mevcutDiscovery.belgeToplami ?? null,
+          };
+
+          const urlTavaninaDayandi =
+            devamTurSayisi > 0 ||
+            durum.urlContextSayfaSayisi >= 16 ||
+            birlesikKartlar.length > 20;
+          const eksikHedefler =
+            devamTurSayisi < MAKS_FATURA_DEVAM_TUR_SAYISI && urlTavaninaDayandi
+              ? googleFaturaEksikDevamHedefleriSec(birlesikKartlar, 18, denenenSet)
+              : [];
+
+          if (eksikHedefler.length === 0) {
+            break;
+          }
+
+          let yeniDevam: GoogleCanliInteractionBaslangici | null = null;
+          try {
+            yeniDevam = await googleFaturaCanliDevamAkisBaslat(aktifInteractionId, eksikHedefler);
+            const buTurIzleme: GoogleFaturaCanliIzleme = {
+              dusunmeAdimiSayisi: Math.max(
+                guncelIzleme.dusunmeAdimiSayisi,
+                durum.kullanim.akilToken > 0 ? 1 : 0,
+              ),
+              aramaSorguSayisi: Math.max(
+                guncelIzleme.aramaSorguSayisi,
+                durum.kullanim.aramaSorguSayisi + (durum.kullanim.fileSearchSayisi ?? 0),
+              ),
+              incelenenSayfaSayisi: Math.max(
+                guncelIzleme.incelenenSayfaSayisi,
+                durum.urlContextSayfaSayisi,
+                durum.kullanim.urlContextSayisi ?? 0,
+              ),
+            };
+            const yeniTabanIzleme = canliIzlemeleriTopla(tabanIzleme, buTurIzleme);
+            const yeniCanliIzleme = canliIzlemeEnBuyuk(
+              canliIzlemeleriTopla(yeniTabanIzleme, yeniDevam.anlikDurum.izleme),
+              kayitliCanliIzlemeCoz(mevcutDiscovery.googleCanliIzleme),
+            );
+            const yeniDenenenler = [
+              ...new Set([
+                ...denenenAnahtarlar,
+                ...eksikHedefler.map((satir) => googleFaturaDevamSatirAnahtari(satir)),
+              ]),
+            ];
+            const yeniIdler = [...new Set([...oncekiIdler, aktifInteractionId])];
+            const korunacakOnizleme =
+              guncelOnizlemeSatirlar.length > 0
+                ? guncelOnizlemeSatirlar
+                : Array.isArray(mevcutDiscovery.googleOnizlemeSatirlar)
+                  ? (mevcutDiscovery.googleOnizlemeSatirlar as FaturaHizliOnizlemeSatiri[])
+                  : [];
+
+            const yeniDiscovery: Record<string, unknown> = {
+              ...mevcutDiscovery,
+              ...guncelBelgeTutarlari,
+              googleInteractionId: yeniDevam.interactionId,
+              googleInteractionStatus: yeniDevam.status === "queued" ? "queued" : "in_progress",
+              googleBirikmisKartlar: birlesikKartlar,
+              googleBirikmisKullanim: birlesikKullanim,
+              googleOncekiInteractionIdler: yeniIdler,
+              googleDevamTurSayisi: devamTurSayisi + 1,
+              googleDenenenDevamAnahtarlari: yeniDenenenler,
+              googleTabanCanliIzleme: yeniTabanIzleme,
+              googleCanliIzleme: yeniCanliIzleme,
+              googleCanliZincirBitis: new Date(Date.now() + CANLI_ZINCIR_KIRA_MS).toISOString(),
+              ...(korunacakOnizleme.length > 0
+                ? { googleOnizlemeSatirlar: korunacakOnizleme }
+                : {}),
+              ...(yeniDevam.anlikDurum.araKartlar.length > 0
+                ? { googleCanliAraKartlar: yeniDevam.anlikDurum.araKartlar }
+                : {}),
+              ...(yeniDevam.anlikDurum.sonEventId
+                ? { googleSonEventId: yeniDevam.anlikDurum.sonEventId }
+                : {}),
+            };
+            if (yeniDevam.anlikDurum.araKartlar.length === 0) {
+              delete yeniDiscovery.googleCanliAraKartlar;
             }
-            if (anlik.sonEventId) {
-              guncelSonEventId = anlik.sonEventId;
+            if (!yeniDevam.anlikDurum.sonEventId) {
+              delete yeniDiscovery.googleSonEventId;
             }
-            await planliYaz(anlik.tamamlandi);
-          }),
-        ]);
+
+            const { error: devamHatasi } = await admin
+              .from("invoice_jobs")
+              .update({
+                discovery_state: yeniDiscovery,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", islemKimligi)
+              .eq("store_id", storeId)
+              .eq("ingest_complete", false)
+              .eq("discovery_state->>googleInteractionId", aktifInteractionId);
+
+            if (devamHatasi) {
+              await yeniDevam.kapat();
+              await googleFaturaInteractionSil(yeniDevam.interactionId);
+              break;
+            }
+
+            const dogrulama = await admin
+              .from("invoice_jobs")
+              .select("ingest_complete,discovery_state")
+              .eq("id", islemKimligi)
+              .eq("store_id", storeId)
+              .maybeSingle();
+            const dogrulananDiscovery =
+              dogrulama.data?.discovery_state &&
+              typeof dogrulama.data.discovery_state === "object" &&
+              !Array.isArray(dogrulama.data.discovery_state)
+                ? (dogrulama.data.discovery_state as Record<string, unknown>)
+                : {};
+            if (
+              dogrulama.error ||
+              dogrulama.data?.ingest_complete === true ||
+              dogrulananDiscovery.googleInteractionId !== yeniDevam.interactionId
+            ) {
+              await yeniDevam.kapat();
+              await googleFaturaInteractionSil(yeniDevam.interactionId);
+              break;
+            }
+
+            aktifInteractionId = yeniDevam.interactionId;
+            tabanIzleme = yeniTabanIzleme;
+            guncelIzleme = { ...yeniDevam.anlikDurum.izleme };
+            guncelAraKartlar = [...yeniDevam.anlikDurum.araKartlar];
+            guncelSonEventId = yeniDevam.anlikDurum.sonEventId;
+            aktifCanli = yeniDevam;
+            yeniDevam = null;
+          } catch {
+            if (yeniDevam) {
+              await yeniDevam.kapat();
+              await googleFaturaInteractionSil(yeniDevam.interactionId);
+            }
+            break;
+          }
+        }
+
+        await Promise.allSettled([onizlemeGorevi]);
+        zincirKiraAktif = false;
         if (bekleyenZamanlayici) {
           clearTimeout(bekleyenZamanlayici);
           bekleyenZamanlayici = null;
         }
         await veritabaninaYaz();
       } finally {
-        await canliBaslangic.kapat();
+        if (aktifCanli) {
+          await aktifCanli.kapat();
+          aktifCanli = null;
+        }
       }
     });
   } catch {
-    void canliBaslangic.kapat();
+    if (aktifCanli) {
+      void aktifCanli.kapat();
+      aktifCanli = null;
+    }
   }
 }
 
@@ -902,12 +1179,16 @@ export async function arkaPlanFaturaSonucunuAl(
   };
 
   const kayitliCanliIzleme = kayitliCanliIzlemeCoz(discoveryState.googleCanliIzleme);
+  const kayitliTabanIzleme = kayitliCanliIzlemeCoz(discoveryState.googleTabanCanliIzleme);
   const kayitliCanliAraKartlar = Array.isArray(discoveryState.googleCanliAraKartlar)
     ? (discoveryState.googleCanliAraKartlar as GoogleFaturaUrunKarti[])
     : [];
   const kayitliOnizlemeSatirlar = Array.isArray(discoveryState.googleOnizlemeSatirlar)
     ? (discoveryState.googleOnizlemeSatirlar as FaturaHizliOnizlemeSatiri[])
     : [];
+  const denenenDevamAnahtarlari = denenenDevamAnahtarlariniCoz(
+    discoveryState.googleDenenenDevamAnahtarlari,
+  );
 
   const temizDiscoveryTemeli = (): Record<string, unknown> => {
     const kopya = { ...discoveryState };
@@ -915,6 +1196,9 @@ export async function arkaPlanFaturaSonucunuAl(
     delete kopya.googleBirikmisKullanim;
     delete kopya.googleOncekiInteractionIdler;
     delete kopya.googleDevamTurSayisi;
+    delete kopya.googleDenenenDevamAnahtarlari;
+    delete kopya.googleTabanCanliIzleme;
+    delete kopya.googleCanliZincirBitis;
     delete kopya.googleCanliIzleme;
     delete kopya.googleCanliAraKartlar;
     delete kopya.googleOnizlemeSatirlar;
@@ -932,38 +1216,31 @@ export async function arkaPlanFaturaSonucunuAl(
       oncekiKartlar.length > 0
         ? googleFaturaKartlariBirlestir(oncekiKartlar, guncelAraKartlar)
         : guncelAraKartlar;
+    const canliGorselliIndeksler = new Set(
+      canliKartlar
+        .map((k, idx) => (k.image_urls.length > 0 ? idx : -1))
+        .filter((idx) => idx >= 0),
+    );
     const canliKartOzetleri =
       canliKartlar.length > 0
         ? beklemeSatirOzetiCikar(
             googleKartlariniSatirlaraCevir(canliKartlar),
-            new Set(
-              canliKartlar
-                .map((k, idx) => (k.image_urls.length > 0 ? idx : -1))
-                .filter((idx) => idx >= 0),
-            ),
+            canliGorselliIndeksler,
           )
         : undefined;
     const onizlemeOzetleri = hizliOnizlemeyiBeklemeSatirlarinaCevir(kayitliOnizlemeSatirlar);
     const araSatirlar = canliSatirlariOnizlemeyleBirlestir(canliKartOzetleri, onizlemeOzetleri);
-    const birlesikIzleme: GoogleFaturaCanliIzleme = {
-      dusunmeAdimiSayisi: Math.max(
-        durum.izleme.dusunmeAdimiSayisi,
-        kayitliCanliIzleme?.dusunmeAdimiSayisi ?? 0,
-      ),
-      aramaSorguSayisi: Math.max(
-        durum.izleme.aramaSorguSayisi,
-        kayitliCanliIzleme?.aramaSorguSayisi ?? 0,
-      ),
-      incelenenSayfaSayisi: Math.max(
-        durum.izleme.incelenenSayfaSayisi,
-        kayitliCanliIzleme?.incelenenSayfaSayisi ?? 0,
-      ),
-    };
+    const birlesikIzleme = canliIzlemeEnBuyuk(
+      canliIzlemeleriTopla(kayitliTabanIzleme, durum.izleme),
+      kayitliCanliIzleme,
+    );
     return bekleyenFaturaYaniti(
       islemKimligi,
       "okunuyor",
       araSatirlar,
-      undefined,
+      oncekiKartlar.length > 0 && canliGorselliIndeksler.size > 0
+        ? canliGorselliIndeksler.size
+        : undefined,
       araSatirlar && araSatirlar.length > 0 ? araSatirlar.length : undefined,
       birlesikIzleme,
     );
@@ -1007,20 +1284,63 @@ export async function arkaPlanFaturaSonucunuAl(
     belgeToplami: durum.belgeToplami ?? discoveryState.belgeToplami ?? null,
   };
 
-  const oncekiGorselliSayisi = oncekiKartlar.filter((k) => k.image_urls.length > 0).length;
   const simdikiGorselliSayisi = birlesikKartlar.filter((k) => k.image_urls.length > 0).length;
-  const ilerlemeSaglandi = devamTurSayisi === 0 || simdikiGorselliSayisi > oncekiGorselliSayisi;
+  const denenenSet = new Set(denenenDevamAnahtarlari);
   const urlTavaninaDayandi =
-    durum.urlContextSayfaSayisi >= 16 || (devamTurSayisi === 0 && birlesikKartlar.length > 20);
+    devamTurSayisi > 0 ||
+    durum.urlContextSayfaSayisi >= 16 ||
+    birlesikKartlar.length > 20;
   const eksikHedefler =
-    devamTurSayisi < 2 && ilerlemeSaglandi && urlTavaninaDayandi
-      ? googleFaturaEksikDevamHedefleriSec(birlesikKartlar, 18)
+    devamTurSayisi < MAKS_FATURA_DEVAM_TUR_SAYISI && urlTavaninaDayandi
+      ? googleFaturaEksikDevamHedefleriSec(birlesikKartlar, 18, denenenSet)
       : [];
 
   if (eksikHedefler.length > 0) {
-    let yeniDevam: { interactionId: string; status: string } | null = null;
+    const gorselliIndeksler = new Set<number>();
+    birlesikKartlar.forEach((k, idx) => {
+      if (k.image_urls.length > 0) gorselliIndeksler.add(idx);
+    });
+
+    if (canliZincirKirasiAktifMi(discoveryState.googleCanliZincirBitis)) {
+      return bekleyenFaturaYaniti(
+        islemKimligi,
+        "okunuyor",
+        beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(birlesikKartlar), gorselliIndeksler),
+        simdikiGorselliSayisi,
+        birlesikKartlar.length,
+        kayitliCanliIzleme ?? undefined,
+      );
+    }
+
+    let yeniDevam: GoogleCanliInteractionBaslangici | null = null;
     try {
-      yeniDevam = await googleFaturaEksikGorselDevamBaslat(interactionId, eksikHedefler);
+      yeniDevam = await googleFaturaCanliDevamAkisBaslat(interactionId, eksikHedefler);
+      const buTurIzleme: GoogleFaturaCanliIzleme = {
+        dusunmeAdimiSayisi: durum.kullanim.akilToken > 0 ? 1 : 0,
+        aramaSorguSayisi: durum.kullanim.aramaSorguSayisi + (durum.kullanim.fileSearchSayisi ?? 0),
+        incelenenSayfaSayisi: Math.max(
+          durum.urlContextSayfaSayisi,
+          durum.kullanim.urlContextSayisi ?? 0,
+        ),
+      };
+      const yeniTabanIzleme = canliIzlemeEnBuyuk(
+        canliIzlemeleriTopla(kayitliTabanIzleme, buTurIzleme),
+        kayitliCanliIzleme,
+      );
+      const yeniCanliIzleme = canliIzlemeEnBuyuk(
+        canliIzlemeleriTopla(yeniTabanIzleme, yeniDevam.anlikDurum.izleme),
+        yeniTabanIzleme,
+      );
+      const yeniCanliIzlemeVar =
+        yeniCanliIzleme.dusunmeAdimiSayisi > 0 ||
+        yeniCanliIzleme.aramaSorguSayisi > 0 ||
+        yeniCanliIzleme.incelenenSayfaSayisi > 0;
+      const yeniDenenenler = [
+        ...new Set([
+          ...denenenDevamAnahtarlari,
+          ...eksikHedefler.map((satir) => googleFaturaDevamSatirAnahtari(satir)),
+        ]),
+      ];
       const yeniIdler = [...new Set([...oncekiIdler, interactionId])];
       const { error: devamKayitHatasi } = await admin
         .from("invoice_jobs")
@@ -1034,28 +1354,93 @@ export async function arkaPlanFaturaSonucunuAl(
             googleBirikmisKullanim: birlesikKullanim,
             googleOncekiInteractionIdler: yeniIdler,
             googleDevamTurSayisi: devamTurSayisi + 1,
+            googleDenenenDevamAnahtarlari: yeniDenenenler,
+            ...(yeniCanliIzlemeVar
+              ? {
+                  googleTabanCanliIzleme: yeniTabanIzleme,
+                  googleCanliIzleme: yeniCanliIzleme,
+                }
+              : {}),
+            ...(kayitliOnizlemeSatirlar.length > 0
+              ? { googleOnizlemeSatirlar: kayitliOnizlemeSatirlar }
+              : {}),
+            ...(yeniDevam.anlikDurum.araKartlar.length > 0
+              ? { googleCanliAraKartlar: yeniDevam.anlikDurum.araKartlar }
+              : {}),
+            ...(yeniDevam.anlikDurum.sonEventId
+              ? { googleSonEventId: yeniDevam.anlikDurum.sonEventId }
+              : {}),
           },
           updated_at: new Date().toISOString(),
         })
         .eq("id", islemKimligi)
-        .eq("store_id", storeId);
+        .eq("store_id", storeId)
+        .eq("ingest_complete", false)
+        .eq("discovery_state->>googleInteractionId", interactionId);
 
       if (!devamKayitHatasi) {
-        const gorselliIndeksler = new Set<number>();
-        birlesikKartlar.forEach((k, idx) => {
-          if (k.image_urls.length > 0) gorselliIndeksler.add(idx);
-        });
-        return bekleyenFaturaYaniti(
-          islemKimligi,
-          "okunuyor",
-          beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(birlesikKartlar), gorselliIndeksler),
-          simdikiGorselliSayisi,
-          birlesikKartlar.length,
-        );
+        const dogrulama = await admin
+          .from("invoice_jobs")
+          .select("ingest_complete,discovery_state")
+          .eq("id", islemKimligi)
+          .eq("store_id", storeId)
+          .maybeSingle();
+        const dogrulananDiscovery =
+          dogrulama.data?.discovery_state &&
+          typeof dogrulama.data.discovery_state === "object" &&
+          !Array.isArray(dogrulama.data.discovery_state)
+            ? (dogrulama.data.discovery_state as Record<string, unknown>)
+            : {};
+        if (
+          !dogrulama.error &&
+          dogrulama.data?.ingest_complete !== true &&
+          dogrulananDiscovery.googleInteractionId === yeniDevam.interactionId
+        ) {
+          const aktifDevam = yeniDevam;
+          yeniDevam = null;
+          faturaCanliArkaPlanIzleyiciPlanla({
+            admin,
+            storeId,
+            islemKimligi,
+            interactionId: aktifDevam.interactionId,
+            canliBaslangic: aktifDevam,
+            baslangicTabanIzleme: yeniTabanIzleme,
+          });
+          return bekleyenFaturaYaniti(
+            islemKimligi,
+            "okunuyor",
+            beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(birlesikKartlar), gorselliIndeksler),
+            simdikiGorselliSayisi,
+            birlesikKartlar.length,
+            yeniCanliIzlemeVar ? yeniCanliIzleme : undefined,
+          );
+        }
+        await yeniDevam.kapat();
+        await googleFaturaInteractionSil(yeniDevam.interactionId);
+        yeniDevam = null;
+        if (
+          !dogrulama.error &&
+          dogrulama.data?.ingest_complete !== true &&
+          typeof dogrulananDiscovery.googleInteractionId === "string" &&
+          dogrulananDiscovery.googleInteractionId !== interactionId
+        ) {
+          return bekleyenFaturaYaniti(
+            islemKimligi,
+            "okunuyor",
+            beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(birlesikKartlar), gorselliIndeksler),
+            simdikiGorselliSayisi,
+            birlesikKartlar.length,
+            yeniCanliIzlemeVar ? yeniCanliIzleme : undefined,
+          );
+        }
+      } else {
+        await yeniDevam.kapat();
+        await googleFaturaInteractionSil(yeniDevam.interactionId);
+        yeniDevam = null;
       }
-      await googleFaturaInteractionSil(yeniDevam.interactionId);
     } catch {
-      if (yeniDevam?.interactionId) {
+      if (yeniDevam) {
+        await yeniDevam.kapat();
         await googleFaturaInteractionSil(yeniDevam.interactionId);
       }
     }

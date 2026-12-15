@@ -362,4 +362,18 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("sokulemez");
   });
+
+  it("faturaPriz icinde thinking_level medium yapilirsa veya 4 turlu canli devam kilidi bozulursa non-zero cikisla reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    const prizTarget = path.join(tempRoot, "src", "lib", "faturaPriz.ts");
+    const original = fs.readFileSync(prizTarget, "utf8");
+    fs.writeFileSync(
+      prizTarget,
+      original.replace('thinking_level: "low"', 'thinking_level: "medium"'),
+      "utf8",
+    );
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("thinking_level");
+  });
 });

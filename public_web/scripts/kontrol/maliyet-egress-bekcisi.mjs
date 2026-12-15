@@ -396,8 +396,11 @@ function checkInvoiceLiveStreamAndPreviewLock(errors) {
     if (!/\bexport\s+async\s+function\s+googleFaturaHizliSatirOnizle\b/.test(prizCode)) {
       errors.push(`${prizRel} icinde 3. saniye hizli satir onizleme motoru (googleFaturaHizliSatirOnizle) sokulemez.`);
     }
-    if (!/\bexport\s+async\s+function\s+googleFaturaCanliAkisBaslat\b/.test(prizCode) || !/\bstream\s*:\s*true\b/.test(prizCode) || !/\blast_event_id\b/.test(prizCode)) {
-      errors.push(`${prizRel} icinde resmi SSE canli adim akisi (googleFaturaCanliAkisBaslat / stream: true / last_event_id) sokulemez.`);
+    if (!/\bexport\s+async\s+function\s+googleFaturaCanliAkisBaslat\b/.test(prizCode) || !/\bexport\s+async\s+function\s+googleFaturaCanliDevamAkisBaslat\b/.test(prizCode) || !/\bstream\s*:\s*true\b/.test(prizCode) || !/\blast_event_id\b/.test(prizCode)) {
+      errors.push(`${prizRel} icinde resmi SSE canli adim ve devam akisi (googleFaturaCanliAkisBaslat / googleFaturaCanliDevamAkisBaslat / stream: true / last_event_id) sokulemez.`);
+    }
+    if (!/\bthinking_level\s*:\s*["']low["']/.test(prizCode) || /\bthinking_level\s*:\s*["'](?:medium|high)["']/.test(prizCode)) {
+      errors.push(`${prizRel} icinde gemini-4-hydrogen resmi dusuk gecikme ayari (thinking_level: "low") bozulamaz.`);
     }
   }
 
@@ -405,11 +408,11 @@ function checkInvoiceLiveStreamAndPreviewLock(errors) {
   const arkaContent = readRequired(path.join(SRC, "lib", "faturaArkaPlanIslemi.ts"), arkaRel, errors);
   if (arkaContent) {
     const arkaCode = stripJsComments(arkaContent);
-    if (!/\bgoogleFaturaCanliAkisBaslat\s*\(/.test(arkaCode) || !/\bgoogleFaturaHizliSatirOnizle\s*\(/.test(arkaCode)) {
-      errors.push(`${arkaRel} icinde canli SSE adim akisi ve 3. saniye satir onizleme baglantisi sokulemez.`);
+    if (!/\bgoogleFaturaCanliAkisBaslat\s*\(/.test(arkaCode) || !/\bgoogleFaturaCanliDevamAkisBaslat\s*\(/.test(arkaCode) || !/\bgoogleFaturaHizliSatirOnizle\s*\(/.test(arkaCode)) {
+      errors.push(`${arkaRel} icinde canli SSE adim/devam akisi ve 3. saniye satir onizleme baglantisi sokulemez.`);
     }
-    if (!/\bgoogleOnizlemeSatirlar\b/.test(arkaCode) || !/\bgoogleCanliIzleme\b/.test(arkaCode)) {
-      errors.push(`${arkaRel} icinde discovery_state canli izleme ve satir onizleme birlestirmesi sokulemez.`);
+    if (!/\bgoogleOnizlemeSatirlar\b/.test(arkaCode) || !/\bgoogleCanliIzleme\b/.test(arkaCode) || !/\bgoogleDenenenDevamAnahtarlari\b/.test(arkaCode) || !/\bMAKS_FATURA_DEVAM_TUR_SAYISI\s*=\s*4\b/.test(arkaCode)) {
+      errors.push(`${arkaRel} icinde discovery_state canli izleme, satir onizleme ve 4 turlu tekrarsiz devam kilidi sokulemez.`);
     }
   }
 
