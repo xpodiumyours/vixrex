@@ -1,11 +1,13 @@
 "use client";
 
+import "./faturaAkis.css";
 import Image from "next/image";
-import { productPhotoCountBadge } from "@/lib/productCardPresentation";
 import Link from "next/link";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import BulkProductUpload from "./BulkProductUpload";
+import { FaturaKartGorseli } from "./FaturaKartGorseli";
+import { paraYaz, trFiyatSayiYaz } from "./faturaTezgahYardimcilari";
 
 const InvoiceToProducts = dynamic(() => import("./InvoiceToProducts"), {
   ssr: false,
@@ -37,7 +39,7 @@ import { sahipFetch } from "@/lib/sahipIstegi";
 import { fiyatUygula } from "@/lib/topluAlanGuncelle";
 import { eksikZorunluAlanlar, eksikZorunluAlanMesaji } from "@/lib/productRequiredFields";
 import { buildProductCardFacts } from "@/lib/productCardPresentation";
-import { MapPinIcon } from "@/lib/vitrinBrandIcons";
+import { normalizeProductVariants } from "@/lib/productRichData";
 
 export interface OwnerProductCategory {
   id: string;
@@ -81,6 +83,7 @@ interface OwnerProductManagerProps {
   storeDistrictName?: string | null;
   storeProvinceName?: string | null;
   storeGoogleBusinessLink?: string | null;
+  alisFiyatlari?: Record<string, number>;
   onRefresh: () => Promise<void>;
   onClose?: () => void;
 }
@@ -172,6 +175,7 @@ export function topluYayinSonucMesaji({
 }
 
 export type KartAnaAksiyonu = "fatura-yayinla" | "duzenle" | "yayinda";
+export type UrunDurumFiltresi = "tumu" | "yayinda" | "taslak" | "kontrol";
 
 export function kartAnaAksiyonu(
   product: Pick<OwnerProduct, "is_visible" | "source_type">,
@@ -179,6 +183,89 @@ export function kartAnaAksiyonu(
   if (product.is_visible !== false) return "yayinda";
   if (product.source_type === "invoice") return "fatura-yayinla";
   return "duzenle";
+}
+
+export function kartBedenDokumuCikar(
+  variants: unknown,
+): Array<{ id: string; etiket: string; adet: number | null }> {
+  const varyantlar = normalizeProductVariants(variants);
+  const satirlar: Array<{ id: string; etiket: string; adet: number | null }> = [];
+  for (const varyant of varyantlar) {
+    const etiket = String(varyant.options.size ?? varyant.options.beden ?? "").trim();
+    if (!etiket) continue;
+    const adet =
+      typeof varyant.stockQuantity === "number" &&
+      Number.isFinite(varyant.stockQuantity) &&
+      varyant.stockQuantity >= 0
+        ? Math.floor(varyant.stockQuantity)
+        : null;
+    satirlar.push({ id: varyant.id || etiket, etiket, adet });
+  }
+  if (satirlar.length < 2 && !satirlar.some((satir) => satir.adet !== null)) {
+    return [];
+  }
+  return satirlar;
+}
+
+export function urunlereAlisKariUygula({
+  products,
+  alisFiyatlari,
+  mevcutTaslaklar,
+  karYuzdesi,
+  seciliIdler,
+}: {
+  products: readonly OwnerProduct[];
+  alisFiyatlari: Readonly<Record<string, number>>;
+  mevcutTaslaklar: Readonly<Record<string, string>>;
+  karYuzdesi: string | number;
+  seciliIdler?: ReadonlySet<string>;
+}): {
+  guncellenenSayisi: number;
+  yeniTaslaklar: Record<string, string>;
+  hata: string | null;
+} {
+  const hamMetin = String(karYuzdesi ?? "").trim().replace(",", ".");
+  if (!hamMetin) {
+    return {
+      guncellenenSayisi: 0,
+      yeniTaslaklar: { ...mevcutTaslaklar },
+      hata: "Geçerli bir kâr yüzdesi girin (0 veya daha büyük).",
+    };
+  }
+  const oran = Number(hamMetin);
+  if (!Number.isFinite(oran) || oran < 0) {
+    return {
+      guncellenenSayisi: 0,
+      yeniTaslaklar: { ...mevcutTaslaklar },
+      hata: "Geçerli bir kâr yüzdesi girin (0 veya daha büyük).",
+    };
+  }
+  const seciliMod = Boolean(seciliIdler && seciliIdler.size > 0);
+  const yeniTaslaklar: Record<string, string> = { ...mevcutTaslaklar };
+  let guncellenenSayisi = 0;
+
+  for (const urun of products) {
+    if (urun.source_type !== "invoice") continue;
+    if (urun.product_categories?.product_template_key === "service") continue;
+    if (seciliMod) {
+      if (!seciliIdler?.has(urun.id)) continue;
+    } else {
+      if (urun.is_visible !== false) continue;
+      if (kartSatisFiyatiHazirla(urun.price_text ?? "", "").gecerli) continue;
+    }
+    const alis = alisFiyatlari[urun.id];
+    if (typeof alis !== "number" || !Number.isFinite(alis) || alis <= 0) continue;
+    const hesap = Math.round(alis * (1 + oran / 100) * 100) / 100;
+    if (!Number.isFinite(hesap) || hesap <= 0) continue;
+    yeniTaslaklar[urun.id] = trFiyatSayiYaz(hesap);
+    guncellenenSayisi += 1;
+  }
+
+  return {
+    guncellenenSayisi,
+    yeniTaslaklar,
+    hata: null,
+  };
 }
 
 async function fetchCategoryTemplateKeys(
@@ -199,7 +286,38 @@ async function fetchCategoryTemplateKeys(
     }
     return nextTemplateKeys;
   } catch {
-    // Parent'tan gelen kategori listesi güvenli fallback olarak kalır.
+    return null;
+  }
+}
+
+async function fetchOwnerPurchasePrices(
+  storeSlug: string,
+): Promise<Record<string, number> | null> {
+  try {
+    const response = await sahipFetch(
+      `/api/products?slug=${encodeURIComponent(storeSlug)}&alisFiyatlari=1`,
+      { cache: "no-store" },
+    );
+    const payload = await response.json().catch(() => null);
+    if (
+      !response.ok ||
+      !payload ||
+      typeof payload.alisFiyatlari !== "object" ||
+      payload.alisFiyatlari === null
+    ) {
+      return null;
+    }
+    const sonuc: Record<string, number> = {};
+    for (const [urunId, deger] of Object.entries(
+      payload.alisFiyatlari as Record<string, unknown>,
+    )) {
+      const sayi = typeof deger === "number" ? deger : Number(deger);
+      if (urunId.trim() && Number.isFinite(sayi) && sayi > 0) {
+        sonuc[urunId.trim()] = sayi;
+      }
+    }
+    return sonuc;
+  } catch {
     return null;
   }
 }
@@ -215,6 +333,7 @@ export function OwnerProductManager({
   storeDistrictName = null,
   storeProvinceName = null,
   storeGoogleBusinessLink = null,
+  alisFiyatlari,
   onRefresh,
   onClose,
 }: OwnerProductManagerProps) {
@@ -264,31 +383,10 @@ export function OwnerProductManager({
     [categories, fetchedTemplateKeys],
   );
 
-  const normalizedCategories = useMemo(() => {
-    const gruplar = new Map<
-      string,
-      (typeof resolvedCategories)[number] & { idler: string[] }
-    >();
-    for (const c of resolvedCategories) {
-      const duzeltilmisAd = (c.name || "")
-        .replace(/\s*\/\s*/g, " > ")
-        .replace(/\s*>\s*/g, " > ")
-        .trim();
-      const anahtar = duzeltilmisAd.toLowerCase();
-      if (!anahtar) continue;
-      const grup = gruplar.get(anahtar);
-      if (!grup) {
-        gruplar.set(anahtar, {
-          ...c,
-          name: duzeltilmisAd,
-          idler: c.id ? [c.id] : [],
-        });
-        continue;
-      }
-      if (c.id && !grup.idler.includes(c.id)) grup.idler.push(c.id);
-    }
-    return [...gruplar.values()];
-  }, [resolvedCategories]);
+  const faturaUrunuVar = useMemo(
+    () => products.some((p) => p.source_type === "invoice"),
+    [products],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -321,9 +419,13 @@ export function OwnerProductManager({
 
   const refreshAll = useCallback(async () => {
     await onRefresh();
-    const keys = await fetchCategoryTemplateKeys(storeSlug);
+    const [keys, alislar] = await Promise.all([
+      fetchCategoryTemplateKeys(storeSlug),
+      faturaUrunuVar ? fetchOwnerPurchasePrices(storeSlug) : Promise.resolve(null),
+    ]);
     if (keys) setFetchedTemplateKeys(keys);
-  }, [storeSlug, onRefresh]);
+    if (alislar) setYuklenenAlisFiyatlari(alislar);
+  }, [storeSlug, onRefresh, faturaUrunuVar]);
 
   useEffect(() => {
     const syncQueued = () => setQueuedCount(productQueueCount(storeSlug));
@@ -378,8 +480,8 @@ export function OwnerProductManager({
   }, [resolvedCategories, products]);
 
   const [filterText, setFilterText] = useState("");
-  const [filterCategory, setFilterCategory] = useState<string>("");
-  const [yalnizTaslak, setYalnizTaslak] = useState(false);
+  const [durumFiltresi, setDurumFiltresi] = useState<UrunDurumFiltresi>("tumu");
+  const [karOraniGirdisi, setKarOraniGirdisi] = useState("30");
   const [publishingIds, setPublishingIds] = useState<Set<string>>(new Set());
   const [dragId, setDragId] = useState<string | null>(null);
   const [fiyatTaslaklari, setFiyatTaslaklari] = useState<Record<string, string>>({});
@@ -389,9 +491,28 @@ export function OwnerProductManager({
   const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
   const [vitrinTaslakHazir, setVitrinTaslakHazir] = useState(false);
   const [topluYayinSuruyor, setTopluYayinSuruyor] = useState(false);
+  const [yuklenenAlisFiyatlari, setYuklenenAlisFiyatlari] = useState<Record<string, number>>({});
   const fiyatKayitIslemleriRef = useRef<Map<string, Promise<boolean>>>(new Map());
   const yayinKilidiSetRef = useRef<Set<string>>(new Set());
   const vitrinYenilemeKilidiRef = useRef(false);
+
+  const birlesikAlisFiyatlari = useMemo(
+    () => ({ ...yuklenenAlisFiyatlari, ...(alisFiyatlari ?? {}) }),
+    [yuklenenAlisFiyatlari, alisFiyatlari],
+  );
+
+  useEffect(() => {
+    if (!storeSlug || !faturaUrunuVar) return;
+    let cancelled = false;
+    const load = async () => {
+      const alislar = await fetchOwnerPurchasePrices(storeSlug);
+      if (!cancelled && alislar) setYuklenenAlisFiyatlari(alislar);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [storeSlug, faturaUrunuVar]);
 
   useEffect(() => {
     if (!acikMenuId) return;
@@ -406,6 +527,18 @@ export function OwnerProductManager({
       window.removeEventListener("click", onClick);
     };
   }, [acikMenuId]);
+
+  const urunKontrolGerekliMi = useCallback(
+    (p: OwnerProduct): boolean => {
+      if (p.is_visible !== false) return false;
+      const hizmetSablonu = p.product_categories?.product_template_key === "service";
+      const gorselVar = (p.image_urls ?? []).some((u) => typeof u === "string" && u.trim().length > 0);
+      if (!gorselVar && !hizmetSablonu) return true;
+      const fiyatKaynak = Object.hasOwn(fiyatTaslaklari, p.id) ? fiyatTaslaklari[p.id] : (p.price_text ?? "");
+      return !kartSatisFiyatiHazirla(fiyatKaynak, p.price_text ?? "").gecerli;
+    },
+    [fiyatTaslaklari],
+  );
 
   const filteredProducts = useMemo(() => {
     const trKatla = (s: string) =>
@@ -426,27 +559,25 @@ export function OwnerProductManager({
         .replace(/ç/g, "c");
     const q = trKatla(filterText);
     const qAscii = asciiKatla(filterText);
-    const seciliKategoriIdleri = filterCategory
-      ? normalizedCategories.find((kat) => kat.id === filterCategory)?.idler ?? [
-          filterCategory,
-        ]
-      : [];
     return products.filter((p) => {
-      if (yalnizTaslak && p.is_visible !== false) return false;
-      if (
-        seciliKategoriIdleri.length > 0 &&
-        !seciliKategoriIdleri.includes(p.category_id ?? "")
-      ) {
-        return false;
-      }
+      if (durumFiltresi === "yayinda" && p.is_visible === false) return false;
+      if (durumFiltresi === "taslak" && p.is_visible !== false) return false;
+      if (durumFiltresi === "kontrol" && !urunKontrolGerekliMi(p)) return false;
       if (!q) return true;
       return (
-        [p.name, p.description || "", p.price_text || "", p.badge_tag || "", p.brand || ""].some(
+        [
+          p.name,
+          p.description || "",
+          p.price_text || "",
+          p.badge_tag || "",
+          p.brand || "",
+          p.product_categories?.name || "",
+        ].some(
           (alan) => trKatla(alan).includes(q) || (qAscii.length > 0 && asciiKatla(alan).includes(qAscii)),
         )
       );
     });
-  }, [products, filterText, filterCategory, yalnizTaslak, normalizedCategories]);
+  }, [products, filterText, durumFiltresi, urunKontrolGerekliMi]);
 
   async function faturayaDon(product: OwnerProduct) {
     setError("");
@@ -983,9 +1114,39 @@ export function OwnerProductManager({
     }
   }
 
+  function alisFiyatlarinaKarUygula() {
+    setError("");
+    setSuccess("");
+    const sonuc = urunlereAlisKariUygula({
+      products,
+      alisFiyatlari: birlesikAlisFiyatlari,
+      mevcutTaslaklar: fiyatTaslaklari,
+      karYuzdesi: karOraniGirdisi,
+      seciliIdler: secimModu && seciliIdler.size > 0 ? seciliIdler : undefined,
+    });
+    if (sonuc.hata) {
+      setError(sonuc.hata);
+      return;
+    }
+    if (sonuc.guncellenenSayisi === 0) {
+      setError(
+        secimModu && seciliIdler.size > 0
+          ? "Seçili ürünlerde alış fiyatı bulunan fatura ürünü yok."
+          : "Alış fiyatı bulunan fiyatsız fatura taslağı yok.",
+      );
+      return;
+    }
+    setFiyatTaslaklari(sonuc.yeniTaslaklar);
+    setSuccess(
+      `${sonuc.guncellenenSayisi} ürünün satış fiyatı hesaplandı. Yayınla ile vitrine açabilirsin.`,
+    );
+  }
+
   const hazirTaslaklar = products.filter(yayinlanabilirHazirTaslakMi);
   const hazirTaslakSayisi = hazirTaslaklar.length;
-  const topluYayinGoster = hazirTaslakSayisi >= 2 || (yalnizTaslak && hazirTaslakSayisi >= 1);
+  const yayindaSayisi = products.filter((p) => p.is_visible !== false).length;
+  const taslakSayisi = products.filter((p) => p.is_visible === false).length;
+  const kontrolSayisi = products.filter(urunKontrolGerekliMi).length;
   const gorunurUrunVar = products.some((p) => p.is_active !== false && p.is_visible === true);
   const vitrinYenileGoster = storePublished !== false && Boolean(storeSlug) && gorunurUrunVar;
 
@@ -1028,57 +1189,103 @@ export function OwnerProductManager({
       </div>
       ) : null}
 
-      {!showInvoice ? (
-      <div className="mt-4 flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          <input value={filterText} onChange={(e) => setFilterText(e.target.value)} placeholder="Ürün ara..." className="owner-input min-w-[200px] flex-[1_1_240px] text-sm" />
-          <label className="self-center text-sm"><input type="checkbox" checked={yalnizTaslak} onChange={(e) => setYalnizTaslak(e.target.checked)} /> Yalnız taslaklar</label>
-          {(filterText || filterCategory || yalnizTaslak) && <span className="self-center text-xs text-[var(--owner-muted)]">{filteredProducts.length}/{products.length}</span>}
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="vixrex-yatay-serit flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1.5">
-            {[{ id: "", name: "Tümü" }, ...normalizedCategories].map((cip) => (
+      {!showInvoice && !editing ? (
+      <section className="fatura-arac-karti mt-4 mb-5 rounded-[24px] border border-[var(--owner-border)]/70 p-4 sm:p-5">
+        <div className="fatura-arac-ust flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <input
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder="Ürün ara..."
+              className="owner-input !min-h-[40px] min-w-[180px] flex-[1_1_220px] !py-1.5 text-sm"
+            />
+            <button
+              type="button"
+              className="owner-button-secondary !min-h-[40px] !px-3.5 !py-1.5 text-xs"
+              onClick={secimModunuDegistir}
+              disabled={busy}
+            >
+              {secimModu ? "Vazgeç" : "Seç"}
+            </button>
+            <button
+              type="button"
+              className="owner-button-secondary !min-h-[40px] !px-3.5 !py-1.5 text-xs"
+              onClick={() => setKategoriAcik(true)}
+              disabled={busy}
+            >
+              Kategoriler
+            </button>
+          </div>
+
+          <div className="fatura-arac-butonlar flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:w-auto">
+            <label className="fatura-kar-grup flex min-w-0 max-w-full items-center gap-1.5 rounded-xl border border-white/10 px-2.5 py-1.5">
+              <span className="shrink-0 text-xs font-medium text-slate-400">Alışa</span>
+              <span className="fatura-kar-kutu flex min-w-0 flex-1 items-center gap-1">
+                <span className="fatura-kar-yuzde shrink-0 text-xs font-bold text-sky-400">+%</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  placeholder="Oran"
+                  value={karOraniGirdisi}
+                  aria-label="Alış fiyatının üzerine kâr yüzdesi"
+                  onChange={(e) => setKarOraniGirdisi(e.target.value)}
+                  disabled={busy || topluYayinSuruyor}
+                  className="fatura-kar-input w-14 min-w-0 bg-transparent text-center text-[16px] font-bold text-white focus:outline-none sm:w-16 sm:text-xs"
+                />
+              </span>
               <button
-                key={cip.id || "tumu"}
                 type="button"
-                onClick={() => setFilterCategory(cip.id)}
-                className={
-                  filterCategory === cip.id
-                    ? "min-h-[36px] inline-flex items-center whitespace-nowrap shrink-0 rounded-full border border-[var(--owner-primary)] bg-[var(--owner-primary)]/10 px-3.5 py-1.5 text-xs font-bold text-[var(--owner-primary)]"
-                    : "min-h-[36px] inline-flex items-center whitespace-nowrap shrink-0 rounded-full border border-[var(--owner-border)] px-3.5 py-1.5 text-xs text-[var(--owner-text-alt)] hover:border-[var(--owner-primary)]"
-                }
+                className="fatura-kar-uygula shrink-0 cursor-pointer rounded-lg bg-sky-500/20 px-2.5 py-1 text-[11px] font-bold text-sky-300 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={alisFiyatlarinaKarUygula}
+                disabled={busy || topluYayinSuruyor}
               >
-                {cip.name}
+                Uygula
+              </button>
+            </label>
+
+            {!secimModu ? (
+              <button
+                type="button"
+                onClick={() => { void hazirTaslaklariTopluYayinla(); }}
+                disabled={busy || topluYayinSuruyor || hazirTaslakSayisi === 0}
+                className="btn-primary fatura-yayinla-birincil inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-[#147DFF] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#147DFF]/90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {topluYayinSuruyor
+                  ? "Yayınlanıyor…"
+                  : hazirTaslakSayisi > 0
+                    ? `Yayınla (${hazirTaslakSayisi})`
+                    : "Yayınla"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="fatura-filtre-serit">
+          <div className="fatura-filtre-grup" role="group" aria-label="Kart filtreleri">
+            {([
+              { k: "tumu" as const, etiket: `Tümü (${products.length})` },
+              { k: "yayinda" as const, etiket: `Yayında (${yayindaSayisi})` },
+              { k: "taslak" as const, etiket: `Taslak (${taslakSayisi})` },
+              { k: "kontrol" as const, etiket: `Kontrol (${kontrolSayisi})` },
+            ]).map((filtre) => (
+              <button
+                key={filtre.k}
+                type="button"
+                onClick={() => setDurumFiltresi(filtre.k)}
+                className={`fatura-filtre-hap min-h-[36px]${durumFiltresi === filtre.k ? " fatura-filtre-hap--aktif" : ""}`}
+              >
+                {filtre.etiket}
               </button>
             ))}
           </div>
-          <select
-            aria-label="Kategori filtresi"
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="owner-input !min-h-[38px] w-full sm:!w-[220px] shrink-0 truncate !py-1.5 text-xs"
-          >
-            <option value="">{`Tüm Kategoriler (${normalizedCategories.length})`}</option>
-            {normalizedCategories.map((cip) => (
-              <option key={cip.id} value={cip.id}>{cip.name}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="owner-button-secondary" onClick={secimModunuDegistir} disabled={busy}>{secimModu ? "Vazgeç" : "Seç"}</button>
-          <button type="button" className="owner-button-secondary" onClick={() => setKategoriAcik(true)} disabled={busy}>Kategoriler</button>
-          {topluYayinGoster ? (
-            <button
-              type="button"
-              onClick={() => { void hazirTaslaklariTopluYayinla(); }}
-              disabled={busy || topluYayinSuruyor || hazirTaslakSayisi === 0}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#147DFF] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#147DFF]/90 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {topluYayinSuruyor ? "Yayınlanıyor…" : `Hazır Taslakları Yayınla (${hazirTaslakSayisi})`}
-            </button>
+          {(filterText || durumFiltresi !== "tumu") ? (
+            <span className="text-xs tabular-nums text-[var(--owner-muted)]">
+              {filteredProducts.length}/{products.length}
+            </span>
           ) : null}
         </div>
-      </div>
+      </section>
       ) : null}
 
       {showInvoice && !editing && (
@@ -1126,17 +1333,18 @@ export function OwnerProductManager({
       ) : filteredProducts.length === 0 ? (
         <p className="mt-6 text-center text-sm text-[var(--owner-muted)]">Aramana uygun ürün bulunamadı.</p>
       ) : (
-        <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
+        <div className="fatura-izgara grid items-stretch gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
           {filteredProducts.map((product) => {
-            const image = product.image_urls?.find((url) => url.trim());
+            const gecerliGorseller = normalizeProductImageUrls(product.image_urls);
+            const image = gecerliGorseller[0] ?? null;
             const isService = product.product_categories?.product_template_key === "service";
+            const faturaFizikselMi = product.source_type === "invoice" && !isService;
             const secili = seciliIdler.has(product.id);
             const siralamaAcik =
               !busy &&
               !secimModu &&
               !filterText &&
-              !filterCategory &&
-              !yalnizTaslak &&
+              durumFiltresi === "tumu" &&
               products.length > 1;
             const hamKayitliFiyat = (product.price_text ?? "").trim();
             const duzeltilmisKayitliFiyat =
@@ -1153,10 +1361,8 @@ export function OwnerProductManager({
               : kartStokAdimiHesapla(product.stock_quantity, 0);
             const satirIslemde = satirGuncellenenId === product.id;
             const taslakMi = product.is_visible === false;
+            const kontrolGerekli = urunKontrolGerekliMi(product);
             const anaAksiyon = kartAnaAksiyonu(product);
-            const hasStoreLocation = Boolean(
-              storeAddress || storeDistrictName || storeProvinceName || storeGoogleBusinessLink,
-            );
             const cardFacts = !isService
               ? buildProductCardFacts({
                   brand: product.brand,
@@ -1165,25 +1371,38 @@ export function OwnerProductManager({
                   variants: product.variants,
                   stockStatus: product.stock_status,
                   stockQuantity: product.stock_quantity,
-                  storeLocation: hasStoreLocation
-                    ? {
-                        address: storeAddress,
-                        district_name: storeDistrictName,
-                        province_name: storeProvinceName,
-                        mapsUrl: storeGoogleBusinessLink ?? undefined,
-                      }
-                    : null,
                 })
               : null;
-            const konumRozeti =
-              cardFacts?.location?.rozetMetni ??
-              cardFacts?.location?.acikAdresMetni ??
-              cardFacts?.location?.ilceIlMetni ??
-              null;
+            const bedenDokumu = !isService ? kartBedenDokumuCikar(product.variants) : [];
+            const markaAdi = (cardFacts?.marka || product.brand || "").trim();
+            const kategoriAdi = (product.product_categories?.name || "").trim();
+            const ustMetaYazisi =
+              markaAdi && kategoriAdi && markaAdi.toLocaleLowerCase("tr-TR") !== kategoriAdi.toLocaleLowerCase("tr-TR")
+                ? `${markaAdi} · ${kategoriAdi}`
+                : markaAdi || kategoriAdi || "Kategorisiz";
+            const hamAlis = faturaFizikselMi ? birlesikAlisFiyatlari[product.id] : undefined;
+            const urunAlisFiyati =
+              typeof hamAlis === "number" && Number.isFinite(hamAlis) && hamAlis > 0 ? hamAlis : null;
+            const satisSayisi = parseProductPriceNumber(fiyatDegeri);
+            const karOrani =
+              urunAlisFiyati !== null && satisSayisi !== null && satisSayisi > 0
+                ? Math.round(((satisSayisi - urunAlisFiyati) / urunAlisFiyati) * 100)
+                : null;
+            const rozetMetni = !taslakMi
+              ? "Yayında"
+              : kontrolGerekli
+                ? "Kontrol et"
+                : "Taslak";
+            const rozetRenkSinifi = !taslakMi
+              ? "fatura-rozet fatura-rozet--onayli border-emerald-400/50 bg-[#091226]/85 text-emerald-300"
+              : kontrolGerekli
+                ? "fatura-rozet fatura-rozet--kontrol border-amber-500/45 bg-[#091226]/85 text-amber-300"
+                : "fatura-rozet border-blue-400/40 bg-[#091226]/85 text-blue-300";
+
             return (
               <article
                 key={product.id}
-                className={`owner-card relative overflow-hidden${secimModu ? " cursor-pointer" : ""}${secili ? " ring-2 ring-[var(--owner-primary)]" : ""}${siralamaAcik ? " cursor-grab active:cursor-grabbing" : ""}${dragId === product.id ? " opacity-50" : ""}`}
+                className={`fatura-kart owner-card relative overflow-hidden${!taslakMi ? " fatura-kart-onayli" : ""}${secimModu ? " cursor-pointer" : ""}${secili ? " ring-2 ring-[var(--owner-primary)]" : ""}${siralamaAcik ? " cursor-grab active:cursor-grabbing" : ""}${dragId === product.id ? " opacity-50" : ""}`}
                 onClick={secimModu ? () => urunSecimiDegistir(product.id) : undefined}
                 draggable={siralamaAcik && !secili}
                 onDragStart={(e) => {
@@ -1207,7 +1426,7 @@ export function OwnerProductManager({
                   if (from >= 0 && to >= 0 && from !== to) void urunTasi(from, to);
                 }}
               >
-                <div className="flex flex-col">
+                <div className="flex h-full flex-col">
                   {secimModu ? (
                     <label className="flex cursor-pointer items-center gap-2 px-4 pt-3" onClick={(e) => e.stopPropagation()}>
                       <input
@@ -1222,42 +1441,40 @@ export function OwnerProductManager({
                   ) : null}
 
                   {image ? (
-                    <div className="relative">
-                      <div className="relative aspect-[16/11] w-full overflow-hidden bg-[#0B1730]">
-                        <Image
-                          src={image}
-                          alt={`${product.name} ürün görseli`}
-                          fill
-                          unoptimized
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                          className="object-contain"
-                        />
-                      </div>
-                      {productPhotoCountBadge(normalizeProductImageUrls(product.image_urls).length) ? (
-                        <span className="pointer-events-none absolute bottom-2 right-3 z-10 rounded-full border border-white/15 bg-[#091226]/80 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
-                          {productPhotoCountBadge(normalizeProductImageUrls(product.image_urls).length)}
-                        </span>
+                    <div className="fatura-kart-medya relative aspect-[16/11] w-full overflow-hidden border-b border-[var(--owner-border)]/60 bg-[#0B1730]">
+                      <FaturaKartGorseli
+                        src={image}
+                        images={gecerliGorseller}
+                        alt={`${product.name} ürün görseli`}
+                      />
+                      {!secimModu ? (
+                        <div className="fatura-kart-ust-katman pointer-events-none absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`rounded-full border px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-[0.06em] backdrop-blur ${rozetRenkSinifi}`}>
+                              {rozetMetni}
+                            </span>
+                            {product.badge_tag ? (
+                              <span className="rounded-full border border-blue-400/40 bg-[#091226]/85 px-2.5 py-[3px] text-[10px] font-bold text-blue-300 backdrop-blur">
+                                {product.badge_tag}
+                              </span>
+                            ) : null}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEditProduct(product);
+                            }}
+                            className="fatura-kart-menu-btn pointer-events-auto rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)]/95 px-2.5 py-1 text-xs font-semibold text-[var(--owner-text)] shadow-sm backdrop-blur transition hover:border-[var(--owner-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Düzenle
+                          </button>
+                        </div>
                       ) : null}
-                      <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
-                        {taslakMi ? (
-                          <span className="rounded-full border border-amber-500/40 bg-[#091226]/80 px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-[0.08em] text-amber-300 backdrop-blur">Taslak</span>
-                        ) : null}
-                        {product.badge_tag && <span className="rounded-full border border-blue-400/40 bg-[#091226]/80 px-2.5 py-[3px] text-[10px] font-bold text-blue-300 backdrop-blur">{product.badge_tag}</span>}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditProduct(product);
-                        }}
-                        className="absolute right-3 top-3 rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)]/95 px-2.5 py-1 text-xs font-semibold text-[var(--owner-text)] shadow-sm backdrop-blur transition hover:border-[var(--owner-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Düzenle
-                      </button>
                     </div>
                   ) : (
-                    <div className="h-[72px] w-full flex items-center justify-between gap-3 bg-[var(--owner-bg-soft)] px-4 border-b border-[var(--owner-border)]/60">
+                    <div className="flex h-[72px] w-full items-center justify-between gap-3 border-b border-[var(--owner-border)]/60 bg-[var(--owner-bg-soft)] px-4">
                       <div className="flex items-center gap-2 text-xs text-[var(--owner-muted)]">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 opacity-80">
                           <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -1266,115 +1483,159 @@ export function OwnerProductManager({
                         </svg>
                         <span>Fotoğraf yok</span>
                       </div>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditProduct(product);
-                        }}
-                        className="shrink-0 rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--owner-text)] transition hover:border-[var(--owner-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Düzenle
-                      </button>
+                      {!secimModu ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditProduct(product);
+                          }}
+                          className="shrink-0 rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--owner-text)] transition hover:border-[var(--owner-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Düzenle
+                        </button>
+                      ) : null}
                     </div>
                   )}
 
-                  <div className="flex flex-col gap-3 p-4">
-                  {!image && (taslakMi || product.badge_tag) ? (
+                  <div className="fatura-kart-govde flex flex-1 flex-col justify-between gap-3 p-4">
+                  {!image && !secimModu && (taslakMi || product.badge_tag) ? (
                     <div className="flex flex-wrap gap-1.5">
                       {taslakMi ? (
-                        <span className="rounded-full border border-amber-500/40 bg-[#091226]/80 px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-[0.08em] text-amber-300">Taslak</span>
+                        <span className={`rounded-full border px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-[0.06em] ${rozetRenkSinifi}`}>
+                          {rozetMetni}
+                        </span>
                       ) : null}
-                      {product.badge_tag && <span className="rounded-full border border-blue-400/40 bg-[#091226]/80 px-2.5 py-[3px] text-[10px] font-bold text-blue-300">{product.badge_tag}</span>}
+                      {product.badge_tag ? (
+                        <span className="rounded-full border border-blue-400/40 bg-[#091226]/80 px-2.5 py-[3px] text-[10px] font-bold text-blue-300">
+                          {product.badge_tag}
+                        </span>
+                      ) : null}
                     </div>
                   ) : null}
+
                   <div className="min-w-0">
-                    <h3 className="line-clamp-2 min-h-[40px] text-[15px] font-bold leading-[1.32] text-[var(--owner-text)]">{product.name}</h3>
-                    <p className="mt-1 truncate text-xs text-[var(--owner-muted)]">{product.product_categories?.name || "Kategorisiz"}</p>
-                    {isService || product.old_price_amount != null || product.fulfillment_region ? (
+                    <h3 className="fatura-ad line-clamp-2 min-h-[40px] text-[15px] font-bold leading-[1.32] text-[var(--owner-text)]">{product.name}</h3>
+                    <div className="fatura-kart-ust-meta mt-1 flex items-center justify-between gap-2 text-xs text-[var(--owner-muted)]">
+                      <span className="min-w-0 truncate">{ustMetaYazisi}</span>
+                      {!isService ? (
+                        <span className="fatura-kart-adet-rozet shrink-0">{mevcutStok} adet</span>
+                      ) : null}
+                    </div>
+
+                    {(cardFacts?.resmiKatalogRozeti || isService || product.old_price_amount != null || product.fulfillment_region) ? (
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {cardFacts?.resmiKatalogRozeti ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            <svg className="h-2.5 w-2.5 shrink-0 text-emerald-400" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
+                            </svg>
+                            <span>{cardFacts.resmiKatalogRozeti}</span>
+                          </span>
+                        ) : null}
                         {isService ? (
                           <span className="rounded-full border border-[var(--owner-border)] px-2 py-0.5 text-[10px] text-[var(--owner-text-alt)]">Hizmet</span>
                         ) : null}
-                        {product.old_price_amount != null && <span className="text-[11px] line-through tabular-nums text-[var(--owner-muted)]">{product.old_price_amount.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL</span>}
-                        {product.fulfillment_region && <span className="text-[10px] text-[var(--owner-muted)]">• {product.fulfillment_region}</span>}
+                        {product.old_price_amount != null ? (
+                          <span className="text-[11px] line-through tabular-nums text-[var(--owner-muted)]">
+                            {product.old_price_amount.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL
+                          </span>
+                        ) : null}
+                        {product.fulfillment_region ? (
+                          <span className="text-[10px] text-[var(--owner-muted)]">• {product.fulfillment_region}</span>
+                        ) : null}
                       </div>
                     ) : null}
-                    {!isService ? (
-                      konumRozeti ? (
-                        <div className="mt-1.5">
-                          <span className="inline-flex max-w-full min-w-0 items-start gap-1 rounded-xl border border-blue-400/25 bg-blue-500/10 px-2 py-1 text-[10px] font-bold text-blue-200">
-                            <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
-                              {konumRozeti}
-                            </span>
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="mt-1.5">
-                          <Link
-                            href={`/v/${encodeURIComponent(storeSlug)}?editor=1`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-500/20"
+
+                    {bedenDokumu.length > 0 ? (
+                      <div className="fatura-beden-dokumu mt-2 flex flex-wrap gap-1.5" aria-label="Beden dağılımı">
+                        {bedenDokumu.map((beden) => (
+                          <span
+                            key={`${product.id}-${beden.id}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-semibold text-slate-200 tabular-nums"
                           >
-                            <MapPinIcon className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
-                            <span className="truncate">Dükkân açık adresini ekle →</span>
-                          </Link>
-                        </div>
-                      )
+                            <span>{beden.etiket}:</span>
+                            {beden.adet !== null ? <span>{beden.adet} ad</span> : null}
+                          </span>
+                        ))}
+                      </div>
                     ) : null}
                   </div>
 
                   {!secimModu ? (
-                    <>
+                    <div className="fatura-kart-alt flex flex-col gap-3">
                       <div className="h-px w-full bg-[#294D88]/55" />
 
                       <div
-                        className="flex items-end justify-between gap-3"
+                        className="flex flex-col gap-2.5"
                         onClick={(e) => e.stopPropagation()}
                         onMouseDown={(e) => e.stopPropagation()}
                         onPointerDown={(e) => e.stopPropagation()}
                       >
-                        <div className="min-w-0 flex-1">
-                          <label
-                            htmlFor={`kart-fiyat-${product.id}`}
-                            className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--owner-muted)]"
-                          >
-                            Satış fiyatı
-                          </label>
-                          <div className="mt-1 flex items-center justify-between gap-2 rounded-xl border border-[var(--owner-border)] bg-[var(--owner-bg-soft)] px-3 py-1.5 focus-within:border-[#147DFF]">
-                            <input
-                              id={`kart-fiyat-${product.id}`}
-                              type="text"
-                              inputMode="decimal"
-                              value={fiyatDegeri}
-                              placeholder="Fiyat gir"
-                              disabled={busy || satirIslemde}
-                              onChange={(e) => {
-                                const deger = e.target.value;
-                                setFiyatTaslaklari((onceki) => ({ ...onceki, [product.id]: deger }));
-                              }}
-                              onBlur={() => {
-                                void kartFiyatKaydet(product);
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.currentTarget.blur();
-                                }
-                              }}
-                              className="min-w-0 flex-1 bg-transparent text-[17px] font-bold leading-none tracking-[-0.02em] text-[var(--owner-text)] outline-none placeholder:text-sm placeholder:font-medium placeholder:text-[var(--owner-muted)]/70"
-                            />
-                            {!/(?:tl|₺)/i.test(fiyatDegeri) ? <span className="shrink-0 text-xs font-bold text-[#57B7FF]">₺</span> : null}
+                        <div className={faturaFizikselMi ? "fatura-fiyat-izgara grid grid-cols-2 gap-2.5" : "grid grid-cols-1"}>
+                          {faturaFizikselMi ? (
+                            <div className="fatura-alis-kutu rounded-xl border border-[var(--owner-border)]/70 bg-[var(--owner-bg-soft)] px-3 py-1.5">
+                              <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--owner-muted)]">
+                                Alış
+                              </span>
+                              <strong className="mt-1 block text-sm font-bold tabular-nums text-[var(--owner-text-alt)]">
+                                {paraYaz(urunAlisFiyati)}
+                              </strong>
+                            </div>
+                          ) : null}
+
+                          <div className="fatura-fiyat min-w-0 rounded-xl border border-[var(--owner-border)] bg-[var(--owner-bg-soft)] px-3 py-1.5 transition-colors focus-within:border-[#147DFF]">
+                            <label
+                              htmlFor={`kart-fiyat-${product.id}`}
+                              className="fatura-satis-etiket flex items-center justify-between gap-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--owner-muted)]"
+                            >
+                              <span>Satış fiyatı</span>
+                              {karOrani !== null ? (
+                                <span
+                                  className={`fatura-kar-rozet text-[10px] font-bold tabular-nums ${
+                                    karOrani >= 0 ? "text-emerald-400" : "text-amber-300"
+                                  }`}
+                                >
+                                  {karOrani >= 0 ? `+%${karOrani}` : `%${karOrani}`}
+                                </span>
+                              ) : null}
+                            </label>
+                            <div className="fatura-satis-giris-satir mt-1 flex min-w-0 items-center justify-between gap-1.5">
+                              <input
+                                id={`kart-fiyat-${product.id}`}
+                                type="text"
+                                inputMode="decimal"
+                                value={fiyatDegeri}
+                                placeholder="Fiyat gir"
+                                disabled={busy || satirIslemde}
+                                onChange={(e) => {
+                                  const deger = e.target.value;
+                                  setFiyatTaslaklari((onceki) => ({ ...onceki, [product.id]: deger }));
+                                }}
+                                onBlur={() => {
+                                  void kartFiyatKaydet(product);
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                className="w-full min-w-0 flex-1 bg-transparent text-[15px] font-bold leading-none tracking-[-0.02em] text-[var(--owner-text)] outline-none placeholder:text-xs placeholder:font-medium placeholder:text-[var(--owner-muted)]/70"
+                              />
+                              {!/(?:tl|₺)/i.test(fiyatDegeri) ? (
+                                <span className="fatura-tl-birim shrink-0 text-xs font-bold text-[#57B7FF]">₺</span>
+                              ) : null}
+                            </div>
                           </div>
                         </div>
 
                         {!isService ? (
-                          <div className="flex shrink-0 flex-col items-end">
-                            <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--owner-muted)]">
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--owner-border)]/70 bg-[var(--owner-bg-soft)] px-3 py-1">
+                            <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--owner-muted)]">
                               Stok
                             </span>
-                            <div className="mt-1 flex items-center gap-1 rounded-xl border border-[var(--owner-border)] bg-[var(--owner-bg-soft)] p-1">
+                            <div className="flex items-center gap-1">
                               <button
                                 type="button"
                                 aria-label={`${product.name} stoğu azalt`}
@@ -1383,13 +1644,13 @@ export function OwnerProductManager({
                                   e.stopPropagation();
                                   void kartStokGuncelle(product, -1);
                                 }}
-                                className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-[var(--owner-border)] bg-transparent text-sm font-semibold text-[var(--owner-text-alt)] transition hover:border-[var(--owner-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-lg border border-[var(--owner-border)] bg-transparent text-sm font-semibold text-[var(--owner-text-alt)] transition hover:border-[var(--owner-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 −
                               </button>
                               <span
                                 aria-live="polite"
-                                className="min-w-[28px] text-center text-[15px] font-bold tabular-nums text-[var(--owner-text)]"
+                                className="min-w-[28px] text-center text-[14px] font-bold tabular-nums text-[var(--owner-text)]"
                               >
                                 {mevcutStok}
                               </span>
@@ -1401,7 +1662,7 @@ export function OwnerProductManager({
                                   e.stopPropagation();
                                   void kartStokGuncelle(product, 1);
                                 }}
-                                className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg border border-[var(--owner-border)] bg-transparent text-sm font-semibold text-[var(--owner-text-alt)] transition hover:border-[var(--owner-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-lg border border-[var(--owner-border)] bg-transparent text-sm font-semibold text-[var(--owner-text-alt)] transition hover:border-[var(--owner-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
                               >
                                 +
                               </button>
@@ -1525,7 +1786,7 @@ export function OwnerProductManager({
                           </div>
                         ) : null}
                       </div>
-                    </>
+                    </div>
                   ) : null}
                   </div>
                 </div>

@@ -21,9 +21,11 @@ import {
   URUN_VITRINDE_GORUNUYOR_MESAJI,
   URUN_YAYINLANAMADI_MESAJI,
   YAYIN_KAYDI_ALINDI_MESAJI,
+  kartBedenDokumuCikar,
   kartSatisFiyatiHazirla,
   kartStokAdimiHesapla,
   topluYayinSonucMesaji,
+  urunlereAlisKariUygula,
   type OwnerProduct,
 } from "@/components/owner/OwnerProductManager";
 import InvoiceToProducts from "@/components/owner/InvoiceToProducts";
@@ -67,6 +69,7 @@ function renderKartYonetimi(
   products: OwnerProduct[],
   values: Record<number, unknown> = {},
   categories: Array<{ id: string; name: string; product_template_key?: string | null }> = KATEGORILER,
+  alisFiyatlari?: Record<string, number>,
 ): string {
   hookState.index = 0;
   hookState.values = values;
@@ -75,6 +78,7 @@ function renderKartYonetimi(
       storeSlug: "test-vitrin",
       products,
       categories,
+      alisFiyatlari,
       onRefresh: async () => {},
     }),
   );
@@ -140,22 +144,181 @@ describe("kartStokAdimiHesapla negatif uc durumlari", () => {
   });
 });
 
-describe("OwnerProductManager kart arayuz sozlesmesi", () => {
-  it("taslak ve yayindaki kartlari yeni duzenle render eder", () => {
+describe("urunlereAlisKariUygula davranis ve negatif uc durumlari", () => {
+  const fiyatsizTaslak: OwnerProduct = {
+    ...FATURA_URUNU,
+    id: "inv-fiyatsiz",
+    is_visible: false,
+    price_text: "",
+  };
+  const fiyatliTaslak: OwnerProduct = {
+    ...FATURA_URUNU,
+    id: "inv-fiyatli",
+    is_visible: false,
+    price_text: "250 TL",
+  };
+  const yayindaFatura: OwnerProduct = {
+    ...FATURA_URUNU,
+    id: "inv-yayinda",
+    is_visible: true,
+    price_text: "300 TL",
+  };
+  const manuelTaslak: OwnerProduct = {
+    ...FATURA_URUNU,
+    id: "man-taslak",
+    source_type: "manual",
+    is_visible: false,
+    price_text: "",
+  };
+
+  it.each(["", "   ", "abc", "-1", "-30", "NaN"])(
+    "gecersiz veya negatif kar yuzdesini reddeder: %s",
+    (giris) => {
+      const sonuc = urunlereAlisKariUygula({
+        products: [fiyatsizTaslak],
+        alisFiyatlari: { "inv-fiyatsiz": 100 },
+        mevcutTaslaklar: { mevcut: "100" },
+        karYuzdesi: giris,
+      });
+      expect(sonuc.guncellenenSayisi).toBe(0);
+      expect(sonuc.hata).toContain("Geçerli bir kâr yüzdesi");
+      expect(sonuc.yeniTaslaklar).toEqual({ mevcut: "100" });
+    },
+  );
+
+  it("normal modda yalniz fiyatsiz fatura taslaklarina kar uygular, yayindaki veya fiyatli urune dokunmaz", () => {
+    const sonuc = urunlereAlisKariUygula({
+      products: [fiyatsizTaslak, fiyatliTaslak, yayindaFatura, manuelTaslak],
+      alisFiyatlari: {
+        "inv-fiyatsiz": 100,
+        "inv-fiyatli": 100,
+        "inv-yayinda": 100,
+        "man-taslak": 100,
+      },
+      mevcutTaslaklar: {},
+      karYuzdesi: "30",
+    });
+
+    expect(sonuc.hata).toBeNull();
+    expect(sonuc.guncellenenSayisi).toBe(1);
+    expect(sonuc.yeniTaslaklar).toEqual({
+      "inv-fiyatsiz": "130,00",
+    });
+  });
+
+  it("secili modda secilen fatura urunlerini gunceller, sifir veya negatif alis fiyatlarini atlar", () => {
+    const sonuc = urunlereAlisKariUygula({
+      products: [fiyatsizTaslak, fiyatliTaslak, yayindaFatura, manuelTaslak],
+      alisFiyatlari: {
+        "inv-fiyatsiz": 0,
+        "inv-fiyatli": 85.5,
+        "inv-yayinda": 200,
+        "man-taslak": 90,
+      },
+      mevcutTaslaklar: {},
+      karYuzdesi: "25,5",
+      seciliIdler: new Set(["inv-fiyatsiz", "inv-fiyatli", "inv-yayinda", "man-taslak"]),
+    });
+
+    expect(sonuc.hata).toBeNull();
+    expect(sonuc.guncellenenSayisi).toBe(2);
+    expect(sonuc.yeniTaslaklar["inv-fiyatli"]).toBe("107,30");
+    expect(sonuc.yeniTaslaklar["inv-yayinda"]).toBe("251,00");
+    expect(sonuc.yeniTaslaklar["inv-fiyatsiz"]).toBeUndefined();
+    expect(sonuc.yeniTaslaklar["man-taslak"]).toBeUndefined();
+  });
+});
+
+describe("kartBedenDokumuCikar davranisi", () => {
+  it("coklu beden ve adet bilgilerini cikarir, stoksuz tekil sablon varyantini gizler", () => {
+    expect(
+      kartBedenDokumuCikar([
+        { id: "iv-m", options: { size: "M" }, stockQuantity: 6 },
+        { id: "iv-l", options: { size: "L" }, stockQuantity: 12 },
+      ]),
+    ).toEqual([
+      { id: "iv-m", etiket: "M", adet: 6 },
+      { id: "iv-l", etiket: "L", adet: 12 },
+    ]);
+
+    expect(kartBedenDokumuCikar([{ id: "tek", options: { size: "Standart" } }])).toEqual([]);
+    expect(kartBedenDokumuCikar(null)).toEqual([]);
+  });
+});
+
+describe("OwnerProductManager kart ve fatura esitleme sozlesmesi", () => {
+  it("ust aracta cift kategori filtresi ve yalniz taslaklar kutusu yerine tek seritte Alisa +% Uygula, Yayinla ve 4 durum hapi render eder", () => {
     const html = renderKartYonetimi([FATURA_URUNU, MANUEL_URUN]);
 
+    expect(html).toContain("fatura-arac-karti");
+    expect(html).toContain("Alışa");
+    expect(html).toContain("+%");
+    expect(html).toContain("Uygula");
+    expect(html).toContain("Yayınla (1)");
+    expect(html).toContain("Tümü (2)");
+    expect(html).toContain("Yayında (1)");
+    expect(html).toContain("Taslak (1)");
+    expect(html).toContain("Kontrol (0)");
+    expect(html).not.toContain('aria-label="Kategori filtresi"');
+    expect(html).not.toContain("Tüm Kategoriler");
+    expect(html).not.toContain("Yalnız taslaklar");
+  });
+
+  it("taslak fatura kartinda Alis ve Satis fiyati yan yana, kar orani, 1/3 galeri, katalog rozeti ve beden dokumu gosterir; manuel hizmet kartinda Alis kutusunu gizler", () => {
+    const zenginFaturaKarti: OwnerProduct = {
+      ...FATURA_URUNU,
+      id: "p-tutku",
+      name: "Tutku Erkek Likralı Boxer Siyah",
+      brand: "Tutku",
+      barcode: "8697423100114",
+      price_text: "130 TL",
+      stock_quantity: 18,
+      image_urls: [
+        "https://example.com/1.jpg",
+        "https://example.com/2.jpg",
+        "https://example.com/3.jpg",
+      ],
+      metadata: {
+        lunaInvoice: true,
+        manufacturerSource: {
+          url: "https://www.sehermensucat.com.tr/urun/tutku-boxer",
+          verificationStatus: "verified",
+        },
+      },
+      variants: [
+        { id: "iv-siyah-m", options: { color: "Siyah", size: "M" }, stockQuantity: 6 },
+        { id: "iv-siyah-l", options: { color: "Siyah", size: "L" }, stockQuantity: 12 },
+      ],
+    };
+
+    const html = renderKartYonetimi([zenginFaturaKarti, MANUEL_URUN], {}, KATEGORILER, {
+      "p-tutku": 85,
+    });
+
     expect(html).toContain("aspect-[16/11]");
+    expect(html).toContain("1/3");
+    expect(html).toContain('aria-label="Önceki fotoğraf"');
+    expect(html).toContain('aria-label="Sonraki fotoğraf"');
+    expect(html).toContain("Üretici Katalog Eşleşmesi · GTIN");
+    expect(html).toContain('aria-label="Beden dağılımı"');
+    expect(html).toContain("M:");
+    expect(html).toContain("6 ad");
+    expect(html).toContain("L:");
+    expect(html).toContain("12 ad");
+    expect(html).toContain("18 adet");
+    expect(html).toContain("85,00 ₺");
+    expect(html).toContain("+%53");
+    expect((html.match(/fatura-alis-kutu/g) ?? []).length).toBe(1);
     expect(html).toContain("Fotoğraf yok");
-    expect(html).toContain("min-h-[44px]");
     expect(html).toContain("Satış fiyatı");
     expect(html).toContain("Stok");
     expect(html).toContain("Yayınla");
     expect(html).toContain("✓ Yayında");
     expect(html).toContain("⋮");
-    expect(html).not.toContain("🧾 Faturaya dön");
+    expect(html).not.toContain("Dükkân açık adresini ekle");
   });
 
-  it("fatura urununun acik secenek menusu uc isi ogelesini render eder", () => {
+  it("fatura urununun acik secenek menusu islem ogelerini render eder", () => {
     const html = renderKartYonetimi([FATURA_URUNU], { 24: FATURA_URUNU.id });
 
     expect(html).toContain('role="menu"');
@@ -190,23 +353,17 @@ describe("OwnerProductManager kart arayuz sozlesmesi", () => {
     expect(html).toContain("Düzenle");
   });
 
-  it("hizmet urununde stok butonlari gizlenir, fiyat birimi ve yayinda rozeti gosterilir", () => {
+  it("hizmet urununde stok butonlari ve alis kutusu gizlenir, fiyat birimi ve yayinda rozeti gosterilir", () => {
     const html = renderKartYonetimi([MANUEL_URUN]);
 
     expect(html).not.toContain("stoğu azalt");
     expect(html).not.toContain("stoğu artır");
+    expect(html).not.toContain("fatura-alis-kutu");
     expect(html).toContain("900 TL");
     expect(html).toContain("✓ Yayında");
   });
 
-  it("bos kategori listesinde select ve Tum Kategoriler (0) secenegi gosterir", () => {
-    const html = renderKartYonetimi([FATURA_URUNU], {}, []);
-
-    expect(html).toContain("<select");
-    expect(html).toContain("Tüm Kategoriler (0)");
-  });
-
-  it("secim modunda fiyat, stok ve aksiyon satiri gizlenir", () => {
+  it("secim modunda fiyat, stok ve yayin aksiyon satiri gizlenir", () => {
     const html = renderKartYonetimi([FATURA_URUNU, MANUEL_URUN], { 11: true });
 
     expect(html).not.toContain("kart-fiyat-");
@@ -260,30 +417,31 @@ describe("InvoiceToProducts okunuyor okuma ekrani", () => {
   });
 });
 
-
 describe("OwnerProductManager toplu yayin ve kart bazli kilit", () => {
-  it("fiyatli hazir taslaklar varken toplu yayin butonunu gosterir", () => {
+  it("fiyatli hazir taslaklar varken ust seritte Yayinla (2) butonunu gosterir", () => {
     const html = renderKartYonetimi([
       { ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "100 TL" },
       { ...FATURA_URUNU, id: "d2", is_visible: false, price_text: "200 TL" },
     ]);
-    expect(html).toContain("Hazır Taslakları Yayınla (2)");
+    expect(html).toContain("Yayınla (2)");
   });
 
-  it("yalniz taslaklar gorunumunde tek fiyatli taslakta toplu yayin butonunu gosterir", () => {
+  it("taslak gorunumunde tek fiyatli taslakta Yayinla (1) butonunu gosterir", () => {
     const html = renderKartYonetimi(
       [{ ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "100 TL" }],
-      { 18: true },
+      { 17: "taslak" },
     );
-    expect(html).toContain("Hazır Taslakları Yayınla (1)");
+    expect(html).toContain("Yayınla (1)");
   });
 
-  it("fiyatsiz taslagi toplu yayin sayisina dahil etmez", () => {
+  it("fiyatsiz taslagi toplu yayin sayisina dahil etmez ve Kontrol sayacina ekler", () => {
     const html = renderKartYonetimi([
       { ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "100 TL" },
       { ...FATURA_URUNU, id: "d2", is_visible: false, price_text: "" },
     ]);
-    expect(html).not.toContain("Hazır Taslakları Yayınla");
+    expect(html).toContain("Yayınla (1)");
+    expect(html).not.toContain("Yayınla (2)");
+    expect(html).toContain("Kontrol (1)");
   });
 
   it("gorselsiz veya source_type invoice olmayan taslaklar toplu yayin sayacina girmez", () => {
@@ -293,8 +451,8 @@ describe("OwnerProductManager toplu yayin ve kart bazli kilit", () => {
       { ...FATURA_URUNU, id: "d3", is_visible: false, price_text: "100 TL" },
       { ...FATURA_URUNU, id: "d4", is_visible: false, price_text: "100 TL" },
     ]);
-    expect(html).toContain("Hazır Taslakları Yayınla (2)");
-    expect(html).not.toContain("Hazır Taslakları Yayınla (4)");
+    expect(html).toContain("Yayınla (2)");
+    expect(html).not.toContain("Yayınla (4)");
   });
 
   it("fiyatTaslaklari girilmis taslakla toplu yayin sayacina girer", () => {
@@ -305,7 +463,7 @@ describe("OwnerProductManager toplu yayin ve kart bazli kilit", () => {
       ],
       { 21: { d1: "250 TL" } },
     );
-    expect(html).toContain("Hazır Taslakları Yayınla (2)");
+    expect(html).toContain("Yayınla (2)");
   });
 
   it("bir kart yayinlanirken diger kartin yayinla butonu tiklanabilir kalir", () => {

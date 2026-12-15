@@ -806,7 +806,7 @@ describe("Google tek tık konum ve ürün kartı tam adres paketi", () => {
     });
   });
 
-  it("OwnerProductManager fiziksel ürün kartlarında adres varken açık adres + Rafta Hazır, adres yokken Dükkân açık adresini ekle bağlantısı basar", () => {
+  it("OwnerProductManager yönetim kartlarında adres uyarı kalabalığı basmaz", () => {
     const ownerProduct = {
       id: "op-1",
       slug: "pamuklu-havlu",
@@ -837,9 +837,7 @@ describe("Google tek tık konum ve ürün kartı tam adres paketi", () => {
       }),
     );
 
-    expect(withLocationHtml).toContain(
-      "Mercan Mah. Kürkçühan Sok. No: 18, Fatih, İstanbul · Rafta Hazır",
-    );
+    expect(withLocationHtml).not.toContain("Rafta Hazır");
     expect(withLocationHtml).not.toContain("Dükkân açık adresini ekle");
 
     const withoutLocationHtml = renderToStaticMarkup(
@@ -855,8 +853,7 @@ describe("Google tek tık konum ve ürün kartı tam adres paketi", () => {
       }),
     );
 
-    expect(withoutLocationHtml).toContain("Dükkân açık adresini ekle →");
-    expect(withoutLocationHtml).toContain('href="/v/mercan-ticaret?editor=1"');
+    expect(withoutLocationHtml).not.toContain("Dükkân açık adresini ekle");
   });
 
   it("Türkçe büyük İ/I harfleri ve birleşen nokta slugifyTR, slugUret ve blogSlugUret içinde tireye dönüşmez", () => {

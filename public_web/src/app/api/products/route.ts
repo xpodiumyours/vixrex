@@ -86,14 +86,84 @@ function finalizeOwnedJson(
   payload: Record<string, unknown>,
   yeniOturumCerez?: string,
   status = 200,
+  privateNoStore = false,
 ) {
   const res = NextResponse.json(payload, { status });
+  if (privateNoStore) res.headers.set("Cache-Control", "private, no-store");
   if (yeniOturumCerez) setOwnerSessionCookie(res, yeniOturumCerez);
   return res;
 }
 
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get("slug")?.trim() || "";
+  const alisFiyatlariIstegi = request.nextUrl.searchParams.get("alisFiyatlari") === "1";
+  if (alisFiyatlariIstegi) {
+    if (!slug) {
+      return NextResponse.json(
+        { hata: "Vitrin zorunludur." },
+        { status: 422, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    const owned = await ownerContext(slug, request);
+    if (!owned) {
+      return NextResponse.json(
+        { hata: "Oturumun geçersiz veya süresi dolmuş." },
+        { status: 401, headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    const alisFiyatlari: Record<string, number> = {};
+    const tutarEkle = (urunIdHam: unknown, tutarHam: unknown) => {
+      const urunId = typeof urunIdHam === "string" ? urunIdHam.trim() : "";
+      const tutar = typeof tutarHam === "number" ? tutarHam : Number(tutarHam);
+      if (!urunId || !Number.isFinite(tutar) || tutar <= 0) return;
+      const onceki = alisFiyatlari[urunId];
+      if (onceki === undefined || tutar > onceki) {
+        alisFiyatlari[urunId] = tutar;
+      }
+    };
+
+    const [{ data: cekmeceKayitlari }, { data: faturaIsleri }] = await Promise.all([
+      owned.admin
+        .from("product_purchase_prices")
+        .select("product_id,amount")
+        .eq("store_id", owned.store.id),
+      owned.admin
+        .from("invoice_jobs")
+        .select("id")
+        .eq("store_id", owned.store.id),
+    ]);
+
+    for (const kayit of cekmeceKayitlari ?? []) {
+      tutarEkle(
+        (kayit as { product_id?: unknown }).product_id,
+        (kayit as { amount?: unknown }).amount,
+      );
+    }
+
+    const islemIdleri = (faturaIsleri ?? [])
+      .map((is) => (typeof (is as { id?: unknown }).id === "string" ? (is as { id: string }).id.trim() : ""))
+      .filter(Boolean);
+
+    const cekmeceUrunIdleri = new Set(Object.keys(alisFiyatlari));
+
+    if (islemIdleri.length > 0) {
+      const { data: faturaSatirlari } = await owned.admin
+        .from("invoice_job_lines")
+        .select("product_id,unit_price")
+        .in("job_id", islemIdleri)
+        .not("product_id", "is", null);
+
+      for (const satir of faturaSatirlari ?? []) {
+        const urunId = (satir as { product_id?: unknown }).product_id;
+        if (typeof urunId === "string" && !cekmeceUrunIdleri.has(urunId.trim())) {
+          tutarEkle(urunId, (satir as { unit_price?: unknown }).unit_price);
+        }
+      }
+    }
+
+    return finalizeOwnedJson({ tamam: true, alisFiyatlari }, owned.yeniOturumCerez, 200, true);
+  }
+
   const productId = request.nextUrl.searchParams.get("productId")?.trim() || "";
   if (!slug || !productId) {
     return NextResponse.json({ hata: "Vitrin ve ürün ID zorunludur." }, { status: 422 });
