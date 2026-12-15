@@ -106,6 +106,7 @@ export interface OwnerWorkspaceShellProps {
   taslakUrunSayisi?: number;
   faturaKurulumModu?: boolean;
   yeniYayinlandi?: boolean;
+  urunler?: ReadonlyArray<{ category?: string | null; kategori?: string | null; name?: string | null }>;
 }
 
 export default function OwnerWorkspaceShell({
@@ -123,6 +124,7 @@ export default function OwnerWorkspaceShell({
   taslakUrunSayisi = 0,
   faturaKurulumModu = false,
   yeniYayinlandi = false,
+  urunler = [],
   ...vitrinProps
 }: OwnerWorkspaceShellProps) {
   const [sessionSecondsLeft, setSessionSecondsLeft] = useState<number | null>(null);
@@ -314,6 +316,7 @@ export default function OwnerWorkspaceShell({
         campaignBanner={campaignBanner ?? null}
         marketplaceLinks={(vitrinProps.marketplaceLinks ?? []).map((m) => ({ id: m.id ?? '', platform: m.platform ?? '', url: m.url ?? '', subtitle: m.subtitle ?? '' }))}
         galleryItems={(vitrinProps.galleryItems ?? []).map((g) => ({ id: g.id || '', imageUrl: g.imageUrl || '', title: g.title || '' }))}
+        urunler={urunler}
       />
     </>
   );

@@ -16,6 +16,7 @@ import {
   indirUrunGorselBayti,
   VARSAYILAN_GORSEL_ZAMAN_ASIMI_MS,
 } from "@/lib/urunGorselIndir";
+import { gercekUrunGorseliMiDogrula, type UrunGorseliKararIstegi } from "@/lib/faturaPriz";
 
 export { hostGuvenliMi };
 
@@ -44,6 +45,10 @@ export interface GorselBagimliliklari {
   resolveHost?: (hostname: string) => Promise<string[]>;
   kaynakSayfa?: string;
   zamanAsimiMs?: number;
+  kararIstemcisi?: UrunGorseliKararIstegi;
+  geminiApiKey?: string;
+  urunAdi?: string;
+  renk?: string;
 }
 
 export interface HazirlananGorsel {
@@ -279,6 +284,25 @@ export async function kaynakGorselleriniHazirla(args: {
     if (!kontrol.tamam || !kontrol.bayt || !kontrol.tur) {
       const sebep = kontrol.sebep ?? "acilmadi";
       return { durum: "red", red: { kaynakGorsel: aday, sebep }, altyapi: sebep === "erisilemedi" };
+    }
+
+    const karar = await gercekUrunGorseliMiDogrula({
+      buffer: Buffer.from(kontrol.bayt),
+      mimeType: kontrol.tur,
+      ...(args.bagimliliklar?.urunAdi ? { urunAdi: args.bagimliliklar.urunAdi } : {}),
+      ...(args.bagimliliklar?.renk ? { renk: args.bagimliliklar.renk } : {}),
+      ...(args.bagimliliklar?.geminiApiKey ? { apiKey: args.bagimliliklar.geminiApiKey } : {}),
+      ...(args.bagimliliklar?.kararIstemcisi ? { client: args.bagimliliklar.kararIstemcisi } : {}),
+    });
+    if (!karar.gecerli) {
+      return {
+        durum: "red",
+        red: { kaynakGorsel: aday, sebep: "logo-veya-yer-tutucu" },
+        altyapi: false,
+      };
+    }
+    if (karar.atlandi) {
+      console.warn("[faturaGorsel] Görsel logo kararı atlandı, görsel doğrulanmadan geçti:", aday);
     }
 
     const uzanti = gorselUzantisiSec(kontrol.tur);

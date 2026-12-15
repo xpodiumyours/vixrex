@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { kaynakGorseliniDogrula, kaynakGorselleriniHazirla } from "@/lib/faturaGorsel";
 import { gorselDepoyaYukle, r2Yapilandirmasi } from "@/lib/gorselDepo";
+import type { UrunGorseliKararIstegi } from "@/lib/faturaPriz";
 
 const resolveHost = async () => ["8.8.8.8"];
 
@@ -156,6 +157,130 @@ describe("kaynak görsellerini kendi depomuza alma", () => {
     expect(sonuc.gorseller).toHaveLength(0);
     expect(sonuc.altyapiSorunu).toBe(true);
     expect(sonuc.reddedilenler[0].sebep).toBe("depoya-yazilamadi");
+  });
+});
+
+describe("Decisions logo kararı depoya yüklemeden önce eler", () => {
+  type KararGovdesi = Parameters<UrunGorseliKararIstegi["decisions"]["create"]>[0];
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function r2Kapat() {
+    vi.stubEnv("R2_ACCOUNT_ID", "");
+    vi.stubEnv("R2_ACCESS_KEY_ID", "");
+    vi.stubEnv("R2_SECRET_ACCESS_KEY", "");
+    vi.stubEnv("R2_BUCKET_NAME", "");
+    vi.stubEnv("R2_PUBLIC_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_R2_PUBLIC_URL", "");
+  }
+
+  function depoSayaci() {
+    const yuklenen: string[] = [];
+    return {
+      yuklenen,
+      admin: {
+        storage: {
+          from: () => ({
+            upload: async (yol: string) => {
+              yuklenen.push(yol);
+              return { error: null };
+            },
+            getPublicUrl: (yol: string) => ({ data: { publicUrl: `https://depo.example/${yol}` } }),
+          }),
+        },
+      },
+    };
+  }
+
+  function kararIstemcisiKur(noulVer: (baytBase64: string) => number) {
+    const create = vi.fn(async (govde: KararGovdesi) => {
+      const blok = govde.input.find((oge) => oge.type === "image");
+      const data = blok?.type === "image" ? blok.data : "";
+      return { answers: { gercek_urun_gorseli: { type: "noul", noul: noulVer(data) } } };
+    });
+    const istemci = { decisions: { create } } as UrunGorseliKararIstegi;
+    return { create, istemci };
+  }
+
+  it("Seher Mensucat logosu (noul 0.08) tek adayken depoya hiç yazılmaz ve satır görselsiz kalır", async () => {
+    r2Kapat();
+    const logo = "https://firma.example/Seher-Mensucat-logo.jpg";
+    const { admin, yuklenen } = depoSayaci();
+    const { istemci, create } = kararIstemcisiKur(() => 0.08);
+
+    const sonuc = await kaynakGorselleriniHazirla({
+      admin,
+      slug: "deneme-vitrin",
+      kaynakSayfa: "https://firma.example/",
+      adaylar: [logo],
+      bagimliliklar: {
+        fetcher: fetcherIle({ [logo]: { govde: await fotograf(800, 800) } }),
+        resolveHost,
+        kararIstemcisi: istemci,
+      },
+    });
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(sonuc.gorseller).toHaveLength(0);
+    expect(sonuc.reddedilenler).toEqual([{ kaynakGorsel: logo, sebep: "logo-veya-yer-tutucu" }]);
+    expect(sonuc.altyapiSorunu).toBe(false);
+    expect(yuklenen).toEqual([]);
+  });
+
+  it("logo elenirken sonraki gerçek ürün fotoğrafı (noul 0.94) depoya yazılır", async () => {
+    r2Kapat();
+    const logo = "https://firma.example/Seher-Mensucat-logo.jpg";
+    const urun = "https://firma.example/urun/fanila.jpg";
+    const logoBayt = await fotograf(600, 600);
+    const urunBayt = await fotograf(1000, 1000);
+    const { admin, yuklenen } = depoSayaci();
+    const { istemci, create } = kararIstemcisiKur((data) =>
+      data === logoBayt.toString("base64") ? 0.08 : 0.94,
+    );
+
+    const sonuc = await kaynakGorselleriniHazirla({
+      admin,
+      slug: "deneme-vitrin",
+      kaynakSayfa: "https://firma.example/urun/fanila",
+      adaylar: [logo, urun],
+      bagimliliklar: {
+        fetcher: fetcherIle({
+          [logo]: { govde: logoBayt },
+          [urun]: { govde: urunBayt },
+        }),
+        resolveHost,
+        kararIstemcisi: istemci,
+      },
+    });
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(sonuc.gorseller).toHaveLength(1);
+    expect(sonuc.gorseller[0].kaynakGorsel).toBe(urun);
+    expect(sonuc.reddedilenler).toEqual([{ kaynakGorsel: logo, sebep: "logo-veya-yer-tutucu" }]);
+    expect(yuklenen).toHaveLength(1);
+  });
+
+  it("karar istemcisi yokken mevcut akış aynen depoya yazar", async () => {
+    r2Kapat();
+    const urun = "https://firma.example/urun/ceket.jpg";
+    const { admin, yuklenen } = depoSayaci();
+
+    const sonuc = await kaynakGorselleriniHazirla({
+      admin,
+      slug: "deneme-vitrin",
+      kaynakSayfa: "https://firma.example/urun/ceket",
+      adaylar: [urun],
+      bagimliliklar: {
+        fetcher: fetcherIle({ [urun]: { govde: await fotograf(900, 900) } }),
+        resolveHost,
+      },
+    });
+
+    expect(sonuc.gorseller).toHaveLength(1);
+    expect(sonuc.reddedilenler).toEqual([]);
+    expect(yuklenen).toHaveLength(1);
   });
 });
 

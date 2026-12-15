@@ -970,9 +970,9 @@ export function buildProductCardFacts(args: {
   const resmiKaynak = resmiKaynakBilgisi(metadata);
   const resmiKatalogRozeti =
     resmiKaynak && gtin
-      ? "Resmi Üretici Kataloğu / GS1"
+      ? "Üretici Katalog Eşleşmesi · GTIN"
       : resmiKaynak
-        ? "Resmi Üretici Kataloğu"
+        ? "Üretici Katalog Eşleşmesi"
         : gtin
           ? "GS1 GTIN"
           : null;

@@ -148,6 +148,29 @@ export function kartStokAdimiHesapla(
   return Math.max(0, Math.floor(taban + delta));
 }
 
+export const URUN_YAYINLANAMADI_MESAJI = "Ürün yayınlanamadı. Tekrar dene.";
+export const URUN_TASLAK_KALDI_MESAJI = "Ürün taslak kaldı.";
+export const URUN_VITRINDE_GORUNUYOR_MESAJI = "Ürün vitrinde görünüyor.";
+export const YAYIN_KAYDI_ALINDI_MESAJI = "Yayın kaydı alındı. Tüketici görünümü doğrulanamadı.";
+
+export function topluYayinSonucMesaji({
+  basarili,
+  basarisiz,
+  ilkHataMesaji,
+}: {
+  basarili: number;
+  basarisiz: number;
+  ilkHataMesaji?: string | null;
+}): string {
+  if (basarili > 0 && basarisiz === 0) {
+    return `${basarili} hazır taslak ürün yayınlandı.`;
+  }
+  if (basarili > 0) {
+    return `${basarili} ürün yayınlandı, ${basarisiz} ürün yayınlanamadı${ilkHataMesaji ? `: ${ilkHataMesaji}` : "."}`;
+  }
+  return ilkHataMesaji || "Hazır taslaklar yayınlanamadı. Tekrar dene.";
+}
+
 export type KartAnaAksiyonu = "fatura-yayinla" | "duzenle" | "yayinda";
 
 export function kartAnaAksiyonu(
@@ -357,7 +380,7 @@ export function OwnerProductManager({
   const [filterText, setFilterText] = useState("");
   const [filterCategory, setFilterCategory] = useState<string>("");
   const [yalnizTaslak, setYalnizTaslak] = useState(false);
-  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [publishingIds, setPublishingIds] = useState<Set<string>>(new Set());
   const [dragId, setDragId] = useState<string | null>(null);
   const [fiyatTaslaklari, setFiyatTaslaklari] = useState<Record<string, string>>({});
   const [stokTaslaklari, setStokTaslaklari] = useState<Record<string, number>>({});
@@ -365,8 +388,9 @@ export function OwnerProductManager({
   const [acikMenuId, setAcikMenuId] = useState<string | null>(null);
   const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
   const [vitrinTaslakHazir, setVitrinTaslakHazir] = useState(false);
+  const [topluYayinSuruyor, setTopluYayinSuruyor] = useState(false);
   const fiyatKayitIslemleriRef = useRef<Map<string, Promise<boolean>>>(new Map());
-  const yayinKilidiRef = useRef<string | null>(null);
+  const yayinKilidiSetRef = useRef<Set<string>>(new Set());
   const vitrinYenilemeKilidiRef = useRef(false);
 
   useEffect(() => {
@@ -629,7 +653,7 @@ export function OwnerProductManager({
   async function kartFiyatKaydet(product: OwnerProduct): Promise<boolean> {
     const devamEden = fiyatKayitIslemleriRef.current.get(product.id);
     if (devamEden) return devamEden;
-    if (yayinKilidiRef.current === product.id || publishingId === product.id) return false;
+    if (yayinKilidiSetRef.current.has(product.id) || publishingIds.has(product.id)) return false;
     if (satirGuncellenenId === product.id) return false;
     if (!Object.hasOwn(fiyatTaslaklari, product.id)) return true;
     const taslak = fiyatTaslaklari[product.id];
@@ -713,7 +737,7 @@ export function OwnerProductManager({
   }
 
   async function kartOnaylaVeYayinla(product: OwnerProduct) {
-    if (yayinKilidiRef.current || publishingId) return;
+    if (yayinKilidiSetRef.current.has(product.id) || publishingIds.has(product.id)) return;
     const fiyatTamam = await kartFiyatKaydet(product);
     if (!fiyatTamam) return;
     await urunYayinla(product);
@@ -856,12 +880,16 @@ export function OwnerProductManager({
 
   // APK'deki menüdeki "Yayınla" ile AYNI kapı: /api/fatura-yayinla sunucuda
   // kartı yeniden okur, kapılar kapalıysa ürün taslak kalır.
-  async function urunYayinla(product: OwnerProduct) {
-    if (publishingId || yayinKilidiRef.current) return;
-    yayinKilidiRef.current = product.id;
+  async function urunYayinla(product: OwnerProduct): Promise<string | null> {
+    if (yayinKilidiSetRef.current.has(product.id)) return URUN_YAYINLANAMADI_MESAJI;
+    yayinKilidiSetRef.current.add(product.id);
     setError("");
     setSuccess("");
-    setPublishingId(product.id);
+    setPublishingIds((onceki) => {
+      const sonraki = new Set(onceki);
+      sonraki.add(product.id);
+      return sonraki;
+    });
     try {
       const cevap = await sahipFetch("/api/fatura-yayinla", {
         method: "POST",
@@ -870,35 +898,94 @@ export function OwnerProductManager({
       });
       const govde = await cevap.json().catch(() => null);
       if (!cevap.ok) {
-        setError(responseError(govde, "Ürün yayınlanamadı. Tekrar dene."));
-        return;
+        const mesaj = responseError(govde, URUN_YAYINLANAMADI_MESAJI);
+        setError(mesaj);
+        return mesaj;
       }
       const satirlar = (
         Array.isArray(govde?.satirlar) ? govde.satirlar : []
       ) as Array<{ id?: string; durum?: string; sebep?: string }>;
-      const satir = satirlar.find((s) => s.id === product.id);
+      const satir = satirlar.find((item) => item.id === product.id);
       if (!satir || satir.durum !== "yayinda") {
-        setError(
+        const mesaj =
           satirlar.length === 0
-            ? "Ürün taslak kaldı."
-            : (satir?.sebep ?? "Ürün taslak kaldı."),
-        );
-        return;
+            ? URUN_TASLAK_KALDI_MESAJI
+            : (satir?.sebep ?? URUN_TASLAK_KALDI_MESAJI);
+        setError(mesaj);
+        return mesaj;
       }
       await refreshAll();
       setSuccess(
         govde?.tuketiciDogrulamasi === "tamam"
-          ? "Ürün vitrinde görünüyor."
-          : "Yayın kaydı alındı. Tüketici görünümü doğrulanamadı.",
+          ? URUN_VITRINDE_GORUNUYOR_MESAJI
+          : YAYIN_KAYDI_ALINDI_MESAJI,
       );
+      return null;
     } catch {
-      setError("Ürün yayınlanamadı. Tekrar dene.");
+      const mesaj = URUN_YAYINLANAMADI_MESAJI;
+      setError(mesaj);
+      return mesaj;
     } finally {
-      yayinKilidiRef.current = null;
-      setPublishingId(null);
+      yayinKilidiSetRef.current.delete(product.id);
+      setPublishingIds((onceki) => {
+        const sonraki = new Set(onceki);
+        sonraki.delete(product.id);
+        return sonraki;
+      });
     }
   }
 
+  function yayinlanabilirHazirTaslakMi(p: OwnerProduct): boolean {
+    if (p.is_visible !== false) return false;
+    if (p.source_type !== "invoice") return false;
+    const hizmetSablonu = p.product_categories?.product_template_key === "service";
+    const gorselVar = (p.image_urls ?? []).some((u) => typeof u === "string" && u.trim().length > 0);
+    if (!gorselVar && !hizmetSablonu) return false;
+    const fiyatKaynak = Object.hasOwn(fiyatTaslaklari, p.id) ? fiyatTaslaklari[p.id] : (p.price_text ?? "");
+    return kartSatisFiyatiHazirla(fiyatKaynak, p.price_text ?? "").gecerli;
+  }
+
+  async function hazirTaslaklariTopluYayinla() {
+    if (topluYayinSuruyor) return;
+    const adaylar = products.filter(yayinlanabilirHazirTaslakMi);
+    if (adaylar.length === 0) return;
+    setTopluYayinSuruyor(true);
+    setError("");
+    setSuccess("");
+    let basarili = 0;
+    let basarisiz = 0;
+    let ilkHataMesaji = "";
+    for (const urun of adaylar) {
+      if (yayinKilidiSetRef.current.has(urun.id) || publishingIds.has(urun.id)) continue;
+      const fiyatTamam = await kartFiyatKaydet(urun);
+      if (!fiyatTamam) {
+        basarisiz += 1;
+        if (!ilkHataMesaji) ilkHataMesaji = "Geçerli bir satış fiyatı girin (0'dan büyük olmalı).";
+        continue;
+      }
+      const yayinHatasi = await urunYayinla(urun);
+      if (!yayinHatasi) {
+        basarili += 1;
+      } else {
+        basarisiz += 1;
+        if (!ilkHataMesaji) ilkHataMesaji = yayinHatasi;
+      }
+    }
+    setTopluYayinSuruyor(false);
+    if (basarili > 0 && basarisiz === 0) {
+      setSuccess(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
+    } else if (basarili > 0) {
+      setSuccess("");
+      setError(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
+    } else if (basarisiz > 0) {
+      setSuccess("");
+      setError(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
+    }
+  }
+
+  const hazirTaslaklar = products.filter(yayinlanabilirHazirTaslakMi);
+  const hazirTaslakSayisi = hazirTaslaklar.length;
+  const topluYayinGoster = hazirTaslakSayisi >= 2 || (yalnizTaslak && hazirTaslakSayisi >= 1);
   const gorunurUrunVar = products.some((p) => p.is_active !== false && p.is_visible === true);
   const vitrinYenileGoster = storePublished !== false && Boolean(storeSlug) && gorunurUrunVar;
 
@@ -980,6 +1067,16 @@ export function OwnerProductManager({
         <div className="flex flex-wrap gap-2">
           <button type="button" className="owner-button-secondary" onClick={secimModunuDegistir} disabled={busy}>{secimModu ? "Vazgeç" : "Seç"}</button>
           <button type="button" className="owner-button-secondary" onClick={() => setKategoriAcik(true)} disabled={busy}>Kategoriler</button>
+          {topluYayinGoster ? (
+            <button
+              type="button"
+              onClick={() => { void hazirTaslaklariTopluYayinla(); }}
+              disabled={busy || topluYayinSuruyor || hazirTaslakSayisi === 0}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#147DFF] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#147DFF]/90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {topluYayinSuruyor ? "Yayınlanıyor…" : `Hazır Taslakları Yayınla (${hazirTaslakSayisi})`}
+            </button>
+          ) : null}
         </div>
       </div>
       ) : null}
@@ -1326,10 +1423,10 @@ export function OwnerProductManager({
                               e.stopPropagation();
                               void kartOnaylaVeYayinla(product);
                             }}
-                            disabled={busy || satirIslemde || publishingId === product.id}
+                            disabled={busy || satirIslemde || publishingIds.has(product.id)}
                             className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#147DFF] px-3 py-2 text-[13.5px] font-bold tracking-[0.01em] text-white shadow-sm transition hover:bg-[#147DFF]/90 disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            {publishingId === product.id ? "Yayınlanıyor…" : "Yayınla"}
+                            {publishingIds.has(product.id) ? "Yayınlanıyor…" : "Yayınla"}
                           </button>
                         ) : anaAksiyon === "duzenle" ? (
                           <button

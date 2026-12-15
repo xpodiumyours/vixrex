@@ -17,8 +17,13 @@ vi.mock("react", async (importOriginal) => {
 
 import {
   OwnerProductManager,
+  URUN_TASLAK_KALDI_MESAJI,
+  URUN_VITRINDE_GORUNUYOR_MESAJI,
+  URUN_YAYINLANAMADI_MESAJI,
+  YAYIN_KAYDI_ALINDI_MESAJI,
   kartSatisFiyatiHazirla,
   kartStokAdimiHesapla,
+  topluYayinSonucMesaji,
   type OwnerProduct,
 } from "@/components/owner/OwnerProductManager";
 import InvoiceToProducts from "@/components/owner/InvoiceToProducts";
@@ -252,5 +257,111 @@ describe("InvoiceToProducts okunuyor okuma ekrani", () => {
     expect(html).not.toContain("fatura-adim-ray");
     expect(html).not.toContain("fatura-hologram-kart");
     expect(html).not.toContain("fatura-sayac");
+  });
+});
+
+
+describe("OwnerProductManager toplu yayin ve kart bazli kilit", () => {
+  it("fiyatli hazir taslaklar varken toplu yayin butonunu gosterir", () => {
+    const html = renderKartYonetimi([
+      { ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "100 TL" },
+      { ...FATURA_URUNU, id: "d2", is_visible: false, price_text: "200 TL" },
+    ]);
+    expect(html).toContain("Hazır Taslakları Yayınla (2)");
+  });
+
+  it("yalniz taslaklar gorunumunde tek fiyatli taslakta toplu yayin butonunu gosterir", () => {
+    const html = renderKartYonetimi(
+      [{ ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "100 TL" }],
+      { 18: true },
+    );
+    expect(html).toContain("Hazır Taslakları Yayınla (1)");
+  });
+
+  it("fiyatsiz taslagi toplu yayin sayisina dahil etmez", () => {
+    const html = renderKartYonetimi([
+      { ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "100 TL" },
+      { ...FATURA_URUNU, id: "d2", is_visible: false, price_text: "" },
+    ]);
+    expect(html).not.toContain("Hazır Taslakları Yayınla");
+  });
+
+  it("gorselsiz veya source_type invoice olmayan taslaklar toplu yayin sayacina girmez", () => {
+    const html = renderKartYonetimi([
+      { ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "100 TL", image_urls: [] },
+      { ...FATURA_URUNU, id: "d2", is_visible: false, price_text: "100 TL", source_type: "manual" },
+      { ...FATURA_URUNU, id: "d3", is_visible: false, price_text: "100 TL" },
+      { ...FATURA_URUNU, id: "d4", is_visible: false, price_text: "100 TL" },
+    ]);
+    expect(html).toContain("Hazır Taslakları Yayınla (2)");
+    expect(html).not.toContain("Hazır Taslakları Yayınla (4)");
+  });
+
+  it("fiyatTaslaklari girilmis taslakla toplu yayin sayacina girer", () => {
+    const html = renderKartYonetimi(
+      [
+        { ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "" },
+        { ...FATURA_URUNU, id: "d2", is_visible: false, price_text: "100 TL" },
+      ],
+      { 21: { d1: "250 TL" } },
+    );
+    expect(html).toContain("Hazır Taslakları Yayınla (2)");
+  });
+
+  it("bir kart yayinlanirken diger kartin yayinla butonu tiklanabilir kalir", () => {
+    const html = renderKartYonetimi(
+      [
+        { ...FATURA_URUNU, id: "d1", is_visible: false, price_text: "100 TL" },
+        { ...FATURA_URUNU, id: "d2", is_visible: false, price_text: "200 TL" },
+        { ...FATURA_URUNU, id: "d3", is_visible: false, price_text: "300 TL" },
+      ],
+      { 19: new Set(["d1"]) },
+    );
+    expect(html).toContain("Yayınlanıyor…");
+    const yayinlaSayisi = (html.match(/>Yayınla</g) ?? []).length;
+    expect(yayinlaSayisi).toBe(2);
+  });
+});
+
+describe("topluYayinSonucMesaji gercek davranisi", () => {
+  it("tam basarisizlikta sunucu hata mesajini ezilmeden korur", () => {
+    expect(
+      topluYayinSonucMesaji({ basarili: 0, basarisiz: 2, ilkHataMesaji: "Görsel doğrulanamadı" }),
+    ).toBe("Görsel doğrulanamadı");
+  });
+
+  it("kismi basarida sayilari ve ilk hatayi temiz Turkce UTF-8 ile dondurur", () => {
+    const mesaj = topluYayinSonucMesaji({
+      basarili: 4,
+      basarisiz: 2,
+      ilkHataMesaji: "Fiyat eksik",
+    });
+    expect(mesaj).toBe("4 ürün yayınlandı, 2 ürün yayınlanamadı: Fiyat eksik");
+    expect(mesaj).toContain("ü");
+    expect(mesaj).not.toContain("?");
+  });
+
+  it("varsayilan yayin durum metinleri temiz Turkce UTF-8 tutar", () => {
+    expect(URUN_YAYINLANAMADI_MESAJI).toBe("Ürün yayınlanamadı. Tekrar dene.");
+    expect(URUN_TASLAK_KALDI_MESAJI).toBe("Ürün taslak kaldı.");
+    expect(URUN_VITRINDE_GORUNUYOR_MESAJI).toBe("Ürün vitrinde görünüyor.");
+    expect(YAYIN_KAYDI_ALINDI_MESAJI).toBe("Yayın kaydı alındı. Tüketici görünümü doğrulanamadı.");
+    for (const mesaj of [
+      URUN_YAYINLANAMADI_MESAJI,
+      URUN_TASLAK_KALDI_MESAJI,
+      URUN_VITRINDE_GORUNUYOR_MESAJI,
+      YAYIN_KAYDI_ALINDI_MESAJI,
+    ]) {
+      expect(mesaj).not.toContain("?");
+    }
+    const tumMetin = [
+      URUN_YAYINLANAMADI_MESAJI,
+      URUN_TASLAK_KALDI_MESAJI,
+      URUN_VITRINDE_GORUNUYOR_MESAJI,
+      YAYIN_KAYDI_ALINDI_MESAJI,
+    ].join(" ");
+    for (const karakter of ["ü", "ğ", "ı", "ö"]) {
+      expect(tumMetin).toContain(karakter);
+    }
   });
 });

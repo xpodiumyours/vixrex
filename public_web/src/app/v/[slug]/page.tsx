@@ -1033,6 +1033,7 @@ export default async function StorePage(props: PageProps) {
           initialAssistantConversationId={assistantHistory.conversationId}
           isDemo={Boolean(store.is_demo)}
           guestSessionRenewed={guestSessionRenewed}
+          urunler={visibleProducts}
         />
       ) : null}
     </>

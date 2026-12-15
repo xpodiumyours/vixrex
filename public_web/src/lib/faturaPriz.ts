@@ -31,6 +31,7 @@ export {
 export const GOOGLE_ARAMA_SORGU_BIRIM_USD = 0.014;
 export const GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA = 5_000;
 const GEMINI_INTERACTION_SILME_ZAMAN_ASIMI_MS = 10_000;
+const URUN_GORSELI_KARAR_ZAMAN_ASIMI_MS = 12_000;
 
 function maskeliHataMesaji(hata: unknown): string {
   const ham = hata instanceof Error ? hata.message : String(hata ?? "");
@@ -171,7 +172,7 @@ const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
   "Kural 32 (Ticari Sır Kalkanı): Üretici/toptancı ve esnaf VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarası, seri, tarih/saat, irsaliye, özel iskonto ve vade/çek/dipnot gibi ticari sırları kesinlikle yok say ve hiçbir metin alanında yer verme. Ürünün birim alış fiyatını sayısal değerle unit_price alanına, KDV hariç ara toplamı subtotal_amount, KDV tutarını vat_amount ve genel toplamı total_amount alanına yaz (yazmıyorsa null); alış fiyatını title veya short_description içine yazma.",
   "Kural 1 (Yalnızca Resmî Üretici veya Tek-Marka Resmî Mağaza): official_domain, official_product_url, selected_image_url ve image_urls alanlarını yalnızca Google Search ve url_context ile doğruladığın resmî üretici sitesinden veya markanın kendi resmî tek-marka online mağazasından seç; resmî sayfanın kullandığı ürün fotoğrafı CDN URL'lerini (// ile başlayanları https:// yaparak) koru. Pazaryeri, çok markalı rakip dükkân, toptancı, blog veya fiyat karşılaştırma sitelerini kesinlikle reddet.",
   "Kural 2 (Resmî Ürün veya Resmî Seri/Katalog Alt Sayfası): Ürünün tekil detay sayfası varsa onu, üretici ürünleri renk/kod bazında tek bir resmî seri veya ürün grubu katalog alt sayfasında sunuyorsa o resmî seri/katalog alt sayfasını official_product_url alanına yaz. Kök ana sayfayı (https://firma.com/) veya doğrulanmamış tahmini URL'yi asla yazma; doğrulanamazsa null bırak.",
-  "Kural 3 (Aynı Resmî Sayfadan 1–3 Orijinal Ürün Görseli): Doğrulanan aynı resmî ürün sayfasında 1 gerçek ürün fotoğrafı varsa o 1 fotoğrafı, 2 fotoğraf varsa 2 fotoğrafı, 3 veya daha fazla fotoğraf varsa en fazla 3 farklı ürün açısı fotoğrafını (1. ana fotoğraf + varsa 2. ve 3. farklı açı/galeri fotoğrafı) URL'sine hiç müdahale etmeden orijinal tam https:// adresiyle (// ile başlayanları https:// tamamlayarak) image_urls dizisine, 1. ana fotoğrafı selected_image_url alanına yaz. Ürünün resmi sayfasında yalnızca tek bir fotoğraf varsa o tek fotoğrafı mutlaka döndür; 3 fotoğraf yok diye tek fotoğrafı asla atlama veya boş bırakma. Logo, favicon, banner, ikon, SVG/ICO ve başka ürün fotoğraflarını seçme; gerçek ürün fotoğrafı hiç yoksa selected_image_url alanını null ve image_urls alanını [] döndür.",
+  "Kural 3 (Aynı Resmî Sayfadan 1–3 Orijinal Ürün Görseli): Doğrulanan aynı resmî ürün sayfasında 1 gerçek ürün fotoğrafı varsa o 1 fotoğrafı, 2 fotoğraf varsa 2 fotoğrafı, 3 veya daha fazla fotoğraf varsa en fazla 3 farklı ürün açısı fotoğrafını (1. ana fotoğraf + varsa 2. ve 3. farklı açı/galeri fotoğrafı) URL'sine hiç müdahale etmeden orijinal tam https:// adresiyle (// ile başlayanları https:// tamamlayarak) image_urls dizisine, 1. ana fotoğrafı selected_image_url alanına yaz. Ürünün resmi sayfasında yalnızca tek bir fotoğraf varsa o tek fotoğrafı mutlaka döndür; 3 fotoğraf yok diye tek fotoğrafı asla atlama veya boş bırakma. Logo, favicon, banner, ikon, SVG/ICO ve başka ürün fotoğraflarını seçme; sayfa üstündeki şirket veya fabrika logosunu (header/brand/logo alanındaki görselleri, dosya adı UUID biçiminde olsa bile) ve site başlık banner'ını image_urls içine alma; aynı sayfada yüksek çözünürlüklü orijinal ürün görseli (ör. 1080) varken image_180 gibi düşük çözünürlüklü küçük önizleme varyantını seçme, sayfadaki tam boy orijinal ürün görseli URL'sini yaz; faturadaki renk bilgisinden (ör. 750 SİYAH) farklı renkteki varyant fotoğrafını seçme; gerçek ürün fotoğrafı hiç yoksa selected_image_url alanını null ve image_urls alanını [] döndür.",
 ].join("\n");
 
 const GOOGLE_FATURA_GIRIS_METNI =
@@ -183,6 +184,114 @@ export function googleFaturaUrunKartiIstemi(): string {
   const ekTalimat = (process.env.GEMINI_FATURA_EK_TALIMAT || "").trim();
   return ekTalimat ? `${temel}\n${ekTalimat}` : temel;
 }
+
+export interface UrunGorseliKararIstegi {
+  decisions: {
+    create: (
+      body: {
+        model: string;
+        input: Array<
+          | { type: "image"; data: string; mime_type: string }
+          | { type: "text"; text: string }
+        >;
+        questions: { gercek_urun_gorseli: { type: "noul"; instructions: string } };
+        api_version?: string;
+      },
+      options?: { timeout_ms?: number; fetch_options?: { signal?: AbortSignal } },
+    ) => Promise<{ answers?: { gercek_urun_gorseli?: { type?: unknown; noul?: unknown } } }>;
+  };
+}
+
+export interface UrunGorseliDogrulamaGirdisi {
+  buffer: Buffer | Uint8Array;
+  mimeType: string;
+  urunAdi?: string;
+  renk?: string;
+  apiKey?: string;
+  client?: UrunGorseliKararIstegi;
+}
+
+export interface UrunGorseliKararSonucu {
+  gecerli: boolean;
+  olasilik?: number;
+  neden?: string;
+  atlandi?: boolean;
+}
+
+export async function gercekUrunGorseliMiDogrula(
+  girdi: UrunGorseliDogrulamaGirdisi,
+): Promise<UrunGorseliKararSonucu> {
+  const bayt = girdi.buffer ? Buffer.from(girdi.buffer) : Buffer.alloc(0);
+  if (bayt.byteLength === 0) {
+    console.warn("[faturaPriz] Ürün görseli kararı atlandı: görsel baytı boş");
+    return { gecerli: true, atlandi: true };
+  }
+  let istemci = girdi.client;
+  if (!istemci) {
+    const anahtar = (girdi.apiKey ?? "").trim() || geminiPrizAnahtari();
+    if (!anahtar) {
+      console.warn("[faturaPriz] Ürün görseli kararı atlandı: Gemini anahtarı yok");
+      return { gecerli: true, atlandi: true };
+    }
+    istemci = new GoogleGenAI({
+      apiKey: anahtar,
+      apiVersion: "v1beta",
+    }) as UrunGorseliKararIstegi;
+  }
+  if (typeof istemci.decisions?.create !== "function") {
+    console.warn("[faturaPriz] Ürün görseli kararı atlandı: Decisions istemcisi yok");
+    return { gecerli: true, atlandi: true };
+  }
+  const urunDetayi = [
+    (girdi.urunAdi ?? "").trim() ? `Ürün adı: ${girdi.urunAdi!.trim()}` : "",
+    (girdi.renk ?? "").trim() ? `Renk: ${girdi.renk!.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join(". ");
+  const metin = urunDetayi
+    ? `Bu görsel şu ürün içindir: ${urunDetayi}. Bu görselin fiziksel ürünün kendisini gösteren gerçek bir ürün fotoğrafı olup olmadığını değerlendir.`
+    : "Bu görselin fiziksel ürünün kendisini gösteren gerçek bir ürün fotoğrafı olup olmadığını değerlendir.";
+  try {
+    const yanit = await istemci.decisions.create(
+      {
+        model: "gemini-decision-1",
+        input: [
+          {
+            type: "image",
+            data: bayt.toString("base64"),
+            mime_type: (girdi.mimeType ?? "").trim() || "image/jpeg",
+          },
+          { type: "text", text: metin },
+        ],
+        questions: {
+          gercek_urun_gorseli: {
+            type: "noul",
+            instructions:
+              "Bu görsel fiziksel ürünün kendisini (giysi, eşya, ambalajlı ürün vb.) gösteren gerçek bir ürün fotoğrafı mıdır? Eğer görsel yalnızca bir marka/şirket/fabrika logosu, yazılı logo (wordmark), site başlık banner'ı, ikon, rozet veya yer tutucu grafik ise HAYIR; gerçek ürün fotoğrafıysa EVET.",
+          },
+        },
+        api_version: "v1beta",
+      },
+      {
+        timeout_ms: URUN_GORSELI_KARAR_ZAMAN_ASIMI_MS,
+        fetch_options: { signal: AbortSignal.timeout(URUN_GORSELI_KARAR_ZAMAN_ASIMI_MS) },
+      },
+    );
+    const cevap = yanit?.answers?.gercek_urun_gorseli;
+    if (cevap?.type === "noul" && typeof cevap.noul === "number" && Number.isFinite(cevap.noul)) {
+      return cevap.noul < 0.5
+        ? { gecerli: false, olasilik: cevap.noul, neden: "logo_veya_ikon" }
+        : { gecerli: true, olasilik: cevap.noul };
+    }
+    console.warn("[faturaPriz] Ürün görseli kararı atlandı: Decisions cevabı okunamadı");
+    return { gecerli: true, atlandi: true };
+  } catch (hata) {
+    console.warn("[faturaPriz] Ürün görseli kararı atlandı:", maskeliHataMesaji(hata));
+    return { gecerli: true, atlandi: true };
+  }
+}
+
+export const urunGorseliLogoMuKarariVer = gercekUrunGorseliMiDogrula;
 
 function metinVeyaNull(deger: unknown): string | null {
   if (typeof deger !== "string") return null;
