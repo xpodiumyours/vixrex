@@ -349,31 +349,157 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
     }
   });
 
-  it("faturaPriz veya faturaArkaPlanIslemi icinden 3. saniye onizleme ya da canli SSE adim akisi sokulurse non-zero cikisla reddeder", () => {
-    const tempRoot = createTempPublicWebCopy();
-    const arkaTarget = path.join(tempRoot, "src", "lib", "faturaArkaPlanIslemi.ts");
-    const original = fs.readFileSync(arkaTarget, "utf8");
-    fs.writeFileSync(
-      arkaTarget,
-      original.replace(/googleFaturaHizliSatirOnizle\(/g, "void("),
-      "utf8",
-    );
-    const result = runGuard(tempRoot);
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("sokulemez");
+  it("faturaPriz veya faturaArkaPlanIslemi satir limitini asarsa non-zero cikisla reddeder", () => {
+    const prizTempRoot = createTempPublicWebCopy();
+    const prizTarget = path.join(prizTempRoot, "src", "lib", "faturaPriz.ts");
+    const prizOriginal = fs.readFileSync(prizTarget, "utf8");
+    const prizEksikSatir = Math.max(1, 781 - prizOriginal.split(/\r?\n/).length);
+    fs.writeFileSync(prizTarget, `${prizOriginal}${"\n".repeat(prizEksikSatir)}export const ekPriz = 1;\n`, "utf8");
+    const prizResult = runGuard(prizTempRoot);
+    expect(prizResult.status).not.toBe(0);
+    expect(prizResult.stderr).toContain("satir limiti asildi");
+
+    const arkaTempRoot = createTempPublicWebCopy();
+    const arkaTarget = path.join(arkaTempRoot, "src", "lib", "faturaArkaPlanIslemi.ts");
+    const arkaOriginal = fs.readFileSync(arkaTarget, "utf8");
+    const arkaEksikSatir = Math.max(1, 681 - arkaOriginal.split(/\r?\n/).length);
+    fs.writeFileSync(arkaTarget, `${arkaOriginal}${"\n".repeat(arkaEksikSatir)}export const ekArka = 1;\n`, "utf8");
+    const arkaResult = runGuard(arkaTempRoot);
+    expect(arkaResult.status).not.toBe(0);
+    expect(arkaResult.stderr).toContain("satir limiti asildi");
   });
 
-  it("faturaPriz icinde thinking_level medium yapilirsa veya 4 turlu canli devam kilidi bozulursa non-zero cikisla reddeder", () => {
-    const tempRoot = createTempPublicWebCopy();
-    const prizTarget = path.join(tempRoot, "src", "lib", "faturaPriz.ts");
+  it("faturaPriz icinde her turlu thinking_level override veya deprecated response_mime_type yazilirsa reddeder", () => {
+    for (const [degisim, beklenen] of [
+      ['generation_config: { thinking_level: "low", max_output_tokens: 262144 }', "thinking_level"],
+      ['generation_config: { thinking_level: "minimal", max_output_tokens: 262144 }', "thinking_level"],
+      ['generation_config: { thinking_level: `low`, max_output_tokens: 262144 }', "thinking_level"],
+      ['generation_config: { "thinking_level": "medium", max_output_tokens: 262144 }', "thinking_level"],
+      ["generation_config: { 'thinking_level': 'LOW', max_output_tokens: 262144 }", "thinking_level"],
+      ['generation_config: { thinking_level: "high", max_output_tokens: 262144 }', "thinking_level"],
+      ['response_mime_type: "application/json", generation_config: { max_output_tokens: 262144 }', "response_mime_type"],
+    ] as const) {
+      const tempRoot = createTempPublicWebCopy();
+      const prizTarget = path.join(tempRoot, "src", "lib", "faturaPriz.ts");
+      const original = fs.readFileSync(prizTarget, "utf8");
+      fs.writeFileSync(
+        prizTarget,
+        original.replace("generation_config: { max_output_tokens: 262144 },", `${degisim},`),
+        "utf8",
+      );
+      const result = runGuard(tempRoot);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(beklenen);
+    }
+
+    const regexBypassRoot = createTempPublicWebCopy();
+    const prizTarget = path.join(regexBypassRoot, "src", "lib", "faturaPriz.ts");
     const original = fs.readFileSync(prizTarget, "utf8");
     fs.writeFileSync(
       prizTarget,
-      original.replace('thinking_level: "low"', 'thinking_level: "medium"'),
+      `${original}\nconst _r = /a\\//; export const x = { thinking_level: "low" };\n`,
       "utf8",
     );
-    const result = runGuard(tempRoot);
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("thinking_level");
+    const regexResult = runGuard(regexBypassRoot);
+    expect(regexResult.status).not.toBe(0);
+    expect(regexResult.stderr).toContain("thinking_level");
+  });
+
+  it("faturaPriz icinde background true, max_output_tokens >= 131072 veya mime_type application/json googleFaturaInteractionBaslat icinde bozulursa reddeder", () => {
+    for (const [eski, yeni, beklenen] of [
+      ["background: true,", "background: false,", "background: true"],
+      ["max_output_tokens: 262144", "max_output_tokens: 65536", "max_output_tokens >= 131072"],
+      ['mime_type: "application/json"', 'mime_type: "text/plain"', 'mime_type: "application/json"'],
+    ] as const) {
+      const tempRoot = createTempPublicWebCopy();
+      const prizTarget = path.join(tempRoot, "src", "lib", "faturaPriz.ts");
+      const original = fs.readFileSync(prizTarget, "utf8");
+      fs.writeFileSync(prizTarget, original.split(eski).join(yeni), "utf8");
+      const result = runGuard(tempRoot);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(beklenen);
+    }
+  });
+
+  it("faturaPriz veya faturaArkaPlanIslemi icine sokulen el yapimi semboller geri konursa reddeder", () => {
+    const yasakSemboller = [
+      "googleFaturaHizliSatirOnizle",
+      "geminiFaturaOnizlemeModeli",
+      "googleFaturaEksikDevamHedefleriSec",
+      "googleFaturaEksikGorselDevamBaslat",
+      "faturaCanliArkaPlanIzleyiciPlanla",
+      "googleFaturaMetindenAraKartlariCikar",
+      "GoogleCanliOlayBiriktirici",
+      "ureticiKatalogBelgesiniFileSearchYukle",
+      "file_search",
+    ];
+    for (const sembol of yasakSemboller) {
+      const tempRoot = createTempPublicWebCopy();
+      const target = path.join(tempRoot, "src", "lib", "faturaArkaPlanIslemi.ts");
+      const original = fs.readFileSync(target, "utf8");
+      fs.writeFileSync(target, `${original}\nexport const yasak = "${sembol}";\n`, "utf8");
+      const result = runGuard(tempRoot);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(sembol);
+    }
+  });
+
+  it("Kural 38: yeni fatura yan dosyasi, izin disi yerel import, fazla interactions.create, site:< kelepcesi veya route after/stream sızıntısını reddeder", () => {
+    const yanDosyaRoot = createTempPublicWebCopy();
+    fs.writeFileSync(path.join(yanDosyaRoot, "src", "lib", "faturaYardimciMotor.ts"), "export const x = 1;\n", "utf8");
+    const yanDosyaRes = runGuard(yanDosyaRoot);
+    expect(yanDosyaRes.status).not.toBe(0);
+    expect(yanDosyaRes.stderr).toContain("faturaYardimciMotor.ts");
+
+    const importRoot = createTempPublicWebCopy();
+    const prizTarget = path.join(importRoot, "src", "lib", "faturaPriz.ts");
+    fs.writeFileSync(
+      prizTarget,
+      `import { x } from "@/lib/yardimciMotor";\n${fs.readFileSync(prizTarget, "utf8")}\nvoid x;\n`,
+      "utf8",
+    );
+    const importRes = runGuard(importRoot);
+    expect(importRes.status).not.toBe(0);
+    expect(importRes.stderr).toContain("@/lib/yardimciMotor");
+
+    const cokluCreateRoot = createTempPublicWebCopy();
+    const prizCreateTarget = path.join(cokluCreateRoot, "src", "lib", "faturaPriz.ts");
+    fs.writeFileSync(
+      prizCreateTarget,
+      `${fs.readFileSync(prizCreateTarget, "utf8")}\nexport async function e(c: any) { await c.interactions.create({}); await c.interactions.create({}); }\n`,
+      "utf8",
+    );
+    const cokluCreateRes = runGuard(cokluCreateRoot);
+    expect(cokluCreateRes.status).not.toBe(0);
+    expect(cokluCreateRes.stderr).toContain("interactions.create");
+
+    const siteClampRoot = createTempPublicWebCopy();
+    const prizSiteTarget = path.join(siteClampRoot, "src", "lib", "faturaPriz.ts");
+    fs.writeFileSync(
+      prizSiteTarget,
+      `${fs.readFileSync(prizSiteTarget, "utf8")}\nexport const s = "site:<official_domain>";\n`,
+      "utf8",
+    );
+    const siteClampRes = runGuard(siteClampRoot);
+    expect(siteClampRes.status).not.toBe(0);
+    expect(siteClampRes.stderr).toContain("site:<official_domain>");
+
+    const routeRoot = createTempPublicWebCopy();
+    const okuRoute = path.join(routeRoot, "src", "app", "api", "fatura-oku", "route.ts");
+    fs.writeFileSync(
+      okuRoute,
+      `import { after } from "next/server";\n${fs.readFileSync(okuRoute, "utf8")}\nexport function ek() { after(async () => {}); }\n`,
+      "utf8",
+    );
+    const routeRes = runGuard(routeRoot);
+    expect(routeRes.status).not.toBe(0);
+    expect(routeRes.stderr).toContain("after()");
+
+    const ayarRoot = createTempPublicWebCopy();
+    const ayarTarget = path.join(ayarRoot, "src", "lib", "faturaPrizAyarlari.ts");
+    fs.writeFileSync(ayarTarget, `${fs.readFileSync(ayarTarget, "utf8")}${"\n".repeat(30)}export const z = 1;\n`, "utf8");
+    const ayarRes = runGuard(ayarRoot);
+    expect(ayarRes.status).not.toBe(0);
+    expect(ayarRes.stderr).toContain("satir limiti asildi");
   });
 });

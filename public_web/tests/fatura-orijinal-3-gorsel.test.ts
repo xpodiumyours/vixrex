@@ -1131,41 +1131,24 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
     expect(tiffSonuc).toEqual({ tamam: false, sebep: "gorsel-degil" });
   });
 
-  it("20+ satırlı faturada url_context 20 sayfa tavanına takılıp görselsiz kalan satırları resmi previous_interaction_id devam çağrısıyla tamamlar ve tüm interaction kayıtlarını siler", async () => {
+  it("25 satırlı faturada requires_continuation + continuation_token ile resmi Long Decode devam çağrısını yürütür, 1-3 görseli korur ve tüm interaction kayıtlarını siler", async () => {
     vi.stubEnv("GEMINI_API_KEY", "unit-test-continuation-key");
     const islemId = "44444444-4444-4444-8444-444444444444";
     const storeId = "store-44";
 
-    const ilkTurItems = Array.from({ length: 25 }, (_, i) => {
+    const tumItems = Array.from({ length: 25 }, (_, i) => {
       const no = i + 1;
-      const gorselliMi = no <= 19;
-      return {
-        row_id: String(no),
-        title: `Alize Puffy El Örgü İpliği Renk ${no}`,
-        brand: "Alize",
-        model: `PUFFY-${no}`,
-        barcode: null,
-        variant: `Renk ${no}`,
-        size: "100 gr",
-        quantity: 5,
-        unit: "adet",
-        unit_price: 45,
-        category: "El Örgü İpliği",
-        short_description: "Yumuşak dokulu el örgü ipliği.",
-        official_domain: "alize.gen.tr",
-        official_product_url: gorselliMi ? `https://alize.gen.tr/urun/puffy-${no}` : null,
-        selected_image_url: gorselliMi ? `https://alize.gen.tr/img/puffy-${no}-1.jpg` : null,
-        image_urls: gorselliMi
+      const gorseller =
+        no >= 20
           ? [
               `https://alize.gen.tr/img/puffy-${no}-1.jpg`,
               `https://alize.gen.tr/img/puffy-${no}-2.jpg`,
+              `https://alize.gen.tr/img/puffy-${no}-3.jpg`,
             ]
-          : [],
-      };
-    });
-
-    const ikinciTurItems = Array.from({ length: 6 }, (_, i) => {
-      const no = 20 + i;
+          : [
+              `https://alize.gen.tr/img/puffy-${no}-1.jpg`,
+              `https://alize.gen.tr/img/puffy-${no}-2.jpg`,
+            ];
       return {
         row_id: String(no),
         title: `Alize Puffy El Örgü İpliği Renk ${no}`,
@@ -1181,14 +1164,20 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
         short_description: "Yumuşak dokulu el örgü ipliği.",
         official_domain: "alize.gen.tr",
         official_product_url: `https://alize.gen.tr/urun/puffy-${no}`,
-        selected_image_url: `https://alize.gen.tr/img/puffy-${no}-1.jpg`,
-        image_urls: [
-          `https://alize.gen.tr/img/puffy-${no}-1.jpg`,
-          `https://alize.gen.tr/img/puffy-${no}-2.jpg`,
-          `https://alize.gen.tr/img/puffy-${no}-3.jpg`,
-        ],
+        selected_image_url: gorseller[0],
+        image_urls: gorseller,
       };
     });
+
+    const tamJson = JSON.stringify({
+      subtotal_amount: 5625,
+      vat_amount: 562.5,
+      total_amount: 6187.5,
+      items: tumItems,
+    });
+    const bolme = Math.floor(tamJson.length * 0.6);
+    const ilkParca = tamJson.slice(0, bolme);
+    const ikinciParca = tamJson.slice(bolme);
 
     let kaydedilenDiscovery: Record<string, unknown> = {
       googleInteractionId: "int_tur_1",
@@ -1221,7 +1210,8 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
         return new Response(
           JSON.stringify({
             id: "int_tur_1",
-            status: "completed",
+            status: "requires_continuation",
+            continuation_token: "tok_alize_hop_2",
             model: "gemini-4-hydrogen",
             usage: {
               total_input_tokens: 10_000,
@@ -1231,24 +1221,7 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
               grounding_tool_count: [{ type: "google_search", count: 8 }],
             },
             steps: [
-              {
-                type: "url_context_call",
-                id: "uc_1",
-                arguments: {
-                  urls: Array.from({ length: 20 }, (_, idx) => `https://alize.gen.tr/urun/puffy-${idx}`),
-                },
-              },
-            ],
-            outputs: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  subtotal_amount: 5625,
-                  vat_amount: 562.5,
-                  total_amount: 6187.5,
-                  items: ilkTurItems,
-                }),
-              },
+              { type: "model_output", content: [{ type: "text", text: ilkParca }] },
             ],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -1268,24 +1241,7 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
               grounding_tool_count: [{ type: "google_search", count: 2 }],
             },
             steps: [
-              {
-                type: "url_context_call",
-                id: "uc_2",
-                arguments: {
-                  urls: Array.from({ length: 6 }, (_, idx) => `https://alize.gen.tr/urun/puffy-${20 + idx}`),
-                },
-              },
-            ],
-            outputs: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  subtotal_amount: null,
-                  vat_amount: null,
-                  total_amount: null,
-                  items: ikinciTurItems,
-                }),
-              },
+              { type: "model_output", content: [{ type: "text", text: ikinciParca }] },
             ],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -1338,8 +1294,10 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
               if (degerler.discovery_state && typeof degerler.discovery_state === "object") {
                 kaydedilenDiscovery = degerler.discovery_state as Record<string, unknown>;
               }
-              const q = {
+              const q: Record<string, unknown> = {
                 eq: () => q,
+                select: () => q,
+                maybeSingle: async () => ({ data: { id: islemId }, error: null }),
               };
               return Object.assign(Promise.resolve({ error: null }), q);
             },
@@ -1362,9 +1320,13 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
       islemId,
     );
     expect(ilkYoklama.hazirlaniyor).toBe(true);
-    expect(ilkYoklama.hazirKartSayisi).toBe(19);
-    expect(ilkYoklama.toplamKartSayisi).toBe(25);
-    expect(yakalananDevamGovdeleri[0]?.previous_interaction_id).toBe("int_tur_1");
+    expect(yakalananDevamGovdeleri[0]).toMatchObject({
+      previous_interaction_id: "int_tur_1",
+      continuation_token: "tok_alize_hop_2",
+      background: true,
+      store: true,
+      generation_config: { max_output_tokens: 262144 },
+    });
     expect(kaydedilenDiscovery.googleInteractionId).toBe("int_tur_2");
     expect(silinenIdler).toEqual([]);
 

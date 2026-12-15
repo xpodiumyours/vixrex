@@ -4,8 +4,8 @@ export function geminiFaturaModeli(): string {
   return (process.env.GEMINI_FATURA_MODEL || "").trim() || "gemini-4-hydrogen";
 }
 
-export function geminiFaturaOnizlemeModeli(): string {
-  return (process.env.GEMINI_FATURA_ONIZLEME_MODEL || "").trim() || "gemini-3.5-flash-lite";
+export function geminiKararModeli(): string {
+  return (process.env.GEMINI_KARAR_MODEL || "").trim() || "gemini-decision-1";
 }
 
 export function geminiInteractionsAdresi(interactionId?: string): string {

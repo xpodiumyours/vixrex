@@ -372,7 +372,7 @@ describe("Tek geçişli @google/genai faturada sıfır donma canlı akış ve 50
     expect(panelHtml).toContain("%40 · 20 / 50 kart hazır");
   });
 
-  it("Aşama 1 in_progress sırasında iç içe steps[].content bloklarını ve kısmi akış satırlarını tek birleşik sahne kartında döner", async () => {
+  it("Aşama 1 in_progress sırasında iç içe steps[].content bloklarından resmi canlı adım telemetrisini çıkarır, yarım JSON kesimi yapmaz", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
 
     vi.stubGlobal(
@@ -408,7 +408,7 @@ describe("Tek geçişli @google/genai faturada sıfır donma canlı akış ve 50
                 content: [
                   {
                     type: "text",
-                    text: '{"subtotal_amount":null,"items":[{"row_id":"1","title":"LAV Bodega Cam Saklama Kabı 340 cc","brand":"LAV","model":"LV-BDG386","barcode":"8692952063861","variant":"Şeffaf","size":"340 cc","quantity":12,"unit":"Adet","unit_price":42.5,"category":"Mutfak","short_description":"Cam saklama kabı","official_domain":"lav.com.tr","official_product_url":"https://www.lav.com.tr/products/bodega-cam-saklama-kabi","selected_image_url":"https://cdn.vixrex.com/test/lav-bdg386.webp","image_urls":["https://cdn.vixrex.com/test/lav-bdg386.webp"]},{"row_id":"2","title":"yarim_satir',
+                    text: '{"subtotal_amount":null,"items":[{"row_id":"1","title":"LAV Bodega Cam Saklama Kabı 340 cc"},{"row_id":"2","title":"yarim_satir',
                   },
                 ],
               },
@@ -441,9 +441,7 @@ describe("Tek geçişli @google/genai faturada sıfır donma canlı akış ve 50
       aramaSorguSayisi: 2,
       incelenenSayfaSayisi: 1,
     });
-    expect(yanit.okunanSatirlar).toHaveLength(1);
-    expect(yanit.okunanSatirlar?.[0]?.ad).toBe("LAV Bodega Cam Saklama Kabı 340 cc");
-    expect(yanit.okunanSatirlar?.[0]?.birimFiyat).toBe(42.5);
+    expect(yanit.okunanSatirlar).toBeUndefined();
 
     const panelHtml = renderToStaticMarkup(
       createElement(FaturaCanliAkisPaneli, {
