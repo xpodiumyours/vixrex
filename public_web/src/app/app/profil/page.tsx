@@ -141,7 +141,7 @@ export default function ProfilPage() {
   return (
     <main className="min-h-full bg-lp-bg-editor text-lp-text">
       <div className="mx-auto w-full max-w-[1440px] px-4 py-[18px] min-[901px]:px-8 min-[901px]:py-7">
-        <header className="mb-4 flex items-center"><h1 className="text-[22px] font-black">Profil</h1></header>
+        <header className="mb-4 flex items-center justify-between gap-3"><h1 className="text-[22px] font-black">Profil</h1><Link href="/app" aria-label="Kapat" title="Kapat" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A6E]/70 bg-[#0B1730]/90 text-lg leading-none font-medium text-[#DCEBFF] transition hover:border-[#147DFF] hover:bg-[#147DFF]/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147DFF]">×</Link></header>
         {mesaj ? <p className="mb-4 rounded-2xl border border-lp-border bg-lp-surface px-4 py-3 text-[12px] font-semibold text-lp-muted" role="status">{mesaj}</p> : null}
 
         <div className="grid gap-4 min-[901px]:grid-cols-2 min-[901px]:items-start">

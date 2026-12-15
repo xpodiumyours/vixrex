@@ -102,22 +102,27 @@ vi.mock("next/link", () => ({
     children,
     className,
     onClick,
+    title,
     "aria-current": ariaCurrent,
+    "aria-label": ariaLabel,
   }: {
     href: string;
     children: ReactNode;
     className?: string;
     onClick?: () => void;
+    title?: string;
     "aria-current"?: "page" | "step" | "location" | "date" | "time" | boolean;
+    "aria-label"?: string;
   }) =>
     createElement(
       "a",
-      { href, className, onClick, "aria-current": ariaCurrent },
+      { href, className, onClick, title, "aria-current": ariaCurrent, "aria-label": ariaLabel },
       children,
     ),
 }));
 
 vi.mock("next/navigation", () => ({
+  useParams: () => ({ slug: "ilmek-tuhafiye" }),
   usePathname: () => hookHarness.pathname,
   useRouter: () => ({
     push: hookHarness.routerPush,
@@ -195,6 +200,11 @@ import OwnerAssistantPanel from "../src/app/v/[slug]/OwnerAssistantPanel";
 import { AppSidebar } from "../src/components/app/AppSidebar";
 import ProfilPage from "../src/app/app/profil/page";
 import UrunlerPage from "../src/app/app/urunler/page";
+import HesapPage from "../src/app/app/hesap/page";
+import AyarlarPage from "../src/app/app/ayarlar/page";
+import BildirimlerPage from "../src/app/app/bildirimler/page";
+import BlogYonetimPage from "../src/app/v/[slug]/blog-yonetim/page";
+import RandevuYonetimPage from "../src/app/v/[slug]/randevu-yonetim/page";
 import { VITRIN_FIELDS } from "../src/lib/vitrinFieldSchema";
 import { resolveVitrinProfile } from "../src/lib/vitrinProfile";
 
@@ -499,7 +509,7 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     }
   });
 
-  it("ProfilPage ve UrunlerPage mobil erişim eşitliğini, Vitrinime Dön bağlantısını ve vixrex:fatura-modu olayını sağlar", () => {
+  it("ProfilPage ve UrunlerPage mobil erişim eşitliğini, sağ üst Kapat bağlantısını ve vixrex:fatura-modu olayını sağlar", () => {
     resetHarness("state-override", {
       1: "ilmek-tuhafiye",
       2: "İlmek Tuhafiye",
@@ -507,6 +517,8 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       4: false,
     });
     const profilHtml = renderToStaticMarkup(createElement(ProfilPage));
+    expect(profilHtml).toContain('aria-label="Kapat"');
+    expect(profilHtml).toContain('href="/app"');
     expect(profilHtml).toContain("Mağaza Yönetimi");
     expect(profilHtml).toContain('href="/v/ilmek-tuhafiye?editor=1"');
     expect(profilHtml).toContain("Vitrinimi Düzenle");
@@ -564,7 +576,9 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     });
     const urunlerHtml = renderToStaticMarkup(createElement(UrunlerPage));
     expect(urunlerHtml).toContain('href="/v/ilmek-tuhafiye?editor=1"');
-    expect(urunlerHtml).toContain("← Vitrinime Dön");
+    expect(urunlerHtml).toContain('aria-label="Kapat"');
+    expect(urunlerHtml).toContain(">×</a>");
+    expect(urunlerHtml).not.toContain("← Vitrinime Dön");
     expect(urunlerHtml).not.toContain("← Pano");
 
     resetHarness("manual", {
@@ -593,6 +607,42 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       type: "vixrex:fatura-modu",
       detail: { fatura: false },
     });
+  });
+
+  it("Hesap, Ayarlar, Bildirimler, Blog ve Randevu yönetim sayfaları başlıkta sağ üst Kapat bağlantısını korunan href ile basar", () => {
+    resetHarness("state-override", { 2: false });
+    const hesapHtml = renderToStaticMarkup(createElement(HesapPage));
+    expect(hesapHtml).toContain('aria-label="Kapat"');
+    expect(hesapHtml).toContain('href="/app"');
+    expect(hesapHtml).not.toContain("← Vitrinime Dön");
+
+    resetHarness("state-override", { 0: false });
+    const ayarlarHtml = renderToStaticMarkup(createElement(AyarlarPage));
+    expect(ayarlarHtml).toContain('aria-label="Kapat"');
+    expect(ayarlarHtml).toContain('href="/app"');
+    expect(ayarlarHtml).not.toContain("← Geri");
+    expect(ayarlarHtml).toContain("Vitrinime dön");
+
+    resetHarness("state-override", { 1: false });
+    const bildirimlerHtml = renderToStaticMarkup(createElement(BildirimlerPage));
+    expect(bildirimlerHtml).toContain('aria-label="Kapat"');
+    expect(bildirimlerHtml).toContain('href="/app"');
+    expect(bildirimlerHtml).not.toContain("Panoya dön");
+    expect(bildirimlerHtml).toContain("Vitrinime dön");
+
+    resetHarness("passthrough");
+    const blogHtml = renderToStaticMarkup(createElement(BlogYonetimPage));
+    expect(blogHtml).toContain('aria-label="Kapat"');
+    expect(blogHtml).toContain('href="/v/ilmek-tuhafiye"');
+    expect(blogHtml).toContain("Blog Yönetimi");
+    expect(blogHtml).not.toContain("Vitrine Dön");
+
+    resetHarness("passthrough");
+    const randevuHtml = renderToStaticMarkup(createElement(RandevuYonetimPage));
+    expect(randevuHtml).toContain('aria-label="Kapat"');
+    expect(randevuHtml).toContain('href="/v/ilmek-tuhafiye"');
+    expect(randevuHtml).toContain("Randevu Yönetimi");
+    expect(randevuHtml).not.toContain("Vitrine Dön");
   });
 
   it("AppSidebar SSR ve ilk hydration renderinda faturaModu=false ile eslesir, mount ve UrunlerPage vixrex:fatura-modu sonrasi ?fatura=1 sekmesini aktif eder", () => {

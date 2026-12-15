@@ -94,7 +94,7 @@ export default function BildirimlerPage() {
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--owner-secondary)]">Vixrex</p>
             <h1 className="mt-1 text-xl font-bold text-[var(--owner-text)]">Bildirimler</h1>
           </div>
-          <Link href="/app" className="owner-button-secondary min-h-11 px-4 py-2 text-sm">Panoya dön</Link>
+          <Link href="/app" aria-label="Kapat" title="Kapat" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1E3A6E]/70 bg-[#0B1730]/90 text-lg leading-none font-medium text-[#DCEBFF] transition hover:border-[#147DFF] hover:bg-[#147DFF]/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#147DFF]">×</Link>
         </div>
       </header>
 
