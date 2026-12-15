@@ -81,6 +81,40 @@ must(
   /useResmiGorselZemini|getImageData/.test(agents) && /image_surface_color/.test(agents),
   "AGENTS.md görsele ön/arka piksel ve URL müdahale yasağını içermiyor",
 );
+must(
+  /Fatura Okuma Hattında Sıfır El Yapımı Kod ve Kapalı Modül Kilidi/.test(agents) &&
+    /checkInvoicePureOfficialSdkLock/.test(agents),
+  "AGENTS.md Kural 38 (Fatura Okuma Hattında Sıfır El Yapımı Kod ve Kapalı Modül Kilidi) maddesini içermiyor",
+);
+
+const bekciYolu = "public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs";
+const bekci = read(bekciYolu);
+must(bekci.length > 0, "eksik bekçi dosyası: " + bekciYolu);
+must(
+  /checkInvoicePureOfficialSdkLock/.test(bekci) &&
+    /ALLOWED_FATURA_LIB_FILES/.test(bekci) &&
+    /THINKING_LEVEL_OVERRIDE_RE/.test(bekci) &&
+    /\b780\b/.test(bekci) &&
+    /\b680\b/.test(bekci),
+  bekciYolu + " Kural 38 kapalı modül ve saf SDK kilitlerini içermiyor",
+);
+
+const faturaPrizYolu = "public_web/src/lib/faturaPriz.ts";
+const faturaPriz = read(faturaPrizYolu);
+must(faturaPriz.length > 0, "eksik dosya: " + faturaPrizYolu);
+if (faturaPriz.length > 0) {
+  const prizSatirSayisi = faturaPriz.split(/\r?\n/).length;
+  must(prizSatirSayisi <= 780, faturaPrizYolu + " satır tavanı aşıldı (" + prizSatirSayisi + " > 780)");
+  must(!/["'`]?\bthinking_level\b["'`]?\s*:/i.test(faturaPriz), faturaPrizYolu + " içinde thinking_level override yasaktır");
+}
+
+const faturaArkaPlanYolu = "public_web/src/lib/faturaArkaPlanIslemi.ts";
+const faturaArkaPlan = read(faturaArkaPlanYolu);
+must(faturaArkaPlan.length > 0, "eksik dosya: " + faturaArkaPlanYolu);
+if (faturaArkaPlan.length > 0) {
+  const arkaSatirSayisi = faturaArkaPlan.split(/\r?\n/).length;
+  must(arkaSatirSayisi <= 680, faturaArkaPlanYolu + " satır tavanı aşıldı (" + arkaSatirSayisi + " > 680)");
+}
 
 const readme = read("README.md");
 must(/docs\/AJAN-BASLANGIC\.md/.test(readme), "README.md başlangıç haritasına bağlantı vermiyor");

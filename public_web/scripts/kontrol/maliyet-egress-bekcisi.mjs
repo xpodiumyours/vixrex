@@ -301,11 +301,39 @@ function checkPaidMapsAndExternalGoogleTimeout(errors) {
   }
 }
 
+const REGEX_PREFIX_KEYWORDS = new Set([
+  "return",
+  "throw",
+  "typeof",
+  "case",
+  "else",
+  "in",
+  "of",
+  "await",
+  "yield",
+  "delete",
+  "void",
+  "new",
+  "instanceof",
+]);
+
 function stripJsComments(content) {
   let out = "";
   let quote = null;
   let escaped = false;
+  let inRegex = false;
+  let inCharClass = false;
+  let regexEscaped = false;
+  let canStartRegex = true;
+  let wordBuf = "";
   let i = 0;
+
+  const flushWord = () => {
+    if (!wordBuf) return;
+    canStartRegex = REGEX_PREFIX_KEYWORDS.has(wordBuf);
+    wordBuf = "";
+  };
+
   while (i < content.length) {
     const ch = content[i];
     const next = content[i + 1];
@@ -317,11 +345,33 @@ function stripJsComments(content) {
         escaped = true;
       } else if (ch === quote) {
         quote = null;
+        canStartRegex = false;
+      }
+      i += 1;
+      continue;
+    }
+    if (inRegex) {
+      out += ch;
+      if (regexEscaped) {
+        regexEscaped = false;
+      } else if (ch === "\\") {
+        regexEscaped = true;
+      } else if (inCharClass) {
+        if (ch === "]") inCharClass = false;
+      } else if (ch === "[") {
+        inCharClass = true;
+      } else if (ch === "/") {
+        inRegex = false;
+        canStartRegex = false;
+      } else if (ch === "\n" || ch === "\r") {
+        inRegex = false;
+        canStartRegex = true;
       }
       i += 1;
       continue;
     }
     if (ch === "/" && next === "/") {
+      flushWord();
       i += 2;
       while (i < content.length && content[i] !== "\n") {
         i += 1;
@@ -329,6 +379,7 @@ function stripJsComments(content) {
       continue;
     }
     if (ch === "/" && next === "*") {
+      flushWord();
       i += 2;
       while (i < content.length && !(content[i] === "*" && content[i + 1] === "/")) {
         i += 1;
@@ -337,7 +388,34 @@ function stripJsComments(content) {
       continue;
     }
     if (ch === '"' || ch === "'" || ch === "`") {
+      flushWord();
       quote = ch;
+      escaped = false;
+      canStartRegex = false;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "/") {
+      flushWord();
+      if (canStartRegex) {
+        inRegex = true;
+        inCharClass = false;
+        regexEscaped = false;
+      } else {
+        canStartRegex = true;
+      }
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (/[A-Za-z0-9_$]/.test(ch)) {
+      wordBuf += ch;
+    } else if (/\s/.test(ch)) {
+      flushWord();
+    } else {
+      flushWord();
+      canStartRegex = ch !== ")" && ch !== "]";
     }
     out += ch;
     i += 1;
@@ -388,40 +466,283 @@ function checkSourceTextTestFreeze(errors) {
   }
 }
 
-function checkInvoiceLiveStreamAndPreviewLock(errors) {
+const FORBIDDEN_INVOICE_CUSTOM_RE =
+  /\b(?:googleFaturaHizliSatirOnizle|geminiFaturaOnizlemeModeli|googleFaturaEksikDevamHedefleriSec|googleFaturaEksikGorselDevamBaslat|faturaCanliArkaPlanIzleyiciPlanla|googleFaturaMetindenAraKartlariCikar|GoogleCanliOlayBiriktirici|ureticiKatalogBelgesiniFileSearchYukle|file_search)\b/;
+
+const THINKING_LEVEL_OVERRIDE_RE = /["'`]?\bthinking_level\b["'`]?\s*:/i;
+
+const ALLOWED_FATURA_LIB_FILES = new Set([
+  "src/lib/faturaArkaPlanIslemi.ts",
+  "src/lib/faturaEslestir.ts",
+  "src/lib/faturaGorsel.ts",
+  "src/lib/faturaIslemKaydi.ts",
+  "src/lib/faturaIslemOku.ts",
+  "src/lib/faturaKapiDenetimi.ts",
+  "src/lib/faturaKartDurumu.ts",
+  "src/lib/faturaKokModel.ts",
+  "src/lib/faturaOnizlemeGorseli.ts",
+  "src/lib/faturaOtomatikBekleme.ts",
+  "src/lib/faturaOtomatikTaslakKaydi.ts",
+  "src/lib/faturaOzeti.ts",
+  "src/lib/faturaPriz.ts",
+  "src/lib/faturaPrizAyarlari.ts",
+  "src/lib/faturaTaslagi.ts",
+  "src/lib/faturaUrunBaglantisi.ts",
+  "src/lib/faturaUrunHazirlama.ts",
+  "src/lib/faturaUrunIcerigi.ts",
+  "src/lib/faturaYayinKilidi.ts",
+  "src/lib/faturaYetki.ts",
+]);
+
+const ALLOWED_PRIZ_LOCAL_IMPORTS = new Set([
+  "@/lib/productImagePolicy",
+  "@/lib/faturaUrunHazirlama",
+  "@/lib/faturaPrizAyarlari",
+]);
+
+const ALLOWED_ARKA_PLAN_LOCAL_IMPORTS = new Set([
+  "@/lib/faturaEslestir",
+  "@/lib/faturaPriz",
+  "@/lib/faturaIslemKaydi",
+  "@/lib/faturaIslemOku",
+  "@/lib/faturaOtomatikTaslakKaydi",
+  "@/lib/faturaKokModel",
+  "@/lib/faturaUrunHazirlama",
+  "@/lib/faturaUrunIcerigi",
+  "@/lib/productImagePolicy",
+  "@/lib/faturaOzeti",
+]);
+
+function extractLocalImportSpecifiers(code) {
+  const specifiers = [];
+  const staticImportRe = /\b(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g;
+  const dynamicImportRe = /\b(?:import|require)\s*\(\s*["']([^"']+)["']\s*\)/g;
+  for (const re of [staticImportRe, dynamicImportRe]) {
+    let match;
+    while ((match = re.exec(code))) {
+      const spec = match[1];
+      if (spec.startsWith("@/") || spec.startsWith("./") || spec.startsWith("../")) {
+        specifiers.push(spec);
+      }
+    }
+  }
+  return specifiers;
+}
+
+function findBraceBlock(code, openBraceIndex) {
+  if (openBraceIndex < 0 || code[openBraceIndex] !== "{") return null;
+  let depth = 0;
+  let quote = null;
+  let escaped = false;
+  for (let i = openBraceIndex; i < code.length; i += 1) {
+    const ch = code[i];
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return code.slice(openBraceIndex, i + 1);
+      }
+    }
+  }
+  return null;
+}
+
+function extractFunctionBody(code, fnName) {
+  const fnRe = new RegExp(`\\bexport\\s+async\\s+function\\s+${fnName}\\s*\\(`);
+  const match = fnRe.exec(code);
+  if (!match) return null;
+  const openParen = match.index + match[0].length - 1;
+  let parenDepth = 0;
+  let quote = null;
+  let escaped = false;
+  let afterParams = -1;
+  for (let i = openParen; i < code.length; i += 1) {
+    const ch = code[i];
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(") {
+      parenDepth += 1;
+    } else if (ch === ")") {
+      parenDepth -= 1;
+      if (parenDepth === 0) {
+        afterParams = i + 1;
+        break;
+      }
+    }
+  }
+  if (afterParams < 0) return null;
+  let angleDepth = 0;
+  for (let i = afterParams; i < code.length; i += 1) {
+    const ch = code[i];
+    if (ch === "<") {
+      angleDepth += 1;
+    } else if (ch === ">" && angleDepth > 0) {
+      angleDepth -= 1;
+    } else if (ch === "{" && angleDepth === 0) {
+      return findBraceBlock(code, i);
+    }
+  }
+  return null;
+}
+
+function checkInvoicePureOfficialSdkLock(errors) {
+  for (const file of walkCodeFiles(path.join(SRC, "lib"))) {
+    const relPath = toPosix(path.relative(ROOT, file));
+    if (/(?:fatura|invoice)/i.test(relPath) && !ALLOWED_FATURA_LIB_FILES.has(relPath)) {
+      errors.push(`Kural 38: Yeni fatura/invoice yan modulu acilamaz: ${relPath}`);
+    }
+  }
+
+  const ayarRel = "src/lib/faturaPrizAyarlari.ts";
+  const ayarContent = readRequired(path.join(SRC, "lib", "faturaPrizAyarlari.ts"), ayarRel, errors);
+  if (ayarContent) {
+    const ayarLineCount = ayarContent.split(/\r?\n/).length;
+    if (ayarLineCount > 55) {
+      errors.push(`${ayarRel} satir limiti asildi (${ayarLineCount} > 55).`);
+    }
+  }
+
   const prizRel = "src/lib/faturaPriz.ts";
   const prizContent = readRequired(path.join(SRC, "lib", "faturaPriz.ts"), prizRel, errors);
   if (prizContent) {
+    const prizLineCount = prizContent.split(/\r?\n/).length;
+    if (prizLineCount > 780) {
+      errors.push(`${prizRel} satir limiti asildi (${prizLineCount} > 780).`);
+    }
     const prizCode = stripJsComments(prizContent);
-    if (!/\bexport\s+async\s+function\s+googleFaturaHizliSatirOnizle\b/.test(prizCode)) {
-      errors.push(`${prizRel} icinde 3. saniye hizli satir onizleme motoru (googleFaturaHizliSatirOnizle) sokulemez.`);
+    if (THINKING_LEVEL_OVERRIDE_RE.test(prizContent) || THINKING_LEVEL_OVERRIDE_RE.test(prizCode)) {
+      errors.push(`${prizRel} icinde hicbir thinking_level override kullanilamaz.`);
     }
-    if (!/\bexport\s+async\s+function\s+googleFaturaCanliAkisBaslat\b/.test(prizCode) || !/\bexport\s+async\s+function\s+googleFaturaCanliDevamAkisBaslat\b/.test(prizCode) || !/\bstream\s*:\s*true\b/.test(prizCode) || !/\blast_event_id\b/.test(prizCode)) {
-      errors.push(`${prizRel} icinde resmi SSE canli adim ve devam akisi (googleFaturaCanliAkisBaslat / googleFaturaCanliDevamAkisBaslat / stream: true / last_event_id) sokulemez.`);
+    if (/\bresponse_mime_type\b/.test(prizCode)) {
+      errors.push(`${prizRel} icinde deprecated response_mime_type kullanilamaz.`);
     }
-    if (!/\bthinking_level\s*:\s*["']low["']/.test(prizCode) || /\bthinking_level\s*:\s*["'](?:medium|high)["']/.test(prizCode)) {
-      errors.push(`${prizRel} icinde gemini-4-hydrogen resmi dusuk gecikme ayari (thinking_level: "low") bozulamaz.`);
+    if (/\bsite\s*:\s*</i.test(prizCode)) {
+      errors.push(`${prizRel} icinde el yapimi site:<official_domain> arama kelepcesi kullanilamaz.`);
+    }
+    for (const spec of extractLocalImportSpecifiers(prizCode)) {
+      if (!ALLOWED_PRIZ_LOCAL_IMPORTS.has(spec)) {
+        errors.push(`${prizRel} icinde izin disi yerel import (${spec}) yasaktir.`);
+      }
+    }
+    const createCount = (prizCode.match(/\.interactions\.create\s*\(/g) ?? []).length;
+    if (createCount === 0 || createCount > 2) {
+      errors.push(`${prizRel} icinde interactions.create sayisi 1..2 olmalidir (bulunan: ${createCount}).`);
+    }
+    if (/\.models\.generateContent\b/.test(prizCode)) {
+      errors.push(`${prizRel} icinde models.generateContent kullanilamaz.`);
+    }
+    const baslatBody = extractFunctionBody(prizCode, "googleFaturaInteractionBaslat");
+    if (!baslatBody) {
+      errors.push(`${prizRel} icinde googleFaturaInteractionBaslat bulunamadi.`);
+    } else {
+      if (!/\bbackground\s*:\s*true\b/.test(baslatBody)) {
+        errors.push(`${prizRel} googleFaturaInteractionBaslat icinde background: true ayari zorunludur.`);
+      }
+      const baslatMaxTokens = [...baslatBody.matchAll(/\bmax_output_tokens\s*:\s*(\d[\d_]*)/g)];
+      const hasValidBaslatTokens = baslatMaxTokens.some((m) => Number(m[1].replace(/_/g, "")) >= 131072);
+      const hasSmallBaslatTokens = baslatMaxTokens.some((m) => Number(m[1].replace(/_/g, "")) < 131072);
+      if (!hasValidBaslatTokens || hasSmallBaslatTokens) {
+        errors.push(`${prizRel} googleFaturaInteractionBaslat icinde max_output_tokens >= 131072 zorunludur.`);
+      }
+      const rfMatch = /\bresponse_format\s*:\s*\{/.exec(baslatBody);
+      const rfBlock = rfMatch ? findBraceBlock(baslatBody, rfMatch.index + rfMatch[0].length - 1) : null;
+      if (!rfBlock || !/\bmime_type\s*:\s*["']application\/json["']/.test(rfBlock)) {
+        errors.push(`${prizRel} googleFaturaInteractionBaslat response_format.mime_type: "application/json" zorunludur.`);
+      }
+    }
+    if (!/\bbackground\s*:\s*true\b/.test(prizCode)) {
+      errors.push(`${prizRel} icinde resmi background: true ayari zorunludur.`);
+    }
+    const maxTokenMatches = [...prizCode.matchAll(/\bmax_output_tokens\s*:\s*(\d[\d_]*)/g)];
+    const validMaxToken = maxTokenMatches.some((m) => Number(m[1].replace(/_/g, "")) >= 131072);
+    const hasSmallMaxToken = maxTokenMatches.some((m) => Number(m[1].replace(/_/g, "")) < 131072);
+    if (!validMaxToken || hasSmallMaxToken) {
+      errors.push(`${prizRel} icinde Long Decode max_output_tokens >= 131072 zorunludur.`);
+    }
+    if (!/\bmime_type\s*:\s*["']application\/json["']/.test(prizCode)) {
+      errors.push(`${prizRel} icinde response_format.mime_type: "application/json" zorunludur.`);
+    }
+    const prizCustomMatch = FORBIDDEN_INVOICE_CUSTOM_RE.exec(prizCode);
+    if (prizCustomMatch) {
+      errors.push(`${prizRel} icinde yasak el yapimi fatura sembolu (${prizCustomMatch[0]}) bulunamaz.`);
     }
   }
 
   const arkaRel = "src/lib/faturaArkaPlanIslemi.ts";
   const arkaContent = readRequired(path.join(SRC, "lib", "faturaArkaPlanIslemi.ts"), arkaRel, errors);
   if (arkaContent) {
-    const arkaCode = stripJsComments(arkaContent);
-    if (!/\bgoogleFaturaCanliAkisBaslat\s*\(/.test(arkaCode) || !/\bgoogleFaturaCanliDevamAkisBaslat\s*\(/.test(arkaCode) || !/\bgoogleFaturaHizliSatirOnizle\s*\(/.test(arkaCode)) {
-      errors.push(`${arkaRel} icinde canli SSE adim/devam akisi ve 3. saniye satir onizleme baglantisi sokulemez.`);
+    const arkaLineCount = arkaContent.split(/\r?\n/).length;
+    if (arkaLineCount > 680) {
+      errors.push(`${arkaRel} satir limiti asildi (${arkaLineCount} > 680).`);
     }
-    if (!/\bgoogleOnizlemeSatirlar\b/.test(arkaCode) || !/\bgoogleCanliIzleme\b/.test(arkaCode) || !/\bgoogleDenenenDevamAnahtarlari\b/.test(arkaCode) || !/\bMAKS_FATURA_DEVAM_TUR_SAYISI\s*=\s*4\b/.test(arkaCode)) {
-      errors.push(`${arkaRel} icinde discovery_state canli izleme, satir onizleme ve 4 turlu tekrarsiz devam kilidi sokulemez.`);
+    const arkaCode = stripJsComments(arkaContent);
+    for (const spec of extractLocalImportSpecifiers(arkaCode)) {
+      if (!ALLOWED_ARKA_PLAN_LOCAL_IMPORTS.has(spec)) {
+        errors.push(`${arkaRel} icinde izin disi yerel import (${spec}) yasaktir.`);
+      }
+    }
+    const arkaCustomMatch = FORBIDDEN_INVOICE_CUSTOM_RE.exec(arkaCode);
+    if (arkaCustomMatch) {
+      errors.push(`${arkaRel} icinde yasak el yapimi fatura sembolu (${arkaCustomMatch[0]}) bulunamaz.`);
     }
   }
 
-  const panelRel = "src/components/owner/FaturaCanliAkisPaneli.tsx";
-  const panelContent = readRequired(path.join(SRC, "components", "owner", "FaturaCanliAkisPaneli.tsx"), panelRel, errors);
-  if (panelContent) {
-    const panelCode = stripJsComments(panelContent);
-    if (!/\bgercekAdimToplami\b/.test(panelCode) || !/\bcanliKatalogOzetMetni\b/.test(panelCode)) {
-      errors.push(`${panelRel} icinde eszamanli urun listesi ve canli katalog adim sayaci gosterimi sokulemez.`);
+  for (const [relLabel, filePath, allowStage2DraftAfter] of [
+    ["src/lib/faturaArkaPlanIslemi.ts", path.join(SRC, "lib", "faturaArkaPlanIslemi.ts"), true],
+    ["src/app/api/fatura-oku/route.ts", path.join(SRC, "app", "api", "fatura-oku", "route.ts"), false],
+    ["src/app/api/fatura-islem/route.ts", path.join(SRC, "app", "api", "fatura-islem", "route.ts"), true],
+  ]) {
+    const content = readRequired(filePath, relLabel, errors);
+    if (!content) continue;
+    const code = stripJsComments(content);
+    if (/\.interactions\.create\s*\(/.test(code)) {
+      errors.push(`${relLabel} icinde dogrudan interactions.create cagrisi yasaktir.`);
+    }
+    if (/\bnew\s+GoogleGenAI\b/.test(code)) {
+      errors.push(`${relLabel} icinde dogrudan new GoogleGenAI kullanimi yasaktir.`);
+    }
+    if (/\bstream\s*:\s*true\b/.test(code)) {
+      errors.push(`${relLabel} icinde yasak stream: true SSE dongusu kullanilamaz.`);
+    }
+    if (/\bfile_search\b/.test(code)) {
+      errors.push(`${relLabel} icinde yasak file_search kullanilamaz.`);
+    }
+    const afterBlocks = extractCallBlocks(code, "after");
+    if (!allowStage2DraftAfter && afterBlocks.length > 0) {
+      errors.push(`${relLabel} icinde after() cagrisi yasaktir.`);
+    }
+    if (
+      allowStage2DraftAfter &&
+      (afterBlocks.length > 1 || afterBlocks.some((block) => !/\bfaturaTaslakYanitiniHazirla\s*\(/.test(block)))
+    ) {
+      errors.push(`${relLabel} icinde faturaTaslakYanitiniHazirla disinda after() dongusu yasaktir.`);
     }
   }
 }
@@ -447,7 +768,7 @@ function main() {
     checkCacheSecondsConstant(errors);
     checkPaidMapsAndExternalGoogleTimeout(errors);
     checkTombstoneAndOfficialSdkLock(errors);
-    checkInvoiceLiveStreamAndPreviewLock(errors);
+    checkInvoicePureOfficialSdkLock(errors);
     checkSourceTextTestFreeze(errors);
   }
 

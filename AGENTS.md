@@ -561,6 +561,12 @@ içici aşağıdaki koruma kalkanları zorunludur ve CI tarafından denetlenir:
 4. **Kalıcı CI Kancası:** `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs` her
    `public_web` CI koşusunda bu kuralları otomatik doğrular ve ihlalde merge'i durdurur.
 
+### 38. Fatura Okuma Hattında Sıfır El Yapımı Kod ve Kapalı Modül Kilidi (2026-12-16)
+Fatura okuma hattında (`public_web/src/lib/faturaPriz.ts`, `public_web/src/lib/faturaArkaPlanIslemi.ts`, `public_web/src/lib/faturaPrizAyarlari.ts`, `public_web/src/app/api/fatura-oku/route.ts`, `public_web/src/app/api/fatura-islem/route.ts`) **hiçbir şartla** — ne bulutta (Bulut Gemini) ne yerelde — el yapımı satır bölme/parçalama, çok turlu eksik görsel devam döngüsü, faturayı ikinci modele okutan önizleme katmanı, sunucu `after()` veya `stream: true` SSE arka plan döngüsü, `{`/`}` parantez sayan yarım JSON kesici, `site:` stok kodu arama kelepçesi, `file_search` + `google_search`/`url_context` karışımı, `thinking_level` düşürme/override veya satır tavanını delmek için yeni yan yardımcı modül (`src/lib/fatura*.ts` ya da yeni yerel import) eklenemez.
+
+- Fatura okuma yalnızca resmî `@google/genai` `interactions.create` (`background: true`, `store: true`, `google_search` + `url_context`, `max_output_tokens: 262144` Long Decode ve resmî `continuation_token`), Kural 32 ticari sır temizliği, `#922` maliyet hesabı, `#960` kök model beden birleştirmesi ve `#964` resmî `gemini-decision-1` logo kalkanı ile çalışır.
+- Kanca: `public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs` (`checkInvoicePureOfficialSdkLock`) ve `tool/baslangic-kontrol.mjs` birbirini çapraz denetler.
+
 ### Token ekonomisi (2026-09-16)
 Token en kıt kaynak. Bitince koordinasyon, doğrulama ve merge sorumluluğu
 duruyor — yani proje duruyor. Yavaş ajan, duran projeden iyidir.

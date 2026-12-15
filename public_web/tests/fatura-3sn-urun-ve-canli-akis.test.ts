@@ -1,5 +1,3 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,26 +38,18 @@ vi.mock("@/lib/faturaOtomatikTaslakKaydi", async (importOriginal) => {
 });
 
 import {
-  MAKS_FATURA_DEVAM_TUR_SAYISI,
   arkaPlanFaturaSonucunuAl,
   faturayiArkaPlanaGonder,
 } from "@/lib/faturaArkaPlanIslemi";
-import { googleFaturaCanliAkisBaslat, type GoogleFaturaCanliIzleme } from "@/lib/faturaPriz";
-import { FaturaCanliAkisPaneli } from "@/components/owner/FaturaCanliAkisPaneli";
-import type { FaturaBeklemeSatir, FaturaCanliIzleme } from "@/lib/faturaOtomatikBekleme";
+import {
+  GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI,
+  googleFaturaContinuationDevamBaslat,
+  googleFaturaInteractionBaslat,
+  googleFaturaInteractionDurumOku,
+} from "@/lib/faturaPriz";
 
-function sseYaniti(olaylar: readonly Record<string, unknown>[]): Response {
-  const metin = [
-    ...olaylar.map((o) => `data: ${JSON.stringify(o)}\n`),
-    "data: [DONE]\n\n",
-  ].join("\n");
-  return new Response(metin, {
-    status: 200,
-    headers: { "Content-Type": "text/event-stream; charset=utf-8" },
-  });
-}
-
-function bellekliInvoiceJobsAdmin() {
+function bellekliInvoiceJobsAdmin(baslangicCasCakismasi = false) {
+  let casCakismasiTetiklenecek = baslangicCasCakismasi;
   let kayit: {
     id: string;
     store_id: string;
@@ -75,9 +65,13 @@ function bellekliInvoiceJobsAdmin() {
     from: (tablo: string) => {
       if (tablo === "invoice_jobs") {
         let bekleyenGuncelleme: Record<string, unknown> | null = null;
+        const eqFiltreler: Array<[string, unknown]> = [];
         const zincir: Record<string, unknown> = {};
         zincir.select = () => zincir;
-        zincir.eq = () => zincir;
+        zincir.eq = (alan: string, deger: unknown) => {
+          eqFiltreler.push([alan, deger]);
+          return zincir;
+        };
         zincir.in = () => zincir;
         zincir.is = () => zincir;
         zincir.order = () => zincir;
@@ -101,24 +95,60 @@ function bellekliInvoiceJobsAdmin() {
         };
         zincir.update = (veri: Record<string, unknown>) => {
           bekleyenGuncelleme = veri;
-          if (kayit && veri.discovery_state && typeof veri.discovery_state === "object") {
+          return zincir;
+        };
+        const guncellemeyiUygula = () => {
+          if (!bekleyenGuncelleme || !kayit) return false;
+          const veri = bekleyenGuncelleme;
+          bekleyenGuncelleme = null;
+          if (casCakismasiTetiklenecek) {
+            casCakismasiTetiklenecek = false;
             kayit = {
               ...kayit,
-              status: typeof veri.status === "string" ? veri.status : kayit.status,
-              discovery_state: { ...(veri.discovery_state as Record<string, unknown>) },
+              discovery_state: {
+                ...kayit.discovery_state,
+                googleInteractionId: "int_rakip_kazandi",
+              },
             };
           }
-          return zincir;
+          for (const [alan, deger] of eqFiltreler) {
+            if (alan === "id" && kayit.id !== deger) return false;
+            if (alan === "store_id" && kayit.store_id !== deger) return false;
+            if (alan === "ingest_complete" && kayit.ingest_complete !== deger) return false;
+            if (
+              alan === "discovery_state->>googleInteractionId" &&
+              kayit.discovery_state.googleInteractionId !== deger
+            ) {
+              return false;
+            }
+          }
+          kayit = {
+            ...kayit,
+            status: typeof veri.status === "string" ? veri.status : kayit.status,
+            discovery_state:
+              veri.discovery_state && typeof veri.discovery_state === "object"
+                ? { ...(veri.discovery_state as Record<string, unknown>) }
+                : kayit.discovery_state,
+          };
+          return true;
         };
         zincir.maybeSingle = async () => {
           if (bekleyenGuncelleme) {
-            bekleyenGuncelleme = null;
-            return { data: kayit ? { id: kayit.id } : null, error: null };
+            const basarili = guncellemeyiUygula();
+            return { data: basarili && kayit ? { id: kayit.id } : null, error: null };
           }
           return { data: kayit, error: null };
         };
-        zincir.then = (basari: never, hata: never) =>
-          Promise.resolve({ data: kayit, error: null }).then(basari, hata);
+        zincir.then = (basari: never, hata: never) => {
+          if (bekleyenGuncelleme) {
+            const basarili = guncellemeyiUygula();
+            return Promise.resolve({
+              data: basarili && kayit ? [{ id: kayit.id }] : null,
+              error: null,
+            }).then(basari, hata);
+          }
+          return Promise.resolve({ data: kayit, error: null }).then(basari, hata);
+        };
         return zincir;
       }
 
@@ -140,7 +170,7 @@ function bellekliInvoiceJobsAdmin() {
   };
 }
 
-describe("Fatura 3. saniye gerçek ürün listesi ve resmi SSE canlı adım akışı kalıcı sözleşmesi", () => {
+describe("Resmi @google/genai 3.6.1 Long Decode fatura akışı", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.afterGorevleri.length = 0;
@@ -156,152 +186,225 @@ describe("Fatura 3. saniye gerçek ürün listesi ve resmi SSE canlı adım akı
     vi.restoreAllMocks();
   });
 
-  it("düz GET in_progress yanıtında steps boş gelse bile 3. saniye gerçek ürün listesini ve SSE canlı adımlarını eksiksiz birleştirir", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-canli-akis-key");
-    const admin = bellekliInvoiceJobsAdmin();
-    const gonderilenModeller: Array<{ model: unknown; stream: unknown; tools: unknown }> = [];
+  it("googleFaturaInteractionBaslat background true, max_output_tokens 262144, response_format mime_type application/json gonderir ve thinking_level ile response_mime_type gondermez", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-long-decode-key");
+    let yakalananGovde: Record<string, unknown> = {};
 
-    const ilkUrunJson = JSON.stringify({
-      row_id: "1",
-      title: "Tutku 0101 Erkek Ribana Atlet",
-      brand: "Tutku",
-      model: "0101",
-      barcode: null,
-      variant: "Beyaz",
-      size: "M",
-      quantity: 12,
-      unit: "Adet",
-      unit_price: 48.5,
-      category: "İç Giyim",
-      short_description: "Pamuklu ribana atlet",
-      official_domain: "tutku.com.tr",
-      official_product_url: "https://www.tutku.com.tr/0101-erkek-ribana-atlet",
-      selected_image_url: "https://www.tutku.com.tr/images/0101-1.jpg",
-      image_urls: ["https://www.tutku.com.tr/images/0101-1.jpg"],
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      yakalananGovde =
+        input instanceof Request
+          ? ((await input.clone().json()) as Record<string, unknown>)
+          : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({ id: "int_long_decode_1", status: "in_progress" }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const sonuc = await googleFaturaInteractionBaslat(
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      fetcher,
+    );
+
+    expect(sonuc).toEqual({ interactionId: "int_long_decode_1", status: "in_progress" });
+    expect(yakalananGovde.model).toBe("gemini-4-hydrogen");
+    expect(yakalananGovde.background).toBe(true);
+    expect(yakalananGovde.store).toBe(true);
+    expect(yakalananGovde.stream).toBeUndefined();
+    expect(yakalananGovde.tools).toEqual([{ type: "google_search" }, { type: "url_context" }]);
+    expect(yakalananGovde.generation_config).toEqual({ max_output_tokens: 262144 });
+    expect(
+      (yakalananGovde.generation_config as Record<string, unknown>)?.thinking_level,
+    ).toBeUndefined();
+    expect(yakalananGovde.response_mime_type).toBeUndefined();
+    expect(yakalananGovde.response_format).toEqual({
+      type: "text",
+      mime_type: "application/json",
+      schema: GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI,
     });
+  });
+
+  it("coklu steps model_output bloklarini bos ayiriciyla birlestirir ve queued/idle durumlarini bekleyen sayar", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-steps-join-key");
+
+    for (const bekleyenDurum of ["in_progress", "queued", "idle"] as const) {
+      const bekleyenFetcher = vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            id: "int_bekleyen",
+            status: bekleyenDurum,
+            steps: [
+              { type: "thought" },
+              { type: "google_search_call", arguments: { queries: ["Alize Puffy"] } },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ) as unknown as typeof fetch;
+
+      const bekleyen = await googleFaturaInteractionDurumOku("int_bekleyen", bekleyenFetcher);
+      expect(bekleyen).toEqual({
+        durum: "in_progress",
+        izleme: { dusunmeAdimiSayisi: 1, aramaSorguSayisi: 1, incelenenSayfaSayisi: 0 },
+      });
+    }
+
+    const tamJson = JSON.stringify({
+      subtotal_amount: 970,
+      vat_amount: 97,
+      total_amount: 1067,
+      items: [
+        {
+          row_id: "1",
+          title: "Tutku 0101 Erkek Ribana Atlet",
+          brand: "Tutku",
+          model: "0101",
+          barcode: null,
+          variant: "Beyaz",
+          size: "M",
+          quantity: 10,
+          unit: "Adet",
+          unit_price: 97,
+          category: "İç Giyim",
+          short_description: "Pamuklu atlet",
+          official_domain: "tutku.com.tr",
+          official_product_url: "https://www.tutku.com.tr/0101",
+          selected_image_url: "https://www.tutku.com.tr/0101.jpg",
+          image_urls: ["https://www.tutku.com.tr/0101.jpg"],
+        },
+      ],
+    });
+    const bolmeNoktasi = tamJson.indexOf("Ribana") + 3;
+    const hop1Metin = tamJson.slice(0, bolmeNoktasi);
+    const hop2Metin = tamJson.slice(bolmeNoktasi);
+
+    const completedFetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_coklu_hop",
+          status: "completed",
+          model: "gemini-4-hydrogen",
+          output_text: hop2Metin,
+          steps: [
+            { type: "thought" },
+            { type: "model_output", content: [{ type: "text", text: hop1Metin }] },
+            { type: "model_output", content: [{ type: "text", text: hop2Metin }] },
+          ],
+          usage: {
+            total_input_tokens: 10_000,
+            total_output_tokens: 3_000,
+            total_tokens: 13_000,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await googleFaturaInteractionDurumOku("int_coklu_hop", completedFetcher);
+    expect(sonuc.durum).toBe("completed");
+    if (sonuc.durum !== "completed") return;
+    expect(sonuc.metin).toBe(tamJson);
+    expect(sonuc.kartlar).toHaveLength(1);
+    expect(sonuc.kartlar[0]?.title).toBe("Tutku 0101 Erkek Ribana Atlet");
+    expect(sonuc.belgeToplami).toBe(1067);
+  });
+
+  it("requires_continuation geldiginde continuation_token ile resmi yeni hop baslatir, atomik CAS ile birlestirip tum interactionlari temizler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-continuation-key");
+    const admin = bellekliInvoiceJobsAdmin();
+    const postGovdeleri: Array<Record<string, unknown>> = [];
+    const silinenler: string[] = [];
+
+    const tamJson = JSON.stringify({
+      subtotal_amount: 1200,
+      vat_amount: 120,
+      total_amount: 1320,
+      items: [
+        {
+          row_id: "1",
+          title: "Alize Puffy El Örgü İpliği",
+          brand: "Alize",
+          model: "PUFFY-310",
+          barcode: null,
+          variant: "Krem",
+          size: "100 gr",
+          quantity: 10,
+          unit: "Yumak",
+          unit_price: 60,
+          category: "Tuhafiye",
+          short_description: "El örgü ipliği",
+          official_domain: "alize.gen.tr",
+          official_product_url: "https://alize.gen.tr/urun/puffy",
+          selected_image_url: "https://alize.gen.tr/img/puffy.jpg",
+          image_urls: ["https://alize.gen.tr/img/puffy.jpg"],
+        },
+        {
+          row_id: "2",
+          title: "Alize Cotton Gold El Örgü İpliği",
+          brand: "Alize",
+          model: "CG-110",
+          barcode: null,
+          variant: "Siyah",
+          size: "100 gr",
+          quantity: 10,
+          unit: "Yumak",
+          unit_price: 60,
+          category: "Tuhafiye",
+          short_description: "Pamuklu örgü ipliği",
+          official_domain: "alize.gen.tr",
+          official_product_url: "https://alize.gen.tr/urun/cotton-gold",
+          selected_image_url: "https://alize.gen.tr/img/cg.jpg",
+          image_urls: ["https://alize.gen.tr/img/cg.jpg"],
+        },
+      ],
+    });
+    const orta = Math.floor(tamJson.length / 2);
+    const ilkParca = tamJson.slice(0, orta);
+    const ikinciParca = tamJson.slice(orta);
 
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = input instanceof Request ? input.url : String(input);
-        const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+
+        if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) silinenler.push(id);
+          return new Response("", { status: 200 });
+        }
 
         if (method === "POST" && url.endsWith("/interactions")) {
           const govde =
             input instanceof Request
               ? ((await input.clone().json()) as Record<string, unknown>)
               : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-          gonderilenModeller.push({
-            model: govde.model,
-            stream: govde.stream,
-            tools: govde.tools,
-          });
+          postGovdeleri.push(govde);
+          const id = postGovdeleri.length === 1 ? "int_hop_0" : "int_hop_1";
+          return new Response(
+            JSON.stringify({ id, status: "in_progress", model: "gemini-4-hydrogen" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
 
-          if (govde.stream === true) {
-            return sseYaniti([
-              {
-                event_id: "evt_1",
-                event_type: "interaction.created",
-                interaction: {
-                  id: "int_canli_sse_1",
-                  status: "in_progress",
-                  model: "gemini-4-hydrogen",
-                },
-              },
-              {
-                event_id: "evt_2",
-                event_type: "step.start",
-                index: 0,
-                step: { type: "thought" },
-              },
-              {
-                event_id: "evt_3",
-                event_type: "step.delta",
-                index: 1,
-                delta: {
-                  type: "google_search_call",
-                  arguments: {
-                    queries: [
-                      'site:tutku.com.tr ("0101")',
-                      'site:alize.gen.tr ("PUFFY")',
-                      'site:seher.com.tr ("0052")',
-                    ],
-                  },
-                },
-              },
-              {
-                event_id: "evt_4",
-                event_type: "step.delta",
-                index: 2,
-                delta: {
-                  type: "url_context_call",
-                  arguments: {
-                    urls: [
-                      "https://www.tutku.com.tr/0101-erkek-ribana-atlet",
-                      "https://alize.gen.tr/urun/alize-puffy",
-                    ],
-                  },
-                },
-              },
-              {
-                event_id: "evt_5",
-                event_type: "step.delta",
-                index: 3,
-                delta: {
-                  type: "text",
-                  text: `{"subtotal_amount":null,"items":[${ilkUrunJson},{"row_id":"2","title":"yarim`,
-                },
-              },
-            ]);
-          }
-
+        const okunanId = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        if (okunanId === "int_hop_0") {
           return new Response(
             JSON.stringify({
-              id: "int_hizli_onizleme_1",
-              status: "completed",
-              model: "gemini-3.5-flash-lite",
-              outputs: [
-                {
-                  type: "text",
-                  text: JSON.stringify({
-                    items: [
-                      {
-                        row_id: "1",
-                        title: "Tutku Erkek Atlet VKN: 1234567890 %15 iskonto",
-                        brand: "Tutku",
-                        model: "0101",
-                        variant: "Beyaz",
-                        size: "M",
-                        quantity: 12,
-                        unit: "Adet",
-                        unit_price: 48.5,
-                      },
-                      {
-                        row_id: "2",
-                        title: "Alize Puffy El Örgü İpliği TR330006100519786457841326",
-                        brand: "Alize",
-                        model: "PUFFY-310",
-                        variant: "Krem",
-                        size: "100 gr",
-                        quantity: 20,
-                        unit: "Yumak",
-                        unit_price: 62,
-                      },
-                      {
-                        row_id: "3",
-                        title: "Seher Yıldızı Bayan İp Askılı Atlet 60 gün vade",
-                        brand: "Seher Yıldızı",
-                        model: "0052",
-                        variant: "Siyah",
-                        size: "L",
-                        quantity: 18,
-                        unit: "Adet",
-                        unit_price: 39.9,
-                      },
-                    ],
-                  }),
-                },
+              id: "int_hop_0",
+              status: "requires_continuation",
+              continuation_token: "tok_devam_1",
+              model: "gemini-4-hydrogen",
+              steps: [
+                { type: "thought" },
+                { type: "model_output", content: [{ type: "text", text: ilkParca }] },
               ],
+              usage: {
+                total_input_tokens: 10_000,
+                total_output_tokens: 64_000,
+                total_tokens: 74_000,
+                grounding_tool_count: [{ type: "google_search", count: 3 }],
+              },
             }),
             { status: 200, headers: { "Content-Type": "application/json" } },
           );
@@ -309,670 +412,384 @@ describe("Fatura 3. saniye gerçek ürün listesi ve resmi SSE canlı adım akı
 
         return new Response(
           JSON.stringify({
-            id: "int_canli_sse_1",
-            status: "in_progress",
+            id: "int_hop_1",
+            status: "completed",
             model: "gemini-4-hydrogen",
+            steps: [{ type: "model_output", content: [{ type: "text", text: ikinciParca }] }],
+            usage: {
+              total_input_tokens: 5_000,
+              total_output_tokens: 8_000,
+              total_tokens: 13_000,
+              grounding_tool_count: [{ type: "google_search", count: 1 }],
+            },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }),
     );
 
-    const olusanIslemId = await faturayiArkaPlanaGonder(
+    const jobId = await faturayiArkaPlanaGonder(
       admin,
       "store-1",
-      "fp-canli-1",
+      "fp-continuation-1",
       "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
     );
-    expect(olusanIslemId).toBe(ISLEM_ID);
-    expect(mocks.afterGorevleri).toHaveLength(1);
+    expect(jobId).toBe(ISLEM_ID);
+    expect(mocks.afterGorevleri).toHaveLength(0);
 
-    for (const gorev of [...mocks.afterGorevleri]) {
-      await gorev();
-    }
-
-    expect(gonderilenModeller).toHaveLength(2);
-    expect(gonderilenModeller[0]).toMatchObject({
-      model: "gemini-4-hydrogen",
-      stream: true,
-    });
-    expect(Array.isArray(gonderilenModeller[0]?.tools)).toBe(true);
-    expect(gonderilenModeller[1]).toEqual({
-      model: "gemini-3.5-flash-lite",
-      stream: undefined,
-      tools: undefined,
-    });
-
-    const yanit = (await arkaPlanFaturaSonucunuAl(
-      admin,
-      "store-1",
-      "ornek-magaza",
-      ISLEM_ID,
-    )) as {
+    const araYanit = (await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID)) as {
       hazirlaniyor?: boolean;
       asama?: string;
-      toplamKartSayisi?: number;
-      okunanSatirlar?: FaturaBeklemeSatir[];
-      canliIzleme?: FaturaCanliIzleme;
     };
+    expect(araYanit.hazirlaniyor).toBe(true);
+    expect(araYanit.asama).toBe("okunuyor");
 
-    expect(yanit.hazirlaniyor).toBe(true);
-    expect(yanit.asama).toBe("okunuyor");
-    expect(yanit.toplamKartSayisi).toBe(3);
-    expect(yanit.canliIzleme).toEqual({
-      dusunmeAdimiSayisi: 1,
-      aramaSorguSayisi: 3,
-      incelenenSayfaSayisi: 2,
+    expect(postGovdeleri).toHaveLength(2);
+    expect(postGovdeleri[1]).toEqual({
+      model: "gemini-4-hydrogen",
+      background: true,
+      store: true,
+      previous_interaction_id: "int_hop_0",
+      continuation_token: "tok_devam_1",
+      generation_config: { max_output_tokens: 262144 },
     });
-    expect(yanit.okunanSatirlar).toHaveLength(3);
-    expect(yanit.okunanSatirlar?.[0]).toMatchObject({
-      ad: "Tutku 0101 Erkek Ribana Atlet",
-      marka: "Tutku",
-      adet: 12,
-      birimFiyat: 48.5,
-      gorselHazir: true,
-    });
-    expect(yanit.okunanSatirlar?.[1]).toMatchObject({
-      ad: "Alize Puffy El Örgü İpliği",
-      marka: "Alize",
-      varyant: "100 gr · Krem",
-      adet: 20,
-      birimFiyat: 62,
-    });
-    expect(yanit.okunanSatirlar?.[1]?.ad).not.toContain("TR33");
-    expect(yanit.okunanSatirlar?.[2]?.ad).not.toContain("vade");
-    expect(yanit.okunanSatirlar?.[2]?.birimFiyat).toBe(39.9);
-
-    const panelHtml = renderToStaticMarkup(
-      createElement(FaturaCanliAkisPaneli, {
-        asama: "okunuyor",
-        okunanSatirlar: yanit.okunanSatirlar ?? [],
-        toplamKartSayisi: yanit.toplamKartSayisi,
-        canliIzleme: yanit.canliIzleme,
-      }),
-    );
-    expect(panelHtml).toContain("Aşama 1 / 2 · 3 ürün okundu");
-    expect(panelHtml).toContain("Katalog görselleri taranıyor");
-    expect(panelHtml).toContain("6. adım");
-  });
-
-  it("SSE bağlantısı koptuğunda last_event_id ile resmi GET stream kanalından kaldığı yerden devam eder", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-resume-key");
-    const cagrilar: string[] = [];
-
-    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input instanceof Request ? input.url : String(input);
-      const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
-      cagrilar.push(`${method} ${url}`);
-
-      if (method === "POST") {
-        return sseYaniti([
-          {
-            event_id: "evt_kopma_1",
-            event_type: "interaction.created",
-            interaction: { id: "int_resume_1", status: "in_progress" },
-          },
-          {
-            event_id: "evt_kopma_2",
-            event_type: "step.start",
-            index: 0,
-            step: { type: "thought" },
-          },
-        ]);
-      }
-
-      return sseYaniti([
-        {
-          event_id: "evt_kopma_3",
-          event_type: "step.delta",
-          index: 1,
-          delta: {
-            type: "url_context_call",
-            arguments: { urls: ["https://alize.gen.tr/urun/puffy"] },
-          },
-        },
-        {
-          event_id: "evt_kopma_4",
-          event_type: "interaction.completed",
-          interaction: { id: "int_resume_1", status: "completed" },
-        },
-      ]);
-    }) as unknown as typeof fetch;
-
-    const baslangic = await googleFaturaCanliAkisBaslat(
-      "data:image/png;base64,iVBORw0KGgo=",
-      { fetcher },
-    );
-    expect(baslangic.interactionId).toBe("int_resume_1");
-
-    const anliklar: GoogleFaturaCanliIzleme[] = [];
-    await baslangic.izle((anlik) => {
-      anliklar.push(anlik.izleme);
-    });
-
-    expect(cagrilar.some((c) => c.includes("stream=true") && c.includes("last_event_id=evt_kopma_2"))).toBe(
-      true,
-    );
-    expect(anliklar.at(-1)).toEqual({
-      dusunmeAdimiSayisi: 1,
-      aramaSorguSayisi: 0,
-      incelenenSayfaSayisi: 1,
-    });
-  });
-
-  it("hızlı önizleme hata verse bile ana fatura okuması hiç etkilenmeden tamamlanır ve geçici izleme alanlarını temizler", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-izolasyon-key");
-    const admin = bellekliInvoiceJobsAdmin();
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = input instanceof Request ? input.url : String(input);
-        const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
-        if (method === "DELETE") {
-          return new Response("", { status: 200 });
-        }
-        if (method === "POST" && url.endsWith("/interactions")) {
-          const govde =
-            input instanceof Request
-              ? ((await input.clone().json()) as Record<string, unknown>)
-              : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-          if (govde.stream === true) {
-            return sseYaniti([
-              {
-                event_id: "evt_ana_1",
-                event_type: "interaction.created",
-                interaction: { id: "int_ana_izole_1", status: "in_progress" },
-              },
-              {
-                event_id: "evt_ana_2",
-                event_type: "interaction.completed",
-                interaction: { id: "int_ana_izole_1", status: "completed" },
-              },
-            ]);
-          }
-          return new Response(JSON.stringify({ error: { message: "Preview invalid request" } }), {
-            status: 400,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-
-        return new Response(
-          JSON.stringify({
-            id: "int_ana_izole_1",
-            status: "completed",
-            model: "gemini-4-hydrogen",
-            outputs: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  subtotal_amount: 485,
-                  vat_amount: 48.5,
-                  total_amount: 533.5,
-                  items: [
-                    {
-                      row_id: "1",
-                      title: "Tutku 0101 Erkek Ribana Atlet",
-                      brand: "Tutku",
-                      model: "0101",
-                      barcode: null,
-                      variant: "Beyaz",
-                      size: "M",
-                      quantity: 10,
-                      unit: "Adet",
-                      unit_price: 48.5,
-                      category: "İç Giyim",
-                      short_description: "Pamuklu atlet",
-                      official_domain: "tutku.com.tr",
-                      official_product_url: "https://www.tutku.com.tr/0101",
-                      selected_image_url: "https://www.tutku.com.tr/0101.jpg",
-                      image_urls: ["https://www.tutku.com.tr/0101.jpg"],
-                    },
-                  ],
-                }),
-              },
-            ],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }),
-    );
-
-    await faturayiArkaPlanaGonder(
-      admin,
-      "store-1",
-      "fp-izole-1",
-      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
-    );
-    for (const gorev of [...mocks.afterGorevleri]) {
-      await gorev();
-    }
-
-    await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-magaza", ISLEM_ID);
-
-    expect(mocks.islemKaydet).toHaveBeenCalledTimes(1);
-    const kaydedilenSatirlar = mocks.islemKaydet.mock.calls[0]?.[0]?.satirlar as Array<{
-      ad: string;
-      alisBirimFiyat: number;
-    }>;
-    expect(kaydedilenSatirlar).toHaveLength(1);
-    expect(kaydedilenSatirlar[0]?.ad).toBe("Tutku 0101 Erkek Ribana Atlet");
-    expect(kaydedilenSatirlar[0]?.alisBirimFiyat).toBe(48.5);
-    const sonDiscovery = admin.kaydiOku()?.discovery_state ?? {};
-    expect(sonDiscovery.googleInteractionStatus).toBe("completed");
-    expect(sonDiscovery.googleOnizlemeSatirlar).toBeUndefined();
-    expect(sonDiscovery.googleCanliIzleme).toBeUndefined();
-    expect(sonDiscovery.googleCanliAraKartlar).toBeUndefined();
-  });
-
-  it("50 farklı ürünlü faturada SSE devam turlarını after() içinde tarayıcı yoklaması beklemeden zincirler, çözülemeyen 3. satırı tekrar denemeyip 30 ve 49. Renk 111 serilerini kurtarır", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-50-urun-zincir-key");
-    const admin = bellekliInvoiceJobsAdmin();
-    const sseIstekleri: Array<{
-      previousInteractionId: unknown;
-      stream: unknown;
-      thinkingLevel: unknown;
-      text: string;
-    }> = [];
-    const silinenInteractionlar: string[] = [];
-
-    const kartUret = (sira: number, gorselli: boolean) => {
-      const seriler = [
-        "Cotton Gold",
-        "Superlana Klasik",
-        "Angora Gold",
-        "Lanagold",
-        "Baby Best",
-      ];
-      const ozelBaslik =
-        sira === 30
-          ? "Alize Puffy El Örgü İpliği"
-          : sira === 49
-            ? "Alize Velluto El Örgü İpliği"
-            : `Alize ${seriler[sira % seriler.length]} Seri ${sira}`;
-      const ozelModel = sira === 30 || sira === 49 ? null : `ALZ-${100 + sira}`;
-      const ozelVaryant = sira === 30 || sira === 49 ? "Renk 111" : `Renk ${200 + sira}`;
-      const url = `https://alize.gen.tr/yumak/urun-${sira}`;
-      const img = `https://alize.gen.tr/upload/images/urun-${sira}.jpg`;
-      return {
-        row_id: String(sira),
-        title: ozelBaslik,
-        brand: "Alize",
-        model: ozelModel,
-        barcode: null,
-        variant: ozelVaryant,
-        size: "100 gr",
-        quantity: 5,
-        unit: "Yumak",
-        unit_price: 45 + sira,
-        category: "Tuhafiye",
-        short_description: "El örgü ipliği",
-        official_domain: gorselli ? "alize.gen.tr" : null,
-        official_product_url: gorselli ? url : null,
-        selected_image_url: gorselli ? img : null,
-        image_urls: gorselli ? [img] : [],
-      };
-    };
-
-    let turSayaci = 0;
-    const tamamlananYanitlar = new Map<
-      string,
-      { items: Array<ReturnType<typeof kartUret>>; urlSayisi: number; aramaSayisi: number }
-    >();
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = input instanceof Request ? input.url : String(input);
-        const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
-
-        if (method === "DELETE") {
-          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
-          if (id) silinenInteractionlar.push(id);
-          return new Response("", { status: 200 });
-        }
-
-        if (method === "POST" && url.endsWith("/interactions")) {
-          const govde =
-            input instanceof Request
-              ? ((await input.clone().json()) as Record<string, unknown>)
-              : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-
-          if (govde.model === "gemini-3.5-flash-lite") {
-            return new Response(
-              JSON.stringify({
-                id: "int_50_onizleme",
-                status: "completed",
-                model: "gemini-3.5-flash-lite",
-                outputs: [
-                  {
-                    type: "text",
-                    text: JSON.stringify({
-                      items: Array.from({ length: 50 }, (_, idx) => ({
-                        row_id: String(idx + 1),
-                        title: `Alize Ürün ${idx + 1}`,
-                        brand: "Alize",
-                        model: `ALZ-${101 + idx}`,
-                        variant: `Renk ${201 + idx}`,
-                        size: "100 gr",
-                        quantity: 5,
-                        unit: "Yumak",
-                        unit_price: 46 + idx,
-                      })),
-                    }),
-                  },
-                ],
-              }),
-              { status: 200, headers: { "Content-Type": "application/json" } },
-            );
-          }
-
-          const inputDizisi = Array.isArray(govde.input)
-            ? (govde.input as Array<{ text?: string }>)
-            : [];
-          const girisMetni = String(inputDizisi[0]?.text ?? "");
-          const genConfig = (govde.generation_config ?? {}) as Record<string, unknown>;
-          sseIstekleri.push({
-            previousInteractionId: govde.previous_interaction_id,
-            stream: govde.stream,
-            thinkingLevel: genConfig.thinking_level,
-            text: girisMetni,
-          });
-
-          const yeniId = `int_50_tur_${turSayaci}`;
-          if (turSayaci === 0) {
-            const ilkKartlar = Array.from({ length: 50 }, (_, idx) => {
-              const sira = idx + 1;
-              const gorselli = sira !== 3 && sira <= 15;
-              return kartUret(sira, gorselli);
-            });
-            tamamlananYanitlar.set(yeniId, {
-              items: ilkKartlar,
-              urlSayisi: 18,
-              aramaSayisi: 4,
-            });
-          } else {
-            const jsonBaslangic = girisMetni.indexOf("[{");
-            const gonderilenSatirlar =
-              jsonBaslangic >= 0
-                ? (JSON.parse(girisMetni.slice(jsonBaslangic)) as Array<{ row_id: string }>)
-                : [];
-            const donenKartlar = gonderilenSatirlar.map((satir) => {
-              const sira = Number(satir.row_id);
-              return kartUret(sira, sira !== 3);
-            });
-            tamamlananYanitlar.set(yeniId, {
-              items: donenKartlar,
-              urlSayisi: donenKartlar.filter((k) => k.image_urls.length > 0).length,
-              aramaSayisi: 2,
-            });
-          }
-          turSayaci += 1;
-
-          return sseYaniti([
-            {
-              event_id: `${yeniId}_evt_1`,
-              event_type: "interaction.created",
-              interaction: { id: yeniId, status: "in_progress", model: "gemini-4-hydrogen" },
-            },
-            {
-              event_id: `${yeniId}_evt_2`,
-              event_type: "step.start",
-              index: 0,
-              step: { type: "thought" },
-            },
-            {
-              event_id: `${yeniId}_evt_3`,
-              event_type: "step.delta",
-              index: 1,
-              delta: {
-                type: "google_search_call",
-                arguments: { queries: ['site:alize.gen.tr ("ALZ")'] },
-              },
-            },
-            {
-              event_id: `${yeniId}_evt_4`,
-              event_type: "interaction.completed",
-              interaction: { id: yeniId, status: "completed", model: "gemini-4-hydrogen" },
-            },
-          ]);
-        }
-
-        const okunanId = url.split("/interactions/")[1]?.split("?")[0] ?? "";
-        const kayitliTur = tamamlananYanitlar.get(okunanId);
-        const urlAdimlari = Array.from({ length: kayitliTur?.urlSayisi ?? 1 }, (_, i) => ({
-          type: "url_context_call",
-          arguments: { urls: [`https://alize.gen.tr/yumak/sayfa-${okunanId}-${i}`] },
-        }));
-        return new Response(
-          JSON.stringify({
-            id: okunanId,
-            status: "completed",
-            model: "gemini-4-hydrogen",
-            steps: urlAdimlari,
-            usage: {
-              total_input_tokens: 20_000,
-              total_cached_tokens: 12_000,
-              total_output_tokens: 4_000,
-              total_thought_tokens: 1_500,
-              total_tokens: 25_500,
-              grounding_tool_count: [
-                { type: "google_search", count: kayitliTur?.aramaSayisi ?? 2 },
-              ],
-            },
-            outputs: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  subtotal_amount: 17_500,
-                  vat_amount: 1_750,
-                  total_amount: 19_250,
-                  items: kayitliTur?.items ?? [],
-                }),
-              },
-            ],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }),
-    );
-
-    expect(MAKS_FATURA_DEVAM_TUR_SAYISI).toBe(4);
-
-    await faturayiArkaPlanaGonder(
-      admin,
-      "store-1",
-      "fp-50-urun-zincir",
-      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
-    );
-
-    for (const gorev of [...mocks.afterGorevleri]) {
-      await gorev();
-    }
-
-    expect(sseIstekleri).toHaveLength(3);
-    expect(sseIstekleri.every((istek) => istek.stream === true)).toBe(true);
-    expect(sseIstekleri.every((istek) => istek.thinkingLevel === "low")).toBe(true);
-    expect(sseIstekleri[0]?.previousInteractionId).toBeUndefined();
-    expect(sseIstekleri[1]?.previousInteractionId).toBe("int_50_tur_0");
-    expect(sseIstekleri[2]?.previousInteractionId).toBe("int_50_tur_1");
-    expect(sseIstekleri[1]?.text).toContain('"row_id":"3"');
-    expect(sseIstekleri[1]?.text).toContain('"row_id":"30"');
-    expect(sseIstekleri[2]?.text).not.toContain('"row_id":"3"');
-    expect(sseIstekleri[2]?.text).toContain('"row_id":"49"');
 
     const araDiscovery = admin.kaydiOku()?.discovery_state ?? {};
-    const araCanliIzleme = araDiscovery.googleCanliIzleme as FaturaCanliIzleme | undefined;
-    expect((araCanliIzleme?.incelenenSayfaSayisi ?? 0) >= 35).toBe(true);
-    expect(araDiscovery.googleCanliZincirBitis).toBeUndefined();
+    expect(araDiscovery.googleInteractionId).toBe("int_hop_1");
+    expect(araDiscovery.googleOncekiMetin).toBe(ilkParca);
+    expect(araDiscovery.googleOncekiInteractionIdler).toEqual(["int_hop_0"]);
+    expect(araDiscovery.googleContinuationSayisi).toBe(1);
 
-    await arkaPlanFaturaSonucunuAl(admin, "store-1", "aymira-tuhafiye", ISLEM_ID);
-
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
     expect(mocks.islemKaydet).toHaveBeenCalledTimes(1);
-    const kaydedilenSatirlar = mocks.islemKaydet.mock.calls[0]?.[0]?.satirlar as Array<{
-      ad: string;
-      sonuc: string;
-      siteGorsel: string;
-    }>;
-    expect(kaydedilenSatirlar).toHaveLength(50);
-    const kanitliSatirlar = kaydedilenSatirlar.filter((s) => s.sonuc === "kanitli");
-    expect(kanitliSatirlar).toHaveLength(49);
-    expect(kaydedilenSatirlar[2]?.sonuc).toBe("eksik");
-    expect(kaydedilenSatirlar[29]?.sonuc).toBe("kanitli");
-    expect(kaydedilenSatirlar[29]?.siteGorsel).toBe("https://alize.gen.tr/upload/images/urun-30.jpg");
-    expect(kaydedilenSatirlar[48]?.sonuc).toBe("kanitli");
-    expect(kaydedilenSatirlar[48]?.siteGorsel).toBe("https://alize.gen.tr/upload/images/urun-49.jpg");
-
-    expect(silinenInteractionlar).toEqual(
-      expect.arrayContaining(["int_50_tur_0", "int_50_tur_1", "int_50_tur_2"]),
-    );
+    const kaydedilen = mocks.islemKaydet.mock.calls[0]?.[0];
+    expect(kaydedilen?.satirlar).toHaveLength(2);
+    expect(kaydedilen?.aramaDurumu?.presetCevabi?.asamaKullanimlari?.okuma?.aramaSorguSayisi).toBe(4);
+    expect(silinenler).toEqual(expect.arrayContaining(["int_hop_0", "int_hop_1"]));
     const sonDiscovery = admin.kaydiOku()?.discovery_state ?? {};
     expect(sonDiscovery.googleInteractionStatus).toBe("completed");
-    expect(sonDiscovery.googleDenenenDevamAnahtarlari).toBeUndefined();
-    expect(sonDiscovery.googleTabanCanliIzleme).toBeUndefined();
-    expect(sonDiscovery.googleCanliZincirBitis).toBeUndefined();
+    expect(sonDiscovery.googleOncekiMetin).toBeUndefined();
+    expect(sonDiscovery.googleContinuationSayisi).toBeUndefined();
   });
 
-  it("85 farklı ürünlü çok büyük faturada devam turu tavanı 2'de kesilmeyip 4 devam turuna (toplam 5 SSE turu) kadar ilerler", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "test-4-devam-turu-key");
-    const admin = bellekliInvoiceJobsAdmin();
-    const devamZinciri: Array<string | null> = [];
-    let turNo = 0;
-    const turCevaplari = new Map<string, Array<Record<string, unknown>>>();
+  it("negatif uc durumlar: bos continuation_token hatasi, CAS yarisinda yetim silme ve 8 hop tavaninda durma", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-negatif-key");
 
-    const basitKart = (sira: number, gorselli: boolean) => ({
-      row_id: String(sira),
-      title: `Üretici Seri Ürün ${sira}`,
-      brand: "ÖrnekÜretici",
-      model: `ORN-${1000 + sira}`,
-      barcode: null,
-      variant: `Renk ${sira}`,
-      size: null,
-      quantity: 2,
-      unit: "Adet",
-      unit_price: 100 + sira,
-      category: "Ev",
-      short_description: null,
-      official_domain: gorselli ? "ornekuretici.com.tr" : null,
-      official_product_url: gorselli ? `https://ornekuretici.com.tr/urun/${sira}` : null,
-      selected_image_url: gorselli ? `https://ornekuretici.com.tr/img/${sira}.jpg` : null,
-      image_urls: gorselli ? [`https://ornekuretici.com.tr/img/${sira}.jpg`] : [],
+    await expect(googleFaturaContinuationDevamBaslat("", "tok_1")).rejects.toThrow("OKUYUCU_EKSIK_CEVAP");
+    await expect(googleFaturaContinuationDevamBaslat("int_1", "   ")).rejects.toThrow("OKUYUCU_EKSIK_CEVAP");
+
+    const bosTokenFetcher = vi.fn(async () =>
+      new Response(
+        JSON.stringify({ id: "int_bos_tok", status: "requires_continuation", continuation_token: "   " }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const bosTokenSonuc = await googleFaturaInteractionDurumOku("int_bos_tok", bosTokenFetcher);
+    expect(bosTokenSonuc).toEqual({
+      durum: "failed",
+      hata: "OKUYUCU_EKSIK_CEVAP",
+      izleme: { dusunmeAdimiSayisi: 0, aramaSorguSayisi: 0, incelenenSayfaSayisi: 0 },
     });
 
+    const casAdmin = bellekliInvoiceJobsAdmin(true);
+    const casSilinenler: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = input instanceof Request ? input.url : String(input);
-        const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
         if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) casSilinenler.push(id);
           return new Response("", { status: 200 });
         }
-        if (method === "POST" && url.endsWith("/interactions")) {
+        if (method === "POST") {
+          const istekSayisi = casSilinenler.length === 0 ? "int_baslangic" : "int_yetim";
           const govde =
             input instanceof Request
               ? ((await input.clone().json()) as Record<string, unknown>)
               : (JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
-          if (govde.model === "gemini-3.5-flash-lite") {
-            return new Response(
-              JSON.stringify({
-                id: "int_85_onizleme",
-                status: "completed",
-                model: "gemini-3.5-flash-lite",
-                outputs: [{ type: "text", text: JSON.stringify({ items: [] }) }],
-              }),
-              { status: 200, headers: { "Content-Type": "application/json" } },
-            );
-          }
-
-          devamZinciri.push(
-            typeof govde.previous_interaction_id === "string"
-              ? govde.previous_interaction_id
-              : null,
+          const id = govde.continuation_token ? "int_yetim" : istekSayisi;
+          return new Response(
+            JSON.stringify({ id, status: "in_progress" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
           );
-          const id = `int_85_tur_${turNo}`;
-          if (turNo === 0) {
-            turCevaplari.set(
-              id,
-              Array.from({ length: 85 }, (_, idx) => basitKart(idx + 1, idx < 13)),
-            );
-          } else {
-            const metin = String(
-              ((govde.input as Array<{ text?: string }> | undefined)?.[0]?.text) ?? "",
-            );
-            const idx = metin.indexOf("[{");
-            const hedefler =
-              idx >= 0 ? (JSON.parse(metin.slice(idx)) as Array<{ row_id: string }>) : [];
-            turCevaplari.set(
-              id,
-              hedefler.map((h) => basitKart(Number(h.row_id), true)),
-            );
-          }
-          turNo += 1;
-
-          return sseYaniti([
-            {
-              event_id: `${id}_e1`,
-              event_type: "interaction.created",
-              interaction: { id, status: "in_progress", model: "gemini-4-hydrogen" },
-            },
-            {
-              event_id: `${id}_e2`,
-              event_type: "interaction.completed",
-              interaction: { id, status: "completed", model: "gemini-4-hydrogen" },
-            },
-          ]);
         }
-
-        const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
         return new Response(
           JSON.stringify({
-            id,
-            status: "completed",
-            model: "gemini-4-hydrogen",
-            steps: Array.from({ length: 18 }, (_, i) => ({
-              type: "url_context_call",
-              arguments: { urls: [`https://ornekuretici.com.tr/urun/${id}-${i}`] },
-            })),
-            outputs: [
-              {
-                type: "text",
-                text: JSON.stringify({
-                  subtotal_amount: 10_000,
-                  vat_amount: 1_000,
-                  total_amount: 11_000,
-                  items: turCevaplari.get(id) ?? [],
-                }),
-              },
-            ],
+            id: "int_baslangic",
+            status: "requires_continuation",
+            continuation_token: "tok_cas_1",
+            steps: [{ type: "model_output", content: [{ type: "text", text: '{"items":[' }] }],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }),
     );
 
-    await faturayiArkaPlanaGonder(
+    await faturayiArkaPlanaGonder(casAdmin, "store-1", "fp-cas-1", "data:image/png;base64,iVBORw0KGgo=");
+    const casYanit = (await arkaPlanFaturaSonucunuAl(casAdmin, "store-1", "magaza", ISLEM_ID)) as {
+      hazirlaniyor?: boolean;
+    };
+    expect(casYanit.hazirlaniyor).toBe(true);
+    expect(casSilinenler).toContain("int_yetim");
+
+    const tavanSilinenler: string[] = [];
+    const tavanAdmin = {
+      rpc: vi.fn(async () => ({ data: null, error: null })),
+      from: (tablo: string) => {
+        const z: Record<string, unknown> = {};
+        z.select = () => z;
+        z.eq = () => z;
+        z.update = () => z;
+        z.maybeSingle = async () =>
+          tablo === "invoice_jobs"
+            ? {
+                data: {
+                  document_fingerprint: "fp-tavan",
+                  ingest_complete: false,
+                  discovery_state: {
+                    googleInteractionId: "int_hop_8",
+                    googleInteractionStatus: "in_progress",
+                    googleContinuationSayisi: 8,
+                    googleOncekiInteractionIdler: ["int_hop_0"],
+                  },
+                },
+                error: null,
+              }
+            : { data: null, error: null };
+        z.then = (basari: never, hata: never) =>
+          Promise.resolve({ data: null, error: null }).then(basari, hata);
+        return z;
+      },
+    } as unknown as SupabaseClient;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) tavanSilinenler.push(id);
+          return new Response("", { status: 200 });
+        }
+        return new Response(
+          JSON.stringify({
+            id: "int_hop_8",
+            status: "requires_continuation",
+            continuation_token: "tok_9_fazla",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    await expect(
+      arkaPlanFaturaSonucunuAl(tavanAdmin, "store-1", "magaza", ISLEM_ID),
+    ).rejects.toThrow("OKUYUCU_ISLEMI_TAMAMLANMADI");
+    expect(tavanSilinenler).toEqual(expect.arrayContaining(["int_hop_0", "int_hop_8"]));
+  });
+
+  it("arkaPlanFaturaSonucunuAl requires_continuation ve bos continuation_token geldiginde DB durumunu failed yapar, tum acik interactionlari siler ve tekrar yuklemeyi kilitlemez", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-bos-tok-db-key");
+    const admin = bellekliInvoiceJobsAdmin();
+    const silinenIdler: string[] = [];
+
+    let tur = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) silinenIdler.push(id);
+          return new Response("", { status: 200 });
+        }
+        if (method === "POST") {
+          tur += 1;
+          const id = tur === 1 ? "int_ilk_202" : tur === 2 ? "int_ikinci_bos" : "int_yeni_temiz";
+          return new Response(
+            JSON.stringify({ id, status: "in_progress" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        const okunanId = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        if (okunanId === "int_ilk_202") {
+          return new Response(
+            JSON.stringify({
+              id: "int_ilk_202",
+              status: "requires_continuation",
+              continuation_token: "tok_gecerli_1",
+              steps: [{ type: "model_output", content: [{ type: "text", text: '{"items":' }] }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id: "int_ikinci_bos",
+            status: "requires_continuation",
+            continuation_token: "   ",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    await faturayiArkaPlanaGonder(admin, "store-1", "fp-bos-token-kilit", "data:image/png;base64,iVBORw0KGgo=");
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+
+    await expect(
+      arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID),
+    ).rejects.toThrow("OKUYUCU_EKSIK_CEVAP");
+
+    const hataDiscovery = admin.kaydiOku()?.discovery_state ?? {};
+    expect(hataDiscovery.googleInteractionStatus).toBe("failed");
+    expect(hataDiscovery.googleInteractionError).toBe("OKUYUCU_EKSIK_CEVAP");
+    expect(silinenIdler).toEqual(expect.arrayContaining(["int_ilk_202", "int_ikinci_bos"]));
+
+    const yenidenId = await faturayiArkaPlanaGonder(
       admin,
       "store-1",
-      "fp-85-urun-4-devam",
-      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      "fp-bos-token-kilit",
+      "data:image/png;base64,iVBORw0KGgo=",
     );
-    for (const gorev of [...mocks.afterGorevleri]) {
-      await gorev();
-    }
+    expect(yenidenId).toBe(ISLEM_ID);
+    expect(admin.kaydiOku()?.discovery_state.googleInteractionId).toBe("int_yeni_temiz");
+    expect(admin.kaydiOku()?.discovery_state.googleInteractionStatus).toBe("in_progress");
+  });
 
-    expect(devamZinciri).toEqual([
-      null,
-      "int_85_tur_0",
-      "int_85_tur_1",
-      "int_85_tur_2",
-      "int_85_tur_3",
-    ]);
+  it("coklu hop sirasinda sonraki hop failed veya bos kart donerse tum onceki ve aktif interaction IDleri siler, Hop 0 araMetin bosken Hop 1 tam JSONu basariyla cozer", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-coklu-hop-temizlik-key");
 
-    await arkaPlanFaturaSonucunuAl(admin, "store-1", "ornek-magaza", ISLEM_ID);
-    const kaydedilenSatirlar = mocks.islemKaydet.mock.calls[0]?.[0]?.satirlar as Array<{
-      sonuc: string;
-    }>;
-    expect(kaydedilenSatirlar).toHaveLength(85);
-    expect(kaydedilenSatirlar.filter((s) => s.sonuc === "kanitli")).toHaveLength(85);
+    const silinenlerHata: string[] = [];
+    const adminHata = bellekliInvoiceJobsAdmin();
+    let hataPostSayaci = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) silinenlerHata.push(id);
+          return new Response("", { status: 200 });
+        }
+        if (method === "POST") {
+          hataPostSayaci += 1;
+          return new Response(
+            JSON.stringify({ id: hataPostSayaci === 1 ? "int_h0" : "int_h1", status: "in_progress" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        const okunanId = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        if (okunanId === "int_h0") {
+          return new Response(
+            JSON.stringify({
+              id: "int_h0",
+              status: "requires_continuation",
+              continuation_token: "tok_h1",
+              steps: [{ type: "model_output", content: [{ type: "text", text: '{"items":[' }] }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id: "int_h1",
+            status: "completed",
+            outputs: [{ type: "text", text: '{"items":[]}' }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    await faturayiArkaPlanaGonder(adminHata, "store-1", "fp-hop-bos-kart", "data:image/png;base64,iVBORw0KGgo=");
+    await arkaPlanFaturaSonucunuAl(adminHata, "store-1", "magaza", ISLEM_ID);
+    await expect(
+      arkaPlanFaturaSonucunuAl(adminHata, "store-1", "magaza", ISLEM_ID),
+    ).rejects.toThrow("FOTOGRAFTA_YAZI_YOK");
+    expect(silinenlerHata).toEqual(expect.arrayContaining(["int_h0", "int_h1"]));
+    expect(adminHata.kaydiOku()?.discovery_state.googleInteractionStatus).toBe("failed");
+
+    const adminBosAra = bellekliInvoiceJobsAdmin();
+    const silinenlerBosAra: string[] = [];
+    let bosAraPostSayaci = 0;
+    const tamYanitJson = JSON.stringify({
+      subtotal_amount: 250,
+      vat_amount: 25,
+      total_amount: 275,
+      items: [
+        {
+          row_id: "1",
+          title: "Alize Puffy El Örgü İpliği",
+          brand: "Alize",
+          model: "PUFFY-310",
+          barcode: null,
+          variant: "Krem",
+          size: "100 gr",
+          quantity: 5,
+          unit: "Yumak",
+          unit_price: 50,
+          category: "Tuhafiye",
+          short_description: "El örgü ipliği",
+          official_domain: "alize.gen.tr",
+          official_product_url: "https://alize.gen.tr/urun/puffy",
+          selected_image_url: "https://alize.gen.tr/img/puffy.jpg",
+          image_urls: ["https://alize.gen.tr/img/puffy.jpg"],
+        },
+      ],
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) silinenlerBosAra.push(id);
+          return new Response("", { status: 200 });
+        }
+        if (method === "POST") {
+          bosAraPostSayaci += 1;
+          return new Response(
+            JSON.stringify({ id: bosAraPostSayaci === 1 ? "int_ba0" : "int_ba1", status: "in_progress" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        const okunanId = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        if (okunanId === "int_ba0") {
+          return new Response(
+            JSON.stringify({
+              id: "int_ba0",
+              status: "requires_continuation",
+              continuation_token: "tok_ba1",
+              steps: [{ type: "thought" }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id: "int_ba1",
+            status: "completed",
+            steps: [{ type: "model_output", content: [{ type: "text", text: tamYanitJson }] }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    mocks.islemKaydet.mockClear();
+    await faturayiArkaPlanaGonder(adminBosAra, "store-1", "fp-hop-bos-ara", "data:image/png;base64,iVBORw0KGgo=");
+    await arkaPlanFaturaSonucunuAl(adminBosAra, "store-1", "magaza", ISLEM_ID);
+    await arkaPlanFaturaSonucunuAl(adminBosAra, "store-1", "magaza", ISLEM_ID);
+    expect(mocks.islemKaydet).toHaveBeenCalledTimes(1);
+    expect(mocks.islemKaydet.mock.calls[0]?.[0]?.satirlar).toHaveLength(1);
+    expect(silinenlerBosAra).toEqual(expect.arrayContaining(["int_ba0", "int_ba1"]));
   });
 });

@@ -25,6 +25,9 @@ const REQUIRED_REPO_FILES = [
   "public_web/public/images/vixrex_v_crystal_mascot.webp",
   "public_web/public/vixrex_v_crystal_mascot.png",
   "assets/images/vixrex_v_crystal_mascot.png",
+  "public_web/scripts/kontrol/maliyet-egress-bekcisi.mjs",
+  "public_web/src/lib/faturaPriz.ts",
+  "public_web/src/lib/faturaArkaPlanIslemi.ts",
 ];
 
 function runGit(cwd: string, args: string[]): string {
@@ -181,5 +184,40 @@ describe("baslangic-kontrol", () => {
     const result = runBaslangic(tempRoot);
     expect(result.status).not.toBe(0);
     expect(result.stdout).toContain("AGENTS.md görsele ön/arka piksel ve URL müdahale yasağını içermiyor");
+  });
+
+  it("AGENTS.md icinden Kural 38 veya maliyet-egress-bekcisi kilitleri silinirse non-zero cikisla reddeder", () => {
+    const { tempRoot: tempAgents } = createTempRepo();
+    const agentsPath = path.join(tempAgents, "AGENTS.md");
+    fs.writeFileSync(
+      agentsPath,
+      fs.readFileSync(agentsPath, "utf8").replace(/Fatura Okuma Hattında Sıfır El Yapımı Kod ve Kapalı Modül Kilidi/g, "removed"),
+      "utf8",
+    );
+    const agentsRes = runBaslangic(tempAgents);
+    expect(agentsRes.status).not.toBe(0);
+    expect(agentsRes.stdout).toContain("Kural 38");
+
+    const { tempRoot: tempBekci } = createTempRepo();
+    const bekciPath = path.join(tempBekci, "public_web", "scripts", "kontrol", "maliyet-egress-bekcisi.mjs");
+    fs.writeFileSync(
+      bekciPath,
+      fs.readFileSync(bekciPath, "utf8").replace(/ALLOWED_FATURA_LIB_FILES/g, "REMOVED_SET"),
+      "utf8",
+    );
+    const bekciRes = runBaslangic(tempBekci);
+    expect(bekciRes.status).not.toBe(0);
+    expect(bekciRes.stdout).toContain("Kural 38 kapalı modül");
+
+    const { tempRoot: tempPriz } = createTempRepo();
+    const prizPath = path.join(tempPriz, "public_web", "src", "lib", "faturaPriz.ts");
+    fs.writeFileSync(
+      prizPath,
+      `${fs.readFileSync(prizPath, "utf8")}\nexport const leak = { thinking_level: "low" };\n`,
+      "utf8",
+    );
+    const prizRes = runBaslangic(tempPriz);
+    expect(prizRes.status).not.toBe(0);
+    expect(prizRes.stdout).toContain("thinking_level");
   });
 });
