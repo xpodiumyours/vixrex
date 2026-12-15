@@ -117,6 +117,7 @@ interface Props {
   taslakUrunSayisi?: number;
   faturaKurulumModu?: boolean;
   yeniYayinlandi?: boolean;
+  urunler?: ReadonlyArray<{ category?: string | null; kategori?: string | null; name?: string | null }>;
 }
 
 export default function OwnerAssistantPanel({
@@ -145,6 +146,7 @@ export default function OwnerAssistantPanel({
   taslakUrunSayisi = 0,
   faturaKurulumModu = false,
   yeniYayinlandi = false,
+  urunler = [],
 }: Props & { flowState?: Record<string, unknown> | null }) {
   const flowStateAdimi = flowState && typeof flowState === "object"
     ? (flowState as { current_step?: string }).current_step
@@ -374,6 +376,7 @@ export default function OwnerAssistantPanel({
     alanAtlandi,
     alanSec,
     taslakUrunSayisi,
+    urunler,
   });
 
   const fieldRestore = useFieldRestore({

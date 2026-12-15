@@ -345,12 +345,20 @@ export async function faturaUrunGorselleriniAktar(args: {
     const gecerliSayfa = kanonikUrunSayfasiUrl(hamKaynak);
     const kaynakSayfa = gecerliSayfa ? gecerliSayfa.tamUrl : "";
 
+    const renk =
+      typeof satir.katalog?.renk === "string" && satir.katalog.renk.trim()
+        ? satir.katalog.renk.trim()
+        : "";
     const hazir = await kaynakGorselleriniHazirla({
       admin,
       slug,
       kaynakSayfa,
       adaylar: aktarilacakGorseller,
       sonTarih: args.sonTarih,
+      bagimliliklar: {
+        urunAdi: girdi.name,
+        ...(renk ? { renk } : {}),
+      },
     });
     gorselRedleri = hazir.reddedilenler.map((red) => ({
       kaynakGorsel: red.kaynakGorsel,

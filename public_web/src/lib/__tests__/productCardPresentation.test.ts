@@ -53,7 +53,7 @@ describe("buildProductCardFacts resmi kaynak, GTIN ve konum sözleşmesi", () =>
       url: "https://www.sehermensucat.com/urun/fanila",
       alanAdi: "sehermensucat.com",
     });
-    expect(kart.resmiKatalogRozeti).toBe("Resmi Üretici Kataloğu / GS1");
+    expect(kart.resmiKatalogRozeti).toBe("Üretici Katalog Eşleşmesi · GTIN");
     expect(kart.location).toEqual({
       ilceIlMetni: "Kadıköy, İstanbul",
       acikAdresMetni: "Kadıköy, İstanbul",
@@ -78,7 +78,7 @@ describe("buildProductCardFacts resmi kaynak, GTIN ve konum sözleşmesi", () =>
     });
 
     expect(kart.gtin).toBeNull();
-    expect(kart.resmiKatalogRozeti).toBe("Resmi Üretici Kataloğu");
+    expect(kart.resmiKatalogRozeti).toBe("Üretici Katalog Eşleşmesi");
   });
 
   it("yalnız geçerli GS1 barkodu varsa GS1 GTIN rozeti üretir", () => {
@@ -311,7 +311,7 @@ describe("ProductCatalog kart konumu ve Material görünüm render doğrulaması
     expect(html).not.toContain("object-contain p-3");
     expect(html).not.toContain("aspect-[4/3]");
     expect(html).toContain("249,00 ₺");
-    expect(html).toContain("Resmi Üretici Kataloğu / GS1");
+    expect(html).toContain("Üretici Katalog Eşleşmesi · GTIN");
     expect(html).toContain("Bağdat Cad. No:120, Kadıköy, İstanbul · Rafta Hazır");
     expect(html).toContain("alt=\"Tutku Pamuklu Fanila - Örnek Mağaza - Kadıköy\"");
     expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=Kadikoy"');

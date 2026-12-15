@@ -77,6 +77,7 @@ interface Deps {
    * (`useOwnerDraft.alanAtlandi`). */
   alanAtlandi: (anahtar: string) => void;
   taslakUrunSayisi?: number;
+  urunler?: ReadonlyArray<{ category?: string | null; kategori?: string | null; name?: string | null }>;
 }
 
 function dogrudanSecimDegeriMi(
@@ -91,6 +92,27 @@ function dogrudanSecimDegeriMi(
     return getDistrictsForProvince(String(yerelTaslak.province_name ?? "")).includes(metin);
   }
   return false;
+}
+
+export function hazirKapakProfilId(
+  yerelTaslak: Record<string, unknown>,
+  urunler?: ReadonlyArray<{ category?: string | null; kategori?: string | null; name?: string | null }>
+): string {
+  const profil = resolveVitrinProfile(
+    (yerelTaslak.kategori as string) ?? null,
+    (yerelTaslak.business_type as string) ?? null
+  );
+  if (profil.id !== "diger") return profil.id;
+  const kategoriBos = !String(yerelTaslak.kategori ?? "").trim();
+  const businessTypeBos = !String(yerelTaslak.business_type ?? "").trim();
+  if (!kategoriBos || !businessTypeBos || !urunler || urunler.length === 0) return profil.id;
+  const metin = urunler
+    .map((u) => [u.category, u.kategori, u.name].map((v) => String(v ?? "").trim()).filter(Boolean).join(" "))
+    .filter(Boolean)
+    .join(" ");
+  if (!metin) return profil.id;
+  const urunProfil = resolveVitrinProfile(metin, null);
+  return urunProfil.id !== "diger" ? urunProfil.id : profil.id;
 }
 
 /**
@@ -174,8 +196,19 @@ export function temizlenmisSeciliDeger(metin: string, alan: VitrinField): string
     return adaylar.reduce((enKisa, aday) => (aday.length < enKisa.length ? aday : enKisa));
   }
 
+  const bonus = serbestMetindenAlanlariCikar(metin);
+  const bonusIpuclari = Object.entries(bonus).filter(([, v]) => Boolean(v));
+  const normMetin = " " + metin.toLowerCase().replace(/ı/g, "i").replace(/İ/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c") + " ";
+  const acikKategoriKalibi = /[^a-z0-9](kategorim[a-z]*|kategorisi|sektor[a-z]*|turum[a-z]*|turunuz|isletme turu|is kolum[a-z]*|is kolumuz)([^a-z0-9]|$)/.test(normMetin);
+  const izinliIsletmeAdiBonusAnahtarlari = new Set(["kategoriEtiketi", "ilAdi", "ilceAdi"]);
+  const sadeceKategoriIpucu =
+    alan.anahtar === "isletmeAdi" &&
+    bonusIpuclari.length > 0 &&
+    bonusIpuclari.every(([k]) => izinliIsletmeAdiBonusAnahtarlari.has(k)) &&
+    !digerAlanaAitIpucuVarMi(metin, alan.anahtar) &&
+    !acikKategoriKalibi;
   const baskaIpucuVarMi =
-    Object.values(serbestMetindenAlanlariCikar(metin)).some(Boolean) ||
+    (bonusIpuclari.length > 0 && !sadeceKategoriIpucu) ||
     digerAlanaAitIpucuVarMi(metin, alan.anahtar);
   return baskaIpucuVarMi ? null : metin;
 }
@@ -322,6 +355,7 @@ export function useOwnerActions({
   alanAtlandi,
   alanSec,
   taslakUrunSayisi = 0,
+  urunler = [],
 }: Deps): OwnerActionsHook {
   const router = useRouter();
   const [kaydediliyor, setKaydediliyor] = useState(false);
@@ -423,8 +457,10 @@ export function useOwnerActions({
         (yerelTaslak.kategori as string) ?? null,
         (yerelTaslak.business_type as string) ?? null
       );
+      const profilId = hazirKapakProfilId(yerelTaslak, urunler);
+      const secilenProfil = profilId === profil.id ? profil : resolveVitrinProfile(profilId, profilId);
       const yanit = await fetch(
-        `/api/category-images?category=${encodeURIComponent(profil.id)}`
+        `/api/category-images?category=${encodeURIComponent(secilenProfil.id)}`
       );
       const govde = await yanit.json();
 
@@ -434,7 +470,7 @@ export function useOwnerActions({
       if (liste.length === 0) {
         mesajEkle(
           "asistan",
-          `${profil.label} kategorisi için hazır görsel bulunamadı. Kendi fotoğrafını yükleyebilirsin.`
+          `${secilenProfil.label} kategorisi için hazır görsel bulunamadı. Kendi fotoğrafını yükleyebilirsin.`
         );
         return;
       }
@@ -444,7 +480,7 @@ export function useOwnerActions({
     } finally {
       setHazirYukleniyor(false);
     }
-  }, [seciliAlan, hazirGorseller.length, yerelTaslak, mesajEkle, _setHazirGorseller]);
+  }, [seciliAlan, hazirGorseller.length, yerelTaslak, urunler, mesajEkle, _setHazirGorseller]);
 
   // Seçilen hazır görsel NORMAL alan kayıt yolundan geçer — yükleme
   // yolundan değil. Doğrulama ve yetki tek yerde kalır.

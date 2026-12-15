@@ -151,7 +151,7 @@ export function FaturaCanliAkisPaneli({
         ? "Belge satırları ve adetler ayrıştırılıyor"
         : gecenSaniye < 26
           ? "Marka ve stok kodları kontrol ediliyor"
-          : "Çok satırlı katalog doğrulaması sürüyor";
+          : "Üretici kataloğu ve ürün fotoğrafları doğrulanıyor";
 
   const solDurumMetni =
     gercekYuzde !== null
@@ -176,7 +176,7 @@ export function FaturaCanliAkisPaneli({
           : gercekAdimToplami > 0
             ? `${gercekAdimToplami} okuma adımı işlendi`
             : gecenSaniye >= 6
-              ? "Belge taranıyor…"
+              ? "Belge taranıyor… Ekranı kapatmadan bekleyebilirsin."
               : "Satırlar bekleniyor…";
 
   const kompaktUstGorunum = gosterilenler.length > 0;

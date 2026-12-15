@@ -3,11 +3,14 @@ import {
   GEMINI_INTERACTIONS_REVIZYON,
   GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA,
   GOOGLE_ARAMA_SORGU_BIRIM_USD,
+  gercekUrunGorseliMiDogrula,
   googleFaturaInteractionBaslat,
   googleFaturaInteractionDurumOku,
   googleFaturaInteractionSil,
   ureticiKatalogBelgesiniFileSearchYukle,
+  urunGorseliLogoMuKarariVer,
   type UreticiKatalogFileSearchIstemcisi,
+  type UrunGorseliKararIstegi,
 } from "@/lib/faturaPriz";
 import {
   belgeTutarlariniCoz,
@@ -179,7 +182,10 @@ describe("Resmi @google/genai SDK fatura motoru", () => {
   it("ureticiKatalogBelgesiniFileSearchYukle boş belge adı, eksik anahtar ve zaman aşımında reddeder", async () => {
     const olustur = vi.fn(async () => ({ name: "fileSearchStores/x" }));
     const yukle = vi.fn(async () => ({ name: "operations/op-x", done: false }));
-    const getir = vi.fn(async () => ({ name: "operations/op-x", done: false }));
+    const getir = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      return { name: "operations/op-x", done: false };
+    });
     const istemci = {
       fileSearchStores: { create: olustur, uploadToFileSearchStore: yukle },
       operations: { get: getir },
@@ -202,8 +208,8 @@ describe("Resmi @google/genai SDK fatura motoru", () => {
         file: "x.pdf",
         displayName: "Katalog",
         fileSearchStoreName: "fileSearchStores/x",
-        pollIntervalMs: 1,
-        timeoutMs: 15,
+        pollIntervalMs: 5,
+        timeoutMs: 80,
         client: istemci,
       }),
     ).rejects.toThrow("FILE_SEARCH_YUKLEME_ZAMAN_ASIMI");
@@ -645,5 +651,109 @@ describe("Kanıt adresi ve fail-closed telif kalkanı", () => {
     expect(kanonikUrunSayfasiUrl("https://www.alize.gen.tr/koleksiyon/puffy?utm_source=google")?.tamUrl).toBe(
       "https://www.alize.gen.tr/koleksiyon/puffy",
     );
+  });
+});
+
+describe("Decisions API ile ürün görseli logo kararı", () => {
+  type KararGovdesi = Parameters<UrunGorseliKararIstegi["decisions"]["create"]>[0];
+  type KararSecenekleri = Parameters<UrunGorseliKararIstegi["decisions"]["create"]>[1];
+
+  it("Seher Mensucat logosu döndüğünde (noul 0.08) görseli reddeder ve doğru isteği gönderir", async () => {
+    const yakalananlar: Array<{ govde: KararGovdesi; secenekler?: KararSecenekleri }> = [];
+    const create = vi.fn(async (govde: KararGovdesi, secenekler?: KararSecenekleri) => {
+      yakalananlar.push({ govde, secenekler });
+      return { answers: { gercek_urun_gorseli: { type: "noul", noul: 0.08 } } };
+    });
+    const istemci: UrunGorseliKararIstegi = { decisions: { create } };
+    const bayt = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    const sonuc = await gercekUrunGorseliMiDogrula({
+      buffer: bayt,
+      mimeType: "image/png",
+      urunAdi: "Erkek Fanila",
+      renk: "750 SİYAH",
+      client: istemci,
+    });
+
+    expect(sonuc).toEqual({ gecerli: false, olasilik: 0.08, neden: "logo_veya_ikon" });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(yakalananlar[0]?.govde.api_version).toBe("v1beta");
+    expect(yakalananlar[0]?.govde.model).toBe("gemini-decision-1");
+    expect(yakalananlar[0]?.govde.questions.gercek_urun_gorseli.type).toBe("noul");
+    expect(yakalananlar[0]?.govde.questions.gercek_urun_gorseli.instructions).toContain("HAYIR");
+    expect(yakalananlar[0]?.govde.input[0]).toEqual({
+      type: "image",
+      data: bayt.toString("base64"),
+      mime_type: "image/png",
+    });
+    expect(yakalananlar[0]?.govde.input[1]?.type).toBe("text");
+    expect(yakalananlar[0]?.secenekler?.timeout_ms).toBe(12_000);
+    expect(yakalananlar[0]?.secenekler?.fetch_options?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("gerçek ürün fotoğrafı döndüğünde (noul 0.94) görseli kabul eder ve takma ad aynı fonksiyondur", async () => {
+    expect(urunGorseliLogoMuKarariVer).toBe(gercekUrunGorseliMiDogrula);
+    const create = vi.fn(async () => ({
+      answers: { gercek_urun_gorseli: { type: "noul", noul: 0.94 } },
+    }));
+    const istemci: UrunGorseliKararIstegi = { decisions: { create } };
+
+    const sonuc = await urunGorseliLogoMuKarariVer({
+      buffer: Buffer.from("gercek-urun-baytlari"),
+      mimeType: "image/jpeg",
+      client: istemci,
+    });
+
+    expect(sonuc).toEqual({ gecerli: true, olasilik: 0.94 });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("API hatasında console.warn basıp akışı kilitlemeden görseli geçer sayar", async () => {
+    const uyari = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const create = vi.fn(async () => {
+      throw new Error("503 gecici agu hatasi");
+    });
+    const istemci: UrunGorseliKararIstegi = { decisions: { create } };
+
+    const sonuc = await gercekUrunGorseliMiDogrula({
+      buffer: Buffer.from("urun-baytlari"),
+      mimeType: "image/jpeg",
+      apiKey: "unit-test-key",
+      client: istemci,
+    });
+
+    expect(sonuc).toEqual({ gecerli: true, atlandi: true });
+    expect(uyari).toHaveBeenCalled();
+  });
+
+  it("anahtar hiç yoksa ağa çıkmadan console.warn basıp atlandığını bildirir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GOOGLE_API_KEY", "");
+    const uyari = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const sonuc = await gercekUrunGorseliMiDogrula({
+      buffer: Buffer.from("urun-baytlari"),
+      mimeType: "image/jpeg",
+    });
+
+    expect(sonuc).toEqual({ gecerli: true, atlandi: true });
+    expect(uyari).toHaveBeenCalled();
+  });
+
+  it("beklenmedik cevap tipinde fail-open davranır ve logo kararını uydurmaz", async () => {
+    const uyari = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const create = vi.fn(async () => ({
+      answers: { gercek_urun_gorseli: { type: "noul", noul: "0.9" } },
+    }));
+    const istemci: UrunGorseliKararIstegi = { decisions: { create } };
+
+    const sonuc = await gercekUrunGorseliMiDogrula({
+      buffer: Buffer.from("urun-baytlari"),
+      mimeType: "image/jpeg",
+      client: istemci,
+    });
+
+    expect(sonuc).toEqual({ gecerli: true, atlandi: true });
+    expect(uyari).toHaveBeenCalled();
   });
 });
