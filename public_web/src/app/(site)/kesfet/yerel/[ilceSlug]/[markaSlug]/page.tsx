@@ -60,6 +60,26 @@ function ilkUrunGorseli(imageUrls: string[] | null): string | null {
   return gecerli ? gecerli.trim() : null;
 }
 
+function urunStoktaMi(urun: ProductRow): boolean {
+  if (urun.stock_quantity !== null && urun.stock_quantity !== undefined) {
+    return Number(urun.stock_quantity) > 0;
+  }
+  const status = String(urun.stock_status || "")
+    .trim()
+    .toLocaleLowerCase("tr-TR");
+  if (!status) return true;
+  return ![
+    "tükendi",
+    "tukendi",
+    "stokta yok",
+    "mevcut değil",
+    "mevcut degil",
+    "out_of_stock",
+    "out of stock",
+    "unavailable",
+  ].some((token) => status.includes(token));
+}
+
 function dogrulanmisUrunMu(urun: ProductRow): boolean {
   if (!String(urun.brand || "").trim()) return false;
   if (urun.source_type === "invoice") return true;
@@ -201,10 +221,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const yol = `/kesfet/yerel/${ilceSlug}/${markaSlug}`;
   const sayfaUrl = buildSiteUrl(yol);
   const gorselUrl = buildSiteUrl("/icon-512.png");
+  const inceSayfaMi = veri.vitrinler.length <= 1 && veri.toplamUrun <= 1;
 
   return {
     title: baslik,
     description: aciklama,
+    robots: { index: !inceSayfaMi, follow: true },
     alternates: { canonical: yol },
     openGraph: {
       type: "website",
@@ -331,7 +353,9 @@ export default async function YerelMarkaPage({ params }: Props) {
                       "@type": "Offer",
                       priceCurrency: oge.urun.currency?.trim() || "TRY",
                       price: String(fiyat),
-                      availability: "https://schema.org/InStoreOnly",
+                      availability: urunStoktaMi(oge.urun)
+                        ? "https://schema.org/InStock"
+                        : "https://schema.org/OutOfStock",
                       availableAtOrFrom: {
                         "@type": "Store",
                         name: temizVitrinAdi,

@@ -95,7 +95,7 @@ describe("vitrin blog asistanı resmi Google Interactions prizi", () => {
     expect(taslak).toBeNull();
   });
 
-  it("resmi @google/genai interactions.create ile google_search kullanarak Kural 32 temizlenmiş konular üretir", async () => {
+  it("resmi @google/genai interactions.create ile web araması aracı göndermeden Kural 32 temizlenmiş konular üretir", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
     const yakalananGovdeler: Array<Record<string, unknown>> = [];
 
@@ -153,7 +153,7 @@ describe("vitrin blog asistanı resmi Google Interactions prizi", () => {
     const yakalananGovde = yakalananGovdeler[0];
     expect(yakalananGovde?.store).toBe(false);
     expect(yakalananGovde?.background).toBe(false);
-    expect(yakalananGovde?.tools).toEqual([{ type: "google_search" }]);
+    expect(yakalananGovde?.tools).toBeUndefined();
     const gonderilenInput = String(yakalananGovde?.input ?? "");
     expect(gonderilenInput).not.toContain("1234567890");
     expect(gonderilenInput).not.toContain("GIB2026000001234");
@@ -306,6 +306,95 @@ describe("vitrin blog asistanı resmi Google Interactions prizi", () => {
     expect(taslak).not.toBeNull();
     expect(taslak!.baslik).toBe(duzeltilmisBaslik);
     expect(silinenIdler).toEqual(["int_taslak_ilk_63"]);
+  });
+
+  it("yasakliIlceBasliklari verildiğinde konu ve taslak istemlerine tekrar yasağını ve sabit fiyat yasağını işler, tools göndermez", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const yakalananGovdeler: Array<Record<string, unknown>> = [];
+
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        const ham =
+          input instanceof Request
+            ? await input.clone().text()
+            : String(init?.body ?? "{}");
+        const govde = JSON.parse(ham) as Record<string, unknown>;
+        yakalananGovdeler.push(govde);
+        const taslakIstegi = String(govde.input ?? "").includes(
+          "istenen_konu",
+        );
+        const govdeCiktisi = taslakIstegi
+          ? {
+              baslik: "Kadıköy Alize Puffy İplik Seçimi ve Battaniye Rehberi",
+              ozet:
+                "Kadıköy Moda mağazamızda Alize Puffy iplik renklerini yerinde inceleyin, yumak dokusunu karşılaştırıp aynı parti serisinden hemen teslim alın.",
+              icerik_html: ornekUzmanRehberHtml(),
+              hedef_konu: "Alize Puffy iplik",
+              hedef_sehir: "Kadıköy",
+              notlar: ["Yumak renk kodlarını yayın öncesi kontrol edebilirsiniz."],
+            }
+          : {
+              konular: [
+                {
+                  konu: "Alize Puffy iplik",
+                  baslik: "Kadıköy Alize Puffy İplik Seçimi ve Örgü Rehberi",
+                  gerekce:
+                    "Kadıköy çevresinde el örgüsü battaniye ipliği arayan müşterilerin doğrudan mağaza rafına yönelmesini sağlar.",
+                },
+              ],
+            };
+        return new Response(
+          JSON.stringify({
+            id: taslakIstegi ? "int_yasak_taslak_1" : "int_yasak_konu_1",
+            status: "completed",
+            outputs: [{ type: "text", text: JSON.stringify(govdeCiktisi) }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    ) as unknown as typeof fetch;
+
+    const yasakliVitrin: VitrinOzeti = {
+      ...ornekVitrin,
+      yasakliIlceBasliklari: [
+        "Kadıköy Alize Puffy İplik Seçimi ve Örgü Rehberi",
+        "Kadıköy Nako Pırlanta Amigurumi Rehberi",
+      ],
+    };
+
+    const konular = await blogKonulariUret(yasakliVitrin, {
+      fetcher: sahteFetch,
+    });
+    const taslak = await blogTaslagiUret(yasakliVitrin, "Alize Puffy iplik", {
+      fetcher: sahteFetch,
+    });
+
+    expect(konular).toHaveLength(1);
+    expect(taslak).not.toBeNull();
+    expect(yakalananGovdeler).toHaveLength(2);
+    for (const govde of yakalananGovdeler) {
+      expect(govde?.tools).toBeUndefined();
+      const sistemTalimati = String(govde?.system_instruction ?? "");
+      expect(sistemTalimati).toContain(
+        "İLÇEDEKİ MEVCUT BAŞLIKLAR — TEKRAR YASAĞI",
+      );
+      expect(sistemTalimati).toContain(
+        "Kadıköy Alize Puffy İplik Seçimi ve Örgü Rehberi",
+      );
+      expect(sistemTalimati).toContain(
+        "Kadıköy Nako Pırlanta Amigurumi Rehberi",
+      );
+      expect(sistemTalimati).toContain("sabit TL rakamı yazma");
+      const girdi = String(govde?.input ?? "");
+      expect(girdi).toContain("yasakli_ilce_basliklari");
+      expect(girdi).toContain("Kadıköy Nako Pırlanta Amigurumi Rehberi");
+    }
   });
 });
 

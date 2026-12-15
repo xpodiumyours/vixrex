@@ -416,7 +416,21 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   // müşteri vitrinleriyle yarışırlarsa hem kullanıcıyı yanıltır hem de
   // aynı içeriği çoğaltmış oluruz. `follow` açık bırakılıyor: sayfadaki
   // gerçek ürün/yazı bağlantıları değerini taşımaya devam etsin.
-  const title = `${store.name} - Vixrex`;
+  const ilceAdi = (store.district_name || "").trim();
+  const uzmanlik = (store.business_type || store.kategori || "").trim();
+  const magazaAdi = store.name.trim();
+  const uzmanlikBasliktaKullanilabilir =
+    Boolean(uzmanlik) && uzmanlik.toLocaleLowerCase("tr-TR") !== "diğer";
+  const title = !ilceAdi
+    ? magazaAdi
+      ? `${magazaAdi} - Vixrex`
+      : "Vixrex"
+    : uzmanlikBasliktaKullanilabilir &&
+        !magazaAdi
+          .toLocaleLowerCase("tr-TR")
+          .includes(uzmanlik.toLocaleLowerCase("tr-TR"))
+      ? `${magazaAdi} | ${ilceAdi} ${uzmanlik} - Vixrex`
+      : `${magazaAdi} | ${ilceAdi} Mağazası - Vixrex`;
   const description =
     store.description || store.corporate_bio || `${store.name} Dijital Vitrini`;
   const image = store.shelf_image_url || store.logo_url || "";
