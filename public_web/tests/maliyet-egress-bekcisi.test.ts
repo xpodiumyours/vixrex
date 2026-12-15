@@ -348,4 +348,18 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
       expect(result.stderr).toContain(beklenenHata);
     }
   });
+
+  it("faturaPriz veya faturaArkaPlanIslemi icinden 3. saniye onizleme ya da canli SSE adim akisi sokulurse non-zero cikisla reddeder", () => {
+    const tempRoot = createTempPublicWebCopy();
+    const arkaTarget = path.join(tempRoot, "src", "lib", "faturaArkaPlanIslemi.ts");
+    const original = fs.readFileSync(arkaTarget, "utf8");
+    fs.writeFileSync(
+      arkaTarget,
+      original.replace(/googleFaturaHizliSatirOnizle\(/g, "void("),
+      "utf8",
+    );
+    const result = runGuard(tempRoot);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("sokulemez");
+  });
 });

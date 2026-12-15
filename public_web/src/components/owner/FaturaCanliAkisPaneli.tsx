@@ -153,6 +153,8 @@ export function FaturaCanliAkisPaneli({
           ? "Marka ve stok kodları kontrol ediliyor"
           : "Üretici kataloğu ve ürün fotoğrafları doğrulanıyor";
 
+  const hazirGorselliSatirSayisi = okunanSatirlar.filter((s) => s.gorselHazir === true).length;
+
   const solDurumMetni =
     gercekYuzde !== null
       ? `%${gercekYuzde} · ${gercekHazir} / ${gercekToplam} kart hazır`
@@ -162,13 +164,28 @@ export function FaturaCanliAkisPaneli({
           ? "Katalog görselleri taranıyor"
           : aramaSayisi > 0
             ? "Marka katalogları taranıyor"
-            : dusunmeSayisi > 0
-              ? "Belge satırları çözümleniyor"
-              : zamanTabanliOkumaMetni;
+            : okunanSatirlar.length > 0
+              ? "Fatura satırları okundu · Katalog taranıyor"
+              : dusunmeSayisi > 0
+                ? "Belge satırları çözümleniyor"
+                : zamanTabanliOkumaMetni;
+
+  const canliKatalogOzetMetni =
+    incelenenSayfaSayisi > 0
+      ? `${incelenenSayfaSayisi} katalog sayfası incelendi`
+      : aramaSayisi > 0
+        ? `${aramaSayisi} marka kataloğu taranıyor`
+        : "";
 
   const sagDurumMetni =
     okunanSatirlar.length > 0
-      ? `${gosterilenler.length} / ${okunanSatirlar.length} satır yakalandı`
+      ? gosterilenler.length < okunanSatirlar.length
+        ? `${gosterilenler.length} / ${okunanSatirlar.length} satır yakalandı`
+        : hazirGorselliSatirSayisi > 0 && hazirGorselliSatirSayisi < okunanSatirlar.length
+          ? `${okunanSatirlar.length} satır · ${hazirGorselliSatirSayisi} görsel hazır`
+          : canliKatalogOzetMetni
+            ? `${okunanSatirlar.length} satır · ${canliKatalogOzetMetni}`
+            : `${gosterilenler.length} / ${okunanSatirlar.length} satır yakalandı`
       : incelenenSayfaSayisi > 0
         ? `${gercekAdimToplami} adım · ${incelenenSayfaSayisi} katalog sayfası incelendi`
         : aramaSayisi > 0
@@ -188,7 +205,9 @@ export function FaturaCanliAkisPaneli({
           <span className="truncate">
             {asama === "kartlaniyor"
               ? "Aşama 2 / 2 · Görseller ve katalog bilgileri eşleştiriliyor"
-              : "Aşama 1 / 2 · Fatura satırları okunuyor"}
+              : okunanSatirlar.length > 0
+                ? `Aşama 1 / 2 · ${okunanSatirlar.length} ürün okundu`
+                : "Aşama 1 / 2 · Fatura satırları okunuyor"}
           </span>
         </span>
         {onArkaPlanaAl && (

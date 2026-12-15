@@ -4,6 +4,10 @@ export function geminiFaturaModeli(): string {
   return (process.env.GEMINI_FATURA_MODEL || "").trim() || "gemini-4-hydrogen";
 }
 
+export function geminiFaturaOnizlemeModeli(): string {
+  return (process.env.GEMINI_FATURA_ONIZLEME_MODEL || "").trim() || "gemini-3.5-flash-lite";
+}
+
 export function geminiInteractionsAdresi(interactionId?: string): string {
   const temel = "https://generativelanguage.googleapis.com/v1beta/interactions";
   const temizId = typeof interactionId === "string" ? interactionId.trim() : "";

@@ -388,6 +388,41 @@ function checkSourceTextTestFreeze(errors) {
   }
 }
 
+function checkInvoiceLiveStreamAndPreviewLock(errors) {
+  const prizRel = "src/lib/faturaPriz.ts";
+  const prizContent = readRequired(path.join(SRC, "lib", "faturaPriz.ts"), prizRel, errors);
+  if (prizContent) {
+    const prizCode = stripJsComments(prizContent);
+    if (!/\bexport\s+async\s+function\s+googleFaturaHizliSatirOnizle\b/.test(prizCode)) {
+      errors.push(`${prizRel} icinde 3. saniye hizli satir onizleme motoru (googleFaturaHizliSatirOnizle) sokulemez.`);
+    }
+    if (!/\bexport\s+async\s+function\s+googleFaturaCanliAkisBaslat\b/.test(prizCode) || !/\bstream\s*:\s*true\b/.test(prizCode) || !/\blast_event_id\b/.test(prizCode)) {
+      errors.push(`${prizRel} icinde resmi SSE canli adim akisi (googleFaturaCanliAkisBaslat / stream: true / last_event_id) sokulemez.`);
+    }
+  }
+
+  const arkaRel = "src/lib/faturaArkaPlanIslemi.ts";
+  const arkaContent = readRequired(path.join(SRC, "lib", "faturaArkaPlanIslemi.ts"), arkaRel, errors);
+  if (arkaContent) {
+    const arkaCode = stripJsComments(arkaContent);
+    if (!/\bgoogleFaturaCanliAkisBaslat\s*\(/.test(arkaCode) || !/\bgoogleFaturaHizliSatirOnizle\s*\(/.test(arkaCode)) {
+      errors.push(`${arkaRel} icinde canli SSE adim akisi ve 3. saniye satir onizleme baglantisi sokulemez.`);
+    }
+    if (!/\bgoogleOnizlemeSatirlar\b/.test(arkaCode) || !/\bgoogleCanliIzleme\b/.test(arkaCode)) {
+      errors.push(`${arkaRel} icinde discovery_state canli izleme ve satir onizleme birlestirmesi sokulemez.`);
+    }
+  }
+
+  const panelRel = "src/components/owner/FaturaCanliAkisPaneli.tsx";
+  const panelContent = readRequired(path.join(SRC, "components", "owner", "FaturaCanliAkisPaneli.tsx"), panelRel, errors);
+  if (panelContent) {
+    const panelCode = stripJsComments(panelContent);
+    if (!/\bgercekAdimToplami\b/.test(panelCode) || !/\bcanliKatalogOzetMetni\b/.test(panelCode)) {
+      errors.push(`${panelRel} icinde eszamanli urun listesi ve canli katalog adim sayaci gosterimi sokulemez.`);
+    }
+  }
+}
+
 function main() {
   const errors = [];
 
@@ -409,6 +444,7 @@ function main() {
     checkCacheSecondsConstant(errors);
     checkPaidMapsAndExternalGoogleTimeout(errors);
     checkTombstoneAndOfficialSdkLock(errors);
+    checkInvoiceLiveStreamAndPreviewLock(errors);
     checkSourceTextTestFreeze(errors);
   }
 
