@@ -25,7 +25,7 @@ vi.mock("../src/app/v/[slug]/VitrinProfileView", () => ({ default: "storefront" 
 vi.mock("../src/app/v/[slug]/OwnerWorkspaceShell", () => ({ default: "workspace" }));
 vi.mock("../src/app/v/[slug]/ProductCatalog", () => ({ default: "catalog" }));
 
-import StorePage from "../src/app/v/[slug]/page";
+import StorePage from "../src/app/sahip-vitrin/[slug]/page";
 
 const STORE_ID = "11111111-1111-1111-1111-111111111111";
 const SLUG = "deneme-vitrin";

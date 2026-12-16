@@ -197,7 +197,7 @@ import InvoiceToProducts, {
   faturaSatiriDurumunuHazirla,
 } from "@/components/owner/InvoiceToProducts";
 import VixrexPage from "@/app/app/vixrex/page";
-import StorePage from "@/app/v/[slug]/page";
+import StorePage from "@/app/sahip-vitrin/[slug]/page";
 import ProductCatalog from "@/app/v/[slug]/ProductCatalog";
 import OwnerAssistantPanel from "@/app/v/[slug]/OwnerAssistantPanel";
 import { FieldInputArea } from "@/app/v/[slug]/components/FieldInputArea";
