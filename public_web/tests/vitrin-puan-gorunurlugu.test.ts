@@ -5,21 +5,17 @@ import { vitrinPuani } from "@/lib/explore";
 import { EXPLORE_STORE_SELECT } from "@/lib/publicStoreSelect";
 
 describe("vitrin puanı", () => {
-  it("sahibi puanı göstermeyi açmadıysa puan taşınmaz", () => {
-    expect(vitrinPuani({ rating_score: 4.9, show_storefront_rating: false })).toBeNull();
-    expect(vitrinPuani({ rating_score: 4.9, show_storefront_rating: null })).toBeNull();
-  });
-
-  it("sahibi açtıysa puan taşınır", () => {
-    expect(vitrinPuani({ rating_score: 4.2, show_storefront_rating: true })).toBe(4.2);
+  it("sayısal puan taşınır", () => {
+    expect(vitrinPuani({ rating_score: 4.2 })).toBe(4.2);
   });
 
   it("puan yoksa null kalır", () => {
-    expect(vitrinPuani({ rating_score: null, show_storefront_rating: true })).toBeNull();
+    expect(vitrinPuani({ rating_score: null })).toBeNull();
   });
 
-  it("keşfet puanın kaynağını okuyabilir", () => {
-    expect(EXPLORE_STORE_SELECT.split(",")).toContain("show_storefront_rating");
+  it("keşfet seçiminde puan alanı vardır ve kullanıcı kimliği yoktur", () => {
+    expect(EXPLORE_STORE_SELECT.split(",")).toContain("rating_score");
+    expect(EXPLORE_STORE_SELECT.split(",")).not.toContain("show_storefront_rating");
     expect(EXPLORE_STORE_SELECT.split(",")).not.toContain("user_id");
   });
 });

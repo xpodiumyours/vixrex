@@ -204,7 +204,7 @@ export async function POST(request: NextRequest) {
     }
     gorulenAnahtarlar.add(anahtar);
 
-    const sonuc = validateField(anahtar, ham.deger);
+    const sonuc = validateField(anahtar, ham.deger, { allowSystemFields: true });
     if (!sonuc.ok) {
       return NextResponse.json(
         { hata: sonuc.hata, anahtar },

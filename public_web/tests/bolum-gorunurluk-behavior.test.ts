@@ -33,10 +33,8 @@ const doluVitrin: VitrinProfileViewProps = {
   publicUrl: "https://example.com/v/test-magazasi",
   whatsappUrl: null,
   instagramUrl: null,
-  websiteUrl: null,
   mapsUrl: null,
   mapsEmbedUrl: null,
-  referencesUrl: null,
   isBookingEnabled: false,
   profile: {
     id: "giyim",
@@ -49,24 +47,11 @@ const doluVitrin: VitrinProfileViewProps = {
   collections: [{ name: "Elbise", count: 1 }],
   productCount: 1,
   sectionVisibility: null,
-  heroLocationText: null,
-  mapLabel: null,
   provinceName: null,
   districtName: null,
   neighborhoodName: null,
-  categorySectionTitle: null,
-  productSectionTitle: null,
-  galleryActionLabel: null,
-  galleryActionHref: null,
-  blogSectionKicker: null,
-  blogSectionTitle: null,
-  faqSectionKicker: null,
-  faqSectionTitle: null,
-  faqSectionDescription: null,
   galleryItems: [],
   gallerySection: {
-    kicker: "Galeri",
-    title: "Mağazamız",
     items: [{ id: "galeri-1", imageUrl: "/galeri.jpg", title: "Vitrin" }],
   },
   marketplaceLinks: [],
@@ -83,7 +68,6 @@ const doluVitrin: VitrinProfileViewProps = {
     title: "Hakkımızda",
     body: "Hakkımızda metni",
     imageUrl: "",
-    imageCaption: "",
     values: [],
   },
   faqItems: [{ id: "sss-1", question: "Soru?", answer: "Cevap." }],
@@ -124,35 +108,16 @@ describe("vitrin bölüm görünürlüğü", () => {
     }
   });
 
-  it("sahibin dolu bölüm metinlerini ve galeri aksiyonunu gösterir", () => {
-    const html = renderToStaticMarkup(
-      createElement(VitrinProfileView, {
-        ...doluVitrin,
-        heroLocationText: "Kadıköy, İstanbul",
-        mapLabel: "Mağaza girişimiz",
-        categorySectionTitle: "Koleksiyonlar",
-        productSectionTitle: "Yeni Ürünler",
-        galleryActionLabel: "Randevu al",
-        galleryActionHref: "#iletisim",
-        blogSectionKicker: "Güncel",
-        blogSectionTitle: "Mağazadan Haberler",
-        faqSectionKicker: "Merak Edilenler",
-        faqSectionTitle: "Sorular ve Yanıtlar",
-        faqSectionDescription: "Siparişten önce bilmeniz gerekenler.",
-      }),
-    );
+  it("bölüm başlıklarını sabit Türkçe başlıklarla gösterir", () => {
+    const html = renderVitrin(null);
 
     for (const metin of [
-      "Kadıköy, İstanbul",
-      "Mağaza girişimiz",
-      "Koleksiyonlar",
-      "Yeni Ürünler",
-      "Randevu al",
-      "Güncel",
-      "Mağazadan Haberler",
-      "Merak Edilenler",
-      "Sorular ve Yanıtlar",
-      "Siparişten önce bilmeniz gerekenler.",
+      "Kategoriler",
+      "Tüm Ürünler",
+      "Galeri",
+      "Yazılar",
+      "SSS",
+      "Sıkça sorulan sorular",
     ]) {
       expect(html).toContain(metin);
     }

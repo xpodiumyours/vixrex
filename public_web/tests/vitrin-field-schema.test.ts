@@ -160,23 +160,34 @@ describe("alan doğrulama — tek fonksiyon, alan başına dallanma yok", () => 
     expect(validateField("eposta", "servis@fixtech.com").ok).toBe(true);
   });
 
-  it("url yalnız http/https veya sayfa içi çapa kabul eder", () => {
-    expect(validateField("website", "https://vixrex.com").ok).toBe(true);
-    expect(validateField("galeriAksiyonLinki", "#iletisim").ok).toBe(true);
-    expect(validateField("website", "javascript:alert(1)").ok).toBe(false);
-    expect(validateField("website", "ftp://sunucu/dosya").ok).toBe(false);
+  it("url yalnız http/https kabul eder", () => {
+    expect(validateField("haritaLinki", "https://vixrex.com").ok).toBe(true);
+    expect(validateField("haritaLinki", "#iletisim").ok).toBe(false);
+    expect(validateField("haritaLinki", "javascript:alert(1)").ok).toBe(false);
+    expect(validateField("haritaLinki", "ftp://sunucu/dosya").ok).toBe(false);
   });
 
-  it("sayı alanı sınırları uygulanır", () => {
-    expect(validateField("enlem", 41.015).ok).toBe(true);
-    expect(validateField("enlem", 120).ok).toBe(false);
-    expect(validateField("boylam", "28,974").ok).toBe(true); // virgüllü ondalık
-    expect(validateField("enlem", "sayi degil").ok).toBe(false);
+  it("sistem koordinat alanları yalnız allowSystemFields ile ve sınırları içinde kabul edilir", () => {
+    expect(validateField("enlem", 41.015).ok).toBe(false);
+    expect(validateField("boylam", 28.974).ok).toBe(false);
+    expect(validateField("enlem", 41.015, { allowSystemFields: true }).ok).toBe(true);
+    expect(validateField("enlem", 120, { allowSystemFields: true }).ok).toBe(false);
+    expect(validateField("boylam", "28,974", { allowSystemFields: true }).ok).toBe(true);
+    expect(validateField("enlem", "sayi degil", { allowSystemFields: true }).ok).toBe(false);
+    expect(validateField("boylam", 181, { allowSystemFields: true }).ok).toBe(false);
   });
 
-  it("açık/kapalı yalnız boolean kabul eder", () => {
-    expect(validateField("puanGoster", true).ok).toBe(true);
-    expect(validateField("puanGoster", "evet").ok).toBe(false);
+  it("sökülen 25 çöp alan varsayılan doğrulamada reddedilir", () => {
+    for (const anahtar of [
+      "kategoriBolumBaslik", "urunBolumBaslik", "hakkindaGorselAlt", "galeriUstBaslik",
+      "galeriBaslik", "galeriAksiyonMetni", "galeriAksiyonLinki", "blogUstBaslik",
+      "blogBaslik", "sssUstBaslik", "sssBaslik", "sssAciklama", "konumMetni",
+      "haritaEtiketi", "website", "referansLinki", "puanGoster", "yolTarifiGoster",
+      "bantEtiket", "bantBaslik", "bantAciklama", "bantGorsel", "bantFiyat",
+    ]) {
+      expect(validateField(anahtar, true).ok, anahtar).toBe(false);
+      expect(validateField(anahtar, "x").ok, anahtar).toBe(false);
+    }
   });
 });
 
@@ -250,8 +261,8 @@ describe("Commit 8 kabul ölçütü — yeni alan kod değişikliği istemez", (
 });
 
 describe("F0 contract freeze — tek kaynak alan sayısı ve zorunlu seti", () => {
-  it("toplam alan sayısı 46 — shared/vitrin_alanlari.json tek kaynak", () => {
-    expect(VITRIN_FIELDS.length).toBe(46);
+  it("toplam alan sayısı 21 — shared/vitrin_alanlari.json tek kaynak", () => {
+    expect(VITRIN_FIELDS.length).toBe(21);
   });
 
   it("6 zorunlu alan doğru set (isletmeAdi/kapakGorseli/whatsapp/adres/il/ilce)", () => {

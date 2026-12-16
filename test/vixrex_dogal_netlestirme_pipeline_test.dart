@@ -167,32 +167,6 @@ void main() {
       },
     );
 
-    test(
-      "aç/kapa sorusunda 'evet' önceki soruyla true olarak çözülür",
-      () async {
-        final memory = _FakeMemory(
-          _slot('puanGoster', 'Değerlendirme Puanını Göster', 'acikKapali'),
-        );
-        final writer = _FakeWriter();
-        final pipeline = VixrexNluPipeline(
-          memory: memory,
-          canonicalWriter: writer,
-        );
-
-        final sonuc = await pipeline.handle(
-          input: 'evet',
-          controller: null,
-          onValidate: _validate,
-        );
-
-        expect(sonuc.outcome, VixrexNluPipelineOutcome.handled);
-        expect(sonuc.appliedAnahtar, 'puanGoster');
-        expect(sonuc.appliedDeger, true);
-        expect(memory.clearCount, 1);
-        expect(writer.writeCount, 1);
-      },
-    );
-
     test("'onu kaldır' kaldırma onayı bağlamını hafızada korur", () async {
       final memory = _FakeMemory(_slot('telefon', 'Telefon', 'telefon'));
       final writer = _FakeWriter();

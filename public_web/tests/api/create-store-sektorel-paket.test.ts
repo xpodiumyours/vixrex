@@ -67,6 +67,26 @@ const AKTIF_BELGELER = [
   { document_type: "consent", version: "2026-03", content_hash: "h-consent" },
 ];
 
+const KALDIRILAN_SABLON_ALANLARI = [
+  "show_storefront_rating",
+  "category_section_title",
+  "product_section_title",
+  "featured_banner_label",
+  "featured_banner_title",
+  "featured_banner_description",
+  "faq_section_kicker",
+  "faq_section_title",
+  "faq_section_description",
+  "gallery_section_kicker",
+  "gallery_section_title",
+] as const;
+
+function kaldirilanAlanlariDogrula(kayit: Record<string, unknown>) {
+  for (const alan of KALDIRILAN_SABLON_ALANLARI) {
+    expect(kayit[alan]).toBeUndefined();
+  }
+}
+
 function istekKur(govde: Record<string, unknown>): NextRequest {
   return new NextRequest("http://localhost/api/create-store", {
     method: "POST",
@@ -150,23 +170,32 @@ describe("create-store sektörel hazır paket entegrasyonu (Faz 1)", () => {
     expect(mocks.sonStoreKaydi).not.toBeNull();
     const store = mocks.sonStoreKaydi!;
     expect(store.hero_badge).toBe("Özenle Seçilmiş Parçalar");
-    expect(store.featured_banner_label).toBe("Yeni Sezon");
-    expect(store.featured_banner_title).toBe("Sonbahar & Kış Koleksiyonu Vitrinde");
+    expect(store.description).toBe(
+      "Sezonun en trend parçalarını ve zamansız şıklığı samimi butik anlayışıyla sizlerle buluşturuyoruz. Tarzınıza değer katan özenli seçki."
+    );
+    expect(store.about_kicker).toBe("Hikayemiz");
     expect(store.about_title).toBe("Butik Modasında Samimi Dokunuş");
-    expect(store.category_section_title).toBe("Koleksiyonlar");
-    expect(store.product_section_title).toBe("Öne Çıkan Ürünlerimiz");
+    expect(store.corporate_bio).toBe(
+      "Modayı kalıplardan çıkarıp mahallemizin sıcaklığıyla harmanlıyoruz. Her bir parçayı kumaş kalitesinden dikişine kadar bizzat seçiyor, kendimiz giymeyeceğimiz hiçbir ürünü askımıza asmıyoruz. Tarzınızı yansıtan kombinler için dükkânımıza her zaman bir kahveye bekleriz."
+    );
     expect(Array.isArray(store.faq_items)).toBe(true);
     expect((store.faq_items as unknown[]).length).toBe(4);
     expect(Array.isArray(store.about_values)).toBe(true);
     expect((store.about_values as unknown[]).length).toBe(3);
+    kaldirilanAlanlariDogrula(store);
 
     // 2. store_working_drafts.draft_data içine eşitlenen alanlar
     expect(mocks.adminGuncelleme).not.toBeNull();
     const draftData = (mocks.adminGuncelleme as { draft_data: Record<string, unknown> }).draft_data;
     expect(draftData.hero_badge).toBe("Özenle Seçilmiş Parçalar");
-    expect(draftData.featured_banner_title).toBe("Sonbahar & Kış Koleksiyonu Vitrinde");
+    expect(draftData.description).toBe(store.description);
+    expect(draftData.about_kicker).toBe("Hikayemiz");
     expect(draftData.about_title).toBe("Butik Modasında Samimi Dokunuş");
+    expect(draftData.corporate_bio).toBe(store.corporate_bio);
+    expect(draftData.about_values).toEqual(store.about_values);
+    expect(draftData.faq_items).toEqual(store.faq_items);
     expect(draftData.privacy_notice_acknowledged).toBe(true);
+    kaldirilanAlanlariDogrula(draftData);
   });
 
   it("Esnaf onboarding'de kendi açıklamasını yazdıysa sektörel açıklama onu ezmez", async () => {
@@ -191,7 +220,12 @@ describe("create-store sektörel hazır paket entegrasyonu (Faz 1)", () => {
     expect(store.description).toBe(ozelAciklama);
     // Diğer zengin alanlar yine sektörel paketle doludur
     expect(store.hero_badge).toBe("Özenle Seçilmiş Parçalar");
-    expect(store.featured_banner_title).toBe("Sonbahar & Kış Koleksiyonu Vitrinde");
+    expect(store.about_kicker).toBe("Hikayemiz");
+    expect(store.about_title).toBe("Butik Modasında Samimi Dokunuş");
+    expect(typeof store.corporate_bio).toBe("string");
+    expect(Array.isArray(store.about_values)).toBe(true);
+    expect(Array.isArray(store.faq_items)).toBe(true);
+    kaldirilanAlanlariDogrula(store);
   });
 
   it("Kafe & Restoran kategorisi kendi lezzet ve menü paketini alır", async () => {
@@ -212,7 +246,16 @@ describe("create-store sektörel hazır paket entegrasyonu (Faz 1)", () => {
     expect(res.status).toBe(200);
     const store = mocks.sonStoreKaydi!;
     expect(store.hero_badge).toBe("Keyifli Bir Mola");
-    expect(store.category_section_title).toBe("Menümüz");
-    expect(store.featured_banner_title).toBe("Günün Özel Lezzetini Keşfedin");
+    expect(store.description).toBe(
+      "Günün her saatinde taze kahveler, lezzetli atıştırmalıklar ve samimi bir ortam sizi bekliyor."
+    );
+    expect(store.about_kicker).toBe("Biz Kimiz?");
+    expect(store.about_title).toBe("Lezzetin ve Sohbetin Buluşma Noktası");
+    expect(store.corporate_bio).toBe(
+      "İyi kahvenin, taze yemeğin ve güzel sohbetin paylaşıldıkça çoğaldığına inanıyoruz. Rahatınız için özenle tasarladığımız mekanımızda sizleri ağırlamaktan mutluluk duyuyoruz."
+    );
+    expect(Array.isArray(store.about_values)).toBe(true);
+    expect(Array.isArray(store.faq_items)).toBe(true);
+    kaldirilanAlanlariDogrula(store);
   });
 });

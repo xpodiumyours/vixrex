@@ -37,6 +37,8 @@ class StoreSafeSelect {
     'product_storage_version',
     'created_at',
     'updated_at',
+    'latitude',
+    'longitude',
     'location_accuracy_meters',
     'location_consent_at',
     'location_source',

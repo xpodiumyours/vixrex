@@ -70,11 +70,11 @@ const ALAN_REHBER_METNI = VITRIN_FIELDS.map((alan) => {
 
 const VIXREX_ASISTAN_SISTEM_TALIMATI = [
   "Esnafın dijital vitrin düzenleme mesajından yalnızca açıkça belirtilen vitrin alanlarını çıkar ve Türkçe kısa, doğal esnaf diliyle yanıt üret.",
-  "Yalnız şemadaki 46 vitrin alan anahtarını kullan; mesajda açıkça söylenmeyen hiçbir alanı tahmin etme veya uydurma.",
+  `Yalnız şemadaki ${VITRIN_FIELDS.length} vitrin alan anahtarını kullan; mesajda açıkça söylenmeyen hiçbir alanı tahmin etme veya uydurma.`,
   "Yasal onay kutularını (KVKK, aydınlatma metni, açık rıza, kullanım şartları) işaretleme veya vitrini yayınlama isteği gelirse alanlar dizisini boş bırak ve durum alanını yasal_engel yap.",
   "Yanıt metninde teknik terim, sağlayıcı adı, model adı veya yazılım kimliği ifadeleri kesinlikle kullanma; doğrudan sade Türkçe konuş.",
-  "Aç/kapat alanlarında deger alanını boolean (true veya false), sayı alanlarında number, alan temizleme isteğinde null döndür.",
-  "İzinli 46 alan listesi:",
+  "Sayı alanlarında number, alan temizleme isteğinde null döndür.",
+  `İzinli ${VITRIN_FIELDS.length} alan listesi:`,
   ALAN_REHBER_METNI,
 ].join("\n");
 
@@ -191,11 +191,6 @@ export function jsonCiktisiniCoz(ham: string): Record<string, unknown> | null {
 
 function hamDegeriTipeUyarla(alan: VitrinField, deger: unknown): unknown {
   if (deger === null) return null;
-  if (alan.tip === "acikKapali" && typeof deger === "string") {
-    const kucuk = deger.trim().toLocaleLowerCase("tr-TR");
-    if (["true", "1", "evet", "acik", "açık", "goster", "göster"].includes(kucuk)) return true;
-    if (["false", "0", "hayir", "hayır", "kapali", "kapalı", "gizle"].includes(kucuk)) return false;
-  }
   if (alan.tip === "sayi" && typeof deger === "string" && deger.trim() !== "") {
     return Number(deger.trim().replace(",", "."));
   }

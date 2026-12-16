@@ -3,17 +3,9 @@ import { VIXREX_NIYET_SOZLUGU } from "../src/lib/vixrexNiyetSozlugu";
 import { resolveVixrexIntent, resolveVixrexIntentsAll } from "../src/lib/vixrexIntentResolver";
 import { handleVixrexNluMessage } from "../src/lib/vixrexNluPipeline";
 
-/**
- * 46 alanın yalnız sözlükte SAYILMASINI değil, sözlüğün kendi konuşma
- * örneklerinin gerçek resolver tarafından tanınmasını kilitler.
- *
- * Bu test tek tek seçilmiş birkaç mutlu yol kullanmaz: Vixrex'in kendi
- * `shared/vixrex_niyet_sozlugu.json` kaynağındaki HER alanın HER örneği
- * ürün davranışına sokulur. Yeni alan/örnek eklendiğinde otomatik kapsanır.
- */
-describe("Vixrex Assistant 46 alan davranış denetimi", () => {
-  it("46 alanın her sözlük örneği kendi alanına çözülür", () => {
-    expect(VIXREX_NIYET_SOZLUGU).toHaveLength(46);
+describe("Vixrex Assistant 21 alan davranış denetimi", () => {
+  it("21 alanın her sözlük örneği kendi alanına çözülür", () => {
+    expect(VIXREX_NIYET_SOZLUGU).toHaveLength(21);
 
     const hatalar: string[] = [];
     for (const alan of VIXREX_NIYET_SOZLUGU) {
@@ -59,16 +51,12 @@ describe("Vixrex Assistant 46 alan davranış denetimi", () => {
     expect(alanlar.map((a) => a.anahtar)).not.toContain("il");
   });
 
-  it("aç/kapat komutları gerçek pipeline sonucunda boolean üretir", async () => {
-    const ac = await handleVixrexNluMessage("Puanı göster");
-    expect(ac.outcome).toBe("handled");
-    expect(ac.anahtar).toBe("puanGoster");
-    expect(ac.deger).toBe(true);
+  it("sökülen çöp alanlar notUnderstood döner", async () => {
+    const puan = await handleVixrexNluMessage("Puanı göster");
+    expect(puan.outcome).toBe("notUnderstood");
 
-    const kapat = await handleVixrexNluMessage("Yol tarifi butonunu gizle");
-    expect(kapat.outcome).toBe("handled");
-    expect(kapat.anahtar).toBe("yolTarifiGoster");
-    expect(kapat.deger).toBe(false);
+    const yolTarifi = await handleVixrexNluMessage("Yol tarifi butonunu gizle");
+    expect(yolTarifi.outcome).toBe("notUnderstood");
   });
 
   it("çoklu niyette bir alan özel akış isterse diğer alanı kısmi başarı diye döndürmez", async () => {

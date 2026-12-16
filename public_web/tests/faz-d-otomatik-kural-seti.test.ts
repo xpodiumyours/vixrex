@@ -31,16 +31,10 @@ describe("otomatikDoldurulabilir bayrağı — kural seti", () => {
     }
   });
 
-  it("tam olarak 14 alan otomatik işaretli", () => {
+  it("tam olarak 4 alan otomatik işaretli", () => {
     const otomatikler = VITRIN_FIELDS.filter((f) => f.otomatikDoldurulabilir).map((f) => f.anahtar);
     expect(otomatikler.sort()).toEqual(
-      [
-        "heroRozet", "kisaTanitim", "kapakGorseli",
-        "kategoriBolumBaslik", "urunBolumBaslik", "hakkindaBaslik",
-        "galeriUstBaslik", "galeriBaslik", "galeriAksiyonMetni",
-        "blogUstBaslik", "blogBaslik",
-        "sssUstBaslik", "sssBaslik", "sssAciklama",
-      ].sort()
+      ["hakkindaBaslik", "heroRozet", "kapakGorseli", "kisaTanitim"].sort()
     );
   });
 });
@@ -52,10 +46,10 @@ describe("otomatikDeger() — içerik üretimi", () => {
   });
 
   it("evrensel alan kategoriden bağımsız aynı metni döner", () => {
-    expect(otomatikDeger({ anahtar: "sssBaslik", otomatikDoldurulabilir: true }, "Giyim"))
-      .toBe(otomatikDeger({ anahtar: "sssBaslik", otomatikDoldurulabilir: true }, "Kuaför"));
-    expect(otomatikDeger({ anahtar: "sssBaslik", otomatikDoldurulabilir: true }, null))
-      .toBe("Sıkça Sorulan Sorular");
+    expect(otomatikDeger({ anahtar: "hakkindaBaslik", otomatikDoldurulabilir: true }, "Giyim"))
+      .toBe(otomatikDeger({ anahtar: "hakkindaBaslik", otomatikDoldurulabilir: true }, "Kuaför"));
+    expect(otomatikDeger({ anahtar: "hakkindaBaslik", otomatikDoldurulabilir: true }, null))
+      .toBe("Bizi Tanıyın");
   });
 
   it("kategoriye özel alan kategoriye göre gerçekten değişir", () => {
@@ -67,8 +61,8 @@ describe("otomatikDeger() — içerik üretimi", () => {
   });
 
   it("kategori etiketi 'Kafe / Lokanta' gibi görünüm label'ından çözülür", () => {
-    expect(otomatikDeger({ anahtar: "urunBolumBaslik", otomatikDoldurulabilir: true }, "Kafe / Lokanta"))
-      .toBe("Menümüz");
+    expect(otomatikDeger({ anahtar: "heroRozet", otomatikDoldurulabilir: true }, "Kafe / Lokanta"))
+      .toBe("Lezzet Durağınız");
   });
 
   it("'Diğer' kategorisi için kasıtlı olarak null döner", () => {
@@ -79,8 +73,8 @@ describe("otomatikDeger() — içerik üretimi", () => {
     expect(otomatikDeger({ anahtar: "heroRozet", otomatikDoldurulabilir: true }, null)).toBeNull();
   });
 
-  it("18 kanonik kategorinin (Diğer hariç) hepsi için 4 alan da dolu", () => {
-    const kategoriyeOzelAlanlar = ["heroRozet", "kisaTanitim", "kategoriBolumBaslik", "urunBolumBaslik"];
+  it("18 kanonik kategorinin (Diğer hariç) hepsi için kategoriye özel alanlar dolu", () => {
+    const kategoriyeOzelAlanlar = ["heroRozet", "kisaTanitim"];
     for (const kategori of BUSINESS_CATEGORIES) {
       if (kategori.id === "diger") continue;
       for (const anahtar of kategoriyeOzelAlanlar) {

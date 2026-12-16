@@ -20,10 +20,10 @@ void main() {
       expect(controller.data.phone, isEmpty);
     });
 
-    test('isteğe bağlı enlem null ile gerçekten kaldırılır', () {
+    test('isteğe bağlı instagram null ile güvenle temizlenir', () {
       final controller = StoreEditorController();
-      controller.data.latitude = 41.01;
-      final alan = vixrexNiyetAlanByAnahtar['enlem']!;
+      controller.updateInstagram('@ornek');
+      final alan = vixrexNiyetAlanByAnahtar['instagram']!;
 
       final ok = const VixrexExecutor().execute(
         controller: controller,
@@ -32,7 +32,7 @@ void main() {
       );
 
       expect(ok, isTrue);
-      expect(controller.data.latitude, isNull);
+      expect(controller.data.instagram, isEmpty);
     });
 
     test('zorunlu WhatsApp null ile temizlenemez', () {

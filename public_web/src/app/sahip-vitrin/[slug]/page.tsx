@@ -279,11 +279,6 @@ export default async function OwnerStorePage(props: PageProps) {
         isPreviewMode={isOwnerMode}
         isPublished={store.is_published}
         ownerMode={isOwnerMode}
-        ownerDraft={
-          isOwnerMode
-            ? ((draft?.draft_data ?? {}) as Record<string, unknown>)
-            : undefined
-        }
         isDemo={Boolean(store.is_demo)}
       />
       {!isOwnerMode &&
@@ -305,7 +300,6 @@ export default async function OwnerStorePage(props: PageProps) {
         <OwnerWorkspaceShell
           {...model.sharedStoreProps}
           bookingSettings={bookingSettings as Record<string, unknown> | null}
-          campaignBanner={model.featuredBanner}
           isPublished={storeIsPublished}
           taslakUrunSayisi={taslakUrunSayisi}
           faturaKurulumModu={faturaKurulumModu}

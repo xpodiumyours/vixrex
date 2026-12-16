@@ -20,8 +20,8 @@ void main() {
   group('VixrexIntentResolver – 46 alan sözlüğü', () {
     final resolver = VixrexIntentResolver();
 
-    test('sözlük 46 alan', () {
-      expect(vixrexNiyetSozlugu.length, 46);
+    test('sözlük 21 alan', () {
+      expect(vixrexNiyetSozlugu.length, 21);
     });
 
     test('6 zorunlu alan tanınır', () {
@@ -188,9 +188,9 @@ void main() {
       }
     });
 
-    test('46 alan tek kaynakla aynı – vitrinFieldSchema 46', () {
+    test('21 alan tek kaynakla aynı – vitrinFieldSchema 21', () {
       // vitrinAlanlari.g.dart 46 olduğu sözleşmesi public_web’de de var – burada da 46.
-      expect(vixrexNiyetSozlugu.length, 46);
+      expect(vixrexNiyetSozlugu.length, 21);
     });
   });
 }

@@ -19,7 +19,7 @@ class PublicStoreService {
           await _resolveClient
               .from('stores')
               .select(
-                'id,slug,name,business_type,description,corporate_bio,whatsapp,instagram,website,address,latitude,longitude,location_accuracy_meters,location_consent_at,location_source,theme,status,marketplace_links,references_link,shelf_image_url,logo_url,google_business_link,gallery_items,is_published,is_store,products,product_storage_version,offerings,kategori,working_hours,booking_settings(is_enabled,capacity,working_hours,lunch_break)',
+                'id,slug,name,business_type,description,corporate_bio,whatsapp,instagram,address,latitude,longitude,location_accuracy_meters,location_consent_at,location_source,theme,status,marketplace_links,shelf_image_url,logo_url,google_business_link,gallery_items,is_published,is_store,products,product_storage_version,offerings,kategori,working_hours,booking_settings(is_enabled,capacity,working_hours,lunch_break)',
               )
               .eq('slug', slug)
               .eq('is_published', true)

@@ -58,9 +58,9 @@ void main() {
       (raw['senaryolar'] as List<dynamic>).cast<Map<String, dynamic>>();
 
   group('Araştırma temelli esnaf dili — Flutter gerçek pipeline', () {
-    test('ortak kabul kümesi 46 alanın tamamını kapsar', () {
-      expect(senaryolar.length, 46);
-      expect(senaryolar.map((s) => s['anahtar']).toSet().length, 46);
+    test('ortak kabul kümesi 21 alanın tamamını kapsar', () {
+      expect(senaryolar.length, 21);
+      expect(senaryolar.map((s) => s['anahtar']).toSet().length, 21);
     });
 
     for (final s in senaryolar) {

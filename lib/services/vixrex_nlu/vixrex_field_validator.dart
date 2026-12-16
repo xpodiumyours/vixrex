@@ -9,7 +9,7 @@ import 'package:vixrex/utils/whatsapp_link_helper.dart';
 ///
 /// Zorunlu/min-max uzunluk, sayısal min-max, seçenek ve doğrulama bilgisi
 /// elle tutulmaz; `vitrin_alanlari.g.dart` üzerinden Next.js ile aynı
-/// 46-alan şemasından gelir.
+/// 21-alan şemasından gelir.
 class VixrexFieldValidator {
   const VixrexFieldValidator._();
 
@@ -58,7 +58,7 @@ class VixrexFieldValidator {
       );
     }
 
-    // sayi — sınırlar da üretilmiş ortak 46-alan şemasından gelir.
+    // sayi — sınırlar da üretilmiş ortak 21-alan şemasından gelir.
     if (tip == 'sayi') {
       if (raw.isEmpty) return (ok: true, hata: null, normalizedDeger: null);
       final numStr = raw.replaceAll(',', '.');

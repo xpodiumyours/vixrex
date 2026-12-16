@@ -5,18 +5,17 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   sektorelYonetmenSecenekleri,
-  type YonetmenKampanyaSecenegi,
   type YonetmenHikayeSecenegi,
 } from "@/lib/sektorelSablonlar";
 
 interface Props {
   slug: string;
   kategoriEtiketi?: string | null;
-  onDuzenleAc?: (mod: "kampanya" | "hikaye" | "sss") => void;
+  onDuzenleAc?: (mod: "hikaye" | "sss") => void;
   onMesajGonder?: (metin: string) => void;
 }
 
-type AktifMasa = "genel" | "kampanya" | "hikaye" | "sss";
+type AktifMasa = "genel" | "hikaye" | "sss";
 
 export function YonetmenMasasi({
   slug,
@@ -37,48 +36,6 @@ export function YonetmenMasasi({
       setBildirim(null);
     }, 3200);
   }, []);
-
-  // 1. KAMPANYA AFİŞİNİ VİTRİNE AS (Katman A & B)
-  const kampanyayiVitrineAs = useCallback(
-    async (kampanya: YonetmenKampanyaSecenegi) => {
-      if (islemdekiId) return; // Çift tıklama koruması
-      setIslemdekiId(kampanya.id);
-
-      const degisiklikler = [
-        { anahtar: "bantEtiket", deger: kampanya.rozet },
-        { anahtar: "bantBaslik", deger: kampanya.baslik },
-        { anahtar: "bantAciklama", deger: kampanya.aciklama },
-      ];
-
-      try {
-        const res = await fetch("/api/owner-draft-batch", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            slug,
-            commandId: crypto.randomUUID(),
-            degisiklikler,
-            clientId: null,
-          }),
-        });
-
-        if (!res.ok) {
-          const err = await res.json().catch(() => null);
-          bildirimGoster(err?.hata || "Kampanya kaydedilemedi. Lütfen tekrar deneyin.", "hata");
-          return;
-        }
-
-        bildirimGoster(`✓ "${kampanya.baslik}" afişi vitrininize asıldı!`, "basari");
-        onMesajGonder?.(`"${kampanya.baslik}" kampanyasını vitrine astım.`);
-        router.refresh();
-      } catch {
-        bildirimGoster("Bağlantı hatası: Değişiklik kaydedilemedi.", "hata");
-      } finally {
-        setIslemdekiId(null);
-      }
-    },
-    [slug, islemdekiId, router, bildirimGoster, onMesajGonder],
-  );
 
   // 2. HİKAYE VE DEĞERLERİ VİTRİNE AS (Katman A & B)
   const hikayeyiVitrineAs = useCallback(
@@ -174,7 +131,7 @@ export function YonetmenMasasi({
             <span>← Ana Yönetim Masası</span>
           </button>
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-            {aktifMasa === "kampanya" ? "Kampanya Masası" : aktifMasa === "hikaye" ? "Hikaye & Duruş" : "Soru-Cevap"}
+            {aktifMasa === "hikaye" ? "Hikaye & Duruş" : "Soru-Cevap"}
           </span>
         </div>
       )}
@@ -196,22 +153,7 @@ export function YonetmenMasasi({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            {/* KART 1: KAMPANYA */}
-            <button
-              type="button"
-              onClick={() => setAktifMasa("kampanya")}
-              className="group flex flex-col items-start rounded-xl border border-white/10 bg-white/[0.03] p-3 text-left transition hover:border-sky-400/40 hover:bg-sky-500/[0.06] active:scale-[0.98]"
-            >
-              <span className="text-[18px]">🏷️</span>
-              <span className="mt-1 text-[12px] font-bold text-white group-hover:text-sky-300">
-                Kampanya Afişi
-              </span>
-              <span className="mt-0.5 text-[10px] text-slate-400">
-                3 hazır seçenekten seç
-              </span>
-            </button>
-
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {/* KART 2: HİKAYE & DURUŞ */}
             <button
               type="button"
@@ -255,59 +197,6 @@ export function YonetmenMasasi({
                 Reyona yeni ürün dök
               </span>
             </Link>
-          </div>
-        </div>
-      )}
-
-      {/* 2. KAMPANYA MASASI */}
-      {aktifMasa === "kampanya" && (
-        <div className="space-y-2.5">
-          <p className="text-[11px] font-medium text-slate-300">
-            Dükkânınız için hazırlanan 3 hazır afişten birini seçip tek tıkla vitrine asabilirsiniz:
-          </p>
-
-          <div className="space-y-2">
-            {secenekler.kampanyalar.map((k, idx) => (
-              <div
-                key={k.id}
-                className="rounded-xl border border-white/10 bg-white/[0.03] p-3 transition hover:border-sky-400/30"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-black uppercase tracking-wider text-sky-400">
-                    {k.rozet}
-                  </span>
-                  <span className="text-[9px] font-bold text-slate-500">
-                    Seçenek {idx + 1}
-                  </span>
-                </div>
-                <p className="mt-1 text-[13px] font-bold text-white leading-tight">
-                  {k.baslik}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-400 leading-snug">
-                  {k.aciklama}
-                </p>
-
-                <div className="mt-2.5 flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={islemdekiId !== null}
-                    onClick={() => kampanyayiVitrineAs(k)}
-                    className="flex-1 rounded-lg bg-sky-500 px-3 py-1.5 text-center text-[11px] font-black text-white shadow-md transition hover:bg-sky-400 active:scale-95 disabled:opacity-50"
-                  >
-                    {islemdekiId === k.id ? "Asılıyor..." : "⚡ Bu Kampanyayı Vitrine As"}
-                  </button>
-                  {onDuzenleAc && (
-                    <button
-                      type="button"
-                      onClick={() => onDuzenleAc("kampanya")}
-                      className="rounded-lg border border-white/10 px-2 py-1.5 text-[10px] font-semibold text-slate-400 hover:text-white"
-                    >
-                      Özelleştir
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       )}

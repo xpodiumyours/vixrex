@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { validateField } from "../src/lib/vitrinFieldValidation";
+import { VITRIN_FIELDS, SYSTEM_COORDINATE_FIELDS } from "../src/lib/vitrinFieldSchema";
 
 type Senaryo = {
   id: string;
@@ -44,7 +45,7 @@ const dartSchema = readFileSync(
   "utf8",
 );
 
-describe("Vixrex 46 alan doğrulama parity kabul kümesi — Next", () => {
+describe("Vixrex 21 alan doğrulama parity kabul kümesi — Next", () => {
   it("ortak senaryoların tamamında beklenen kabul/red ve normalize sonucu verir", () => {
     const hatalar: string[] = [];
 
@@ -68,10 +69,18 @@ describe("Vixrex 46 alan doğrulama parity kabul kümesi — Next", () => {
     expect(hatalar, hatalar.join("\n")).toEqual([]);
   });
 
+  it("kalan 21 alanı shared/vitrin_alanlari.json ile doğrular", () => {
+    expect(ortakSema.alanlar).toHaveLength(21);
+    expect(VITRIN_FIELDS).toHaveLength(21);
+    expect(ortakSema.alanlar.map((a) => a.anahtar)).toEqual(
+      VITRIN_FIELDS.map((a) => a.anahtar),
+    );
+  });
+
   it("adres ve koordinat kurallarını iki istemcide elle çoğaltmaz", () => {
     const adres = ortakSema.alanlar.find((a) => a.anahtar === "adres");
-    const enlem = ortakSema.alanlar.find((a) => a.anahtar === "enlem");
-    const boylam = ortakSema.alanlar.find((a) => a.anahtar === "boylam");
+    const enlem = SYSTEM_COORDINATE_FIELDS.find((a) => a.anahtar === "enlem");
+    const boylam = SYSTEM_COORDINATE_FIELDS.find((a) => a.anahtar === "boylam");
 
     expect(adres?.dogrulama).toBe("adres");
     expect(enlem).toMatchObject({ min: -90, max: 90 });

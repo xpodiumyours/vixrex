@@ -23,10 +23,6 @@
   {"id":"isim-iptal","bekleyen":{"anahtar":"isletmeAdi","etiket":"İşletme Adı","tip":"metin"},"girdi":"iptal","karar":"iptal","yazma":false},
   {"id":"isim-vazgec","bekleyen":{"anahtar":"isletmeAdi","etiket":"İşletme Adı","tip":"metin"},"girdi":"vazgeç","karar":"iptal","yazma":false},
 
-  {"id":"puan-evet","bekleyen":{"anahtar":"puanGoster","etiket":"Değerlendirme Puanını Göster","tip":"acikKapali"},"girdi":"evet","karar":"bool_true","yazma":true},
-  {"id":"puan-hayir","bekleyen":{"anahtar":"puanGoster","etiket":"Değerlendirme Puanını Göster","tip":"acikKapali"},"girdi":"hayır","karar":"bool_false","yazma":true},
-  {"id":"yol-evet","bekleyen":{"anahtar":"yolTarifiGoster","etiket":"Yol Tarifi Butonunu Göster","tip":"acikKapali"},"girdi":"evet","karar":"bool_true","yazma":true},
-  {"id":"yol-hayir","bekleyen":{"anahtar":"yolTarifiGoster","etiket":"Yol Tarifi Butonunu Göster","tip":"acikKapali"},"girdi":"hayır","karar":"bool_false","yazma":true},
 
   {"id":"saat-aksam-yedi","bekleyen":{"anahtar":"calismaSaatleri","etiket":"Çalışma Saatleri","tip":"metin"},"girdi":"akşam yedi","karar":"saat_eksik","yazma":false},
   {"id":"saat-tek-saat","bekleyen":{"anahtar":"calismaSaatleri","etiket":"Çalışma Saatleri","tip":"metin"},"girdi":"19:00","karar":"saat_eksik","yazma":false},
@@ -37,6 +33,5 @@
   {"id":"adres-kisa","bekleyen":{"anahtar":"adres","etiket":"Açık Adres","tip":"uzunMetin"},"girdi":"Kadıköy İstanbul","karar":"adres_eksik","yazma":false},
   {"id":"adres-tam","bekleyen":{"anahtar":"adres","etiket":"Açık Adres","tip":"uzunMetin"},"girdi":"Yıldız Mahallesi Çınar Sokak No: 12 Bağcılar İstanbul","karar":"deger","yazma":true},
 
-  {"id":"kategori-deger","bekleyen":{"anahtar":"kategori","etiket":"İşletme Kategorisi","tip":"secim"},"girdi":"Kafe / Lokanta","karar":"deger","yazma":true},
-  {"id":"website-deger","bekleyen":{"anahtar":"website","etiket":"Web Sitesi","tip":"url"},"girdi":"https://denizteknik.com","karar":"deger","yazma":true}
+  {"id":"kategori-deger","bekleyen":{"anahtar":"kategori","etiket":"İşletme Kategorisi","tip":"secim"},"girdi":"Kafe / Lokanta","karar":"deger","yazma":true}
 ]

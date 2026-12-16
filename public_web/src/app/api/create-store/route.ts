@@ -88,6 +88,29 @@ function aktifYasalBelgeleriHaritala(
   };
 }
 
+const GERCEK_SEKTOREL_ALANLAR = [
+  "hero_badge",
+  "description",
+  "about_kicker",
+  "about_title",
+  "corporate_bio",
+  "about_values",
+  "faq_items",
+] as const satisfies readonly (keyof SektorelVitrinPaketi)[];
+
+function gercekSektorelAlanlar(
+  paket?: SektorelVitrinPaketi,
+): Record<string, unknown> {
+  if (!paket) return {};
+  const sonuc: Record<string, unknown> = {};
+  for (const alan of GERCEK_SEKTOREL_ALANLAR) {
+    if (paket[alan] !== undefined) {
+      sonuc[alan] = paket[alan];
+    }
+  }
+  return sonuc;
+}
+
 async function taslakYasalOnayiEsitle(
   slug: string,
   sektorelPaket?: SektorelVitrinPaketi,
@@ -112,7 +135,7 @@ async function taslakYasalOnayiEsitle(
     .from("store_working_drafts")
     .update({
       draft_data: {
-        ...(sektorelPaket ?? {}),
+        ...gercekSektorelAlanlar(sektorelPaket),
         ...veri,
         privacy_notice_acknowledged: true,
         terms_accepted: true,
@@ -240,30 +263,13 @@ export async function POST(request: NextRequest) {
       typeof govde.province_name === "string" ? govde.province_name.trim() : "",
     district_name:
       typeof govde.district_name === "string" ? govde.district_name.trim() : "",
-    description: sektorelPaket.description,
     business_type:
       typeof govde.business_type === "string"
         ? govde.business_type.trim()
         : "",
     status: "Açık",
     is_published: true,
-    show_storefront_rating: false,
-    hero_badge: sektorelPaket.hero_badge,
-    category_section_title: sektorelPaket.category_section_title,
-    product_section_title: sektorelPaket.product_section_title,
-    featured_banner_label: sektorelPaket.featured_banner_label,
-    featured_banner_title: sektorelPaket.featured_banner_title,
-    featured_banner_description: sektorelPaket.featured_banner_description,
-    about_kicker: sektorelPaket.about_kicker,
-    about_title: sektorelPaket.about_title,
-    corporate_bio: sektorelPaket.corporate_bio,
-    about_values: sektorelPaket.about_values,
-    faq_section_kicker: sektorelPaket.faq_section_kicker,
-    faq_section_title: sektorelPaket.faq_section_title,
-    faq_section_description: sektorelPaket.faq_section_description,
-    faq_items: sektorelPaket.faq_items,
-    gallery_section_kicker: sektorelPaket.gallery_section_kicker,
-    gallery_section_title: sektorelPaket.gallery_section_title,
+    ...gercekSektorelAlanlar(sektorelPaket),
   };
   const taslakOlarakKur = govde.is_published === false;
   if (taslakOlarakKur) {

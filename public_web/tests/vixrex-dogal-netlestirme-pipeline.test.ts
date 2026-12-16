@@ -70,14 +70,6 @@ describe("Vixrex doğal netleştirme gerçek Next pipeline", () => {
     expect(clearCalls).toHaveLength(0);
   });
 
-  it("aç/kapa sorusunda 'evet' cevabını önceki soruyla birlikte true olarak çözer", async () => {
-    pending("puanGoster", "Değerlendirme Puanını Göster", "acikKapali");
-    const sonuc = await handleVixrexNluMessage("evet");
-    expect(sonuc.outcome).toBe("handled");
-    expect(sonuc.anahtar).toBe("puanGoster");
-    expect(sonuc.deger).toBe(true);
-  });
-
   it("'onu kaldır' cevabında kaldırma onayı bağlamını saklar", async () => {
     pending("telefon", "Telefon", "telefon");
     const sonuc = await handleVixrexNluMessage("onu kaldır");

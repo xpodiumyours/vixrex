@@ -31,9 +31,9 @@ describe("Araştırma temelli esnaf dili — Next.js gerçek pipeline", () => {
     });
   });
 
-  it("ortak kabul kümesi 46 alanın tamamını kapsar", () => {
-    expect(fixture.senaryolar).toHaveLength(46);
-    expect(new Set(fixture.senaryolar.map((s) => s.anahtar)).size).toBe(46);
+  it("ortak kabul kümesi 21 alanın tamamını kapsar", () => {
+    expect(fixture.senaryolar).toHaveLength(21);
+    expect(new Set(fixture.senaryolar.map((s) => s.anahtar)).size).toBe(21);
   });
 
   for (const s of fixture.senaryolar) {

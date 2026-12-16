@@ -85,6 +85,7 @@ import ArticleDetailPage, {
 } from "@/app/v/[slug]/yazilar/[articleSlug]/page";
 import BlogYaziPage from "@/app/(site)/blog/[slug]/page";
 import * as blogYazilari from "@/data/blogYazilari";
+import { buildVitrinRenderModel } from "@/lib/vitrinStorefrontBundle";
 
 function jsonLdScriptleriniCoz(html: string): Array<Record<string, unknown>> {
   const matches = html.matchAll(
@@ -117,10 +118,8 @@ function createVitrinProps(
     publicUrl: "https://vixrex.com/v/test-magazasi",
     whatsappUrl: null,
     instagramUrl: null,
-    websiteUrl: null,
     mapsUrl: null,
     mapsEmbedUrl: null,
-    referencesUrl: null,
     isBookingEnabled: false,
     profile: {
       id: "giyim",
@@ -133,20 +132,9 @@ function createVitrinProps(
     collections: [],
     productCount: 0,
     sectionVisibility: null,
-    heroLocationText: null,
-    mapLabel: null,
     provinceName: null,
     districtName: null,
     neighborhoodName: null,
-    categorySectionTitle: null,
-    productSectionTitle: null,
-    galleryActionLabel: null,
-    galleryActionHref: null,
-    blogSectionKicker: null,
-    blogSectionTitle: null,
-    faqSectionKicker: null,
-    faqSectionTitle: null,
-    faqSectionDescription: null,
     galleryItems: [],
     marketplaceLinks: [],
     articles: [],
@@ -549,6 +537,93 @@ describe("Site blog publisher logo", () => {
     } finally {
       bulSpy.mockRestore();
       ilgiliSpy.mockRestore();
+    }
+  });
+});
+
+describe("Yön tarif linki ve kök Instagram URL'i", () => {
+  it("show_directions_link false olsa bile adres/koordinat varsa mapsUrl dolu kalır", async () => {
+    const model = await buildVitrinRenderModel({
+      store: {
+        id: "store-1",
+        slug: "eski-magaza",
+        name: "Eski Mağaza",
+        business_type: null,
+        description: null,
+        corporate_bio: null,
+        whatsapp: null,
+        phone: null,
+        email: null,
+        hero_badge: null,
+        instagram: null,
+        website: null,
+        address: "Atatürk Cad. No:1 Kadıköy",
+        status: "open",
+        marketplace_links: null,
+        gallery_items: null,
+        faq_items: null,
+        about_kicker: null,
+        about_title: null,
+        about_image_url: null,
+        about_image_caption: null,
+        about_values: null,
+        gallery_section_kicker: null,
+        gallery_section_title: null,
+        show_storefront_rating: false,
+        show_directions_link: false,
+        references_link: null,
+        shelf_image_url: null,
+        logo_url: null,
+        working_hours: null,
+        is_published: true,
+        is_demo: false,
+        kategori: "Giyim",
+        latitude: 41.0,
+        longitude: 29.0,
+        google_business_link: null,
+        business_verified_at: null,
+        product_storage_version: 2,
+        theme_preset: null,
+        rating_score: null,
+        review_count: null,
+        featured_banner_label: null,
+        featured_banner_title: null,
+        featured_banner_description: null,
+        featured_banner_image_url: null,
+        featured_banner_price_text: null,
+        hero_location_text: null,
+        map_label: null,
+        province_name: null,
+        district_name: null,
+        neighborhood_name: null,
+        category_section_title: null,
+        product_section_title: null,
+        gallery_action_label: null,
+        gallery_action_href: null,
+        blog_section_kicker: null,
+        blog_section_title: null,
+        faq_section_kicker: null,
+        faq_section_title: null,
+        faq_section_description: null,
+        section_visibility: null,
+      } as never,
+      bookingSettings: null,
+      articles: [],
+      visibleProducts: [],
+      categories: [],
+      ownerTemplatePreview: false,
+    });
+    expect(model.sharedStoreProps.mapsUrl).toBeTruthy();
+    expect(String(model.sharedStoreProps.mapsUrl)).toContain("google.com/maps");
+  });
+
+  it("kök Instagram URL'si @ üretmez", () => {
+    for (const instagramUrl of ["https://instagram.com/", "https://instagram.com", "https://www.instagram.com/"]) {
+      const html = renderToStaticMarkup(
+        createElement(VitrinProfileView, createVitrinProps({ instagramUrl }))
+      );
+      expect(html).not.toContain(">@<");
+      expect(html).not.toContain(">@</");
     }
   });
 });

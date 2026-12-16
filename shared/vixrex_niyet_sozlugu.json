@@ -1,5 +1,5 @@
 {
-  "_aciklama": "Vixrex 46 alan için niyet sözlüğü — AI'sız kural tabanlı asistanın alan tanıma kaynağı. Kaynak: shared/vitrin_alanlari.json (46 alan) + public_web/src/lib/vitrinFieldSchema.ts",
+  "_aciklama": "Vixrex 21 alan için niyet sözlüğü — AI'sız kural tabanlı asistanın alan tanıma kaynağı. Kaynak: shared/vitrin_alanlari.json (21 alan) + public_web/src/lib/vitrinFieldSchema.ts",
   "_kullanim": "Esnaf mesajı → Türkçe normalize (ı→i) → esAnlamlar contains → anahtar → ornekIfadeler eşleşmesi → deger ayıkla → tip/dogrulama ile validate → writeField / update_working_draft_field",
   "_surum": 1,
   "alanlar": [
@@ -46,20 +46,6 @@
         "Açıklamayı ekle: {deger}",
         "Tanıtım yazısını değiştir {deger}",
         "Özet kısmını {deger} olarak güncelle"
-      ]
-    },
-    {
-      "anahtar": "konumMetni",
-      "etiket": "Hero Konum Metni",
-      "tip": "metin",
-      "kolon": "hero_location_text",
-      "bolum": "hero",
-      "beklenenVeriTipi": "metin (0-60 karakter)",
-      "esAnlamlar": ["konum metni", "hero konum", "üst konum", "konum yazısı", "yer metni", "semt yazısı"],
-      "ornekIfadeler": [
-        "Konum metnini 'Kadıköy, İstanbul' yap",
-        "Hero konumunu {deger} olarak değiştir",
-        "Üstteki konum yazısını {deger} yap"
       ]
     },
     {
@@ -222,19 +208,6 @@
       ]
     },
     {
-      "anahtar": "haritaEtiketi",
-      "etiket": "Harita Kartı Etiketi",
-      "tip": "metin",
-      "kolon": "map_label",
-      "bolum": "contact",
-      "beklenenVeriTipi": "metin (max 120)",
-      "esAnlamlar": ["harita etiketi", "harita notu", "harita kartı yazısı", "harita açıklaması"],
-      "ornekIfadeler": [
-        "Harita etiketini 'Çarşı içi, otopark var' yap",
-        "Harita notunu {deger} olarak güncelle"
-      ]
-    },
-    {
       "anahtar": "calismaSaatleri",
       "etiket": "Çalışma Saatleri",
       "tip": "metin",
@@ -264,20 +237,6 @@
       ]
     },
     {
-      "anahtar": "website",
-      "etiket": "Web Sitesi",
-      "tip": "url",
-      "kolon": "website",
-      "bolum": "contact",
-      "beklenenVeriTipi": "url (https://...)",
-      "esAnlamlar": ["web sitesi", "website", "site", "internet sitesi", "web adresi", "url"],
-      "ornekIfadeler": [
-        "Web sitemi https://aymira.com yap",
-        "Site adresini {deger} olarak ekle",
-        "Websiteyi {deger} yap"
-      ]
-    },
-    {
       "anahtar": "haritaLinki",
       "etiket": "Google İşletme / Harita Bağlantısı",
       "tip": "url",
@@ -289,125 +248,6 @@
         "Harita linkini {deger} yap",
         "Google linkimi {deger} olarak ekle",
         "Maps bağlantısını {deger} yap"
-      ]
-    },
-    {
-      "anahtar": "enlem",
-      "etiket": "Mağaza Konumu",
-      "tip": "sayi",
-      "kolon": "latitude",
-      "bolum": "contact",
-      "beklenenVeriTipi": "sayi (-90..90)",
-      "esAnlamlar": ["enlem", "latitude", "koordinat enlem", "yatay konum"],
-      "ornekIfadeler": [
-        "Enlemi 41.025 yap",
-        "Latitude {deger} olsun",
-        "Enlem değerini {deger} yap"
-      ]
-    },
-    {
-      "anahtar": "boylam",
-      "etiket": "Mağaza Konumu",
-      "tip": "sayi",
-      "kolon": "longitude",
-      "bolum": "contact",
-      "beklenenVeriTipi": "sayi (-180..180)",
-      "esAnlamlar": ["boylam", "longitude", "koordinat boylam", "dikey konum"],
-      "ornekIfadeler": [
-        "Boylamı 29.05 yap",
-        "Longitude {deger} olsun",
-        "Boylam değerini {deger} yap"
-      ]
-    },
-    {
-      "anahtar": "kategoriBolumBaslik",
-      "etiket": "Kategori Bölümü Başlığı",
-      "tip": "metin",
-      "kolon": "category_section_title",
-      "bolum": "categories",
-      "beklenenVeriTipi": "metin (max 60)",
-      "esAnlamlar": ["kategori başlığı", "kategori bölüm başlığı", "kategoriler başlığı"],
-      "ornekIfadeler": [
-        "Kategori başlığını {deger} yap",
-        "Kategori bölüm başlığını değiştir {deger}"
-      ]
-    },
-    {
-      "anahtar": "urunBolumBaslik",
-      "etiket": "Ürün Bölümü Başlığı",
-      "tip": "metin",
-      "kolon": "product_section_title",
-      "bolum": "products",
-      "beklenenVeriTipi": "metin (max 60)",
-      "esAnlamlar": ["ürün başlığı", "ürün bölüm başlığı", "ürünler başlığı", "menü başlığı"],
-      "ornekIfadeler": [
-        "Ürün başlığını {deger} yap",
-        "Ürün bölüm başlığını {deger} olarak güncelle"
-      ]
-    },
-    {
-      "anahtar": "bantEtiket",
-      "etiket": "Kampanya Etiketi",
-      "tip": "metin",
-      "kolon": "featured_banner_label",
-      "bolum": "featured",
-      "beklenenVeriTipi": "metin (max 40)",
-      "esAnlamlar": ["kampanya etiketi", "bant etiketi", "etiket", "kampanya rozeti", "öne çıkan etiket"],
-      "ornekIfadeler": [
-        "Kampanya etiketini 'Bu haftaya özel' yap",
-        "Bant etiketini {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "bantBaslik",
-      "etiket": "Kampanya Başlığı",
-      "tip": "metin",
-      "kolon": "featured_banner_title",
-      "bolum": "featured",
-      "beklenenVeriTipi": "metin (max 90)",
-      "esAnlamlar": ["kampanya başlığı", "bant başlığı", "öne çıkan başlık", "kampanya adı"],
-      "ornekIfadeler": [
-        "Kampanya başlığını {deger} yap",
-        "Bant başlığını değiştir {deger}"
-      ]
-    },
-    {
-      "anahtar": "bantAciklama",
-      "etiket": "Kampanya Açıklaması",
-      "tip": "uzunMetin",
-      "kolon": "featured_banner_description",
-      "bolum": "featured",
-      "beklenenVeriTipi": "uzunMetin (max 200)",
-      "esAnlamlar": ["kampanya açıklaması", "bant açıklaması", "kampanya detayı", "öne çıkan açıklama"],
-      "ornekIfadeler": [
-        "Kampanya açıklamasını {deger} yap",
-        "Bant açıklamasını değiştir {deger}"
-      ]
-    },
-    {
-      "anahtar": "bantGorsel",
-      "etiket": "Kampanya Görseli",
-      "tip": "gorsel",
-      "kolon": "featured_banner_image_url",
-      "bolum": "featured",
-      "beklenenVeriTipi": "gorsel (https URL)",
-      "esAnlamlar": ["kampanya görseli", "bant görseli", "kampanya fotoğrafı", "öne çıkan görsel", "banner resmi"],
-      "ornekIfadeler": [
-        "Kampanya görselini {deger} yap",
-        "Bant görselini değiştir {deger}"
-      ]
-    },
-    {
-      "anahtar": "bantFiyat",
-      "etiket": "Kampanya Fiyat Metni",
-      "tip": "metin",
-      "kolon": "featured_banner_price_text",
-      "bolum": "featured",
-      "beklenenVeriTipi": "metin (max 30)",
-      "esAnlamlar": ["kampanya fiyatı", "bant fiyatı", "fiyat metni", "kampanya fiyat yazısı"],
-      "ornekIfadeler": [
-        "Kampanya fiyatını '499 TL' yap",
-        "Bant fiyatını {deger} olarak değiştir"
       ]
     },
     {
@@ -461,179 +301,6 @@
       "ornekIfadeler": [
         "Hakkımızda görselini {deger} yap",
         "Hakkında fotoğrafını {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "hakkindaGorselAlt",
-      "etiket": "Görsel Alt Yazısı",
-      "tip": "metin",
-      "kolon": "about_image_caption",
-      "bolum": "about",
-      "beklenenVeriTipi": "metin (max 120)",
-      "esAnlamlar": ["görsel alt yazısı", "fotoğraf alt yazısı", "resim altı yazısı", "hakkımızda görsel altı"],
-      "ornekIfadeler": [
-        "Görsel alt yazısını {deger} yap",
-        "Fotoğraf altı yazısını {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "galeriUstBaslik",
-      "etiket": "Galeri Üst Başlık",
-      "tip": "metin",
-      "kolon": "gallery_section_kicker",
-      "bolum": "gallery",
-      "beklenenVeriTipi": "metin (max 40)",
-      "esAnlamlar": ["galeri üst başlık", "galeri kicker", "galeri üst yazısı"],
-      "ornekIfadeler": [
-        "Galeri üst başlığı {deger} yap",
-        "Galeri kicker'ı {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "galeriBaslik",
-      "etiket": "Galeri Başlığı",
-      "tip": "metin",
-      "kolon": "gallery_section_title",
-      "bolum": "gallery",
-      "beklenenVeriTipi": "metin (max 90)",
-      "esAnlamlar": ["galeri başlığı", "galeri başlık", "fotoğraf galerisi başlığı", "resim galerisi başlığı"],
-      "ornekIfadeler": [
-        "Galeri başlığını {deger} yap",
-        "Galeri başlığını değiştir {deger}"
-      ]
-    },
-    {
-      "anahtar": "galeriAksiyonMetni",
-      "etiket": "Galeri Buton Metni",
-      "tip": "metin",
-      "kolon": "gallery_action_label",
-      "bolum": "gallery",
-      "beklenenVeriTipi": "metin (max 40)",
-      "esAnlamlar": ["galeri buton metni", "galeri buton yazısı", "galeri düğme metni", "galeri aksiyon metni"],
-      "ornekIfadeler": [
-        "Galeri buton metnini {deger} yap",
-        "Galeri düğme yazısını {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "galeriAksiyonLinki",
-      "etiket": "Galeri Buton Bağlantısı",
-      "tip": "url",
-      "kolon": "gallery_action_href",
-      "bolum": "gallery",
-      "beklenenVeriTipi": "url (https:// veya #)",
-      "esAnlamlar": ["galeri buton linki", "galeri bağlantısı", "galeri buton bağlantısı", "galeri linki"],
-      "ornekIfadeler": [
-        "Galeri buton linkini {deger} yap",
-        "Galeri bağlantısını {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "blogUstBaslik",
-      "etiket": "Blog Üst Başlık",
-      "tip": "metin",
-      "kolon": "blog_section_kicker",
-      "bolum": "blog",
-      "beklenenVeriTipi": "metin (max 40)",
-      "esAnlamlar": ["blog üst başlık", "yazılar üst başlık", "blog kicker"],
-      "ornekIfadeler": [
-        "Blog üst başlığı {deger} yap",
-        "Blog kicker'ı {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "blogBaslik",
-      "etiket": "Blog Bölüm Başlığı",
-      "tip": "metin",
-      "kolon": "blog_section_title",
-      "bolum": "blog",
-      "beklenenVeriTipi": "metin (max 90)",
-      "esAnlamlar": ["blog başlığı", "yazılar başlığı", "blog bölüm başlığı"],
-      "ornekIfadeler": [
-        "Blog başlığını {deger} yap",
-        "Blog bölüm başlığını {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "sssUstBaslik",
-      "etiket": "SSS Üst Başlık",
-      "tip": "metin",
-      "kolon": "faq_section_kicker",
-      "bolum": "faq",
-      "beklenenVeriTipi": "metin (max 40)",
-      "esAnlamlar": ["sss üst başlık", "sss kicker", "sorular üst başlık", "sık sorulan sorular üst"],
-      "ornekIfadeler": [
-        "SSS üst başlığı {deger} yap",
-        "SSS kicker'ı {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "sssBaslik",
-      "etiket": "SSS Bölüm Başlığı",
-      "tip": "metin",
-      "kolon": "faq_section_title",
-      "bolum": "faq",
-      "beklenenVeriTipi": "metin (max 90)",
-      "esAnlamlar": ["sss başlığı", "sss bölüm başlığı", "sık sorulan sorular başlığı", "sorular başlığı"],
-      "ornekIfadeler": [
-        "SSS başlığını {deger} yap",
-        "SSS bölüm başlığını {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "sssAciklama",
-      "etiket": "SSS Bölüm Açıklaması",
-      "tip": "uzunMetin",
-      "kolon": "faq_section_description",
-      "bolum": "faq",
-      "beklenenVeriTipi": "uzunMetin (max 200)",
-      "esAnlamlar": ["sss açıklaması", "sss açıklama", "sık sorulan sorular açıklaması", "sorular açıklaması"],
-      "ornekIfadeler": [
-        "SSS açıklamasını {deger} yap",
-        "SSS bölüm açıklamasını {deger} olarak değiştir"
-      ]
-    },
-    {
-      "anahtar": "puanGoster",
-      "etiket": "Değerlendirme Puanını Göster",
-      "tip": "acikKapali",
-      "kolon": "show_storefront_rating",
-      "bolum": "hero",
-      "beklenenVeriTipi": "acikKapali (true/false, açık/kapalı, göster/gizle)",
-      "esAnlamlar": ["puan göster", "değerlendirme puanı", "puanı göster", "rating göster", "yıldız puanı göster"],
-      "ornekIfadeler": [
-        "Puanı göster",
-        "Puanı gizle",
-        "Değerlendirme puanını aç",
-        "Rating'i kapat"
-      ]
-    },
-    {
-      "anahtar": "yolTarifiGoster",
-      "etiket": "Yol Tarifi Butonunu Göster",
-      "tip": "acikKapali",
-      "kolon": "show_directions_link",
-      "bolum": "contact",
-      "beklenenVeriTipi": "acikKapali (true/false)",
-      "esAnlamlar": ["yol tarifi göster", "yol tarifi butonu", "haritada yol tarifi", "navigasyon göster", "yol tarifi", "yol tarifini"],
-      "ornekIfadeler": [
-        "Yol tarifini göster",
-        "Yol tarifi butonunu gizle",
-        "Yol tarifini aç",
-        "Navigasyonu kapat"
-      ]
-    },
-    {
-      "anahtar": "referansLinki",
-      "etiket": "Referanslar Bağlantısı",
-      "tip": "url",
-      "kolon": "references_link",
-      "bolum": "about",
-      "beklenenVeriTipi": "url (https://...)",
-      "esAnlamlar": ["referans linki", "referans bağlantısı", "referanslar linki", "müşteri yorum linki"],
-      "ornekIfadeler": [
-        "Referans linkini {deger} yap",
-        "Referans bağlantısını {deger} olarak değiştir"
       ]
     }
   ]

@@ -39,7 +39,6 @@ interface Props {
   /** Kalite alanında "Sonra" — sırayı ilerletir, `atlanmislar`'a YAZMAZ
    * (ADR 0002: "boş geç" yalnız isteğe bağlıda). Yoksa düğme çizilmez. */
   sonrayaBirak?: () => void;
-  /** GPS: adres/enlem/boylam için konum al */
   onGpsKonumAl?: () => void;
   gpsLoading?: boolean;
   onGoogleIsletmeBagla?: () => void;
@@ -87,7 +86,7 @@ export function FieldInputArea({
   const isUzunMetin =
     !(isSecim && seciliAlan?.secenekler) && seciliAlan?.tip === "uzunMetin";
   const isGpsAlani = Boolean(
-    seciliAlan && ["il", "ilce", "adres", "enlem", "boylam"].includes(seciliAlan.anahtar),
+    seciliAlan && ["il", "ilce", "adres"].includes(seciliAlan.anahtar),
   );
   const gonderEngelli = kaydediliyor || (isSecim ? !giris : false);
 

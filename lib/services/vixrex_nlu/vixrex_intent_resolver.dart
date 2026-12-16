@@ -8,7 +8,7 @@ class _NiyetEslesmesi {
   const _NiyetEslesmesi(this.start, this.end);
 }
 
-/// 46 alan sözlüğü üzerinden eş-anlam + sözlük örneği ile alan bulur.
+/// 21 alan sözlüğü üzerinden eş-anlam + sözlük örneği ile alan bulur.
 /// Deterministik, AI yok, Next.js ile aynı algoritma olmalı.
 class VixrexIntentResolver {
   const VixrexIntentResolver();

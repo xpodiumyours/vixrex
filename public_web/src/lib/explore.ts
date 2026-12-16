@@ -54,12 +54,10 @@ type StoreSatiri = {
   whatsapp: string | null;
   updated_at: string | null;
   rating_score: number | null;
-  show_storefront_rating: boolean | null;
   distance_meters?: number | null;
 };
 
-export function vitrinPuani(satir: { rating_score: number | null; show_storefront_rating: boolean | null }): number | null {
-  if (satir.show_storefront_rating !== true) return null;
+export function vitrinPuani(satir: { rating_score: number | null }): number | null {
   return typeof satir.rating_score === "number" ? satir.rating_score : null;
 }
 
