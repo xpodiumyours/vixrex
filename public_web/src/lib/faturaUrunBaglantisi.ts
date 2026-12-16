@@ -123,10 +123,20 @@ export async function satiriUrunleBagla(
   satirId: string,
   urunId: string,
 ): Promise<boolean> {
-  const { error } = await admin
+  const guncelleme = admin
     .from("invoice_job_lines")
     .update({ product_id: urunId, product_linked_at: new Date().toISOString() })
     .eq("id", satirId);
+  if (typeof guncelleme.is === "function") {
+    const secimli = guncelleme.is("product_id", null);
+    if (typeof secimli.select === "function") {
+      const { data, error } = await secimli.select("id").maybeSingle();
+      return !error && Boolean((data as { id?: unknown } | null)?.id);
+    }
+    const { error } = await secimli;
+    return !error;
+  }
+  const { error } = await guncelleme;
   return !error;
 }
 
@@ -773,6 +783,28 @@ async function mevcudaBagla(
   };
 }
 
+async function mevcudaBaglaVeyaMevcutDon(
+  admin: SupabaseClient,
+  args: KayitGirdisi,
+  mevcut: Record<string, unknown>,
+): Promise<FaturaKayitSonucu | null> {
+  const baglanan = await mevcudaBagla(admin, args, mevcut);
+  if (baglanan) return baglanan;
+  const guncelSatir = await admin
+    .from("invoice_job_lines")
+    .select("product_id")
+    .eq("id", args.satirId)
+    .maybeSingle();
+  if (!guncelSatir.data?.product_id) return null;
+  return {
+    durum: "kaydedildi",
+    id: String(guncelSatir.data.product_id),
+    slug: String(mevcut.slug ?? ""),
+    created: false,
+    kayit: "mevcut",
+  };
+}
+
 export async function faturaUrununuKaydet(
   admin: SupabaseClient,
   args: { storeId: string; editToken: string; satirId: string; girdi: Record<string, unknown>; kanit: Record<string, unknown>; alisFiyati: number | null },
@@ -826,7 +858,7 @@ export async function faturaUrununuKaydet(
           mevcutJobKaydi.baglandiYolu !== "mevcut",
       );
       if (!ayniIslemGrubu) {
-        const baglanan = await mevcudaBagla(
+        const baglanan = await mevcudaBaglaVeyaMevcutDon(
           admin,
           { ...guvenliArgs, satirBilgisi: satirDurumu.data as { job_id?: unknown; catalog_snapshot?: unknown } },
           mevcut,
@@ -844,7 +876,7 @@ export async function faturaUrununuKaydet(
           : await ayniUrunAdayiBul(admin, args.storeId, guvenliGirdi);
         if (aday) {
           if (karar === "birlestir") {
-            const baglanan = await mevcudaBagla(
+            const baglanan = await mevcudaBaglaVeyaMevcutDon(
               admin,
               { ...guvenliArgs, satirBilgisi: satirDurumu.data as { job_id?: unknown; catalog_snapshot?: unknown } },
               aday,

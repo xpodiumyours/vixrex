@@ -135,7 +135,7 @@ export async function GET(request: NextRequest) {
       try {
         after(async () => {
           try {
-            await faturaTaslakYanitiniHazirla(admin, yetki.storeId, slug, islem);
+            await faturaTaslakYanitiniHazirla(admin, yetki.storeId, slug, islem, { kiraToken: kira.token });
           } catch (err) {
             console.error("[fatura-islem] arka plan taslak hatasi", {
               islemKimligi,

@@ -69,7 +69,14 @@ async function ilkSahipDurumu(
   return { durum: sahipDurumunuTemizle(guncel.data.owner_state), bagli: Boolean(guncel.data.product_id) };
 }
 
-const ESZAMANLI_TASLAK_SAYISI = 4;
+const ESZAMANLI_TASLAK_SAYISI = 12;
+
+interface TaslakAraDurum {
+  islenenSayisi?: number;
+  toplamSayisi?: number;
+  atlananSatirlar?: Record<string, string>;
+  guncellendi?: string;
+}
 
 function kanonikSatirIndeksi(satir: KayitliIslem["satirlar"][number], sira: number, toplam: number): number | null {
   const ham = satir.katalog?.canonicalRowId ?? satir.canonicalRowId;
@@ -89,6 +96,7 @@ async function tekSatirTaslakIsle(
   sira: number,
   sonTarih: number,
   olusanUrunIdleri: Map<number, string>,
+  kategoriOnbellegi: Map<string, { id: string; templateKey: string }>,
 ): Promise<void> {
   const dogrulanmis = await satiriDogrula(admin, storeId,
     { islemKimligi: kayit.islemKimligi, satirSirasi: sira }, satir.sonuc);
@@ -155,7 +163,7 @@ async function tekSatirTaslakIsle(
   if (hazirlik.durum === "reddedildi") throw new Error(hazirlik.sebep);
   const katalogHatasi = await kayitliFaturaKatalogunuUygula({
     admin, storeId, editToken: storeData.edit_token, girdi: hazirlik.girdi,
-    satir: dogrulanmis, kategoriOnbellegi: new Map(),
+    satir: dogrulanmis, kategoriOnbellegi,
   });
   if (katalogHatasi) throw new Error(katalogHatasi);
   if (cokluBedenGrubu && temizAd) {
@@ -205,20 +213,37 @@ async function paralelTaslakGrubuIsle(
   grup: Array<{ satir: KayitliIslem["satirlar"][number]; sira: number }>,
   sonTarih: number,
   rapor: OtomatikTaslakRaporu,
+  atlananSatirlar: Record<string, string>,
+  buTurHataSatirlari: Set<string>,
   isleyici: (eleman: { satir: KayitliIslem["satirlar"][number]; sira: number }) => Promise<void>,
 ): Promise<boolean> {
-  for (let i = 0; i < grup.length; i += ESZAMANLI_TASLAK_SAYISI) {
-    if (Date.now() + 10_000 >= sonTarih) return false;
-    const parca = grup.slice(i, i + ESZAMANLI_TASLAK_SAYISI);
-    const sonuclar = await Promise.allSettled(parca.map((eleman) => isleyici(eleman)));
-    for (const sonuc of sonuclar) {
-      if (sonuc.status === "rejected") {
-        rapor.hatalar.push(sonuc.reason instanceof Error ? sonuc.reason.message : "Ürün taslağı kaydedilemedi.");
+  if (!grup.length) return true;
+  let sonraki = 0;
+  let durdu = false;
+  const isciSayisi = Math.min(grup.length >= 10 ? ESZAMANLI_TASLAK_SAYISI : 4, grup.length);
+  const isci = async () => {
+    while (true) {
+      if (durdu || Date.now() + 15_000 >= sonTarih) {
+        durdu = true;
+        return;
+      }
+      const indeks = sonraki;
+      sonraki += 1;
+      if (indeks >= grup.length) return;
+      const eleman = grup[indeks];
+      try {
+        await isleyici(eleman);
+      } catch (err) {
+        const mesaj = err instanceof Error ? err.message : "Ürün taslağı kaydedilemedi.";
+        rapor.hatalar.push(mesaj);
         rapor.atlandi += 1;
+        atlananSatirlar[eleman.satir.satirId] = mesaj;
+        buTurHataSatirlari.add(eleman.satir.satirId);
       }
     }
-  }
-  return true;
+  };
+  await Promise.all(Array.from({ length: isciSayisi }, () => isci()));
+  return !durdu;
 }
 
 export function faturaTaslakDurumOzeti(kayit: KayitliIslem): {
@@ -270,7 +295,7 @@ export async function faturaArkaPlanTaslakKirasiAl(
   admin: SupabaseClient,
   storeId: string,
   islemKimligi: string,
-  kiraSuresiMs = 120_000,
+  kiraSuresiMs = 210_000,
 ): Promise<{ alindi: true; token: string } | { alindi: false }> {
   if (typeof admin?.from !== "function") {
     return { alindi: true, token: randomUUID() };
@@ -349,11 +374,69 @@ export async function faturaArkaPlanTaslakKirasiniBirak(
   }
 }
 
+function atlananSatirHaritasi(discovery: Record<string, unknown>): Record<string, string> {
+  const ara = discovery.taslakAraDurum;
+  if (!ara || typeof ara !== "object" || Array.isArray(ara)) return {};
+  const atlanan = (ara as { atlananSatirlar?: unknown }).atlananSatirlar;
+  if (!atlanan || typeof atlanan !== "object" || Array.isArray(atlanan)) return {};
+  const sonuc: Record<string, string> = {};
+  for (const [satirId, mesaj] of Object.entries(atlanan as Record<string, unknown>)) {
+    if (typeof mesaj === "string" && mesaj.trim()) {
+      sonuc[satirId] = mesaj;
+    }
+  }
+  return sonuc;
+}
+
+async function taslakAraDurumuGuncelle(
+  admin: SupabaseClient,
+  storeId: string,
+  islemKimligi: string,
+  araDurum: TaslakAraDurum | null,
+): Promise<void> {
+  if (typeof admin?.from !== "function") return;
+  const sorgu = admin.from("invoice_jobs");
+  if (typeof sorgu?.select !== "function" || typeof sorgu?.update !== "function") return;
+  const mevcut = await sorgu
+    .select("discovery_state")
+    .eq("id", islemKimligi)
+    .eq("store_id", storeId)
+    .maybeSingle();
+  if (mevcut.error) return;
+  const mevcutDurum = kesifDurumuNesnesi(mevcut.data?.discovery_state);
+  if (araDurum === null && !Object.hasOwn(mevcutDurum, "taslakAraDurum")) return;
+  const yeniDurum = { ...mevcutDurum };
+  if (araDurum === null) {
+    delete yeniDurum.taslakAraDurum;
+  } else {
+    yeniDurum.taslakAraDurum = araDurum;
+  }
+  await admin
+    .from("invoice_jobs")
+    .update({ discovery_state: yeniDurum })
+    .eq("id", islemKimligi)
+    .eq("store_id", storeId);
+}
+
+function bekleyenTaslakYaniti(kayit: KayitliIslem, rapor: OtomatikTaslakRaporu): Record<string, unknown> {
+  const { hazirKartSayisi, toplamKartSayisi } = faturaTaslakDurumOzeti(kayit);
+  return {
+    ...islemYaniti(kayit),
+    tamam: false,
+    hazirlaniyor: true,
+    hazirKartSayisi,
+    toplamKartSayisi,
+    taslaklar: faturaTaslaklari(kayit.satirlar, kayit.islemKimligi),
+    otomatikTaslakRaporu: rapor,
+  };
+}
+
 export async function faturaTaslakYanitiniHazirla(
   admin: SupabaseClient,
   storeId: string,
   slug: string,
   kayit: KayitliIslem,
+  secenekler?: { kiraToken?: string; sonTarihMs?: number },
 ): Promise<Record<string, unknown>> {
   const rapor: OtomatikTaslakRaporu = {
     kaydedildi: kayit.satirlar.filter((satir) => satir.urunId).length,
@@ -361,130 +444,231 @@ export async function faturaTaslakYanitiniHazirla(
   };
   let guncelKayit = kayit;
   const tumEksik = kayit.satirlar.map((satir, sira) => ({ satir, sira })).filter(({ satir }) => !satir.urunId);
-  const bagimsizEksik = tumEksik.filter(({ satir, sira }) => kanonikSatirIndeksi(satir, sira, kayit.satirlar.length) === null);
-  const mukerrerEksik = tumEksik.filter(({ satir, sira }) => kanonikSatirIndeksi(satir, sira, kayit.satirlar.length) !== null);
-  const sonTarih = Date.now() + 240_000;
+  const sonTarih = Date.now() + (secenekler?.sonTarihMs ?? 180_000);
+  const kategoriOnbellegi = new Map<string, { id: string; templateKey: string }>();
+  const oncekiAtlanan = atlananSatirHaritasi(kesifDurumuNesnesi(kayit.aramaDurumu));
+  const tumAtlanan: Record<string, string> = { ...oncekiAtlanan };
+  const buTurHataSatirlari = new Set<string>();
   const olusanUrunIdleri = new Map<number, string>();
   kayit.satirlar.forEach((satir, sira) => {
     if (satir.urunId) olusanUrunIdleri.set(sira, satir.urunId);
   });
-  if (tumEksik.length > 0) {
-    try {
-      const islem = await admin.from("invoice_jobs").select("same_purchase_of")
-        .eq("id", kayit.islemKimligi).eq("store_id", storeId).maybeSingle();
-      if (islem.error || !islem.data) throw new Error("Fatura kaydı doğrulanamadı.");
-      if (!islem.data.same_purchase_of) {
-        const store = await admin.from("stores").select("id,edit_token,name")
-          .eq("id", storeId).eq("slug", slug).maybeSingle();
-        if (store.error || !store.data?.edit_token) throw new Error("Vitrin kayıt yetkisi doğrulanamadı.");
-        const storeData = { edit_token: store.data.edit_token, name: store.data.name };
-        const zamanYetti = await paralelTaslakGrubuIsle(bagimsizEksik, sonTarih, rapor, ({ satir, sira }) =>
-          tekSatirTaslakIsle(admin, storeId, slug, storeData, kayit, satir, sira, sonTarih, olusanUrunIdleri),
-        );
-        if (zamanYetti) {
-          for (const { satir, sira } of mukerrerEksik) {
-            if (Date.now() + 10_000 >= sonTarih) break;
-            try {
-              await tekSatirTaslakIsle(admin, storeId, slug, storeData, kayit, satir, sira, sonTarih, olusanUrunIdleri);
-            } catch (err) {
-              rapor.hatalar.push(err instanceof Error ? err.message : "Ürün taslağı kaydedilemedi.");
-              rapor.atlandi += 1;
+  let icKiraToken: string | null = null;
+  let genelHata = false;
+  try {
+    if (tumEksik.length > 0) {
+      try {
+        const islem = await admin.from("invoice_jobs").select("same_purchase_of,discovery_state")
+          .eq("id", kayit.islemKimligi).eq("store_id", storeId).maybeSingle();
+        if (islem.error || !islem.data) throw new Error("Fatura kaydı doğrulanamadı.");
+        const tazeDiscovery = kesifDurumuNesnesi(islem.data.discovery_state);
+        const tazeAtlanan = atlananSatirHaritasi(tazeDiscovery);
+        for (const [satirId, mesaj] of Object.entries(tazeAtlanan)) {
+          if (!Object.hasOwn(tumAtlanan, satirId)) tumAtlanan[satirId] = mesaj;
+        }
+        if (!islem.data.same_purchase_of) {
+          const islenebilirEksik = tumEksik.filter(
+            ({ satir }) => !Object.hasOwn(tumAtlanan, satir.satirId),
+          );
+          const bagimsizEksik = islenebilirEksik.filter(
+            ({ satir, sira }) => kanonikSatirIndeksi(satir, sira, kayit.satirlar.length) === null,
+          );
+          const mukerrerEksik = islenebilirEksik.filter(
+            ({ satir, sira }) => kanonikSatirIndeksi(satir, sira, kayit.satirlar.length) !== null,
+          );
+          if (islenebilirEksik.length > 0) {
+            const store = await admin.from("stores").select("id,edit_token,name")
+              .eq("id", storeId).eq("slug", slug).maybeSingle();
+            if (store.error || !store.data?.edit_token) throw new Error("Vitrin kayıt yetkisi doğrulanamadı.");
+            if (!secenekler?.kiraToken) {
+              const aktifKiraBitis =
+                typeof tazeDiscovery.taslakKiraBitis === "string"
+                  ? Date.parse(tazeDiscovery.taslakKiraBitis)
+                  : Number(tazeDiscovery.taslakKiraBitis ?? 0);
+              if (
+                typeof tazeDiscovery.taslakKiraToken === "string" &&
+                tazeDiscovery.taslakKiraToken &&
+                Number.isFinite(aktifKiraBitis) &&
+                aktifKiraBitis > Date.now()
+              ) {
+                return bekleyenTaslakYaniti(kayit, rapor);
+              }
+              if (Object.hasOwn(islem.data, "discovery_state")) {
+                const kira = await faturaArkaPlanTaslakKirasiAl(admin, storeId, kayit.islemKimligi);
+                if (!kira.alindi) return bekleyenTaslakYaniti(kayit, rapor);
+                icKiraToken = kira.token;
+              }
+            }
+            const storeData = { edit_token: store.data.edit_token, name: store.data.name };
+            const zamanYetti = await paralelTaslakGrubuIsle(
+              bagimsizEksik,
+              sonTarih,
+              rapor,
+              tumAtlanan,
+              buTurHataSatirlari,
+              ({ satir, sira }) =>
+                tekSatirTaslakIsle(
+                  admin,
+                  storeId,
+                  slug,
+                  storeData,
+                  kayit,
+                  satir,
+                  sira,
+                  sonTarih,
+                  olusanUrunIdleri,
+                  kategoriOnbellegi,
+                ),
+            );
+            if (zamanYetti) {
+              for (const { satir, sira } of mukerrerEksik) {
+                if (Date.now() + 15_000 >= sonTarih) break;
+                try {
+                  await tekSatirTaslakIsle(
+                    admin,
+                    storeId,
+                    slug,
+                    storeData,
+                    kayit,
+                    satir,
+                    sira,
+                    sonTarih,
+                    olusanUrunIdleri,
+                    kategoriOnbellegi,
+                  );
+                } catch (err) {
+                  const mesaj = err instanceof Error ? err.message : "Ürün taslağı kaydedilemedi.";
+                  rapor.hatalar.push(mesaj);
+                  rapor.atlandi += 1;
+                  tumAtlanan[satir.satirId] = mesaj;
+                  buTurHataSatirlari.add(satir.satirId);
+                }
+              }
             }
           }
+          const yenilenen = await islemiYukle(admin, storeId, kayit.islemKimligi);
+          if (!yenilenen?.satirlar.length) throw new Error("Ürün taslağının kalıcı kaydı doğrulanamadı.");
+          guncelKayit = yenilenen;
+          rapor.kaydedildi = yenilenen.satirlar.filter((satir) => satir.urunId).length;
+          rapor.birlestirmeBekleyen = yenilenen.satirlar.filter(
+            (satir) => !satir.urunId && satir.birlestirmeAdayi,
+          ).length;
+          rapor.bekleyen = yenilenen.satirlar.filter(
+            (satir) => !satir.urunId && !satir.birlestirmeAdayi && !Object.hasOwn(tumAtlanan, satir.satirId),
+          ).length;
         }
-        const yenilenen = await islemiYukle(admin, storeId, kayit.islemKimligi);
-        if (!yenilenen?.satirlar.length) throw new Error("Ürün taslağının kalıcı kaydı doğrulanamadı.");
-        guncelKayit = yenilenen;
-        rapor.kaydedildi = yenilenen.satirlar.filter((satir) => satir.urunId).length;
-        rapor.birlestirmeBekleyen = yenilenen.satirlar.filter(
+      } catch (err) {
+        genelHata = true;
+        rapor.hatalar.push(err instanceof Error ? err.message : "Ürün taslağı kaydedilemedi.");
+        rapor.atlandi = Math.max(rapor.atlandi, 1);
+        const yenilenen = await islemiYukle(admin, storeId, kayit.islemKimligi).catch(() => null);
+        if (yenilenen?.satirlar.length) guncelKayit = yenilenen;
+        rapor.birlestirmeBekleyen = guncelKayit.satirlar.filter(
           (satir) => !satir.urunId && satir.birlestirmeAdayi,
         ).length;
-        rapor.bekleyen = Math.max(
-          0,
-          yenilenen.satirlar.length - rapor.kaydedildi - rapor.birlestirmeBekleyen - rapor.atlandi,
+        rapor.bekleyen = 0;
+      }
+    }
+    const bagliIdler = [...new Set(guncelKayit.satirlar.flatMap((satir) => satir.urunId ? [satir.urunId] : []))];
+    rapor.kaydedildi = 0;
+    const gorselUyarilari: string[] = [];
+    let gorselliSayisi: number | null = bagliIdler.length ? null : 0;
+    if (bagliIdler.length) {
+      const urunler = await admin.from("products").select("id,is_visible,fatura_kanit,image_urls")
+        .eq("store_id", storeId).in("id", bagliIdler);
+      if (urunler.error || !Array.isArray(urunler.data)) {
+        rapor.hatalar.push("Kayıtlı ürün taslakları doğrulanamadı.");
+      } else {
+        rapor.kaydedildi = urunler.data.filter((urun) => urun.is_visible === false).length;
+        rapor.gorselsiz = urunler.data.filter(
+          (urun) => (urun.fatura_kanit as { gorselDurumu?: string } | null)?.gorselDurumu === "gorsel-yok",
+        ).length;
+        gorselliSayisi = urunler.data.filter(
+          (urun) => Array.isArray(urun.image_urls) && urun.image_urls.length > 0,
+        ).length;
+        if (rapor.gorselsiz > 0) {
+          gorselUyarilari.push(`${rapor.gorselsiz} kart görselsiz kaydedildi.`);
+        }
+        if (urunler.data.some((urun) => urun.fatura_kanit?.gorselDurumu === "aktarim-bekliyor")) {
+          gorselUyarilari.push("Bazı ürün fotoğrafları henüz aktarılamadı. Kartları düzenleyip yeniden kaydedebilirsin.");
+        }
+      }
+    }
+    if (rapor.bekleyen === 0 && !genelHata) {
+      const eksikSatirIdleri = new Set(
+        guncelKayit.satirlar.filter((satir) => !satir.urunId).map((satir) => satir.satirId),
+      );
+      for (const [satirId, mesaj] of Object.entries(tumAtlanan)) {
+        if (eksikSatirIdleri.has(satirId) && !buTurHataSatirlari.has(satirId)) {
+          rapor.hatalar.push(mesaj);
+          rapor.atlandi += 1;
+        }
+      }
+    }
+    const kayitHatasiVar = rapor.hatalar.length > 0;
+    const devamEdiyor = rapor.bekleyen > 0;
+    rapor.hatalar.push(...gorselUyarilari);
+    const durum = await admin.from("invoice_provider_runs")
+      .update({ error_code: !devamEdiyor && kayitHatasiVar ? "FATURA_TASLAKLARI_EKSIK" : null })
+      .eq("job_id", kayit.islemKimligi).eq("store_id", storeId).eq("state", "processed");
+    if (durum.error) rapor.hatalar.push("Taslak kayıt durumu saklanamadı.");
+    const hazirlaniyor = devamEdiyor && !durum.error;
+    if (hazirlaniyor) {
+      await taslakAraDurumuGuncelle(admin, storeId, kayit.islemKimligi, {
+        islenenSayisi: bagliIdler.length,
+        toplamSayisi: guncelKayit.satirlar.length,
+        atlananSatirlar: tumAtlanan,
+        guncellendi: new Date().toISOString(),
+      });
+    } else if (!kayitHatasiVar && !durum.error) {
+      await taslakAraDurumuGuncelle(admin, storeId, kayit.islemKimligi, null);
+    } else if (Object.keys(tumAtlanan).length > 0) {
+      await taslakAraDurumuGuncelle(admin, storeId, kayit.islemKimligi, {
+        islenenSayisi: bagliIdler.length,
+        toplamSayisi: guncelKayit.satirlar.length,
+        atlananSatirlar: tumAtlanan,
+        guncellendi: new Date().toISOString(),
+      });
+    }
+    let ozetSatiri: string | null = null;
+    if (!hazirlaniyor) {
+      const temizYenidenAcilis = tumEksik.length === 0 && !kayitHatasiVar && !durum.error;
+      const donmusOzet = temizYenidenAcilis
+        ? (tamamlanmisOzetSatiri(guncelKayit.aramaDurumu) ?? await mevcutFaturaOzeti(admin, storeId, kayit.islemKimligi))
+        : null;
+      if (donmusOzet) {
+        ozetSatiri = donmusOzet;
+      } else if (!temizYenidenAcilis || !guncelKayit.aramaDurumu?.presetCevabi) {
+        const baslangic = await faturaBaslangicZamani(admin, storeId, kayit.islemKimligi);
+        ozetSatiri = await faturaOzetiniKaydet(
+          admin,
+          storeId,
+          kayit.islemKimligi,
+          faturaOzetSatiri({
+            islemKimligi: kayit.islemKimligi,
+            satirSayisi: guncelKayit.satirlar.length,
+            kartSayisi: bagliIdler.length,
+            gorselliSayisi,
+            sureSaniye: gecenSaniye(baslangic),
+            hataKodu: kayitHatasiVar || Boolean(durum.error) ? "FATURA_TASLAKLARI_EKSIK" : null,
+          }),
         );
       }
-    } catch (err) {
-      rapor.hatalar.push(err instanceof Error ? err.message : "Ürün taslağı kaydedilemedi.");
-      rapor.atlandi = Math.max(rapor.atlandi, 1);
-      const yenilenen = await islemiYukle(admin, storeId, kayit.islemKimligi).catch(() => null);
-      if (yenilenen?.satirlar.length) guncelKayit = yenilenen;
-      rapor.birlestirmeBekleyen = guncelKayit.satirlar.filter(
-        (satir) => !satir.urunId && satir.birlestirmeAdayi,
-      ).length;
-      rapor.bekleyen = Math.max(
-        0,
-        guncelKayit.satirlar.filter((satir) => !satir.urunId && !satir.birlestirmeAdayi).length - rapor.atlandi,
-      );
+    }
+    const { hazirKartSayisi, toplamKartSayisi } = faturaTaslakDurumOzeti(guncelKayit);
+    return {
+      ...islemYaniti(guncelKayit),
+      tamam: !hazirlaniyor, hazirlaniyor,
+      hazirKartSayisi,
+      toplamKartSayisi,
+      taslaklar: faturaTaslaklari(guncelKayit.satirlar, kayit.islemKimligi),
+      otomatikTaslakRaporu: rapor,
+      ...(ozetSatiri ? { ozetSatiri } : {}),
+      ...(rapor.hatalar.length ? { taslakKayitUyarisi: rapor.hatalar.join(" ") } : {}),
+    };
+  } finally {
+    if (icKiraToken) {
+      await faturaArkaPlanTaslakKirasiniBirak(admin, storeId, kayit.islemKimligi, icKiraToken);
     }
   }
-  const bagliIdler = [...new Set(guncelKayit.satirlar.flatMap((satir) => satir.urunId ? [satir.urunId] : []))];
-  rapor.kaydedildi = 0;
-  const gorselUyarilari: string[] = [];
-  let gorselliSayisi: number | null = bagliIdler.length ? null : 0;
-  if (bagliIdler.length) {
-    const urunler = await admin.from("products").select("id,is_visible,fatura_kanit,image_urls")
-      .eq("store_id", storeId).in("id", bagliIdler);
-    if (urunler.error || !Array.isArray(urunler.data)) {
-      rapor.hatalar.push("Kayıtlı ürün taslakları doğrulanamadı.");
-    } else {
-      rapor.kaydedildi = urunler.data.filter((urun) => urun.is_visible === false).length;
-      rapor.gorselsiz = urunler.data.filter(
-        (urun) => (urun.fatura_kanit as { gorselDurumu?: string } | null)?.gorselDurumu === "gorsel-yok",
-      ).length;
-      gorselliSayisi = urunler.data.filter(
-        (urun) => Array.isArray(urun.image_urls) && urun.image_urls.length > 0,
-      ).length;
-      if (rapor.gorselsiz > 0) {
-        gorselUyarilari.push(`${rapor.gorselsiz} kart görselsiz kaydedildi.`);
-      }
-      if (urunler.data.some((urun) => urun.fatura_kanit?.gorselDurumu === "aktarim-bekliyor")) {
-        gorselUyarilari.push("Bazı ürün fotoğrafları henüz aktarılamadı. Kartları düzenleyip yeniden kaydedebilirsin.");
-      }
-    }
-  }
-  const kayitHatasiVar = rapor.hatalar.length > 0;
-  const devamEdiyor = rapor.bekleyen > 0 && !kayitHatasiVar;
-  rapor.hatalar.push(...gorselUyarilari);
-  const durum = await admin.from("invoice_provider_runs")
-    .update({ error_code: !devamEdiyor && kayitHatasiVar ? "FATURA_TASLAKLARI_EKSIK" : null })
-    .eq("job_id", kayit.islemKimligi).eq("store_id", storeId).eq("state", "processed");
-  if (durum.error) rapor.hatalar.push("Taslak kayıt durumu saklanamadı.");
-  const hazirlaniyor = devamEdiyor && !durum.error;
-  let ozetSatiri: string | null = null;
-  if (!hazirlaniyor) {
-    const temizYenidenAcilis = tumEksik.length === 0 && !kayitHatasiVar && !durum.error;
-    const donmusOzet = temizYenidenAcilis
-      ? (tamamlanmisOzetSatiri(guncelKayit.aramaDurumu) ?? await mevcutFaturaOzeti(admin, storeId, kayit.islemKimligi))
-      : null;
-    if (donmusOzet) {
-      ozetSatiri = donmusOzet;
-    } else if (!temizYenidenAcilis || !guncelKayit.aramaDurumu?.presetCevabi) {
-      const baslangic = await faturaBaslangicZamani(admin, storeId, kayit.islemKimligi);
-      ozetSatiri = await faturaOzetiniKaydet(
-        admin,
-        storeId,
-        kayit.islemKimligi,
-        faturaOzetSatiri({
-          islemKimligi: kayit.islemKimligi,
-          satirSayisi: guncelKayit.satirlar.length,
-          kartSayisi: bagliIdler.length,
-          gorselliSayisi,
-          sureSaniye: gecenSaniye(baslangic),
-          hataKodu: kayitHatasiVar || Boolean(durum.error) ? "FATURA_TASLAKLARI_EKSIK" : null,
-        }),
-      );
-    }
-  }
-  const { hazirKartSayisi, toplamKartSayisi } = faturaTaslakDurumOzeti(guncelKayit);
-  return {
-    ...islemYaniti(guncelKayit),
-    tamam: !hazirlaniyor, hazirlaniyor,
-    hazirKartSayisi,
-    toplamKartSayisi,
-    taslaklar: faturaTaslaklari(guncelKayit.satirlar, kayit.islemKimligi),
-    otomatikTaslakRaporu: rapor,
-    ...(ozetSatiri ? { ozetSatiri } : {}),
-    ...(rapor.hatalar.length ? { taslakKayitUyarisi: rapor.hatalar.join(" ") } : {}),
-  };
 }
