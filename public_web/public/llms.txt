@@ -9,7 +9,6 @@ Vixrex bir SaaS'tır: işletme sahipleri kayıt olur, vitrinini dakikalar içind
 - [Ana sayfa](https://vixrex.com/): Platform tanıtımı ve kayıt
 - [Keşfet](https://vixrex.com/kesfet): Yayındaki vitrinleri kategoriye göre keşfet
 - [Yerel stok rehberi](https://vixrex.com/kesfet/yerel/{ilce}/{marka}): İlçe ve marka bazlı gerçek fiziksel mağaza stok sayfaları
-- [Üretici pilot](https://vixrex.com/uretici-pilot): Üretici ve marka sahipleri için 90 günlük pilot ve KVKK k-anonim saha özeti
 - [Hakkımızda](https://vixrex.com/hakkimizda): Vixrex hakkında bilgi
 - [İletişim](https://vixrex.com/iletisim): Destek ve iş birliği iletişim kanalları
 - [Yardım](https://vixrex.com/yardim): Sıkça sorulan sorular

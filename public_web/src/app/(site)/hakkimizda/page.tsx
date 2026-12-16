@@ -139,13 +139,6 @@ export default function HakkimizdaPage() {
             </Link>{" "}
             sayfalarını inceleyebilirsiniz.
           </p>
-          <p className="mt-3 text-[14px] leading-relaxed text-lp-muted">
-            Üretici ve marka sahipleri için{" "}
-            <Link href="/uretici-pilot" className="font-black text-lp-primary hover:underline">
-              Üretici Pilot Gözlem ve İş Birliği Ekranı
-            </Link>{" "}
-            sayfasından 90 günlük resmî katalog pilot protokolünü inceleyebilirsiniz.
-          </p>
         </section>
       </div>
     </div>

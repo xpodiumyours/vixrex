@@ -41,7 +41,6 @@ okuduğu her yüzey `public_web`'te üretilir:
 | `/v/:slug` | Vitrin (ve sahip modunda doğrudan Vitrin Düzenle yüzeyi) |
 | `/v/:slug/urun/:urunSlug` | Ürün detay sayfası ve `2 Saat Rafta Ayırt` / WhatsApp akışı |
 | `/v/:slug/yazilar/:yaziSlug` | Mağaza yerel rehber / duyuru yazısı |
-| `/uretici-pilot` | 90 günlük bedelsiz üretici pilot ve KVKK k-anonim saha gözlem ekranı |
 | `/kvkk-basvuru-formu` | 2026 KVKK Madde 11 başvuru ekranı |
 | `/sitemap.xml`, `/sitemap-yerel.xml`, `/robots.txt`, `/llms.txt`, `/.well-known/assetlinks.json` | Arama motoru, yerel stok dizini, AI keşif ve Android App Links altyapısı |
 
@@ -95,7 +94,7 @@ sahiplenme hiç çalışmamıştı.
 - 📸 **Fiş/Faturadan resmî fotoğraflı ürün kartı (`faturaPriz.ts`)** — fatura/irsaliye görseli veya PDF'den doğrudan resmî `@google/genai` Interactions SDK ile markasız toptancı fişindeki ürün kodlarından bile üreticiyi çözüp resmî siteden 1–3 orijinal ürün fotoğrafını (piksel/zemin müdahalesi olmadan) Cloudflare R2 (`cdn.vixrex.com`) üzerine alma; 20+ satırlı faturalarda `previous_interaction_id` devam turu ve 4 sütunlu Kural 32 ticari sır kalkanı (alış fiyatı esnafın kendi ekranında açık, müşteri vitrininde gizli).
 - ✨ **Yayın Sonrası Sıfır-Şablon Otomatik Vitrin SEO, SSS & Uzman Rehber Prizi (`vitrinSeoPriz.ts` + `blogAsistan.ts`)** — 6 zorunlu sahiplik alanı (`isletmeAdi`, `kapakGorseli`, `whatsapp`, `adres`, `il`, `ilce`) tamamlanıp yayınlanan gerçek vitrinlerde arka planda (`after()`) `@google/genai` Interactions (`previous_interaction_id` düzeltme turuyla) üzerinden mağaza rozeti, Google özeti, Hakkımızda, 4 yerel SSS (`FAQPage` JSON-LD), yerel rehber yazısı (`store_articles`) ve ürün Google başlıklarının otomatik üretilmesi.
 - 🏷️ **İlçe + Marka Yerel Keşfet Ağı & Tek-Tık Google Ürün Rafı** — vitrinde `Marka Rafı`, `/kesfet/yerel/:ilce/:marka` sayfaları, `/sitemap-yerel.xml`, `Google Merchant API v1` (`VIXREX-8HEX`) yerel mağaza envanter eşitlemesi ve `2 Saat Rafta Ayırt` (`create_product_hold`).
-- 🛡️ **Üretici Pilot Gözlem (`/uretici-pilot`) ve 2026 KVKK/ETK Tam Uyumu (`/kvkk-basvuru-formu`)** — bayi zincirine ve perakende fiyat serbestisine (4054 s. Kanun) müdahale etmeyen 90 günlük bedelsiz üretici pilot programı ve güncel 2026 KVKK Madde 9/11 uyumu.
+- 🛡️ **2026 KVKK/ETK Tam Uyumu (`/kvkk-basvuru-formu`)** — güncel 2026 KVKK Madde 9/11 uyumu ve veri sahibi başvuru ekranı.
 - 📊 **Excel ile toplu veri aktarımı** — ürün/stok listelerini tek seferde sisteme aktarma.
 - 📅 **Randevu ve booking yönetimi** — hizmet bazlı takvim, onay/iptal, müşteri için takip bağlantısı (`/v/:slug/randevu/:token`).
 - 🔍 **Keşfet** — yayınlanmış vitrinlerin dizini. Flutter'da arama/filtre/favori ile; web'de taranabilir dizin, **7 aktif kategori** (19 kanonik kategori şeması içinde `/kesfet/:kategori`) ve `/kesfet/yerel/:ilce/:marka` sayfaları olarak. Kategori süzgeçleri düz bağlantıdır: JavaScript'e bağlı süzgeç kategorileri arama motorundan gizler.

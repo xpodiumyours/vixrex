@@ -269,6 +269,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(body).not.toContain("gizli@ornek.com");
       expect(body).not.toContain("destek@magaza.com");
       expect(body).not.toContain("info@ornek.com");
+      expect(body).not.toContain("/uretici-pilot");
     });
 
     it("1000 üründen fazla kayıt geldiğinde .range ile tüm sayfaları okuyup toplar", async () => {
@@ -346,6 +347,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("no-store");
       expect(body).toContain("Vixrex");
+      expect(body).not.toContain("/uretici-pilot");
       expect(mocks.from).not.toHaveBeenCalled();
     });
   });
@@ -377,7 +379,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
   });
 
   describe("Sitemap ve önbellek yenileme", () => {
-    it("sitemap.xml /uretici-pilot adresini içerir", async () => {
+    it("sitemap.xml /uretici-pilot adresini içermez", async () => {
       const tracker = createSelectTracker();
       tracker.register({
         stores: () => ({ data: [], error: null }),
@@ -390,7 +392,8 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toContain("s-maxage=3600");
-      expect(xml).toContain("<loc>https://vixrex.test/uretici-pilot</loc>");
+      expect(xml).toContain("<loc>https://vixrex.test/</loc>");
+      expect(xml).not.toContain("/uretici-pilot");
     });
 
     it("sitemap-yerel.xml unstable_cache kullanır ve fatura kanıtlı mağazada kanıtsız markayı dışlar", async () => {
@@ -448,6 +451,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       );
       expect(xml).toContain("https://vixrex.test/kesfet/yerel/besiktas/philips");
       expect(xml).not.toContain("kanitsizmarka");
+      expect(xml).not.toContain("/uretici-pilot");
     });
 
     it("vitrinOnbelleginiYenile sitemap ve llms-full etiketlerini yeniler", () => {

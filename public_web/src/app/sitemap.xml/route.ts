@@ -184,7 +184,6 @@ export async function GET() {
         oncelik: "0.7",
         siklik: "weekly",
       })),
-      { yol: "/uretici-pilot", oncelik: "0.7", siklik: "weekly" },
       // Yardım sayfası aramadan gelen esnaf için giriş kapısı: "vitrin nasıl
       // kurulur", "QR menü" gibi sorulara cevap veriyor. Yasal metinlerden
       // yüksek öncelikli, Keşfet'ten düşük.

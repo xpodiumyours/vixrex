@@ -84,7 +84,6 @@ function platformOzetiSatirlari(): string[] {
     "### Temel Bağlantılar",
     "",
     `- [Keşfet](${buildSiteUrl("/kesfet")}): Yayındaki tüm fiziksel mağaza vitrinleri`,
-    `- [Üretici Pilot](${buildSiteUrl("/uretici-pilot")}): Üretici ve marka sahipleri için 90 günlük bedelsiz pilot ve KVKK k-anonim saha özeti`,
     `- [Yerel Site Haritası](${buildSiteUrl("/sitemap-yerel.xml")}): İlçe ve marka bazlı yerel stok sayfaları dizini`,
     `- [Ana Site Haritası](${buildSiteUrl("/sitemap.xml")}): Tüm mağaza, ürün ve yazı bağlantıları`,
   ];
