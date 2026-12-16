@@ -247,16 +247,16 @@ void main() {
       },
     );
 
-    test('updateReferencesLink alanı gerçekten günceller', () async {
+        test('updateGoogleBusinessLink alanı gerçekten günceller', () async {
       final controller = StoreEditorController(
         storage: storageService,
         supabaseClient: fakeSupabase,
       );
       await controller.initialize(null);
 
-      expect(controller.data.referencesLink, isEmpty);
-      controller.updateReferencesLink('https://maps.google.com/?q=Test');
-      expect(controller.data.referencesLink, 'https://maps.google.com/?q=Test');
+      expect(controller.data.googleBusinessLink, isEmpty);
+      controller.updateGoogleBusinessLink('https://maps.google.com/?q=Test');
+      expect(controller.data.googleBusinessLink, 'https://maps.google.com/?q=Test');
     });
 
     group('updateField — şema tabanlı tek yazma cephesi (Faz 5+)', () {
@@ -279,15 +279,15 @@ void main() {
         },
       );
 
-      test('bool alan (puanGoster) doğru yazılır', () async {
+      test('metin alan (calismaSaatleri) trim edilerek yazılır', () async {
         final controller = StoreEditorController(
           storage: storageService,
           supabaseClient: fakeSupabase,
         );
         await controller.initialize(null);
 
-        controller.updateField('puanGoster', true);
-        expect(controller.data.showStorefrontRating, isTrue);
+        controller.updateField('calismaSaatleri', '  09:00 - 20:00  ');
+        expect(controller.data.workingHours, '09:00 - 20:00');
       });
 
       test('isletmeAdi anahtarı setName ile aynı yere yazar', () async {

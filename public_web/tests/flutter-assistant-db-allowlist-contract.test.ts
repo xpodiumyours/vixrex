@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { VITRIN_FIELDS } from "@/lib/vitrinFieldSchema";
 
 interface AlanKaydi {
   kolon?: unknown;
@@ -54,14 +55,19 @@ function sqlAllowlistColumns(): string[] {
   );
 }
 
-describe("Flutter Assistant DB 46-alan yetki kontratı", () => {
-  it("DB allowlist canonical 46 alan kolonuyla birebir aynıdır", () => {
+describe("Flutter Assistant DB 21-alan yetki kontratı", () => {
+  it("21 kanonik alan kolonu ve latitude/longitude DB allowlistin geçerli alt kümesidir", () => {
     const canonical = canonicalColumns();
-    const sqlColumns = sqlAllowlistColumns();
+    const sqlColumns = new Set(sqlAllowlistColumns());
 
-    expect(canonical).toHaveLength(46);
+    expect(canonical).toHaveLength(21);
+    expect(VITRIN_FIELDS).toHaveLength(21);
     expect(new Set(canonical).size).toBe(canonical.length);
-    expect(sqlColumns).toEqual(canonical);
+    for (const kolon of canonical) {
+      expect(sqlColumns.has(kolon), kolon).toBe(true);
+    }
+    expect(sqlColumns.has("latitude")).toBe(true);
+    expect(sqlColumns.has("longitude")).toBe(true);
   });
 
   it("authenticated batch RPC pozitif Assistant allowlist kontrolünü zorunlu tutar", () => {

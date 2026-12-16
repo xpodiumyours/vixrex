@@ -2,26 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:vixrex/models/store_data.dart';
 import 'package:vixrex/theme/app_colors.dart';
 import 'package:vixrex/widgets/editor/common_form_fields.dart';
-import 'package:vixrex/config/vitrin_alan_bilgisi.dart';
 
 class FaqEditorSheet extends StatefulWidget {
   final List<StoreFaqItem> items;
-  final TextEditingController kickerController;
-  final TextEditingController titleController;
-  final TextEditingController descriptionController;
-  final ValueChanged<String> onKickerChanged;
-  final ValueChanged<String> onTitleChanged;
-  final ValueChanged<String> onDescriptionChanged;
 
   const FaqEditorSheet({
     super.key,
     required this.items,
-    required this.kickerController,
-    required this.titleController,
-    required this.descriptionController,
-    required this.onKickerChanged,
-    required this.onTitleChanged,
-    required this.onDescriptionChanged,
   });
 
   @override
@@ -115,34 +102,6 @@ class _FaqEditorSheetState extends State<FaqEditorSheet> {
               const Text(
                 'Boş soru/cevaplar kaydedilmez.',
                 style: TextStyle(color: AppColors.mutedText, fontSize: 12),
-              ),
-              const SizedBox(height: 16),
-              EditorTextField(
-                label: vitrinAlanEtiketi('sssUstBaslik'),
-                controller: widget.kickerController,
-                hint: 'Örn: Merak edilenler',
-                icon: Icons.label_outline_rounded,
-                maxLength: vitrinAlanMaxUzunluk('sssUstBaslik'),
-                onChanged: widget.onKickerChanged,
-              ),
-              const SizedBox(height: 12),
-              EditorTextField(
-                label: vitrinAlanEtiketi('sssBaslik'),
-                controller: widget.titleController,
-                hint: 'Örn: Sık Sorulan Sorular',
-                icon: Icons.title_rounded,
-                maxLength: vitrinAlanMaxUzunluk('sssBaslik'),
-                onChanged: widget.onTitleChanged,
-              ),
-              const SizedBox(height: 12),
-              EditorTextField(
-                label: vitrinAlanEtiketi('sssAciklama'),
-                controller: widget.descriptionController,
-                hint: 'Bölümün altındaki kısa açıklama',
-                icon: Icons.notes_rounded,
-                maxLines: 3,
-                maxLength: vitrinAlanMaxUzunluk('sssAciklama'),
-                onChanged: widget.onDescriptionChanged,
               ),
               const SizedBox(height: 16),
               for (var i = 0; i < _drafts.length; i++) ...[

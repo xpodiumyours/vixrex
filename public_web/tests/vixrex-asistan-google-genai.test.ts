@@ -158,7 +158,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
                   { anahtar: "ilce", deger: "Kadıköy" },
                   { anahtar: "adres", deger: "Caferağa Mah. Moda Cad. No:18 Kadıköy" },
                   { anahtar: "calismaSaatleri", deger: "10:00 - 20:00" },
-                  { anahtar: "puanGoster", deger: false },
+                  { anahtar: "instagram", deger: "aysekafe" },
                 ],
               }),
             },
@@ -169,7 +169,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
     }) as unknown as typeof fetch;
 
     const sonuc = await cozVixrexAsistanMesaji({
-      metin: "Kadıköy Moda Caddesi 18 numaradayız, 10:00-20:00 açığız, yıldız puanı görünmesin",
+      metin: "Kadıköy Moda Caddesi 18 numaradayız, 10:00-20:00 açığız, instagram aysekafe",
       mevcutIl: "İstanbul",
       apiKey: "test-gemini-key",
       fetcher: sahteFetch,
@@ -180,7 +180,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
       { anahtar: "ilce", kolon: "district_name", deger: "Kadıköy" },
       { anahtar: "adres", kolon: "address", deger: "Caferağa Mah. Moda Cad. No:18 Kadıköy" },
       { anahtar: "calismaSaatleri", kolon: "working_hours", deger: "10:00 - 20:00" },
-      { anahtar: "puanGoster", kolon: "show_storefront_rating", deger: false },
+      { anahtar: "instagram", kolon: "instagram", deger: "aysekafe" },
     ]);
   });
 

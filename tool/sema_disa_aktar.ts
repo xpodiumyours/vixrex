@@ -1,6 +1,6 @@
 // Şemayı tarafsız JSON'a çıkarır. Flutter tarafı bu JSON'dan üretilir.
 // Elle düzenlenmez — kaynak vitrinFieldSchema.ts.
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from "fs";
 import { resolve, dirname } from "path";
 import { VITRIN_FIELDS } from "../public_web/src/lib/vitrinFieldSchema";
 
@@ -29,7 +29,16 @@ const cikti = {
   })),
 };
 
-writeFileSync(hedef, JSON.stringify(cikti, null, 2) + "\n", "utf8");
+const uretilen = JSON.stringify(cikti, null, 2) + "\n";
+if (process.argv.includes("--check")) {
+  if (!existsSync(hedef) || readFileSync(hedef, "utf8") !== uretilen) {
+    console.error("shared/vitrin_alanlari.json semayla uyumsuz — once checksiz calistir.");
+    process.exit(1);
+  }
+  console.log("sema kontrolu tamam: shared/vitrin_alanlari.json guncel.");
+} else {
+  writeFileSync(hedef, uretilen, "utf8");
+}
 console.log("alan sayisi:", cikti.alanlar.length);
 console.log(
   "zorunlu:",

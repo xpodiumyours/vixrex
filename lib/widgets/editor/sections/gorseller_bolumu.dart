@@ -11,30 +11,16 @@ import 'package:vixrex/widgets/auto_fill/category_gallery_sheet.dart';
 import 'package:vixrex/widgets/editor/form_media_picker.dart';
 import 'package:vixrex/widgets/editor/gallery_editor_section.dart';
 
-/// Görseller bölümü — kapak fotoğrafı ve galeri.
-///
-/// Faz 0 kalanı (Tek Asistan planı): vitrin_form_section.dart'ın altı bölüm
-/// gövdesinden biri. Görsel seçme/doğrulama mantığı (FilePicker, kamera,
-/// kategori galerisi) yalnız bu bölümde kullanıldığı için buraya taşındı.
 class GorsellerBolumu extends StatelessWidget {
   const GorsellerBolumu({
     super.key,
     required this.controller,
     required this.state,
-    required this.galleryKickerController,
-    required this.galleryTitleController,
-    required this.galleryActionLabelController,
-    required this.galleryActionHrefController,
   });
 
   final StoreEditorController controller;
   final MyVitrinState state;
-  final TextEditingController galleryKickerController;
-  final TextEditingController galleryTitleController;
-  final TextEditingController galleryActionLabelController;
-  final TextEditingController galleryActionHrefController;
 
-  /// EditorGalleryItem → GalleryItem dönüşümü (GalleryEditorSection uyumluluğu)
   List<GalleryItem> get _galleryItemsForEditor =>
       controller.galleryItems
           .map(
@@ -50,7 +36,6 @@ class GorsellerBolumu extends StatelessWidget {
           )
           .toList();
 
-  /// GalleryItem → EditorGalleryItem dönüşümü (controller uyumluluğu)
   List<EditorGalleryItem> _toEditorItems(List<GalleryItem> items) =>
       items
           .where((e) => e.bytes != null)
@@ -73,10 +58,6 @@ class GorsellerBolumu extends StatelessWidget {
         controller: controller,
         state: state,
         galleryItems: _galleryItemsForEditor,
-        galleryKickerController: galleryKickerController,
-        galleryTitleController: galleryTitleController,
-        galleryActionLabelController: galleryActionLabelController,
-        galleryActionHrefController: galleryActionHrefController,
         onPickCover: () => _pickCover(context),
         onPickCoverFromCamera: () => _pickCoverFromCamera(context),
         onAutoFillCover:
@@ -89,13 +70,10 @@ class GorsellerBolumu extends StatelessWidget {
           controller.updateGalleryItemTitle(index, title);
           controller.saveLocally();
         },
-        onGalleryActionLabelChanged: controller.updateGalleryActionLabel,
-        onGalleryActionHrefChanged: controller.updateGalleryActionHref,
       ),
     );
   }
 
-  /// Kategori galerisi bottom sheet'ini açar
   Future<void> _showCategoryGallery(
     BuildContext ctx, {
     required SheetImageSource source,

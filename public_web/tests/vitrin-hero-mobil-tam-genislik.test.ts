@@ -72,7 +72,6 @@ vi.mock("@/lib/supabase", () => ({
 import VitrinProfileView, {
   type VitrinProfileViewProps,
 } from "../src/app/v/[slug]/VitrinProfileView";
-import { BolumEksikleri } from "../src/app/v/[slug]/components/BolumEksikleri";
 import OwnerAssistantPanel from "../src/app/v/[slug]/OwnerAssistantPanel";
 
 function resetHarness(
@@ -107,29 +106,16 @@ function createVitrinProps(
     publicUrl: "https://vixrex.com/v/carsi-ic-giyim",
     whatsappUrl: "https://wa.me/905551112233",
     instagramUrl: null,
-    websiteUrl: null,
     mapsUrl: "https://maps.google.com/?q=istanbul",
     mapsEmbedUrl: null,
-    referencesUrl: null,
     isBookingEnabled: false,
     profile: resolveVitrinProfile("giyim"),
     collections: [],
     productCount: 0,
     sectionVisibility: null,
-    heroLocationText: "Kadıköy, İstanbul",
-    mapLabel: null,
     provinceName: "İstanbul",
     districtName: "Kadıköy",
     neighborhoodName: null,
-    categorySectionTitle: null,
-    productSectionTitle: null,
-    galleryActionLabel: null,
-    galleryActionHref: null,
-    blogSectionKicker: null,
-    blogSectionTitle: null,
-    faqSectionKicker: null,
-    faqSectionTitle: null,
-    faqSectionDescription: null,
     galleryItems: [],
     marketplaceLinks: [],
     articles: [],
@@ -155,7 +141,6 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
         VitrinProfileView,
         createVitrinProps({
           ownerMode: true,
-          ownerDraft: { store_name: "Çarşı İç Giyim" },
         }),
       ),
     );
@@ -173,19 +158,16 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
 
     expect(heroHtml).toContain("WhatsApp");
     expect(heroHtml).toContain("Yol Tarifi");
-    expect(heroHtml).toMatch(
-      /<div class="z-10 w-full max-w-7xl mx-auto px-4 pb-4 sm:px-6 lg:px-8"><div class="mt-6[^"]*"><p[^>]*>Bu bölüme eklenebilir<\/p>/,
-    );
+    expect(heroHtml).not.toContain("Bu bölüme eklenebilir");
   });
 
-  it("ownerMode=true ve ownerDraft=undefined iken pb-4 sarmalayıcısı ve şerit çizilmez", () => {
+  it("ownerMode=true iken pb-4 sarmalayıcısı ve şerit çizilmez", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
         VitrinProfileView,
         createVitrinProps({
           ownerMode: true,
-          ownerDraft: undefined,
         }),
       ),
     );
@@ -202,10 +184,6 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
         VitrinProfileView,
         createVitrinProps({
           ownerMode: true,
-          ownerDraft: {
-            store_name: "Kiralık",
-            cloned_from_slug: "kiralik-giyim",
-          },
         }),
       ),
     );
@@ -223,7 +201,6 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
         createVitrinProps({
           ownerMode: false,
           isPreviewMode: true,
-          ownerDraft: { store_name: "Çarşı İç Giyim" },
         }),
       ),
     );
@@ -236,26 +213,6 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
     expect(sectionClassMatch![1].split(/\s+/)).toContain("pt-[112px]");
     expect(heroHtml).not.toContain("Bu bölüme eklenebilir");
     expect(heroHtml).not.toContain("pb-4");
-  });
-
-  it("BolumEksikleri bolum=about tüm alanları dolu bir taslakla tamamen boş döner", () => {
-    resetHarness("passthrough");
-    const html = renderToStaticMarkup(
-      createElement(BolumEksikleri, {
-        bolum: "about",
-        ownerMode: true,
-        taslak: {
-          about_kicker: "Hikâyemiz",
-          about_title: "Mahallenin Güvenilir Adresi",
-          corporate_bio: "1998 yılından bu yana hizmet veriyoruz.",
-          about_image_url: "https://cdn.vixrex.com/dukkan.jpg",
-          about_image_caption: "Kadıköy mağazamız",
-          references_link: "https://vixrex.com/referanslar",
-        },
-      }),
-    );
-
-    expect(html).toBe("");
   });
 
   it("OwnerAssistantPanel Faturadan Ürün Ekle bağlantısını /app/urunler?fatura=1 hedefine çizer", () => {

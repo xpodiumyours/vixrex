@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 /**
  * Hakkımızda düzenleyici — Flutter Web AboutEditorSheet'in Next.js karşılığı.
  *
- * Yönetim alanları: kicker, title, body, imageUrl, imageCaption, values (max 3)
- * DB: about_kicker, about_title, corporate_bio, about_image_url, about_image_caption,
+ * Yönetim alanları: kicker, title, body, imageUrl, values (max 3)
+ * DB: about_kicker, about_title, corporate_bio, about_image_url,
  *     about_values (jsonb array)
  */
 
@@ -24,7 +24,6 @@ interface Props {
     title: string;
     body: string;
     imageUrl: string;
-    imageCaption: string;
     values: AboutValue[];
   };
   onClose: () => void;
@@ -33,7 +32,6 @@ interface Props {
     title: string | null;
     body: string | null;
     imageUrl: string | null;
-    imageCaption: string | null;
     values: AboutValue[];
   }) => void;
   inline?: boolean;
@@ -45,7 +43,6 @@ export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: 
   const [title, setTitle] = useState(mevcut.title);
   const [body, setBody] = useState(mevcut.body);
   const [imageUrl, setImageUrl] = useState(mevcut.imageUrl);
-  const [imageCaption, setImageCaption] = useState(mevcut.imageCaption);
   const [values, setValues] = useState<AboutValue[]>(
     mevcut.values.length > 0
       ? mevcut.values
@@ -81,7 +78,6 @@ export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: 
       ["hakkindaBaslik", title.trim() || null],
       ["hakkindaMetin", body.trim() || null],
       ["hakkindaGorsel", imageUrl.trim() || null],
-      ["hakkindaGorselAlt", imageCaption.trim() || null],
     ];
 
     try {
@@ -116,7 +112,6 @@ export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: 
         title: title.trim() || null,
         body: body.trim() || null,
         imageUrl: imageUrl.trim() || null,
-        imageCaption: imageCaption.trim() || null,
         values: temizValues,
       });
       router.refresh();
@@ -126,7 +121,7 @@ export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: 
     } finally {
       setKaydediliyor(false);
     }
-  }, [slug, kicker, title, body, imageUrl, imageCaption, values, router, onClose, onSaved]);
+  }, [slug, kicker, title, body, imageUrl, values, router, onClose, onSaved]);
 
   const content = (
     <>
@@ -143,7 +138,6 @@ export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: 
           <Field label="Başlık" value={title} onChange={setTitle} placeholder="Kısa, güçlü bir cümle" />
           <Field label="Hikâye" value={body} onChange={setBody} placeholder="İşletmeni anlatan metin" multiline rows={5} />
           <Field label="Görsel bağlantısı" value={imageUrl} onChange={setImageUrl} placeholder="https://..." />
-          <Field label="Görsel alt yazı" value={imageCaption} onChange={setImageCaption} placeholder="Örn: Küçük seriler, özenli seçimler" />
 
           <div>
             <p className="mb-2 text-xs font-bold text-white/60">Değer kartları (en fazla 3)</p>

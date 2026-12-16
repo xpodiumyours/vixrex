@@ -1,8 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:vixrex/theme/app_colors.dart';
-import 'package:vixrex/widgets/editor/common_form_fields.dart';
-import 'package:vixrex/config/vitrin_alan_bilgisi.dart';
 
 class GalleryItem {
   String id;
@@ -33,10 +31,6 @@ class GalleryEditorSection extends StatelessWidget {
   final VoidCallback onPickPhotos;
   final ValueChanged<int> onRemovePhoto;
   final void Function(int index, String title)? onTitleChanged;
-  final TextEditingController galleryActionLabelController;
-  final TextEditingController galleryActionHrefController;
-  final ValueChanged<String> onGalleryActionLabelChanged;
-  final ValueChanged<String> onGalleryActionHrefChanged;
 
   const GalleryEditorSection({
     super.key,
@@ -45,10 +39,6 @@ class GalleryEditorSection extends StatelessWidget {
     required this.onPickPhotos,
     required this.onRemovePhoto,
     this.onTitleChanged,
-    required this.galleryActionLabelController,
-    required this.galleryActionHrefController,
-    required this.onGalleryActionLabelChanged,
-    required this.onGalleryActionHrefChanged,
   });
 
   static const Color primaryColor = AppColors.primary;
@@ -130,24 +120,6 @@ class GalleryEditorSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        EditorTextField(
-          label: vitrinAlanEtiketi('galeriAksiyonMetni'),
-          controller: galleryActionLabelController,
-          hint: 'Örn: Kataloğu Gör',
-          icon: Icons.smart_button_outlined,
-          maxLength: 40,
-          onChanged: onGalleryActionLabelChanged,
-        ),
-        const SizedBox(height: 12),
-        EditorTextField(
-          label: vitrinAlanEtiketi('galeriAksiyonLinki'),
-          controller: galleryActionHrefController,
-          hint: 'https://... veya #sayfa-icı',
-          icon: Icons.link_rounded,
-          keyboardType: TextInputType.url,
-          onChanged: onGalleryActionHrefChanged,
-        ),
-        const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -190,21 +162,16 @@ class GalleryEditorSection extends StatelessWidget {
             Expanded(
               child:
                   galleryItems.isEmpty
-                      ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 22),
-                            child: Text(
-                              'Vitrin galerisi için en fazla $maxGalleryPhotos fotoğraf ekleyin.',
-                              style: TextStyle(
-                                color: mutedText.withOpacity(0.7),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                      ? Padding(
+                        padding: const EdgeInsets.only(top: 22),
+                        child: Text(
+                          'Vitrin galerisi için en fazla $maxGalleryPhotos fotoğraf ekleyin.',
+                          style: TextStyle(
+                            color: mutedText.withOpacity(0.7),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
+                        ),
                       )
                       : SizedBox(
                         height: thumbSize,

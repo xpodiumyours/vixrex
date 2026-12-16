@@ -51,32 +51,12 @@ class VitrinFormSection extends StatelessWidget {
   TextEditingController get _phone => textControllers['phone']!;
   TextEditingController get _email => textControllers['email']!;
   TextEditingController get _heroBadge => textControllers['heroBadge']!;
-  TextEditingController get _galleryKicker => textControllers['galleryKicker']!;
-  TextEditingController get _galleryTitle => textControllers['galleryTitle']!;
-  TextEditingController get _galleryActionLabel =>
-      textControllers['galleryActionLabel']!;
-  TextEditingController get _galleryActionHref =>
-      textControllers['galleryActionHref']!;
   TextEditingController get _workingHours => textControllers['workingHours']!;
   TextEditingController get _address => textControllers['address']!;
-  TextEditingController get _heroLocationText =>
-      textControllers['heroLocationText']!;
-  TextEditingController get _mapLabel => textControllers['mapLabel']!;
   TextEditingController get _desc => textControllers['description']!;
   TextEditingController get _insta => textControllers['instagram']!;
   TextEditingController get _google => textControllers['googleBusiness']!;
-  TextEditingController get _references => textControllers['references']!;
   TextEditingController get _businessType => textControllers['businessType']!;
-  TextEditingController get _categorySectionTitle =>
-      textControllers['categorySectionTitle']!;
-  TextEditingController get _productSectionTitle =>
-      textControllers['productSectionTitle']!;
-  TextEditingController get _blogKicker => textControllers['blogKicker']!;
-  TextEditingController get _blogTitle => textControllers['blogTitle']!;
-  TextEditingController get _faqKicker => textControllers['faqKicker']!;
-  TextEditingController get _faqTitle => textControllers['faqTitle']!;
-  TextEditingController get _faqDescription =>
-      textControllers['faqDescription']!;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +74,7 @@ class VitrinFormSection extends StatelessWidget {
         totalFields == 0 ? 0 : ((totalFilled / totalFields) * 100).round();
     final missingRequiredLabels = <String>[
       if (!snapshot.nameCompleted) 'İşletme adı',
-      if (!snapshot.categoryCompleted) 'Kategori',
+      if (!snapshot.coverCompleted) 'Kapak görseli',
       if (!snapshot.whatsappCompleted) 'WhatsApp',
       if (!snapshot.addressCompleted) 'Adres',
       if (!controller.isLegalPublishReady) 'Yasal onay',
@@ -199,31 +179,17 @@ class VitrinFormSection extends StatelessWidget {
         controller: controller,
         state: state,
         addressController: _address,
-        heroLocationTextController: _heroLocationText,
-        mapLabelController: _mapLabel,
         workingHoursController: _workingHours,
       ),
       GorsellerBolumu(
         controller: controller,
         state: state,
-        galleryKickerController: _galleryKicker,
-        galleryTitleController: _galleryTitle,
-        galleryActionLabelController: _galleryActionLabel,
-        galleryActionHrefController: _galleryActionHref,
       ),
       IcerikSeoBolumu(
         controller: controller,
         state: state,
         hasPublished: hasPublished,
         instagramController: _insta,
-        referencesController: _references,
-        categorySectionTitleController: _categorySectionTitle,
-        productSectionTitleController: _productSectionTitle,
-        blogKickerController: _blogKicker,
-        blogTitleController: _blogTitle,
-        faqKickerController: _faqKicker,
-        faqTitleController: _faqTitle,
-        faqDescriptionController: _faqDescription,
         googleBusinessController: _google,
       ),
     ];
@@ -268,31 +234,19 @@ class VitrinFormSection extends StatelessWidget {
       ]),
       _FormSectionProgress.from([
         snapshot.addressCompleted,
-        data.heroLocationText.trim().isNotEmpty,
-        data.mapLabel.trim().isNotEmpty,
         data.workingHours.trim().isNotEmpty,
       ]),
       _FormSectionProgress.from([
         controller.coverBytes != null ||
             (controller.coverUrl?.trim().isNotEmpty ?? false),
         controller.galleryItems.any((item) => !item.isRemoved),
-        data.gallerySectionKicker.trim().isNotEmpty,
-        data.gallerySectionTitle.trim().isNotEmpty,
-        data.galleryActionLabel.trim().isNotEmpty,
-        data.galleryActionHref.trim().isNotEmpty,
       ]),
       _FormSectionProgress.from([
         controller.hasAboutSection,
         data.products.isNotEmpty || data.offerings.isNotEmpty,
-        controller.hasFeaturedCampaign,
         data.faqItems.isNotEmpty,
-        data.blogSectionKicker.trim().isNotEmpty,
-        data.blogSectionTitle.trim().isNotEmpty,
         data.googleBusinessLink.trim().isNotEmpty,
         data.marketplaceLinks.any((link) => link.url.trim().isNotEmpty),
-        data.referencesLink.trim().isNotEmpty,
-        data.categorySectionTitle.trim().isNotEmpty,
-        data.productSectionTitle.trim().isNotEmpty,
         data.status.trim().isNotEmpty,
       ]),
     ];

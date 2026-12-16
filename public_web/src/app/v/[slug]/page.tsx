@@ -161,7 +161,6 @@ export default async function StorePage(props: PageProps) {
         isPreviewMode={false}
         isPublished={data.store.is_published}
         ownerMode={false}
-        ownerDraft={undefined}
         isDemo={Boolean(data.store.is_demo)}
       />
     </>

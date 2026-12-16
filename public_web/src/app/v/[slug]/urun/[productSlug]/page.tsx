@@ -37,7 +37,6 @@ interface StoreRow {
   corporate_bio?: string;
   whatsapp?: string;
   instagram?: string;
-  website?: string;
   address?: string;
   district_name?: string | null;
   neighborhood_name?: string | null;
@@ -87,7 +86,7 @@ async function _getProductData(slug: string, productSlug: string) {
   const { data: store, error } = await supabase
     .from("stores")
     .select(
-      "id,slug,name,description,corporate_bio,whatsapp,instagram,website,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,is_published,is_demo,product_storage_version",
+      "id,slug,name,description,corporate_bio,whatsapp,instagram,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,is_published,is_demo,product_storage_version",
     )
     .eq("slug", slug)
     .eq("is_published", true)

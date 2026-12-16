@@ -6,7 +6,7 @@ void main() {
   const resolver = VixrexIntentResolver();
   const extractor = VixrexValueExtractor();
 
-  final cases = <({String input, String anahtar, String deger})>[
+    final cases = <({String input, String anahtar, String deger})>[
     (
       input: 'Dükkanın adı Aymira Giyim',
       anahtar: 'isletmeAdi',
@@ -18,14 +18,14 @@ void main() {
       deger: 'Aymira Giyim',
     ),
     (
-      input: 'Ürünlerin başlığı Ürünlerimiz',
-      anahtar: 'urunBolumBaslik',
-      deger: 'Ürünlerimiz',
+      input: 'Hakkımızda başlığımız Biz Kimiz',
+      anahtar: 'hakkindaBaslik',
+      deger: 'Biz Kimiz',
     ),
     (
-      input: 'Galerinin başlığı Yaptığımız İşler',
-      anahtar: 'galeriBaslik',
-      deger: 'Yaptığımız İşler',
+      input: 'Telefon numaram 0212 555 44 33',
+      anahtar: 'telefon',
+      deger: '0212 555 44 33',
     ),
   ];
 

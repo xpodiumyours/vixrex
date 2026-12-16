@@ -40,7 +40,6 @@ export type VitrinSection =
   | "contact"
   | "categories"
   | "products"
-  | "featured"
   | "about"
   | "gallery"
   | "blog"
@@ -104,8 +103,6 @@ export interface VitrinField {
    * logo, ürünler), sahte olamayacak "hikaye" metni (hakkındaMetin) ve
    * yanlışsa utandırıcı olan ince ayrımlar (işletmeTuru) HİÇBİR ZAMAN
    * otomatik doldurulmaz — bkz. otomatikVitrinIcerik.ts başındaki not.
-   * Kampanya bandı (bant*) da otomatik DEĞİL: gerçek kampanya yoksa
-   * asistan sahte fiyat/indirim yazmaz, bölümü kapalı bırakır.
    */
   otomatikDoldurulabilir?: boolean;
 }
@@ -146,20 +143,10 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     otomatikDoldurulabilir: true,
   },
   {
-    anahtar: "konumMetni",
-    tip: "metin",
-    etiket: "Hero Konum Metni",
-    neden: "Üstte duran \"neredeyim\" bilgisi. Yakındaki müşteri seni görünce güvenir.",
-    kolon: "hero_location_text",
-    bolum: "hero",
-    maxUzunluk: 60,
-    ipucu: "Örn: Kadıköy, İstanbul",
-  },
-  {
     anahtar: "kategori",
     tip: "secim",
     etiket: "İşletme Kategorisi",
-    neden: "Vitrinin renkleri, butonları ve hazır görselleri buna göre gelir. Boşken hiçbiri çalışmaz.",
+    neden: "Mağazanın ana sektörünü seç (Tuhafiye gibi özel sektörlerde İşletme Türü tek başına yeterlidir).",
     kolon: "kategori",
     bolum: "hero",
     maxUzunluk: 40,
@@ -280,15 +267,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     ipucu: "Örn: Caddebostan",
   },
   {
-    anahtar: "haritaEtiketi",
-    tip: "metin",
-    etiket: "Harita Kartı Etiketi",
-    neden: "Harita kartının üstünde duran kısa not. Örn: Çarşı içi, otopark var.",
-    kolon: "map_label",
-    bolum: "contact",
-    maxUzunluk: 120,
-  },
-  {
     anahtar: "calismaSaatleri",
     tip: "metin",
     etiket: "Çalışma Saatleri",
@@ -310,14 +288,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     ipucu: "@ işareti olmadan yazın",
   },
   {
-    anahtar: "website",
-    tip: "url",
-    etiket: "Web Sitesi",
-    neden: "Ayrı bir siten varsa buraya koy, ziyaretçi kaybolmaz.",
-    kolon: "website",
-    bolum: "contact",
-  },
-  {
     anahtar: "haritaLinki",
     tip: "url",
     etiket: "Google İşletme / Harita Bağlantısı",
@@ -326,95 +296,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     bolum: "contact",
     kalite: true,
   },
-  {
-    anahtar: "enlem",
-    tip: "sayi",
-    etiket: "Mağaza Konumu",
-    neden: "Haritadaki iğnenin tam yeri. Adres tam bulunamıyorsa bunu düzeltir.",
-    kolon: "latitude",
-    bolum: "contact",
-    min: -90,
-    max: 90,
-  },
-  {
-    anahtar: "boylam",
-    tip: "sayi",
-    etiket: "Mağaza Konumu",
-    neden: "Enlemle birlikte çalışır; ikisi olmadan harita tam oturmaz.",
-    kolon: "longitude",
-    bolum: "contact",
-    min: -180,
-    max: 180,
-  },
-
-  // ── Katalog bölüm başlıkları ──────────────────────────────────────────
-  {
-    anahtar: "kategoriBolumBaslik",
-    tip: "metin",
-    etiket: "Kategori Bölümü Başlığı",
-    neden: "Ürün gruplarının üstündeki başlık. \"Kategoriler\" yerine kendi cümleni yazabilirsin.",
-    kolon: "category_section_title",
-    bolum: "categories",
-    maxUzunluk: 60,
-    otomatikDoldurulabilir: true,
-  },
-  {
-    anahtar: "urunBolumBaslik",
-    tip: "metin",
-    etiket: "Ürün Bölümü Başlığı",
-    neden: "Ürün listesinin üstündeki başlık. \"Ürünler\" yerine \"Menümüz\" gibi yazabilirsin.",
-    kolon: "product_section_title",
-    bolum: "products",
-    maxUzunluk: 60,
-    otomatikDoldurulabilir: true,
-  },
-
-  // ── Öne çıkan kampanya bandı ──────────────────────────────────────────
-  {
-    anahtar: "bantEtiket",
-    tip: "metin",
-    etiket: "Kampanya Etiketi",
-    neden: "Kampanya kutusunun köşesindeki küçük etiket. Örn: Bu haftaya özel.",
-    kolon: "featured_banner_label",
-    bolum: "featured",
-    maxUzunluk: 40,
-  },
-  {
-    anahtar: "bantBaslik",
-    tip: "metin",
-    etiket: "Kampanya Başlığı",
-    neden: "Öne çıkarmak istediğin teklifin başlığı. Sayfanın en dikkat çeken yeri.",
-    kolon: "featured_banner_title",
-    bolum: "featured",
-    maxUzunluk: 90,
-  },
-  {
-    anahtar: "bantAciklama",
-    tip: "uzunMetin",
-    etiket: "Kampanya Açıklaması",
-    neden: "Kampanyanın ne olduğunu bir iki cümleyle anlatır.",
-    kolon: "featured_banner_description",
-    bolum: "featured",
-    maxUzunluk: 200,
-  },
-  {
-    anahtar: "bantGorsel",
-    tip: "gorsel",
-    etiket: "Kampanya Görseli",
-    neden: "Kampanyanın yanındaki fotoğraf. Görselli kampanya daha çok tıklanır.",
-    kolon: "featured_banner_image_url",
-    bolum: "featured",
-  },
-  {
-    anahtar: "bantFiyat",
-    tip: "metin",
-    etiket: "Kampanya Fiyat Metni",
-    neden: "Fiyatı yazarsan müşteri sormadan karar verir. Örn: Fiyat bilgisi yazın.",
-    kolon: "featured_banner_price_text",
-    bolum: "featured",
-    maxUzunluk: 30,
-  },
-
   // ── Hakkımızda ────────────────────────────────────────────────────────
   {
     anahtar: "hakkindaUstBaslik",
@@ -454,137 +335,32 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     kolon: "about_image_url",
     bolum: "about",
   },
-  {
-    anahtar: "hakkindaGorselAlt",
-    tip: "metin",
-    etiket: "Görsel Alt Yazısı",
-    neden: "Fotoğrafın altındaki kısa yazı. Örn: Atölyemiz, 2019.",
-    kolon: "about_image_caption",
-    bolum: "about",
-    maxUzunluk: 120,
-  },
-
-  // ── Galeri ────────────────────────────────────────────────────────────
-  {
-    anahtar: "galeriUstBaslik",
-    tip: "metin",
-    etiket: "Galeri Üst Başlık",
-    neden: "Galerinin üstündeki küçük yazı. Örn: İşlerimizden.",
-    kolon: "gallery_section_kicker",
-    bolum: "gallery",
-    maxUzunluk: 40,
-    otomatikDoldurulabilir: true,
-  },
-  {
-    anahtar: "galeriBaslik",
-    tip: "metin",
-    etiket: "Galeri Başlığı",
-    neden: "\"Galeri\" yerine kendi başlığın — örn. Önce ve sonra.",
-    kolon: "gallery_section_title",
-    bolum: "gallery",
-    maxUzunluk: 90,
-    otomatikDoldurulabilir: true,
-  },
-  {
-    anahtar: "galeriAksiyonMetni",
-    tip: "metin",
-    etiket: "Galeri Buton Metni",
-    neden: "Galerinin yanındaki bağlantı yazısı. Örn: Hepsini gör.",
-    kolon: "gallery_action_label",
-    bolum: "gallery",
-    maxUzunluk: 40,
-    otomatikDoldurulabilir: true,
-  },
-  {
-    anahtar: "galeriAksiyonLinki",
-    tip: "url",
-    etiket: "Galeri Buton Bağlantısı",
-    neden: "O yazının nereye gideceği — Instagram hesabın veya başka bir sayfan olabilir.",
-    kolon: "gallery_action_href",
-    bolum: "gallery",
-    dogrulama: "ankor_serbest",
-  },
-
-  // ── Blog ──────────────────────────────────────────────────────────────
-  {
-    anahtar: "blogUstBaslik",
-    tip: "metin",
-    etiket: "Blog Üst Başlık",
-    neden: "Yazıların üstündeki küçük yazı. Örn: Bilgi köşesi.",
-    kolon: "blog_section_kicker",
-    bolum: "blog",
-    maxUzunluk: 40,
-    otomatikDoldurulabilir: true,
-  },
-  {
-    anahtar: "blogBaslik",
-    tip: "metin",
-    etiket: "Blog Bölüm Başlığı",
-    neden: "\"Yazılar\" yerine kendi başlığın. Yazı yazmak Google'da görünmeni artırır.",
-    kolon: "blog_section_title",
-    bolum: "blog",
-    maxUzunluk: 90,
-    otomatikDoldurulabilir: true,
-  },
-
-  // ── SSS ───────────────────────────────────────────────────────────────
-  {
-    anahtar: "sssUstBaslik",
-    tip: "metin",
-    etiket: "SSS Üst Başlık",
-    neden: "Soru bölümünün üstündeki küçük yazı. Örn: Merak edilenler.",
-    kolon: "faq_section_kicker",
-    bolum: "faq",
-    maxUzunluk: 40,
-    otomatikDoldurulabilir: true,
-  },
-  {
-    anahtar: "sssBaslik",
-    tip: "metin",
-    etiket: "SSS Bölüm Başlığı",
-    neden: "\"Sıkça sorulan sorular\" yerine kendi cümlen.",
-    kolon: "faq_section_title",
-    bolum: "faq",
-    maxUzunluk: 90,
-    otomatikDoldurulabilir: true,
-  },
-  {
-    anahtar: "sssAciklama",
-    tip: "uzunMetin",
-    etiket: "SSS Bölüm Açıklaması",
-    neden: "Bölümün altındaki açıklama. Müşterinin en çok sorduklarını burada topla.",
-    kolon: "faq_section_description",
-    bolum: "faq",
-    maxUzunluk: 200,
-    otomatikDoldurulabilir: true,
-  },
-
-  // ── Görünürlük ────────────────────────────────────────────────────────
-  {
-    anahtar: "puanGoster",
-    tip: "acikKapali",
-    etiket: "Değerlendirme Puanını Göster",
-    neden: "Değerlendirme puanın varsa üstte görünür. İstemezsen kapalı kalır.",
-    kolon: "show_storefront_rating",
-    bolum: "hero",
-  },
-  {
-    anahtar: "yolTarifiGoster",
-    tip: "acikKapali",
-    etiket: "Yol Tarifi Butonunu Göster",
-    neden: "Açarsan müşteri tek dokunuşla yol tarifi alır.",
-    kolon: "show_directions_link",
-    bolum: "contact",
-  },
-  {
-    anahtar: "referansLinki",
-    tip: "url",
-    etiket: "Referanslar Bağlantısı",
-    neden: "Çalıştığın firmalar veya işlerin varsa bağlantısını buraya koy.",
-    kolon: "references_link",
-    bolum: "about",
-  },
 ] as const;
+
+export const SYSTEM_COORDINATE_FIELDS: readonly VitrinField[] = [
+  {
+    anahtar: "enlem",
+    tip: "sayi",
+    etiket: "Mağaza Konumu",
+    kolon: "latitude",
+    bolum: "contact",
+    min: -90,
+    max: 90,
+  },
+  {
+    anahtar: "boylam",
+    tip: "sayi",
+    etiket: "Mağaza Konumu",
+    kolon: "longitude",
+    bolum: "contact",
+    min: -180,
+    max: 180,
+  },
+];
+
+export const SYSTEM_FIELD_BY_KEY: ReadonlyMap<string, VitrinField> = new Map(
+  SYSTEM_COORDINATE_FIELDS.map((f) => [f.anahtar, f]),
+);
 
 /** anahtar → alan. Komut işleyicisi bunu kullanır. */
 export const FIELD_BY_KEY: ReadonlyMap<string, VitrinField> = new Map(
@@ -603,7 +379,6 @@ export const SECTION_LABELS: Record<VitrinSection, string> = {
   contact: "İletişim ve konum",
   categories: "Kategoriler",
   products: "Ürünler",
-  featured: "Öne çıkan",
   about: "Hakkında",
   gallery: "Galeri",
   blog: "Yazılar",
@@ -623,7 +398,6 @@ export const SECTION_LABELS: Record<VitrinSection, string> = {
 export const SECTION_ORDER: readonly VitrinSection[] = [
   "hero",
   "categories",
-  "featured",
   "products",
   "about",
   "gallery",
@@ -637,13 +411,10 @@ export const SECTION_ORDER: readonly VitrinSection[] = [
  *
  * Rehber uzak bir alana giderken önce bölümün başına iner, kısa durur,
  * sonra alana yaklaşır (Faz 3b) — o duraklama noktası buradan bulunur.
- * Bölüm gizliyse aynı kimliği `BolumIskeleti` taşır, yani hedef her
- * zaman vardır.
  */
 export const SECTION_DOM_ID: Record<VitrinSection, string> = {
   hero: "ust-bolum",
   categories: "kategoriler",
-  featured: "one-cikan",
   products: "urunler",
   about: "hakkimizda",
   gallery: "galeri",

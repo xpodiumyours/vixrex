@@ -11,19 +11,11 @@ void main() {
     test('trim edilen ve edilmeyen alanlar farklı davranır', () {
       final data = yeniData();
 
-      // 'whatsapp' trim'lenmez (orijinal davranış, controller'dan taşındı).
       service.writeField(data, 'whatsapp', '  0555 111 22 33  ');
       expect(data.whatsapp, '  0555 111 22 33  ');
 
-      // 'telefon' trim'lenir.
       service.writeField(data, 'telefon', '  0555 999 88 77  ');
       expect(data.phone, '0555 999 88 77');
-    });
-
-    test('bool alan (puanGoster) doğru yazılır', () {
-      final data = yeniData();
-      service.writeField(data, 'puanGoster', true);
-      expect(data.showStorefrontRating, isTrue);
     });
 
     test('isletmeAdi doğru alana yazar', () {
@@ -32,17 +24,54 @@ void main() {
       expect(data.name, 'Test İşletmesi');
     });
 
-    test('bilinmeyen anahtar hata fırlatır — sessizce yutulmaz', () {
+    test('bilinmeyen anahtar hata fırlatır', () {
       final data = yeniData();
       expect(
         () => service.writeField(data, 'uydurma-alan', 'x'),
         throwsArgumentError,
       );
     });
+
+    test('kaldırılan alanlar writeField tarafından kabul edilmez', () {
+      final data = yeniData();
+      for (final anahtar in [
+        'puanGoster',
+        'yolTarifiGoster',
+        'galeriAksiyonMetni',
+        'galeriAksiyonLinki',
+        'blogUstBaslik',
+        'blogBaslik',
+        'sssUstBaslik',
+        'sssBaslik',
+        'sssAciklama',
+        'kategoriBolumBaslik',
+        'urunBolumBaslik',
+        'referansLinki',
+        'website',
+        'konumMetni',
+        'haritaEtiketi',
+        'enlem',
+        'boylam',
+        'bantEtiket',
+        'bantBaslik',
+        'bantAciklama',
+        'bantGorsel',
+        'bantFiyat',
+        'hakkindaGorselAlt',
+        'galeriUstBaslik',
+        'galeriBaslik',
+      ]) {
+        expect(
+          () => service.writeField(data, anahtar, 'x'),
+          throwsArgumentError,
+          reason: anahtar,
+        );
+      }
+    });
   });
 
   group('writeAboutSection', () {
-    test('tüm alanları yazar ve values en fazla 3 tutar', () {
+    test('alanları yazar ve values en fazla 3 tutar', () {
       final data = yeniData();
       service.writeAboutSection(
         data,
@@ -50,7 +79,6 @@ void main() {
         title: '  Biz Kimiz  ',
         body: 'Uzun bir hikaye',
         imageUrl: '  https://x.com/a.png  ',
-        imageCaption: '  Ekip fotoğrafı  ',
         values: [
           StoreAboutValue(id: 'a1', title: '1'),
           StoreAboutValue(id: 'a2', title: '2'),
@@ -63,40 +91,7 @@ void main() {
       expect(data.aboutTitle, 'Biz Kimiz');
       expect(data.corporateBio, 'Uzun bir hikaye');
       expect(data.aboutImageUrl, 'https://x.com/a.png');
-      expect(data.aboutImageCaption, 'Ekip fotoğrafı');
       expect(data.aboutValues, hasLength(3));
-    });
-  });
-
-  group('writeGallerySectionMeta', () {
-    test('kicker ve title trim edilerek yazılır', () {
-      final data = yeniData();
-      service.writeGallerySectionMeta(
-        data,
-        kicker: '  Galeri  ',
-        title: '  Vitrin  ',
-      );
-      expect(data.gallerySectionKicker, 'Galeri');
-      expect(data.gallerySectionTitle, 'Vitrin');
-    });
-  });
-
-  group('writeFeaturedCampaign', () {
-    test('tüm alanları trim ederek yazar', () {
-      final data = yeniData();
-      service.writeFeaturedCampaign(
-        data,
-        label: '  Yeni  ',
-        title: '  Kampanya  ',
-        description: '  Açıklama  ',
-        priceText: '  100 TL  ',
-        imageUrl: '  https://x.com/b.png  ',
-      );
-      expect(data.featuredBannerLabel, 'Yeni');
-      expect(data.featuredBannerTitle, 'Kampanya');
-      expect(data.featuredBannerDescription, 'Açıklama');
-      expect(data.featuredBannerPriceText, '100 TL');
-      expect(data.featuredBannerImageUrl, 'https://x.com/b.png');
     });
   });
 }

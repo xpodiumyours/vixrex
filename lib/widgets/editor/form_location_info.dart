@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:vixrex/controllers/store_editor_controller.dart';
 import 'package:vixrex/screens/my_vitrin/my_vitrin_state.dart';
-import 'package:vixrex/widgets/editor/advanced_location_fields.dart';
 import 'package:vixrex/widgets/editor/location_editor_section.dart';
 
 /// Konum bölümünün sahiplik ataması: temel alanlar (il/ilçe/adres/GPS,
@@ -15,18 +14,12 @@ class FormLocationInfo extends StatelessWidget {
   final StoreEditorController controller;
   final MyVitrinState state;
   final TextEditingController addressController;
-  final TextEditingController heroLocationTextController;
-  final TextEditingController mapLabelController;
-  final bool showAdvancedFields;
 
   const FormLocationInfo({
     super.key,
     required this.controller,
     required this.state,
     required this.addressController,
-    required this.heroLocationTextController,
-    required this.mapLabelController,
-    this.showAdvancedFields = true,
   });
 
   @override
@@ -87,18 +80,6 @@ class FormLocationInfo extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           locationEditor,
-          if (showAdvancedFields) ...[
-            const SizedBox(height: 16),
-            AdvancedLocationFields(
-              heroLocationTextController: heroLocationTextController,
-              mapLabelController: mapLabelController,
-              onHeroLocationTextChanged:
-                  (value) =>
-                      controller.updateHeroLocationText(controller.data, value),
-              onMapLabelChanged:
-                  (value) => controller.updateMapLabel(controller.data, value),
-            ),
-          ],
         ],
       ),
     );

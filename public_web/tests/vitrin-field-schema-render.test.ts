@@ -15,7 +15,6 @@ describe("vitrin alan şeması render bütünlüğü", () => {
     expect(SECTION_ORDER).toEqual([
       "hero",
       "categories",
-      "featured",
       "products",
       "about",
       "gallery",

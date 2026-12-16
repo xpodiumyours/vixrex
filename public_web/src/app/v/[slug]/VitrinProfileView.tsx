@@ -33,7 +33,6 @@ import {
   WhatsAppIcon,
 } from "@/lib/vitrinBrandIcons";
 import { editableProps } from "@/lib/vitrinEditableProps";
-import { BolumEksikleri, BolumIskeleti } from "./components/BolumEksikleri";
 import { heroActions } from "@/lib/vitrinHeroActions";
 import { normalizeExternalUrl } from "@/lib/products";
 import {
@@ -77,14 +76,6 @@ export interface VitrinCollection {
   imageUrl?: string;
 }
 
-export interface VitrinFeaturedBanner {
-  label: string;
-  title: string;
-  description: string;
-  priceText: string;
-  imageUrl: string;
-}
-
 export interface VitrinAboutValue {
   id?: string;
   title: string;
@@ -96,13 +87,10 @@ export interface VitrinAboutSection {
   title: string;
   body: string;
   imageUrl: string;
-  imageCaption: string;
   values: VitrinAboutValue[];
 }
 
 export interface VitrinGallerySection {
-  kicker: string;
-  title: string;
   items: VitrinGalleryItem[];
 }
 
@@ -129,13 +117,9 @@ export interface VitrinProfileViewProps {
   phone?: string | null;
   phoneUrl?: string | null;
   email?: string | null;
-  featuredBanner?: VitrinFeaturedBanner | null;
   aboutSection?: VitrinAboutSection | null;
   gallerySection?: VitrinGallerySection | null;
   faqItems?: VitrinFaqItem[];
-  showStorefrontRating?: boolean;
-  ratingScore?: number | null;
-  reviewCount?: number | null;
   workingHoursToday: string | null;
   workingHoursWeek: Array<{ day: string; hours: string; isToday: boolean }>;
   googleBusinessLink: string | null;
@@ -143,30 +127,17 @@ export interface VitrinProfileViewProps {
   qrCodeSrc?: string | null;
   whatsappUrl: string | null;
   instagramUrl: string | null;
-  websiteUrl: string | null;
   mapsUrl: string | null;
   mapsEmbedUrl: string | null;
-  referencesUrl: string | null;
   isBookingEnabled: boolean;
   profile: VitrinCategoryProfile;
   collections: VitrinCollection[];
   productCount: number;
   isServiceStore?: boolean;
   sectionVisibility: Record<string, boolean> | null;
-  heroLocationText: string | null;
-  mapLabel: string | null;
   provinceName: string | null;
   districtName: string | null;
   neighborhoodName: string | null;
-  categorySectionTitle: string | null;
-  productSectionTitle: string | null;
-  galleryActionLabel: string | null;
-  galleryActionHref: string | null;
-  blogSectionKicker: string | null;
-  blogSectionTitle: string | null;
-  faqSectionKicker: string | null;
-  faqSectionTitle: string | null;
-  faqSectionDescription: string | null;
   galleryItems: VitrinGalleryItem[];
   marketplaceLinks: VitrinMarketplaceLink[];
   articles: VitrinArticleTeaser[];
@@ -180,15 +151,6 @@ export interface VitrinProfileViewProps {
    * yazılmaz — koruma sınırı 3 (sahip araçları müşteri yanıtına sızmaz).
    */
   ownerMode?: boolean;
-  /**
-   * Sahip modundaki çalışma taslağı (`store_working_drafts.draft_data`).
-   * Yalnız hangi alanın BOŞ olduğunu bilmek için okunur — "bu bölüme
-   * eklenebilir" şeridi (BolumEksikleri) bunu kullanır. Ziyaretçi
-   * isteğinde hiç geçirilmez, şerit de hiç çizilmez. İçeriği ekrana
-   * basmaz; gösterilen değerler eskisi gibi tek tek prop'lardan gelir,
-   * ikinci bir veri yolu açılmaz.
-   */
-  ownerDraft?: Record<string, unknown>;
   /** Kiralık demo vitrin mi — kiralama bandı yalnız burada çıkar. */
   isDemo?: boolean;
 }
@@ -260,6 +222,7 @@ export default function VitrinProfileView({
   storeName,
   storeSlug,
   kategori,
+  businessType,
   isClosed,
   logoUrl,
   heroImage,
@@ -270,13 +233,9 @@ export default function VitrinProfileView({
   phone,
   phoneUrl,
   email,
-  featuredBanner,
   aboutSection,
   gallerySection,
   faqItems = [],
-  showStorefrontRating = false,
-  ratingScore = null,
-  reviewCount = null,
   workingHoursToday,
   workingHoursWeek,
   googleBusinessLink,
@@ -284,30 +243,17 @@ export default function VitrinProfileView({
   qrCodeSrc,
   whatsappUrl,
   instagramUrl,
-  websiteUrl,
   mapsUrl,
   mapsEmbedUrl,
-  referencesUrl,
   isBookingEnabled = false,
   profile,
   collections,
   productCount,
   isServiceStore = false,
   sectionVisibility,
-  heroLocationText,
-  mapLabel,
   provinceName,
   districtName,
   neighborhoodName,
-  categorySectionTitle,
-  productSectionTitle,
-  galleryActionLabel,
-  galleryActionHref,
-  blogSectionKicker,
-  blogSectionTitle,
-  faqSectionKicker,
-  faqSectionTitle,
-  faqSectionDescription,
   galleryItems,
   marketplaceLinks,
   articles,
@@ -315,7 +261,6 @@ export default function VitrinProfileView({
   isPreviewMode = false,
   isPublished = false,
   ownerMode = false,
-  ownerDraft,
   isDemo = false,
 }: VitrinProfileViewProps) {
   const [copied, setCopied] = useState(false);
@@ -334,13 +279,7 @@ export default function VitrinProfileView({
   }, [storeSlug]);
 
   const displayAddress = normalizeAddressDisplay(address);
-  // Faz F (Tek Asistan planı): il/ilçe artık şemada zorunlu alan
-  // (docs/alan-eslemesi.md) ama sahibin serbest yazdığı heroLocationText
-  // (ör. "Kadıköy, İstanbul") zaten aynı bilgiyi taşıyabiliyor — o doluysa
-  // tekrar göstermeyiz. Boşsa yapılandırılmış il/ilçe (+ isteğe bağlı
-  // mahalle, #264) buraya düşer, konum etiketi hiç eksik kalmaz.
-  const districtProvinceLabel =
-    !heroLocationText && (neighborhoodName || districtName || provinceName)
+  const districtProvinceLabel = (neighborhoodName || districtName || provinceName)
       ? [neighborhoodName, districtName, provinceName].filter(Boolean).join(", ")
       : null;
   const showOpenBadge =
@@ -350,23 +289,14 @@ export default function VitrinProfileView({
   const bolumGorunur = (anahtar: string, varsayilan: boolean) =>
     sectionVisibility?.[anahtar] === false ? false : varsayilan;
   const hasPhone = Boolean(phoneUrl && displayPhone);
-  const featuredLabel = String(featuredBanner?.label || "").trim();
-  const featuredTitle = String(featuredBanner?.title || "").trim();
-  const featuredDescription = String(featuredBanner?.description || "").trim();
-  const featuredPriceText = String(featuredBanner?.priceText || "").trim();
-  const featuredImageUrl = String(featuredBanner?.imageUrl || "").trim();
-  const showFeaturedBanner = Boolean(
-    featuredLabel ||
-      featuredTitle ||
-      featuredDescription ||
-      featuredPriceText ||
-      featuredImageUrl
-  );
+  const instagramHam = instagramUrl
+    ? instagramUrl.replace(/^https?:\/\/(www\.)?instagram\.com\/?/i, "").replace(/\/+$/, "").split(/[/?#]/)[0] || ""
+    : "";
+  const instagramKullaniciAdi = instagramHam ? `@${instagramHam}` : null;
   const aboutTitle = String(aboutSection?.title || "").trim();
   const aboutKicker = String(aboutSection?.kicker || "").trim();
   const aboutBody = String(aboutSection?.body || "").trim();
   const aboutImageUrl = String(aboutSection?.imageUrl || "").trim();
-  const aboutImageCaption = String(aboutSection?.imageCaption || "").trim();
   const aboutParagraphs = aboutBody
     .split(/\n+/)
     .map((part) => part.trim())
@@ -379,16 +309,12 @@ export default function VitrinProfileView({
     Boolean(aboutTitle) && (aboutParagraphs.length > 0 || aboutValues.length > 0),
   );
   const galleryMeta = gallerySection || {
-    kicker: "",
-    title: "",
     items: galleryItems,
   };
   const visibleGalleryItems = (galleryMeta.items || []).filter((item) =>
     String(item.imageUrl || "").trim()
   );
   const showGallery = bolumGorunur("gallery", visibleGalleryItems.length > 0);
-  const galleryKicker = String(galleryMeta.kicker || "").trim();
-  const galleryTitle = String(galleryMeta.title || "").trim() || "Galeri";
   const visibleFaqItems = (faqItems || []).filter(
     (item) => item.question.trim() && item.answer.trim()
   );
@@ -397,10 +323,6 @@ export default function VitrinProfileView({
     String(article.title || "").trim()
   );
   const showArticles = bolumGorunur("blog", visibleArticles.length > 0);
-  const showRating =
-    showStorefrontRating &&
-    typeof ratingScore === "number" &&
-    Number.isFinite(ratingScore);
   const showContact = bolumGorunur(
     "contact",
     Boolean(displayAddress) ||
@@ -409,17 +331,11 @@ export default function VitrinProfileView({
       Boolean(displayEmail) ||
       Boolean(workingHoursToday) ||
       Boolean(mapsEmbedUrl) ||
-      Boolean(mapsUrl),
+      Boolean(mapsUrl) ||
+      Boolean(instagramUrl),
   );
   const showCategories = bolumGorunur("categories", collections.length > 0);
   const showProducts = bolumGorunur("products", productCount > 0);
-  const trimmedGalleryHref = galleryActionHref ? galleryActionHref.trim() : "";
-  const safeGalleryActionHref =
-    trimmedGalleryHref &&
-    (/^https:\/\//i.test(trimmedGalleryHref) ||
-      /^(\/[a-zA-Z0-9]|#[a-zA-Z0-9_-])/.test(trimmedGalleryHref))
-      ? trimmedGalleryHref
-      : null;
   const canDownloadVcard = Boolean(displayPhone || displayEmail);
   const vcardLines = [
     "BEGIN:VCARD",
@@ -656,21 +572,25 @@ export default function VitrinProfileView({
                     satırdaydı ve konum aşağıdaki tam adresle üst üste
                     biniyordu ("Bağcılar" üç kez okunuyordu). Bilgi aynı,
                     satır sayısı yarıya indi. */}
-                {(kategori?.trim() || heroLocationText || districtProvinceLabel) && (
+                {(kategori?.trim() || businessType?.trim() || districtProvinceLabel) && (
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold uppercase tracking-widest text-blue-400/90">
                     {kategori && kategori.trim() && (
                       <span {...editableProps("kategori", ownerMode)}>
                         {kategori.trim()}
                       </span>
                     )}
-                    {(kategori?.trim() && (heroLocationText || districtProvinceLabel)) ? (
+                    {kategori?.trim() && businessType?.trim() ? (
                       <span aria-hidden="true" className="text-blue-400/40">·</span>
                     ) : null}
-                    {heroLocationText ? (
-                      <span {...editableProps("konumMetni", ownerMode)}>
-                        {heroLocationText}
+                    {businessType && businessType.trim() && (
+                      <span {...editableProps("isletmeTuru", ownerMode)}>
+                        {businessType.trim()}
                       </span>
-                    ) : districtProvinceLabel ? (
+                    )}
+                    {((kategori?.trim() || businessType?.trim()) && districtProvinceLabel) ? (
+                      <span aria-hidden="true" className="text-blue-400/40">·</span>
+                    ) : null}
+                    {districtProvinceLabel ? (
                       <span>{districtProvinceLabel}</span>
                     ) : null}
                   </p>
@@ -693,19 +613,11 @@ export default function VitrinProfileView({
                 bilmiyordu. Artık küçük, gri ve tek grup: kimlik önde,
                 detay arkada. Kısa konum yukarı taşındı (kimlik satırına),
                 burada yalnız TAM adres kaldı. */}
-            {(displayAddress || displayEmail || workingHoursToday || showRating) && (
+            {(displayAddress || displayEmail || workingHoursToday) && (
               <div style={camStil} className="vitrin-glass inline-flex w-fit max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2 text-xs text-slate-400/90 sm:px-4">
                 {displayAddress && (
                   <span {...editableProps("adres", ownerMode)} className="flex items-center gap-1.5">
                     <VitrinIkon ad="konum" className="h-3.5 w-3.5 shrink-0" /> {displayAddress}
-                  </span>
-                )}
-                {showRating && (
-                  <span {...editableProps("puanGoster", ownerMode)} className="flex items-center gap-1.5">
-                    <VitrinIkon ad="yildiz" className="h-3.5 w-3.5 shrink-0" /> {ratingScore!.toFixed(1)}
-                    {typeof reviewCount === "number" && reviewCount > 0
-                      ? ` (${reviewCount} değerlendirme)`
-                      : ""}
                   </span>
                 )}
                 {displayEmail && (
@@ -768,7 +680,6 @@ export default function VitrinProfileView({
             )}
           </div>
         </div>
-        <BolumEksikleri bolum="hero" taslak={ownerDraft} ownerMode={ownerMode} />
       </section>
 
       {/* ===== CATEGORIES ===== */}
@@ -776,8 +687,8 @@ export default function VitrinProfileView({
         <section className="w-full lg:bg-[#111C33]/35" id="kategoriler" style={{ scrollMarginTop: "88px" }}>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:px-8 lg:py-10">
             <div className="flex flex-wrap items-baseline justify-between mb-5 sm:mb-8">
-              <h2 {...editableProps("kategoriBolumBaslik", ownerMode)} className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
-                {categorySectionTitle || "Kategoriler"}
+              <h2 className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
+                Kategoriler
               </h2>
               <a href="#urunler" className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition">Tümünü gör →</a>
             </div>
@@ -817,79 +728,16 @@ export default function VitrinProfileView({
                 </div>
               ))}
             </div>
-            <BolumEksikleri bolum="categories" taslak={ownerDraft} ownerMode={ownerMode} />
           </div>
         </section>
-      ) : (
-        <BolumIskeleti bolum="categories" taslak={ownerDraft} ownerMode={ownerMode} />
-      )}
-
-      {/* ===== FEATURED BANNER ===== */}
-      {showFeaturedBanner ? (
-        <div id="one-cikan" style={{ scrollMarginTop: "88px" }} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
-          <div
-            className={`vitrin-card relative overflow-hidden rounded-3xl p-8 sm:p-11 ${
-              featuredImageUrl ? "grid md:grid-cols-2 gap-8 items-center" : ""
-            }`}
-          >
-            <div>
-              {featuredLabel && (
-                <span
-                  {...editableProps("bantEtiket", ownerMode)}
-                  className="inline-block bg-gradient-to-r from-blue-600 to-blue-700 text-white text-xs font-extrabold uppercase tracking-wider px-4 py-1.5 rounded-lg mb-4 shadow-md"
-                >
-                  {featuredLabel}
-                </span>
-              )}
-              {featuredTitle && (
-                <h2
-                  {...editableProps("bantBaslik", ownerMode)}
-                  className="text-2xl sm:text-4xl font-extrabold tracking-tight mb-3 text-white"
-                >
-                  {featuredTitle}
-                </h2>
-              )}
-              {featuredDescription && (
-                <p
-                  {...editableProps("bantAciklama", ownerMode)}
-                  className="text-slate-300 text-base mb-6 max-w-md leading-relaxed"
-                >
-                  {featuredDescription}
-                </p>
-              )}
-              {featuredPriceText && (
-                <div
-                  {...editableProps("bantFiyat", ownerMode)}
-                  className="text-3xl font-extrabold text-blue-400 tracking-tight"
-                >
-                  {featuredPriceText}
-                </div>
-              )}
-            </div>
-
-            {featuredImageUrl && (
-              <div {...editableProps("bantGorsel", ownerMode)} className="h-64 sm:h-72 rounded-2xl overflow-hidden border border-blue-500/15 relative">
-                <Image
-                  src={featuredImageUrl}
-                  alt={featuredTitle || featuredLabel || "Öne çıkan kampanya"}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-            )}
-          </div>
-          <BolumEksikleri bolum="featured" taslak={ownerDraft} ownerMode={ownerMode} />
-        </div>
-      ) : (
-        <BolumIskeleti bolum="featured" taslak={ownerDraft} ownerMode={ownerMode} />
-      )}
+      ) : null}
 
       {/* ===== PRODUCTS ===== */}
       {showProducts ? (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10" id="urunler" style={{ scrollMarginTop: "88px" }}>
           <div className="flex items-baseline justify-between mb-5 sm:mb-8">
-            <h2 {...editableProps("urunBolumBaslik", ownerMode)} className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
-              {productSectionTitle || (isServiceStore ? "Tüm Hizmetler" : "Tüm Ürünler")}
+            <h2 className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
+              {isServiceStore ? "Tüm Hizmetler" : "Tüm Ürünler"}
             </h2>
             <span className="text-sm font-semibold text-slate-400">{liveCatalogCount ?? productCount} {isServiceStore ? "Hizmet" : "Ürün"} Listeleniyor</span>
           </div>
@@ -902,11 +750,8 @@ export default function VitrinProfileView({
           <Suspense fallback={<div className="h-64 flex items-center justify-center text-slate-400">Ürünler yükleniyor...</div>}>
             {catalog}
           </Suspense>
-          <BolumEksikleri bolum="products" taslak={ownerDraft} ownerMode={ownerMode} />
         </section>
-      ) : (
-        <BolumIskeleti bolum="products" taslak={ownerDraft} ownerMode={ownerMode} />
-      )}
+      ) : null}
 
       {/* ===== ABOUT ===== */}
       {showAbout ? (
@@ -920,14 +765,6 @@ export default function VitrinProfileView({
                   fill
                   className="object-cover"
                 />
-                {aboutImageCaption && (
-                  <p
-                    {...editableProps("hakkindaGorselAlt", ownerMode)}
-                    className="absolute bottom-0 left-0 right-0 bg-[#0B1120]/80 px-4 py-3 text-xs text-slate-200"
-                  >
-                    {aboutImageCaption}
-                  </p>
-                )}
               </div>
             )}
             <div>
@@ -971,44 +808,21 @@ export default function VitrinProfileView({
               )}
             </div>
           </div>
-          <BolumEksikleri bolum="about" taslak={ownerDraft} ownerMode={ownerMode} />
         </section>
-      ) : (
-        <BolumIskeleti bolum="about" taslak={ownerDraft} ownerMode={ownerMode} />
-      )}
+      ) : null}
 
       {/* ===== GALLERY ===== */}
       {showGallery ? (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12" id="galeri" style={{ scrollMarginTop: "88px" }}>
           <div className="flex flex-wrap items-baseline justify-between mb-8 gap-4">
             <div>
-              {galleryKicker && (
-                <p
-                  {...editableProps("galeriUstBaslik", ownerMode)}
-                  className="text-xs font-bold uppercase tracking-[0.18em] text-blue-400 mb-2"
-                >
-                  {galleryKicker}
-                </p>
-              )}
               <h2
-                {...editableProps("galeriBaslik", ownerMode)}
                 className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white"
               >
-                {galleryTitle}
+                Galeri
               </h2>
             </div>
-            {galleryActionLabel && safeGalleryActionHref ? (
-              // Tek elemanda iki alan birden işaretlenemez (issue #215):
-              // görünen asıl metin galeriAksiyonMetni — href (galeriAksiyonLinki)
-              // panelin "Tüm alanlar" listesinden düzenlenmeye devam eder.
-              <a
-                href={safeGalleryActionHref}
-                {...editableProps("galeriAksiyonMetni", ownerMode)}
-                className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition shrink-0"
-              >
-                {galleryActionLabel}
-              </a>
-            ) : showContact ? (
+            {showContact ? (
               <a href="#iletisim" className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition shrink-0">
                 Mağazaya gel →
               </a>
@@ -1036,24 +850,16 @@ export default function VitrinProfileView({
               </figure>
             ))}
           </div>
-          <BolumEksikleri bolum="gallery" taslak={ownerDraft} ownerMode={ownerMode} />
         </section>
-      ) : (
-        <BolumIskeleti bolum="gallery" taslak={ownerDraft} ownerMode={ownerMode} />
-      )}
+      ) : null}
 
       {/* ===== ARTICLES ===== */}
       {showArticles ? (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12" id="blog" style={{ scrollMarginTop: "88px" }}>
           <div className="flex items-baseline justify-between mb-5 sm:mb-8">
             <div>
-              {blogSectionKicker && (
-                <p {...editableProps("blogUstBaslik", ownerMode)} className="text-xs font-bold uppercase tracking-[0.18em] text-blue-400 mb-2">
-                  {blogSectionKicker}
-                </p>
-              )}
-              <h2 {...editableProps("blogBaslik", ownerMode)} className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
-                {blogSectionTitle || "Yazılar"}
+              <h2 className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
+                Yazılar
               </h2>
             </div>
             <Link href={`/v/${storeSlug}/yazilar`} className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition">
@@ -1075,11 +881,8 @@ export default function VitrinProfileView({
               </Link>
             ))}
           </div>
-          <BolumEksikleri bolum="blog" taslak={ownerDraft} ownerMode={ownerMode} />
         </section>
-      ) : (
-        <BolumIskeleti bolum="blog" taslak={ownerDraft} ownerMode={ownerMode} />
-      )}
+      ) : null}
 
       {/* ===== FAQ ===== */}
       {showFaq ? (
@@ -1087,14 +890,14 @@ export default function VitrinProfileView({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-20">
             <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-8 items-start">
               <div>
-                <p {...editableProps("sssUstBaslik", ownerMode)} className="text-xs font-bold uppercase tracking-[0.18em] text-blue-400 mb-3">
-                  {faqSectionKicker || "SSS"}
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-400 mb-3">
+                  SSS
                 </p>
-                <h2 {...editableProps("sssBaslik", ownerMode)} className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white mb-3">
-                  {faqSectionTitle || "Sıkça sorulan sorular"}
+                <h2 className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white mb-3">
+                  Sıkça sorulan sorular
                 </h2>
-                <p {...editableProps("sssAciklama", ownerMode)} className="text-sm text-slate-400 leading-relaxed">
-                  {faqSectionDescription || "Sipariş, stok ve mağaza ziyareti hakkında merak edilenler."}
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  Sipariş, stok ve mağaza ziyareti hakkında merak edilenler.
                 </p>
               </div>
               <div className="space-y-3">
@@ -1112,12 +915,9 @@ export default function VitrinProfileView({
                 ))}
               </div>
             </div>
-            <BolumEksikleri bolum="faq" taslak={ownerDraft} ownerMode={ownerMode} />
           </div>
         </section>
-      ) : (
-        <BolumIskeleti bolum="faq" taslak={ownerDraft} ownerMode={ownerMode} />
-      )}
+      ) : null}
 
       {/* ===== CONTACT & LOCATION ===== */}
       {showContact ? (
@@ -1136,15 +936,8 @@ export default function VitrinProfileView({
                   <div className="w-10 h-10 rounded-xl bg-slate-800 border border-blue-500/15 flex items-center justify-center text-lg shrink-0"><VitrinIkon ad="ev" className="h-5 w-5 text-blue-300" /></div>
                   <div>
                     <h4 className="text-sm font-bold text-white">Adres</h4>
-                    {/* İki alan tek satırda: mapLabel varsa o görünür (tıklama
-                        haritaEtiketi'ni açar), yoksa adres görünür. Kullanıcı
-                        kararı 2026-08-17: bu satır haritaEtiketi'ni düzenler;
-                        adres kısayolu hero'daki adres satırına taşındı. */}
-                    <p
-                      {...editableProps("haritaEtiketi", ownerMode)}
-                      className="text-xs text-slate-300 leading-relaxed mt-0.5"
-                    >
-                      {mapLabel || displayAddress}
+                    <p className="text-xs text-slate-300 leading-relaxed mt-0.5">
+                      {displayAddress}
                     </p>
                   </div>
                 </div>
@@ -1205,15 +998,15 @@ export default function VitrinProfileView({
                 </div>
               )}
 
-              {ownerMode && websiteUrl && (
+              {instagramUrl && (
                 <div className="flex items-start gap-4 pb-4 border-b border-blue-500/10">
-                  <div className="w-10 h-10 rounded-xl bg-slate-800 border border-blue-500/15 flex items-center justify-center text-lg shrink-0"><VitrinIkon ad="kure" className="h-5 w-5 text-blue-300" /></div>
+                  <div className="w-10 h-10 rounded-xl bg-slate-800 border border-blue-500/15 flex items-center justify-center text-lg shrink-0"><InstagramIcon size={20} className="text-pink-400" /></div>
                   <div
-                    {...editableProps("website", ownerMode)}
+                    {...editableProps("instagram", ownerMode)}
                   >
-                    <h4 className="text-sm font-bold text-white">Web Sitesi</h4>
-                    <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-blue-400 hover:text-blue-300">
-                      {websiteUrl.replace(/^https?:\/\//i, "")}
+                    <h4 className="text-sm font-bold text-white">Instagram</h4>
+                    <a href={instagramUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-blue-400 hover:text-blue-300">
+                      {instagramKullaniciAdi}
                     </a>
                   </div>
                 </div>
@@ -1304,23 +1097,6 @@ export default function VitrinProfileView({
                 </div>
               )}
 
-              {referencesUrl && (
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-slate-800 border border-blue-500/15 flex items-center justify-center text-lg shrink-0"><VitrinIkon ad="rehber" className="h-5 w-5 text-blue-300" /></div>
-                  <div>
-                    <h4 className="text-sm font-bold text-white">Referanslar</h4>
-                    <a
-                      href={referencesUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      {...editableProps("referansLinki", ownerMode)}
-                      className="text-xs font-semibold text-blue-400 hover:text-blue-300"
-                    >
-                      {referencesUrl.replace(/^https?:\/\//i, "")}
-                    </a>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1374,11 +1150,8 @@ export default function VitrinProfileView({
           </div>
           )}
         </div>
-        <BolumEksikleri bolum="contact" taslak={ownerDraft} ownerMode={ownerMode} />
       </div>
-      ) : (
-        <BolumIskeleti bolum="contact" taslak={ownerDraft} ownerMode={ownerMode} />
-      )}
+      ) : null}
 
       {/* ===== SHARE & QR SECTION =====
           Sahip modunda (ownerMode) gösterilmez: taslak henüz yayında

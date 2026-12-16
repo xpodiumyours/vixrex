@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import OwnerAssistantPanel from "./OwnerAssistantPanel";
 import "./ownerStorefrontPolish.css";
 import type {
-  VitrinFeaturedBanner,
   VitrinAboutSection,
   VitrinGallerySection,
   VitrinFaqItem,
@@ -53,11 +52,9 @@ export interface OwnerWorkspaceShellProps {
   phone?: string | null;
   phoneUrl?: string | null;
   email?: string | null;
-  featuredBanner?: VitrinFeaturedBanner | null;
   aboutSection?: VitrinAboutSection | null;
   gallerySection?: VitrinGallerySection | null;
   faqItems?: VitrinFaqItem[];
-  showStorefrontRating?: boolean;
   ratingScore?: number | null;
   reviewCount?: number | null;
   workingHoursToday: string | null;
@@ -66,10 +63,8 @@ export interface OwnerWorkspaceShellProps {
   publicUrl: string;
   whatsappUrl: string | null;
   instagramUrl: string | null;
-  websiteUrl: string | null;
   mapsUrl: string | null;
   mapsEmbedUrl: string | null;
-  referencesUrl: string | null;
   isBookingEnabled: boolean;
   profile: VitrinCategoryProfile;
   collections: VitrinCollection[];
@@ -96,7 +91,6 @@ export interface OwnerWorkspaceShellProps {
   /** Sunucuda okunan konuşmanın kimliği — istemci poll'u yalnız bunu tazeler. */
   initialAssistantConversationId?: string | null;
   bookingSettings?: Record<string, unknown> | null;
-  campaignBanner?: { label: string; title: string; description: string; priceText: string; imageUrl: string } | null;
   /** Kiralık ŞABLONUN kendisi mi (stores.is_demo) — yalnız ek güvenlik
    * kemeri: müşteri klonları her zaman false doğar, "hesabına bağla"
    * bandı asıl kararı draft.has_account'tan alır (bkz. Faz 0). */
@@ -117,7 +111,6 @@ export default function OwnerWorkspaceShell({
   initialAssistantMessages,
   initialAssistantConversationId,
   bookingSettings,
-  campaignBanner,
   isDemo,
   guestSessionRenewed = false,
   isPublished = true,
@@ -311,9 +304,8 @@ export default function OwnerWorkspaceShell({
         }
         premiumAktifMi={Boolean(draft?.is_premium_active)}
         bookingSettings={bookingSettings ?? null}
-        aboutSection={vitrinProps.aboutSection ? { kicker: vitrinProps.aboutSection.kicker ?? '', title: vitrinProps.aboutSection.title ?? '', body: vitrinProps.aboutSection.body ?? '', imageUrl: vitrinProps.aboutSection.imageUrl ?? '', imageCaption: vitrinProps.aboutSection.imageCaption ?? '', values: (vitrinProps.aboutSection.values ?? []).map(v => ({ id: v.id ?? '', title: v.title ?? '', description: v.description ?? '' })) } : null}
+        aboutSection={vitrinProps.aboutSection ? { kicker: vitrinProps.aboutSection.kicker ?? '', title: vitrinProps.aboutSection.title ?? '', body: vitrinProps.aboutSection.body ?? '', imageUrl: vitrinProps.aboutSection.imageUrl ?? '', values: (vitrinProps.aboutSection.values ?? []).map(v => ({ id: v.id ?? '', title: v.title ?? '', description: v.description ?? '' })) } : null}
         faqItems={(vitrinProps.faqItems ?? []).map(f => ({ id: f.id ?? '', question: f.question ?? '', answer: f.answer ?? '' }))}
-        campaignBanner={campaignBanner ?? null}
         marketplaceLinks={(vitrinProps.marketplaceLinks ?? []).map((m) => ({ id: m.id ?? '', platform: m.platform ?? '', url: m.url ?? '', subtitle: m.subtitle ?? '' }))}
         galleryItems={(vitrinProps.galleryItems ?? []).map((g) => ({ id: g.id || '', imageUrl: g.imageUrl || '', title: g.title || '' }))}
         urunler={urunler}

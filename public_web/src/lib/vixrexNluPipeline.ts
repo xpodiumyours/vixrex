@@ -5,7 +5,6 @@ import { VIXREX_NIYET_SOZLUGU, type VixrexNiyetAlan } from "./vixrexNiyetSozlugu
 import { resolveVixrexIntent, resolveVixrexIntentsAll } from "./vixrexIntentResolver";
 import { extractVixrexValue } from "./vixrexValueExtractor";
 import { validateField } from "./vitrinFieldValidation";
-import { vixrexNormalizeDartParity } from "./vixrexNormalizer";
 import { vixrexGeneralFallback } from "./vixrexGeneralFallback";
 import {
   VIXREX_DOGAL_GENEL_SORU,
@@ -35,57 +34,6 @@ type PendingSlot = {
   tip: string;
   eylem?: "kaldir";
 };
-
-const ACIK_KAPALI_NEGATIF = new Set([
-  "kapat", "kapali", "gizle", "pasif", "hayir", "off", "false", "0",
-  "gorunmesin", "olmasin", "gosterme",
-]);
-const ACIK_KAPALI_POZITIF = new Set([
-  "ac", "acik", "goster", "aktif", "evet", "on", "true", "1",
-  "gorunsun", "olsun",
-]);
-
-function acikKapaliTokenlari(input: string): string[] {
-  return vixrexNormalizeDartParity(input)
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-}
-
-function acikKapaliDegeri(input: string): boolean | null {
-  const tokens = acikKapaliTokenlari(input);
-  if (tokens.some((t) => ACIK_KAPALI_NEGATIF.has(t))) return false;
-  if (tokens.some((t) => ACIK_KAPALI_POZITIF.has(t))) return true;
-  return null;
-}
-
-/**
- * Sözlükteki aç/kapat alanlarının ad kısmını kullanır; alan adına özel yeni
- * regex eklemez. Örn. "puan göster" -> "puan", "navigasyon göster" ->
- * "navigasyon". Yalnız cümlede açık bir durum sözcüğü varsa devreye girer.
- */
-function resolveNaturalToggleIntents(input: string): VixrexNiyetAlan[] {
-  if (acikKapaliDegeri(input) === null) return [];
-  const haystack = ` ${vixrexNormalizeDartParity(input).replace(/[^a-z0-9]+/g, " ").trim()} `;
-  const found: VixrexNiyetAlan[] = [];
-
-  for (const alan of VIXREX_NIYET_SOZLUGU) {
-    if (alan.tip !== "acikKapali") continue;
-    let matched = false;
-    for (const ea of alan.esAnlamlar) {
-      let base = vixrexNormalizeDartParity(ea).replace(/[^a-z0-9]+/g, " ").trim();
-      base = base.replace(/\s+goster$/, "").trim();
-      if (!base) continue;
-      if (haystack.includes(` ${base} `)) {
-        matched = true;
-        break;
-      }
-    }
-    if (matched) found.push(alan);
-  }
-  return found;
-}
 
 function mergeIntentLists(...lists: VixrexNiyetAlan[][]): VixrexNiyetAlan[] {
   const out: VixrexNiyetAlan[] = [];
@@ -145,30 +93,10 @@ function clarifySuccess(alan: VixrexNiyetAlan, deger: unknown): string {
   return `Kaydettim: ${alan.etiket} → ${String(deger)}`;
 }
 
-/**
- * Aç/kapat alanlarında değer, çoğu zaman alan adından ayrı bir "değer"
- * değil komut fiilidir: "puanı göster", "yol tarifini gizle".
- *
- * İki dar değer-koruma kuralı da burada tutulur:
- * - `<görsel/url alanı>: https://...` biçiminde URL'nin içindeki alan adı silinmez.
- * - kampanya açıklamasının başındaki "Seçili" kelimesi "seç" komutu sanılmaz.
- */
 function extractPipelineValue(input: string, alan: VixrexNiyetAlan): unknown | null {
-  if (alan.tip === "acikKapali") return acikKapaliDegeri(input);
-
   if (alan.tip === "url" || alan.tip === "gorsel") {
     const colonUrl = input.match(/^[^:\n]{1,120}:\s*(https?:\/\/\S+)\s*$/iu);
     if (colonUrl?.[1]) return colonUrl[1].trim();
-  }
-
-  if (alan.anahtar === "bantAciklama") {
-    const natural = input.match(/^\s*(?:kampanya|bant)\s+(?:açıklaması|aciklamasi)\s*:?\s+(.+?)\s*$/iu);
-    if (natural?.[1]) {
-      return natural[1]
-        .replace(/^(?:değiştir|degistir|güncelle|guncelle|ekle|ayarla|yaz)\s+/iu, "")
-        .replace(/\s+(?:yap|olsun)\s*[.!]?\s*$/iu, "")
-        .trim();
-    }
   }
 
   if (alan.anahtar === "il") {
@@ -266,7 +194,7 @@ export async function handleVixrexNluMessage(input: string): Promise<VixrexPipel
   if (pending) {
     const alan = VIXREX_NIYET_SOZLUGU.find((a) => a.anahtar === pending.anahtar) ?? null;
     if (alan) {
-      const resolved = resolveVixrexIntent(trimmed) ?? resolveNaturalToggleIntents(trimmed)[0] ?? null;
+      const resolved = resolveVixrexIntent(trimmed);
       if (!resolved) {
         const baglam = vixrexBaglamsalCevapKarari(trimmed, {
           anahtar: alan.anahtar,
@@ -330,7 +258,7 @@ export async function handleVixrexNluMessage(input: string): Promise<VixrexPipel
     }
   }
 
-  const all = mergeIntentLists(resolveVixrexIntentsAll(trimmed), resolveNaturalToggleIntents(trimmed));
+  const all = mergeIntentLists(resolveVixrexIntentsAll(trimmed));
   if (all.length === 0) {
     // Flutter Companion aynı durumda ChatbotService'e düşer. Next.js de aynı
     // shared/vixrex_mesajlar.json kaynağından yalnız güvenli sabit rehber

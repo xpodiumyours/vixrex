@@ -14,6 +14,8 @@ const PUBLIC_STORE_SYSTEM_COLUMNS = [
   "product_storage_version",
   "rating_score",
   "review_count",
+  "latitude",
+  "longitude",
 ] as const;
 
 export const PUBLIC_STORE_SELECT = [
@@ -53,6 +55,5 @@ export const EXPLORE_STORE_SELECT = [
   "whatsapp",
   "rating_score",
   "review_count",
-  "show_storefront_rating",
   "updated_at",
 ].join(",");

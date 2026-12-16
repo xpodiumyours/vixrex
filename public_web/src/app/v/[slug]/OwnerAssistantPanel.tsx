@@ -15,7 +15,6 @@ import { SectionVisibilityToggle } from "./components/SectionVisibilityToggle";
 import { BookingSettingsPanel } from "./components/BookingSettingsPanel";
 import { AboutEditor } from "./components/AboutEditor";
 import { FaqEditor } from "./components/FaqEditor";
-import { CampaignEditor } from "./components/CampaignEditor";
 import { MarketplaceEditor } from "./components/MarketplaceEditor";
 import { GalleryEditor } from "./components/GalleryEditor";
 import { VixrexAvatar } from "./components/VixrexAvatar";
@@ -64,13 +63,13 @@ import OwnerEditorBar from "./components/OwnerEditorBar";
 // yerleşik Vixrex Asistan sütunu. Sütun genişliği tek kaynaktan
 // --owner-rail-w ile gelir. İçerik üç çalışma alanına ayrılır:
 //   - Sohbet: yalnız konuşma + sade compact composer.
-//   - Alanlar: 46 alan, seçili alan ve özel düzenleme araçları.
+//   - Alanlar: 21 alan, seçili alan ve özel düzenleme araçları.
 //   - Eksikler: zorunlu eksikler, kalite önerileri, hesap/yasal hazırlık.
 // Yayın ana eylemi OwnerEditorBar'da TEK yerde kalır. PublishBar'ın güvenlik
 // mantığı (yasal onay, premium, taslağı bırakma) kaybolmaz; Eksikler içinde
 // gerektiğinde yalnız hazırlık kontrolleri gösterilir.
 //
-// Veri/iş mantığı değişmez: useOwnerChat, useOwnerActions, NLU, 46 alan şeması,
+// Veri/iş mantığı değişmez: useOwnerChat, useOwnerActions, NLU, 21 alan şeması,
 // store_working_drafts ve Supabase aynı kaynak olmaya devam eder.
 // ============================================================================
 
@@ -97,9 +96,8 @@ interface Props {
    * etiketidir; güvenlik katmanı RPC'dedir (PREMIUM_REQUIRED). */
   premiumAktifMi?: boolean;
   bookingSettings?: Record<string, unknown> | null;
-  aboutSection?: { kicker: string; title: string; body: string; imageUrl: string; imageCaption: string; values: Array<{ id: string; title: string; description: string }> } | null;
+  aboutSection?: { kicker: string; title: string; body: string; imageUrl: string; values: Array<{ id: string; title: string; description: string }> } | null;
   faqItems?: Array<{ id: string; question: string; answer: string }> | null;
-  campaignBanner?: { label: string; title: string; description: string; priceText: string; imageUrl: string } | null;
   marketplaceLinks?: Array<{ id: string; platform: string; url: string; subtitle?: string }> | null;
   galleryItems?: Array<{ id?: string; imageUrl: string; title?: string }> | null;
   /** Faz D3 (Tek Asistan planı): get_working_draft_for_session'ın `created`
@@ -131,7 +129,6 @@ export default function OwnerAssistantPanel({
   bookingSettings = null,
   aboutSection = null,
   faqItems = null,
-  campaignBanner = null,
   marketplaceLinks = null,
   galleryItems = null,
   draftYeniOlusturuldu = false,
@@ -325,7 +322,7 @@ export default function OwnerAssistantPanel({
   // doğrudan tıklayabilir (useFieldSelection'daki global dinleyici).
   useEffect(() => {
     if (!acik || seciliAlan) return;
-    if (!isPublished && rapor.temelTamam) return;
+    if (rapor.temelTamam) return;
     const ilkEksik = sonrakiRehberAlan(yerelTaslak, null, atlanmisAlanlar);
     if (ilkEksik) alanSec(ilkEksik.anahtar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -410,7 +407,6 @@ export default function OwnerAssistantPanel({
   // Düzenleme modalleri için state
   const [aboutAcik, setAboutAcik] = useState(false);
   const [faqAcik, setFaqAcik] = useState(false);
-  const [kampanyaAcik, setKampanyaAcik] = useState(false);
   const [marketplaceAcik, setMarketplaceAcik] = useState(false);
   const [galeriAcik, setGaleriAcik] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
@@ -447,7 +443,6 @@ export default function OwnerAssistantPanel({
     title: String(yerelTaslak.about_title ?? aboutSection?.title ?? "").trim(),
     body: String(yerelTaslak.corporate_bio ?? aboutSection?.body ?? "").trim(),
     imageUrl: String(yerelTaslak.about_image_url ?? aboutSection?.imageUrl ?? "").trim(),
-    imageCaption: String(yerelTaslak.about_image_caption ?? aboutSection?.imageCaption ?? "").trim(),
     values:
       yerelTaslak.about_values !== undefined
         ? safeParseJson<{ id?: string; title?: string; description?: string }>(yerelTaslak.about_values)
@@ -470,14 +465,6 @@ export default function OwnerAssistantPanel({
           }))
           .filter((f) => f.question && f.answer)
       : (faqItems ?? []);
-
-  const guncelCampaignBanner = {
-    label: String(yerelTaslak.featured_banner_label ?? campaignBanner?.label ?? "").trim(),
-    title: String(yerelTaslak.featured_banner_title ?? campaignBanner?.title ?? "").trim(),
-    description: String(yerelTaslak.featured_banner_description ?? campaignBanner?.description ?? "").trim(),
-    priceText: String(yerelTaslak.featured_banner_price_text ?? campaignBanner?.priceText ?? "").trim(),
-    imageUrl: String(yerelTaslak.featured_banner_image_url ?? campaignBanner?.imageUrl ?? "").trim(),
-  };
 
   const guncelMarketplaceLinks =
     yerelTaslak.marketplace_links !== undefined
@@ -1395,14 +1382,6 @@ export default function OwnerAssistantPanel({
                       <span className="flex-1">Sık Sorulan Sorular</span>
                       <span className="text-[9px] text-slate-600">{guncelFaqItems.length > 0 ? `${guncelFaqItems.length} soru` : "Boş"}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setKampanyaAcik(true)}
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] font-semibold text-slate-300 hover:bg-white/5"
-                    >
-                      <span className="flex-1">Öne Çıkan Kampanya</span>
-                      <span className="text-[9px] text-slate-600">{guncelCampaignBanner.title ? "Dolu" : "Boş"}</span>
-                    </button>
                   </div>
                 </div>
               </div>
@@ -1457,7 +1436,6 @@ export default function OwnerAssistantPanel({
 
         </div>
       )}
-      {/* Hakkımızda / SSS / Kampanya düzenleme modalleri */}
       {aboutAcik && (
         <AboutEditor
           slug={slug}
@@ -1467,7 +1445,6 @@ export default function OwnerAssistantPanel({
             setAlan("about_title", d.title);
             setAlan("corporate_bio", d.body);
             setAlan("about_image_url", d.imageUrl);
-            setAlan("about_image_caption", d.imageCaption);
             setAlan("about_values", d.values);
           }}
           onClose={() => {
@@ -1483,23 +1460,6 @@ export default function OwnerAssistantPanel({
           onSaved={(items) => setAlan("faq_items", items)}
           onClose={() => {
             setFaqAcik(false);
-            router.refresh();
-          }}
-        />
-      )}
-      {kampanyaAcik && (
-        <CampaignEditor
-          slug={slug}
-          mevcut={guncelCampaignBanner}
-          onSaved={(d) => {
-            setAlan("featured_banner_label", d.label);
-            setAlan("featured_banner_title", d.title);
-            setAlan("featured_banner_description", d.description);
-            setAlan("featured_banner_price_text", d.priceText);
-            setAlan("featured_banner_image_url", d.imageUrl);
-          }}
-          onClose={() => {
-            setKampanyaAcik(false);
             router.refresh();
           }}
         />

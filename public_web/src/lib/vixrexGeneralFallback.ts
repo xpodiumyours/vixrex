@@ -61,7 +61,7 @@ function tabloMesaji(payload: string): string | null {
 }
 
 /**
- * 46-alan NLU bir alan komutu bulamadığında Flutter'ın ChatbotService
+ * 21-alan NLU bir alan komutu bulamadığında Flutter'ın ChatbotService
  * rehberine denk gelen API/LLM'siz bilgi cevabını üretir.
  *
  * Dinamik snapshot isteyen dallarda tahmin YASAK:

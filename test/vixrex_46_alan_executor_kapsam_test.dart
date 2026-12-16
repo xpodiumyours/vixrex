@@ -19,10 +19,6 @@ String _gecerliGirdi(VixrexNiyetAlan alan) {
       return 'info@denizteknik.com';
     case 'adres':
       return 'Atatürk Cad. No:24';
-    case 'enlem':
-      return '41';
-    case 'boylam':
-      return '29';
   }
 
   switch (alan.tip) {
@@ -49,8 +45,8 @@ String _gecerliGirdi(VixrexNiyetAlan alan) {
 
 void main() {
   group('Vixrex Assistant 46 alan executor kapsamı', () {
-    test('46 alanın 44ü doğrudan yürütülür, il ve ilçe özel akışta kalır', () {
-      expect(vixrexNiyetSozlugu.length, 46);
+    test('21 alanın 19u doğrudan yürütülür, il ve ilçe özel akışta kalır', () {
+      expect(vixrexNiyetSozlugu.length, 21);
 
       const ozelAkis = {'il', 'ilce'};
       final hatalar = <String>[];
@@ -89,7 +85,7 @@ void main() {
         }
       }
 
-      expect(dogrudan, 44);
+      expect(dogrudan, 19);
       expect(ozel, 2);
       expect(hatalar, isEmpty, reason: hatalar.join('\n'));
     });

@@ -8,7 +8,7 @@ import 'package:vixrex/services/vixrex_nlu/vixrex_intent_resolver.dart';
 import 'package:vixrex/services/vixrex_nlu/vixrex_nlu_pipeline.dart';
 
 void main() {
-  group('Vixrex Assistant 46 alan güvenlik kapısı', () {
+  group('Vixrex Assistant 21 alan güvenlik kapısı', () {
     const resolver = VixrexIntentResolver();
 
     Future<({bool ok, String? hata, Object? normalizedDeger})> validate(
@@ -19,8 +19,8 @@ void main() {
       return (ok: v.ok, hata: v.hata, normalizedDeger: v.normalizedDeger);
     }
 
-    test('46 alanın her sözlük örneği kendi alanına çözülür', () {
-      expect(vixrexNiyetSozlugu.length, 46);
+    test('21 alanın her sözlük örneği kendi alanına çözülür', () {
+      expect(vixrexNiyetSozlugu.length, 21);
       final hatalar = <String>[];
 
       for (final alan in vixrexNiyetSozlugu) {
@@ -81,32 +81,6 @@ void main() {
       );
       expect(alanlar.map((a) => a.anahtar), isNot(contains('il')));
     });
-
-    test(
-      'aç/kapat doğal komutları gerçek pipeline sonucunda bool üretir',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final pipeline = VixrexNluPipeline();
-
-        final ac = await pipeline.handle(
-          input: 'Puanı göster',
-          controller: null,
-          onValidate: validate,
-        );
-        expect(ac.outcome, VixrexNluPipelineOutcome.handled);
-        expect(ac.appliedAnahtar, 'puanGoster');
-        expect(ac.appliedDeger, true);
-
-        final kapat = await pipeline.handle(
-          input: 'Yol tarifi butonunu gizle',
-          controller: null,
-          onValidate: validate,
-        );
-        expect(kapat.outcome, VixrexNluPipelineOutcome.handled);
-        expect(kapat.appliedAnahtar, 'yolTarifiGoster');
-        expect(kapat.appliedDeger, false);
-      },
-    );
 
     test(
       'çoklu niyette bir alan özel akış isterse diğer alan da kısmi yazılmaz',

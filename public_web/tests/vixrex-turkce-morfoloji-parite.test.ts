@@ -5,8 +5,6 @@ import { extractVixrexValue } from "../src/lib/vixrexValueExtractor";
 const cases = [
   ["Dükkanın adı Aymira Giyim", "isletmeAdi", "Aymira Giyim"],
   ["Dükkanımın adı Aymira Giyim", "isletmeAdi", "Aymira Giyim"],
-  ["Ürünlerin başlığı Ürünlerimiz", "urunBolumBaslik", "Ürünlerimiz"],
-  ["Galerinin başlığı Yaptığımız İşler", "galeriBaslik", "Yaptığımız İşler"],
 ] as const;
 
 describe("Türkçe iyelik/genitif — Next.js", () => {

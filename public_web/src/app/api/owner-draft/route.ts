@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Şema doğrulaması — tek fonksiyon, alan başına dallanma yok.
-  const sonuc = validateField(anahtar, govde.deger);
+  const sonuc = validateField(anahtar, govde.deger, { allowSystemFields: true });
   if (!sonuc.ok) {
     return NextResponse.json({ hata: sonuc.hata }, { status: 422 });
   }

@@ -372,7 +372,6 @@ class StoreEditorController extends ChangeNotifier
     required String title,
     required String body,
     required String imageUrl,
-    required String imageCaption,
     required List<StoreAboutValue> values,
   }) => _guncelle(
     (d) => _contentEditingService.writeAboutSection(
@@ -381,7 +380,6 @@ class StoreEditorController extends ChangeNotifier
       title: title,
       body: body,
       imageUrl: imageUrl,
-      imageCaption: imageCaption,
       values: values,
     ),
   );
@@ -394,33 +392,7 @@ class StoreEditorController extends ChangeNotifier
         _data.aboutValues.any((v) => v.title.trim().isNotEmpty);
   }
 
-  void updateGallerySectionMeta({
-    required String kicker,
-    required String title,
-  }) => _guncelle(
-    (d) => _contentEditingService.writeGallerySectionMeta(
-      d,
-      kicker: kicker,
-      title: title,
-    ),
-  );
 
-  void updateCategorySectionTitle(String value) =>
-      updateField('kategoriBolumBaslik', value);
-  void updateProductSectionTitle(String value) =>
-      updateField('urunBolumBaslik', value);
-  void updateGalleryActionLabel(String value) =>
-      updateField('galeriAksiyonMetni', value);
-  void updateGalleryActionHref(String value) =>
-      updateField('galeriAksiyonLinki', value);
-  void updateBlogSectionKicker(String value) =>
-      updateField('blogUstBaslik', value);
-  void updateBlogSectionTitle(String value) => updateField('blogBaslik', value);
-  void updateFaqSectionKicker(String value) =>
-      updateField('sssUstBaslik', value);
-  void updateFaqSectionTitle(String value) => updateField('sssBaslik', value);
-  void updateFaqSectionDescription(String value) =>
-      updateField('sssAciklama', value);
 
   void updateSectionVisibility(String key, bool visible) {
     if (visible) {
@@ -431,35 +403,7 @@ class StoreEditorController extends ChangeNotifier
     notifyListeners();
   }
 
-  void updateShowStorefrontRating(bool value) =>
-      updateField('puanGoster', value);
-  void updateShowDirectionsLink(bool value) =>
-      updateField('yolTarifiGoster', value);
 
-  void updateFeaturedCampaign({
-    required String label,
-    required String title,
-    required String description,
-    required String priceText,
-    required String imageUrl,
-  }) => _guncelle(
-    (d) => _contentEditingService.writeFeaturedCampaign(
-      d,
-      label: label,
-      title: title,
-      description: description,
-      priceText: priceText,
-      imageUrl: imageUrl,
-    ),
-  );
-
-  bool get hasFeaturedCampaign {
-    return _data.featuredBannerTitle.trim().isNotEmpty ||
-        _data.featuredBannerDescription.trim().isNotEmpty ||
-        _data.featuredBannerImageUrl.trim().isNotEmpty ||
-        _data.featuredBannerPriceText.trim().isNotEmpty ||
-        _data.featuredBannerLabel.trim().isNotEmpty;
-  }
 
   void updateFaqItems(List<StoreFaqItem> items) =>
       _guncelle((d) => d.faqItems = List.of(items));
@@ -489,10 +433,8 @@ class StoreEditorController extends ChangeNotifier
     return result;
   }
 
-  void updateWebsite(String value) => updateField('website', value);
   void selectStatus(String status) => _guncelle((d) => d.status = status);
   void updateGoogleBusinessLink(String v) => updateField('haritaLinki', v);
-  void updateReferencesLink(String v) => updateField('referansLinki', v);
 
   void addMarketplaceLink(MarketplaceLink link) {
     _data.marketplaceLinks.add(link);

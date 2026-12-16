@@ -17,7 +17,6 @@ class _AboutEditorSheetState extends State<AboutEditorSheet> {
   late final TextEditingController _title;
   late final TextEditingController _body;
   late final TextEditingController _imageUrl;
-  late final TextEditingController _caption;
   late final List<TextEditingController> _valueTitles;
   late final List<TextEditingController> _valueDescriptions;
 
@@ -29,7 +28,6 @@ class _AboutEditorSheetState extends State<AboutEditorSheet> {
     _title = TextEditingController(text: data.aboutTitle);
     _body = TextEditingController(text: data.corporateBio);
     _imageUrl = TextEditingController(text: data.aboutImageUrl);
-    _caption = TextEditingController(text: data.aboutImageCaption);
 
     final values = List<StoreAboutValue>.from(data.aboutValues);
     while (values.length < 3) {
@@ -53,7 +51,6 @@ class _AboutEditorSheetState extends State<AboutEditorSheet> {
     _title.dispose();
     _body.dispose();
     _imageUrl.dispose();
-    _caption.dispose();
     for (final c in _valueTitles) {
       c.dispose();
     }
@@ -82,7 +79,6 @@ class _AboutEditorSheetState extends State<AboutEditorSheet> {
       'title': _title.text.trim(),
       'body': _body.text.trim(),
       'imageUrl': _imageUrl.text.trim(),
-      'imageCaption': _caption.text.trim(),
       'values': values,
     });
   }
@@ -93,7 +89,6 @@ class _AboutEditorSheetState extends State<AboutEditorSheet> {
       'title': '',
       'body': '',
       'imageUrl': '',
-      'imageCaption': '',
       'values': <StoreAboutValue>[],
     });
   }
@@ -155,13 +150,6 @@ class _AboutEditorSheetState extends State<AboutEditorSheet> {
                 hint: 'https://...',
                 icon: Icons.image_outlined,
                 keyboardType: TextInputType.url,
-              ),
-              const SizedBox(height: 12),
-              EditorTextField(
-                label: 'Görsel alt yazı',
-                controller: _caption,
-                hint: 'Örn: Küçük seriler, özenli seçimler',
-                icon: Icons.short_text_rounded,
               ),
               const SizedBox(height: 18),
               const Text(

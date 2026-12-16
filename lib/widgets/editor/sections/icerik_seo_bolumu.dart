@@ -15,22 +15,13 @@ import 'package:vixrex/widgets/editor/blog_entry_card.dart';
 import 'package:vixrex/widgets/editor/common_form_fields.dart';
 import 'package:vixrex/widgets/editor/faq_editor_sheet.dart';
 import 'package:vixrex/widgets/editor/faq_entry_card.dart';
-import 'package:vixrex/widgets/editor/featured_campaign_entry_card.dart';
-import 'package:vixrex/widgets/editor/featured_campaign_sheet.dart';
 import 'package:vixrex/widgets/editor/form_marketplace_links.dart';
 import 'package:vixrex/widgets/editor/section_visibility_card.dart';
 import 'package:vixrex/widgets/editor/sections/spaced_column.dart';
 import 'package:vixrex/widgets/instagram_sync_section.dart';
 import 'package:vixrex/widgets/product/product_management_entry_card.dart';
 import 'package:vixrex/widgets/product/product_management_sheet.dart';
-import 'package:vixrex/config/vitrin_alan_bilgisi.dart';
 
-/// İçerik ve SEO bölümü — Instagram senkron, hakkımızda, ürünler, kampanya,
-/// SSS, blog, vitrin durumu, Google yorum linki, pazaryeri linkleri ve
-/// bölüm görünürlüğü.
-///
-/// Faz 0 kalanı (Tek Asistan planı): vitrin_form_section.dart'ın altı bölüm
-/// gövdesinden biri — en kalabalık bölüm, çünkü orijinalde de öyleydi.
 class IcerikSeoBolumu extends StatelessWidget {
   const IcerikSeoBolumu({
     super.key,
@@ -38,14 +29,6 @@ class IcerikSeoBolumu extends StatelessWidget {
     required this.state,
     required this.hasPublished,
     required this.instagramController,
-    required this.referencesController,
-    required this.categorySectionTitleController,
-    required this.productSectionTitleController,
-    required this.blogKickerController,
-    required this.blogTitleController,
-    required this.faqKickerController,
-    required this.faqTitleController,
-    required this.faqDescriptionController,
     required this.googleBusinessController,
   });
 
@@ -53,14 +36,6 @@ class IcerikSeoBolumu extends StatelessWidget {
   final MyVitrinState state;
   final bool hasPublished;
   final TextEditingController instagramController;
-  final TextEditingController referencesController;
-  final TextEditingController categorySectionTitleController;
-  final TextEditingController productSectionTitleController;
-  final TextEditingController blogKickerController;
-  final TextEditingController blogTitleController;
-  final TextEditingController faqKickerController;
-  final TextEditingController faqTitleController;
-  final TextEditingController faqDescriptionController;
   final TextEditingController googleBusinessController;
 
   static const _platformOptions = [
@@ -92,15 +67,6 @@ class IcerikSeoBolumu extends StatelessWidget {
           hasContent: controller.hasAboutSection,
           onTap: () => _showAboutSheet(context),
         ),
-        EditorTextField(
-          label: vitrinAlanEtiketi('referansLinki'),
-          controller: referencesController,
-          hint: 'https://...',
-          icon: Icons.link_rounded,
-          keyboardType: TextInputType.url,
-          onChanged: (v) => controller.updateReferencesLink(v),
-        ),
-        _buildCatalogSectionTitles(),
         KeyedSubtree(
           key: state.productsKey,
           child: ProductManagementEntryCard(
@@ -108,15 +74,10 @@ class IcerikSeoBolumu extends StatelessWidget {
             onTap: () => _showProductSheet(context),
           ),
         ),
-        FeaturedCampaignEntryCard(
-          hasCampaign: controller.hasFeaturedCampaign,
-          onTap: () => _showFeaturedCampaignSheet(context),
-        ),
         FaqEntryCard(
           faqCount: controller.data.faqItems.length,
           onTap: () => _showFaqSheet(context),
         ),
-        _buildBlogSectionTitles(),
         BlogEntryCard(
           canOpen:
               (controller.publishedInfo?.slug.trim().isNotEmpty ?? false) ||
@@ -148,7 +109,6 @@ class IcerikSeoBolumu extends StatelessWidget {
             controller.clearValidationErrors();
           },
         ),
-        _buildRatingToggle(),
         FormMarketplaceLinks(
           controller: controller,
           platformOptions: _platformOptions,
@@ -161,86 +121,6 @@ class IcerikSeoBolumu extends StatelessWidget {
     );
   }
 
-  Widget _buildCatalogSectionTitles() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        EditorTextField(
-          label: vitrinAlanEtiketi('kategoriBolumBaslik'),
-          controller: categorySectionTitleController,
-          hint: 'Örn: Servis Alanlarımız',
-          icon: Icons.category_outlined,
-          maxLength: 60,
-          onChanged: (v) => controller.updateCategorySectionTitle(v),
-        ),
-        const SizedBox(height: 12),
-        EditorTextField(
-          label: vitrinAlanEtiketi('urunBolumBaslik'),
-          controller: productSectionTitleController,
-          hint: 'Örn: Servis Fiyat Listesi',
-          icon: Icons.inventory_2_outlined,
-          maxLength: 60,
-          onChanged: (v) => controller.updateProductSectionTitle(v),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBlogSectionTitles() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        EditorTextField(
-          label: vitrinAlanEtiketi('blogUstBaslik'),
-          controller: blogKickerController,
-          hint: 'Örn: Teknik rehber',
-          icon: Icons.label_outline_rounded,
-          maxLength: 40,
-          onChanged: (v) => controller.updateBlogSectionKicker(v),
-        ),
-        const SizedBox(height: 12),
-        EditorTextField(
-          label: vitrinAlanEtiketi('blogBaslik'),
-          controller: blogTitleController,
-          hint: 'Örn: Mağazadan Haberler',
-          icon: Icons.article_outlined,
-          maxLength: 90,
-          onChanged: (v) => controller.updateBlogSectionTitle(v),
-        ),
-      ],
-    );
-  }
-
-  // ListTile türevleri mürekkep efektini en yakın Material üzerine çizer.
-  // Bu, arka planı olan bir Container'ın içinde duruyor; araya Material
-  // konmazsa Flutter "efektler görünmez olacak" diye assertion fırlatıyor.
-  Widget _buildRatingToggle() {
-    return Material(
-      type: MaterialType.transparency,
-      child: SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: const Text(
-          'Vitrinde puan bandı göster',
-          style: TextStyle(
-            color: AppColors.darkText,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        subtitle: const Text(
-          'Gerçek puanın yoksa kapalı kalsın; örnek puan görünmesin.',
-          style: TextStyle(color: AppColors.mutedText, fontSize: 11),
-        ),
-        value: controller.data.showStorefrontRating,
-        activeThumbColor: AppColors.primary,
-        onChanged: (value) {
-          controller.updateShowStorefrontRating(value);
-          controller.saveLocally();
-        },
-      ),
-    );
-  }
-
   Future<void> _applyConnectedInstagram(String username) async {
     final cleaned = username.trim().replaceFirst('@', '');
     if (cleaned.isEmpty) return;
@@ -248,7 +128,6 @@ class IcerikSeoBolumu extends StatelessWidget {
     instagramController.text = handle;
     final result = await controller.applyConnectedInstagramUsername(cleaned);
     if (result.isFailure) {
-      // Yerel alan yine dolu; yayın/yeniden kaydet ile düzelir.
       if (kDebugMode) {
         debugPrint('_applyConnectedInstagram: ${result.failure?.message}');
       }
@@ -280,9 +159,6 @@ class IcerikSeoBolumu extends StatelessWidget {
               final publishedToken =
                   controller.publishedInfo?.editToken.trim() ?? '';
               if (publishedToken.isEmpty) {
-                // Yayın öncesi eski akışı koru: ürünler taslakta kaybolmaz.
-                // İlk public yayında StorePublishService aynı veriyi önce
-                // görünmeyen draft store'a Product CORE olarak stage eder.
                 controller.data.products = List<Product>.of(products);
                 controller.data.productCategories = List<ProductCategory>.of(
                   categories,
@@ -376,30 +252,6 @@ class IcerikSeoBolumu extends StatelessWidget {
     );
   }
 
-  Future<void> _showFeaturedCampaignSheet(BuildContext ctx) async {
-    final result = await showModalBottomSheet<Map<String, String>>(
-      context: ctx,
-      backgroundColor: AppColors.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => FeaturedCampaignSheet(storeData: controller.data),
-    );
-    if (result == null) return;
-    controller.updateFeaturedCampaign(
-      label: result['label'] ?? '',
-      title: result['title'] ?? '',
-      description: result['description'] ?? '',
-      priceText: result['priceText'] ?? '',
-      imageUrl: result['imageUrl'] ?? '',
-    );
-    await controller.saveLocally();
-    if (ctx.mounted) {
-      state.showSnackBar(ctx, 'Kampanya bilgileri kaydedildi.');
-    }
-  }
-
   Future<void> _showAboutSheet(BuildContext ctx) async {
     final result = await showModalBottomSheet<Map<String, dynamic>>(
       context: ctx,
@@ -417,7 +269,6 @@ class IcerikSeoBolumu extends StatelessWidget {
       title: (result['title'] as String?) ?? '',
       body: (result['body'] as String?) ?? '',
       imageUrl: (result['imageUrl'] as String?) ?? '',
-      imageCaption: (result['imageCaption'] as String?) ?? '',
       values: values,
     );
     await controller.saveLocally();
@@ -437,13 +288,6 @@ class IcerikSeoBolumu extends StatelessWidget {
       builder:
           (_) => FaqEditorSheet(
             items: controller.data.faqItems,
-            kickerController: faqKickerController,
-            titleController: faqTitleController,
-            descriptionController: faqDescriptionController,
-            onKickerChanged: (v) => controller.updateFaqSectionKicker(v),
-            onTitleChanged: (v) => controller.updateFaqSectionTitle(v),
-            onDescriptionChanged:
-                (v) => controller.updateFaqSectionDescription(v),
           ),
     );
     if (result == null) return;

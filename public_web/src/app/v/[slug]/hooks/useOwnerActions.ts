@@ -21,7 +21,6 @@ const GORSEL_TURU: Record<string, "cover" | "logo_placeholder" | "gallery" | "pr
   kapakGorseli: "cover",
   logo: "logo_placeholder",
   hakkindaGorsel: "gallery",
-  bantGorsel: "product",
 };
 
 /** globals.css'teki kısa "değişti" parıltısı. */
@@ -159,7 +158,7 @@ const SERBEST_ANLATIM_ESLEME: ReadonlyArray<[keyof SerbestMetinSonuc, string]> =
  *     kolonlardan biriyse, bonus'un kendi regex/sözlük tabanlı çıkarıcısı
  *     kullanılır — bu, anahtar kelime aramasından güçlüdür (ör. "whatsapp"
  *     kelimesi hiç geçmese de bir telefon kalıbını yakalar).
- *  2) Aksi hâlde 46 alanlık niyet motoru (hiçbir kutu seçili değilken zaten
+ *  2) Aksi hâlde 21 alanlık niyet motoru (hiçbir kutu seçili değilken zaten
  *     kullanılan aynı motor, `vixrexValueExtractor.ts`) cümlede bu alanın
  *     kendi anahtar kelimesini (ör. "işletme adı") arar ve ondan sonraki
  *     kısmı, BAŞKA bir alana ait ipucuna kadar (bkz. o dosyadaki sınır
@@ -214,7 +213,7 @@ export function temizlenmisSeciliDeger(metin: string, alan: VitrinField): string
 }
 
 /**
- * "Esnaf 46 alanı tek tek dolaşmasın" (2026-09-02) — YENİ bir ekran
+ * "Esnaf 21 alanı tek tek dolaşmasın" (2026-09-02) — YENİ bir ekran
  * elemanı EKLEMEDEN: esnaf zaten var olan bir soru kutusuna (ör.
  * "İşletme adın?") normalden uzun bir cümle yazarsa, aynı kutu üstünden
  * arka planda diğer alanları da doldurur (bkz. serbestMetinCikarim.ts).

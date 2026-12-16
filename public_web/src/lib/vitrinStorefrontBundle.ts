@@ -64,7 +64,6 @@ export interface PublicStoreRow {
   email: string | null;
   hero_badge: string | null;
   instagram: string | null;
-  website: string | null;
   address: string | null;
   status: string | null;
   marketplace_links: unknown;
@@ -73,13 +72,7 @@ export interface PublicStoreRow {
   about_kicker: string | null;
   about_title: string | null;
   about_image_url: string | null;
-  about_image_caption: string | null;
   about_values: unknown;
-  gallery_section_kicker: string | null;
-  gallery_section_title: string | null;
-  show_storefront_rating: boolean | null;
-  show_directions_link: boolean | null;
-  references_link: string | null;
   shelf_image_url: string | null;
   logo_url: string | null;
   working_hours: unknown;
@@ -94,25 +87,9 @@ export interface PublicStoreRow {
   theme_preset?: string | null;
   rating_score?: number | null;
   review_count?: number | null;
-  featured_banner_label: string | null;
-  featured_banner_title: string | null;
-  featured_banner_description: string | null;
-  featured_banner_image_url: string | null;
-  featured_banner_price_text: string | null;
-  hero_location_text: string | null;
-  map_label: string | null;
   province_name: string | null;
   district_name: string | null;
   neighborhood_name: string | null;
-  category_section_title: string | null;
-  product_section_title: string | null;
-  gallery_action_label: string | null;
-  gallery_action_href: string | null;
-  blog_section_kicker: string | null;
-  blog_section_title: string | null;
-  faq_section_kicker: string | null;
-  faq_section_title: string | null;
-  faq_section_description: string | null;
   section_visibility: Record<string, boolean> | null;
 }
 
@@ -386,12 +363,9 @@ export async function buildVitrinRenderModel(args: {
     title: String(store.about_title || "").trim(),
     body: String(store.corporate_bio || "").trim(),
     imageUrl: String(store.about_image_url || "").trim(),
-    imageCaption: String(store.about_image_caption || "").trim(),
     values: aboutValues,
   };
   const gallerySection = {
-    kicker: String(store.gallery_section_kicker || "").trim(),
-    title: String(store.gallery_section_title || "").trim(),
     items: galleryItems
       .map((item) => ({
         id: item.id,
@@ -400,13 +374,6 @@ export async function buildVitrinRenderModel(args: {
       }))
       .filter((item) => item.imageUrl),
   };
-  const showDirectionsLink = store.show_directions_link !== false;
-  const showStorefrontRating = store.show_storefront_rating === true;
-  const ratingScore =
-    typeof store.rating_score === "number" ? store.rating_score : null;
-  const reviewCount =
-    typeof store.review_count === "number" ? store.review_count : null;
-
   const siteUrl = getSiteUrl();
   const publicUrl = buildSiteUrl(`/v/${store.slug}`);
   const qrCodeSrc = await qrSvgDataUriUret(publicUrl);
@@ -427,17 +394,6 @@ export async function buildVitrinRenderModel(args: {
     ? "ÖRNEK GÖRÜNÜM · DOKUNUP DEĞİŞTİR"
     : String(store.hero_badge || "").trim();
   const phoneDigitsForSchema = phoneDigits || whatsappDigits;
-  const featuredBanner = (() => {
-    const label = String(store.featured_banner_label || "").trim();
-    const title = String(store.featured_banner_title || "").trim();
-    const description = String(store.featured_banner_description || "").trim();
-    const priceText = String(store.featured_banner_price_text || "").trim();
-    const imageUrl = String(store.featured_banner_image_url || "").trim();
-    if (!label && !title && !description && !priceText && !imageUrl) {
-      return null;
-    }
-    return { label, title, description, priceText, imageUrl };
-  })();
   const instagramValue = String(store.instagram || "").trim();
   const instagramUrl = (() => {
     if (!instagramValue) return null;
@@ -447,8 +403,6 @@ export async function buildVitrinRenderModel(args: {
     const username = instagramValue.replace(/^@/, "").replace(/\//g, "").trim();
     return username ? `https://instagram.com/${username}` : null;
   })();
-  const websiteUrl = normalizeExternalUrl(store.website);
-  const referencesUrl = normalizeExternalUrl(store.references_link);
   const googleBusinessUrl = normalizeExternalUrl(store.google_business_link);
   const canonicalBranchCode = `VIXREX-${store.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
   const canonicalStoreMapUrl =
@@ -458,7 +412,7 @@ export async function buildVitrinRenderModel(args: {
       : hasPhysicalLocation
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name} ${store.latitude},${store.longitude}`)}`
         : null);
-  const mapsUrl = showDirectionsLink ? canonicalStoreMapUrl : null;
+  const mapsUrl = canonicalStoreMapUrl;
   const mapsEmbedUrl =
     store.latitude != null && store.longitude != null
       ? `https://maps.google.com/maps?q=${store.latitude},${store.longitude}&output=embed`
@@ -642,23 +596,17 @@ export async function buildVitrinRenderModel(args: {
     phone: displayPhone || null,
     phoneUrl,
     email: displayEmail || null,
-    featuredBanner,
     aboutSection,
     gallerySection,
     faqItems,
-    showStorefrontRating,
-    ratingScore,
-    reviewCount,
     workingHoursToday,
     workingHoursWeek,
     googleBusinessLink: store.google_business_link,
     publicUrl,
     whatsappUrl: whatsappActionUrl,
     instagramUrl,
-    websiteUrl,
     mapsUrl,
     mapsEmbedUrl,
-    referencesUrl,
     isBookingEnabled,
     profile: vitrinProfile,
     collections,
@@ -675,20 +623,9 @@ export async function buildVitrinRenderModel(args: {
     isBusinessVerified: Boolean(store.business_verified_at),
     qrCodeSrc,
     sectionVisibility: store.section_visibility,
-    heroLocationText: store.hero_location_text,
-    mapLabel: store.map_label,
     provinceName: store.province_name,
     districtName: store.district_name,
     neighborhoodName: store.neighborhood_name,
-    categorySectionTitle: store.category_section_title,
-    productSectionTitle: store.product_section_title,
-    galleryActionLabel: store.gallery_action_label,
-    galleryActionHref: store.gallery_action_href,
-    blogSectionKicker: store.blog_section_kicker,
-    blogSectionTitle: store.blog_section_title,
-    faqSectionKicker: store.faq_section_kicker,
-    faqSectionTitle: store.faq_section_title,
-    faqSectionDescription: store.faq_section_description,
   };
 
   const catalogProps = {
@@ -711,6 +648,5 @@ export async function buildVitrinRenderModel(args: {
     sharedStoreProps,
     profileViewProps,
     catalogProps,
-    featuredBanner,
   };
 }

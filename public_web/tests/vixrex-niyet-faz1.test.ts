@@ -5,9 +5,9 @@ import { extractVixrexValue } from "../src/lib/vixrexValueExtractor";
 import { validateField } from "../src/lib/vitrinFieldValidation";
 import { vixrexNormalizeDartParity } from "../src/lib/vixrexNormalizer";
 
-describe("Faz 1 – 46 alan niyet sözlüğü parity (Dart ile eşit)", () => {
-  it("sözlük 46 alan", () => {
-    expect(VIXREX_NIYET_SOZLUGU.length).toBe(46);
+describe("Faz 1 – 21 alan niyet sözlüğü parity (Dart ile eşit)", () => {
+  it("sözlük 21 alan", () => {
+    expect(VIXREX_NIYET_SOZLUGU.length).toBe(21);
   });
 
   it("her alan anahtar+esAnlamlar+ornekIfadeler+beklenenVeriTipi var", () => {

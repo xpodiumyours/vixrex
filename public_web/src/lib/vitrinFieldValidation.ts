@@ -4,7 +4,11 @@
 // gibi ürün-semantik kuralları da Flutter ile aynı ortak kaynaklara bağlanır.
 
 import { resolveBusinessCategory } from "./businessCategories";
-import { FIELD_BY_KEY, type VitrinField } from "./vitrinFieldSchema";
+import {
+  FIELD_BY_KEY,
+  SYSTEM_FIELD_BY_KEY,
+  type VitrinField,
+} from "./vitrinFieldSchema";
 
 export type FieldValue = string | number | boolean | null;
 
@@ -88,8 +92,14 @@ function metinSinirlari(alan: VitrinField, deger: string): string | null {
  * Boş metin `null` olarak döner — "alanı temizle" anlamına gelir.
  * Zorunlu alanlar boş bırakılamaz.
  */
-export function validateField(anahtar: string, hamDeger: unknown): ValidationResult {
-  const alan = FIELD_BY_KEY.get(anahtar);
+export function validateField(
+  anahtar: string,
+  hamDeger: unknown,
+  secenekler?: { allowSystemFields?: boolean },
+): ValidationResult {
+  const alan =
+    FIELD_BY_KEY.get(anahtar) ??
+    (secenekler?.allowSystemFields ? SYSTEM_FIELD_BY_KEY.get(anahtar) : undefined);
   if (!alan) {
     return { ok: false, hata: "Bilinmeyen alan." };
   }

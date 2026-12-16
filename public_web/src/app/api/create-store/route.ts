@@ -247,23 +247,12 @@ export async function POST(request: NextRequest) {
         : "",
     status: "Açık",
     is_published: true,
-    show_storefront_rating: false,
     hero_badge: sektorelPaket.hero_badge,
-    category_section_title: sektorelPaket.category_section_title,
-    product_section_title: sektorelPaket.product_section_title,
-    featured_banner_label: sektorelPaket.featured_banner_label,
-    featured_banner_title: sektorelPaket.featured_banner_title,
-    featured_banner_description: sektorelPaket.featured_banner_description,
     about_kicker: sektorelPaket.about_kicker,
     about_title: sektorelPaket.about_title,
     corporate_bio: sektorelPaket.corporate_bio,
     about_values: sektorelPaket.about_values,
-    faq_section_kicker: sektorelPaket.faq_section_kicker,
-    faq_section_title: sektorelPaket.faq_section_title,
-    faq_section_description: sektorelPaket.faq_section_description,
     faq_items: sektorelPaket.faq_items,
-    gallery_section_kicker: sektorelPaket.gallery_section_kicker,
-    gallery_section_title: sektorelPaket.gallery_section_title,
   };
   const taslakOlarakKur = govde.is_published === false;
   if (taslakOlarakKur) {

@@ -204,7 +204,7 @@ class _VixRexCompanionChatState extends State<VixRexCompanionChat> {
     });
   }
 
-  // Faz 1: 46 alan borusu – feature-flag ile eski davranışı korur.
+  // Faz 1: 21 alan borusu – feature-flag ile eski davranışı korur.
   // Pipeline önce dener, notUnderstood ise eski ChatbotService’e düşer.
   static const _pipelineEnabled = true;
   final _pipeline = VixrexNluPipeline();
@@ -215,7 +215,6 @@ class _VixRexCompanionChatState extends State<VixRexCompanionChat> {
     if (anahtar == 'il' || anahtar == 'ilce') return true;
     if (anahtar == 'logo' ||
         anahtar == 'kapakGorseli' ||
-        anahtar == 'bantGorsel' ||
         anahtar == 'hakkindaGorsel') {
       // Sadece https URL ise düz yaz, yoksa özel akış.
       return false; // şimdilik URL kabul, özel akış yok – Faz 2’de eklenecek.
@@ -251,7 +250,7 @@ class _VixRexCompanionChatState extends State<VixRexCompanionChat> {
                 )
                 : ChatMessage.bot(remote.reply);
       } else if (_pipelineEnabled) {
-        // 2) Yeni 46 alan borusu – önce dener.
+        // 2) Yeni 21 alan borusu – önce dener.
         final result = await _pipeline.handle(
           input: text,
           controller:
