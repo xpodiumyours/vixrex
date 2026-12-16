@@ -102,7 +102,6 @@ const getSitemapYerelData = () =>
 export async function GET() {
   try {
     const entries = new Map<string, string | undefined>();
-    entries.set(buildSiteUrl("/uretici-pilot"), undefined);
 
     const { gecerliVitrinler, productRows } = await getSitemapYerelData();
 

@@ -53,6 +53,7 @@ vi.mock("@/components/landing/LandingApkAssistant", () => ({
   LandingApkAssistant: () => createElement("div", { "data-testid": "mock-apk-assistant" }),
 }));
 
+import HakkimizdaPage from "@/app/(site)/hakkimizda/page";
 import YardimPage from "@/app/(site)/yardim/page";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { StepsSection } from "@/components/landing/StepsSection";
@@ -171,7 +172,7 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
     }
   });
 
-  it("StepsSection başlık kilidini, 3 adım güvencelerini ve Üretici Pilot bağlantısını render eder", () => {
+  it("StepsSection başlık kilidini ve 3 adım güvencelerini render eder, kırık /uretici-pilot bağlantısı içermez", () => {
     const html = renderToStaticMarkup(createElement(StepsSection));
 
     expect(html).toContain('id="nasil-calisir"');
@@ -186,14 +187,14 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
     expect(html).toContain("Mahalle müşterin rafta ayırtsın, dükkâna gelsin");
     expect(html).toContain("Mahallendeki müşteri");
     expect(html).not.toContain("Yakında");
-    expect(html).toContain('href="/uretici-pilot"');
-    expect(html).toContain("Üretici Pilot Programı →");
+    expect(html).not.toContain("/uretici-pilot");
+    expect(html).not.toContain("Üretici Pilot");
     expect(html).not.toContain("animate-pulse");
 
     yasakliJargonYok(html);
   });
 
-  it("SiteHeader ve SiteFooter blog kapalı/açık durumlarında Nasıl Çalışır ile Üretici Pilot bağlantılarını ve tekil yasal linkleri korur", () => {
+  it("SiteHeader ve SiteFooter blog kapalı/açık durumlarında Nasıl Çalışır bağlantısını ve tekil yasal linkleri korur, kırık /uretici-pilot bağlantısı içermez", () => {
     const headerBlogKapali = renderToStaticMarkup(createElement(SiteHeader));
     expect(headerBlogKapali).toContain('href="/#nasil-calisir"');
     expect(headerBlogKapali).toContain("Nasıl Çalışır?");
@@ -208,8 +209,8 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
     const footerBlogKapali = renderToStaticMarkup(createElement(SiteFooter));
     expect(footerBlogKapali).toContain('href="/#nasil-calisir"');
     expect(footerBlogKapali).toContain("Nasıl Çalışır?");
-    expect(footerBlogKapali).toContain('href="/uretici-pilot"');
-    expect(footerBlogKapali).toContain("Üretici Pilot Programı");
+    expect(footerBlogKapali).not.toContain("/uretici-pilot");
+    expect(footerBlogKapali).not.toContain("Üretici Pilot");
     expect(footerBlogKapali).not.toContain('href="/blog"');
     expect(eslesmeSayisi(footerBlogKapali, 'href="/privacy"')).toBe(1);
     expect(eslesmeSayisi(footerBlogKapali, 'href="/legal/terms"')).toBe(1);
@@ -228,10 +229,22 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
     const footerBlogAcik = renderToStaticMarkup(createElement(SiteFooter));
     expect(footerBlogAcik).toContain('href="/blog"');
     expect(footerBlogAcik).toContain('href="/#nasil-calisir"');
-    expect(footerBlogAcik).toContain('href="/uretici-pilot"');
+    expect(footerBlogAcik).not.toContain("/uretici-pilot");
+    expect(footerBlogAcik).not.toContain("Üretici Pilot");
     expect(eslesmeSayisi(footerBlogAcik, 'href="/privacy"')).toBe(1);
     expect(eslesmeSayisi(footerBlogAcik, 'href="/legal/terms"')).toBe(1);
     yasakliJargonYok(footerBlogAcik);
+  });
+
+  it("HakkimizdaPage işletme künyesini render eder ve kırık /uretici-pilot bağlantısı içermez", () => {
+    const html = renderToStaticMarkup(createElement(HakkimizdaPage));
+
+    expect(html).toContain("Küçük işletmenin dijital vitrini");
+    expect(html).toContain('href="/iletisim"');
+    expect(html).not.toContain("/uretici-pilot");
+    expect(html).not.toContain("Üretici Pilot");
+
+    yasakliJargonYok(html);
   });
 
   it("YardimPage 1. sıraya Vixrex nasıl çalışır sorusunu ekler, mevcut 5 soruyu ve tıklanabilir KVKK bağlantısını korur", () => {

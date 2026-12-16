@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { OnayIkonu } from "@/components/site/icons";
 
 /** Üç adım — envanter §2.8. */
@@ -96,18 +95,6 @@ export function StepsSection() {
             </li>
           ))}
         </ol>
-        <div className="mx-auto mt-8 flex max-w-3xl flex-col items-center justify-center gap-3.5 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-5 text-center backdrop-blur-md">
-          <p className="text-[13px] font-semibold text-white/85">
-            Üretici veya marka sahibi misiniz? Bayi ağınıza müdahale etmeyen 90
-            günlük bedelsiz gözlem programını inceleyin
-          </p>
-          <Link
-            href="/uretici-pilot"
-            className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-sky-400/50 bg-[#147DFF]/25 px-5 py-2.5 text-[13px] font-black text-sky-100 shadow-md shadow-[#147DFF]/20 transition-colors hover:border-sky-300 hover:bg-[#147DFF]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
-          >
-            Üretici Pilot Programı →
-          </Link>
-        </div>
       </div>
     </section>
   );

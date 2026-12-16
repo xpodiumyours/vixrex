@@ -43,12 +43,6 @@ export function SiteFooter() {
             Nasıl Çalışır?
           </Link>
           <Link
-            href="/uretici-pilot"
-            className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
-          >
-            Üretici Pilot Programı
-          </Link>
-          <Link
             href="/hakkimizda"
             className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
           >
