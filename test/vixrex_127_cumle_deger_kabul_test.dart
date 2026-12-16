@@ -11,7 +11,6 @@ String gecerliHamDeger(String anahtar, String tip) {
   if (anahtar == 'adres') return 'Atatürk Cad. No:24';
   if (anahtar == 'kategori') return 'Teknik Servis';
 
-
   if (anahtar == 'galeriAksiyonLinki') return '#galeri';
   if (tip == 'url' || tip == 'gorsel') return 'https://example.com/deger';
   if (anahtar == 'calismaSaatleri') return '09:00-18:00';
@@ -38,7 +37,7 @@ void main() {
   const extractor = VixrexValueExtractor();
 
   group('Vixrex mevcut 127 cümle — Flutter niyet + değer + doğrulama', () {
-        test('sözlükteki kayıtlı cümle sayısı sözlükle aynıdır', () {
+    test('sözlükteki kayıtlı cümle sayısı sözlükle aynıdır', () {
       final toplam = vixrexNiyetSozlugu.fold<int>(
         0,
         (n, alan) => n + alan.ornekIfadeler.length,

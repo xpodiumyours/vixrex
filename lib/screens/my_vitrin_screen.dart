@@ -91,7 +91,10 @@ class MyVitrinScreenState extends State<MyVitrinScreen> {
     _syncText(_addressController, _controller.data.address);
     _syncText(_descriptionController, _controller.data.description);
     _syncText(_instagramController, _controller.data.instagram);
-    _syncText(_googleBusinessLinkController, _controller.data.googleBusinessLink);
+    _syncText(
+      _googleBusinessLinkController,
+      _controller.data.googleBusinessLink,
+    );
     _syncText(_businessTypeController, _controller.data.businessType);
   }
 

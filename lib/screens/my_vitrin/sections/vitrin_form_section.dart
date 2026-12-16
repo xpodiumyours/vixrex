@@ -181,10 +181,7 @@ class VitrinFormSection extends StatelessWidget {
         addressController: _address,
         workingHoursController: _workingHours,
       ),
-      GorsellerBolumu(
-        controller: controller,
-        state: state,
-      ),
+      GorsellerBolumu(controller: controller, state: state),
       IcerikSeoBolumu(
         controller: controller,
         state: state,

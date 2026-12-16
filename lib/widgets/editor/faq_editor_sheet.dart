@@ -6,10 +6,7 @@ import 'package:vixrex/widgets/editor/common_form_fields.dart';
 class FaqEditorSheet extends StatefulWidget {
   final List<StoreFaqItem> items;
 
-  const FaqEditorSheet({
-    super.key,
-    required this.items,
-  });
+  const FaqEditorSheet({super.key, required this.items});
 
   @override
   State<FaqEditorSheet> createState() => _FaqEditorSheetState();

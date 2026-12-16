@@ -60,7 +60,6 @@ class VixrexNluPipeline {
   final VixrexExecutor _executor;
   final VixrexCanonicalDraftWriter _canonicalWriter;
 
-
   String? _extractPipelineValue(String input, VixrexNiyetAlan alan) {
     if (alan.tip == 'url' || alan.tip == 'gorsel') {
       final colonUrl = RegExp(

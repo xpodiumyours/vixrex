@@ -6,7 +6,7 @@ void main() {
   const resolver = VixrexIntentResolver();
   const extractor = VixrexValueExtractor();
 
-    final cases = <({String input, String anahtar, String deger})>[
+  final cases = <({String input, String anahtar, String deger})>[
     (
       input: 'Dükkanın adı Aymira Giyim',
       anahtar: 'isletmeAdi',

@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -247,7 +247,7 @@ void main() {
       },
     );
 
-        test('updateGoogleBusinessLink alanı gerçekten günceller', () async {
+    test('updateGoogleBusinessLink alanı gerçekten günceller', () async {
       final controller = StoreEditorController(
         storage: storageService,
         supabaseClient: fakeSupabase,
@@ -256,7 +256,10 @@ void main() {
 
       expect(controller.data.googleBusinessLink, isEmpty);
       controller.updateGoogleBusinessLink('https://maps.google.com/?q=Test');
-      expect(controller.data.googleBusinessLink, 'https://maps.google.com/?q=Test');
+      expect(
+        controller.data.googleBusinessLink,
+        'https://maps.google.com/?q=Test',
+      );
     });
 
     group('updateField — şema tabanlı tek yazma cephesi (Faz 5+)', () {

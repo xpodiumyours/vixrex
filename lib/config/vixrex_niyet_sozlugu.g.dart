@@ -99,7 +99,8 @@ const List<VixrexNiyetAlan> vixrexNiyetSozlugu = [
     tip: 'secim',
     kolon: 'kategori',
     bolum: 'hero',
-    beklenenVeriTipi: 'secim (Giyim, Butik, Gıda, Fırın, Kozmetik, Dekorasyon, Elektronik, Kırtasiye, Kafe / Lokanta, Kuaför, Teknik Servis, Danışmanlık, Eğitim, Ev Temizlik, Spor / Fitness, Pet / Veteriner, Sağlık / Yaşam, Oto / Araç, Diğer)',
+    beklenenVeriTipi:
+        'secim (Giyim, Butik, Gıda, Fırın, Kozmetik, Dekorasyon, Elektronik, Kırtasiye, Kafe / Lokanta, Kuaför, Teknik Servis, Danışmanlık, Eğitim, Ev Temizlik, Spor / Fitness, Pet / Veteriner, Sağlık / Yaşam, Oto / Araç, Diğer)',
     esAnlamlar: [
       'kategori',
       'işletme kategorisi',
@@ -186,7 +187,8 @@ const List<VixrexNiyetAlan> vixrexNiyetSozlugu = [
     tip: 'telefon',
     kolon: 'whatsapp',
     bolum: 'contact',
-    beklenenVeriTipi: 'telefon (tr_mobil: 05xx xxx xx xx → 905xxxxxxxxx, zorunlu)',
+    beklenenVeriTipi:
+        'telefon (tr_mobil: 05xx xxx xx xx → 905xxxxxxxxx, zorunlu)',
     esAnlamlar: [
       'whatsapp',
       'whatsapp numarası',
@@ -251,7 +253,8 @@ const List<VixrexNiyetAlan> vixrexNiyetSozlugu = [
     tip: 'uzunMetin',
     kolon: 'address',
     bolum: 'contact',
-    beklenenVeriTipi: 'uzunMetin (zorunlu, max 200, en az sokak/cadde + numara, AddressValidator)',
+    beklenenVeriTipi:
+        'uzunMetin (zorunlu, max 200, en az sokak/cadde + numara, AddressValidator)',
     esAnlamlar: [
       'adres',
       'açık adres',
@@ -274,12 +277,7 @@ const List<VixrexNiyetAlan> vixrexNiyetSozlugu = [
     kolon: 'province_name',
     bolum: 'contact',
     beklenenVeriTipi: 'metin (zorunlu, max 60)',
-    esAnlamlar: [
-      'il',
-      'şehir',
-      'kent',
-      'bulunduğum il',
-    ],
+    esAnlamlar: ['il', 'şehir', 'kent', 'bulunduğum il'],
     ornekIfadeler: [
       'İli İstanbul yap',
       'Şehrimi {deger} olarak değiştir',
@@ -293,11 +291,7 @@ const List<VixrexNiyetAlan> vixrexNiyetSozlugu = [
     kolon: 'district_name',
     bolum: 'contact',
     beklenenVeriTipi: 'metin (zorunlu, max 60)',
-    esAnlamlar: [
-      'ilçe',
-      'semt ilçesi',
-      'ilçe adı',
-    ],
+    esAnlamlar: ['ilçe', 'semt ilçesi', 'ilçe adı'],
     ornekIfadeler: [
       'İlçeyi Kadıköy yap',
       'İlçemi {deger} olarak güncelle',
@@ -311,12 +305,7 @@ const List<VixrexNiyetAlan> vixrexNiyetSozlugu = [
     kolon: 'neighborhood_name',
     bolum: 'contact',
     beklenenVeriTipi: 'metin (max 60, kalite)',
-    esAnlamlar: [
-      'mahalle',
-      'semt',
-      'bölge',
-      'mıntıka',
-    ],
+    esAnlamlar: ['mahalle', 'semt', 'bölge', 'mıntıka'],
     ornekIfadeler: [
       'Mahalleyi Caddebostan yap',
       'Mahallemi {deger} olarak değiştir',

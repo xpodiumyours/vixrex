@@ -392,8 +392,6 @@ class StoreEditorController extends ChangeNotifier
         _data.aboutValues.any((v) => v.title.trim().isNotEmpty);
   }
 
-
-
   void updateSectionVisibility(String key, bool visible) {
     if (visible) {
       _data.sectionVisibility.remove(key);
@@ -402,8 +400,6 @@ class StoreEditorController extends ChangeNotifier
     }
     notifyListeners();
   }
-
-
 
   void updateFaqItems(List<StoreFaqItem> items) =>
       _guncelle((d) => d.faqItems = List.of(items));

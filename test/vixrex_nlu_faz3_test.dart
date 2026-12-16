@@ -37,17 +37,36 @@ void main() {
     });
 
     test('kalan alanlar niyetle tanınır (örnekler)', () {
-      expect(resolver.resolve('Kısa tanıtımı Merhaba yap')?.anahtar, 'kisaTanitim');
-      expect(resolver.resolve('İşletme türünü Erkek Kuaförü yap')?.anahtar, 'isletmeTuru');
-      expect(resolver.resolve('Telefonu 0212 123 45 67 yap')?.anahtar, 'telefon');
+      expect(
+        resolver.resolve('Kısa tanıtımı Merhaba yap')?.anahtar,
+        'kisaTanitim',
+      );
+      expect(
+        resolver.resolve('İşletme türünü Erkek Kuaförü yap')?.anahtar,
+        'isletmeTuru',
+      );
+      expect(
+        resolver.resolve('Telefonu 0212 123 45 67 yap')?.anahtar,
+        'telefon',
+      );
       expect(resolver.resolve('E-postamı test@a.com yap')?.anahtar, 'eposta');
       expect(resolver.resolve('Instagramı aymira yap')?.anahtar, 'instagram');
-      expect(resolver.resolve('Harita linkimi https://maps.google.com/?q=test yap')?.anahtar, 'haritaLinki');
-      expect(resolver.resolve('Hakkımızda başlığını Biz Kimiz yap')?.anahtar, 'hakkindaBaslik');
+      expect(
+        resolver
+            .resolve('Harita linkimi https://maps.google.com/?q=test yap')
+            ?.anahtar,
+        'haritaLinki',
+      );
+      expect(
+        resolver.resolve('Hakkımızda başlığını Biz Kimiz yap')?.anahtar,
+        'hakkindaBaslik',
+      );
     });
 
     test('çok-alanlı resolveAll', () {
-      final all = resolver.resolveAll('telefonu 02121234567 yap, instagramı aymira yap');
+      final all = resolver.resolveAll(
+        'telefonu 02121234567 yap, instagramı aymira yap',
+      );
       final keys = all.map((e) => e.anahtar).toSet();
       expect(keys.contains('telefon'), true);
       expect(keys.contains('instagram'), true);
@@ -56,17 +75,65 @@ void main() {
 
   group('Faz 3 – validator kalan tipler', () {
     test('eposta, telefon, url, metin', () {
-      expect(VixrexFieldValidator.validate(vixrexNiyetAlanByAnahtar['eposta']!, 'test@a.com').ok, true);
-      expect(VixrexFieldValidator.validate(vixrexNiyetAlanByAnahtar['eposta']!, 'not-email').ok, false);
-      expect(VixrexFieldValidator.validate(vixrexNiyetAlanByAnahtar['telefon']!, '0212 123 45 67').ok, true);
-      expect(VixrexFieldValidator.validate(vixrexNiyetAlanByAnahtar['haritaLinki']!, 'https://a.com').ok, true);
-      expect(VixrexFieldValidator.validate(vixrexNiyetAlanByAnahtar['haritaLinki']!, 'ftp://a.com').ok, false);
+      expect(
+        VixrexFieldValidator.validate(
+          vixrexNiyetAlanByAnahtar['eposta']!,
+          'test@a.com',
+        ).ok,
+        true,
+      );
+      expect(
+        VixrexFieldValidator.validate(
+          vixrexNiyetAlanByAnahtar['eposta']!,
+          'not-email',
+        ).ok,
+        false,
+      );
+      expect(
+        VixrexFieldValidator.validate(
+          vixrexNiyetAlanByAnahtar['telefon']!,
+          '0212 123 45 67',
+        ).ok,
+        true,
+      );
+      expect(
+        VixrexFieldValidator.validate(
+          vixrexNiyetAlanByAnahtar['haritaLinki']!,
+          'https://a.com',
+        ).ok,
+        true,
+      );
+      expect(
+        VixrexFieldValidator.validate(
+          vixrexNiyetAlanByAnahtar['haritaLinki']!,
+          'ftp://a.com',
+        ).ok,
+        false,
+      );
     });
 
     test('uzun metin max', () {
-      expect(VixrexFieldValidator.validate(vixrexNiyetAlanByAnahtar['kisaTanitim']!, 'a' * 301).ok, false);
-      expect(VixrexFieldValidator.validate(vixrexNiyetAlanByAnahtar['hakkindaMetin']!, 'a' * 1201).ok, false);
-      expect(VixrexFieldValidator.validate(vixrexNiyetAlanByAnahtar['hakkindaMetin']!, 'a' * 200).ok, true);
+      expect(
+        VixrexFieldValidator.validate(
+          vixrexNiyetAlanByAnahtar['kisaTanitim']!,
+          'a' * 301,
+        ).ok,
+        false,
+      );
+      expect(
+        VixrexFieldValidator.validate(
+          vixrexNiyetAlanByAnahtar['hakkindaMetin']!,
+          'a' * 1201,
+        ).ok,
+        false,
+      );
+      expect(
+        VixrexFieldValidator.validate(
+          vixrexNiyetAlanByAnahtar['hakkindaMetin']!,
+          'a' * 200,
+        ).ok,
+        true,
+      );
     });
   });
 
@@ -74,23 +141,86 @@ void main() {
     test('temel alanlar executor ile yazar', () {
       final c = StoreEditorController(initialData: StoreData());
       const exec = VixrexExecutor();
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['kisaTanitim']!, deger: 'Tanitim'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['kisaTanitim']!,
+          deger: 'Tanitim',
+        ),
+        true,
+      );
       expect(c.data.description, 'Tanitim');
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['isletmeTuru']!, deger: 'Erkek Kuaförü'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['isletmeTuru']!,
+          deger: 'Erkek Kuaförü',
+        ),
+        true,
+      );
       expect(c.data.businessType, 'Erkek Kuaförü');
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['heroRozet']!, deger: 'Kadıköy'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['heroRozet']!,
+          deger: 'Kadıköy',
+        ),
+        true,
+      );
       expect(c.data.heroBadge, 'Kadıköy');
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['instagram']!, deger: '@aymira'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['instagram']!,
+          deger: '@aymira',
+        ),
+        true,
+      );
       expect(c.data.instagram, '@aymira');
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['haritaLinki']!, deger: 'https://maps.google.com/?q=test'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['haritaLinki']!,
+          deger: 'https://maps.google.com/?q=test',
+        ),
+        true,
+      );
       expect(c.data.googleBusinessLink, 'https://maps.google.com/?q=test');
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['hakkindaUstBaslik']!, deger: 'Üst'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['hakkindaUstBaslik']!,
+          deger: 'Üst',
+        ),
+        true,
+      );
       expect(c.data.aboutKicker, 'Üst');
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['hakkindaBaslik']!, deger: 'Başlık'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['hakkindaBaslik']!,
+          deger: 'Başlık',
+        ),
+        true,
+      );
       expect(c.data.aboutTitle, 'Başlık');
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['hakkindaMetin']!, deger: 'Metin'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['hakkindaMetin']!,
+          deger: 'Metin',
+        ),
+        true,
+      );
       expect(c.data.corporateBio, 'Metin');
-      expect(exec.execute(controller: c, alan: vixrexNiyetAlanByAnahtar['hakkindaGorsel']!, deger: 'https://example.com/a.jpg'), true);
+      expect(
+        exec.execute(
+          controller: c,
+          alan: vixrexNiyetAlanByAnahtar['hakkindaGorsel']!,
+          deger: 'https://example.com/a.jpg',
+        ),
+        true,
+      );
       expect(c.data.aboutImageUrl, 'https://example.com/a.jpg');
     });
   });

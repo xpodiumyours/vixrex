@@ -78,9 +78,7 @@ class FormLocationInfo extends StatelessWidget {
       key: state.addressKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          locationEditor,
-        ],
+        children: [locationEditor],
       ),
     );
   }

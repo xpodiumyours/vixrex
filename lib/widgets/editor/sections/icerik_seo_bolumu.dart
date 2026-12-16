@@ -285,10 +285,7 @@ class IcerikSeoBolumu extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder:
-          (_) => FaqEditorSheet(
-            items: controller.data.faqItems,
-          ),
+      builder: (_) => FaqEditorSheet(items: controller.data.faqItems),
     );
     if (result == null) return;
     controller.updateFaqItems(result);
