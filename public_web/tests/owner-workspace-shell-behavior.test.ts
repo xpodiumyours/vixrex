@@ -5,7 +5,7 @@ import { resolve } from "path";
 // implementation_plan.md Commit 7: Sahip çalışma alanı kabuğu
 // Davranışsal testler — kaynak metin arayan sözleşme testlerinin ötesinde.
 
-const MAIN_PAGE_PATH = resolve(__dirname, "../src/app/v/[slug]/page.tsx");
+const MAIN_PAGE_PATH = resolve(__dirname, "../src/app/sahip-vitrin/[slug]/page.tsx");
 const pageSource = readFileSync(MAIN_PAGE_PATH, "utf-8");
 
 const SHELL_PATH = resolve(__dirname, "../src/app/v/[slug]/OwnerWorkspaceShell.tsx");
@@ -39,7 +39,7 @@ describe("sahip çalışma alanı kabuğu — davranışsal garantiler", () => {
   });
 
   it("geçersiz/başka slug'a ait sahip çerezi taslağı açamaz (verifyOwnerSession slug kontrolü)", () => {
-    expect(pageSource).toContain("verifyOwnerSession(ownerToken, params.slug)");
+    expect(pageSource).toContain("verifyOwnerSession(ownerSessionCookie, params.slug)");
     // OwnerWorkspaceShell sadece isOwnerMode true iken render edilir
     const renderBlock = pageSource.slice(pageSource.indexOf("return (\n    <>"));
     expect(renderBlock).toContain("isOwnerMode ? (");

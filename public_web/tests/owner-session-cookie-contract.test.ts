@@ -7,8 +7,102 @@ import {
   signOwnerSession,
   verifyOwnerSession,
 } from "../src/lib/ownerSession";
-import proxy from "../src/proxy";
+import proxy, { config as proxyConfig } from "../src/proxy";
 import { NextRequest } from "next/server";
+
+const metaMocks = vi.hoisted(() => ({
+  storeRow: {
+    id: "11111111-1111-1111-1111-111111111111",
+    slug: "deneme-vitrin",
+    name: "Deneme Vitrin",
+    business_type: "Giyim",
+    description: "Deneme açıklama",
+    corporate_bio: null,
+    whatsapp: "905551112233",
+    phone: null,
+    email: null,
+    hero_badge: null,
+    instagram: null,
+    website: null,
+    address: "İstanbul",
+    status: "open",
+    marketplace_links: null,
+    gallery_items: null,
+    faq_items: null,
+    about_kicker: null,
+    about_title: null,
+    about_image_url: null,
+    about_image_caption: null,
+    about_values: null,
+    gallery_section_kicker: null,
+    gallery_section_title: null,
+    show_storefront_rating: false,
+    show_directions_link: true,
+    references_link: null,
+    shelf_image_url: null,
+    logo_url: null,
+    working_hours: null,
+    is_published: true,
+    is_demo: false,
+    kategori: "Giyim",
+    latitude: null,
+    longitude: null,
+    google_business_link: null,
+    business_verified_at: null,
+    product_storage_version: 1,
+    featured_banner_label: null,
+    featured_banner_title: null,
+    featured_banner_description: null,
+    featured_banner_image_url: null,
+    featured_banner_price_text: null,
+    hero_location_text: null,
+    map_label: null,
+    province_name: "İstanbul",
+    district_name: "Kadıköy",
+    neighborhood_name: null,
+    category_section_title: null,
+    product_section_title: null,
+    gallery_action_label: null,
+    gallery_action_href: null,
+    blog_section_kicker: null,
+    blog_section_title: null,
+    faq_section_kicker: null,
+    faq_section_title: null,
+    faq_section_description: null,
+    section_visibility: null,
+  },
+}));
+
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => unknown) => fn,
+}));
+vi.mock("@/app/v/[slug]/ProductCatalog", () => ({ default: () => null }));
+vi.mock("@/app/v/[slug]/VitrinProfileView", () => ({ default: () => null }));
+vi.mock("@/app/v/[slug]/OwnerWorkspaceShell", () => ({ default: () => null }));
+vi.mock("@/app/v/[slug]/components/VixrexAvatar", () => ({ VixrexAvatar: () => null }));
+vi.mock("@/lib/supabase", () => ({
+  supabase: {
+    rpc: vi.fn(async () => ({ data: null, error: null })),
+    from: (table: string) => {
+      const q = {
+        select: () => q,
+        eq: () => q,
+        order: () => q,
+        limit: () => q,
+        maybeSingle: async () => ({
+          data: table === "stores" ? metaMocks.storeRow : null,
+          error: null,
+        }),
+        then: (resolve: (v: { data: unknown[]; error: null }) => unknown) =>
+          Promise.resolve({ data: [], error: null }).then(resolve),
+      };
+      return q;
+    },
+  },
+}));
+
+import { generateMetadata as publicGenerateMetadata } from "../src/app/v/[slug]/page";
+import { generateMetadata as sahipGenerateMetadata } from "../src/app/sahip-vitrin/[slug]/page";
 
 /**
  * implementation_plan.md Commit 4 & 7: sahip kodu değişimi ve güvenli çerez.
@@ -241,8 +335,14 @@ it("başka slug'a ait çerezle sahip modunu açmaz", () => {
     expect(response.headers.get("x-middleware-request-x-owner-mode")).not.toBe("1");
   });
 
-  it("yalnız vitrin yollarında (/v/:path*) çalışır", () => {
-    expect(proxySource).toContain('matcher: ["/v/:path*"]');
+  it("yalnız vitrin yollarında koşullu çalışır", () => {
+    expect(Array.isArray(proxyConfig.matcher)).toBe(true);
+    expect(proxyConfig.matcher).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: "/v/:slug" }),
+        expect.objectContaining({ source: "/v/:path*" }),
+      ]),
+    );
   });
 
   it("sahip isteğine x-owner-mode işaretini ekler", () => {
@@ -253,36 +353,23 @@ it("başka slug'a ait çerezle sahip modunu açmaz", () => {
 });
 
 describe("sahip oturumu sayfa meta — müşteri SEO davranışı korunur", () => {
-  const pageSource = readFileSync(
-    resolve(__dirname, "../src/app/v/[slug]/page.tsx"),
-    "utf-8"
-  );
-
-  it("sahip çerezi doğrulanan sayfa arama motorlarına kapatılır", () => {
-    expect(pageSource).toContain(
-      "verifyOwnerSession(ownerToken, params.slug)"
-    );
-    expect(pageSource).toContain(
-      "return { robots: { index: false, follow: false } };"
-    );
+  it("sahip rotası arama motorlarına daima kapatılır", async () => {
+    const meta = await sahipGenerateMetadata();
+    expect(meta).toEqual({ robots: { index: false, follow: false } });
   });
 
-  it("sahip görünümü Google'a kapalı, müşteri görünümü açık kalır", () => {
-    // Commit 12'de değişti: eskiden noindex kararı preview_token'a bakıyordu.
-    // O yol kaldırıldı; karar artık doğrulanmış sahip oturumuna bakıyor.
-    //
-    // Koruma aynı: sahip kendi taslağını görürken sayfa Google'a
-    // kapatılmalı, yoksa yayınlanmamış içerik aramada çıkar. Müşteri
-    // görünümü ise indekslenmeye devam etmeli — vitrinin bulunması
-    // ürünün tüm amacı.
-    const metadataBlock = pageSource.slice(
-      pageSource.indexOf("export async function generateMetadata"),
-      pageSource.indexOf("export default async function StorePage")
-    );
+  it("sahip görünümü Google'a kapalı, müşteri görünümü açık kalır", async () => {
+    metaMocks.storeRow.is_demo = false;
+    const musteriMeta = await publicGenerateMetadata({
+      params: Promise.resolve({ slug: SLUG }),
+    });
+    expect(musteriMeta.robots).toEqual({ index: true, follow: true });
 
-    expect(metadataBlock).toContain("verifyOwnerSession(ownerToken, params.slug)");
-    expect(metadataBlock).toContain("if (ownerSession) {");
-    expect(metadataBlock).toContain("robots: { index: false, follow: false }");
-    expect(metadataBlock).not.toContain("preview_token");
+    metaMocks.storeRow.is_demo = true;
+    const demoMeta = await publicGenerateMetadata({
+      params: Promise.resolve({ slug: SLUG }),
+    });
+    expect(demoMeta.robots).toEqual({ index: false, follow: true });
+    metaMocks.storeRow.is_demo = false;
   });
 });

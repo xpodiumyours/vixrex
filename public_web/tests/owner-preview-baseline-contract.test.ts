@@ -8,7 +8,7 @@ import { resolve } from "path";
  * görünür/kırılırsa-fark-edilir hale getirir.
  */
 
-const pagePath = resolve(__dirname, "../src/app/v/[slug]/page.tsx");
+const pagePath = resolve(__dirname, "../src/app/sahip-vitrin/[slug]/page.tsx");
 const pageSource = readFileSync(pagePath, "utf-8");
 
 const migrationsDir = resolve(__dirname, "../../supabase/migrations_arsiv");

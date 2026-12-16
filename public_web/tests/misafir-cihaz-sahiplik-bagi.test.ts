@@ -106,7 +106,7 @@ describe("misafir cihaz sahiplik bağı (14 günlük HttpOnly HMAC çerez ve ger
 
     const createStore = oku("../src/app/api/create-store/route.ts");
     const appPage = oku("../src/app/app/page.tsx");
-    const vSlugPage = oku("../src/app/v/[slug]/page.tsx");
+    const vSlugPage = oku("../src/app/sahip-vitrin/[slug]/page.tsx");
     const ownerShell = oku("../src/app/v/[slug]/OwnerWorkspaceShell.tsx");
     const landingWrapper = oku("../src/components/landing/LandingChatWrapper.tsx");
     const landingChat = oku("../src/components/landing/LandingAsistanSohbeti.tsx");

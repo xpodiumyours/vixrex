@@ -1,16 +1,8 @@
-// Sahip oturumu proxy katmanı (implementation_plan.md §5.2, Commit 4).
-//
-// Next.js 16 proxy.ts, Node.js runtime'da çalışır. Bu katman yalnızca ince bir
-// yönlendirme işi yapar: geçerli ve istenen slug'a bağlı sahip çerezi varsa
-// /v/:slug yanıtını private, no-store sunar ve isteğe x-owner-mode işaretini
-// ekler. İstemciden gelen aynı adlı başlık her durumda silinir.
-//
-// Müşteri isteği (çerez yoksa) hiç değiştirilmeden mevcut public davranışla
-// sunulur.
-
 import { NextRequest, NextResponse } from "next/server";
 import {
+  GUEST_DEVICE_COOKIE,
   OWNER_SESSION_COOKIE,
+  verifyGuestDeviceBinding,
   verifyOwnerSession,
 } from "./lib/ownerSession";
 
@@ -18,27 +10,48 @@ export default function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete("x-owner-mode");
 
-  const encodedSlug = request.nextUrl.pathname.split("/")[2] ?? "";
+  const match = /^\/v\/([^/]+)\/?$/.exec(request.nextUrl.pathname);
   let slug = "";
-  try {
-    slug = decodeURIComponent(encodedSlug);
-  } catch {
-    // Bozuk URL bileşeni sahip yetkisi kazanamaz.
+  if (match) {
+    try {
+      slug = decodeURIComponent(match[1]);
+    } catch {
+      slug = "";
+    }
   }
 
   const ownerToken = request.cookies.get(OWNER_SESSION_COOKIE)?.value;
-  if (!slug || !verifyOwnerSession(ownerToken, slug)) {
+  const ownerSession = slug ? verifyOwnerSession(ownerToken, slug) : null;
+  const guestToken = request.cookies.get(GUEST_DEVICE_COOKIE)?.value;
+  const guestMatch = Boolean(
+    slug && !ownerSession && verifyGuestDeviceBinding(guestToken)?.slug === slug
+  );
+
+  if (!slug || (!ownerSession && !guestMatch)) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  requestHeaders.set("x-owner-mode", "1");
+  if (ownerSession) {
+    requestHeaders.set("x-owner-mode", "1");
+  }
 
-  return NextResponse.next({
+  const rewriteUrl = request.nextUrl.clone();
+  rewriteUrl.pathname = `/sahip-vitrin/${encodeURIComponent(slug)}`;
+
+  return NextResponse.rewrite(rewriteUrl, {
     request: { headers: requestHeaders },
     headers: { "cache-control": "private, no-store" },
   });
 }
 
 export const config = {
-  matcher: ["/v/:path*"],
+  matcher: [
+    { source: "/v/:slug", has: [{ type: "cookie", key: "vixrex_owner_session" }] },
+    { source: "/v/:slug", has: [{ type: "cookie", key: "vixrex_guest_device" }] },
+    { source: "/v/:slug", has: [{ type: "query", key: "editor", value: "1" }] },
+    { source: "/v/:slug", has: [{ type: "query", key: "owner", value: "true" }] },
+    { source: "/v/:slug", has: [{ type: "query", key: "fatura", value: "1" }] },
+    { source: "/v/:slug", has: [{ type: "query", key: "yayinlandi", value: "1" }] },
+    { source: "/v/:path*", has: [{ type: "header", key: "x-owner-mode" }] },
+  ],
 };
