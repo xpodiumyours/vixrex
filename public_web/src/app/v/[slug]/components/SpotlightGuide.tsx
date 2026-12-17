@@ -115,18 +115,19 @@ export function SpotlightGuide(props: Props) {
   } | null>(null);
   // Balonun gerçek yüksekliği — konumu buna göre seçilir, tahmine göre değil.
   const balonRef = useRef<HTMLDivElement>(null);
+  const rafIdRef = useRef<number | null>(null);
   const [balonYukseklik, setBalonYukseklik] = useState(0);
 
   const konumuGuncelle = useCallback(() => {
     if (!seciliAlan) {
-      setRect(null);
+      setRect((onceki) => (onceki === null ? onceki : null));
       return;
     }
     const hedef = document.querySelector(
       `[data-vixrex-editable="${seciliAlan.anahtar}"]`,
     );
     if (!hedef) {
-      setRect(null);
+      setRect((onceki) => (onceki === null ? onceki : null));
       return;
     }
     const r = hedef.getBoundingClientRect();
@@ -167,14 +168,34 @@ export function SpotlightGuide(props: Props) {
   // tam bu senaryo için önerir ("measure a DOM node before the browser
   // repaints"), bu yüzden kural burada bilerek atlanıyor.
   useLayoutEffect(() => {
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     konumuGuncelle();
-    window.addEventListener("scroll", konumuGuncelle, true);
-    window.addEventListener("resize", konumuGuncelle);
+    if (!seciliAlan) return;
+
+    const balonOlc = () => {
+      const y = balonRef.current?.offsetHeight ?? 0;
+      setBalonYukseklik((onceki) => (onceki === y ? onceki : y));
+    };
+
+    const olcumPlanla = () => {
+      if (rafIdRef.current !== null) return;
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        konumuGuncelle();
+        balonOlc();
+      });
+    };
+
+    window.addEventListener("scroll", olcumPlanla, { capture: true, passive: true });
+    window.addEventListener("resize", olcumPlanla);
     // Klavye açılıp kapanınca pencere boyutu değişmez, yalnız görünen
     // alan değişir — bu olaylar olmadan balon klavyenin altında kalır.
-    window.visualViewport?.addEventListener("resize", konumuGuncelle);
-    window.visualViewport?.addEventListener("scroll", konumuGuncelle);
+    window.visualViewport?.addEventListener("resize", olcumPlanla);
+    window.visualViewport?.addEventListener("scroll", olcumPlanla, { passive: true });
 
     // Hedef yerine oturana kadar her karede yeniden ölç.
     //
@@ -186,15 +207,16 @@ export function SpotlightGuide(props: Props) {
     // Süre 700 ms'den 1200 ms'ye çıkarıldı: kaydetme sonrası sayfa
     // sunucudan tazeleniyor (Faz 2), içerik yerine oturması yumuşak
     // kaymadan uzun sürebiliyor.
-    let cerceve = 0;
     const basla = performance.now();
     const dur = () => {
+      rafIdRef.current = null;
       konumuGuncelle();
+      balonOlc();
       if (performance.now() - basla < 1200) {
-        cerceve = requestAnimationFrame(dur);
+        rafIdRef.current = requestAnimationFrame(dur);
       }
     };
-    cerceve = requestAnimationFrame(dur);
+    rafIdRef.current = requestAnimationFrame(dur);
 
     // Sayfa içeriği büyüyüp küçüldüğünde (tazeleme sonrası yeni metin,
     // yüklenen görsel) hedefin yeri kayar. Kaydırma olayı çıkmadığı için
@@ -202,30 +224,30 @@ export function SpotlightGuide(props: Props) {
     const govdeIzleyici =
       typeof ResizeObserver === "undefined"
         ? null
-        : new ResizeObserver(() => konumuGuncelle());
-    govdeIzleyici?.observe(document.body);
+        : new ResizeObserver(olcumPlanla);
+    if (document.body) govdeIzleyici?.observe(document.body);
 
     // Balonun kendi boyu da izlenir: içeriği (hazır görsel ızgarası, uzun
     // metin) büyüyünce konum yeniden seçilmeli.
     const balonIzleyici =
       typeof ResizeObserver === "undefined"
         ? null
-        : new ResizeObserver(() => {
-            const y = balonRef.current?.offsetHeight ?? 0;
-            setBalonYukseklik((onceki) => (onceki === y ? onceki : y));
-          });
+        : new ResizeObserver(olcumPlanla);
     if (balonRef.current) balonIzleyici?.observe(balonRef.current);
 
     return () => {
-      window.removeEventListener("scroll", konumuGuncelle, true);
-      window.removeEventListener("resize", konumuGuncelle);
-      window.visualViewport?.removeEventListener("resize", konumuGuncelle);
-      window.visualViewport?.removeEventListener("scroll", konumuGuncelle);
-      cancelAnimationFrame(cerceve);
+      window.removeEventListener("scroll", olcumPlanla, { capture: true });
+      window.removeEventListener("resize", olcumPlanla);
+      window.visualViewport?.removeEventListener("resize", olcumPlanla);
+      window.visualViewport?.removeEventListener("scroll", olcumPlanla);
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
       govdeIzleyici?.disconnect();
       balonIzleyici?.disconnect();
     };
-  }, [konumuGuncelle, olcumTetikleyici]);
+  }, [seciliAlan, konumuGuncelle, olcumTetikleyici]);
 
   if (!seciliAlan || !rect || !viewport) return null;
 

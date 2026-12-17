@@ -1174,6 +1174,11 @@
   min-width: 0;
 }
 
+.fatura-kart {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+
 .owner-shell .fatura-kart {
   display: flex;
   flex-direction: column;
