@@ -383,6 +383,7 @@ class _LandingTemplateCatalogState extends State<LandingTemplateCatalog> {
                     return GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
+                      addAutomaticKeepAlives: false,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossAxisCount,
                         mainAxisSpacing: 16,
@@ -398,11 +399,13 @@ class _LandingTemplateCatalogState extends State<LandingTemplateCatalog> {
                                 ? imageSet!.coverImages.first.imageUrl
                                 : null;
 
-                        return TemplateCard(
-                          category: cat,
-                          previewUrl: previewUrl,
-                          isLoading: _loadingKeys.contains(cat.key),
-                          onTap: () => _openTemplatePreview(cat),
+                        return RepaintBoundary(
+                          child: TemplateCard(
+                            category: cat,
+                            previewUrl: previewUrl,
+                            isLoading: _loadingKeys.contains(cat.key),
+                            onTap: () => _openTemplatePreview(cat),
+                          ),
                         );
                       },
                     );
@@ -434,6 +437,7 @@ class _ImageThumb extends StatelessWidget {
             width: 160,
             height: 120,
             fit: BoxFit.cover,
+            cacheWidth: 480,
             errorBuilder:
                 (_, __, ___) => Container(
                   width: 160,

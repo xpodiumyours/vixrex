@@ -103,6 +103,7 @@ class LandingHeroMockup extends StatelessWidget {
                           math.sin((animController.value + 0.3) * math.pi * 2) *
                               10,
                       child: _buildFloatingBadge(
+                        context,
                         activeProfile.badgeIcon,
                         activeProfile.accentColor,
                         activeProfile.badgeText,
@@ -116,6 +117,7 @@ class LandingHeroMockup extends StatelessWidget {
                           math.sin((animController.value + 0.6) * math.pi * 2) *
                               10,
                       child: _buildFloatingBadge(
+                        context,
                         activeProfile.secondaryBadgeIcon,
                         activeProfile.secondaryBadgeColor,
                         activeProfile.secondaryBadgeText,
@@ -149,50 +151,62 @@ class LandingHeroMockup extends StatelessWidget {
     );
   }
 
-  Widget _buildFloatingBadge(IconData icon, Color color, String text) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: AppColors.surface.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.28),
-              width: 1.2,
+  Widget _buildFloatingBadge(
+    BuildContext context,
+    IconData icon,
+    Color color,
+    String text,
+  ) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final sigma = disableAnimations ? 0.0 : 6.0;
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: AppColors.surface.withValues(
+          alpha: disableAnimations ? 0.96 : 0.94,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.28),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.2),
+              shape: BoxShape.circle,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 10,
-                offset: const Offset(0, 5),
-              ),
-            ],
+            child: Icon(icon, color: color, size: 15),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: 15),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                text,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                  color: AppColors.darkText,
-                ),
-              ),
-            ],
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+              color: AppColors.darkText,
+            ),
           ),
+        ],
+      ),
+    );
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          child: badge,
         ),
       ),
     );

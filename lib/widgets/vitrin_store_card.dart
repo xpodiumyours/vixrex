@@ -120,6 +120,7 @@ class VitrinStoreCard extends StatelessWidget {
                       Image.network(
                         store.shelfImageUrl,
                         fit: BoxFit.cover,
+                        cacheWidth: 640,
                         errorBuilder:
                             (context, error, stackTrace) =>
                                 _buildImagePlaceholder(categoryLabel),

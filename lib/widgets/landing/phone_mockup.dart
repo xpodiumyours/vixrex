@@ -85,6 +85,7 @@ class PhoneMockup extends StatelessWidget {
                                 Image.network(
                                   profile.coverImageUrl,
                                   fit: BoxFit.cover,
+                                  cacheWidth: 480,
                                   errorBuilder:
                                       (context, error, stackTrace) => Container(
                                         color: AppColors.bgLight,
@@ -498,6 +499,7 @@ class PhoneMockup extends StatelessWidget {
                                                       child: Image.network(
                                                         imageUrl,
                                                         fit: BoxFit.cover,
+                                                        cacheWidth: 240,
                                                         errorBuilder:
                                                             (
                                                               context,
