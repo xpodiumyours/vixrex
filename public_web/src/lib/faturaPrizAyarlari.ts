@@ -30,3 +30,7 @@ export function faturaPrizZamanSiniri(): number {
   const deger = Number(process.env.GEMINI_FATURA_TIMEOUT_MS ?? 30_000);
   return Number.isFinite(deger) && deger >= 10_000 && deger <= 300_000 ? deger : 30_000;
 }
+
+export function faturaSiteHaritasiAktifMi(): boolean {
+  return process.env.GEMINI_FATURA_SITEMAP_AKTIF?.trim() !== "0";
+}

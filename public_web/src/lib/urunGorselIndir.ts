@@ -21,6 +21,7 @@ export interface GorselIndirmeSecenekleri {
   maksimumBayt?: number;
   zamanAsimiMs?: number;
   bekle?: (ms: number) => Promise<void>;
+  accept?: string;
 }
 
 function yasakliIpv4OktetleriMi(a: number, b: number): boolean {
@@ -166,16 +167,16 @@ function guvenliRefererOlustur(kaynakSayfa?: string): string | undefined {
   return `${url.origin}/`;
 }
 
-function istekBasliklari(referer?: string): Record<string, string> {
+function istekBasliklari(referer?: string, accept?: string): Record<string, string> {
   const headers: Record<string, string> = {
-    accept: VARSAYILAN_ACCEPT,
+    accept: (accept ?? "").trim() || VARSAYILAN_ACCEPT,
     "user-agent": VARSAYILAN_USER_AGENT,
   };
   if (referer) headers.referer = referer;
   return headers;
 }
 
-async function indirUrunGorselBaytiTekil(
+export async function indirGuvenliHttpsBayti(
   adres: string,
   secenekler: GorselIndirmeSecenekleri = {},
 ): Promise<GorselIndirmeSonucu> {
@@ -183,6 +184,7 @@ async function indirUrunGorselBaytiTekil(
   const resolveHost = cozumleyiciSec(secenekler);
   const maksimumBayt = secenekler.maksimumBayt ?? MAX_PRODUCT_IMAGE_SOURCE_BYTES;
   const zamanAsimiMs = secenekler.zamanAsimiMs ?? VARSAYILAN_GORSEL_ZAMAN_ASIMI_MS;
+  const accept = secenekler.accept;
 
   let url: URL;
   try {
@@ -215,7 +217,7 @@ async function indirUrunGorselBaytiTekil(
         method: "GET",
         redirect: "manual",
         signal,
-        headers: istekBasliklari(aktifReferer),
+        headers: istekBasliklari(aktifReferer, accept),
       });
       if (yanit.status === 403 && aktifReferer) {
         await yanit.body?.cancel();
@@ -224,7 +226,7 @@ async function indirUrunGorselBaytiTekil(
           method: "GET",
           redirect: "manual",
           signal,
-          headers: istekBasliklari(undefined),
+          headers: istekBasliklari(undefined, accept),
         });
       }
       if (!YONLENDIRME_DURUMLARI.has(yanit.status)) break;
@@ -255,14 +257,14 @@ export async function indirUrunGorselBayti(
   adres: string,
   secenekler: GorselIndirmeSecenekleri = {},
 ): Promise<GorselIndirmeSonucu> {
-  let sonuc = await indirUrunGorselBaytiTekil(adres, secenekler);
+  let sonuc = await indirGuvenliHttpsBayti(adres, secenekler);
   if (!sonuc.tamam && sonuc.sebep === "erisilemedi" && sonuc.geciciHata === true) {
     if (secenekler.bekle) {
       await secenekler.bekle(250);
     } else {
       await new Promise<void>((resolve) => setTimeout(resolve, 250));
     }
-    sonuc = await indirUrunGorselBaytiTekil(adres, secenekler);
+    sonuc = await indirGuvenliHttpsBayti(adres, secenekler);
   }
   if (!sonuc.tamam) {
     return { tamam: false, sebep: sonuc.sebep };
