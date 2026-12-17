@@ -42,7 +42,7 @@ export function HeroSection({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#050B1A]/85 backdrop-blur-xl lp-yan-bosluk">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#050B1A]/90 backdrop-blur-md lp-yan-bosluk">
         {/* Top Nav — Flutter landing_hero_section.dart:189-363 ile parite */}
         <nav
           aria-label="Ana gezinme"

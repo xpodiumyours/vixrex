@@ -1304,10 +1304,11 @@ html:has(.owner-shell) {
 .lp-glass-panel {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.065) 0%, rgba(12, 22, 46, 0.78) 100%);
   border: 1px solid rgba(148, 163, 184, 0.15);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 20px 46px -18px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.09);
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+  contain: layout style;
 }
 
 .lp-glass-panel:hover {
@@ -1318,10 +1319,11 @@ html:has(.owner-shell) {
 .lp-glass-panel-primary {
   background: linear-gradient(155deg, rgba(20, 125, 255, 0.22) 0%, rgba(10, 24, 56, 0.90) 60%, rgba(5, 11, 26, 0.96) 100%);
   border: 1px solid rgba(56, 189, 248, 0.42);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 26px 64px -16px rgba(20, 125, 255, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+  contain: layout style;
 }
 
 .lp-glass-panel-primary:hover {
@@ -1334,9 +1336,9 @@ html:has(.owner-shell) {
 
 .lp-tilt-card {
   transform-style: preserve-3d;
-  will-change: transform;
   position: relative;
   overflow: hidden;
+  contain: layout style;
 }
 
 .lp-tilt-glare {
@@ -1412,9 +1414,8 @@ html:has(.owner-shell) {
     rgba(14, 165, 233, 0.48) 275deg,
     rgba(20, 125, 255, 0.55) 360deg
   );
-  filter: blur(56px);
+  filter: blur(32px);
   transform: translate(-50%, -50%);
-  will-change: transform;
   animation: lpSpinSlow 24s linear infinite;
 }
 
@@ -1430,7 +1431,6 @@ html:has(.owner-shell) {
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
   transform: translate(-50%, -50%);
-  will-change: transform;
   animation: lpSpinSlow 18s linear infinite;
 }
 

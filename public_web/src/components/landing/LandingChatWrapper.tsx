@@ -7,6 +7,47 @@ import { MascotFab } from "./MascotFab";
 import { HeroSection } from "./HeroSection";
 import type { MockupProfili } from "./mockupProfilleri";
 
+export function CihazVitriniSeridi({ slug, name }: { slug: string; name: string }) {
+  const [kapatildi, setKapatildi] = useState(false);
+  if (kapatildi) return null;
+  return (
+    <div
+      role="region"
+      aria-label="Mevcut vitrinin"
+      className="fixed inset-x-3 top-[74px] z-30 rounded-2xl border border-sky-400/30 bg-[#0A162E]/95 px-4 py-2.5 text-white shadow-[0_18px_44px_rgba(0,0,0,0.5)] backdrop-blur-md sm:inset-x-auto sm:right-4 sm:top-[76px] sm:w-[360px]"
+    >
+      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-bold text-sky-100">
+          <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+          Vitrinin bu cihazda hazır: <strong className="font-black text-white">{name}</strong>
+        </p>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/app"
+            className="rounded-lg bg-sky-500 px-3 py-1.5 text-[11px] font-black text-slate-950 transition hover:bg-sky-400"
+          >
+            Vitrinim
+          </Link>
+          <Link
+            href={`/v/${encodeURIComponent(slug)}?editor=1`}
+            className="rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/10"
+          >
+            Vitrinini aç
+          </Link>
+          <button
+            type="button"
+            aria-label="Kapat"
+            onClick={() => setKapatildi(true)}
+            className="rounded-lg border border-white/20 bg-white/5 px-2 py-1.5 text-[11px] font-bold leading-none text-white transition hover:bg-white/10"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Landing sayfasının client tarafı state yönetimi.
  *
@@ -31,7 +72,12 @@ export function LandingChatWrapper({
 
   useEffect(() => {
     let aktif = true;
+    let istekSuruyor = false;
+    let sayfaGizliydi = false;
+
     async function cihazVitrininiKontrolEt() {
+      if (istekSuruyor) return;
+      istekSuruyor = true;
       try {
         const res = await fetch("/api/owner-workspace/current", {
           cache: "no-store",
@@ -40,33 +86,47 @@ export function LandingChatWrapper({
         if (!aktif) return;
         if (res.ok) {
           const data = (await res.json()) as { store?: { slug?: string; name?: string } };
-          if (data.store?.slug) {
-            setCihazVitrini({
-              slug: data.store.slug,
-              name: data.store.name?.trim() || "Vitrinin",
-            });
+          const slug = data.store?.slug;
+          if (slug) {
+            const ad = data.store?.name?.trim() || "Vitrinin";
+            setCihazVitrini((mevcut) =>
+              mevcut && mevcut.slug === slug && mevcut.name === ad ? mevcut : { slug, name: ad },
+            );
             return;
           }
         }
         if (res.status === 404) {
-          setCihazVitrini(null);
+          setCihazVitrini((mevcut) => (mevcut === null ? mevcut : null));
         }
       } catch {
         // Ağ hatasında mevcut görünümü bozma.
+      } finally {
+        istekSuruyor = false;
       }
     }
+
     void cihazVitrininiKontrolEt();
-    const geriDonusteKontrolEt = () => {
-      if (document.visibilityState === "visible") {
+
+    const geriDonusteKontrolEt = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      void cihazVitrininiKontrolEt();
+    };
+    const gorunurlukDegisti = () => {
+      if (document.visibilityState === "hidden") {
+        sayfaGizliydi = true;
+        return;
+      }
+      if (sayfaGizliydi) {
+        sayfaGizliydi = false;
         void cihazVitrininiKontrolEt();
       }
     };
     window.addEventListener("pageshow", geriDonusteKontrolEt);
-    document.addEventListener("visibilitychange", geriDonusteKontrolEt);
+    document.addEventListener("visibilitychange", gorunurlukDegisti);
     return () => {
       aktif = false;
       window.removeEventListener("pageshow", geriDonusteKontrolEt);
-      document.removeEventListener("visibilitychange", geriDonusteKontrolEt);
+      document.removeEventListener("visibilitychange", gorunurlukDegisti);
     };
   }, []);
 
@@ -133,32 +193,7 @@ export function LandingChatWrapper({
   return (
     <>
       {cihazVitrini ? (
-        <div
-          role="region"
-          aria-label="Mevcut vitrinin"
-          className="border-b border-sky-400/30 bg-[#0A162E] px-4 py-2.5 text-white"
-        >
-          <div className="mx-auto flex w-full max-w-lp flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-bold text-sky-100">
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
-              Vitrinin bu cihazda hazır: <strong className="font-black text-white">{cihazVitrini.name}</strong>
-            </p>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/app"
-                className="rounded-lg bg-sky-500 px-3 py-1.5 text-[11px] font-black text-slate-950 transition hover:bg-sky-400"
-              >
-                Vitrinim
-              </Link>
-              <Link
-                href={`/v/${encodeURIComponent(cihazVitrini.slug)}?editor=1`}
-                className="rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/10"
-              >
-                Vitrinini aç
-              </Link>
-            </div>
-          </div>
-        </div>
+        <CihazVitriniSeridi slug={cihazVitrini.slug} name={cihazVitrini.name} />
       ) : null}
       <HeroSection
         profiller={profiller}
