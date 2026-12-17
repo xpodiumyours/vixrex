@@ -1,14 +1,14 @@
 {
   "schema_version": 3,
   "document_type": "vixrex_platform_connection_navigation",
-  "observed_on": "2026-12-09",
+  "observed_on": "2026-12-17",
   "founder_instruction_supremacy": true,
   "evidence_base": {
     "repository": "xpodiumyours/vixrex",
     "branch": "main",
-    "commit": "718b01b",
-    "short_commit": "718b01b",
-    "live_deployment_commit": "718b01b"
+    "commit": "0e1bf1ae",
+    "short_commit": "0e1bf1ae",
+    "live_deployment_commit": "0e1bf1ae"
   },
   "safety": {
     "repository_is_public": true,
@@ -83,9 +83,11 @@
       "endpoint_pattern": "https://generativelanguage.googleapis.com/v1beta/interactions",
       "native_tools": [
         "google_search",
-        "url_context",
-        "file_search (optional)"
+        "url_context"
       ],
+      "decision_model": "gemini-decision-1",
+      "max_output_tokens": 262144,
+      "max_continuation_hops": 8,
       "sdk_retry_strategy": "attempt-count-backoff",
       "code": "public_web/src/lib/faturaPriz.ts"
     },
@@ -116,21 +118,21 @@
     {
       "id": "invoice_orchestrator",
       "type": "code",
-      "name": "Fatura arka plan işlemi (tek geçiş @google/genai)",
+      "name": "Fatura arka plan işlemi (Long Decode 262144 + continuation_token, en fazla 8 tur)",
       "code": "public_web/src/lib/faturaArkaPlanIslemi.ts"
     },
     {
       "id": "invoice_draft_builder",
       "type": "code",
-      "name": "Paralel taslak + sharp + R2 / shelf-images",
-      "concurrency": 4,
+      "name": "Paralel taslak + sharp + R2 / shelf-images (>=10 satırda 12, <10 satırda 4 işçi, CAS kilidi)",
+      "concurrency": 12,
       "code": "public_web/src/lib/faturaOtomatikTaslakKaydi.ts"
     },
     {
       "id": "invoice_save_product",
       "type": "database_rpc",
-      "name": "save_invoice_product (beden/varyant kimliği)",
-      "code": "supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql"
+      "name": "save_invoice_product (kök model beden birleştirme)",
+      "code": "supabase/migrations/20261214140000_tek_kart_beden_birlestirme.sql"
     },
     {
       "id": "invoice_process_api",
@@ -148,12 +150,12 @@
       "id": "publish_invoice_product",
       "type": "database_rpc",
       "name": "publish_invoice_product",
-      "code": "supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql"
+      "code": "supabase/migrations/20261214140000_tek_kart_beden_birlestirme.sql"
     },
     {
       "id": "consumer_vitrin",
       "type": "experience",
-      "name": "Vixrex dijital vitrin ve sahip Vitrin Düzenle yüzeyi (/v/[slug])",
+      "name": "Vixrex dijital vitrin (/v/[slug] ISR 300s) ve sahip çalışma yüzeyi (/sahip-vitrin/[slug])",
       "code": "public_web/src/app/v/[slug]/ProductCatalog.tsx"
     },
     {
@@ -200,8 +202,8 @@
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY",
         "GEMINI_FATURA_MODEL",
+        "GEMINI_KARAR_MODEL",
         "GEMINI_FATURA_TIMEOUT_MS",
-        "GEMINI_FILE_SEARCH_STORE_NAMES",
         "GEMINI_FATURA_TALIMAT",
         "GEMINI_FATURA_EK_TALIMAT"
       ],
@@ -223,7 +225,7 @@
       "from": "invoice_draft_builder",
       "to": "invoice_save_product",
       "relation": "atomic_product_draft_save",
-      "evidence": "supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql"
+      "evidence": "supabase/migrations/20261214140000_tek_kart_beden_birlestirme.sql"
     },
     {
       "from": "invoice_publish_api",
@@ -278,7 +280,7 @@
         "google_gemini",
         "invoice_orchestrator"
       ],
-      "privilege": "official @google/genai Interactions API + Google Search/urlContext/fileSearch key",
+      "privilege": "official @google/genai Interactions API + Google Search/urlContext + Decisions API key",
       "secret": true
     },
     {
@@ -312,13 +314,21 @@
       "secret": false
     },
     {
-      "name": "GEMINI_FILE_SEARCH_STORE_NAMES",
+      "name": "GEMINI_KARAR_MODEL",
       "provider": "Google Gemini",
       "expected_location": "Vercel vixrex-public; local public_web/.env.local",
       "used_by": [
         "google_gemini"
       ],
-      "privilege": "optional comma-separated File Search store resource names",
+      "privilege": "optional image-decision model override (defaults to gemini-decision-1)",
+      "secret": false
+    },
+    {
+      "name": "GEMINI_FILE_SEARCH_STORE_NAMES",
+      "provider": "Google Gemini",
+      "expected_location": "Vercel vixrex-public; local public_web/.env.local",
+      "used_by": [],
+      "privilege": "reserved env name; excluded from invoice pipeline under Kural 38",
       "secret": false
     },
     {
@@ -390,7 +400,7 @@
       "public_web/src/app/api/fatura-yayinla/route.ts",
       "public_web/src/lib/googleMerchantLocalInventory.ts",
       "public_web/src/app/v/[slug]/ProductCatalog.tsx",
-      "supabase/migrations/20261209120000_el_yapimi_izin_ve_gtin_havuzu_sokumu.sql"
+      "supabase/migrations/20261214140000_tek_kart_beden_birlestirme.sql"
     ],
     "ssrf_and_r2_storage": [
       "public_web/src/lib/faturaGorsel.ts",
