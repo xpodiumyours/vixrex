@@ -12,6 +12,7 @@ import {
   GEMINI_INTERACTIONS_REVIZYON,
   faturaPrizAnahtari,
   faturaPrizZamanSiniri,
+  faturaSitemapAktifMi,
   geminiFaturaModeli,
   geminiInteractionsAdresi,
   geminiKararModeli,
@@ -19,7 +20,7 @@ import {
   geminiPrizAnahtari,
 } from "@/lib/faturaPrizAyarlari";
 
-export { GEMINI_INTERACTIONS_REVIZYON, faturaPrizAnahtari, faturaPrizZamanSiniri, geminiFaturaModeli, geminiInteractionsAdresi, geminiKararModeli, geminiPrizAktifMi, geminiPrizAnahtari };
+export { GEMINI_INTERACTIONS_REVIZYON, faturaPrizAnahtari, faturaPrizZamanSiniri, faturaSitemapAktifMi, geminiFaturaModeli, geminiInteractionsAdresi, geminiKararModeli, geminiPrizAktifMi, geminiPrizAnahtari };
 
 export const GOOGLE_ARAMA_SORGU_BIRIM_USD = 0.014;
 export const GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA = 5_000;
@@ -125,6 +126,61 @@ export const GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI = {
 } as const;
 
 export const GOOGLE_FATURA_URUN_KARTI_SEMASI = GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI;
+
+const FATURA_SATIR_13_ALANLARI = [
+  "row_id",
+  "title",
+  "brand",
+  "model",
+  "barcode",
+  "variant",
+  "size",
+  "quantity",
+  "unit",
+  "unit_price",
+  "category",
+  "short_description",
+  "official_domain",
+] as const;
+
+const FATURA_TAM_SATIR_SEMASI = GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI.properties.items.items;
+
+export const FATURA_ADIM1_JSON_SEMASI = {
+  type: "object",
+  additionalProperties: false,
+  required: ["subtotal_amount", "vat_amount", "total_amount", "manufacturers", "items"],
+  properties: {
+    subtotal_amount: GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI.properties.subtotal_amount,
+    vat_amount: GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI.properties.vat_amount,
+    total_amount: GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI.properties.total_amount,
+    manufacturers: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["brand", "official_domain"],
+        properties: {
+          brand: { type: "string" },
+          official_domain: {
+            type: ["string", "null"],
+            description: "Markanın resmî üretici alan adı veya kendi tek-marka resmî online mağaza alan adı (www olmadan); bulunamadıysa null.",
+          },
+        },
+      },
+    },
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [...FATURA_SATIR_13_ALANLARI],
+        properties: Object.fromEntries(
+          FATURA_SATIR_13_ALANLARI.map((alan) => [alan, FATURA_TAM_SATIR_SEMASI.properties[alan]]),
+        ),
+      },
+    },
+  },
+} as const;
 
 const GOOGLE_FATURA_URUN_KARTI_ISTEMI = [
   "Fatura veya irsaliye görsellerindeki ve PDF belgesindeki tüm satılabilir ürün kalemlerini ilk satırdan son satıra eksiksiz çıkar (row_id: \"1\"..\"N\") ve google_search ile url_context araçlarıyla üretici ürün kartlarını tek seferde oluştur.",
@@ -644,6 +700,266 @@ async function interactionOlusturVeIdAl(
   return { id, status: metinVeyaNull(veri?.status) ?? "in_progress" };
 }
 
+export const GOOGLE_FATURA_ADIM1_JSON_SEMASI = {
+  type: "object",
+  additionalProperties: false,
+  required: ["subtotal_amount", "vat_amount", "total_amount", "manufacturers", "items"],
+  properties: {
+    subtotal_amount: { type: ["number", "null"] },
+    vat_amount: { type: ["number", "null"] },
+    total_amount: { type: ["number", "null"] },
+    manufacturers: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["brand", "official_domain"],
+        properties: {
+          brand: { type: "string" },
+          official_domain: { type: ["string", "null"] },
+        },
+      },
+    },
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["row_id", "title", "brand", "model", "barcode", "variant", "size", "quantity", "unit", "unit_price", "category", "short_description", "official_domain"],
+        properties: {
+          row_id: { type: "string" },
+          title: { type: "string" },
+          brand: { type: ["string", "null"] },
+          model: { type: ["string", "null"] },
+          barcode: { type: ["string", "null"] },
+          variant: { type: ["string", "null"] },
+          size: { type: ["string", "null"] },
+          quantity: { type: ["number", "null"] },
+          unit: { type: ["string", "null"] },
+          unit_price: { type: ["number", "null"] },
+          category: { type: ["string", "null"] },
+          short_description: { type: ["string", "null"] },
+          official_domain: { type: ["string", "null"] },
+        },
+      },
+    },
+  },
+} as const;
+
+export interface GoogleFaturaAdim1Satir {
+  row_id: string;
+  title: string;
+  brand: string | null;
+  model: string | null;
+  barcode: string | null;
+  variant: string | null;
+  size: string | null;
+  quantity: number | null;
+  unit: string | null;
+  unit_price: number | null;
+  category: string | null;
+  short_description: string | null;
+  official_domain: string | null;
+}
+
+export interface GoogleFaturaAdim1Sonuc {
+  kartlar: GoogleFaturaAdim1Satir[];
+  markalar: Array<{ brand: string; official_domain: string | null }>;
+  malBedeli: number | null;
+  kdvTutari: number | null;
+  belgeToplami: number | null;
+}
+
+const GOOGLE_FATURA_ADIM1_ISTEMI = [
+  "Fatura veya irsaliye gorsellerindeki tum satilabilir urun kalemlerini ilk satirdan son satira eksiksiz cikar (row_id: \"1\"..\"N\").",
+  "Her marka icin yalniz 1 google_search ile resmi e-ticaret alan adini bul (official_domain).",
+  "Kural 32: Yalnizca urun adi, urun kodu, barkod, miktar ve birim alis fiyati cikarilir; tedarikci/toptanci unvani, VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarasi, seri, tarih/saat, irsaliye, ozel iskonto ve vade/dipnot gibi ticari sirlar asla cikarilmaz ve hicbir metin alanina yazilmaz.",
+  "KDV haric ara toplami subtotal_amount, KDV tutarini vat_amount ve genel toplami total_amount alanina yaz (yazmiyorsa null); alis fiyatini title veya short_description icine yazma.",
+].join("\n");
+
+const GOOGLE_FATURA_ADIM1_GIRIS_METNI = "Belgedeki tum satilabilir urun satirlarini eksiksiz oku ve sistem talimatindaki kurallara uyarak JSON semasina uygun cikti ver.";
+
+export async function googleFaturaAdim1InteractionBaslat(
+  fotograflar: string | string[],
+  fetcher?: typeof fetch,
+): Promise<{ interactionId: string; status: string }> {
+  const liste = (Array.isArray(fotograflar) ? fotograflar : [fotograflar]).map((d) => (typeof d === "string" ? d.trim() : "")).filter(Boolean);
+  if (!liste.length) throw new Error("FOTOGRAFTA_YAZI_YOK");
+  const { id, status } = await interactionOlusturVeIdAl(
+    {
+      model: geminiFaturaModeli(),
+      background: true,
+      store: true,
+      system_instruction: GOOGLE_FATURA_ADIM1_ISTEMI,
+      input: [{ type: "text", text: GOOGLE_FATURA_ADIM1_GIRIS_METNI }, ...liste.map(dataUrlToInteractionPart)],
+      tools: [{ type: "google_search" }],
+      generation_config: { max_output_tokens: 262144 },
+      response_format: { type: "text", mime_type: "application/json", schema: GOOGLE_FATURA_ADIM1_JSON_SEMASI },
+    },
+    "adim1-baslatma",
+    fetcher,
+  );
+  return { interactionId: id, status };
+}
+
+export function googleFaturaAdim1YanitiniAyristir(hamMetin: string): GoogleFaturaAdim1Sonuc {
+  const cozulen = jsonNesnesiniCoz(hamMetin);
+  const hamItems = Array.isArray(cozulen?.items) ? cozulen.items : [];
+  const hamMarkalar = Array.isArray(cozulen?.manufacturers) ? cozulen.manufacturers : [];
+  const markalar = hamMarkalar.flatMap((m) => {
+    if (!m || typeof m !== "object" || Array.isArray(m)) return [];
+    const kayit = m as Record<string, unknown>;
+    const brand = temizMetinVeyaNull(kayit.brand);
+    if (!brand) return [];
+    const officialDomain = (alanAdiCikar(kayit.official_domain) || null);
+    return [{ brand, official_domain: officialDomain }];
+  });
+  const kartlar: GoogleFaturaAdim1Satir[] = [];
+  hamItems.forEach((hamItem, sira) => {
+    if (!hamItem || typeof hamItem !== "object" || Array.isArray(hamItem)) return;
+    const temiz = kural32NesneTemizle(hamItem as Record<string, unknown>);
+    const title = temizMetinVeyaNull(temiz.title);
+    if (!title) return;
+    const officialDomain = alanAdiCikar(temiz.official_domain) || null;
+    kartlar.push({
+      row_id: metinVeyaNull(temiz.row_id) ?? String(sira + 1),
+      title,
+      brand: temizMetinVeyaNull(temiz.brand),
+      model: temizUrunKoduVeyaNull(temiz.model),
+      barcode: guvenliBarkodTemizle(temiz.barcode),
+      variant: temizMetinVeyaNull(temiz.variant),
+      size: temizMetinVeyaNull(temiz.size),
+      quantity: typeof temiz.quantity === "number" && Number.isFinite(temiz.quantity) ? temiz.quantity : null,
+      unit: temizMetinVeyaNull(temiz.unit),
+      unit_price: typeof temiz.unit_price === "number" && Number.isFinite(temiz.unit_price) && temiz.unit_price >= 0 ? temiz.unit_price : null,
+      category: temizMetinVeyaNull(temiz.category),
+      short_description: temizMetinVeyaNull(temiz.short_description),
+      official_domain: officialDomain,
+    });
+  });
+  return {
+    kartlar,
+    markalar,
+    malBedeli: tutarVeyaNull(cozulen?.subtotal_amount),
+    kdvTutari: tutarVeyaNull(cozulen?.vat_amount),
+    belgeToplami: tutarVeyaNull(cozulen?.total_amount),
+  };
+}
+
+export const GOOGLE_FATURA_SITEMAP_ESLESTIRME_SEMASI = {
+  type: "object",
+  additionalProperties: false,
+  required: ["matches"],
+  properties: {
+    matches: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["row_id", "katalog_no"],
+        properties: {
+          row_id: { type: "string" },
+          katalog_no: { type: "number" },
+        },
+      },
+    },
+  },
+} as const;
+
+export interface GoogleFaturaSitemapEslesmesi {
+  row_id: string;
+  katalog_no: number;
+}
+
+const GOOGLE_FATURA_SITEMAP_ISTEMI = [
+  "Asagidaki fatura satirlarini verilen sitemap adaylariyla eslestir.",
+  "Yalnizca kesin eslesenleri dondur; emin degilsen eslestirme yapma.",
+  "Her eslesme icin satirdaki row_id ve aday listesindeki katalog_no degerini ver.",
+  "Cikti yalnizca JSON olsun.",
+].join("\n");
+
+export async function googleFaturaSitemapEslestirmeBaslat(
+  satirlar: ReadonlyArray<GoogleFaturaAdim1Satir>,
+  sitemapKatalogListesi: ReadonlyArray<{ katalog_no: number; loc: string; image_urls: string[]; brand?: string }>,
+  fetcher?: typeof fetch,
+): Promise<{ interactionId: string; status: string }> {
+  const giris = JSON.stringify({ satirlar, adaylar: sitemapKatalogListesi });
+  const { id, status } = await interactionOlusturVeIdAl(
+    {
+      model: geminiFaturaModeli(),
+      background: true,
+      store: true,
+      system_instruction: GOOGLE_FATURA_SITEMAP_ISTEMI,
+      input: [{ type: "text", text: giris }],
+      generation_config: { max_output_tokens: 262144 },
+      response_format: { type: "text", mime_type: "application/json", schema: GOOGLE_FATURA_SITEMAP_ESLESTIRME_SEMASI },
+    },
+    "sitemap-eslestirme",
+    fetcher,
+  );
+  return { interactionId: id, status };
+}
+
+export function googleFaturaSitemapEslestirmeAyristir(hamMetin: string): GoogleFaturaSitemapEslesmesi[] {
+  const cozulen = jsonNesnesiniCoz(hamMetin);
+  const hamMatches = Array.isArray(cozulen?.matches) ? cozulen.matches : [];
+  const sonuc: GoogleFaturaSitemapEslesmesi[] = [];
+  for (const m of hamMatches) {
+    if (!m || typeof m !== "object" || Array.isArray(m)) continue;
+    const kayit = m as Record<string, unknown>;
+    const rowId = metinVeyaNull(kayit.row_id);
+    const katalogNo = typeof kayit.katalog_no === "number" && Number.isFinite(kayit.katalog_no) ? Math.trunc(kayit.katalog_no) : NaN;
+    if (!rowId || !Number.isFinite(katalogNo) || katalogNo <= 0) continue;
+    sonuc.push({ row_id: rowId, katalog_no: katalogNo });
+  }
+  return sonuc;
+}
+
+export interface GoogleFaturaYedekAramaSatiri {
+  row_id: string;
+  title: string;
+  brand: string | null;
+  model: string | null;
+  barcode: string | null;
+  variant: string | null;
+  size: string | null;
+  quantity: number | null;
+  unit: string | null;
+  unit_price: number | null;
+  category: string | null;
+  short_description: string | null;
+  official_domain: string | null;
+}
+
+const GOOGLE_FATURA_YEDEK_ARAMA_ISTEMI = [
+  "Asagidaki fatura satirlari icin resmi urun sayfasi ve gercek urun gorseli bul.",
+  "Yalnizca google_search ve url_context ile dogruladigin resmi uretici veya markanin kendi resmi tek-marka online magazasini kullan.",
+  "Cikti JSON semasina uymali; eksik satirlar icin official_product_url null ve image_urls [] don.",
+  "Kural 32: Ticari sir alanlarini asla cikarma.",
+].join("\n");
+
+export async function googleFaturaYedekAramaBaslat(
+  eksikSatirlar: ReadonlyArray<GoogleFaturaYedekAramaSatiri>,
+  fetcher?: typeof fetch,
+): Promise<{ interactionId: string; status: string }> {
+  const giris = JSON.stringify({ items: eksikSatirlar });
+  const { id, status } = await interactionOlusturVeIdAl(
+    {
+      model: geminiFaturaModeli(),
+      background: true,
+      store: true,
+      system_instruction: GOOGLE_FATURA_YEDEK_ARAMA_ISTEMI,
+      input: [{ type: "text", text: giris }],
+      tools: [{ type: "google_search" }, { type: "url_context" }],
+      generation_config: { max_output_tokens: 262144 },
+      response_format: { type: "text", mime_type: "application/json", schema: GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI },
+    },
+    "yedek-arama",
+    fetcher,
+  );
+  return { interactionId: id, status };
+}
+
 export async function googleFaturaInteractionBaslat(
   fotograflar: string | string[],
   fetcher?: typeof fetch,
@@ -665,6 +981,36 @@ export async function googleFaturaInteractionBaslat(
     fetcher,
   );
   return { interactionId: id, status };
+}
+
+export interface FaturaAdim1Satiri {
+  row_id: string;
+  title: string;
+  brand: string | null;
+  model: string | null;
+  barcode: string | null;
+  variant: string | null;
+  size: string | null;
+  quantity: number | null;
+  unit: string | null;
+  unit_price: number | null;
+  category: string | null;
+  short_description: string | null;
+  official_domain: string | null;
+}
+
+export interface FaturaAdim1Sonucu {
+  malBedeli: number | null;
+  kdvTutari: number | null;
+  belgeToplami: number | null;
+  markalar: Array<{ brand: string; official_domain: string | null }>;
+  satirlar: FaturaAdim1Satiri[];
+}
+
+export interface FaturaSitemapKatalogAdayi {
+  katalog_no: number;
+  url: string;
+  image_urls: string[];
 }
 
 export async function googleFaturaContinuationDevamBaslat(

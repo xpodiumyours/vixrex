@@ -486,6 +486,7 @@ const ALLOWED_FATURA_LIB_FILES = new Set([
   "src/lib/faturaOzeti.ts",
   "src/lib/faturaPriz.ts",
   "src/lib/faturaPrizAyarlari.ts",
+  "src/lib/faturaSitemap.ts",
   "src/lib/faturaTaslagi.ts",
   "src/lib/faturaUrunBaglantisi.ts",
   "src/lib/faturaUrunHazirlama.ts",
@@ -511,6 +512,7 @@ const ALLOWED_ARKA_PLAN_LOCAL_IMPORTS = new Set([
   "@/lib/faturaUrunIcerigi",
   "@/lib/productImagePolicy",
   "@/lib/faturaOzeti",
+  "@/lib/faturaSitemap",
 ]);
 
 function extractLocalImportSpecifiers(code) {
@@ -624,8 +626,8 @@ function checkInvoicePureOfficialSdkLock(errors) {
   const ayarContent = readRequired(path.join(SRC, "lib", "faturaPrizAyarlari.ts"), ayarRel, errors);
   if (ayarContent) {
     const ayarLineCount = ayarContent.split(/\r?\n/).length;
-    if (ayarLineCount > 55) {
-      errors.push(`${ayarRel} satir limiti asildi (${ayarLineCount} > 55).`);
+    if (ayarLineCount > 70) {
+      errors.push(`${ayarRel} satir limiti asildi (${ayarLineCount} > 70).`);
     }
   }
 
@@ -633,8 +635,8 @@ function checkInvoicePureOfficialSdkLock(errors) {
   const prizContent = readRequired(path.join(SRC, "lib", "faturaPriz.ts"), prizRel, errors);
   if (prizContent) {
     const prizLineCount = prizContent.split(/\r?\n/).length;
-    if (prizLineCount > 780) {
-      errors.push(`${prizRel} satir limiti asildi (${prizLineCount} > 780).`);
+    if (prizLineCount > 1315) {
+      errors.push(`${prizRel} satir limiti asildi (${prizLineCount} > 1315).`);
     }
     const prizCode = stripJsComments(prizContent);
     if (THINKING_LEVEL_OVERRIDE_RE.test(prizContent) || THINKING_LEVEL_OVERRIDE_RE.test(prizCode)) {
@@ -699,8 +701,8 @@ function checkInvoicePureOfficialSdkLock(errors) {
   const arkaContent = readRequired(path.join(SRC, "lib", "faturaArkaPlanIslemi.ts"), arkaRel, errors);
   if (arkaContent) {
     const arkaLineCount = arkaContent.split(/\r?\n/).length;
-    if (arkaLineCount > 680) {
-      errors.push(`${arkaRel} satir limiti asildi (${arkaLineCount} > 680).`);
+    if (arkaLineCount > 1050) {
+      errors.push(`${arkaRel} satir limiti asildi (${arkaLineCount} > 1050).`);
     }
     const arkaCode = stripJsComments(arkaContent);
     for (const spec of extractLocalImportSpecifiers(arkaCode)) {

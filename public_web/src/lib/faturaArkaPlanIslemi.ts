@@ -2,17 +2,25 @@ import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 import {
+  faturaSitemapAktifMi,
   geminiPrizAnahtari,
+  googleFaturaAdim1InteractionBaslat,
+  googleFaturaAdim1YanitiniAyristir,
   googleFaturaContinuationDevamBaslat,
   googleFaturaInteractionBaslat,
   googleFaturaInteractionDurumOku,
   googleFaturaInteractionSil,
   googleFaturaKullanimBirlestir,
+  googleFaturaSitemapEslestirmeAyristir,
+  googleFaturaSitemapEslestirmeBaslat,
   googleFaturaYanitiniAyristir,
+  googleFaturaYedekAramaBaslat,
+  type GoogleFaturaAdim1Sonuc,
   type GoogleFaturaCanliIzleme,
   type GoogleFaturaKullanim,
   type GoogleFaturaUrunKarti,
 } from "@/lib/faturaPriz";
+import { markaSitemapAdaylariniTopla, type SitemapUrunAdayi } from "@/lib/faturaSitemap";
 import { islemKaydet } from "@/lib/faturaIslemKaydi";
 import { islemiYukle } from "@/lib/faturaIslemOku";
 import {
@@ -28,7 +36,7 @@ import {
   faturaBedenGrupAnahtari,
   renkBedenImzasi,
 } from "@/lib/faturaKokModel";
-import { kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
+import { gorselAdaylariniSuz, kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { FATURA_MAKS_RESMI_GORSEL } from "@/lib/productImagePolicy";
 import {
@@ -266,6 +274,10 @@ function temizDiscoveryTemeli(discoveryState: Record<string, unknown>): Record<s
   delete kopya.googleOncekiInteractionIdler;
   delete kopya.googleContinuationSayisi;
   delete kopya.googleKayitKiraBitis;
+  delete kopya.faturaAsama;
+  delete kopya.araSatirlar;
+  delete kopya.sitemapKatalogHaritasi;
+  delete kopya.adim2aKartlar;
   return kopya;
 }
 
@@ -442,6 +454,160 @@ async function googleArkaPlanHatasiYaz(
   );
 }
 
+function adim1SatiriniKartaCevir(satir: GoogleFaturaAdim1Sonuc["kartlar"][number]): GoogleFaturaUrunKarti {
+  return {
+    row_id: satir.row_id,
+    title: satir.title,
+    brand: satir.brand,
+    model: satir.model,
+    barcode: satir.barcode,
+    variant: satir.variant,
+    size: satir.size,
+    quantity: satir.quantity,
+    unit: satir.unit,
+    unit_price: satir.unit_price,
+    category: satir.category,
+    short_description: satir.short_description,
+    official_domain: satir.official_domain,
+    official_product_url: null,
+    selected_image_url: null,
+    image_urls: [],
+    grounding_sources: [],
+  };
+}
+
+function sitemapAdayListesiOlustur(
+  araSatirlar: GoogleFaturaAdim1Sonuc["kartlar"],
+  sitemapHaritasi: Record<string, SitemapUrunAdayi[]>,
+): Array<{ katalog_no: number; loc: string; image_urls: string[]; brand: string }> {
+  const sonuc: Array<{ katalog_no: number; loc: string; image_urls: string[]; brand: string }> = [];
+  const markalar = [...new Set(araSatirlar.map((s) => (s.brand ?? "").trim().toLocaleLowerCase("tr-TR")).filter(Boolean))];
+  for (const marka of markalar) {
+    const domain = (araSatirlar.find((s) => (s.brand ?? "").trim().toLocaleLowerCase("tr-TR") === marka)?.official_domain ?? "").trim().toLowerCase();
+    const anahtar = `${(araSatirlar.find((s) => (s.brand ?? "").trim().toLocaleLowerCase("tr-TR") === marka)?.brand ?? "").trim()}||${domain}`;
+    const adaylar = sitemapHaritasi[anahtar] ?? [];
+    for (const aday of adaylar) {
+      sonuc.push({ katalog_no: aday.katalog_no, loc: aday.loc, image_urls: aday.image_urls, brand: marka });
+    }
+  }
+  return sonuc;
+}
+
+function sitemapHaritasiniKaydaHazirla(harita: Map<string, SitemapUrunAdayi[]>): Record<string, SitemapUrunAdayi[]> {
+  const obj: Record<string, SitemapUrunAdayi[]> = {};
+  for (const [k, v] of harita.entries()) obj[k] = v;
+  return obj;
+}
+
+function sitemapEslesmeleriniKartlaraUygula(args: {
+  araSatirlar: GoogleFaturaAdim1Sonuc["kartlar"];
+  eslesmeler: Array<{ row_id: string; katalog_no: number }>;
+  sitemapHaritasi: Record<string, SitemapUrunAdayi[]>;
+}): { tamamlananKartlar: GoogleFaturaUrunKarti[]; eksikSatirlar: GoogleFaturaAdim1Sonuc["kartlar"] } {
+  const adayDuz = new Map<string, SitemapUrunAdayi>();
+  for (const [anahtar, adaylar] of Object.entries(args.sitemapHaritasi)) {
+    const brand = anahtar.split("||")[0]?.trim().toLocaleLowerCase("tr-TR") ?? "";
+    for (const aday of adaylar) adayDuz.set(`${brand}||${aday.katalog_no}`, aday);
+  }
+  const eslesmeMap = new Map<string, number>();
+  for (const e of args.eslesmeler) {
+    if (!eslesmeMap.has(e.row_id)) eslesmeMap.set(e.row_id, e.katalog_no);
+  }
+  const tamamlananKartlar: GoogleFaturaUrunKarti[] = [];
+  const eksikSatirlar: GoogleFaturaAdim1Sonuc["kartlar"] = [];
+  for (const satir of args.araSatirlar) {
+    const katalogNo = eslesmeMap.get(satir.row_id);
+    const brandKey = (satir.brand ?? "").trim().toLocaleLowerCase("tr-TR");
+    const aday = typeof katalogNo === "number" ? adayDuz.get(`${brandKey}||${katalogNo}`) : undefined;
+    const loc = aday ? kanonikUrunSayfasiUrl(aday.loc)?.tamUrl ?? "" : "";
+    const imageUrls = aday ? gorselAdaylariniSuz({ adaylar: aday.image_urls, ustSinir: FATURA_MAKS_RESMI_GORSEL }) : [];
+    if (loc && imageUrls.length > 0) {
+      tamamlananKartlar.push({
+        ...adim1SatiriniKartaCevir(satir),
+        official_product_url: loc,
+        selected_image_url: imageUrls[0] ?? null,
+        image_urls: imageUrls,
+        grounding_sources: [loc],
+      });
+    } else {
+      eksikSatirlar.push(satir);
+    }
+  }
+  return { tamamlananKartlar, eksikSatirlar };
+}
+
+function gorselAdaylariniSuzYerel(args: { adaylar: unknown[]; ustSinir: number }): string[] {
+  return gorselAdaylariniSuz({ adaylar: args.adaylar, ustSinir: args.ustSinir });
+}
+
+async function interactionDurumunuCoz(args: {
+  admin: SupabaseClient;
+  storeId: string;
+  islemKimligi: string;
+  discoveryState: Record<string, unknown>;
+  interactionId: string;
+  oncekiMetin: string;
+  oncekiKullanim: GoogleFaturaKullanim | null;
+  oncekiIdler: string[];
+  continuationSayisi: number;
+}): Promise<
+  | { tur: "bekle"; yanit: Record<string, unknown> }
+  | { tur: "hata"; kod: string }
+  | { tur: "tamam"; metin: string; kullanim: GoogleFaturaKullanim; urlContextSayfaSayisi: number; ham: ReturnType<typeof googleFaturaYanitiniAyristir> }
+> {
+  const { admin, storeId, islemKimligi, discoveryState, interactionId, oncekiMetin, oncekiKullanim, oncekiIdler, continuationSayisi } = args;
+  const durum = await googleFaturaInteractionDurumOku(interactionId);
+  if (durum.durum === "in_progress") {
+    return { tur: "bekle", yanit: bekleyenFaturaYaniti(islemKimligi, "okunuyor", undefined, undefined, undefined, durum.izleme) };
+  }
+  if (durum.durum === "failed") {
+    const hataKodu = /^[A-Z_]{1,96}$/.test(durum.hata) ? durum.hata : "OKUYUCU_ISLEMI_TAMAMLANMADI";
+    return { tur: "hata", kod: hataKodu };
+  }
+  if (durum.durum === "requires_continuation") {
+    if (continuationSayisi >= MAKS_CONTINUATION_HOP_SAYISI) {
+      return { tur: "hata", kod: "OKUYUCU_ISLEMI_TAMAMLANMADI" };
+    }
+    let yeni: { id: string; status: string };
+    try {
+      yeni = await googleFaturaContinuationDevamBaslat(interactionId, durum.continuationToken);
+    } catch (hata) {
+      const kod = hata instanceof Error ? hata.message : "OKUYUCU_CEVAP_VERMEDI";
+      if (kod === "OKUYUCU_EKSIK_CEVAP") return { tur: "hata", kod };
+      throw hata;
+    }
+    const birikmisKullanim = oncekiKullanim ? googleFaturaKullanimBirlestir(oncekiKullanim, durum.kullanim) : durum.kullanim;
+    const { data: casSatiri, error: casHatasi } = await admin
+      .from("invoice_jobs")
+      .update({
+        discovery_state: {
+          ...discoveryState,
+          googleInteractionId: yeni.id,
+          googleInteractionStatus: yeni.status === "queued" ? "queued" : "in_progress",
+          googleOncekiMetin: oncekiMetin + durum.araMetin,
+          googleBirikmisKullanim: birikmisKullanim,
+          googleOncekiInteractionIdler: [...new Set([...oncekiIdler, interactionId])],
+          googleContinuationSayisi: continuationSayisi + 1,
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", islemKimligi)
+      .eq("store_id", storeId)
+      .eq("ingest_complete", false)
+      .eq("discovery_state->>googleInteractionId", interactionId)
+      .select("id")
+      .maybeSingle();
+    if (casHatasi || !casSatiri?.id) await googleFaturaInteractionSil(yeni.id);
+    return { tur: "bekle", yanit: bekleyenFaturaYaniti(islemKimligi, "okunuyor", undefined, undefined, undefined, durum.izleme) };
+  }
+  const birikmisKullanim = oncekiKullanim ? googleFaturaKullanimBirlestir(oncekiKullanim, durum.kullanim) : durum.kullanim;
+  const metin = oncekiMetin ? oncekiMetin + durum.metin : durum.metin;
+  const ham = oncekiMetin
+    ? googleFaturaYanitiniAyristir(metin)
+    : { kartlar: durum.kartlar, malBedeli: durum.malBedeli, kdvTutari: durum.kdvTutari, belgeToplami: durum.belgeToplami };
+  return { tur: "tamam", metin, kullanim: birikmisKullanim, urlContextSayfaSayisi: durum.urlContextSayfaSayisi, ham };
+}
+
 export async function faturayiArkaPlanaGonder(
   admin: SupabaseClient,
   storeId: string,
@@ -469,14 +635,19 @@ export async function faturayiArkaPlanaGonder(
       return mevcutIs.id;
     }
 
-    const { interactionId, status: baslangicDurumu } = await googleFaturaInteractionBaslat(goruntu);
+    const baslat = faturaSitemapAktifMi()
+      ? await googleFaturaAdim1InteractionBaslat(goruntu)
+      : await googleFaturaInteractionBaslat(goruntu);
+    const interactionId = "interactionId" in baslat ? baslat.interactionId : (baslat as { interactionId: string }).interactionId;
+    const baslangicDurumu = baslat.status;
     acilanInteractionId = interactionId;
     const simdi = new Date().toISOString();
-    const yeniDiscovery = {
+    const yeniDiscovery: Record<string, unknown> = {
       googleInteractionId: interactionId,
       googleInteractionStatus: baslangicDurumu === "queued" ? "queued" : "in_progress",
       googleInteractionBaslangic: simdi,
     };
+    if (faturaSitemapAktifMi()) yeniDiscovery.faturaAsama = "ocr_marka";
 
     if (typeof mevcutIs?.id === "string" && mevcutIs.id) {
       const { data: guncelIs, error: guncellemeHatasi } = await admin
@@ -553,11 +724,85 @@ export async function arkaPlanFaturaSonucunuAl(
     typeof discoveryState.googleContinuationSayisi === "number" && Number.isFinite(discoveryState.googleContinuationSayisi)
       ? Math.max(0, Math.trunc(discoveryState.googleContinuationSayisi))
       : 0;
+  const faturaAsama = typeof discoveryState.faturaAsama === "string" ? discoveryState.faturaAsama : "";
 
   const tumInteractionlariSil = async () => {
     const tekilIdler = [...new Set([...oncekiIdler, interactionId].filter(Boolean))];
     await Promise.all(tekilIdler.map((id) => googleFaturaInteractionSil(id)));
   };
+
+  if (!faturaAsama) {
+    const durum = await googleFaturaInteractionDurumOku(interactionId);
+    if (durum.durum === "in_progress") {
+      return bekleyenFaturaYaniti(islemKimligi, "okunuyor", undefined, undefined, undefined, durum.izleme);
+    }
+    if (durum.durum === "failed") {
+      const hataKodu = /^[A-Z_]{1,96}$/.test(durum.hata) ? durum.hata : "OKUYUCU_ISLEMI_TAMAMLANMADI";
+      await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), hataKodu);
+      await tumInteractionlariSil();
+      throw new Error(hataKodu);
+    }
+    if (durum.durum === "requires_continuation") {
+      if (continuationSayisi >= MAKS_CONTINUATION_HOP_SAYISI) {
+        await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), "OKUYUCU_ISLEMI_TAMAMLANMADI");
+        await tumInteractionlariSil();
+        throw new Error("OKUYUCU_ISLEMI_TAMAMLANMADI");
+      }
+      let yeni: { id: string; status: string };
+      try {
+        yeni = await googleFaturaContinuationDevamBaslat(interactionId, durum.continuationToken);
+      } catch (hata) {
+        const kod = hata instanceof Error ? hata.message : "OKUYUCU_CEVAP_VERMEDI";
+        if (kod === "OKUYUCU_EKSIK_CEVAP") {
+          await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), kod);
+          await tumInteractionlariSil();
+        }
+        throw hata;
+      }
+      const birikmisKullanim = oncekiKullanim ? googleFaturaKullanimBirlestir(oncekiKullanim, durum.kullanim) : durum.kullanim;
+      const { data: casSatiri, error: casHatasi } = await admin
+        .from("invoice_jobs")
+        .update({
+          discovery_state: {
+            ...discoveryState,
+            googleInteractionId: yeni.id,
+            googleInteractionStatus: yeni.status === "queued" ? "queued" : "in_progress",
+            googleOncekiMetin: oncekiMetin + durum.araMetin,
+            googleBirikmisKullanim: birikmisKullanim,
+            googleOncekiInteractionIdler: [...new Set([...oncekiIdler, interactionId])],
+            googleContinuationSayisi: continuationSayisi + 1,
+          },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", islemKimligi)
+        .eq("store_id", storeId)
+        .eq("ingest_complete", false)
+        .eq("discovery_state->>googleInteractionId", interactionId)
+        .select("id")
+        .maybeSingle();
+      if (casHatasi || !casSatiri?.id) await googleFaturaInteractionSil(yeni.id);
+      return bekleyenFaturaYaniti(islemKimligi, "okunuyor", undefined, undefined, undefined, durum.izleme);
+    }
+    const cozulmus = oncekiMetin
+      ? googleFaturaYanitiniAyristir(oncekiMetin + durum.metin)
+      : { kartlar: durum.kartlar, malBedeli: durum.malBedeli, kdvTutari: durum.kdvTutari, belgeToplami: durum.belgeToplami };
+    const birikmisKullanim = oncekiKullanim ? googleFaturaKullanimBirlestir(oncekiKullanim, durum.kullanim) : durum.kullanim;
+    if (!cozulmus.kartlar.length) {
+      await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), "FOTOGRAFTA_YAZI_YOK");
+      await tumInteractionlariSil();
+      throw new Error("FOTOGRAFTA_YAZI_YOK");
+    }
+    return googleKartlariniDogrudanKaydet({
+      admin, storeId, slug, islemKimligi, parmakIzi,
+      discoveryState: {
+        ...discoveryState,
+        belgeMalBedeli: cozulmus.malBedeli ?? discoveryState.belgeMalBedeli ?? null,
+        belgeKdvTutari: cozulmus.kdvTutari ?? discoveryState.belgeKdvTutari ?? null,
+        belgeToplami: cozulmus.belgeToplami ?? discoveryState.belgeToplami ?? null,
+      },
+      interactionId, oncekiIdler, kartlar: cozulmus.kartlar, kullanim: birikmisKullanim,
+    });
+  }
 
   const durum = await googleFaturaInteractionDurumOku(interactionId);
   if (durum.durum === "in_progress") {
@@ -569,7 +814,6 @@ export async function arkaPlanFaturaSonucunuAl(
     await tumInteractionlariSil();
     throw new Error(hataKodu);
   }
-
   if (durum.durum === "requires_continuation") {
     if (continuationSayisi >= MAKS_CONTINUATION_HOP_SAYISI) {
       await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), "OKUYUCU_ISLEMI_TAMAMLANMADI");
@@ -608,48 +852,155 @@ export async function arkaPlanFaturaSonucunuAl(
       .eq("discovery_state->>googleInteractionId", interactionId)
       .select("id")
       .maybeSingle();
-
     if (casHatasi || !casSatiri?.id) await googleFaturaInteractionSil(yeni.id);
     return bekleyenFaturaYaniti(islemKimligi, "okunuyor", undefined, undefined, undefined, durum.izleme);
   }
 
-  const cozulmus = oncekiMetin
-    ? googleFaturaYanitiniAyristir(oncekiMetin + durum.metin)
-    : { kartlar: durum.kartlar, malBedeli: durum.malBedeli, kdvTutari: durum.kdvTutari, belgeToplami: durum.belgeToplami };
   const birikmisKullanim = oncekiKullanim ? googleFaturaKullanimBirlestir(oncekiKullanim, durum.kullanim) : durum.kullanim;
+  const hamMetin = oncekiMetin ? oncekiMetin + durum.metin : durum.metin;
 
-  if (!cozulmus.kartlar.length) {
-    await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), "FOTOGRAFTA_YAZI_YOK");
-    await tumInteractionlariSil();
-    throw new Error("FOTOGRAFTA_YAZI_YOK");
-  }
-  return googleKartlariniDogrudanKaydet({
-    admin,
-    storeId,
-    slug,
-    islemKimligi,
-    parmakIzi,
-    discoveryState: {
+  if (faturaAsama === "ocr_marka") {
+    const adim1 = googleFaturaAdim1YanitiniAyristir(hamMetin);
+    if (!adim1.kartlar.length) {
+      await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), "FOTOGRAFTA_YAZI_YOK");
+      await tumInteractionlariSil();
+      throw new Error("FOTOGRAFTA_YAZI_YOK");
+    }
+    const araSatirlar = adim1.kartlar;
+    const markaAdaylari = adim1.markalar.filter((m) => m.official_domain).map((m) => ({ brand: m.brand, official_domain: m.official_domain as string }));
+    const markaEksikTamamla = [...new Map(
+      araSatirlar
+        .filter((s) => (s.brand ?? "").trim() && (s.official_domain ?? "").trim())
+        .map((s) => [`${(s.brand ?? "").trim().toLocaleLowerCase("tr-TR")}||${(s.official_domain ?? "").trim().toLowerCase()}`, { brand: (s.brand ?? "").trim(), official_domain: (s.official_domain ?? "").trim() }] as const)
+    ).values()];
+    const tumMarkalar = [...new Map([...markaAdaylari, ...markaEksikTamamla].map((m) => [`${m.brand.toLocaleLowerCase("tr-TR")}||${m.official_domain.toLowerCase()}`, m] as const)).values()];
+    const sitemapHaritasi = sitemapHaritasiniKaydaHazirla(await markaSitemapAdaylariniTopla({ markalar: tumMarkalar, satirlar: araSatirlar }));
+    const adayListesi = sitemapAdayListesiOlustur(araSatirlar, sitemapHaritasi);
+    const sonrakiAsama = adayListesi.length > 0 ? "sitemap_eslestir" : "yedek_arama";
+    let yeni: { interactionId: string; status: string };
+    if (sonrakiAsama === "sitemap_eslestir") {
+      yeni = await googleFaturaSitemapEslestirmeBaslat(araSatirlar, adayListesi);
+    } else {
+      yeni = await googleFaturaYedekAramaBaslat(araSatirlar);
+    }
+    const yeniDiscovery: Record<string, unknown> = {
       ...discoveryState,
-      belgeMalBedeli: cozulmus.malBedeli ?? discoveryState.belgeMalBedeli ?? null,
-      belgeKdvTutari: cozulmus.kdvTutari ?? discoveryState.belgeKdvTutari ?? null,
-      belgeToplami: cozulmus.belgeToplami ?? discoveryState.belgeToplami ?? null,
-    },
-    interactionId,
-    oncekiIdler,
-    kartlar: cozulmus.kartlar,
-    kullanim: birikmisKullanim,
-  });
+      faturaAsama: sonrakiAsama,
+      googleInteractionId: yeni.interactionId,
+      googleInteractionStatus: yeni.status === "queued" ? "queued" : "in_progress",
+      googleOncekiMetin: "",
+      googleBirikmisKullanim: birikmisKullanim,
+      googleOncekiInteractionIdler: [...new Set([...oncekiIdler, interactionId])],
+      googleContinuationSayisi: 0,
+      araSatirlar,
+      sitemapKatalogHaritasi: sitemapHaritasi,
+      belgeMalBedeli: adim1.malBedeli ?? discoveryState.belgeMalBedeli ?? null,
+      belgeKdvTutari: adim1.kdvTutari ?? discoveryState.belgeKdvTutari ?? null,
+      belgeToplami: adim1.belgeToplami ?? discoveryState.belgeToplami ?? null,
+    };
+    const { data: casSatiri, error: casHatasi } = await admin
+      .from("invoice_jobs")
+      .update({ discovery_state: yeniDiscovery, updated_at: new Date().toISOString() })
+      .eq("id", islemKimligi)
+      .eq("store_id", storeId)
+      .eq("ingest_complete", false)
+      .eq("discovery_state->>googleInteractionId", interactionId)
+      .select("id")
+      .maybeSingle();
+    if (casHatasi || !casSatiri?.id) {
+      await googleFaturaInteractionSil(yeni.interactionId);
+      return bekleyenFaturaYaniti(islemKimligi, "okunuyor", beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(araSatirlar.map(adim1SatiriniKartaCevir))));
+    }
+    return bekleyenFaturaYaniti(islemKimligi, "okunuyor", beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(araSatirlar.map(adim1SatiriniKartaCevir))));
+  }
+
+  if (faturaAsama === "sitemap_eslestir") {
+    const eslesmeler = googleFaturaSitemapEslestirmeAyristir(hamMetin);
+    const araSatirlar = Array.isArray(discoveryState.araSatirlar) ? (discoveryState.araSatirlar as GoogleFaturaAdim1Sonuc["kartlar"]) : [];
+    const sitemapHaritasi = (nesneKaydiCoz(discoveryState.sitemapKatalogHaritasi) ?? {}) as Record<string, SitemapUrunAdayi[]>;
+    const { tamamlananKartlar, eksikSatirlar } = sitemapEslesmeleriniKartlaraUygula({ araSatirlar, eslesmeler, sitemapHaritasi });
+    if (eksikSatirlar.length === 0) {
+      return googleKartlariniDogrudanKaydet({
+        admin, storeId, slug, islemKimligi, parmakIzi,
+        discoveryState: { ...temizDiscoveryTemeli(discoveryState), faturaAsama: undefined, araSatirlar: undefined, sitemapKatalogHaritasi: undefined, adim2aKartlar: undefined },
+        interactionId, oncekiIdler, kartlar: tamamlananKartlar, kullanim: birikmisKullanim,
+      });
+    }
+    const yeni = await googleFaturaYedekAramaBaslat(eksikSatirlar);
+    const yeniDiscovery: Record<string, unknown> = {
+      ...discoveryState,
+      faturaAsama: "yedek_arama",
+      googleInteractionId: yeni.interactionId,
+      googleInteractionStatus: yeni.status === "queued" ? "queued" : "in_progress",
+      googleOncekiMetin: "",
+      googleBirikmisKullanim: birikmisKullanim,
+      googleOncekiInteractionIdler: [...new Set([...oncekiIdler, interactionId])],
+      googleContinuationSayisi: 0,
+      adim2aKartlar: tamamlananKartlar,
+    };
+    const { data: casSatiri, error: casHatasi } = await admin
+      .from("invoice_jobs")
+      .update({ discovery_state: yeniDiscovery, updated_at: new Date().toISOString() })
+      .eq("id", islemKimligi)
+      .eq("store_id", storeId)
+      .eq("ingest_complete", false)
+      .eq("discovery_state->>googleInteractionId", interactionId)
+      .select("id")
+      .maybeSingle();
+    if (casHatasi || !casSatiri?.id) {
+      await googleFaturaInteractionSil(yeni.interactionId);
+      return bekleyenFaturaYaniti(islemKimligi, "okunuyor", beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(tamamlananKartlar)));
+    }
+    return bekleyenFaturaYaniti(islemKimligi, "okunuyor", beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(tamamlananKartlar)));
+  }
+
+  if (faturaAsama === "yedek_arama") {
+    const cozulmus = googleFaturaYanitiniAyristir(hamMetin);
+    const adim2aKartlar = Array.isArray(discoveryState.adim2aKartlar) ? (discoveryState.adim2aKartlar as GoogleFaturaUrunKarti[]) : [];
+    const yedekMap = new Map(cozulmus.kartlar.map((k) => [k.row_id, k]));
+    const araSatirlar = Array.isArray(discoveryState.araSatirlar) ? (discoveryState.araSatirlar as GoogleFaturaAdim1Sonuc["kartlar"]) : [];
+    const adim2aMap = new Map(adim2aKartlar.map((k) => [k.row_id, k]));
+    const birlesik: GoogleFaturaUrunKarti[] = [];
+    const kullanilanRowIdler = new Set<string>();
+    for (const satir of araSatirlar) {
+      const a2a = adim2aMap.get(satir.row_id);
+      if (a2a) { birlesik.push(a2a); kullanilanRowIdler.add(satir.row_id); continue; }
+      const yedek = yedekMap.get(satir.row_id);
+      if (yedek) { birlesik.push(yedek); kullanilanRowIdler.add(satir.row_id); continue; }
+      birlesik.push(adim1SatiriniKartaCevir(satir));
+      kullanilanRowIdler.add(satir.row_id);
+    }
+    for (const kart of cozulmus.kartlar) {
+      if (!kullanilanRowIdler.has(kart.row_id)) birlesik.push(kart);
+    }
+    if (!birlesik.length) {
+      await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), "FOTOGRAFTA_YAZI_YOK");
+      await tumInteractionlariSil();
+      throw new Error("FOTOGRAFTA_YAZI_YOK");
+    }
+    return googleKartlariniDogrudanKaydet({
+      admin, storeId, slug, islemKimligi, parmakIzi,
+      discoveryState: {
+        ...temizDiscoveryTemeli({ ...discoveryState, faturaAsama: undefined, araSatirlar: undefined, sitemapKatalogHaritasi: undefined, adim2aKartlar: undefined }),
+        belgeMalBedeli: cozulmus.malBedeli ?? discoveryState.belgeMalBedeli ?? null,
+        belgeKdvTutari: cozulmus.kdvTutari ?? discoveryState.belgeKdvTutari ?? null,
+        belgeToplami: cozulmus.belgeToplami ?? discoveryState.belgeToplami ?? null,
+      },
+      interactionId, oncekiIdler, kartlar: birlesik, kullanim: birikmisKullanim,
+    });
+  }
+
+  return bekleyenFaturaYaniti(islemKimligi, "okunuyor");
 }
 
 export function arkaPlanFaturaHatasi(kod: string): string {
   if (kod === "OKUYUCU_HAZIR_DEGIL" || kod === "OKUYUCU_ISLEYICI_HAZIR_DEGIL") {
-    return "Otomatik fatura işleyicisi şu anda hazır değil. Ürün oluşturulmadı.";
+    return "Otomatik fatura i�Yleyicisi �Yu anda haz��r de�Yil. �orǬn olu�Yturulmad��.";
   }
-  if (kod === "OKUYUCU_ZAMAN_ASIMI") return "Fatura okuma zaman aşımına uğradı. Birkaç saniye sonra tekrar deneyebilirsin.";
-  if (kod === "FOTOGRAFTA_YAZI_YOK") return "Fotoğraftan ürün satırı alınamadı. Ürün oluşturulmadı.";
-  if (kod === "KART_KAPSAMI_EKSIK") return "Faturanın bazı satırları için ürün kartı oluşmadı. Eksik kartlar kaydedilmedi.";
-  if (kod === "FATURA_KAYDI_EKSIK") return "Gerçek sonuç alındı ancak kaydı henüz tamamlanmadı. Aynı işlemden devam edebilirsin.";
+  if (kod === "OKUYUCU_ZAMAN_ASIMI") return "Fatura okuma zaman a�Y��m��na u�Yrad��. Birka�� saniye sonra tekrar deneyebilirsin.";
+  if (kod === "FOTOGRAFTA_YAZI_YOK") return "Foto�Yraftan ǬrǬn sat��r�� al��namad��. �orǬn olu�Yturulmad��.";
+  if (kod === "KART_KAPSAMI_EKSIK") return "Faturan��n baz�� sat��rlar�� i��in ǬrǬn kart�� olu�Ymad��. Eksik kartlar kaydedilmedi.";
+  if (kod === "FATURA_KAYDI_EKSIK") return "Ger��ek sonu�� al��nd�� ancak kayd�� henǬz tamamlanmad��. Ayn�� i�Ylemden devam edebilirsin.";
   if (
     kod === "OKUMA_COZULEMEDI" ||
     kod === "OKUMA_YANITI_BOS" ||
@@ -657,7 +1008,7 @@ export function arkaPlanFaturaHatasi(kod: string): string {
     kod === "OKUYUCU_TAMAMLANMADI" ||
     kod === "OKUYUCU_ISLEMI_TAMAMLANMADI"
   ) {
-    return "Fatura belgesi net okunamadı veya işlem tamamlanmadı. Fotoğrafı daha net çekip tekrar yükleyebilirsin.";
+    return "Fatura belgesi net okunamad�� veya i�Ylem tamamlanmad��. Foto�Yraf�� daha net ��ekip tekrar yǬkleyebilirsin.";
   }
-  return "Fatura işleyicisi ürün hazırlamayı tamamlayamadı. Eksik cevap ürün kartı olarak kaydedilmedi.";
+  return "Fatura i�Yleyicisi ǬrǬn haz��rlamay�� tamamlayamad��. Eksik cevap ǬrǬn kart�� olarak kaydedilmedi.";
 }
