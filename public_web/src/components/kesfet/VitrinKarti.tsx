@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import type { KesfetVitrini } from "@/lib/explore";
 import { useKesfetKirala } from "@/lib/useKesfetKirala";
 import { PREMIUM_DEGIL_ROZET } from "@/lib/fiyatlandirma";
@@ -42,7 +43,20 @@ function mesafeEtiketi(mesafeMetre?: number | null): string | null {
   return `${(yuvarlanmis / 1000).toFixed(1)} km`;
 }
 
-export function VitrinKarti({
+function kapakGorseliIzinliMi(kapakUrl: string | null): boolean {
+  if (!kapakUrl) return false;
+  const deger = kapakUrl.trim();
+  if (!deger) return false;
+  if (deger.startsWith("/") && !deger.startsWith("//")) return true;
+  try {
+    const parsed = new URL(deger);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function VitrinKartiIci({
   vitrin,
   favoriMi = false,
   favoriyiDegistir,
@@ -51,7 +65,7 @@ export function VitrinKarti({
 }: {
   vitrin: KesfetVitrini;
   favoriMi?: boolean;
-  favoriyiDegistir?: () => void;
+  favoriyiDegistir?: (ad: string) => void;
   sahipMi?: boolean;
   premium?: PremiumBilgisi | null;
 }) {
@@ -68,6 +82,9 @@ export function VitrinKarti({
   } = useKesfetKirala(vitrin.slug);
   const premiumMetni = sahipMi ? premiumEtiketi(premium) : null;
   const mesafeMetni = mesafeEtiketi(vitrin.mesafeMetre);
+  const kapakUrlKirpilmis = vitrin.kapakUrl?.trim() ?? "";
+  const kapakIzinliMi = kapakGorseliIzinliMi(kapakUrlKirpilmis);
+  const kapakUrlTemiz = kapakIzinliMi ? kapakUrlKirpilmis : null;
 
   return (
     <>
@@ -78,13 +95,22 @@ export function VitrinKarti({
       >
         <div className="relative aspect-[16/9] shrink-0 overflow-hidden bg-gradient-to-br from-lp-surface-soft to-lp-bg-editor">
           <Link href={`/v/${vitrin.slug}`} className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lp-primary">
-            {vitrin.kapakUrl ? (
+            {kapakUrlTemiz ? (
+              <Image
+                src={kapakUrlTemiz}
+                alt={`${vitrin.ad} vitrin kapak görseli`}
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className="kesfet-card-img object-cover object-top"
+              />
+            ) : kapakUrlKirpilmis ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={vitrin.kapakUrl}
+                src={kapakUrlKirpilmis}
                 alt={`${vitrin.ad} vitrin kapak görseli`}
                 className="kesfet-card-img h-full w-full object-cover object-top"
                 loading="lazy"
+                decoding="async"
               />
             ) : (
               <span className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center text-lp-muted">
@@ -129,7 +155,7 @@ export function VitrinKarti({
           {favoriyiDegistir ? (
             <button
               type="button"
-              onClick={favoriyiDegistir}
+              onClick={() => favoriyiDegistir(vitrin.ad)}
               aria-label={favoriMi ? `${vitrin.ad} favorilerden çıkar` : `${vitrin.ad} favorilere ekle`}
               aria-pressed={favoriMi}
               className="kesfet-glass absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-full border-white/25! bg-[#050C1C]/70 text-white backdrop-blur-md transition-all hover:bg-[#050C1C]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -323,3 +349,5 @@ export function VitrinKarti({
     </>
   );
 }
+
+export const VitrinKarti = memo(VitrinKartiIci);
