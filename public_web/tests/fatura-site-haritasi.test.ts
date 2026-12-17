@@ -162,6 +162,8 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
   it("dış CDN fotoğraflarını korur, alt alan adı simetrisini (shop.hisar.com.tr <-> www.hisar.com.tr) çözer ve product alt haritalarını önceliklendirir", async () => {
     expect(kokAlanAdi("shop.hisar.com.tr")).toBe("hisar.com.tr");
     expect(kokAlanAdi("www.alize.gen.tr")).toBe("alize.gen.tr");
+    expect(kokAlanAdi("marka1.myshopify.com")).toBe("marka1.myshopify.com");
+    expect(kokAlanAdi("marka2.ikas.shop")).toBe("marka2.ikas.shop");
 
     const gzHarita = gzipSync(
       Buffer.from(

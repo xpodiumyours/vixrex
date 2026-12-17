@@ -22,7 +22,7 @@ type IndirSecenek = Pick<GorselIndirmeSecenekleri, "fetcher" | "resolveHost">;
 
 const IKI_PARCALI_UZANTILAR = new Set([
   "com.tr", "gen.tr", "net.tr", "org.tr", "biz.tr", "web.tr", "av.tr", "dr.tr", "bel.tr", "gov.tr", "edu.tr", "k12.tr",
-  "co.uk", "org.uk", "com.au", "com.br", "co.jp", "co.kr",
+  "co.uk", "org.uk", "com.au", "com.br", "co.jp", "co.kr", "myshopify.com", "ikas.shop", "ticimax.cloud", "tsoft.biz",
 ]);
 
 export function kokAlanAdi(deger: unknown): string {

@@ -451,7 +451,7 @@ function bosUrunKarti(s: GoogleFaturaAdim1Satir): GoogleFaturaUrunKarti {
 function tekMarkaliMi(satirlar: readonly GoogleFaturaAdim1Satir[]): boolean {
   const markalar = new Set(satirlar.map((s) => (s.brand ?? "").trim().toLocaleLowerCase("tr-TR")).filter(Boolean));
   const alanlar = new Set(satirlar.map((s) => kokAlanAdi(s.official_domain)).filter(Boolean));
-  return markalar.size <= 1 && alanlar.size <= 1;
+  return satirlar.every((s) => Boolean((s.brand ?? "").trim())) && markalar.size === 1 && alanlar.size <= 1;
 }
 
 function haritaEslesmeleriniUygula(
@@ -664,7 +664,7 @@ export async function arkaPlanFaturaSonucunuAl(
 
   const gecisKirasiAl = async (): Promise<number | null> => {
     if (Number(discoveryState.gecisKiraBitis ?? 0) > Date.now()) return null;
-    const yeniKira = Date.now() + 25_000;
+    const yeniKira = Date.now() + 60_000;
     const sorgu = admin.from("invoice_jobs")
       .update({ discovery_state: { ...discoveryState, gecisKiraBitis: yeniKira }, updated_at: new Date().toISOString() })
       .eq("id", islemKimligi).eq("store_id", storeId).eq("ingest_complete", false)
@@ -688,7 +688,7 @@ export async function arkaPlanFaturaSonucunuAl(
     } catch (hata) {
       await admin.from("invoice_jobs")
         .update({ discovery_state: { ...discoveryState, gecisKiraBitis: 0 }, updated_at: new Date().toISOString() })
-        .eq("id", islemKimligi).eq("store_id", storeId).eq("discovery_state->>googleInteractionId", interactionId);
+        .eq("id", islemKimligi).eq("store_id", storeId).eq("discovery_state->>googleInteractionId", interactionId).eq("discovery_state->>gecisKiraBitis", String(kiraBitis));
       throw hata;
     }
     const { data: casSatiri, error: casHatasi } = await admin.from("invoice_jobs")
