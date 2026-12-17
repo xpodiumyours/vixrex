@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 const efektKayitlari = vi.hoisted(
   () => [] as Array<{ fn: () => void | (() => void); deps: unknown[] | undefined; cleanup: void | (() => void) }>,
 );
+const mockStatus = vi.hoisted(() => ({ value: 0 }));
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
@@ -28,7 +29,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/components/app/AppShellContext", () => ({
-  useAppShell: () => ({ statusVersion: 0, setHasOwnerStore: vi.fn() }),
+  useAppShell: () => ({ statusVersion: mockStatus.value, setHasOwnerStore: vi.fn() }),
   AppShellProvider: ({ children }: { children: unknown }) => createElement("div", null, children as never),
 }));
 
@@ -223,13 +224,13 @@ describe("perf paket 4 panel", () => {
     await flushPromises();
     expect(getSession).toHaveBeenCalledTimes(3);
 
-    if (typeof kayit.cleanup === "function") kayit.cleanup();
-    efektKayitlari.length = 0;
+    mockStatus.value = 1;
     renderToStaticMarkup(createElement(StatusBar));
     sonEfektiCalistir();
     await flushPromises();
     await flushPromises();
     expect(getSession).toHaveBeenCalledTimes(4);
+    if (typeof kayit.cleanup === "function") kayit.cleanup();
   });
 
   it("A-3: useZamanliSayfaYenile ilk çağrıda hemen yeniler, 250ms içinde gelen 3 çağrıyı tek yenilemede birleştirir ve unmount bekleyeni iptal eder", async () => {

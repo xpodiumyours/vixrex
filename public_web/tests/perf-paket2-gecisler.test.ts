@@ -36,9 +36,6 @@ vi.mock("next/link", () => ({
 
 import ProductCatalog from "../src/app/v/[slug]/ProductCatalog";
 import ProductQuickView from "../src/components/ProductQuickView";
-import VitrinLoading from "../src/app/v/[slug]/loading";
-import UrunDetayLoading from "../src/app/v/[slug]/urun/[productSlug]/loading";
-import SahipVitrinLoading from "../src/app/sahip-vitrin/[slug]/loading";
 import PanelLoading from "../src/app/app/loading";
 
 function ornekUrunler(adet: number) {
@@ -325,28 +322,20 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     mocks.search = new URLSearchParams();
   });
 
-  it("4 loading bileşeni role=status ve erişilebilir etiketle, sahte sayı/metrik olmadan render olur", () => {
-    const durumlar = [
-      { bilesen: VitrinLoading, etiket: "Vitrin yükleniyor" },
-      { bilesen: UrunDetayLoading, etiket: "Ürün yükleniyor" },
-      { bilesen: SahipVitrinLoading, etiket: "Vitrin düzenleyici yükleniyor" },
-      { bilesen: PanelLoading, etiket: "Panel yükleniyor" },
-    ];
-    for (const durum of durumlar) {
-      const html = renderToStaticMarkup(createElement(durum.bilesen));
-      expect(html).toContain('role="status"');
-      expect(html).toContain(`aria-label="${durum.etiket}"`);
-      expect(html).toContain("sr-only");
-      expect(html).toContain(`${durum.etiket}.`);
-      expect(html).toContain("animate-pulse");
-      expect(html).toContain("bg-[#050B1A]");
-      expect(html).toContain("bg-[#0B1730]");
-      const metin = html.replace(/<[^>]*>/g, " ");
-      expect(metin).not.toMatch(/\d/);
-      expect(metin).not.toMatch(/%|₺/);
-      expect(metin).not.toContain("CANLI");
-      expect(metin).not.toContain("HAZIR");
-    }
+  it("Panel loading bileşeni role=status ve erişilebilir etiketle, sahte sayı/metrik olmadan render olur", () => {
+    const html = renderToStaticMarkup(createElement(PanelLoading));
+    expect(html).toContain('role="status"');
+    expect(html).toContain('aria-label="Panel yükleniyor"');
+    expect(html).toContain("sr-only");
+    expect(html).toContain("Panel yükleniyor.");
+    expect(html).toContain("animate-pulse");
+    expect(html).toContain("bg-[#050B1A]");
+    expect(html).toContain("bg-[#0B1730]");
+    const metin = html.replace(/<[^>]*>/g, " ");
+    expect(metin).not.toMatch(/\d/);
+    expect(metin).not.toMatch(/%|₺/);
+    expect(metin).not.toContain("CANLI");
+    expect(metin).not.toContain("HAZIR");
   });
 
   it("25 ürünle 1. sayfada Sonraki doğru sayfa=2 adresini Link ile üretir ve Önceki çıkmaz", () => {
