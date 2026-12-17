@@ -887,6 +887,8 @@ describe("/api/fatura-oku otomatik iş", () => {
     expect(kotaEngel.status).toBe(429);
     expect(silinenIsler).toEqual([]);
 
+    m.rpc.mockResolvedValue({ data: { allowed: true }, error: null });
+
     jobDurumu = "aktif";
     oluIsSilindi = false;
     const aktifYeniden = await POST(request());

@@ -27,11 +27,9 @@ export const maxDuration = 300;
 const MAKS_BAYT = 4 * 1024 * 1024;
 const MAKS_SAYFA = 3;
 const MAKS_PDF_AKIS_BAYT = 4 * 1024 * 1024;
-const VITRIN_BASINA_LIMIT = 30;
-const TASLAK_VITRIN_LIMIT_SAAT = 3;
+const TASLAK_MAKS_FARKLI_FATURA = 2;
 const TASLAK_IP_LIMIT_SAAT = 3;
 const TASLAK_GENEL_LIMIT_SAAT = 100;
-const TASLAK_MAKS_FARKLI_FATURA = 2;
 const PENCERE_SANIYE = 3600;
 const IZINLI_TURLER = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
@@ -94,12 +92,13 @@ async function kotaDenetle(
   admin: ReturnType<typeof getSupabaseAdmin>,
   anahtar: string,
   maks: number,
+  pencereSaniye: number,
   hataMesaji: (saniye: number) => string,
 ): Promise<NextResponse | null> {
   const limitSonucu = await admin.rpc("consume_assistant_request", {
     p_client_key: anahtar,
     p_max_requests: maks,
-    p_window_seconds: PENCERE_SANIYE,
+    p_window_seconds: pencereSaniye,
   });
   const limit = Array.isArray(limitSonucu.data) ? limitSonucu.data[0] : limitSonucu.data;
   if (limitSonucu.error || typeof limit?.allowed !== "boolean") {
@@ -147,7 +146,7 @@ export async function POST(request: NextRequest) {
   const admin = getSupabaseAdmin();
   const magaza = await admin
     .from("stores")
-    .select("id, is_published, user_id")
+    .select("id, is_published, user_id, premium_expires_at")
     .eq("slug", ownerSlug)
     .maybeSingle();
   const storeId = magaza.data?.id;
@@ -207,8 +206,11 @@ export async function POST(request: NextRequest) {
   const oluYarimId = eskiId ? null : await basarisizYarimIslemBul(admin, storeId, parmakIzi);
   const haricTutulacakId = sifirlanacakOnceki?.islemKimligi ?? oluYarimId;
 
-  const yayinlanmamisMisafir = magaza.data?.is_published === false && !magaza.data?.user_id;
-  if (yayinlanmamisMisafir) {
+  const premiumBitisHam = magaza.data?.premium_expires_at;
+  const premiumBitisMs = typeof premiumBitisHam === "string" ? Date.parse(premiumBitisHam) : NaN;
+  const premiumAktif = Number.isFinite(premiumBitisMs) && premiumBitisMs > Date.now();
+
+  if (!premiumAktif) {
     const faturaSayisiSorgusu = admin
       .from("invoice_jobs")
       .select("id", { count: "exact", head: true })
@@ -225,7 +227,7 @@ export async function POST(request: NextRequest) {
       return oturumCereziniEkle(
         NextResponse.json(
           {
-            hata: `Vitrinini yayınlamadan önce en fazla ${TASLAK_MAKS_FARKLI_FATURA} farklı fatura yükleyebilirsin. Mevcut ürünlerinle vitrinini yayınladıktan sonra devam edebilirsin.`,
+            hata: `Aktif üyeliğin olmadığı için en fazla ${TASLAK_MAKS_FARKLI_FATURA} farklı fatura yükleyebilirsin. Devam etmek için üyeliğini aktifleştirebilirsin.`,
           },
           { status: 429 },
         ),
@@ -249,6 +251,7 @@ export async function POST(request: NextRequest) {
       admin,
       `fatura_oku_ip:${ipAnahtari}`,
       TASLAK_IP_LIMIT_SAAT,
+      PENCERE_SANIYE,
       (sn) => `Çok fazla deneme yapıldı. ${sn} sn sonra tekrar dene.`,
     );
     if (ipEngel) return oturumCereziniEkle(ipEngel, yeniOturumCerez);
@@ -257,18 +260,29 @@ export async function POST(request: NextRequest) {
       admin,
       "fatura_oku_misafir_genel",
       TASLAK_GENEL_LIMIT_SAAT,
+      PENCERE_SANIYE,
       (sn) => `Fatura okuyucu şu an yoğun. ${sn} sn sonra tekrar dene.`,
     );
     if (genelEngel) return oturumCereziniEkle(genelEngel, yeniOturumCerez);
-  }
+  } else {
+    const gunlukEngel = await kotaDenetle(
+      admin,
+      `fatura_oku_premium_gunluk:${ownerSlug}`,
+      5,
+      86_400,
+      (sn) => `Günlük fatura okuma sınırına ulaştın (5 fatura/gün). ${sn} saniye sonra tekrar deneyebilirsin.`,
+    );
+    if (gunlukEngel) return oturumCereziniEkle(gunlukEngel, yeniOturumCerez);
 
-  const vitrinEngel = await kotaDenetle(
-    admin,
-    `fatura_oku:${ownerSlug}`,
-    yayinlanmamisMisafir ? TASLAK_VITRIN_LIMIT_SAAT : VITRIN_BASINA_LIMIT,
-    (sn) => `Çok fazla fatura okudun. ${sn} sn sonra dene.`,
-  );
-  if (vitrinEngel) return oturumCereziniEkle(vitrinEngel, yeniOturumCerez);
+    const aylikEngel = await kotaDenetle(
+      admin,
+      `fatura_oku_premium_30gun:${ownerSlug}`,
+      40,
+      2_592_000,
+      (sn) => `30 günlük fatura okuma sınırına ulaştın (40 fatura/30 gün). ${sn} saniye sonra tekrar deneyebilirsin.`,
+    );
+    if (aylikEngel) return oturumCereziniEkle(aylikEngel, yeniOturumCerez);
+  }
 
   if (!faturaPrizAnahtari()) {
     return oturumCereziniEkle(

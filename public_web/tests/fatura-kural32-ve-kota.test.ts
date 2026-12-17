@@ -529,8 +529,11 @@ describe("fatura-oku PDF sayfa sınırı (B1)", () => {
         const z: Record<string, unknown> = {};
         z.select = () => z;
         z.eq = () => z;
+        z.neq = () => z;
         z.maybeSingle = async () =>
-          tablo === "stores" ? { data: { id: "store-1" }, error: null } : { data: null, error: null };
+          tablo === "stores" ? { data: { id: "store-1", is_published: true, user_id: "u1", premium_expires_at: "2099-01-01T00:00:00.000Z" }, error: null } : { data: null, error: null };
+        z.then = (basari: never, hata: never) =>
+          Promise.resolve({ data: null, error: null, count: 0 }).then(basari, hata);
         return z;
       },
     });
@@ -565,5 +568,144 @@ describe("fatura-oku PDF sayfa sınırı (B1)", () => {
     expect(ikiCokSayfali.status).toBe(400);
 
     expect(mocks.faturayiArkaPlanaGonder).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("fatura-oku kota vanasi", () => {
+  beforeEach(() => {
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-pdf-gemini-key");
+    mocks.cookies.mockResolvedValue({ get: () => ({ value: "session-cookie" }) });
+    mocks.verifyOwnerSession.mockReturnValue({ slug: "ornek-vitrin" });
+    mocks.ownerSessionStillActive.mockResolvedValue(true);
+    mocks.faturayiArkaPlanaGonder.mockResolvedValue(ISLEM_ID);
+    mocks.rpc.mockResolvedValue({ data: [{ allowed: true, retry_after_seconds: 0 }], error: null });
+  });
+
+  function istek(): NextRequest {
+    const form = new FormData();
+    form.set("slug", "ornek-vitrin");
+    form.append("dosya", new File([Buffer.from(sahtePdf(1))], "fatura.pdf", { type: "application/pdf" }));
+    return new NextRequest("http://localhost/api/fatura-oku", { method: "POST", body: form });
+  }
+
+  function adminKur(opts: { premium_expires_at?: string | null; is_published?: boolean; user_id?: string | null; count?: number; rpcSonuc?: unknown }) {
+    const rpc = vi.fn(async () => ({ data: opts.rpcSonuc ?? [{ allowed: true, retry_after_seconds: 0 }], error: null }));
+    const admin = {
+      rpc,
+      from: (tablo: string) => {
+        const z: Record<string, unknown> = {};
+        z.select = () => z;
+        z.eq = () => z;
+        z.neq = () => z;
+        z.maybeSingle = async () => {
+          if (tablo === "stores") {
+            return {
+              data: {
+                id: "store-1",
+                is_published: opts.is_published ?? true,
+                user_id: opts.user_id ?? "u1",
+                premium_expires_at: Object.prototype.hasOwnProperty.call(opts, "premium_expires_at") ? opts.premium_expires_at : null,
+              },
+              error: null,
+            };
+          }
+          return { data: null, error: null };
+        };
+        z.then = (basari: never, hata: never) =>
+          Promise.resolve({ data: null, error: null, count: opts.count ?? 0 }).then(basari, hata);
+        return z;
+      },
+    };
+    mocks.admin.mockReturnValue(admin);
+    return { rpc, admin };
+  }
+
+  it("premium olmayan vitrinde 2 farkli fatura varsa yeni faturayi reddeder", async () => {
+    adminKur({ premium_expires_at: null, count: 2 });
+    const cevap = await faturaOkuPost(istek());
+    expect(cevap.status).toBe(429);
+    const govde = await cevap.json();
+    expect(String(govde.hata)).toContain("en fazla 2");
+    expect(mocks.faturayiArkaPlanaGonder).not.toHaveBeenCalled();
+  });
+
+  it("suresi dolmus premium vitrinde 2 farkli fatura varsa yeni faturayi reddeder", async () => {
+    adminKur({ premium_expires_at: "2000-01-01T00:00:00.000Z", count: 2 });
+    const cevap = await faturaOkuPost(istek());
+    expect(cevap.status).toBe(429);
+    expect(mocks.faturayiArkaPlanaGonder).not.toHaveBeenCalled();
+  });
+
+  it("premium olmayan vitrinde 1 farkli fatura varsa yeni farkli faturaya izin verir", async () => {
+    adminKur({ premium_expires_at: null, count: 1 });
+    const cevap = await faturaOkuPost(istek());
+    expect(cevap.status).toBe(202);
+    expect(mocks.faturayiArkaPlanaGonder).toHaveBeenCalledTimes(1);
+  });
+
+  it("premium vitrinde gunluk 5 kota dolunca 429 doner", async () => {
+    const { rpc } = adminKur({
+      premium_expires_at: "2099-01-01T00:00:00.000Z",
+      rpcSonuc: [{ allowed: false, retry_after_seconds: 120 }],
+    });
+    const cevap = await faturaOkuPost(istek());
+    expect(cevap.status).toBe(429);
+    const govde = await cevap.json();
+    expect(String(govde.hata)).toContain("Günlük");
+    expect(mocks.faturayiArkaPlanaGonder).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_client_key: "fatura_oku_premium_gunluk:ornek-vitrin",
+      p_max_requests: 5,
+      p_window_seconds: 86_400,
+    }));
+  });
+
+  it("premium vitrinde 30 gunluk 40 kota dolunca 429 doner", async () => {
+    const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) => {
+      if (args.p_window_seconds === 86_400) return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
+      return { data: [{ allowed: false, retry_after_seconds: 300 }], error: null };
+    });
+    mocks.admin.mockReturnValue({
+      rpc,
+      from: (tablo: string) => {
+        const z: Record<string, unknown> = {};
+        z.select = () => z;
+        z.eq = () => z;
+        z.neq = () => z;
+        z.maybeSingle = async () =>
+          tablo === "stores"
+            ? { data: { id: "store-1", is_published: true, user_id: "u1", premium_expires_at: "2099-01-01T00:00:00.000Z" }, error: null }
+            : { data: null, error: null };
+        z.then = (basari: never, hata: never) => Promise.resolve({ data: null, error: null, count: 0 }).then(basari, hata);
+        return z;
+      },
+    });
+
+    const cevap = await faturaOkuPost(istek());
+    expect(cevap.status).toBe(429);
+    const govde = await cevap.json();
+    expect(String(govde.hata)).toContain("30 günlük");
+    expect(mocks.faturayiArkaPlanaGonder).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_client_key: "fatura_oku_premium_30gun:ornek-vitrin",
+      p_max_requests: 40,
+      p_window_seconds: 2_592_000,
+    }));
+  });
+
+  it("premium vitrinde kota uygunsa faturayi kabul eder", async () => {
+    const { rpc } = adminKur({ premium_expires_at: "2099-01-01T00:00:00.000Z" });
+    const cevap = await faturaOkuPost(istek());
+    expect(cevap.status).toBe(202);
+    expect(mocks.faturayiArkaPlanaGonder).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_max_requests: 5,
+      p_window_seconds: 86_400,
+    }));
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_max_requests: 40,
+      p_window_seconds: 2_592_000,
+    }));
   });
 });

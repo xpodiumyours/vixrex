@@ -293,15 +293,16 @@ describe("POST /api/owner-seo-refresh", () => {
     expect(h.fakeDurum.kotaCagriSayisi).toBe(0);
   });
 
-  it("günlük 3 yenileme kotası dolunca 429, kota servisi hata verirse 503 fail-closed döner", async () => {
+  it("günlük 1 yenileme kotası dolunca 429, kota servisi hata verirse 503 fail-closed döner", async () => {
     h.fakeDurum.cerez = imzaliCerez();
+    h.fakeDurum.store = tamMagaza({ premium_expires_at: "2099-01-01T00:00:00.000Z" });
     h.fakeDurum.kota = "doldu";
 
     const doluCevap = await POST(istekOlustur());
     expect(doluCevap.status).toBe(429);
     await expect(doluCevap.json()).resolves.toEqual(
       expect.objectContaining({
-        hata: expect.stringContaining("doldu") as string,
+        hata: expect.stringContaining("sınırına ulaştın") as string,
       }),
     );
     expect(h.mockPriz).not.toHaveBeenCalled();
@@ -348,6 +349,7 @@ describe("POST /api/owner-seo-refresh", () => {
 
   it("bozuk kota RPC şekli { data: {}, error: null } gelirse 503 fail-closed döner ve priz çağrılmaz", async () => {
     h.fakeDurum.cerez = imzaliCerez();
+    h.fakeDurum.store = tamMagaza({ premium_expires_at: "2099-01-01T00:00:00.000Z" });
     h.fakeDurum.kota = "bozuk";
 
     const cevap = await POST(istekOlustur());
@@ -402,7 +404,7 @@ describe("POST /api/owner-seo-refresh", () => {
     const canliBio =
       "Esnafın canlıda duran kendi özel mağaza tanıtımı kesinlikle korunmalıdır.";
     h.fakeDurum.cerez = imzaliCerez();
-    h.fakeDurum.store = tamMagaza({ corporate_bio: canliBio });
+    h.fakeDurum.store = tamMagaza({ corporate_bio: canliBio, premium_expires_at: "2099-01-01T00:00:00.000Z" });
     h.fakeDurum.draftData = { name: "Kadıköy Vitrini", corporate_bio: canliBio };
     const prizSonucu = sahtePrizSonucu();
     h.mockPriz.mockResolvedValue(prizSonucu);
@@ -453,7 +455,7 @@ describe("POST /api/owner-seo-refresh", () => {
     ]);
 
     expect(h.fakeDurum.applyCalls).toHaveLength(2);
-    expect(h.fakeDurum.kotaCagriSayisi).toBe(1);
+    expect(h.fakeDurum.kotaCagriSayisi).toBe(2);
     const komutIndeksi = h.fakeDurum.applyCalls.findIndex(
       (cagri) => cagri.fonksiyon === "apply_working_draft_command",
     );

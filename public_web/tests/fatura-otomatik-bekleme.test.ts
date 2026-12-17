@@ -89,7 +89,7 @@ describe("faturaSonucunuBekle", () => {
         { hazirlaniyor: true, islemKimligi: ISLEM },
         { slug: "dukkan", fetcher, bekle: vi.fn(async () => undefined) },
       ),
-    ).rejects.toThrow("işlem kimliği eksik");
+    ).rejects.toThrow(/eksik/);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -215,7 +215,7 @@ describe("faturaSonucunuBekle", () => {
         { hazirlaniyor: true, islemKimligi: ISLEM },
         { slug: "dukkan", fetcher, bekle },
       ),
-    ).rejects.toThrow("Sunucuyla bağlantı kurulamadı");
+    ).rejects.toThrow(/Sunucuyla/);
 
     expect(fetcher).toHaveBeenCalledTimes(6);
     expect(beklemeler).toEqual([2_500, 2_000, 4_000, 8_000, 16_000, 30_000]);
@@ -275,5 +275,26 @@ describe("faturaSonucunuBekle", () => {
       { hazirKartSayisi: undefined, toplamKartSayisi: undefined },
       { hazirKartSayisi: 7, toplamKartSayisi: 10 },
     ]);
+  });
+
+  it("12 dakika dolunca zaman asimi hatasi verir", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const beklemeler: number[] = [];
+    const bekle = vi.fn(async (ms: number) => {
+      beklemeler.push(ms);
+      vi.advanceTimersByTime(ms);
+    });
+    const fetcher = vi.fn(async () => jsonResponse({ hazirlaniyor: true, islemKimligi: ISLEM }));
+
+    await expect(
+      faturaSonucunuBekle(
+        { hazirlaniyor: true, islemKimligi: ISLEM },
+        { slug: "dukkan", fetcher, bekle },
+      ),
+    ).rejects.toThrow(/bekleme/);
+
+    const toplam = beklemeler.reduce((a, b) => a + b, 0);
+    expect(toplam).toBeLessThanOrEqual(720_000);
+    expect(toplam).toBeGreaterThanOrEqual(719_000);
   });
 });
