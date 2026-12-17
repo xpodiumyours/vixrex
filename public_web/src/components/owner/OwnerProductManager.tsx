@@ -3,7 +3,7 @@
 import "./faturaAkis.css";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef, memo, type Dispatch, type SetStateAction } from "react";
 import dynamic from "next/dynamic";
 import BulkProductUpload from "./BulkProductUpload";
 import { FaturaKartGorseli } from "./FaturaKartGorseli";
@@ -322,1087 +322,104 @@ async function fetchOwnerPurchasePrices(
   }
 }
 
-export function OwnerProductManager({
-  storeSlug,
-  products,
-  categories,
-  varsayilanUrunTipi = "generic",
-  storeName,
-  storePublished = true,
-  storeAddress = null,
-  storeDistrictName = null,
-  storeProvinceName = null,
-  storeGoogleBusinessLink = null,
-  alisFiyatlari,
-  onRefresh,
-  onClose,
-}: OwnerProductManagerProps) {
-  const [editing, setEditing] = useState<OwnerProduct | "new" | null>(null);
-  const [deleting, setDeleting] = useState<OwnerProduct | null>(null);
-  const [showBulkUpload, setShowBulkUpload] = useState(false);
-  const [showInvoice, setShowInvoice] = useState(
+type EsnafUrunSatiriProps = {
+  product: OwnerProduct;
+  isService: boolean;
+  faturaFizikselMi: boolean;
+  secili: boolean;
+  siralamaAcik: boolean;
+  busy: boolean;
+  secimModu: boolean;
+  satirIslemde: boolean;
+  taslakMi: boolean;
+  anaAksiyon: KartAnaAksiyonu;
+  urunAlisFiyati: number | null;
+  fiyatDegeri: string;
+  mevcutStok: number;
+  karOrani: number | null;
+  rozetMetni: string;
+  rozetRenkSinifi: string;
+  menuAcikMi: boolean;
+  surukleniyorMu: boolean;
+  suruklemeAktifMi: boolean;
+  yayinlaniyorMu: boolean;
+  setAcikMenuId: Dispatch<SetStateAction<string | null>>;
+  setDeleting: Dispatch<SetStateAction<OwnerProduct | null>>;
+  setDragId: Dispatch<SetStateAction<string | null>>;
+  setFiyatTaslaklari: Dispatch<SetStateAction<Record<string, string>>>;
+  kartFiyatKaydet: (product: OwnerProduct) => Promise<boolean>;
+  kartStokGuncelle: (product: OwnerProduct, delta: number) => Promise<void>;
+  kartOnaylaVeYayinla: (product: OwnerProduct) => Promise<void>;
+  openEditProduct: (product: OwnerProduct) => void;
+  faturayaDon: (product: OwnerProduct) => Promise<void>;
+  urunCogalt: (urun: OwnerProduct) => Promise<void>;
+  urunSecimiDegistir: (id: string) => void;
+  urunTasiById: (targetId: string) => Promise<void>;
+};
+
+export const EsnafUrunSatiri = memo(function EsnafUrunSatiri(props: EsnafUrunSatiriProps) {
+  const {
+    product,
+    isService,
+    faturaFizikselMi,
+    secili,
+    siralamaAcik,
+    busy,
+    secimModu,
+    satirIslemde,
+    taslakMi,
+    anaAksiyon,
+    urunAlisFiyati,
+    fiyatDegeri,
+    mevcutStok,
+    karOrani,
+    rozetMetni,
+    rozetRenkSinifi,
+    menuAcikMi,
+    surukleniyorMu,
+    suruklemeAktifMi,
+    yayinlaniyorMu,
+    setAcikMenuId,
+    setDeleting,
+    setDragId,
+    setFiyatTaslaklari,
+    kartFiyatKaydet,
+    kartStokGuncelle,
+    kartOnaylaVeYayinla,
+    openEditProduct,
+    faturayaDon,
+    urunCogalt,
+    urunSecimiDegistir,
+    urunTasiById,
+  } = props;
+  const gecerliGorseller = useMemo(() => normalizeProductImageUrls(product.image_urls), [product.image_urls]);
+  const image = gecerliGorseller[0] ?? null;
+  const cardFacts = useMemo(
     () =>
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("fatura") === "1",
+      !isService
+        ? buildProductCardFacts({
+            brand: product.brand,
+            barcode: product.barcode,
+            metadata: product.metadata,
+            variants: product.variants,
+            stockStatus: product.stock_status,
+            stockQuantity: product.stock_quantity,
+          })
+        : null,
+    [isService, product.brand, product.barcode, product.metadata, product.variants, product.stock_status, product.stock_quantity],
   );
-
-  useEffect(() => {
-    const syncFatura = () => {
-      setShowInvoice(new URLSearchParams(window.location.search).get("fatura") === "1");
-    };
-    const onFaturaEvent = (e: Event) => {
-      const detay = (e as CustomEvent<{ fatura?: boolean }>).detail;
-      if (typeof detay?.fatura === "boolean") setShowInvoice(detay.fatura);
-      else syncFatura();
-    };
-    window.addEventListener("popstate", syncFatura);
-    window.addEventListener("vixrex:fatura-modu", onFaturaEvent);
-    return () => {
-      window.removeEventListener("popstate", syncFatura);
-      window.removeEventListener("vixrex:fatura-modu", onFaturaEvent);
-    };
-  }, []);
-  const [faturaIslemKimligi, setFaturaIslemKimligi] = useState<string | null>(null);
-  const [faturaOkuyucuHazir, setFaturaOkuyucuHazir] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [queuedCount, setQueuedCount] = useState(0);
-  const [fetchedTemplateKeys, setFetchedTemplateKeys] = useState<Record<string, string>>({});
-  const [secimModu, setSecimModu] = useState(false);
-  const [seciliIdler, setSeciliIdler] = useState<Set<string>>(new Set());
-  const [topluAcik, setTopluAcik] = useState(false);
-  const [xmlAcik, setXmlAcik] = useState(false);
-  const [kategoriAcik, setKategoriAcik] = useState(false);
-  const resolvedCategories = useMemo(
-    () => categories.map((category) => ({
-      ...category,
-      product_template_key:
-        category.product_template_key || fetchedTemplateKeys[category.id] || "generic",
-    })),
-    [categories, fetchedTemplateKeys],
-  );
-
-  const faturaUrunuVar = useMemo(
-    () => products.some((p) => p.source_type === "invoice"),
-    [products],
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    const sor = async () => {
-      try {
-        const cevap = await fetch("/api/fatura-okuyucu-durumu", { cache: "no-store" });
-        if (!cevap.ok) return;
-        const govde = (await cevap.json()) as { hazir?: unknown };
-        if (!cancelled) setFaturaOkuyucuHazir(govde.hazir === true);
-      } catch {
-      }
-    };
-    void sor();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      const keys = await fetchCategoryTemplateKeys(storeSlug);
-      if (!cancelled && keys) setFetchedTemplateKeys(keys);
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [storeSlug]);
-
-  const refreshAll = useCallback(async () => {
-    await onRefresh();
-    const [keys, alislar] = await Promise.all([
-      fetchCategoryTemplateKeys(storeSlug),
-      faturaUrunuVar ? fetchOwnerPurchasePrices(storeSlug) : Promise.resolve(null),
-    ]);
-    if (keys) setFetchedTemplateKeys(keys);
-    if (alislar) setYuklenenAlisFiyatlari(alislar);
-  }, [storeSlug, onRefresh, faturaUrunuVar]);
-
-  useEffect(() => {
-    const syncQueued = () => setQueuedCount(productQueueCount(storeSlug));
-    syncQueued();
-    const flush = async () => {
-      const res = await productQueueFlush(async (op) => {
-        try {
-          let r: Response | null = null;
-          if (op.type === "create") {
-            r = await sahipFetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
-          } else if (op.type === "update") {
-            r = await sahipFetch("/api/products", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
-          } else if (op.type === "delete") {
-            r = await sahipFetch("/api/products", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
-          } else if (op.type === "reorder") {
-            r = await sahipFetch("/api/products/reorder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
-          }
-          if (!r) return false;
-          if (r.ok) return true;
-          if (r.status >= 400 && r.status < 500) return true;
-          return false;
-        } catch {
-          return false;
-        }
-      }, storeSlug);
-      if (res.flushed > 0) {
-        await refreshAll();
-        setSuccess(`${res.flushed} kuyruktaki ürün işlemi gönderildi.`);
-      }
-      syncQueued();
-    };
-    void flush();
-    const onOnline = () => void flush();
-    const onVisible = () => { if (typeof document !== "undefined" && document.visibilityState === "visible") void flush(); };
-    window.addEventListener("online", onOnline);
-    document.addEventListener("visibilitychange", onVisible);
-    const id = setInterval(syncQueued, 2000);
-    return () => {
-      window.removeEventListener("online", onOnline);
-      document.removeEventListener("visibilitychange", onVisible);
-      clearInterval(id);
-    };
-  }, [storeSlug, refreshAll]);
-
-  const categoriesWithCount = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const p of products) {
-      const cid = p.category_id;
-      if (cid) map.set(cid, (map.get(cid) || 0) + 1);
-    }
-    return resolvedCategories.map((c) => ({ ...c, productCount: map.get(c.id) || 0 }));
-  }, [resolvedCategories, products]);
-
-  const [filterText, setFilterText] = useState("");
-  const [durumFiltresi, setDurumFiltresi] = useState<UrunDurumFiltresi>("tumu");
-  const [karOraniGirdisi, setKarOraniGirdisi] = useState("30");
-  const [publishingIds, setPublishingIds] = useState<Set<string>>(new Set());
-  const [dragId, setDragId] = useState<string | null>(null);
-  const [fiyatTaslaklari, setFiyatTaslaklari] = useState<Record<string, string>>({});
-  const [stokTaslaklari, setStokTaslaklari] = useState<Record<string, number>>({});
-  const [satirGuncellenenId, setSatirGuncellenenId] = useState<string | null>(null);
-  const [acikMenuId, setAcikMenuId] = useState<string | null>(null);
-  const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
-  const [vitrinTaslakHazir, setVitrinTaslakHazir] = useState(false);
-  const [topluYayinSuruyor, setTopluYayinSuruyor] = useState(false);
-  const [yuklenenAlisFiyatlari, setYuklenenAlisFiyatlari] = useState<Record<string, number>>({});
-  const fiyatKayitIslemleriRef = useRef<Map<string, Promise<boolean>>>(new Map());
-  const yayinKilidiSetRef = useRef<Set<string>>(new Set());
-  const vitrinYenilemeKilidiRef = useRef(false);
-
-  const birlesikAlisFiyatlari = useMemo(
-    () => ({ ...yuklenenAlisFiyatlari, ...(alisFiyatlari ?? {}) }),
-    [yuklenenAlisFiyatlari, alisFiyatlari],
-  );
-
-  useEffect(() => {
-    if (!storeSlug || !faturaUrunuVar) return;
-    let cancelled = false;
-    const load = async () => {
-      const alislar = await fetchOwnerPurchasePrices(storeSlug);
-      if (!cancelled && alislar) setYuklenenAlisFiyatlari(alislar);
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [storeSlug, faturaUrunuVar]);
-
-  useEffect(() => {
-    if (!acikMenuId) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAcikMenuId(null);
-    };
-    const onClick = () => setAcikMenuId(null);
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("click", onClick);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("click", onClick);
-    };
-  }, [acikMenuId]);
-
-  const urunKontrolGerekliMi = useCallback(
-    (p: OwnerProduct): boolean => {
-      if (p.is_visible !== false) return false;
-      const hizmetSablonu = p.product_categories?.product_template_key === "service";
-      const gorselVar = (p.image_urls ?? []).some((u) => typeof u === "string" && u.trim().length > 0);
-      if (!gorselVar && !hizmetSablonu) return true;
-      const fiyatKaynak = Object.hasOwn(fiyatTaslaklari, p.id) ? fiyatTaslaklari[p.id] : (p.price_text ?? "");
-      return !kartSatisFiyatiHazirla(fiyatKaynak, p.price_text ?? "").gecerli;
-    },
-    [fiyatTaslaklari],
-  );
-
-  const filteredProducts = useMemo(() => {
-    const trKatla = (s: string) =>
-      s
-        .trim()
-        .replace(/İ/g, "i")
-        .replace(/I/g, "ı")
-        .toLocaleLowerCase("tr-TR");
-    const asciiKatla = (s: string) =>
-      trKatla(s)
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/ı/g, "i")
-        .replace(/ğ/g, "g")
-        .replace(/ü/g, "u")
-        .replace(/ş/g, "s")
-        .replace(/ö/g, "o")
-        .replace(/ç/g, "c");
-    const q = trKatla(filterText);
-    const qAscii = asciiKatla(filterText);
-    return products.filter((p) => {
-      if (durumFiltresi === "yayinda" && p.is_visible === false) return false;
-      if (durumFiltresi === "taslak" && p.is_visible !== false) return false;
-      if (durumFiltresi === "kontrol" && !urunKontrolGerekliMi(p)) return false;
-      if (!q) return true;
-      return (
-        [
-          p.name,
-          p.description || "",
-          p.price_text || "",
-          p.badge_tag || "",
-          p.brand || "",
-          p.product_categories?.name || "",
-        ].some(
-          (alan) => trKatla(alan).includes(q) || (qAscii.length > 0 && asciiKatla(alan).includes(qAscii)),
-        )
-      );
-    });
-  }, [products, filterText, durumFiltresi, urunKontrolGerekliMi]);
-
-  async function faturayaDon(product: OwnerProduct) {
-    setError("");
-    setSuccess("");
-    try {
-      const cevap = await sahipFetch(
-        `/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}&urunId=${encodeURIComponent(product.id)}`,
-      );
-      const govde = await cevap.json().catch(() => null);
-      if (!cevap.ok || typeof govde?.islemKimligi !== "string") {
-        setError(responseError(govde, "Bu ürün bir faturadan gelmedi."));
-        return;
-      }
-      setFaturaIslemKimligi(govde.islemKimligi);
-      setShowBulkUpload(false);
-      setEditing(null);
-      setShowInvoice(true);
-    } catch {
-      setError("Fatura açılamadı. Tekrar dene.");
-    }
-  }
-
-  function openEditProduct(product: OwnerProduct) {
-    setError("");
-    setSuccess("");
-    setEditing(product);
-  }
-
-  function secimModunuDegistir() {
-    setSecimModu((onceki) => !onceki);
-    setSeciliIdler(new Set());
-    setTopluAcik(false);
-  }
-
-  function urunSecimiDegistir(id: string) {
-    setSeciliIdler((onceki) => {
-      const sonraki = new Set(onceki);
-      if (sonraki.has(id)) sonraki.delete(id);
-      else sonraki.add(id);
-      return sonraki;
-    });
-  }
-
-  async function urunGuncelleBody(govde: Record<string, unknown>): Promise<{ ok: boolean; hata: string }> {
-    try {
-      const cevap = await sahipFetch("/api/products", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: storeSlug, ...govde }),
-      });
-      const cevapGovde = await cevap.json().catch(() => null);
-      if (cevap.ok) return { ok: true, hata: "" };
-      return { ok: false, hata: responseError(cevapGovde, "Ürün güncellenemedi.") };
-    } catch {
-      return { ok: false, hata: "Bağlantı kurulamadı." };
-    }
-  }
-
-  async function topluUygula(aksiyon: TopluAksiyon) {
-    const secili = products.filter((urun) => seciliIdler.has(urun.id));
-    if (secili.length === 0) return;
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    let atlananFiyat = 0;
-    let beklenen = secili.length;
-    let basarili = 0;
-    let ilkHata = "";
-    try {
-      if (aksiyon.tip === "fiyat") {
-        const fiyatSonuc = fiyatUygula(
-          secili.map((urun) => ({ id: urun.id, priceText: urun.price_text ?? "" })),
-          aksiyon.mod,
-          aksiyon.deger,
-        );
-        atlananFiyat = fiyatSonuc.atlanan.length;
-        beklenen = fiyatSonuc.guncellenen.length;
-        for (const guncel of fiyatSonuc.guncellenen) {
-          const sonuc = await urunGuncelleBody({ productId: guncel.id, priceText: guncel.priceText });
-          if (sonuc.ok) basarili++;
-          else if (!ilkHata) ilkHata = sonuc.hata;
-        }
-      } else if (aksiyon.tip === "stok") {
-        for (const urun of secili) {
-          const sonuc = await urunGuncelleBody({ productId: urun.id, stockStatus: aksiyon.deger });
-          if (sonuc.ok) basarili++;
-          else if (!ilkHata) ilkHata = sonuc.hata;
-        }
-      } else {
-        for (const urun of secili) {
-          const sonuc = await urunGuncelleBody({ productId: urun.id, categoryId: aksiyon.kategoriId });
-          if (sonuc.ok) basarili++;
-          else if (!ilkHata) ilkHata = sonuc.hata;
-        }
-      }
-      await refreshAll();
-      if (basarili === 0) {
-        setError(ilkHata || "Ürünler kaydedilemedi.");
-        return;
-      }
-      const atlamaNotu = atlananFiyat > 0 ? ` ${atlananFiyat} ürünün fiyatı sayı olarak okunamadığı için atlandı.` : "";
-      const eksikNotu = basarili < beklenen ? ` ${beklenen - basarili} ürün güncellenemedi.` : "";
-      setSuccess(`Seçili ürünler güncellendi.${atlamaNotu}${eksikNotu}`);
-      setSecimModu(false);
-      setSeciliIdler(new Set());
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function baslikOnerileriniUygula() {
-    if (products.length === 0) {
-      setSuccess("Önce ürün ekleyin, sonra başlık önerilerini uygulayın.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    let iyilestirilen = 0;
-    let ilkHata = "";
-    try {
-      for (const urun of products) {
-        const sonraki = urunBasliginiDuzelt(urun.name);
-        if (sonraki === urun.name) continue;
-        const sonuc = await urunGuncelleBody({ productId: urun.id, name: sonraki });
-        if (sonuc.ok) iyilestirilen++;
-        else if (!ilkHata) ilkHata = sonuc.hata;
-      }
-      await refreshAll();
-      if (iyilestirilen > 0) setSuccess(`${iyilestirilen} ürün başlığı iyileştirildi.`);
-      else if (ilkHata) setError(ilkHata);
-      else setSuccess("Ürün başlıkları zaten düzenli görünüyor.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function vitrinUrunlereGoreYenile() {
-    if (vitrinYenilemeKilidiRef.current) return;
-    vitrinYenilemeKilidiRef.current = true;
-    setVitrinYenileniyor(true);
-    setError("");
-    setSuccess("");
-    try {
-      const cevap = await sahipFetch("/api/owner-seo-refresh", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: storeSlug }),
-      });
-      const govde = await cevap.json().catch(() => null);
-      if (!cevap.ok) {
-        setError(responseError(govde, "Vitrin yenilenemedi. Lütfen tekrar dene."));
-        setVitrinTaslakHazir(false);
-        return;
-      }
-      await refreshAll();
-      setVitrinTaslakHazir(true);
-    } catch {
-      setError("Vitrin yenilenemedi. Lütfen tekrar dene.");
-      setVitrinTaslakHazir(false);
-    } finally {
-      vitrinYenilemeKilidiRef.current = false;
-      setVitrinYenileniyor(false);
-    }
-  }
-
-  async function urunCogalt(urun: OwnerProduct) {
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    try {
-      const cevap = await sahipFetch("/api/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug: storeSlug,
-          name: `${urun.name} (Kopya)`,
-          description: urun.description ?? "",
-          priceText: urun.price_text ?? "",
-          imageUrls: urun.image_urls ?? [],
-          categoryId: urun.category_id ?? "",
-          stockStatus: urun.stock_status || "Mevcut",
-          stockQuantity: urun.stock_quantity ?? null,
-          oldPriceAmount: urun.old_price_amount ?? null,
-          badgeTag: urun.badge_tag ?? null,
-          fulfillmentRegion: urun.fulfillment_region ?? null,
-          brand: urun.brand ?? null,
-          barcode: urun.barcode ?? null,
-          ...(urun.metadata ? { metadata: urun.metadata } : {}),
-          ...(urun.variants ? { variants: urun.variants } : {}),
-        }),
-      });
-      const cevapGovde = await cevap.json().catch(() => null);
-      if (!cevap.ok) throw new Error(responseError(cevapGovde, "Ürün kopyalanamadı."));
-      await refreshAll();
-      setSuccess("Ürün kopyalandı.");
-    } catch (kopyaHata) {
-      setError(kopyaHata instanceof Error && kopyaHata.message ? kopyaHata.message : "Ürün kopyalanamadı.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function kartFiyatKaydet(product: OwnerProduct): Promise<boolean> {
-    const devamEden = fiyatKayitIslemleriRef.current.get(product.id);
-    if (devamEden) return devamEden;
-    if (yayinKilidiSetRef.current.has(product.id) || publishingIds.has(product.id)) return false;
-    if (satirGuncellenenId === product.id) return false;
-    if (!Object.hasOwn(fiyatTaslaklari, product.id)) return true;
-    const taslak = fiyatTaslaklari[product.id];
-    const sonuc = kartSatisFiyatiHazirla(taslak, product.price_text);
-    if (!sonuc.gecerli) {
-      setFiyatTaslaklari((onceki) => {
-        const sonraki = { ...onceki };
-        delete sonraki[product.id];
-        return sonraki;
-      });
-      if (taslak.trim() !== "") {
-        setError("Geçerli bir satış fiyatı girin (0'dan büyük olmalı).");
-      }
-      return false;
-    }
-    if (!sonuc.degisti || !sonuc.priceText) {
-      setFiyatTaslaklari((onceki) => {
-        const sonraki = { ...onceki };
-        delete sonraki[product.id];
-        return sonraki;
-      });
-      return true;
-    }
-    const islem = (async () => {
-      setSatirGuncellenenId(product.id);
-      setError("");
-      setSuccess("");
-      try {
-        const yanit = await urunGuncelleBody({ productId: product.id, priceText: sonuc.priceText });
-        if (!yanit.ok) {
-          setError(yanit.hata);
-          return false;
-        }
-        await refreshAll();
-        setFiyatTaslaklari((onceki) => {
-          const sonraki = { ...onceki };
-          delete sonraki[product.id];
-          return sonraki;
-        });
-        setSuccess("Satış fiyatı güncellendi.");
-        return true;
-      } finally {
-        fiyatKayitIslemleriRef.current.delete(product.id);
-        setSatirGuncellenenId(null);
-      }
-    })();
-    fiyatKayitIslemleriRef.current.set(product.id, islem);
-    return islem;
-  }
-
-  async function kartStokGuncelle(product: OwnerProduct, delta: number) {
-    const mevcut = Object.hasOwn(stokTaslaklari, product.id)
-      ? stokTaslaklari[product.id]
-      : kartStokAdimiHesapla(product.stock_quantity, 0);
-    const sonraki = kartStokAdimiHesapla(mevcut, delta);
-    if (sonraki === mevcut && product.stock_quantity === sonraki) return;
-    setStokTaslaklari((onceki) => ({ ...onceki, [product.id]: sonraki }));
-    setSatirGuncellenenId(product.id);
-    setError("");
-    setSuccess("");
-    try {
-      const yanit = await urunGuncelleBody({ productId: product.id, stockQuantity: sonraki });
-      if (!yanit.ok) {
-        setStokTaslaklari((onceki) => {
-          const kopya = { ...onceki };
-          delete kopya[product.id];
-          return kopya;
-        });
-        setError(yanit.hata);
-        return;
-      }
-      await refreshAll();
-      setStokTaslaklari((onceki) => {
-        const kopya = { ...onceki };
-        delete kopya[product.id];
-        return kopya;
-      });
-    } finally {
-      setSatirGuncellenenId(null);
-    }
-  }
-
-  async function kartOnaylaVeYayinla(product: OwnerProduct) {
-    if (yayinKilidiSetRef.current.has(product.id) || publishingIds.has(product.id)) return;
-    const fiyatTamam = await kartFiyatKaydet(product);
-    if (!fiyatTamam) return;
-    await urunYayinla(product);
-  }
-
-  async function saveProduct(form: ProductFormValue) {
-    setBusy(true);
-    setError("");
-    setSuccess("");
-
-    const isNew = editing === "new";
-    const stockQuantity = form.rich.stockQuantity.trim()
-      ? Number.parseInt(form.rich.stockQuantity, 10)
-      : null;
-    const body = {
-      slug: storeSlug,
-      name: form.name,
-      description: form.description,
-      priceText: form.priceText,
-      imageUrls: form.imageUrls,
-      categoryId: form.categoryId,
-      stockStatus: form.stockStatus,
-      stockQuantity: Number.isInteger(stockQuantity) && (stockQuantity ?? -1) >= 0 ? stockQuantity : null,
-      oldPriceAmount: form.oldPriceAmount,
-      badgeTag: form.badgeTag,
-      fulfillmentRegion: form.fulfillmentRegion,
-      brand: form.rich.brand.trim() || null,
-      barcode: form.rich.barcode.trim() || null,
-      metadata: form.rich.metadata,
-      variants: form.rich.variants,
-      ...(!isNew && editing ? { productId: editing.id } : {}),
-    };
-
-    try {
-      const response = await sahipFetch("/api/products", {
-        method: isNew ? "POST" : "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error(responseError(payload, isNew ? "Ürün oluşturulamadı." : "Ürün güncellenemedi."));
-      }
-
-      await refreshAll();
-      setEditing(null);
-      const taslak = Boolean(payload && typeof payload === "object" && (payload as { taslak?: unknown }).taslak);
-      const eksikFotografSayisi =
-        payload && typeof payload === "object" && typeof (payload as { eksikFotografSayisi?: unknown }).eksikFotografSayisi === "number"
-          ? (payload as { eksikFotografSayisi: number }).eksikFotografSayisi
-          : 0;
-      if (isNew) {
-        setSuccess(
-          taslak
-            ? `Ürün taslak olarak kaydedildi — ${eksikFotografSayisi} fotoğraf eksik, tamamlanana kadar vitrinde görünmeyecek.`
-            : "Ürün kaydedildi.",
-        );
-      } else {
-        setSuccess(
-          taslak
-            ? `Ürün güncellendi — ${eksikFotografSayisi} fotoğraf eksik, profesyonel görünüm için tamamla.`
-            : "Ürün güncellendi.",
-        );
-      }
-    } catch (saveError) {
-      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-      const isNetworkError = saveError instanceof TypeError && String(saveError.message).includes("fetch");
-      if (isOffline || isNetworkError) {
-        productQueueEnqueue({ slug: storeSlug, type: isNew ? "create" : "update", payload: body });
-        setQueuedCount(productQueueCount(storeSlug));
-        setError("Bağlantı yok — ürün kuyruğa alındı, bağlantı gelince otomatik gönderilecek.");
-      } else {
-        setError(saveError instanceof Error ? saveError.message : "Ürün kaydedilemedi.");
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function deleteProduct() {
-    if (!deleting) return;
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    try {
-      const response = await sahipFetch("/api/products", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: storeSlug, productId: deleting.id }),
-      });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(responseError(payload, "Ürün silinemedi. Lütfen tekrar dene."));
-      await refreshAll();
-      setDeleting(null);
-      setSuccess("Ürün kalıcı olarak silindi.");
-    } catch (deleteError) {
-      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-      const isNetworkError = deleteError instanceof TypeError && String(deleteError.message).includes("fetch");
-      if (isOffline || isNetworkError) {
-        productQueueEnqueue({ slug: storeSlug, type: "delete", payload: { productId: deleting!.id } });
-        setQueuedCount(productQueueCount(storeSlug));
-        setError("Bağlantı yok — silme kuyruğa alındı.");
-      } else {
-        setError(deleteError instanceof Error ? deleteError.message : "Ürün silinemedi.");
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // Sıralama APK ile aynı etkileşimle: sürükleyip bırak. ↑↓ butonları
-  // kaldırıldı (2026-10-04 Casper kararı — iki platformda da sürükleme).
-  const urunTasi = useCallback(async (fromIndex: number, toIndex: number) => {
-    if (fromIndex === toIndex || toIndex < 0 || toIndex >= products.length) return;
-    const reordered = [...products];
-    const [moved] = reordered.splice(fromIndex, 1);
-    reordered.splice(toIndex, 0, moved);
-    const newIds = reordered.map((p) => p.id);
-    try {
-      const response = await sahipFetch("/api/products/reorder", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: storeSlug, productIds: newIds }),
-      });
-      if (!response.ok) throw new Error("Sıralama güncellenemedi.");
-      await refreshAll();
-    } catch (err) {
-      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
-      const isNetworkError = err instanceof TypeError && String(err.message).includes("fetch");
-      if (isOffline || isNetworkError) {
-        productQueueEnqueue({ slug: storeSlug, type: "reorder", payload: { productIds: newIds } });
-        setQueuedCount(productQueueCount(storeSlug));
-        setError("Bağlantı yok — sıralama kuyruğa alındı.");
-      } else {
-        setError(err instanceof Error ? err.message : "Sıralama güncellenemedi.");
-      }
-      await refreshAll();
-    }
-  }, [products, storeSlug, refreshAll]);
-
-  // APK'deki menüdeki "Yayınla" ile AYNI kapı: /api/fatura-yayinla sunucuda
-  // kartı yeniden okur, kapılar kapalıysa ürün taslak kalır.
-  async function urunYayinla(product: OwnerProduct): Promise<string | null> {
-    if (yayinKilidiSetRef.current.has(product.id)) return URUN_YAYINLANAMADI_MESAJI;
-    yayinKilidiSetRef.current.add(product.id);
-    setError("");
-    setSuccess("");
-    setPublishingIds((onceki) => {
-      const sonraki = new Set(onceki);
-      sonraki.add(product.id);
-      return sonraki;
-    });
-    try {
-      const cevap = await sahipFetch("/api/fatura-yayinla", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: storeSlug, productIds: [product.id] }),
-      });
-      const govde = await cevap.json().catch(() => null);
-      if (!cevap.ok) {
-        const mesaj = responseError(govde, URUN_YAYINLANAMADI_MESAJI);
-        setError(mesaj);
-        return mesaj;
-      }
-      const satirlar = (
-        Array.isArray(govde?.satirlar) ? govde.satirlar : []
-      ) as Array<{ id?: string; durum?: string; sebep?: string }>;
-      const satir = satirlar.find((item) => item.id === product.id);
-      if (!satir || satir.durum !== "yayinda") {
-        const mesaj =
-          satirlar.length === 0
-            ? URUN_TASLAK_KALDI_MESAJI
-            : (satir?.sebep ?? URUN_TASLAK_KALDI_MESAJI);
-        setError(mesaj);
-        return mesaj;
-      }
-      await refreshAll();
-      setSuccess(
-        govde?.tuketiciDogrulamasi === "tamam"
-          ? URUN_VITRINDE_GORUNUYOR_MESAJI
-          : YAYIN_KAYDI_ALINDI_MESAJI,
-      );
-      return null;
-    } catch {
-      const mesaj = URUN_YAYINLANAMADI_MESAJI;
-      setError(mesaj);
-      return mesaj;
-    } finally {
-      yayinKilidiSetRef.current.delete(product.id);
-      setPublishingIds((onceki) => {
-        const sonraki = new Set(onceki);
-        sonraki.delete(product.id);
-        return sonraki;
-      });
-    }
-  }
-
-  function yayinlanabilirHazirTaslakMi(p: OwnerProduct): boolean {
-    if (p.is_visible !== false) return false;
-    if (p.source_type !== "invoice") return false;
-    const hizmetSablonu = p.product_categories?.product_template_key === "service";
-    const gorselVar = (p.image_urls ?? []).some((u) => typeof u === "string" && u.trim().length > 0);
-    if (!gorselVar && !hizmetSablonu) return false;
-    const fiyatKaynak = Object.hasOwn(fiyatTaslaklari, p.id) ? fiyatTaslaklari[p.id] : (p.price_text ?? "");
-    return kartSatisFiyatiHazirla(fiyatKaynak, p.price_text ?? "").gecerli;
-  }
-
-  async function hazirTaslaklariTopluYayinla() {
-    if (topluYayinSuruyor) return;
-    const adaylar = products.filter(yayinlanabilirHazirTaslakMi);
-    if (adaylar.length === 0) return;
-    setTopluYayinSuruyor(true);
-    setError("");
-    setSuccess("");
-    let basarili = 0;
-    let basarisiz = 0;
-    let ilkHataMesaji = "";
-    for (const urun of adaylar) {
-      if (yayinKilidiSetRef.current.has(urun.id) || publishingIds.has(urun.id)) continue;
-      const fiyatTamam = await kartFiyatKaydet(urun);
-      if (!fiyatTamam) {
-        basarisiz += 1;
-        if (!ilkHataMesaji) ilkHataMesaji = "Geçerli bir satış fiyatı girin (0'dan büyük olmalı).";
-        continue;
-      }
-      const yayinHatasi = await urunYayinla(urun);
-      if (!yayinHatasi) {
-        basarili += 1;
-      } else {
-        basarisiz += 1;
-        if (!ilkHataMesaji) ilkHataMesaji = yayinHatasi;
-      }
-    }
-    setTopluYayinSuruyor(false);
-    if (basarili > 0 && basarisiz === 0) {
-      setSuccess(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
-    } else if (basarili > 0) {
-      setSuccess("");
-      setError(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
-    } else if (basarisiz > 0) {
-      setSuccess("");
-      setError(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
-    }
-  }
-
-  function alisFiyatlarinaKarUygula() {
-    setError("");
-    setSuccess("");
-    const sonuc = urunlereAlisKariUygula({
-      products,
-      alisFiyatlari: birlesikAlisFiyatlari,
-      mevcutTaslaklar: fiyatTaslaklari,
-      karYuzdesi: karOraniGirdisi,
-      seciliIdler: secimModu && seciliIdler.size > 0 ? seciliIdler : undefined,
-    });
-    if (sonuc.hata) {
-      setError(sonuc.hata);
-      return;
-    }
-    if (sonuc.guncellenenSayisi === 0) {
-      setError(
-        secimModu && seciliIdler.size > 0
-          ? "Seçili ürünlerde alış fiyatı bulunan fatura ürünü yok."
-          : "Alış fiyatı bulunan fiyatsız fatura taslağı yok.",
-      );
-      return;
-    }
-    setFiyatTaslaklari(sonuc.yeniTaslaklar);
-    setSuccess(
-      `${sonuc.guncellenenSayisi} ürünün satış fiyatı hesaplandı. Yayınla ile vitrine açabilirsin.`,
-    );
-  }
-
-  const hazirTaslaklar = products.filter(yayinlanabilirHazirTaslakMi);
-  const hazirTaslakSayisi = hazirTaslaklar.length;
-  const yayindaSayisi = products.filter((p) => p.is_visible !== false).length;
-  const taslakSayisi = products.filter((p) => p.is_visible === false).length;
-  const kontrolSayisi = products.filter(urunKontrolGerekliMi).length;
-  const gorunurUrunVar = products.some((p) => p.is_active !== false && p.is_visible === true);
-  const vitrinYenileGoster = storePublished !== false && Boolean(storeSlug) && gorunurUrunVar;
-
+  const bedenDokumu = useMemo(() => (!isService ? kartBedenDokumuCikar(product.variants) : []), [isService, product.variants]);
+  const ustMetaYazisi = useMemo(() => {
+    const markaAdi = (cardFacts?.marka || product.brand || "").trim();
+    const kategoriAdi = (product.product_categories?.name || "").trim();
+    return markaAdi && kategoriAdi && markaAdi.toLocaleLowerCase("tr-TR") !== kategoriAdi.toLocaleLowerCase("tr-TR")
+      ? `${markaAdi} ? ${kategoriAdi}`
+      : markaAdi || kategoriAdi || "Kategorisiz";
+  }, [cardFacts?.marka, product.brand, product.product_categories?.name]);
   return (
-    <section className={onClose ? "" : "mt-8"} aria-labelledby="products-title" aria-busy={busy}>
-      <div className={onClose ? "mb-4 flex items-start justify-between gap-3" : "sr-only"}>
-        <div>
-          <h2 id="products-title" className="text-xl font-bold text-[var(--owner-text)]">Ürün Yönetimi</h2>
-          <p className="mt-1 text-sm text-[var(--owner-muted)]">Ürünlerini ve kategorilerini tek yerden yönet.</p>
-        </div>
-        {onClose && !showInvoice && !editing ? (
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Kapat" className="owner-button-secondary flex h-9 w-9 shrink-0 items-center justify-center p-0 text-lg">×</button>
-        ) : null}
-      </div>
-
-      {error ? <p className="owner-error mb-4 text-sm" role="alert">{error}</p> : null}
-      {queuedCount > 0 ? <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm font-bold text-amber-600" role="status">{queuedCount} ürün işlemi kuyrukta — bağlantı gelince otomatik gönderilecek (vitrin metin kuyruğundan ayrı).</p> : null}
-      {success ? <p className="mb-4 rounded-xl border border-[var(--owner-success)]/40 bg-[var(--owner-success)]/10 p-3 text-sm text-[var(--owner-success)]" role="status">{success}</p> : null}
-
-      {!showInvoice ? (
-      <>
-        {vitrinTaslakHazir ? (
-          <div className="mb-3 rounded-xl border border-[#10B981] bg-[#10B981]/10 p-3" role="status">
-            <p className="text-xs font-semibold leading-5 text-[#6EE7B7]">Ürün Google başlıkların ve rehber yazın yenilendi; yeni Hakkımızda ve SSS metinleri vitrin önizleme taslağına hazırlandı.</p>
-            <Link href={`/v/${encodeURIComponent(storeSlug)}?editor=1`} className="mt-2 inline-flex text-xs font-extrabold text-[#147DFF]">Taslağı İncele &amp; Yayınla →</Link>
-          </div>
-        ) : null}
-        <OwnerKatalogAsistani
-          onFaturaCikar={() => { setError(""); setSuccess(""); setShowBulkUpload(false); setEditing(null); setShowInvoice(true); }}
-          onBaslikOnerileri={() => { void baslikOnerileriniUygula(); }}
-          onVitrinYenile={vitrinYenileGoster ? vitrinUrunlereGoreYenile : undefined}
-          vitrinYenileniyor={vitrinYenileniyor}
-        />
-      </>
-      ) : null}
-
-      {!showInvoice ? (
-      <div className="mt-4">
-        <OwnerCategoryManager storeSlug={storeSlug} categories={categoriesWithCount} varsayilanUrunTipi={varsayilanUrunTipi} onRefresh={refreshAll} acik={kategoriAcik} onAcikDegis={setKategoriAcik} />
-      </div>
-      ) : null}
-
-      {!showInvoice && !editing ? (
-      <section className="fatura-arac-karti mt-4 mb-5 rounded-[24px] border border-[var(--owner-border)]/70 p-4 sm:p-5">
-        <div className="fatura-arac-ust flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <input
-              value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
-              placeholder="Ürün ara..."
-              className="owner-input !min-h-[40px] min-w-[180px] flex-[1_1_220px] !py-1.5 text-sm"
-            />
-            <button
-              type="button"
-              className="owner-button-secondary !min-h-[40px] !px-3.5 !py-1.5 text-xs"
-              onClick={secimModunuDegistir}
-              disabled={busy}
-            >
-              {secimModu ? "Vazgeç" : "Seç"}
-            </button>
-            <button
-              type="button"
-              className="owner-button-secondary !min-h-[40px] !px-3.5 !py-1.5 text-xs"
-              onClick={() => setKategoriAcik(true)}
-              disabled={busy}
-            >
-              Kategoriler
-            </button>
-          </div>
-
-          <div className="fatura-arac-butonlar flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:w-auto">
-            <label className="fatura-kar-grup flex min-w-0 max-w-full items-center gap-1.5 rounded-xl border border-white/10 px-2.5 py-1.5">
-              <span className="shrink-0 text-xs font-medium text-slate-400">Alışa</span>
-              <span className="fatura-kar-kutu flex min-w-0 flex-1 items-center gap-1">
-                <span className="fatura-kar-yuzde shrink-0 text-xs font-bold text-sky-400">+%</span>
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  placeholder="Oran"
-                  value={karOraniGirdisi}
-                  aria-label="Alış fiyatının üzerine kâr yüzdesi"
-                  onChange={(e) => setKarOraniGirdisi(e.target.value)}
-                  disabled={busy || topluYayinSuruyor}
-                  className="fatura-kar-input w-14 min-w-0 bg-transparent text-center text-[16px] font-bold text-white focus:outline-none sm:w-16 sm:text-xs"
-                />
-              </span>
-              <button
-                type="button"
-                className="fatura-kar-uygula shrink-0 cursor-pointer rounded-lg bg-sky-500/20 px-2.5 py-1 text-[11px] font-bold text-sky-300 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                onClick={alisFiyatlarinaKarUygula}
-                disabled={busy || topluYayinSuruyor}
-              >
-                Uygula
-              </button>
-            </label>
-
-            {!secimModu ? (
-              <button
-                type="button"
-                onClick={() => { void hazirTaslaklariTopluYayinla(); }}
-                disabled={busy || topluYayinSuruyor || hazirTaslakSayisi === 0}
-                className="btn-primary fatura-yayinla-birincil inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-[#147DFF] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#147DFF]/90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {topluYayinSuruyor
-                  ? "Yayınlanıyor…"
-                  : hazirTaslakSayisi > 0
-                    ? `Yayınla (${hazirTaslakSayisi})`
-                    : "Yayınla"}
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="fatura-filtre-serit">
-          <div className="fatura-filtre-grup" role="group" aria-label="Kart filtreleri">
-            {([
-              { k: "tumu" as const, etiket: `Tümü (${products.length})` },
-              { k: "yayinda" as const, etiket: `Yayında (${yayindaSayisi})` },
-              { k: "taslak" as const, etiket: `Taslak (${taslakSayisi})` },
-              { k: "kontrol" as const, etiket: `Kontrol (${kontrolSayisi})` },
-            ]).map((filtre) => (
-              <button
-                key={filtre.k}
-                type="button"
-                onClick={() => setDurumFiltresi(filtre.k)}
-                className={`fatura-filtre-hap min-h-[36px]${durumFiltresi === filtre.k ? " fatura-filtre-hap--aktif" : ""}`}
-              >
-                {filtre.etiket}
-              </button>
-            ))}
-          </div>
-          {(filterText || durumFiltresi !== "tumu") ? (
-            <span className="text-xs tabular-nums text-[var(--owner-muted)]">
-              {filteredProducts.length}/{products.length}
-            </span>
-          ) : null}
-        </div>
-      </section>
-      ) : null}
-
-      {showInvoice && !editing && (
-        <InvoiceToProducts
-          storeSlug={storeSlug}
-          categories={resolvedCategories}
-          onUploaded={async () => { await refreshAll(); }}
-          onClose={() => { setShowInvoice(false); setFaturaIslemKimligi(null); }}
-          baslangicIslemKimligi={faturaIslemKimligi ?? undefined}
-          okuyucuHazir={faturaOkuyucuHazir}
-          storePublished={storePublished}
-          storeAddress={storeAddress}
-          storeDistrictName={storeDistrictName}
-          storeProvinceName={storeProvinceName}
-          storeGoogleBusinessLink={storeGoogleBusinessLink}
-        />
-      )}
-
-      {!showInvoice ? (
-      <>
-      {showBulkUpload && !editing && (
-        <BulkProductUpload storeSlug={storeSlug} categories={resolvedCategories} onUploaded={async () => { await refreshAll(); setShowBulkUpload(false); setSuccess("Ürünler toplu olarak eklendi."); }} />
-      )}
-
-      {editing ? (
-        <ProductForm
-          key={editing === "new" ? "new" : editing.id}
-          product={editing === "new" ? null : editing}
-          categories={resolvedCategories}
-          busy={busy}
-          storeSlug={storeSlug}
-          storeName={storeName}
-          onCancel={() => { setEditing(null); }}
-          onSave={saveProduct}
-        />
-      ) : products.length === 0 ? (
-        <div className="owner-card px-5 py-10 text-center sm:px-8">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mx-auto h-11 w-11 text-[var(--owner-primary)]">
-            <path d="M6 7h12l1 13H5L6 7z" />
-            <path d="M9 7a3 3 0 0 1 6 0" />
-          </svg>
-          <h3 className="mt-3 font-bold text-[var(--owner-text)]">Henüz ürün yok</h3>
-          <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[var(--owner-muted)]">İlk ürününü ekleyerek kataloğunu oluştur.</p>
-        </div>
-      ) : filteredProducts.length === 0 ? (
-        <p className="mt-6 text-center text-sm text-[var(--owner-muted)]">Aramana uygun ürün bulunamadı.</p>
-      ) : (
-        <div className="fatura-izgara grid items-stretch gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
-          {filteredProducts.map((product) => {
-            const gecerliGorseller = normalizeProductImageUrls(product.image_urls);
-            const image = gecerliGorseller[0] ?? null;
-            const isService = product.product_categories?.product_template_key === "service";
-            const faturaFizikselMi = product.source_type === "invoice" && !isService;
-            const secili = seciliIdler.has(product.id);
-            const siralamaAcik =
-              !busy &&
-              !secimModu &&
-              !filterText &&
-              durumFiltresi === "tumu" &&
-              products.length > 1;
-            const hamKayitliFiyat = (product.price_text ?? "").trim();
-            const duzeltilmisKayitliFiyat =
-              /^\d+\.\d+(?:\s*(?:TL|₺))?$/i.test(hamKayitliFiyat) &&
-              typeof product.price_amount === "number" &&
-              Number.isFinite(product.price_amount)
-                ? `${product.price_amount.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${/(?:tl|₺)/i.test(hamKayitliFiyat) ? " TL" : ""}`
-                : hamKayitliFiyat;
-            const fiyatDegeri = Object.hasOwn(fiyatTaslaklari, product.id)
-              ? fiyatTaslaklari[product.id]
-              : duzeltilmisKayitliFiyat;
-            const mevcutStok = Object.hasOwn(stokTaslaklari, product.id)
-              ? stokTaslaklari[product.id]
-              : kartStokAdimiHesapla(product.stock_quantity, 0);
-            const satirIslemde = satirGuncellenenId === product.id;
-            const taslakMi = product.is_visible === false;
-            const kontrolGerekli = urunKontrolGerekliMi(product);
-            const anaAksiyon = kartAnaAksiyonu(product);
-            const cardFacts = !isService
-              ? buildProductCardFacts({
-                  brand: product.brand,
-                  barcode: product.barcode,
-                  metadata: product.metadata,
-                  variants: product.variants,
-                  stockStatus: product.stock_status,
-                  stockQuantity: product.stock_quantity,
-                })
-              : null;
-            const bedenDokumu = !isService ? kartBedenDokumuCikar(product.variants) : [];
-            const markaAdi = (cardFacts?.marka || product.brand || "").trim();
-            const kategoriAdi = (product.product_categories?.name || "").trim();
-            const ustMetaYazisi =
-              markaAdi && kategoriAdi && markaAdi.toLocaleLowerCase("tr-TR") !== kategoriAdi.toLocaleLowerCase("tr-TR")
-                ? `${markaAdi} · ${kategoriAdi}`
-                : markaAdi || kategoriAdi || "Kategorisiz";
-            const hamAlis = faturaFizikselMi ? birlesikAlisFiyatlari[product.id] : undefined;
-            const urunAlisFiyati =
-              typeof hamAlis === "number" && Number.isFinite(hamAlis) && hamAlis > 0 ? hamAlis : null;
-            const satisSayisi = parseProductPriceNumber(fiyatDegeri);
-            const karOrani =
-              urunAlisFiyati !== null && satisSayisi !== null && satisSayisi > 0
-                ? Math.round(((satisSayisi - urunAlisFiyati) / urunAlisFiyati) * 100)
-                : null;
-            const rozetMetni = !taslakMi
-              ? "Yayında"
-              : kontrolGerekli
-                ? "Kontrol et"
-                : "Taslak";
-            const rozetRenkSinifi = !taslakMi
-              ? "fatura-rozet fatura-rozet--onayli border-emerald-400/50 bg-[#091226]/85 text-emerald-300"
-              : kontrolGerekli
-                ? "fatura-rozet fatura-rozet--kontrol border-amber-500/45 bg-[#091226]/85 text-amber-300"
-                : "fatura-rozet border-blue-400/40 bg-[#091226]/85 text-blue-300";
-
-            return (
               <article
                 key={product.id}
-                className={`fatura-kart owner-card relative overflow-hidden${!taslakMi ? " fatura-kart-onayli" : ""}${secimModu ? " cursor-pointer" : ""}${secili ? " ring-2 ring-[var(--owner-primary)]" : ""}${siralamaAcik ? " cursor-grab active:cursor-grabbing" : ""}${dragId === product.id ? " opacity-50" : ""}`}
+                className={`fatura-kart owner-card relative overflow-hidden${!taslakMi ? " fatura-kart-onayli" : ""}${secimModu ? " cursor-pointer" : ""}${secili ? " ring-2 ring-[var(--owner-primary)]" : ""}${siralamaAcik ? " cursor-grab active:cursor-grabbing" : ""}${surukleniyorMu ? " opacity-50" : ""}`}
                 onClick={secimModu ? () => urunSecimiDegistir(product.id) : undefined}
                 draggable={siralamaAcik && !secili}
                 onDragStart={(e) => {
@@ -1416,14 +433,12 @@ export function OwnerProductManager({
                 }}
                 onDragEnd={() => setDragId(null)}
                 onDragOver={(e) => {
-                  if (dragId && dragId !== product.id) e.preventDefault();
+                  if (suruklemeAktifMi && !surukleniyorMu) e.preventDefault();
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  const from = products.findIndex((p) => p.id === dragId);
-                  const to = products.findIndex((p) => p.id === product.id);
                   setDragId(null);
-                  if (from >= 0 && to >= 0 && from !== to) void urunTasi(from, to);
+                  if (suruklemeAktifMi && !surukleniyorMu) void urunTasiById(product.id);
                 }}
               >
                 <div className="flex h-full flex-col">
@@ -1684,10 +699,10 @@ export function OwnerProductManager({
                               e.stopPropagation();
                               void kartOnaylaVeYayinla(product);
                             }}
-                            disabled={busy || satirIslemde || publishingIds.has(product.id)}
+                            disabled={busy || satirIslemde || yayinlaniyorMu}
                             className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#147DFF] px-3 py-2 text-[13.5px] font-bold tracking-[0.01em] text-white shadow-sm transition hover:bg-[#147DFF]/90 disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            {publishingIds.has(product.id) ? "Yayınlanıyor…" : "Yayınla"}
+                            {yayinlaniyorMu ? "Yayınlanıyor…" : "Yayınla"}
                           </button>
                         ) : anaAksiyon === "duzenle" ? (
                           <button
@@ -1710,7 +725,7 @@ export function OwnerProductManager({
                         <button
                           type="button"
                           aria-label={`${product.name} seçenekleri`}
-                          aria-expanded={acikMenuId === product.id}
+                          aria-expanded={menuAcikMi}
                           aria-haspopup="menu"
                           disabled={busy}
                           onClick={(e) => {
@@ -1722,7 +737,7 @@ export function OwnerProductManager({
                           ⋮
                         </button>
 
-                        {acikMenuId === product.id ? (
+                        {menuAcikMi ? (
                           <div
                             role="menu"
                             aria-label={`${product.name} işlemleri`}
@@ -1791,6 +806,1144 @@ export function OwnerProductManager({
                   </div>
                 </div>
               </article>
+  );
+});
+
+export function OwnerProductManager({
+  storeSlug,
+  products,
+  categories,
+  varsayilanUrunTipi = "generic",
+  storeName,
+  storePublished = true,
+  storeAddress = null,
+  storeDistrictName = null,
+  storeProvinceName = null,
+  storeGoogleBusinessLink = null,
+  alisFiyatlari,
+  onRefresh,
+  onClose,
+}: OwnerProductManagerProps) {
+  const [editing, setEditing] = useState<OwnerProduct | "new" | null>(null);
+  const [deleting, setDeleting] = useState<OwnerProduct | null>(null);
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
+  const [showInvoice, setShowInvoice] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("fatura") === "1",
+  );
+
+  useEffect(() => {
+    const syncFatura = () => {
+      setShowInvoice(new URLSearchParams(window.location.search).get("fatura") === "1");
+    };
+    const onFaturaEvent = (e: Event) => {
+      const detay = (e as CustomEvent<{ fatura?: boolean }>).detail;
+      if (typeof detay?.fatura === "boolean") setShowInvoice(detay.fatura);
+      else syncFatura();
+    };
+    window.addEventListener("popstate", syncFatura);
+    window.addEventListener("vixrex:fatura-modu", onFaturaEvent);
+    return () => {
+      window.removeEventListener("popstate", syncFatura);
+      window.removeEventListener("vixrex:fatura-modu", onFaturaEvent);
+    };
+  }, []);
+  const [faturaIslemKimligi, setFaturaIslemKimligi] = useState<string | null>(null);
+  const [faturaOkuyucuHazir, setFaturaOkuyucuHazir] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [queuedCount, setQueuedCount] = useState(0);
+  const [fetchedTemplateKeys, setFetchedTemplateKeys] = useState<Record<string, string>>({});
+  const [secimModu, setSecimModu] = useState(false);
+  const [seciliIdler, setSeciliIdler] = useState<Set<string>>(new Set());
+  const [topluAcik, setTopluAcik] = useState(false);
+  const [xmlAcik, setXmlAcik] = useState(false);
+  const [kategoriAcik, setKategoriAcik] = useState(false);
+  const resolvedCategories = useMemo(
+    () => categories.map((category) => ({
+      ...category,
+      product_template_key:
+        category.product_template_key || fetchedTemplateKeys[category.id] || "generic",
+    })),
+    [categories, fetchedTemplateKeys],
+  );
+
+  const faturaUrunuVar = useMemo(
+    () => products.some((p) => p.source_type === "invoice"),
+    [products],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const sor = async () => {
+      try {
+        const cevap = await fetch("/api/fatura-okuyucu-durumu", { cache: "no-store" });
+        if (!cevap.ok) return;
+        const govde = (await cevap.json()) as { hazir?: unknown };
+        if (!cancelled) setFaturaOkuyucuHazir(govde.hazir === true);
+      } catch {
+      }
+    };
+    void sor();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const keys = await fetchCategoryTemplateKeys(storeSlug);
+      if (!cancelled && keys) setFetchedTemplateKeys(keys);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [storeSlug]);
+
+  const setYuklenenAlisFiyatlariRef = useRef<Dispatch<SetStateAction<Record<string, number>>>>(() => {});
+  const refreshAllRef = useRef<() => Promise<void>>(async () => {});
+  const urunGuncelleBodyRef = useRef<(govde: Record<string, unknown>) => Promise<{ ok: boolean; hata: string }>>(async () => ({ ok: false, hata: "" }));
+  const refreshAll = useCallback(async () => {
+    await onRefresh();
+    const [keys, alislar] = await Promise.all([
+      fetchCategoryTemplateKeys(storeSlug),
+      faturaUrunuVar ? fetchOwnerPurchasePrices(storeSlug) : Promise.resolve(null),
+    ]);
+    if (keys) setFetchedTemplateKeys(keys);
+    if (alislar) setYuklenenAlisFiyatlariRef.current(alislar);
+  }, [storeSlug, onRefresh, faturaUrunuVar]);
+
+  useEffect(() => {
+    const syncQueued = () => setQueuedCount(productQueueCount(storeSlug));
+    syncQueued();
+    const flush = async () => {
+      const res = await productQueueFlush(async (op) => {
+        try {
+          let r: Response | null = null;
+          if (op.type === "create") {
+            r = await sahipFetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
+          } else if (op.type === "update") {
+            r = await sahipFetch("/api/products", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
+          } else if (op.type === "delete") {
+            r = await sahipFetch("/api/products", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
+          } else if (op.type === "reorder") {
+            r = await sahipFetch("/api/products/reorder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: op.slug, ...op.payload }) });
+          }
+          if (!r) return false;
+          if (r.ok) return true;
+          if (r.status >= 400 && r.status < 500) return true;
+          return false;
+        } catch {
+          return false;
+        }
+      }, storeSlug);
+      if (res.flushed > 0) {
+        await refreshAll();
+        setSuccess(`${res.flushed} kuyruktaki ürün işlemi gönderildi.`);
+      }
+      syncQueued();
+    };
+    void flush();
+    const onOnline = () => void flush();
+    const onVisible = () => { if (typeof document !== "undefined" && document.visibilityState === "visible") void flush(); };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    const id = setInterval(syncQueued, 2000);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(id);
+    };
+  }, [storeSlug, refreshAll]);
+
+  const categoriesWithCount = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of products) {
+      const cid = p.category_id;
+      if (cid) map.set(cid, (map.get(cid) || 0) + 1);
+    }
+    return resolvedCategories.map((c) => ({ ...c, productCount: map.get(c.id) || 0 }));
+  }, [resolvedCategories, products]);
+
+  const [filterText, setFilterText] = useState("");
+  const [durumFiltresi, setDurumFiltresi] = useState<UrunDurumFiltresi>("tumu");
+  const [karOraniGirdisi, setKarOraniGirdisi] = useState("30");
+  const [publishingIds, setPublishingIds] = useState<Set<string>>(new Set());
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [fiyatTaslaklari, setFiyatTaslaklari] = useState<Record<string, string>>({});
+  const [stokTaslaklari, setStokTaslaklari] = useState<Record<string, number>>({});
+  const [satirGuncellenenId, setSatirGuncellenenId] = useState<string | null>(null);
+  const [acikMenuId, setAcikMenuId] = useState<string | null>(null);
+  const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
+  const [vitrinTaslakHazir, setVitrinTaslakHazir] = useState(false);
+  const [topluYayinSuruyor, setTopluYayinSuruyor] = useState(false);
+  const [yuklenenAlisFiyatlari, setYuklenenAlisFiyatlari] = useState<Record<string, number>>({});
+  const fiyatTaslaklariRef = useRef(fiyatTaslaklari);
+  const stokTaslaklariRef = useRef(stokTaslaklari);
+  const publishingIdsRef = useRef(publishingIds);
+  const satirGuncellenenIdRef = useRef(satirGuncellenenId);
+
+  const fiyatKayitIslemleriRef = useRef<Map<string, Promise<boolean>>>(new Map());
+  const yayinKilidiSetRef = useRef<Set<string>>(new Set());
+  const vitrinYenilemeKilidiRef = useRef(false);
+  const dragIdRef = useRef<string | null>(null);
+  const productsRef = useRef(products);
+  const urunTasiRef = useRef<(fromIndex: number, toIndex: number) => Promise<void>>(async () => {});
+  const kartFiyatKaydetRef = useRef<(product: OwnerProduct) => Promise<boolean>>(async () => true);
+  const kartStokGuncelleRef = useRef<(product: OwnerProduct, delta: number) => Promise<void>>(async () => {}); 
+  const urunYayinlaRef = useRef<(product: OwnerProduct) => Promise<string | null>>(async () => null);
+
+  const birlesikAlisFiyatlari = useMemo(
+    () => ({ ...yuklenenAlisFiyatlari, ...(alisFiyatlari ?? {}) }),
+    [yuklenenAlisFiyatlari, alisFiyatlari],
+  );
+
+  useEffect(() => {
+    if (!storeSlug || !faturaUrunuVar) return;
+    let cancelled = false;
+    const load = async () => {
+      const alislar = await fetchOwnerPurchasePrices(storeSlug);
+      if (!cancelled && alislar) setYuklenenAlisFiyatlari(alislar);
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [storeSlug, faturaUrunuVar]);
+
+  useEffect(() => {
+    if (!acikMenuId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAcikMenuId(null);
+    };
+    const onClick = () => setAcikMenuId(null);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("click", onClick);
+    };
+  }, [acikMenuId]);
+
+  const urunKontrolGerekliMi = useCallback(
+    (p: OwnerProduct): boolean => {
+      if (p.is_visible !== false) return false;
+      const hizmetSablonu = p.product_categories?.product_template_key === "service";
+      const gorselVar = (p.image_urls ?? []).some((u) => typeof u === "string" && u.trim().length > 0);
+      if (!gorselVar && !hizmetSablonu) return true;
+      const fiyatKaynak = Object.hasOwn(fiyatTaslaklari, p.id) ? fiyatTaslaklari[p.id] : (p.price_text ?? "");
+      return !kartSatisFiyatiHazirla(fiyatKaynak, p.price_text ?? "").gecerli;
+    },
+    [fiyatTaslaklari],
+  );
+
+  const filteredProducts = useMemo(() => {
+    const trKatla = (s: string) =>
+      s
+        .trim()
+        .replace(/İ/g, "i")
+        .replace(/I/g, "ı")
+        .toLocaleLowerCase("tr-TR");
+    const asciiKatla = (s: string) =>
+      trKatla(s)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ı/g, "i")
+        .replace(/ğ/g, "g")
+        .replace(/ü/g, "u")
+        .replace(/ş/g, "s")
+        .replace(/ö/g, "o")
+        .replace(/ç/g, "c");
+    const q = trKatla(filterText);
+    const qAscii = asciiKatla(filterText);
+    return products.filter((p) => {
+      if (durumFiltresi === "yayinda" && p.is_visible === false) return false;
+      if (durumFiltresi === "taslak" && p.is_visible !== false) return false;
+      if (durumFiltresi === "kontrol" && !urunKontrolGerekliMi(p)) return false;
+      if (!q) return true;
+      return (
+        [
+          p.name,
+          p.description || "",
+          p.price_text || "",
+          p.badge_tag || "",
+          p.brand || "",
+          p.product_categories?.name || "",
+        ].some(
+          (alan) => trKatla(alan).includes(q) || (qAscii.length > 0 && asciiKatla(alan).includes(qAscii)),
+        )
+      );
+    });
+  }, [products, filterText, durumFiltresi, urunKontrolGerekliMi]);
+
+  const faturayaDon = useCallback(async (product: OwnerProduct) => {
+    setError("");
+    setSuccess("");
+    try {
+      const cevap = await sahipFetch(
+        `/api/fatura-islem?slug=${encodeURIComponent(storeSlug)}&urunId=${encodeURIComponent(product.id)}`,
+      );
+      const govde = await cevap.json().catch(() => null);
+      if (!cevap.ok || typeof govde?.islemKimligi !== "string") {
+        setError(responseError(govde, "Bu ürün bir faturadan gelmedi."));
+        return;
+      }
+      setFaturaIslemKimligi(govde.islemKimligi);
+      setShowBulkUpload(false);
+      setEditing(null);
+      setShowInvoice(true);
+    } catch {
+      setError("Fatura açılamadı. Tekrar dene.");
+    }
+  }, [storeSlug]);
+
+  const openEditProduct = useCallback((product: OwnerProduct) => {
+    setError("");
+    setSuccess("");
+    setEditing(product);
+  }, []);
+
+  function secimModunuDegistir() {
+    setSecimModu((onceki) => !onceki);
+    setSeciliIdler(new Set());
+    setTopluAcik(false);
+  }
+
+  const urunSecimiDegistir = useCallback((id: string) => {
+    setSeciliIdler((onceki) => {
+      const sonraki = new Set(onceki);
+      if (sonraki.has(id)) sonraki.delete(id);
+      else sonraki.add(id);
+      return sonraki;
+    });
+  }, []);
+
+  const urunGuncelleBody = useCallback(async (govde: Record<string, unknown>): Promise<{ ok: boolean; hata: string }> => {
+    try {
+      const cevap = await sahipFetch("/api/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: storeSlug, ...govde }),
+      });
+      const cevapGovde = await cevap.json().catch(() => null);
+      if (cevap.ok) return { ok: true, hata: "" };
+      return { ok: false, hata: responseError(cevapGovde, "Ürün güncellenemedi.") };
+    } catch {
+      return { ok: false, hata: "Bağlantı kurulamadı." };
+    }
+  }, [storeSlug]);
+
+  async function topluUygula(aksiyon: TopluAksiyon) {
+    const secili = products.filter((urun) => seciliIdler.has(urun.id));
+    if (secili.length === 0) return;
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    let atlananFiyat = 0;
+    let beklenen = secili.length;
+    let basarili = 0;
+    let ilkHata = "";
+    try {
+      if (aksiyon.tip === "fiyat") {
+        const fiyatSonuc = fiyatUygula(
+          secili.map((urun) => ({ id: urun.id, priceText: urun.price_text ?? "" })),
+          aksiyon.mod,
+          aksiyon.deger,
+        );
+        atlananFiyat = fiyatSonuc.atlanan.length;
+        beklenen = fiyatSonuc.guncellenen.length;
+        for (const guncel of fiyatSonuc.guncellenen) {
+          const sonuc = await urunGuncelleBody({ productId: guncel.id, priceText: guncel.priceText });
+          if (sonuc.ok) basarili++;
+          else if (!ilkHata) ilkHata = sonuc.hata;
+        }
+      } else if (aksiyon.tip === "stok") {
+        for (const urun of secili) {
+          const sonuc = await urunGuncelleBody({ productId: urun.id, stockStatus: aksiyon.deger });
+          if (sonuc.ok) basarili++;
+          else if (!ilkHata) ilkHata = sonuc.hata;
+        }
+      } else {
+        for (const urun of secili) {
+          const sonuc = await urunGuncelleBody({ productId: urun.id, categoryId: aksiyon.kategoriId });
+          if (sonuc.ok) basarili++;
+          else if (!ilkHata) ilkHata = sonuc.hata;
+        }
+      }
+      await refreshAll();
+      if (basarili === 0) {
+        setError(ilkHata || "Ürünler kaydedilemedi.");
+        return;
+      }
+      const atlamaNotu = atlananFiyat > 0 ? ` ${atlananFiyat} ürünün fiyatı sayı olarak okunamadığı için atlandı.` : "";
+      const eksikNotu = basarili < beklenen ? ` ${beklenen - basarili} ürün güncellenemedi.` : "";
+      setSuccess(`Seçili ürünler güncellendi.${atlamaNotu}${eksikNotu}`);
+      setSecimModu(false);
+      setSeciliIdler(new Set());
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function baslikOnerileriniUygula() {
+    if (products.length === 0) {
+      setSuccess("Önce ürün ekleyin, sonra başlık önerilerini uygulayın.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    let iyilestirilen = 0;
+    let ilkHata = "";
+    try {
+      for (const urun of products) {
+        const sonraki = urunBasliginiDuzelt(urun.name);
+        if (sonraki === urun.name) continue;
+        const sonuc = await urunGuncelleBody({ productId: urun.id, name: sonraki });
+        if (sonuc.ok) iyilestirilen++;
+        else if (!ilkHata) ilkHata = sonuc.hata;
+      }
+      await refreshAll();
+      if (iyilestirilen > 0) setSuccess(`${iyilestirilen} ürün başlığı iyileştirildi.`);
+      else if (ilkHata) setError(ilkHata);
+      else setSuccess("Ürün başlıkları zaten düzenli görünüyor.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function vitrinUrunlereGoreYenile() {
+    if (vitrinYenilemeKilidiRef.current) return;
+    vitrinYenilemeKilidiRef.current = true;
+    setVitrinYenileniyor(true);
+    setError("");
+    setSuccess("");
+    try {
+      const cevap = await sahipFetch("/api/owner-seo-refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: storeSlug }),
+      });
+      const govde = await cevap.json().catch(() => null);
+      if (!cevap.ok) {
+        setError(responseError(govde, "Vitrin yenilenemedi. Lütfen tekrar dene."));
+        setVitrinTaslakHazir(false);
+        return;
+      }
+      await refreshAll();
+      setVitrinTaslakHazir(true);
+    } catch {
+      setError("Vitrin yenilenemedi. Lütfen tekrar dene.");
+      setVitrinTaslakHazir(false);
+    } finally {
+      vitrinYenilemeKilidiRef.current = false;
+      setVitrinYenileniyor(false);
+    }
+  }
+
+  const urunCogalt = useCallback(async (urun: OwnerProduct) => {
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const cevap = await sahipFetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: storeSlug,
+          name: `${urun.name} (Kopya)`,
+          description: urun.description ?? "",
+          priceText: urun.price_text ?? "",
+          imageUrls: urun.image_urls ?? [],
+          categoryId: urun.category_id ?? "",
+          stockStatus: urun.stock_status || "Mevcut",
+          stockQuantity: urun.stock_quantity ?? null,
+          oldPriceAmount: urun.old_price_amount ?? null,
+          badgeTag: urun.badge_tag ?? null,
+          fulfillmentRegion: urun.fulfillment_region ?? null,
+          brand: urun.brand ?? null,
+          barcode: urun.barcode ?? null,
+          ...(urun.metadata ? { metadata: urun.metadata } : {}),
+          ...(urun.variants ? { variants: urun.variants } : {}),
+        }),
+      });
+      const cevapGovde = await cevap.json().catch(() => null);
+      if (!cevap.ok) throw new Error(responseError(cevapGovde, "Ürün kopyalanamadı."));
+      await refreshAll();
+      setSuccess("Ürün kopyalandı.");
+    } catch (kopyaHata) {
+      setError(kopyaHata instanceof Error && kopyaHata.message ? kopyaHata.message : "Ürün kopyalanamadı.");
+    } finally {
+      setBusy(false);
+    }
+  }, [refreshAll, storeSlug]);
+
+  const kartFiyatKaydet = useCallback(async (product: OwnerProduct): Promise<boolean> => {
+    const devamEden = fiyatKayitIslemleriRef.current.get(product.id);
+    if (devamEden) return devamEden;
+    if (yayinKilidiSetRef.current.has(product.id) || publishingIdsRef.current.has(product.id)) return false;
+    if (satirGuncellenenIdRef.current === product.id) return false;
+    const fiyatTaslaklariSimdiki = fiyatTaslaklariRef.current;
+    if (!Object.hasOwn(fiyatTaslaklariSimdiki, product.id)) return true;
+    const taslak = fiyatTaslaklariSimdiki[product.id];
+    const sonuc = kartSatisFiyatiHazirla(taslak, product.price_text);
+    if (!sonuc.gecerli) {
+      setFiyatTaslaklari((onceki) => {
+        const sonraki = { ...onceki };
+        delete sonraki[product.id];
+        return sonraki;
+      });
+      if (taslak.trim() !== "") {
+        setError("Ge?erli bir sat?? fiyat? girin (0'dan b?y?k olmal?).");
+      }
+      return false;
+    }
+    if (!sonuc.degisti || !sonuc.priceText) {
+      setFiyatTaslaklari((onceki) => {
+        const sonraki = { ...onceki };
+        delete sonraki[product.id];
+        return sonraki;
+      });
+      return true;
+    }
+    const islem = (async () => {
+      setSatirGuncellenenId(product.id);
+      setError("");
+      setSuccess("");
+      try {
+        const yanit = await urunGuncelleBodyRef.current({ productId: product.id, priceText: sonuc.priceText });
+        if (!yanit.ok) {
+          setError(yanit.hata);
+          return false;
+        }
+        await refreshAllRef.current();
+        setFiyatTaslaklari((onceki) => {
+          const sonraki = { ...onceki };
+          delete sonraki[product.id];
+          return sonraki;
+        });
+        setSuccess("Sat?? fiyat? g?ncellendi.");
+        return true;
+      } finally {
+        fiyatKayitIslemleriRef.current.delete(product.id);
+        setSatirGuncellenenId(null);
+      }
+    })();
+    fiyatKayitIslemleriRef.current.set(product.id, islem);
+    return islem;
+  }, []);
+
+  const kartStokGuncelle = useCallback(async (product: OwnerProduct, delta: number) => {
+    const stokTaslaklariSimdiki = stokTaslaklariRef.current;
+    const mevcut = Object.hasOwn(stokTaslaklariSimdiki, product.id)
+      ? stokTaslaklariSimdiki[product.id]
+      : kartStokAdimiHesapla(product.stock_quantity, 0);
+    const sonraki = kartStokAdimiHesapla(mevcut, delta);
+    if (sonraki === mevcut && product.stock_quantity === sonraki) return;
+    setStokTaslaklari((onceki) => ({ ...onceki, [product.id]: sonraki }));
+    setSatirGuncellenenId(product.id);
+    setError("");
+    setSuccess("");
+    try {
+      const yanit = await urunGuncelleBodyRef.current({ productId: product.id, stockQuantity: sonraki });
+      if (!yanit.ok) {
+        setStokTaslaklari((onceki) => {
+          const kopya = { ...onceki };
+          delete kopya[product.id];
+          return kopya;
+        });
+        setError(yanit.hata);
+        return;
+      }
+      await refreshAllRef.current();
+      setStokTaslaklari((onceki) => {
+        const kopya = { ...onceki };
+        delete kopya[product.id];
+        return kopya;
+      });
+    } finally {
+      setSatirGuncellenenId(null);
+    }
+  }, []);
+
+  const kartOnaylaVeYayinla = useCallback(async (product: OwnerProduct) => {
+    if (yayinKilidiSetRef.current.has(product.id) || publishingIdsRef.current.has(product.id)) return;
+    const fiyatTamam = await kartFiyatKaydetRef.current(product);
+    if (!fiyatTamam) return;
+    await urunYayinlaRef.current(product);
+  }, []);
+
+  async function saveProduct(form: ProductFormValue) {
+    setBusy(true);
+    setError("");
+    setSuccess("");
+
+    const isNew = editing === "new";
+    const stockQuantity = form.rich.stockQuantity.trim()
+      ? Number.parseInt(form.rich.stockQuantity, 10)
+      : null;
+    const body = {
+      slug: storeSlug,
+      name: form.name,
+      description: form.description,
+      priceText: form.priceText,
+      imageUrls: form.imageUrls,
+      categoryId: form.categoryId,
+      stockStatus: form.stockStatus,
+      stockQuantity: Number.isInteger(stockQuantity) && (stockQuantity ?? -1) >= 0 ? stockQuantity : null,
+      oldPriceAmount: form.oldPriceAmount,
+      badgeTag: form.badgeTag,
+      fulfillmentRegion: form.fulfillmentRegion,
+      brand: form.rich.brand.trim() || null,
+      barcode: form.rich.barcode.trim() || null,
+      metadata: form.rich.metadata,
+      variants: form.rich.variants,
+      ...(!isNew && editing ? { productId: editing.id } : {}),
+    };
+
+    try {
+      const response = await sahipFetch("/api/products", {
+        method: isNew ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(responseError(payload, isNew ? "Ürün oluşturulamadı." : "Ürün güncellenemedi."));
+      }
+
+      await refreshAll();
+      setEditing(null);
+      const taslak = Boolean(payload && typeof payload === "object" && (payload as { taslak?: unknown }).taslak);
+      const eksikFotografSayisi =
+        payload && typeof payload === "object" && typeof (payload as { eksikFotografSayisi?: unknown }).eksikFotografSayisi === "number"
+          ? (payload as { eksikFotografSayisi: number }).eksikFotografSayisi
+          : 0;
+      if (isNew) {
+        setSuccess(
+          taslak
+            ? `Ürün taslak olarak kaydedildi — ${eksikFotografSayisi} fotoğraf eksik, tamamlanana kadar vitrinde görünmeyecek.`
+            : "Ürün kaydedildi.",
+        );
+      } else {
+        setSuccess(
+          taslak
+            ? `Ürün güncellendi — ${eksikFotografSayisi} fotoğraf eksik, profesyonel görünüm için tamamla.`
+            : "Ürün güncellendi.",
+        );
+      }
+    } catch (saveError) {
+      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+      const isNetworkError = saveError instanceof TypeError && String(saveError.message).includes("fetch");
+      if (isOffline || isNetworkError) {
+        productQueueEnqueue({ slug: storeSlug, type: isNew ? "create" : "update", payload: body });
+        setQueuedCount(productQueueCount(storeSlug));
+        setError("Bağlantı yok — ürün kuyruğa alındı, bağlantı gelince otomatik gönderilecek.");
+      } else {
+        setError(saveError instanceof Error ? saveError.message : "Ürün kaydedilemedi.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteProduct() {
+    if (!deleting) return;
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await sahipFetch("/api/products", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: storeSlug, productId: deleting.id }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(responseError(payload, "Ürün silinemedi. Lütfen tekrar dene."));
+      await refreshAll();
+      setDeleting(null);
+      setSuccess("Ürün kalıcı olarak silindi.");
+    } catch (deleteError) {
+      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+      const isNetworkError = deleteError instanceof TypeError && String(deleteError.message).includes("fetch");
+      if (isOffline || isNetworkError) {
+        productQueueEnqueue({ slug: storeSlug, type: "delete", payload: { productId: deleting!.id } });
+        setQueuedCount(productQueueCount(storeSlug));
+        setError("Bağlantı yok — silme kuyruğa alındı.");
+      } else {
+        setError(deleteError instanceof Error ? deleteError.message : "Ürün silinemedi.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Sıralama APK ile aynı etkileşimle: sürükleyip bırak. ↑↓ butonları
+  // kaldırıldı (2026-10-04 Casper kararı — iki platformda da sürükleme).
+  const urunTasi = useCallback(async (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex || toIndex < 0 || toIndex >= products.length) return;
+    const reordered = [...products];
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
+    const newIds = reordered.map((p) => p.id);
+    try {
+      const response = await sahipFetch("/api/products/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: storeSlug, productIds: newIds }),
+      });
+      if (!response.ok) throw new Error("Sıralama güncellenemedi.");
+      await refreshAll();
+    } catch (err) {
+      const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+      const isNetworkError = err instanceof TypeError && String(err.message).includes("fetch");
+      if (isOffline || isNetworkError) {
+        productQueueEnqueue({ slug: storeSlug, type: "reorder", payload: { productIds: newIds } });
+        setQueuedCount(productQueueCount(storeSlug));
+        setError("Bağlantı yok — sıralama kuyruğa alındı.");
+      } else {
+        setError(err instanceof Error ? err.message : "Sıralama güncellenemedi.");
+      }
+      await refreshAll();
+    }
+  }, [products, storeSlug, refreshAll]);
+
+  const urunTasiById = useCallback(async (targetId: string) => {
+    const fromId = dragIdRef.current;
+    if (!fromId) return;
+    const fromIndex = productsRef.current.findIndex((p) => p.id === fromId);
+    const toIndex = productsRef.current.findIndex((p) => p.id === targetId);
+    if (fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex) await urunTasiRef.current(fromIndex, toIndex);
+  }, []);
+
+  // APK'deki menüdeki "Yayınla" ile AYNI kapı: /api/fatura-yayinla sunucuda
+  // kartı yeniden okur, kapılar kapalıysa ürün taslak kalır.
+  async function urunYayinla(product: OwnerProduct): Promise<string | null> {
+    if (yayinKilidiSetRef.current.has(product.id)) return URUN_YAYINLANAMADI_MESAJI;
+    yayinKilidiSetRef.current.add(product.id);
+    setError("");
+    setSuccess("");
+    setPublishingIds((onceki) => {
+      const sonraki = new Set(onceki);
+      sonraki.add(product.id);
+      return sonraki;
+    });
+    try {
+      const cevap = await sahipFetch("/api/fatura-yayinla", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: storeSlug, productIds: [product.id] }),
+      });
+      const govde = await cevap.json().catch(() => null);
+      if (!cevap.ok) {
+        const mesaj = responseError(govde, URUN_YAYINLANAMADI_MESAJI);
+        setError(mesaj);
+        return mesaj;
+      }
+      const satirlar = (
+        Array.isArray(govde?.satirlar) ? govde.satirlar : []
+      ) as Array<{ id?: string; durum?: string; sebep?: string }>;
+      const satir = satirlar.find((item) => item.id === product.id);
+      if (!satir || satir.durum !== "yayinda") {
+        const mesaj =
+          satirlar.length === 0
+            ? URUN_TASLAK_KALDI_MESAJI
+            : (satir?.sebep ?? URUN_TASLAK_KALDI_MESAJI);
+        setError(mesaj);
+        return mesaj;
+      }
+      await refreshAll();
+      setSuccess(
+        govde?.tuketiciDogrulamasi === "tamam"
+          ? URUN_VITRINDE_GORUNUYOR_MESAJI
+          : YAYIN_KAYDI_ALINDI_MESAJI,
+      );
+      return null;
+    } catch {
+      const mesaj = URUN_YAYINLANAMADI_MESAJI;
+      setError(mesaj);
+      return mesaj;
+    } finally {
+      yayinKilidiSetRef.current.delete(product.id);
+      setPublishingIds((onceki) => {
+        const sonraki = new Set(onceki);
+        sonraki.delete(product.id);
+        return sonraki;
+      });
+    }
+  }
+
+
+  function yayinlanabilirHazirTaslakMi(p: OwnerProduct): boolean {
+    if (p.is_visible !== false) return false;
+    if (p.source_type !== "invoice") return false;
+    const hizmetSablonu = p.product_categories?.product_template_key === "service";
+    const gorselVar = (p.image_urls ?? []).some((u) => typeof u === "string" && u.trim().length > 0);
+    if (!gorselVar && !hizmetSablonu) return false;
+    const fiyatKaynak = Object.hasOwn(fiyatTaslaklari, p.id) ? fiyatTaslaklari[p.id] : (p.price_text ?? "");
+    return kartSatisFiyatiHazirla(fiyatKaynak, p.price_text ?? "").gecerli;
+  }
+
+  async function hazirTaslaklariTopluYayinla() {
+    if (topluYayinSuruyor) return;
+    const adaylar = products.filter(yayinlanabilirHazirTaslakMi);
+    if (adaylar.length === 0) return;
+    setTopluYayinSuruyor(true);
+    setError("");
+    setSuccess("");
+    let basarili = 0;
+    let basarisiz = 0;
+    let ilkHataMesaji = "";
+    for (const urun of adaylar) {
+      if (yayinKilidiSetRef.current.has(urun.id) || publishingIds.has(urun.id)) continue;
+      const fiyatTamam = await kartFiyatKaydet(urun);
+      if (!fiyatTamam) {
+        basarisiz += 1;
+        if (!ilkHataMesaji) ilkHataMesaji = "Geçerli bir satış fiyatı girin (0'dan büyük olmalı).";
+        continue;
+      }
+      const yayinHatasi = await urunYayinla(urun);
+      if (!yayinHatasi) {
+        basarili += 1;
+      } else {
+        basarisiz += 1;
+        if (!ilkHataMesaji) ilkHataMesaji = yayinHatasi;
+      }
+    }
+    setTopluYayinSuruyor(false);
+    if (basarili > 0 && basarisiz === 0) {
+      setSuccess(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
+    } else if (basarili > 0) {
+      setSuccess("");
+      setError(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
+    } else if (basarisiz > 0) {
+      setSuccess("");
+      setError(topluYayinSonucMesaji({ basarili, basarisiz, ilkHataMesaji }));
+    }
+  }
+
+  function alisFiyatlarinaKarUygula() {
+    setError("");
+    setSuccess("");
+    const sonuc = urunlereAlisKariUygula({
+      products,
+      alisFiyatlari: birlesikAlisFiyatlari,
+      mevcutTaslaklar: fiyatTaslaklari,
+      karYuzdesi: karOraniGirdisi,
+      seciliIdler: secimModu && seciliIdler.size > 0 ? seciliIdler : undefined,
+    });
+    if (sonuc.hata) {
+      setError(sonuc.hata);
+      return;
+    }
+    if (sonuc.guncellenenSayisi === 0) {
+      setError(
+        secimModu && seciliIdler.size > 0
+          ? "Seçili ürünlerde alış fiyatı bulunan fatura ürünü yok."
+          : "Alış fiyatı bulunan fiyatsız fatura taslağı yok.",
+      );
+      return;
+    }
+    setFiyatTaslaklari(sonuc.yeniTaslaklar);
+    setSuccess(
+      `${sonuc.guncellenenSayisi} ürünün satış fiyatı hesaplandı. Yayınla ile vitrine açabilirsin.`,
+    );
+  }
+
+
+  useEffect(() => {
+    setYuklenenAlisFiyatlariRef.current = setYuklenenAlisFiyatlari;
+    refreshAllRef.current = refreshAll;
+    urunGuncelleBodyRef.current = urunGuncelleBody;
+    kartFiyatKaydetRef.current = kartFiyatKaydet;
+    kartStokGuncelleRef.current = kartStokGuncelle;
+    urunYayinlaRef.current = urunYayinla;
+    urunTasiRef.current = urunTasi;
+    productsRef.current = products;
+    dragIdRef.current = dragId;
+    fiyatTaslaklariRef.current = fiyatTaslaklari;
+    stokTaslaklariRef.current = stokTaslaklari;
+    publishingIdsRef.current = publishingIds;
+    satirGuncellenenIdRef.current = satirGuncellenenId;
+  }, [refreshAll, urunGuncelleBody, kartFiyatKaydet, kartStokGuncelle, urunYayinla, urunTasi, products, dragId, fiyatTaslaklari, stokTaslaklari, publishingIds, satirGuncellenenId]);
+  const hazirTaslaklar = products.filter(yayinlanabilirHazirTaslakMi);
+  const hazirTaslakSayisi = hazirTaslaklar.length;
+  const yayindaSayisi = products.filter((p) => p.is_visible !== false).length;
+  const taslakSayisi = products.filter((p) => p.is_visible === false).length;
+  const kontrolSayisi = products.filter(urunKontrolGerekliMi).length;
+  const gorunurUrunVar = products.some((p) => p.is_active !== false && p.is_visible === true);
+  const vitrinYenileGoster = storePublished !== false && Boolean(storeSlug) && gorunurUrunVar;
+
+  return (
+    <section className={onClose ? "" : "mt-8"} aria-labelledby="products-title" aria-busy={busy}>
+      <div className={onClose ? "mb-4 flex items-start justify-between gap-3" : "sr-only"}>
+        <div>
+          <h2 id="products-title" className="text-xl font-bold text-[var(--owner-text)]">Ürün Yönetimi</h2>
+          <p className="mt-1 text-sm text-[var(--owner-muted)]">Ürünlerini ve kategorilerini tek yerden yönet.</p>
+        </div>
+        {onClose && !showInvoice && !editing ? (
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Kapat" className="owner-button-secondary flex h-9 w-9 shrink-0 items-center justify-center p-0 text-lg">×</button>
+        ) : null}
+      </div>
+
+      {error ? <p className="owner-error mb-4 text-sm" role="alert">{error}</p> : null}
+      {queuedCount > 0 ? <p className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm font-bold text-amber-600" role="status">{queuedCount} ürün işlemi kuyrukta — bağlantı gelince otomatik gönderilecek (vitrin metin kuyruğundan ayrı).</p> : null}
+      {success ? <p className="mb-4 rounded-xl border border-[var(--owner-success)]/40 bg-[var(--owner-success)]/10 p-3 text-sm text-[var(--owner-success)]" role="status">{success}</p> : null}
+
+      {!showInvoice ? (
+      <>
+        {vitrinTaslakHazir ? (
+          <div className="mb-3 rounded-xl border border-[#10B981] bg-[#10B981]/10 p-3" role="status">
+            <p className="text-xs font-semibold leading-5 text-[#6EE7B7]">Ürün Google başlıkların ve rehber yazın yenilendi; yeni Hakkımızda ve SSS metinleri vitrin önizleme taslağına hazırlandı.</p>
+            <Link href={`/v/${encodeURIComponent(storeSlug)}?editor=1`} className="mt-2 inline-flex text-xs font-extrabold text-[#147DFF]">Taslağı İncele &amp; Yayınla →</Link>
+          </div>
+        ) : null}
+        <OwnerKatalogAsistani
+          onFaturaCikar={() => { setError(""); setSuccess(""); setShowBulkUpload(false); setEditing(null); setShowInvoice(true); }}
+          onBaslikOnerileri={() => { void baslikOnerileriniUygula(); }}
+          onVitrinYenile={vitrinYenileGoster ? vitrinUrunlereGoreYenile : undefined}
+          vitrinYenileniyor={vitrinYenileniyor}
+        />
+      </>
+      ) : null}
+
+      {!showInvoice ? (
+      <div className="mt-4">
+        <OwnerCategoryManager storeSlug={storeSlug} categories={categoriesWithCount} varsayilanUrunTipi={varsayilanUrunTipi} onRefresh={refreshAll} acik={kategoriAcik} onAcikDegis={setKategoriAcik} />
+      </div>
+      ) : null}
+
+      {!showInvoice && !editing ? (
+      <section className="fatura-arac-karti mt-4 mb-5 rounded-[24px] border border-[var(--owner-border)]/70 p-4 sm:p-5">
+        <div className="fatura-arac-ust flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <input
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder="Ürün ara..."
+              className="owner-input !min-h-[40px] min-w-[180px] flex-[1_1_220px] !py-1.5 text-sm"
+            />
+            <button
+              type="button"
+              className="owner-button-secondary !min-h-[40px] !px-3.5 !py-1.5 text-xs"
+              onClick={secimModunuDegistir}
+              disabled={busy}
+            >
+              {secimModu ? "Vazgeç" : "Seç"}
+            </button>
+            <button
+              type="button"
+              className="owner-button-secondary !min-h-[40px] !px-3.5 !py-1.5 text-xs"
+              onClick={() => setKategoriAcik(true)}
+              disabled={busy}
+            >
+              Kategoriler
+            </button>
+          </div>
+
+          <div className="fatura-arac-butonlar flex w-full min-w-0 flex-wrap items-center gap-2.5 sm:w-auto">
+            <label className="fatura-kar-grup flex min-w-0 max-w-full items-center gap-1.5 rounded-xl border border-white/10 px-2.5 py-1.5">
+              <span className="shrink-0 text-xs font-medium text-slate-400">Alışa</span>
+              <span className="fatura-kar-kutu flex min-w-0 flex-1 items-center gap-1">
+                <span className="fatura-kar-yuzde shrink-0 text-xs font-bold text-sky-400">+%</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  placeholder="Oran"
+                  value={karOraniGirdisi}
+                  aria-label="Alış fiyatının üzerine kâr yüzdesi"
+                  onChange={(e) => setKarOraniGirdisi(e.target.value)}
+                  disabled={busy || topluYayinSuruyor}
+                  className="fatura-kar-input w-14 min-w-0 bg-transparent text-center text-[16px] font-bold text-white focus:outline-none sm:w-16 sm:text-xs"
+                />
+              </span>
+              <button
+                type="button"
+                className="fatura-kar-uygula shrink-0 cursor-pointer rounded-lg bg-sky-500/20 px-2.5 py-1 text-[11px] font-bold text-sky-300 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={alisFiyatlarinaKarUygula}
+                disabled={busy || topluYayinSuruyor}
+              >
+                Uygula
+              </button>
+            </label>
+
+            {!secimModu ? (
+              <button
+                type="button"
+                onClick={() => { void hazirTaslaklariTopluYayinla(); }}
+                disabled={busy || topluYayinSuruyor || hazirTaslakSayisi === 0}
+                className="btn-primary fatura-yayinla-birincil inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl bg-[#147DFF] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#147DFF]/90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {topluYayinSuruyor
+                  ? "Yayınlanıyor…"
+                  : hazirTaslakSayisi > 0
+                    ? `Yayınla (${hazirTaslakSayisi})`
+                    : "Yayınla"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="fatura-filtre-serit">
+          <div className="fatura-filtre-grup" role="group" aria-label="Kart filtreleri">
+            {([
+              { k: "tumu" as const, etiket: `Tümü (${products.length})` },
+              { k: "yayinda" as const, etiket: `Yayında (${yayindaSayisi})` },
+              { k: "taslak" as const, etiket: `Taslak (${taslakSayisi})` },
+              { k: "kontrol" as const, etiket: `Kontrol (${kontrolSayisi})` },
+            ]).map((filtre) => (
+              <button
+                key={filtre.k}
+                type="button"
+                onClick={() => setDurumFiltresi(filtre.k)}
+                className={`fatura-filtre-hap min-h-[36px]${durumFiltresi === filtre.k ? " fatura-filtre-hap--aktif" : ""}`}
+              >
+                {filtre.etiket}
+              </button>
+            ))}
+          </div>
+          {(filterText || durumFiltresi !== "tumu") ? (
+            <span className="text-xs tabular-nums text-[var(--owner-muted)]">
+              {filteredProducts.length}/{products.length}
+            </span>
+          ) : null}
+        </div>
+      </section>
+      ) : null}
+
+      {showInvoice && !editing && (
+        <InvoiceToProducts
+          storeSlug={storeSlug}
+          categories={resolvedCategories}
+          onUploaded={async () => { await refreshAll(); }}
+          onClose={() => { setShowInvoice(false); setFaturaIslemKimligi(null); }}
+          baslangicIslemKimligi={faturaIslemKimligi ?? undefined}
+          okuyucuHazir={faturaOkuyucuHazir}
+          storePublished={storePublished}
+          storeAddress={storeAddress}
+          storeDistrictName={storeDistrictName}
+          storeProvinceName={storeProvinceName}
+          storeGoogleBusinessLink={storeGoogleBusinessLink}
+        />
+      )}
+
+      {!showInvoice ? (
+      <>
+      {showBulkUpload && !editing && (
+        <BulkProductUpload storeSlug={storeSlug} categories={resolvedCategories} onUploaded={async () => { await refreshAll(); setShowBulkUpload(false); setSuccess("Ürünler toplu olarak eklendi."); }} />
+      )}
+
+      {editing ? (
+        <ProductForm
+          key={editing === "new" ? "new" : editing.id}
+          product={editing === "new" ? null : editing}
+          categories={resolvedCategories}
+          busy={busy}
+          storeSlug={storeSlug}
+          storeName={storeName}
+          onCancel={() => { setEditing(null); }}
+          onSave={saveProduct}
+        />
+      ) : products.length === 0 ? (
+        <div className="owner-card px-5 py-10 text-center sm:px-8">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mx-auto h-11 w-11 text-[var(--owner-primary)]">
+            <path d="M6 7h12l1 13H5L6 7z" />
+            <path d="M9 7a3 3 0 0 1 6 0" />
+          </svg>
+          <h3 className="mt-3 font-bold text-[var(--owner-text)]">Henüz ürün yok</h3>
+          <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[var(--owner-muted)]">İlk ürününü ekleyerek kataloğunu oluştur.</p>
+        </div>
+      ) : filteredProducts.length === 0 ? (
+        <p className="mt-6 text-center text-sm text-[var(--owner-muted)]">Aramana uygun ürün bulunamadı.</p>
+      ) : (
+        <div className="fatura-izgara grid items-stretch gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
+          {filteredProducts.map((product) => {
+            const isService = product.product_categories?.product_template_key === "service";
+            const faturaFizikselMi = product.source_type === "invoice" && !isService;
+            const secili = seciliIdler.has(product.id);
+            const siralamaAcik =
+              !busy &&
+              !secimModu &&
+              !filterText &&
+              durumFiltresi === "tumu" &&
+              products.length > 1;
+            const hamKayitliFiyat = (product.price_text ?? "").trim();
+            const duzeltilmisKayitliFiyat =
+              /^\d+\.\d+(?:\s*(?:TL|₺))?$/i.test(hamKayitliFiyat) &&
+              typeof product.price_amount === "number" &&
+              Number.isFinite(product.price_amount)
+                ? `${product.price_amount.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${/(?:tl|₺)/i.test(hamKayitliFiyat) ? " TL" : ""}`
+                : hamKayitliFiyat;
+            const fiyatDegeri = Object.hasOwn(fiyatTaslaklari, product.id)
+              ? fiyatTaslaklari[product.id]
+              : duzeltilmisKayitliFiyat;
+            const mevcutStok = Object.hasOwn(stokTaslaklari, product.id)
+              ? stokTaslaklari[product.id]
+              : kartStokAdimiHesapla(product.stock_quantity, 0);
+            const satirIslemde = satirGuncellenenId === product.id;
+            const taslakMi = product.is_visible === false;
+            const kontrolGerekli = urunKontrolGerekliMi(product);
+            const anaAksiyon = kartAnaAksiyonu(product);
+            const hamAlis = faturaFizikselMi ? birlesikAlisFiyatlari[product.id] : undefined;
+            const urunAlisFiyati =
+              typeof hamAlis === "number" && Number.isFinite(hamAlis) && hamAlis > 0 ? hamAlis : null;
+            const satisSayisi = parseProductPriceNumber(fiyatDegeri);
+            const karOrani =
+              urunAlisFiyati !== null && satisSayisi !== null && satisSayisi > 0
+                ? Math.round(((satisSayisi - urunAlisFiyati) / urunAlisFiyati) * 100)
+                : null;
+            const rozetMetni = !taslakMi
+              ? "Yay?nda"
+              : kontrolGerekli
+                ? "Kontrol et"
+                : "Taslak";
+            const rozetRenkSinifi = !taslakMi
+              ? "fatura-rozet fatura-rozet--onayli border-emerald-400/50 bg-[#091226]/85 text-emerald-300"
+              : kontrolGerekli
+                ? "fatura-rozet fatura-rozet--kontrol border-amber-500/45 bg-[#091226]/85 text-amber-300"
+                : "fatura-rozet border-blue-400/40 bg-[#091226]/85 text-blue-300";
+
+            return (
+              <EsnafUrunSatiri
+                key={product.id}
+                product={product}
+                isService={isService}
+                faturaFizikselMi={faturaFizikselMi}
+                secili={secili}
+                siralamaAcik={siralamaAcik}
+                busy={busy}
+                secimModu={secimModu}
+                satirIslemde={satirIslemde}
+                taslakMi={taslakMi}
+                anaAksiyon={anaAksiyon}
+                urunAlisFiyati={urunAlisFiyati}
+                fiyatDegeri={fiyatDegeri}
+                mevcutStok={mevcutStok}
+                karOrani={karOrani}
+                rozetMetni={rozetMetni}
+                rozetRenkSinifi={rozetRenkSinifi}
+                menuAcikMi={acikMenuId === product.id}
+                surukleniyorMu={dragId === product.id}
+                suruklemeAktifMi={dragId !== null}
+                yayinlaniyorMu={publishingIds.has(product.id)}
+                setAcikMenuId={setAcikMenuId}
+                setDeleting={setDeleting}
+                setDragId={setDragId}
+                setFiyatTaslaklari={setFiyatTaslaklari}
+                kartFiyatKaydet={kartFiyatKaydet}
+                kartStokGuncelle={kartStokGuncelle}
+                kartOnaylaVeYayinla={kartOnaylaVeYayinla}
+                openEditProduct={openEditProduct}
+                faturayaDon={faturayaDon}
+                urunCogalt={urunCogalt}
+                urunSecimiDegistir={urunSecimiDegistir}
+                urunTasiById={urunTasiById}
+              />
             );
           })}
         </div>
