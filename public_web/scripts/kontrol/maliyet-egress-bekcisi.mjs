@@ -635,8 +635,8 @@ function checkInvoicePureOfficialSdkLock(errors) {
   const prizContent = readRequired(path.join(SRC, "lib", "faturaPriz.ts"), prizRel, errors);
   if (prizContent) {
     const prizLineCount = prizContent.split(/\r?\n/).length;
-    if (prizLineCount > 1050) {
-      errors.push(`${prizRel} satir limiti asildi (${prizLineCount} > 1050).`);
+    if (prizLineCount > 960) {
+      errors.push(`${prizRel} satir limiti asildi (${prizLineCount} > 960).`);
     }
     const prizCode = stripJsComments(prizContent);
     if (THINKING_LEVEL_OVERRIDE_RE.test(prizContent) || THINKING_LEVEL_OVERRIDE_RE.test(prizCode)) {
@@ -701,8 +701,8 @@ function checkInvoicePureOfficialSdkLock(errors) {
   const arkaContent = readRequired(path.join(SRC, "lib", "faturaArkaPlanIslemi.ts"), arkaRel, errors);
   if (arkaContent) {
     const arkaLineCount = arkaContent.split(/\r?\n/).length;
-    if (arkaLineCount > 900) {
-      errors.push(`${arkaRel} satir limiti asildi (${arkaLineCount} > 900).`);
+    if (arkaLineCount > 890) {
+      errors.push(`${arkaRel} satir limiti asildi (${arkaLineCount} > 890).`);
     }
     const arkaCode = stripJsComments(arkaContent);
     for (const spec of extractLocalImportSpecifiers(arkaCode)) {

@@ -353,7 +353,7 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
     const prizTempRoot = createTempPublicWebCopy();
     const prizTarget = path.join(prizTempRoot, "src", "lib", "faturaPriz.ts");
     const prizOriginal = fs.readFileSync(prizTarget, "utf8");
-    const prizEksikSatir = Math.max(1, 1051 - prizOriginal.split(/\r?\n/).length);
+    const prizEksikSatir = Math.max(1, 961 - prizOriginal.split(/\r?\n/).length);
     fs.writeFileSync(prizTarget, `${prizOriginal}${"\n".repeat(prizEksikSatir)}export const ekPriz = 1;\n`, "utf8");
     const prizResult = runGuard(prizTempRoot);
     expect(prizResult.status).not.toBe(0);
@@ -362,7 +362,7 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
     const arkaTempRoot = createTempPublicWebCopy();
     const arkaTarget = path.join(arkaTempRoot, "src", "lib", "faturaArkaPlanIslemi.ts");
     const arkaOriginal = fs.readFileSync(arkaTarget, "utf8");
-    const arkaEksikSatir = Math.max(1, 901 - arkaOriginal.split(/\r?\n/).length);
+    const arkaEksikSatir = Math.max(1, 891 - arkaOriginal.split(/\r?\n/).length);
     fs.writeFileSync(arkaTarget, `${arkaOriginal}${"\n".repeat(arkaEksikSatir)}export const ekArka = 1;\n`, "utf8");
     const arkaResult = runGuard(arkaTempRoot);
     expect(arkaResult.status).not.toBe(0);
