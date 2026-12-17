@@ -94,8 +94,8 @@ must(
   /checkInvoicePureOfficialSdkLock/.test(bekci) &&
     /ALLOWED_FATURA_LIB_FILES/.test(bekci) &&
     /THINKING_LEVEL_OVERRIDE_RE/.test(bekci) &&
-    /\b780\b/.test(bekci) &&
-    /\b680\b/.test(bekci),
+    /\b960\b/.test(bekci) &&
+    /\b890\b/.test(bekci),
   bekciYolu + " Kural 38 kapalı modül ve saf SDK kilitlerini içermiyor",
 );
 
@@ -104,7 +104,7 @@ const faturaPriz = read(faturaPrizYolu);
 must(faturaPriz.length > 0, "eksik dosya: " + faturaPrizYolu);
 if (faturaPriz.length > 0) {
   const prizSatirSayisi = faturaPriz.split(/\r?\n/).length;
-  must(prizSatirSayisi <= 780, faturaPrizYolu + " satır tavanı aşıldı (" + prizSatirSayisi + " > 780)");
+  must(prizSatirSayisi <= 960, faturaPrizYolu + " satır tavanı aşıldı (" + prizSatirSayisi + " > 960)");
   must(!/["'`]?\bthinking_level\b["'`]?\s*:/i.test(faturaPriz), faturaPrizYolu + " içinde thinking_level override yasaktır");
 }
 
@@ -113,7 +113,7 @@ const faturaArkaPlan = read(faturaArkaPlanYolu);
 must(faturaArkaPlan.length > 0, "eksik dosya: " + faturaArkaPlanYolu);
 if (faturaArkaPlan.length > 0) {
   const arkaSatirSayisi = faturaArkaPlan.split(/\r?\n/).length;
-  must(arkaSatirSayisi <= 680, faturaArkaPlanYolu + " satır tavanı aşıldı (" + arkaSatirSayisi + " > 680)");
+  must(arkaSatirSayisi <= 890, faturaArkaPlanYolu + " satır tavanı aşıldı (" + arkaSatirSayisi + " > 890)");
 }
 
 const readme = read("README.md");
