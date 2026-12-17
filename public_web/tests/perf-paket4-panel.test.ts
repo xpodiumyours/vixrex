@@ -109,7 +109,7 @@ describe("perf paket 4 panel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("A-1: AppShellBoundary ilk mountta hemen prefetch patlatmaz, idle/timer tetiklenince prefetch alr", async () => {
+  it("A-1: AppShellBoundary ilk mountta hemen prefetch patlatmaz, idle/timer tetiklenince prefetch alır", async () => {
     vi.useFakeTimers();
     const idleCallbacks: Array<() => void> = [];
     const requestIdleCallback = vi.fn((cb: () => void) => {
@@ -133,7 +133,7 @@ describe("perf paket 4 panel", () => {
     expect(prefetch).toHaveBeenCalledTimes(4);
   });
 
-  it("A-1 negatif: erken unmount cleanup idle/timer iptal eder ve prefetch 0 kalr", async () => {
+  it("A-1 negatif: erken unmount cleanup idle/timer iptal eder ve prefetch 0 kalır", async () => {
     vi.useFakeTimers();
     const requestIdleCallback = vi.fn((_cb: () => void) => 88);
     const cancelIdleCallback = vi.fn();
@@ -150,7 +150,7 @@ describe("perf paket 4 panel", () => {
     expect(prefetch).not.toHaveBeenCalled();
   });
 
-  it("A-2: StatusBar ayn anda ikinci istei engeller, hata sonras toparlar, statusVersion deiince 10sn beklemeden yeniler", async () => {
+  it("A-2: StatusBar aynı anda ikinci isteği engeller, hata sonrası toparlar, statusVersion değişince 10sn beklemeden yeniler", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
 
@@ -232,7 +232,7 @@ describe("perf paket 4 panel", () => {
     expect(getSession).toHaveBeenCalledTimes(4);
   });
 
-  it("A-3: useZamanliSayfaYenile 250ms iinde 3 ary tek refresh'e birletirir ve unmount iptal eder", async () => {
+  it("A-3: useZamanliSayfaYenile ilk çağrıda hemen yeniler, 250ms içinde gelen 3 çağrıyı tek yenilemede birleştirir ve unmount bekleyeni iptal eder", async () => {
     vi.useFakeTimers();
     const { useZamanliSayfaYenile } = await import("@/app/v/[slug]/OwnerAssistantPanel");
 
@@ -247,13 +247,14 @@ describe("perf paket 4 panel", () => {
     const yenile = (globalThis as unknown as { __yenile: () => void }).__yenile as () => void;
 
     yenile();
-    yenile();
-    yenile();
-    expect(refresh).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(249);
-    expect(refresh).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
     expect(refresh).toHaveBeenCalledTimes(1);
+    yenile();
+    yenile();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(249);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(refresh).toHaveBeenCalledTimes(2);
 
     refresh.mockReset();
     efektKayitlari.length = 0;
@@ -262,14 +263,15 @@ describe("perf paket 4 panel", () => {
     const kayit2 = sonEfektiCalistir();
     const yenile2 = (globalThis as unknown as { __yenile: () => void }).__yenile as () => void;
     yenile2();
+    yenile2();
     if (typeof kayit2.cleanup === "function") kayit2.cleanup();
     vi.advanceTimersByTime(300);
-    expect(refresh).toHaveBeenCalledTimes(0);
+    expect(refresh).toHaveBeenCalledTimes(1);
 
     if (typeof kayit.cleanup === "function") kayit.cleanup();
   });
 
-  it("B-1: EsnafUrunSatiri memo ilkel prop ve sabit callback ile deimeyen satr yeniden izmez", async () => {
+  it("B-1: EsnafUrunSatiri memo ilkel prop ve sabit callback ile değişmeyen satırı yeniden çizmez", async () => {
     const { EsnafUrunSatiri } = await import("@/components/owner/OwnerProductManager");
 
     expect(String((EsnafUrunSatiri as unknown as { $$typeof: unknown }).$$typeof)).toContain("memo");
@@ -372,7 +374,7 @@ describe("perf paket 4 panel", () => {
     expect(ayni).toBe(true);
   });
 
-  it("OwnerProductManager bo rn listesinde rn kart render etmez (negatif) ve al fiyatn gsterir", async () => {
+  it("OwnerProductManager boş ürün listesinde ürün kartı render etmez (negatif) ve alış fiyatını gösterir", async () => {
     const { OwnerProductManager } = await import("@/components/owner/OwnerProductManager");
 
     const bos = renderToStaticMarkup(

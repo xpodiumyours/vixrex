@@ -75,21 +75,28 @@ import OwnerEditorBar from "./components/OwnerEditorBar";
 
 export function useZamanliSayfaYenile(router: { refresh: () => void }) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bekleyenRef = useRef(false);
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
       }
+      bekleyenRef.current = false;
     };
   }, []);
   return useCallback(() => {
     if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
+      bekleyenRef.current = true;
+      return;
     }
+    router.refresh();
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
-      router.refresh();
+      if (bekleyenRef.current) {
+        bekleyenRef.current = false;
+        router.refresh();
+      }
     }, 250);
   }, [router]);
 }
