@@ -31,7 +31,8 @@ export function PhoneMockupSlaytlari({
             src={profil.kapakUrl}
             alt=""
             className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
-            loading="eager"
+            loading="lazy"
+            decoding="async"
           />
         ) : null}
         <div
@@ -69,7 +70,7 @@ export function PhoneMockupSlaytlari({
             </div>
           </div>
 
-          <p className="mt-2 line-clamp-2 text-[10px] leading-[1.4] text-slate-300">
+          <p className="mt-2 line-clamp-2 min-h-[28px] text-[10px] leading-[1.4] text-slate-300">
             {profil.aciklama}
           </p>
 
@@ -109,11 +110,11 @@ export function PhoneMockupSlaytlari({
           <span className="text-[9.5px] font-bold text-sky-400">Tümünü gör →</span>
         </div>
 
-        <div className="grid flex-1 grid-cols-2 gap-2">
+        <div className="grid min-h-0 flex-1 grid-rows-2 grid-cols-2 gap-2">
           {profil.vitrinKartlari.map((kart) => (
             <div
               key={kart.baslik}
-              className="relative overflow-hidden rounded-xl border border-white/15 bg-slate-900"
+              className="relative min-h-0 overflow-hidden rounded-xl border border-white/15 bg-slate-900"
             >
               {kart.gorselUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -121,7 +122,8 @@ export function PhoneMockupSlaytlari({
                   src={kart.gorselUrl}
                   alt=""
                   className="h-full w-full object-cover"
-                  loading="eager"
+                  loading="lazy"
+                  decoding="async"
                 />
               ) : (
                 <div className="h-full w-full bg-gradient-to-br from-[#102B59] to-[#08132D]" />

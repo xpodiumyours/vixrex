@@ -23,8 +23,10 @@ export function StatusBar() {
 
   useEffect(() => {
     let aktif = true;
+    let istekSuruyor = false;
+    let sonKontrolZamanı = 0;
 
-    async function durumuGetir() {
+    async function durumuGetirIcerik() {
       let bulunanSlug = "";
       let yayinDurumu: boolean | null = null;
       try {
@@ -71,6 +73,17 @@ export function StatusBar() {
       setYukleniyor(false);
     }
 
+    async function durumuGetir() {
+      if (istekSuruyor) return;
+      istekSuruyor = true;
+      sonKontrolZamanı = Date.now();
+      try {
+        await durumuGetirIcerik();
+      } finally {
+        istekSuruyor = false;
+      }
+    }
+
     void durumuGetir();
     const authSubscription =
       typeof supabase.auth.onAuthStateChange === "function"
@@ -80,7 +93,9 @@ export function StatusBar() {
         : null;
     const geriDonusteYenile = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        void durumuGetir();
+        if (Date.now() - sonKontrolZamanı >= 10000) {
+          void durumuGetir();
+        }
       }
     };
     if (typeof window !== "undefined") {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,10 +31,12 @@ Future<void> main() async {
         usePathUrlStrategy();
       }
       SystemChrome.setSystemUIOverlayStyle(_systemUiOverlayStyle);
-      await _initializeSupabase();
+      final supabaseHazir = await _initializeSupabase();
       _initializeOneSignal();
-      await SohbetGecmisiGocu.calistir();
       runApp(const VixRexApp());
+      if (supabaseHazir) {
+        unawaited(_arkaPlanBaslangicIsleri());
+      }
     },
   );
 }
@@ -48,7 +52,7 @@ const SystemUiOverlayStyle _systemUiOverlayStyle = SystemUiOverlayStyle(
   systemNavigationBarContrastEnforced: false,
 );
 
-Future<void> _initializeSupabase() async {
+Future<bool> _initializeSupabase() async {
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
@@ -61,7 +65,7 @@ Future<void> _initializeSupabase() async {
         'SUPABASE_PUBLISHABLE_KEY must be provided via --dart-define',
       );
     }
-    return;
+    return false;
   }
 
   try {
@@ -70,9 +74,10 @@ Future<void> _initializeSupabase() async {
       anonKey: supabasePublishableKey,
     );
     if (kDebugMode) debugPrint('[OK] Supabase initialized successfully');
-    await _oturumuGuvenceyeAl();
+    return true;
   } catch (error) {
     if (kDebugMode) debugPrint('[FATAL] Supabase initialize failed: $error');
+    return false;
   }
 }
 
@@ -80,10 +85,31 @@ Future<void> _oturumuGuvenceyeAl() async {
   try {
     final auth = Supabase.instance.client.auth;
     if (auth.currentSession != null) return;
-    await auth.signInAnonymously();
+    await auth.signInAnonymously().timeout(const Duration(seconds: 8));
     if (kDebugMode) debugPrint('[OK] Anonim oturum kuruldu');
   } catch (error) {
     if (kDebugMode) debugPrint('[WARN] Anonim oturum kurulamadı: $error');
+  }
+}
+
+Future<void> _arkaPlanBaslangicIsleri() async {
+  try {
+    await _oturumuGuvenceyeAl();
+  } catch (e) {
+    if (kDebugMode) debugPrint('[WARN] Arka plan oturum: $e');
+  }
+  try {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId != null && userId.isNotEmpty) {
+      PushNotificationService.instance.loginUser(userId);
+    }
+  } catch (e) {
+    if (kDebugMode) debugPrint('[WARN] Arka plan OneSignal login: $e');
+  }
+  try {
+    await SohbetGecmisiGocu.calistir();
+  } catch (e) {
+    if (kDebugMode) debugPrint('[WARN] Arka plan sohbet gocu: $e');
   }
 }
 

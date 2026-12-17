@@ -222,7 +222,7 @@ export function KesfetIcerik({
     );
   }
 
-  function favoriyiDegistir(ad: string) {
+  const favoriyiDegistir = useMemo(() => (ad: string) => {
     setFavoriAdlari((onceki) => {
       const sonraki = onceki.includes(ad)
         ? onceki.filter((kayitliAd) => kayitliAd !== ad)
@@ -234,7 +234,7 @@ export function KesfetIcerik({
       }
       return sonraki;
     });
-  }
+  }, []);
 
   function filtreleriTemizle() {
     setSorgu("");
@@ -461,7 +461,7 @@ export function KesfetIcerik({
                 <VitrinKarti
                   vitrin={vitrin}
                   favoriMi={favoriAdlari.includes(vitrin.ad)}
-                  favoriyiDegistir={() => favoriyiDegistir(vitrin.ad)}
+                  favoriyiDegistir={favoriyiDegistir}
                   sahipMi={sahipSlug === vitrin.slug}
                   premium={sahipSlug === vitrin.slug ? premium : null}
                 />

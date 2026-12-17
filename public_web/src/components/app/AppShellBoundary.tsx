@@ -118,9 +118,28 @@ export function AppShellBoundary({ children }: { children: ReactNode }) {
   // sayfalarda gereksiz uygulama isteği üretme.
   useEffect(() => {
     if (!shellIci) return;
-    for (const route of Object.values(ANA_SEKME_ROTA)) {
-      router.prefetch(route);
+    const rotalar = Object.values(ANA_SEKME_ROTA);
+    let iptal = false;
+    const tetikle = () => {
+      if (iptal) return;
+      for (const route of rotalar) {
+        router.prefetch(route);
+      }
+    };
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const islem = window.requestIdleCallback(() => tetikle());
+      return () => {
+        iptal = true;
+        window.cancelIdleCallback(islem);
+      };
     }
+    const timer = setTimeout(() => {
+      tetikle();
+    }, 1200);
+    return () => {
+      iptal = true;
+      clearTimeout(timer);
+    };
   }, [router, shellIci]);
 
   if (!shellIci) return children;

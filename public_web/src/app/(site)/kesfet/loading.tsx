@@ -12,7 +12,7 @@ export default function KesfetYukleniyor() {
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => (
-            <div key={index} className="h-[280px] rounded-[18px] bg-lp-surface-soft" />
+            <div key={index} className="min-h-[320px] rounded-[18px] bg-lp-surface-soft" />
           ))}
         </div>
         <span className="sr-only">Vitrinler yükleniyor.</span>

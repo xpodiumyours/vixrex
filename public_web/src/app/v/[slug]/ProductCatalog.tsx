@@ -7,7 +7,7 @@ import Link from "next/link";
 
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import ProductQuickView from "@/components/ProductQuickView";
 import { productWhatsappUrl } from "@/components/ProductQuickViewBase";
 import VitrinCartDock from "@/components/VitrinCartDock";
@@ -181,6 +181,544 @@ export function CatalogProductImage(props: {
   );
 }
 
+interface VitrinUrunKartiProps {
+  product: CatalogProduct;
+  globalIndex: number;
+  storeSlug: string;
+  storeName: string;
+  whatsappBaseUrl?: string | null;
+  storeDistrictName?: string | null;
+  storeNeighborhoodName?: string | null;
+  storeProvinceName?: string | null;
+  storeLocationText?: string | null;
+  storeMapsUrl?: string | null;
+  storePlaceId?: string | null;
+  trackingEnabled: boolean;
+  isOwnerSession: boolean;
+  isOwnerMode: boolean;
+  totalProductCartQty: number;
+  variantKey: string;
+  onQuickViewOpen: (
+    urun: CatalogProduct,
+    images: string[],
+    productUrl: string,
+    productSlug: string,
+  ) => void;
+  onCartItemsChange: (items: VitrinCartItem[]) => void;
+}
+
+const VitrinUrunKarti = memo(function VitrinUrunKarti({
+  product,
+  globalIndex,
+  storeSlug,
+  storeName,
+  whatsappBaseUrl,
+  storeDistrictName,
+  storeNeighborhoodName,
+  storeProvinceName,
+  storeLocationText,
+  storeMapsUrl,
+  storePlaceId,
+  trackingEnabled,
+  isOwnerSession,
+  isOwnerMode,
+  totalProductCartQty,
+  variantKey,
+  onQuickViewOpen,
+  onCartItemsChange,
+}: VitrinUrunKartiProps) {
+  const productSlug = getProductUrlSlug(product, globalIndex);
+  const productUrl = `/v/${storeSlug}/urun/${productSlug}`;
+  const metadata = normalizeProductMetadata(product.metadata);
+  const kartBasligi =
+    metadata.lunaInvoice === true
+      ? faturaUrunBasliginiZenginlestir(product.name, {
+          varyant: metadata.attributes?.find((a) => a.key === "variant")?.value,
+          gramaj: metadata.attributes?.find((a) => a.key === "netQuantity")?.value,
+          beden: metadata.attributes?.find((a) => a.key === "size")?.value,
+        })
+      : product.name;
+  const gorselAlt = [
+    kartBasligi,
+    storeName,
+    String(storeDistrictName || storeNeighborhoodName || "").trim(),
+  ]
+    .filter(Boolean)
+    .join(" - ");
+  const image = productImageOnly(product);
+  const quickImages = productImagesOnly(product);
+  const photoCountBadge = productPhotoCountBadge(quickImages.length);
+  const category = String(product.category || "").trim();
+  const isService = metadata.itemKind === "service";
+  const brand = isService ? "" : String(product.brand || "").trim();
+  const serviceLabel = isService
+    ? String(metadata.service?.serviceType || "").trim() || "HİZMET"
+    : "";
+  const ustSatirMetni = isService ? serviceLabel : brand;
+  const stockStatus = isService
+    ? ""
+    : product.stockQuantity === 0
+      ? "Tükendi"
+      : String(product.stockStatus || "").trim();
+  const tone = stockTone(stockStatus);
+  const variantLabel = isService
+    ? null
+    : productVariantLabel(product.variants, metadata.templateKey, metadata.lunaInvoice);
+  const sizePills = isService
+    ? []
+    : productCardSizePills(product.variants, metadata.templateKey, metadata.lunaInvoice);
+  const fulfillmentRegion = String(product.fulfillmentRegion || "").trim();
+  const fulfillmentMapUrl = productLocationMapUrl(fulfillmentRegion);
+  const storeLocationInput =
+    storeDistrictName || storeProvinceName || storeNeighborhoodName || storeLocationText || storeMapsUrl
+      ? {
+          district_name: storeDistrictName,
+          province_name: storeProvinceName,
+          neighborhood_name: storeNeighborhoodName,
+          address: storeLocationText,
+          mapsUrl: storeMapsUrl,
+          placeId: storePlaceId,
+        }
+      : fulfillmentRegion
+        ? {
+            address: fulfillmentRegion,
+            mapsUrl: fulfillmentMapUrl,
+          }
+        : null;
+  const cardFacts = buildProductCardFacts({
+    brand: product.brand,
+    barcode: isService ? undefined : product.barcode,
+    metadata: product.metadata,
+    variants: isService ? undefined : product.variants,
+    stockStatus,
+    stockQuantity: product.stockQuantity,
+    storeLocation: storeLocationInput,
+  });
+  const kartOzellikleri = cardFacts.ozellikler;
+  const kategoriEtiketi =
+    category && category.toLocaleLowerCase("tr-TR") !== "tümü"
+      ? kategoriBirlestir(category).ad || category
+      : null;
+  const kartEtiketleri =
+    kategoriEtiketi && !kartOzellikleri.some((ozellik) => ozellik.key === "category")
+      ? [
+          { key: "category", label: "Kategori", value: kategoriEtiketi },
+          ...kartOzellikleri,
+        ].slice(0, 3)
+      : kartOzellikleri;
+  const rozet = kartRozeti({
+    badgeTag: product.badgeTag,
+    priceAmount: product.priceAmount,
+    oldPriceAmount: product.oldPriceAmount,
+  });
+  const eskiFiyat = eskiFiyatYazisi(product.oldPriceAmount);
+  const fiyatTutar =
+    typeof product.priceAmount === "number" && product.priceAmount > 0
+      ? product.priceAmount
+      : null;
+  const birimFiyat = isService
+    ? null
+    : birimFiyatBilgisi(product.metadata, fiyatTutar);
+  const tukendi =
+    !isService &&
+    (product.stockQuantity === 0 ||
+      stockStatus.toLocaleLowerCase("tr-TR").includes("tükendi"));
+  const maxQuantity =
+    typeof product.stockQuantity === "number" && product.stockQuantity > 0
+      ? product.stockQuantity
+      : null;
+  const priceText =
+    fiyatTutar != null ? tutarYazisi(fiyatTutar) : String(product.price || "").trim();
+  const hasVariants =
+    !isService &&
+    (metadata.lunaInvoice
+      ? productVariantCount(product.variants, metadata.templateKey, true) > 1
+      : productVariantCount(product.variants, metadata.templateKey) > 1);
+  const stokSinirinda = maxQuantity != null && totalProductCartQty >= maxQuantity;
+  const whatsappAskUrl = productWhatsappUrl(
+    whatsappBaseUrl,
+    storeName,
+    product.name,
+    isService,
+    "",
+    buildSiteUrl(productUrl),
+  );
+  return (
+    <article
+      className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]`}
+    >
+      <a
+        href={productUrl}
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onQuickViewOpen(product, quickImages, productUrl, productSlug);
+        }}
+        className="block min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+        aria-label={`${kartBasligi} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
+      >
+        <div
+          className="urun-karti-gorsel relative flex h-[155px] w-full items-center justify-center overflow-hidden bg-[#0B1730] sm:h-[185px] lg:h-[210px]"
+          style={{ minHeight: "140px" }}
+        >
+          <CatalogProductImage
+            src={image}
+            alt={gorselAlt}
+            emptyLabel={isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
+            isOwner={isOwnerSession}
+            isService={isService}
+          />
+          {rozet ? (
+            <span className={`absolute left-2 top-2 z-10 max-w-[70%] truncate ${vitrinGorunum.rozet.gorsel} px-2.5 py-1 text-[10px] font-extrabold shadow-md`}>
+              {rozet}
+            </span>
+          ) : null}
+          {isOwnerSession && product.isVisible === false ? (
+            <span className="absolute right-2 top-2 z-10 rounded-full border border-amber-400/40 bg-amber-500/90 px-2 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-md">
+              Taslak
+            </span>
+          ) : null}
+          {photoCountBadge ? (
+            <span className="absolute bottom-2 right-2 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+              {photoCountBadge}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="urun-karti-info flex flex-col gap-1.5 px-2.5 pb-1 pt-1.5 sm:gap-2.5">
+          <div className="space-y-1">
+            <div className="flex h-5 min-h-[20px] items-center overflow-hidden">
+              {ustSatirMetni ? (
+                <p
+                  className={`truncate text-[9px] font-extrabold uppercase tracking-[0.12em] sm:text-[10px] ${
+                    isService ? "text-[#57B7FF]" : "text-slate-400"
+                  }`}
+                >
+                  {ustSatirMetni}
+                </p>
+              ) : null}
+            </div>
+            <h3 className="line-clamp-2 min-h-[2rem] text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-sm">
+              {kartBasligi}
+            </h3>
+            <p className="line-clamp-1 text-[10px] font-semibold leading-tight text-slate-400 sm:text-[11px]">
+              {kartEtiketleri.length > 0
+                ? kartEtiketleri.map((ozellik) => ozellik.value).join(" · ")
+                : null}
+            </p>
+          </div>
+          <div className="space-y-px border-t border-white/5 pt-1.5 sm:space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <div className="flex min-w-0 items-baseline gap-2 tabular-nums">
+                <p className={`truncate text-xs font-extrabold sm:text-sm ${vitrinGorunum.fiyat.ana}`}>
+                  {fiyatTutar != null ? tutarYazisi(fiyatTutar) : product.price || "Fiyat sorun"}
+                </p>
+                {eskiFiyat ? (
+                  <span className={`shrink-0 text-[10px] font-medium sm:text-[11px] ${vitrinGorunum.fiyat.eski}`}>
+                    {eskiFiyat}
+                  </span>
+                ) : null}
+              </div>
+              {!isService ? (
+                <span className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold sm:text-[11px] ${tone.text}`}>
+                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} />
+                  <span className="truncate">{stockStatus || "Mevcut"}</span>
+                </span>
+              ) : null}
+            </div>
+            {birimFiyat ? (
+              <p className="truncate text-[10px] font-semibold text-slate-400 tabular-nums sm:text-[11px]">
+                {birimFiyat.miktar} · <span className="text-slate-300">{birimFiyat.birimFiyat}</span>
+              </p>
+            ) : null}
+            {(!isService && variantLabel) || isService || cardFacts.resmiKatalogRozeti ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                {!isService && variantLabel ? (
+                  <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[9px] font-bold text-slate-400 sm:text-[10px]">
+                    {variantLabel}
+                  </span>
+                ) : null}
+                {isService ? (
+                  <span className="rounded-md border border-cyan-500/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300 sm:text-[10px]">
+                    Hizmet
+                  </span>
+                ) : null}
+                {cardFacts.resmiKatalogRozeti ? (
+                  <span
+                    className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
+                    title={
+                      cardFacts.resmiKaynak
+                        ? `${cardFacts.resmiKatalogRozeti} (${cardFacts.resmiKaynak.alanAdi})`
+                        : cardFacts.resmiKatalogRozeti
+                    }
+                  >
+                    <svg
+                      className="h-3 w-3 shrink-0 text-emerald-400"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
+                    </svg>
+                    <span className="truncate">{cardFacts.resmiKatalogRozeti}</span>
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            {!isService && sizePills.length > 1 ? (
+              <div className="flex flex-wrap items-center gap-1 pt-0.5" aria-label="Beden seçenekleri">
+                {sizePills.slice(0, 6).map((pill) => (
+                  <span
+                    key={pill.label}
+                    className={`rounded-md border px-1.5 py-0.5 text-[9px] font-bold leading-none sm:text-[10px] ${
+                      pill.available
+                        ? "border-blue-400/25 bg-[#0B1730] text-slate-200"
+                        : "border-white/5 bg-white/[0.02] text-slate-500 line-through opacity-50"
+                    }`}
+                  >
+                    {pill.label}
+                  </span>
+                ))}
+                {sizePills.length > 6 ? (
+                  <span className="text-[9px] font-bold text-slate-400 sm:text-[10px]">
+                    +{sizePills.length - 6}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </a>
+
+      <div className="mt-auto">
+      {cardFacts.location?.acikAdresMetni || cardFacts.location?.ilceIlMetni ? (() => {
+        const konumMetni =
+          cardFacts.location.rozetMetni ??
+          cardFacts.location.acikAdresMetni ??
+          cardFacts.location.ilceIlMetni;
+        return (
+          <div className="px-2.5 pb-1">
+            {cardFacts.location.mapsUrl ? (
+              <TrackedDirectionsLink
+                href={cardFacts.location.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                storeSlug={storeSlug}
+                clickLocation="product_card"
+                productSlug={productSlug}
+                trackingEnabled={trackingEnabled}
+                onClick={(event) => event.stopPropagation()}
+                className="inline-flex max-w-full min-w-0 items-start gap-1 rounded-xl border border-blue-400/25 bg-blue-500/10 px-2 py-1 text-[9px] font-bold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:text-[10px]"
+                title={konumMetni ?? "Google Maps ile yol tarifi al"}
+              >
+                <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
+                  {konumMetni}
+                </span>
+              </TrackedDirectionsLink>
+            ) : (
+              <span
+                className="inline-flex max-w-full min-w-0 items-start gap-1 rounded-xl border border-blue-400/20 bg-blue-500/10 px-2 py-1 text-[9px] font-bold text-blue-200 sm:text-[10px]"
+                title={konumMetni ?? "Google Maps ile yol tarifi al"}
+              >
+                <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
+                  {konumMetni}
+                </span>
+              </span>
+            )}
+          </div>
+        );
+      })() : !cardFacts.location && isOwnerMode && !isService ? (
+        <div data-vixrex-sahip-serit="true" className="px-2.5 pb-1">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("vixrex:konum-ac"));
+              }
+            }}
+            className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-500/20"
+          >
+            <MapPinIcon className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
+            <span className="truncate">Dükkân açık adresini ekle →</span>
+          </button>
+        </div>
+      ) : null}
+
+      <div className="flex items-center gap-1.5 overflow-hidden px-2.5 pb-2 pt-0.5">
+        {isService ? (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onQuickViewOpen(product, quickImages, productUrl, productSlug);
+            }}
+            className="vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap text-white"
+          >
+            <span className="truncate">Hizmeti incele →</span>
+          </button>
+        ) : tukendi ? (
+          <button
+            type="button"
+            disabled
+            className={`flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.devreDisi}`}
+          >
+            <span className="truncate">Tükendi</span>
+          </button>
+        ) : hasVariants ? (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onQuickViewOpen(product, quickImages, productUrl, productSlug);
+            }}
+            aria-label="Seçenekleri gör"
+            className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.ana}`}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
+              <circle cx="9" cy="20" r="1.5" />
+              <circle cx="18" cy="20" r="1.5" />
+              <path d="M2 3h3l2.5 12h11l2-8H6" />
+            </svg>
+            <span className="truncate">
+              {totalProductCartQty > 0 ? `Sepette (${totalProductCartQty})` : "Rafta Ayırt"}
+            </span>
+          </button>
+        ) : totalProductCartQty === 0 ? (
+          <>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onQuickViewOpen(product, quickImages, productUrl, productSlug);
+              }}
+              className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-1.5 text-[11px] font-bold whitespace-nowrap sm:px-2 sm:text-xs ${vitrinGorunum.buton.ana}`}
+            >
+              <span className="truncate">Rafta Ayırt</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Sepete ekle"
+              title="Sepete ekle"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!trackingEnabled) {
+                  onQuickViewOpen(product, quickImages, productUrl, productSlug);
+                  return;
+                }
+                const next = addToVitrinCart(storeSlug, {
+                  productSlug,
+                  productName: product.name,
+                  variantKey: "standart",
+                  variantText: "",
+                  priceText,
+                  priceAmount: fiyatTutar,
+                  imageUrl: image,
+                  maxQuantity,
+                  quantity: 1,
+                });
+                onCartItemsChange(next);
+              }}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${vitrinGorunum.buton.ikincil}`}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="9" cy="20" r="1.5" />
+                <circle cx="18" cy="20" r="1.5" />
+                <path d="M2 3h3l2.5 12h11l2-8H6" />
+              </svg>
+            </button>
+          </>
+        ) : (
+          <div className="flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-xl border border-[#147DFF]/40 bg-[#147DFF]/10 px-0.5">
+            <button
+              type="button"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!trackingEnabled) {
+                  onQuickViewOpen(product, quickImages, productUrl, productSlug);
+                  return;
+                }
+                const next =
+                  totalProductCartQty <= 1
+                    ? removeFromVitrinCart(storeSlug, productSlug, variantKey)
+                    : setVitrinCartQuantity(
+                        storeSlug,
+                        productSlug,
+                        variantKey,
+                        totalProductCartQty - 1,
+                      );
+                onCartItemsChange(next);
+              }}
+              aria-label="Adedi azalt"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-black text-white transition active:scale-90"
+            >
+              −
+            </button>
+            <span aria-live="polite" className="min-w-0 truncate text-xs font-extrabold text-white">
+              {totalProductCartQty}
+            </span>
+            <button
+              type="button"
+              disabled={stokSinirinda}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!trackingEnabled) {
+                  onQuickViewOpen(product, quickImages, productUrl, productSlug);
+                  return;
+                }
+                if (stokSinirinda) return;
+                const next = setVitrinCartQuantity(
+                  storeSlug,
+                  productSlug,
+                  variantKey,
+                  totalProductCartQty + 1,
+                );
+                onCartItemsChange(next);
+              }}
+              aria-label={stokSinirinda ? "Stok sınırına ulaşıldı" : "Adedi artır"}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-black transition active:scale-90 ${
+                stokSinirinda
+                  ? "cursor-not-allowed text-white/25"
+                  : "text-white hover:bg-white/10"
+              }`}
+            >
+              +
+            </button>
+          </div>
+        )}
+        {whatsappAskUrl ? (
+          <TrackedWhatsAppLink
+            href={whatsappAskUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            storeSlug={storeSlug}
+            productSlug={productSlug}
+            clickLocation="product_card"
+            trackingEnabled={trackingEnabled}
+            aria-label="WhatsApp'tan Sor"
+            title="WhatsApp'tan Sor"
+            onClick={(event) => event.stopPropagation()}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          >
+            <WhatsAppIcon size={15} />
+          </TrackedWhatsAppLink>
+        ) : null}
+      </div>
+      </div>
+
+    </article>
+  );
+});
+
 /**
  * Public vitrin ürün kataloğu.
  * Kart hızlı tarama için kısa kalır; normal tıklama kategori-duyarlı hızlı
@@ -298,6 +836,17 @@ export default function ProductCatalog({
     [storeSlug, currentQuery, currentBrand],
   );
 
+  const handleQuickViewOpen = useCallback(
+    (urun: CatalogProduct, images: string[], productUrl: string, urunSlug: string) => {
+      setQuickView({ product: urun, images, productUrl, productSlug: urunSlug });
+    },
+    [],
+  );
+
+  const handleCartItemsChange = useCallback((items: VitrinCartItem[]) => {
+    setCartItems(items);
+  }, []);
+
   const prototipVaryant =
     process.env.NODE_ENV === "production" ? null : searchParams.get("variant");
   if (prototipVaryant === "A" || prototipVaryant === "B" || prototipVaryant === "C") {
@@ -355,500 +904,30 @@ export default function ProductCatalog({
         {paginatedProducts.map((product, index) => {
           const globalIndex = from + index;
           const productSlug = getProductUrlSlug(product, globalIndex);
-          const productUrl = `/v/${storeSlug}/urun/${productSlug}`;
-          const metadata = normalizeProductMetadata(product.metadata);
-          const kartBasligi =
-            metadata.lunaInvoice === true
-              ? faturaUrunBasliginiZenginlestir(product.name, {
-                  varyant: metadata.attributes?.find((a) => a.key === "variant")?.value,
-                  gramaj: metadata.attributes?.find((a) => a.key === "netQuantity")?.value,
-                  beden: metadata.attributes?.find((a) => a.key === "size")?.value,
-                })
-              : product.name;
-          const gorselAlt = [
-            kartBasligi,
-            storeName,
-            String(storeDistrictName || storeNeighborhoodName || "").trim(),
-          ]
-            .filter(Boolean)
-            .join(" - ");
-          const image = productImageOnly(product);
-          const quickImages = productImagesOnly(product);
-          const photoCountBadge = productPhotoCountBadge(quickImages.length);
-          const category = String(product.category || "").trim();
-          const isService = metadata.itemKind === "service";
-          const brand = isService ? "" : String(product.brand || "").trim();
-          const serviceLabel = isService
-            ? String(metadata.service?.serviceType || "").trim() || "HİZMET"
-            : "";
-          const ustSatirMetni = isService ? serviceLabel : brand;
-          const stockStatus = isService
-            ? ""
-            : product.stockQuantity === 0
-              ? "Tükendi"
-              : String(product.stockStatus || "").trim();
-          const tone = stockTone(stockStatus);
-          const variantLabel = isService
-            ? null
-            : productVariantLabel(product.variants, metadata.templateKey, metadata.lunaInvoice);
-          const sizePills = isService
-            ? []
-            : productCardSizePills(product.variants, metadata.templateKey, metadata.lunaInvoice);
-          const fulfillmentRegion = String(product.fulfillmentRegion || "").trim();
-          const fulfillmentMapUrl = productLocationMapUrl(fulfillmentRegion);
-          const storeLocationInput =
-            storeDistrictName || storeProvinceName || storeNeighborhoodName || storeLocationText || storeMapsUrl
-              ? {
-                  district_name: storeDistrictName,
-                  province_name: storeProvinceName,
-                  neighborhood_name: storeNeighborhoodName,
-                  address: storeLocationText,
-                  mapsUrl: storeMapsUrl,
-                  placeId: storePlaceId,
-                }
-              : fulfillmentRegion
-                ? {
-                    address: fulfillmentRegion,
-                    mapsUrl: fulfillmentMapUrl,
-                  }
-                : null;
-          const cardFacts = buildProductCardFacts({
-            brand: product.brand,
-            barcode: isService ? undefined : product.barcode,
-            metadata: product.metadata,
-            variants: isService ? undefined : product.variants,
-            stockStatus,
-            stockQuantity: product.stockQuantity,
-            storeLocation: storeLocationInput,
-          });
-          const kartOzellikleri = cardFacts.ozellikler;
-          const kategoriEtiketi =
-            category && category.toLocaleLowerCase("tr-TR") !== "tümü"
-              ? kategoriBirlestir(category).ad || category
-              : null;
-          const kartEtiketleri =
-            kategoriEtiketi && !kartOzellikleri.some((ozellik) => ozellik.key === "category")
-              ? [
-                  { key: "category", label: "Kategori", value: kategoriEtiketi },
-                  ...kartOzellikleri,
-                ].slice(0, 3)
-              : kartOzellikleri;
-          const rozet = kartRozeti({
-            badgeTag: product.badgeTag,
-            priceAmount: product.priceAmount,
-            oldPriceAmount: product.oldPriceAmount,
-          });
-          const eskiFiyat = eskiFiyatYazisi(product.oldPriceAmount);
-          const fiyatTutar =
-            typeof product.priceAmount === "number" && product.priceAmount > 0
-              ? product.priceAmount
-              : null;
-          const birimFiyat = isService
-            ? null
-            : birimFiyatBilgisi(product.metadata, fiyatTutar);
-          const tukendi =
-            !isService &&
-            (product.stockQuantity === 0 ||
-              stockStatus.toLocaleLowerCase("tr-TR").includes("tükendi"));
-          const maxQuantity =
-            typeof product.stockQuantity === "number" && product.stockQuantity > 0
-              ? product.stockQuantity
-              : null;
           const matchingCartItems = cartItems.filter((item) => item.productSlug === productSlug);
           const totalProductCartQty = matchingCartItems.reduce((acc, item) => acc + item.quantity, 0);
-          const singleCartItem = matchingCartItems[0];
-          const variantKey = singleCartItem?.variantKey || "standart";
-          const priceText =
-            fiyatTutar != null ? tutarYazisi(fiyatTutar) : String(product.price || "").trim();
-          const hasVariants =
-            !isService &&
-            (metadata.lunaInvoice
-              ? productVariantCount(product.variants, metadata.templateKey, true) > 1
-              : productVariantCount(product.variants, metadata.templateKey) > 1);
-          const stokSinirinda = maxQuantity != null && totalProductCartQty >= maxQuantity;
-          const whatsappAskUrl = productWhatsappUrl(
-            whatsappBaseUrl,
-            storeName,
-            product.name,
-            isService,
-            "",
-            buildSiteUrl(productUrl),
-          );
-
           return (
-            <article
+            <VitrinUrunKarti
               key={product.id || `${product.name}-${index}`}
-              className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]`}
-            >
-              <a
-                href={productUrl}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  setQuickView({ product, images: quickImages, productUrl, productSlug });
-                }}
-                className="block min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-                aria-label={`${kartBasligi} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
-              >
-                <div
-                  className="urun-karti-gorsel relative flex h-[155px] w-full items-center justify-center overflow-hidden bg-[#0B1730] sm:h-[185px] lg:h-[210px]"
-                  style={{ minHeight: "140px" }}
-                >
-                  <CatalogProductImage
-                    src={image}
-                    alt={gorselAlt}
-                    emptyLabel={isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
-                    isOwner={isOwnerSession}
-                    isService={isService}
-                  />
-                  {rozet ? (
-                    <span className={`absolute left-2 top-2 z-10 max-w-[70%] truncate ${vitrinGorunum.rozet.gorsel} px-2.5 py-1 text-[10px] font-extrabold shadow-md`}>
-                      {rozet}
-                    </span>
-                  ) : null}
-                  {isOwnerSession && product.isVisible === false ? (
-                    <span className="absolute right-2 top-2 z-10 rounded-full border border-amber-400/40 bg-amber-500/90 px-2 py-0.5 text-[10px] font-extrabold text-slate-950 shadow-md">
-                      Taslak
-                    </span>
-                  ) : null}
-                  {photoCountBadge ? (
-                    <span className="absolute bottom-2 right-2 z-10 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                      {photoCountBadge}
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="urun-karti-info flex flex-col gap-1.5 px-2.5 pb-1 pt-1.5 sm:gap-2.5">
-                  <div className="space-y-1">
-                    <div className="flex h-5 min-h-[20px] items-center overflow-hidden">
-                      {ustSatirMetni ? (
-                        <p
-                          className={`truncate text-[9px] font-extrabold uppercase tracking-[0.12em] sm:text-[10px] ${
-                            isService ? "text-[#57B7FF]" : "text-slate-400"
-                          }`}
-                        >
-                          {ustSatirMetni}
-                        </p>
-                      ) : null}
-                    </div>
-                    <h3 className="line-clamp-2 min-h-[2rem] text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-sm">
-                      {kartBasligi}
-                    </h3>
-                    <p className="line-clamp-1 text-[10px] font-semibold leading-tight text-slate-400 sm:text-[11px]">
-                      {kartEtiketleri.length > 0
-                        ? kartEtiketleri.map((ozellik) => ozellik.value).join(" · ")
-                        : null}
-                    </p>
-                  </div>
-                  <div className="space-y-px border-t border-white/5 pt-1.5 sm:space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <div className="flex min-w-0 items-baseline gap-2 tabular-nums">
-                        <p className={`truncate text-xs font-extrabold sm:text-sm ${vitrinGorunum.fiyat.ana}`}>
-                          {fiyatTutar != null ? tutarYazisi(fiyatTutar) : product.price || "Fiyat sorun"}
-                        </p>
-                        {eskiFiyat ? (
-                          <span className={`shrink-0 text-[10px] font-medium sm:text-[11px] ${vitrinGorunum.fiyat.eski}`}>
-                            {eskiFiyat}
-                          </span>
-                        ) : null}
-                      </div>
-                      {!isService ? (
-                        <span className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold sm:text-[11px] ${tone.text}`}>
-                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} />
-                          <span className="truncate">{stockStatus || "Mevcut"}</span>
-                        </span>
-                      ) : null}
-                    </div>
-                    {birimFiyat ? (
-                      <p className="truncate text-[10px] font-semibold text-slate-400 tabular-nums sm:text-[11px]">
-                        {birimFiyat.miktar} · <span className="text-slate-300">{birimFiyat.birimFiyat}</span>
-                      </p>
-                    ) : null}
-                    {(!isService && variantLabel) || isService || cardFacts.resmiKatalogRozeti ? (
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                        {!isService && variantLabel ? (
-                          <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[9px] font-bold text-slate-400 sm:text-[10px]">
-                            {variantLabel}
-                          </span>
-                        ) : null}
-                        {isService ? (
-                          <span className="rounded-md border border-cyan-500/20 bg-cyan-500/10 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300 sm:text-[10px]">
-                            Hizmet
-                          </span>
-                        ) : null}
-                        {cardFacts.resmiKatalogRozeti ? (
-                          <span
-                            className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
-                            title={
-                              cardFacts.resmiKaynak
-                                ? `${cardFacts.resmiKatalogRozeti} (${cardFacts.resmiKaynak.alanAdi})`
-                                : cardFacts.resmiKatalogRozeti
-                            }
-                          >
-                            <svg
-                              className="h-3 w-3 shrink-0 text-emerald-400"
-                              viewBox="0 0 24 24"
-                              fill="currentColor"
-                              aria-hidden="true"
-                            >
-                              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
-                            </svg>
-                            <span className="truncate">{cardFacts.resmiKatalogRozeti}</span>
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
-                    {!isService && sizePills.length > 1 ? (
-                      <div className="flex flex-wrap items-center gap-1 pt-0.5" aria-label="Beden seçenekleri">
-                        {sizePills.slice(0, 6).map((pill) => (
-                          <span
-                            key={pill.label}
-                            className={`rounded-md border px-1.5 py-0.5 text-[9px] font-bold leading-none sm:text-[10px] ${
-                              pill.available
-                                ? "border-blue-400/25 bg-[#0B1730] text-slate-200"
-                                : "border-white/5 bg-white/[0.02] text-slate-500 line-through opacity-50"
-                            }`}
-                          >
-                            {pill.label}
-                          </span>
-                        ))}
-                        {sizePills.length > 6 ? (
-                          <span className="text-[9px] font-bold text-slate-400 sm:text-[10px]">
-                            +{sizePills.length - 6}
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </a>
-
-              <div className="mt-auto">
-              {cardFacts.location?.acikAdresMetni || cardFacts.location?.ilceIlMetni ? (() => {
-                const konumMetni =
-                  cardFacts.location.rozetMetni ??
-                  cardFacts.location.acikAdresMetni ??
-                  cardFacts.location.ilceIlMetni;
-                return (
-                  <div className="px-2.5 pb-1">
-                    {cardFacts.location.mapsUrl ? (
-                      <TrackedDirectionsLink
-                        href={cardFacts.location.mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        storeSlug={storeSlug}
-                        clickLocation="product_card"
-                        productSlug={productSlug}
-                        trackingEnabled={trackingEnabled}
-                        onClick={(event) => event.stopPropagation()}
-                        className="inline-flex max-w-full min-w-0 items-start gap-1 rounded-xl border border-blue-400/25 bg-blue-500/10 px-2 py-1 text-[9px] font-bold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 sm:text-[10px]"
-                        title={konumMetni ?? "Google Maps ile yol tarifi al"}
-                      >
-                        <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
-                          {konumMetni}
-                        </span>
-                      </TrackedDirectionsLink>
-                    ) : (
-                      <span
-                        className="inline-flex max-w-full min-w-0 items-start gap-1 rounded-xl border border-blue-400/20 bg-blue-500/10 px-2 py-1 text-[9px] font-bold text-blue-200 sm:text-[10px]"
-                        title={konumMetni ?? "Google Maps ile yol tarifi al"}
-                      >
-                        <MapPinIcon className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
-                          {konumMetni}
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                );
-              })() : !cardFacts.location && isOwnerMode && !isService ? (
-                <div data-vixrex-sahip-serit="true" className="px-2.5 pb-1">
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      if (typeof window !== "undefined") {
-                        window.dispatchEvent(new CustomEvent("vixrex:konum-ac"));
-                      }
-                    }}
-                    className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-500/20"
-                  >
-                    <MapPinIcon className="h-3 w-3 shrink-0 text-amber-300" aria-hidden="true" />
-                    <span className="truncate">Dükkân açık adresini ekle →</span>
-                  </button>
-                </div>
-              ) : null}
-
-              <div className="flex items-center gap-1.5 overflow-hidden px-2.5 pb-2 pt-0.5">
-                {isService ? (
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setQuickView({ product, images: quickImages, productUrl, productSlug });
-                    }}
-                    className="vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap text-white"
-                  >
-                    <span className="truncate">Hizmeti incele →</span>
-                  </button>
-                ) : tukendi ? (
-                  <button
-                    type="button"
-                    disabled
-                    className={`flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.devreDisi}`}
-                  >
-                    <span className="truncate">Tükendi</span>
-                  </button>
-                ) : hasVariants ? (
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setQuickView({ product, images: quickImages, productUrl, productSlug });
-                    }}
-                    aria-label="Seçenekleri gör"
-                    className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.ana}`}
-                  >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
-                      <circle cx="9" cy="20" r="1.5" />
-                      <circle cx="18" cy="20" r="1.5" />
-                      <path d="M2 3h3l2.5 12h11l2-8H6" />
-                    </svg>
-                    <span className="truncate">
-                      {totalProductCartQty > 0 ? `Sepette (${totalProductCartQty})` : "Rafta Ayırt"}
-                    </span>
-                  </button>
-                ) : totalProductCartQty === 0 ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setQuickView({ product, images: quickImages, productUrl, productSlug });
-                      }}
-                      className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-1.5 text-[11px] font-bold whitespace-nowrap sm:px-2 sm:text-xs ${vitrinGorunum.buton.ana}`}
-                    >
-                      <span className="truncate">Rafta Ayırt</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Sepete ekle"
-                      title="Sepete ekle"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        if (!trackingEnabled) {
-                          setQuickView({ product, images: quickImages, productUrl, productSlug });
-                          return;
-                        }
-                        const next = addToVitrinCart(storeSlug, {
-                          productSlug,
-                          productName: product.name,
-                          variantKey: "standart",
-                          variantText: "",
-                          priceText,
-                          priceAmount: fiyatTutar,
-                          imageUrl: image,
-                          maxQuantity,
-                          quantity: 1,
-                        });
-                        setCartItems(next);
-                      }}
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${vitrinGorunum.buton.ikincil}`}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                        <circle cx="9" cy="20" r="1.5" />
-                        <circle cx="18" cy="20" r="1.5" />
-                        <path d="M2 3h3l2.5 12h11l2-8H6" />
-                      </svg>
-                    </button>
-                  </>
-                ) : (
-                  <div className="flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-xl border border-[#147DFF]/40 bg-[#147DFF]/10 px-0.5">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        if (!trackingEnabled) {
-                          setQuickView({ product, images: quickImages, productUrl, productSlug });
-                          return;
-                        }
-                        const next =
-                          totalProductCartQty <= 1
-                            ? removeFromVitrinCart(storeSlug, productSlug, variantKey)
-                            : setVitrinCartQuantity(
-                                storeSlug,
-                                productSlug,
-                                variantKey,
-                                totalProductCartQty - 1,
-                              );
-                        setCartItems(next);
-                      }}
-                      aria-label="Adedi azalt"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-black text-white transition active:scale-90"
-                    >
-                      −
-                    </button>
-                    <span aria-live="polite" className="min-w-0 truncate text-xs font-extrabold text-white">
-                      {totalProductCartQty}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={stokSinirinda}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        if (!trackingEnabled) {
-                          setQuickView({ product, images: quickImages, productUrl, productSlug });
-                          return;
-                        }
-                        if (stokSinirinda) return;
-                        const next = setVitrinCartQuantity(
-                          storeSlug,
-                          productSlug,
-                          variantKey,
-                          totalProductCartQty + 1,
-                        );
-                        setCartItems(next);
-                      }}
-                      aria-label={stokSinirinda ? "Stok sınırına ulaşıldı" : "Adedi artır"}
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-black transition active:scale-90 ${
-                        stokSinirinda
-                          ? "cursor-not-allowed text-white/25"
-                          : "text-white hover:bg-white/10"
-                      }`}
-                    >
-                      +
-                    </button>
-                  </div>
-                )}
-                {whatsappAskUrl ? (
-                  <TrackedWhatsAppLink
-                    href={whatsappAskUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    storeSlug={storeSlug}
-                    productSlug={productSlug}
-                    clickLocation="product_card"
-                    trackingEnabled={trackingEnabled}
-                    aria-label="WhatsApp'tan Sor"
-                    title="WhatsApp'tan Sor"
-                    onClick={(event) => event.stopPropagation()}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-                  >
-                    <WhatsAppIcon size={15} />
-                  </TrackedWhatsAppLink>
-                ) : null}
-              </div>
-              </div>
-
-            </article>
+              product={product}
+              globalIndex={globalIndex}
+              storeSlug={storeSlug}
+              storeName={storeName}
+              whatsappBaseUrl={whatsappBaseUrl}
+              storeDistrictName={storeDistrictName}
+              storeNeighborhoodName={storeNeighborhoodName}
+              storeProvinceName={storeProvinceName}
+              storeLocationText={storeLocationText}
+              storeMapsUrl={storeMapsUrl}
+              storePlaceId={storePlaceId}
+              trackingEnabled={trackingEnabled}
+              isOwnerSession={isOwnerSession}
+              isOwnerMode={isOwnerMode}
+              totalProductCartQty={totalProductCartQty}
+              variantKey={matchingCartItems[0]?.variantKey || "standart"}
+              onQuickViewOpen={handleQuickViewOpen}
+              onCartItemsChange={handleCartItemsChange}
+            />
           );
         })}
       </div>
@@ -856,12 +935,13 @@ export default function ProductCatalog({
       {(safePage > 1 || hasNext) && (
         <div className="mt-4 flex items-center justify-between gap-3">
           {safePage > 1 ? (
-            <a
+            <Link
               href={buildPageUrl(safePage - 1)}
+              scroll={false}
               className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 bg-[#0B1730] px-5 text-sm font-black text-white/80 transition hover:border-white/25 hover:text-white"
             >
               Önceki
-            </a>
+            </Link>
           ) : (
             <div />
           )}
@@ -869,12 +949,13 @@ export default function ProductCatalog({
             {safePage} / {Math.max(1, totalPages)}
           </span>
           {hasNext ? (
-            <a
+            <Link
               href={buildPageUrl(safePage + 1)}
+              scroll={false}
               className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#147DFF]/40 bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-[#147DFF]"
             >
               Sonraki
-            </a>
+            </Link>
           ) : (
             <div />
           )}

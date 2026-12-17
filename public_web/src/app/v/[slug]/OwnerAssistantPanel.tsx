@@ -73,6 +73,34 @@ import OwnerEditorBar from "./components/OwnerEditorBar";
 // store_working_drafts ve Supabase aynı kaynak olmaya devam eder.
 // ============================================================================
 
+export function useZamanliSayfaYenile(router: { refresh: () => void }) {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bekleyenRef = useRef(false);
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      bekleyenRef.current = false;
+    };
+  }, []);
+  return useCallback(() => {
+    if (timerRef.current !== null) {
+      bekleyenRef.current = true;
+      return;
+    }
+    router.refresh();
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      if (bekleyenRef.current) {
+        bekleyenRef.current = false;
+        router.refresh();
+      }
+    }, 250);
+  }, [router]);
+}
+
 interface Props {
   slug: string;
   /** Vitrin bir hesaba bağlı değil — cihaz belleğinde duruyor. Uyarı şeridi
@@ -414,6 +442,7 @@ export default function OwnerAssistantPanel({
   const [googlePushYukleniyor, setGooglePushYukleniyor] = useState(false);
   const gbpPushOtoTetiklendiRef = useRef(false);
   const router = useRouter();
+  const zamanliSayfaYenile = useZamanliSayfaYenile(router);
   const alanSecRef = useRef(alanSec);
   const masaustuRef = useRef(masaustu);
 
@@ -572,13 +601,13 @@ export default function OwnerAssistantPanel({
           }
         }
         if (hazirlananEtiketler.length > 0) {
-          router.refresh();
+          zamanliSayfaYenile();
         }
       } catch {
         // Ağ hatası durumunda akış sessizce devam eder.
       }
     })();
-  }, [draftYeniOlusturuldu, yerelTaslak, slug, setAlan, router]);
+  }, [draftYeniOlusturuldu, yerelTaslak, slug, setAlan, zamanliSayfaYenile]);
 
   // Landing'de anlatılanın panele taşınması (2026-09-02) — "kullanıcı
   // landing'de yazdığı bilgilerle vitrin doldurulmaya başlasın" isteği.
@@ -614,14 +643,14 @@ export default function OwnerAssistantPanel({
           slug,
           mesajEkle,
           setAlan,
-          () => router.refresh()
+          () => zamanliSayfaYenile()
         );
       } catch {
         // Köprü opsiyonel bir zenginleştirme — bulunamazsa/başarısız
         // olursa normal tek-tek soru akışı hiç etkilenmeden devam eder.
       }
     })();
-  }, [draftYeniOlusturuldu, slug, mesajEkle, setAlan, router]);
+  }, [draftYeniOlusturuldu, slug, mesajEkle, setAlan, zamanliSayfaYenile]);
 
   // Faz E (Tek Asistan planı, 2026-09-02): yönetim modu — vitrin yayında
   // ise kurulum rehberi yerine "bugün ilgilenmen gereken şey" önerisi.
@@ -717,7 +746,7 @@ export default function OwnerAssistantPanel({
             district_name: cozulen.districtName,
           };
           mesajEkle("asistan", `${cozulen.districtName}, ${cozulen.provinceName} adresi GPS ile dolduruldu (±${Math.round(accuracy)}m).`);
-          router.refresh();
+          zamanliSayfaYenile();
           alanaGecVeyaBitir("adres", guncelTaslak);
         } catch (error) {
           mesajEkle(
@@ -810,7 +839,7 @@ export default function OwnerAssistantPanel({
             setAlan("google_business_link", payload.googleBusinessLink);
           }
           mesajEkle("asistan", "Google Haritalar dükkân açık adresin tüm ürün kartlarına işlendi.");
-          router.refresh();
+          zamanliSayfaYenile();
           setGoogleIsletmeLoading(false);
           return;
         }
@@ -906,7 +935,7 @@ export default function OwnerAssistantPanel({
               "asistan",
               payload.mesaj || "Google Haritalar kaydın Vixrex vitrin bilgilerinle güncellendi.",
             );
-            router.refresh();
+            zamanliSayfaYenile();
             setGooglePushYukleniyor(false);
             return;
           }
@@ -969,7 +998,7 @@ export default function OwnerAssistantPanel({
         setGooglePushYukleniyor(false);
       }
     },
-    [slug, mesajEkle, router, setAlan, startGoogleBusinessOAuth],
+    [slug, mesajEkle, zamanliSayfaYenile, setAlan, startGoogleBusinessOAuth],
   );
 
   useEffect(() => {
@@ -1449,7 +1478,7 @@ export default function OwnerAssistantPanel({
           }}
           onClose={() => {
             setAboutAcik(false);
-            router.refresh();
+            zamanliSayfaYenile();
           }}
         />
       )}
@@ -1460,7 +1489,7 @@ export default function OwnerAssistantPanel({
           onSaved={(items) => setAlan("faq_items", items)}
           onClose={() => {
             setFaqAcik(false);
-            router.refresh();
+            zamanliSayfaYenile();
           }}
         />
       )}
@@ -1471,7 +1500,7 @@ export default function OwnerAssistantPanel({
           onSaved={(links) => setAlan("marketplace_links", links)}
           onClose={() => {
             setMarketplaceAcik(false);
-            router.refresh();
+            zamanliSayfaYenile();
           }}
         />
       )}
@@ -1482,7 +1511,7 @@ export default function OwnerAssistantPanel({
           onSaved={(items) => setAlan("gallery_items", items)}
           onClose={() => {
             setGaleriAcik(false);
-            router.refresh();
+            zamanliSayfaYenile();
           }}
         />
       )}

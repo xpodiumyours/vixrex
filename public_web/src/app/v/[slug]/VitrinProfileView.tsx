@@ -49,6 +49,18 @@ const camStil = {
   WebkitBackdropFilter: "blur(18px)",
 } as const;
 
+function gorselAdresiIzinliMi(adres: string): boolean {
+  const deger = String(adres || "").trim();
+  if (!deger) return false;
+  if (deger.startsWith("/") && !deger.startsWith("//")) return true;
+  try {
+    const parsed = new URL(deger);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export interface VitrinGalleryItem {
   id?: string;
   imageUrl: string;
@@ -297,6 +309,8 @@ export default function VitrinProfileView({
   const aboutKicker = String(aboutSection?.kicker || "").trim();
   const aboutBody = String(aboutSection?.body || "").trim();
   const aboutImageUrl = String(aboutSection?.imageUrl || "").trim();
+  const heroImageKirpilmis = String(heroImage || "").trim();
+  const heroIzinliMi = gorselAdresiIzinliMi(heroImageKirpilmis);
   const aboutParagraphs = aboutBody
     .split(/\n+/)
     .map((part) => part.trim())
@@ -463,16 +477,28 @@ export default function VitrinProfileView({
         <div
           {...editableProps("kapakGorseli", ownerMode)}
           className={
-            heroImage
-              ? "absolute inset-0 bg-cover bg-center"
+            heroImageKirpilmis
+              ? heroIzinliMi
+                ? "absolute inset-0 overflow-hidden"
+                : "absolute inset-0 bg-cover bg-center"
               : "absolute inset-0 bg-gradient-to-br from-[#111C33] via-[#0B1120] to-[#16223D]"
           }
           style={
-            heroImage
-              ? { backgroundImage: `url(${heroImage})` }
+            heroImageKirpilmis && !heroIzinliMi
+              ? { backgroundImage: `url(${heroImageKirpilmis})` }
               : undefined
           }
         >
+          {heroImageKirpilmis && heroIzinliMi ? (
+            <Image
+              src={heroImageKirpilmis}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-center"
+            />
+          ) : null}
           {/* Yazının okunması için alt tarafta güçlü karartma. Eskiden üst
               kısım neredeyse şeffaftı, başlık fotoğrafın detayına karışıyor
               ve hiçbiri net görünmüyordu (Casper, 28 Ağustos). */}
@@ -707,6 +733,7 @@ export default function VitrinProfileView({
                       src={cat.imageUrl || heroImage}
                       alt={cat.name}
                       fill
+                      sizes="(max-width: 767px) 74vw, 33vw"
                       className="object-cover"
                     />
                   ) : (
@@ -763,6 +790,7 @@ export default function VitrinProfileView({
                   src={aboutImageUrl}
                   alt={aboutTitle}
                   fill
+                  sizes="(max-width: 767px) 100vw, 50vw"
                   className="object-cover"
                 />
               </div>
@@ -840,6 +868,7 @@ export default function VitrinProfileView({
                   src={item.imageUrl}
                   alt={item.title || `${storeName} galeri görseli ${index + 1}`}
                   fill
+                  sizes="(max-width: 767px) 50vw, 25vw"
                   className="object-cover transition duration-500 hover:scale-105"
                 />
                 {item.title && (

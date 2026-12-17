@@ -136,7 +136,7 @@ export function HeroTelefonSahnesi({
           className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
         >
           <div className="lp-aurora absolute left-1/2 top-1/2 h-[340px] w-[340px] rounded-full opacity-80 sm:h-[400px] sm:w-[400px]" />
-          <div className="absolute left-1/2 top-1/2 h-[270px] w-[270px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#147DFF]/35 blur-[46px]" />
+          <div className="absolute left-1/2 top-1/2 h-[270px] w-[270px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle_closest-side,rgba(20,125,255,0.55)_0%,rgba(20,125,255,0.3)_45%,rgba(20,125,255,0.1)_70%,transparent_100%)]" />
           <div className="lp-rim-ring absolute left-1/2 top-1/2 h-[390px] w-[390px] rounded-full opacity-75 sm:h-[450px] sm:w-[450px]" />
           <div className="lp-ring-pulse absolute left-1/2 top-1/2 hidden h-[480px] w-[480px] rounded-full border border-sky-400/20 shadow-[0_0_80px_10px_rgba(20,125,255,0.18)] sm:block" />
         </div>
