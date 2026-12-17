@@ -284,6 +284,25 @@ function jsonNesnesiniCoz(ham: string): Record<string, unknown> | null {
   return null;
 }
 
+function temelSatirAyristir(temiz: Record<string, unknown>, sira: number) {
+  const title = temizMetinVeyaNull(temiz.title);
+  if (!title) return null;
+  return {
+    row_id: metinVeyaNull(temiz.row_id) ?? String(sira + 1),
+    title,
+    brand: temizMetinVeyaNull(temiz.brand),
+    model: temizUrunKoduVeyaNull(temiz.model),
+    barcode: guvenliBarkodTemizle(temiz.barcode),
+    variant: temizMetinVeyaNull(temiz.variant),
+    size: temizMetinVeyaNull(temiz.size),
+    quantity: typeof temiz.quantity === "number" && Number.isFinite(temiz.quantity) ? temiz.quantity : null,
+    unit: temizMetinVeyaNull(temiz.unit),
+    unit_price: typeof temiz.unit_price === "number" && Number.isFinite(temiz.unit_price) && temiz.unit_price >= 0 ? temiz.unit_price : null,
+    category: temizMetinVeyaNull(temiz.category),
+    short_description: temizMetinVeyaNull(temiz.short_description),
+  };
+}
+
 export function googleFaturaYanitiniAyristir(hamMetin: string): {
   kartlar: GoogleFaturaUrunKarti[];
   malBedeli: number | null;
@@ -299,8 +318,8 @@ export function googleFaturaYanitiniAyristir(hamMetin: string): {
   hamItems.forEach((hamItem, sira) => {
     if (!hamItem || typeof hamItem !== "object" || Array.isArray(hamItem)) return;
     const temiz = kural32NesneTemizle(hamItem as Record<string, unknown>);
-    const title = temizMetinVeyaNull(temiz.title);
-    if (!title) return;
+    const temel = temelSatirAyristir(temiz, sira);
+    if (!temel) return;
     const officialProductUrl = kanonikUrunSayfasiUrl(temiz.official_product_url)?.tamUrl ?? null;
     const officialDomain =
       (officialProductUrl ? alanAdiCikar(officialProductUrl) : alanAdiCikar(temiz.official_domain)) || null;
@@ -310,18 +329,7 @@ export function googleFaturaYanitiniAyristir(hamMetin: string): {
       ustSinir: FATURA_MAKS_RESMI_GORSEL,
     });
     kartlar.push({
-      row_id: metinVeyaNull(temiz.row_id) ?? String(sira + 1),
-      title,
-      brand: temizMetinVeyaNull(temiz.brand),
-      model: temizUrunKoduVeyaNull(temiz.model),
-      barcode: guvenliBarkodTemizle(temiz.barcode),
-      variant: temizMetinVeyaNull(temiz.variant),
-      size: temizMetinVeyaNull(temiz.size),
-      quantity: typeof temiz.quantity === "number" && Number.isFinite(temiz.quantity) ? temiz.quantity : null,
-      unit: temizMetinVeyaNull(temiz.unit),
-      unit_price: typeof temiz.unit_price === "number" && Number.isFinite(temiz.unit_price) && temiz.unit_price >= 0 ? temiz.unit_price : null,
-      category: temizMetinVeyaNull(temiz.category),
-      short_description: temizMetinVeyaNull(temiz.short_description),
+      ...temel,
       official_domain: officialDomain,
       official_product_url: officialProductUrl,
       selected_image_url: imageUrls[0] ?? null,
@@ -801,19 +809,34 @@ const GOOGLE_FATURA_ADIM1_ISTEMI = [
   "Kural 32 (Ticari Sır Kalkanı): Yalnızca ürün adı, ürün kodu, barkod, miktar (quantity) ve birim alış fiyatı (unit_price) çıkarılır; tedarikçi/toptancı unvanı, VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarası, seri, tarih/saat, irsaliye, özel iskonto ve vade/dipnot gibi ticari sırlar asla çıkarılmaz ve hiçbir metin alanına yazılmaz. KDV hariç ara toplamı subtotal_amount, KDV tutarını vat_amount ve genel toplamı total_amount alanına yaz (yazmıyorsa null); alış fiyatını title veya short_description içine yazma.",
 ].join("\n");
 
-export async function googleFaturaAdim1InteractionBaslat(fotograflar: string | string[], fetcher?: typeof fetch): Promise<{ interactionId: string; status: string }> {
-  const liste = (Array.isArray(fotograflar) ? fotograflar : [fotograflar]).map((d) => (typeof d === "string" ? d.trim() : "")).filter(Boolean);
-  if (!liste.length) throw new Error("FOTOGRAFTA_YAZI_YOK");
+type InteractionGirdi = Parameters<typeof interactionOlusturVeIdAl>[0];
+async function yeniArkaPlanInteractionBaslat(
+  etiket: string,
+  system_instruction: string,
+  input: InteractionGirdi["input"],
+  schema: Record<string, unknown>,
+  tools?: InteractionGirdi["tools"],
+  fetcher?: typeof fetch,
+): Promise<{ interactionId: string; status: string }> {
   const { id, status } = await interactionOlusturVeIdAl(
     {
-      model: geminiFaturaModeli(), background: true, store: true, system_instruction: GOOGLE_FATURA_ADIM1_ISTEMI,
-      input: [{ type: "text", text: GOOGLE_FATURA_GIRIS_METNI }, ...liste.map(dataUrlToInteractionPart)],
-      tools: [{ type: "google_search" }], generation_config: { max_output_tokens: 262144 },
-      response_format: { type: "text", mime_type: "application/json", schema: GOOGLE_FATURA_ADIM1_JSON_SEMASI },
+      model: geminiFaturaModeli(), background: true, store: true, system_instruction, input,
+      ...(tools ? { tools } : {}), generation_config: { max_output_tokens: 262144 },
+      response_format: { type: "text", mime_type: "application/json", schema },
     },
-    "adim1-baslatma", fetcher,
+    etiket, fetcher,
   );
   return { interactionId: id, status };
+}
+
+export async function googleFaturaAdim1InteractionBaslat(fotograflar: string | string[], fetcher?: typeof fetch) {
+  const liste = (Array.isArray(fotograflar) ? fotograflar : [fotograflar]).map((d) => (typeof d === "string" ? d.trim() : "")).filter(Boolean);
+  if (!liste.length) throw new Error("FOTOGRAFTA_YAZI_YOK");
+  return yeniArkaPlanInteractionBaslat(
+    "adim1-baslatma", GOOGLE_FATURA_ADIM1_ISTEMI,
+    [{ type: "text", text: GOOGLE_FATURA_GIRIS_METNI }, ...liste.map(dataUrlToInteractionPart)],
+    GOOGLE_FATURA_ADIM1_JSON_SEMASI, [{ type: "google_search" }], fetcher,
+  );
 }
 
 export function googleFaturaAdim1YanitiniAyristir(hamMetin: string): GoogleFaturaAdim1Sonuc {
@@ -830,30 +853,16 @@ export function googleFaturaAdim1YanitiniAyristir(hamMetin: string): GoogleFatur
     if (domain) markaAlanHaritasi.set(brand.toLocaleLowerCase("tr-TR"), domain);
     return [{ brand, official_domain: domain }];
   });
-  const tekMarka = markalar.length === 1 ? markalar[0] : null;
   const satirlar: GoogleFaturaAdim1Satir[] = [];
   hamItems.forEach((hamItem, sira) => {
     if (!hamItem || typeof hamItem !== "object" || Array.isArray(hamItem)) return;
     const temiz = kural32NesneTemizle(hamItem as Record<string, unknown>);
-    const title = temizMetinVeyaNull(temiz.title);
-    if (!title) return;
-    const brand = temizMetinVeyaNull(temiz.brand) ?? tekMarka?.brand ?? null;
-    const brandKey = brand ? brand.toLocaleLowerCase("tr-TR") : "";
-    const satirAlani =
-      alanAdiCikar(temiz.official_domain) ||
-      (brandKey ? markaAlanHaritasi.get(brandKey) ?? null : null) ||
-      (!brandKey && tekMarka ? tekMarka.official_domain : null);
+    const temel = temelSatirAyristir(temiz, sira);
+    if (!temel) return;
+    const brandKey = temel.brand ? temel.brand.toLocaleLowerCase("tr-TR") : "";
+    const satirAlani = alanAdiCikar(temiz.official_domain) || (brandKey ? markaAlanHaritasi.get(brandKey) ?? null : null);
     if (brandKey && satirAlani && !markaAlanHaritasi.has(brandKey)) markaAlanHaritasi.set(brandKey, satirAlani);
-    satirlar.push({
-      row_id: metinVeyaNull(temiz.row_id) ?? String(sira + 1), title, brand,
-      model: temizUrunKoduVeyaNull(temiz.model), barcode: guvenliBarkodTemizle(temiz.barcode),
-      variant: temizMetinVeyaNull(temiz.variant), size: temizMetinVeyaNull(temiz.size),
-      quantity: typeof temiz.quantity === "number" && Number.isFinite(temiz.quantity) ? temiz.quantity : null,
-      unit: temizMetinVeyaNull(temiz.unit),
-      unit_price: typeof temiz.unit_price === "number" && Number.isFinite(temiz.unit_price) && temiz.unit_price >= 0 ? temiz.unit_price : null,
-      category: temizMetinVeyaNull(temiz.category), short_description: temizMetinVeyaNull(temiz.short_description),
-      official_domain: satirAlani,
-    });
+    satirlar.push({ ...temel, official_domain: satirAlani });
   });
   return {
     adim1BicimiMi, satirlar, markalar,
@@ -884,17 +893,9 @@ function satirKimlikOzeti(s: GoogleFaturaAdim1Satir) {
   return { row_id: s.row_id, brand: s.brand, official_domain: s.official_domain, title: s.title, model: s.model, barcode: s.barcode, variant: s.variant, size: s.size };
 }
 
-export async function googleFaturaHaritaEslestirmeBaslat(satirlar: ReadonlyArray<GoogleFaturaAdim1Satir>, haritaMetni: string, fetcher?: typeof fetch): Promise<{ interactionId: string; status: string }> {
+export async function googleFaturaHaritaEslestirmeBaslat(satirlar: ReadonlyArray<GoogleFaturaAdim1Satir>, haritaMetni: string, fetcher?: typeof fetch) {
   const giris = `FATURA_SATIRLARI:\n${JSON.stringify(satirlar.map(satirKimlikOzeti))}\n\nSITE_HARITASI (sira_no | urun_adresi | fotograf_adresi):\n${haritaMetni}`;
-  const { id, status } = await interactionOlusturVeIdAl(
-    {
-      model: geminiFaturaModeli(), background: true, store: true, system_instruction: GOOGLE_FATURA_HARITA_ISTEMI,
-      input: [{ type: "text", text: giris }], generation_config: { max_output_tokens: 262144 },
-      response_format: { type: "text", mime_type: "application/json", schema: GOOGLE_FATURA_HARITA_ESLESTIRME_SEMASI },
-    },
-    "harita-eslestirme", fetcher,
-  );
-  return { interactionId: id, status };
+  return yeniArkaPlanInteractionBaslat("harita-eslestirme", GOOGLE_FATURA_HARITA_ISTEMI, [{ type: "text", text: giris }], GOOGLE_FATURA_HARITA_ESLESTIRME_SEMASI, undefined, fetcher);
 }
 
 export function googleFaturaHaritaEslestirmeAyristir(hamMetin: string): Array<{ row_id: string; sira_no: number }> {
@@ -910,16 +911,11 @@ export function googleFaturaHaritaEslestirmeAyristir(hamMetin: string): Array<{ 
   return sonuc;
 }
 
-export async function googleFaturaYedekAramaBaslat(eksikSatirlar: ReadonlyArray<GoogleFaturaAdim1Satir>, fetcher?: typeof fetch): Promise<{ interactionId: string; status: string }> {
+export async function googleFaturaYedekAramaBaslat(eksikSatirlar: ReadonlyArray<GoogleFaturaAdim1Satir>, fetcher?: typeof fetch) {
   const guvenliGirdi = eksikSatirlar.map((s) => ({ ...satirKimlikOzeti(s), category: s.category }));
-  const { id, status } = await interactionOlusturVeIdAl(
-    {
-      model: geminiFaturaModeli(), background: true, store: true, system_instruction: googleFaturaUrunKartiIstemi(),
-      input: [{ type: "text", text: `Aşağıdaki ürün satırları için resmî ürün sayfasını ve ürün fotoğraflarını doğrula, row_id değerlerini koruyarak JSON şemasına uygun döndür:\n${JSON.stringify({ items: guvenliGirdi })}` }],
-      tools: [{ type: "google_search" }, { type: "url_context" }], generation_config: { max_output_tokens: 262144 },
-      response_format: { type: "text", mime_type: "application/json", schema: GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI },
-    },
-    "yedek-arama", fetcher,
+  return yeniArkaPlanInteractionBaslat(
+    "yedek-arama", googleFaturaUrunKartiIstemi(),
+    [{ type: "text", text: `Aşağıdaki ürün satırları için resmî ürün sayfasını ve ürün fotoğraflarını doğrula, row_id değerlerini koruyarak JSON şemasına uygun döndür:\n${JSON.stringify({ items: guvenliGirdi })}` }],
+    GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI, [{ type: "google_search" }, { type: "url_context" }], fetcher,
   );
-  return { interactionId: id, status };
 }

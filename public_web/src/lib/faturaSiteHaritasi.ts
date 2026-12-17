@@ -1,4 +1,4 @@
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { FATURA_MAKS_RESMI_GORSEL } from "@/lib/productImagePolicy";
 import { alanAdiCikar, gorselAdaylariniSuz, kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
 import { indirGuvenliHttpsBayti, type GorselIndirmeSecenekleri } from "@/lib/urunGorselIndir";
@@ -8,7 +8,6 @@ const SITEMAP_MAKS_BAYT = 5 * 1024 * 1024;
 const DOSYA_ZAMAN_ASIMI_MS = 6_000;
 const TOPLAM_ZAMAN_ASIMI_MS = 12_000;
 const MAKS_ALT_HARITA = 5;
-const MARKA_HAM_OKUMA_TAVANI = 10_000;
 export const TOPLAM_MAKS_HARITA_KAYDI = 2_000;
 
 export interface SiteHaritasiKaydi {
@@ -22,8 +21,11 @@ type IndirSecenek = Pick<GorselIndirmeSecenekleri, "fetcher" | "resolveHost">;
 
 const IKI_PARCALI_UZANTILAR = new Set([
   "com.tr", "gen.tr", "net.tr", "org.tr", "biz.tr", "web.tr", "av.tr", "dr.tr", "bel.tr", "gov.tr", "edu.tr", "k12.tr",
-  "co.uk", "org.uk", "com.au", "com.br", "co.jp", "co.kr", "myshopify.com", "ikas.shop", "ticimax.cloud", "tsoft.biz",
+  "co.uk", "org.uk", "com.au", "com.br", "co.jp", "co.kr",
+  "myshopify.com", "myikas.com", "ikas.shop", "myideasoft.com", "ticimax.cloud", "ticimax.net", "tsoft.biz",
 ]);
+
+const URUN_DISI_HARITA_RE = /(?:^|[_/.-])(blog|blogs|news|haber|haberler|page|pages|sayfa|sayfalar|post|posts|article|articles|makale|tag|tags|etiket|author|authors|yazar|collection|collections|category|categories|kategori|kategoriler|brand|brands|marka|markalar|forum|faq|sss|help|yardim|campaign|kampanya|video|media|medya|gallery|galeri|store|stores|magaza|magazalar)(?:[_/.-]|$)/i;
 
 export function kokAlanAdi(deger: unknown): string {
   const host = alanAdiCikar(deger);
@@ -73,10 +75,7 @@ function ayniUreticiAlaniMi(adayUrl: string, hedefKokAlan: string): string | nul
 
 function metinGuvenliXmlMi(metin: string): boolean {
   const bas = metin.slice(0, 4_000).trim().toLowerCase();
-  if (!bas) return false;
-  if (bas.includes("<!entity") || bas.includes("<!doctype")) return false;
-  if (bas.startsWith("<html") || bas.includes("<html")) return false;
-  return true;
+  return Boolean(bas) && !bas.includes("<!entity") && !bas.includes("<!doctype") && !bas.includes("<html");
 }
 
 async function guvenliMetinIndir(url: string, secenek: IndirSecenek, maksBayt: number): Promise<string | null> {
@@ -96,12 +95,20 @@ async function guvenliMetinIndir(url: string, secenek: IndirSecenek, maksBayt: n
       return null;
     }
   }
-  if (bayt.byteLength > maksBayt) return null;
-  return bayt.toString("utf8");
+  return bayt.byteLength > maksBayt ? null : bayt.toString("utf8");
 }
 
-function urunHaritalariniOneAl(adresler: string[]): string[] {
-  return [...new Set(adresler)].sort((a, b) => {
+function urunHaritalariniSuzVeSirala(adresler: string[]): string[] {
+  const tekil = [...new Set(adresler)];
+  const urunAdaylari = tekil.filter((u) => {
+    try {
+      const yol = new URL(u).pathname;
+      return !URUN_DISI_HARITA_RE.test(yol) || /product|urun/i.test(yol);
+    } catch {
+      return false;
+    }
+  });
+  return urunAdaylari.sort((a, b) => {
     const aUrun = /product|urun/i.test(a) ? 0 : 1;
     const bUrun = /product|urun/i.test(b) ? 0 : 1;
     return aUrun !== bUrun ? aUrun - bUrun : a.length - b.length;
@@ -114,48 +121,16 @@ function urlBloklarindanUrunleriCikar(xml: string, hedefKokAlan: string): Array<
   let eslesme: RegExpExecArray | null;
   while ((eslesme = blokRe.exec(xml)) !== null) {
     const blok = eslesme[1] ?? "";
-    const locHam = etiketDegerleri(blok, "loc")[0] ?? "";
-    const gecerliLoc = ayniUreticiAlaniMi(locHam, hedefKokAlan);
+    const gecerliLoc = ayniUreticiAlaniMi(etiketDegerleri(blok, "loc")[0] ?? "", hedefKokAlan);
     const kanonik = gecerliLoc ? kanonikUrunSayfasiUrl(gecerliLoc) : null;
     if (!kanonik) continue;
     const fotograflar = gorselAdaylariniSuz({
       adaylar: etiketDegerleri(blok, "image:loc"),
       ustSinir: FATURA_MAKS_RESMI_GORSEL,
     });
-    if (fotograflar.length === 0) continue;
-    kayitlar.push({ u: kanonik.tamUrl, i: fotograflar });
+    if (fotograflar.length > 0) kayitlar.push({ u: kanonik.tamUrl, i: fotograflar });
   }
   return kayitlar;
-}
-
-function ipucuKelimeleriCikar(ipuclari: readonly string[]): string[] {
-  const norm = ipuclari
-    .join(" ")
-    .toLocaleLowerCase("tr-TR")
-    .replace(/[çğıöşü]/g, (h) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" })[h] ?? h)
-    .replace(/[^a-z0-9]+/g, " ");
-  return [...new Set(norm.split(/\s+/).filter((k) => k.length >= 3))];
-}
-
-function tasanKataloguOnceliklendir(
-  urunler: Array<{ u: string; i: string[] }>,
-  limit: number,
-  ipucuKelimeleri: readonly string[],
-): Array<{ u: string; i: string[] }> {
-  if (urunler.length <= limit || ipucuKelimeleri.length === 0) return urunler.slice(0, limit);
-  return urunler
-    .map((kayit, sira) => {
-      const alt = kayit.u.toLowerCase();
-      let puan = 0;
-      for (const k of ipucuKelimeleri) {
-        if (alt.includes(k)) puan += /\d/.test(k) ? 4 : 1;
-      }
-      return { kayit, puan, sira };
-    })
-    .sort((a, b) => b.puan - a.puan || a.sira - b.sira)
-    .slice(0, limit)
-    .sort((a, b) => a.sira - b.sira)
-    .map((x) => x.kayit);
 }
 
 async function tekAlanAdiHaritasiniOku(
@@ -164,7 +139,6 @@ async function tekAlanAdiHaritasiniOku(
   secenek: IndirSecenek,
   bitisZamani: number,
   markaPayi: number,
-  ipucuKelimeleri: readonly string[],
 ): Promise<Array<{ u: string; i: string[] }>> {
   const baslangicHost = alanAdiCikar(girilenAlan) || hedefKokAlan;
   if (!baslangicHost || !hedefKokAlan || Date.now() >= bitisZamani) return [];
@@ -186,13 +160,13 @@ async function tekAlanAdiHaritasiniOku(
     baslangicHost !== hedefKokAlan
       ? [`https://${baslangicHost}/sitemap.xml`, `https://${hedefKokAlan}/sitemap.xml`]
       : [`https://${hedefKokAlan}/sitemap.xml`];
-  const baslangicAdresleri = robotsAdresleri.length > 0 ? urunHaritalariniOneAl(robotsAdresleri) : varsayilan;
+  const baslangicAdresleri = robotsAdresleri.length > 0 ? urunHaritalariniSuzVeSirala(robotsAdresleri) : varsayilan;
   const kuyruk = baslangicAdresleri.slice(0, 1 + MAKS_ALT_HARITA);
   const gorulen = new Set<string>();
   const tekilUrunler = new Map<string, { u: string; i: string[] }>();
   let okunanAltHarita = 0;
 
-  while (kuyruk.length > 0 && Date.now() < bitisZamani && tekilUrunler.size < MARKA_HAM_OKUMA_TAVANI) {
+  while (kuyruk.length > 0 && Date.now() < bitisZamani && tekilUrunler.size < markaPayi) {
     const adres = kuyruk.shift();
     if (!adres || gorulen.has(adres)) continue;
     gorulen.add(adres);
@@ -205,11 +179,10 @@ async function tekAlanAdiHaritasiniOku(
       const altRe = /<sitemap[\s>]([\s\S]*?)<\/sitemap>/gi;
       let m: RegExpExecArray | null;
       while ((m = altRe.exec(xml)) !== null) {
-        const loc = etiketDegerleri(m[1] ?? "", "loc")[0] ?? "";
-        const gecerli = ayniUreticiAlaniMi(loc, hedefKokAlan);
+        const gecerli = ayniUreticiAlaniMi(etiketDegerleri(m[1] ?? "", "loc")[0] ?? "", hedefKokAlan);
         if (gecerli) altAdresler.push(gecerli);
       }
-      for (const alt of urunHaritalariniOneAl(altAdresler)) {
+      for (const alt of urunHaritalariniSuzVeSirala(altAdresler)) {
         if (okunanAltHarita >= MAKS_ALT_HARITA) break;
         if (!gorulen.has(alt) && !kuyruk.includes(alt)) {
           kuyruk.push(alt);
@@ -223,17 +196,16 @@ async function tekAlanAdiHaritasiniOku(
       const anahtar = kanonikUrunSayfasiUrl(kayit.u)?.anahtar ?? kayit.u;
       if (!tekilUrunler.has(anahtar)) {
         tekilUrunler.set(anahtar, kayit);
-        if (tekilUrunler.size >= MARKA_HAM_OKUMA_TAVANI) break;
+        if (tekilUrunler.size >= markaPayi) break;
       }
     }
   }
 
-  return tasanKataloguOnceliklendir([...tekilUrunler.values()], markaPayi, ipucuKelimeleri);
+  return [...tekilUrunler.values()].slice(0, markaPayi);
 }
 
 export async function ureticiSiteHaritalariniTopla(args: {
   alanAdlari: readonly string[];
-  ipuclari?: readonly string[];
   fetcher?: (input: string, init?: RequestInit) => Promise<Response>;
   resolveHost?: (hostname: string) => Promise<string[]>;
 }): Promise<SiteHaritasiKaydi[]> {
@@ -246,14 +218,13 @@ export async function ureticiSiteHaritalariniTopla(args: {
   if (kokHaritasi.size === 0) return [];
 
   const markaPayi = Math.max(200, Math.floor(TOPLAM_MAKS_HARITA_KAYDI / kokHaritasi.size));
-  const ipucuKelimeleri = ipucuKelimeleriCikar(args.ipuclari ?? []);
   const bitisZamani = Date.now() + TOPLAM_ZAMAN_ASIMI_MS;
   const secenek: IndirSecenek = { fetcher: args.fetcher, resolveHost: args.resolveHost };
 
   const sonuclar = await Promise.allSettled(
     [...kokHaritasi.entries()].map(async ([kok, girilen]) => ({
       kok,
-      urunler: await tekAlanAdiHaritasiniOku(girilen, kok, secenek, bitisZamani, markaPayi, ipucuKelimeleri),
+      urunler: await tekAlanAdiHaritasiniOku(girilen, kok, secenek, bitisZamani, markaPayi),
     })),
   );
 
@@ -262,15 +233,26 @@ export async function ureticiSiteHaritalariniTopla(args: {
     if (sonuc.status !== "fulfilled") continue;
     for (const urun of sonuc.value.urunler) {
       if (birlesik.length >= TOPLAM_MAKS_HARITA_KAYDI) break;
-      birlesik.push({
-        n: birlesik.length + 1,
-        d: sonuc.value.kok,
-        u: urun.u,
-        i: urun.i,
-      });
+      birlesik.push({ n: birlesik.length + 1, d: sonuc.value.kok, u: urun.u, i: urun.i });
     }
   }
   return birlesik;
+}
+
+export function haritaKayitlariniPaketle(kayitlar: readonly SiteHaritasiKaydi[]): string {
+  return gzipSync(Buffer.from(JSON.stringify(kayitlar), "utf8")).toString("base64");
+}
+
+export function haritaKayitlariniCoz(deger: unknown): SiteHaritasiKaydi[] {
+  if (typeof deger !== "string" || !deger.trim()) return [];
+  try {
+    const cozulmus = JSON.parse(
+      gunzipSync(Buffer.from(deger, "base64"), { maxOutputLength: SITEMAP_MAKS_BAYT }).toString("utf8"),
+    );
+    return Array.isArray(cozulmus) ? (cozulmus as SiteHaritasiKaydi[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function siteHaritasiEslestirmeMetni(kayitlar: readonly SiteHaritasiKaydi[]): string {

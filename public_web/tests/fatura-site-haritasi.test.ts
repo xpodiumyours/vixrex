@@ -203,6 +203,7 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
       resolveHost: async () => ["93.184.216.34"],
     });
 
+    expect(fetcher.mock.calls.some(([u]) => String(u).includes("blog-"))).toBe(false);
     expect(kayitlar).toHaveLength(1);
     expect(kayitlar[0]).toEqual({
       n: 1,
@@ -218,28 +219,28 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     );
   });
 
-  it("çok markalı dev kataloglarda küresel 2.000 kayıt tavanını aşmaz ve taşmada fatura kodunu öne alır", async () => {
-    const bloklar = (alan: string, adet: number, ozelKod?: string) =>
-      Array.from({ length: adet }, (_, idx) => {
-        const ek = ozelKod && idx === adet - 1 ? `-${ozelKod}` : "";
-        return `<url><loc>https://${alan}/urun-${idx}${ek}</loc><image:loc>https://cdn.myikas.com/${alan}/${idx}.webp</image:loc></url>`;
-      }).join("");
+  it("çok markalı dev kataloglarda küresel 2.000 kayıt tavanını aşmaz ve çok kiracılı alt alanları ayırır", async () => {
+    const bloklar = (alan: string, adet: number) =>
+      Array.from({ length: adet }, (_, idx) =>
+        `<url><loc>https://${alan}/urun-${idx}</loc><image:loc>https://cdn.myikas.com/${alan}/${idx}.webp</image:loc></url>`,
+      ).join("");
 
     const fetcher = vi.fn(async (input: string) => {
       if (input.endsWith("/robots.txt")) return new Response("", { status: 404 });
-      if (input.includes("marka1.com.tr")) return new Response(`<urlset>${bloklar("marka1.com.tr", 1400, "KOD999")}</urlset>`, { status: 200 });
+      if (input.includes("marka1.com.tr")) return new Response(`<urlset>${bloklar("marka1.com.tr", 1400)}</urlset>`, { status: 200 });
       return new Response(`<urlset>${bloklar("marka2.com.tr", 1400)}</urlset>`, { status: 200 });
     });
 
     const kayitlar = await ureticiSiteHaritalariniTopla({
       alanAdlari: ["marka1.com.tr", "marka2.com.tr"],
-      ipuclari: ["KOD999"],
       fetcher,
       resolveHost: async () => ["93.184.216.34"],
     });
 
     expect(kayitlar.length).toBeLessThanOrEqual(TOPLAM_MAKS_HARITA_KAYDI);
-    expect(kayitlar.some((k) => k.u.includes("KOD999"))).toBe(true);
+    expect(kokAlanAdi("a.myideasoft.com")).toBe("a.myideasoft.com");
+    expect(kokAlanAdi("b.myideasoft.com")).toBe("b.myideasoft.com");
+    expect(kokAlanAdi("a.myikas.com")).toBe("a.myikas.com");
   });
 
   it("SSRF özel IP yönlendirmelerini, XXE ve HTML/WAF yanıtlarını reddeder", async () => {
@@ -264,7 +265,7 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     expect(kayitlar).toEqual([]);
   });
 
-  it("Adım 1 satırda official_domain null bıraksa bile tek markada tamamlar ve Kural 32 sırlarını kazır", () => {
+  it("Adım 1 markasız satırda brand alanını null korur (tek marka ezmez) ve Kural 32 sırlarını kazır", () => {
     const sonuc = googleFaturaAdim1YanitiniAyristir(
       JSON.stringify({
         subtotal_amount: 1000,
@@ -292,15 +293,16 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     );
 
     expect(sonuc.adim1BicimiMi).toBe(true);
-    expect(sonuc.satirlar[0]?.brand).toBe("Hisar");
-    expect(sonuc.satirlar[0]?.official_domain).toBe("hisar.com.tr");
+    expect(sonuc.satirlar[0]?.brand).toBeNull();
+    expect(sonuc.satirlar[0]?.official_domain).toBeNull();
     expect(sonuc.satirlar[0]?.title).not.toContain("1234567890");
     expect(sonuc.satirlar[0]?.barcode).toBeNull();
     expect(sonuc.satirlar[0]?.short_description).not.toContain("123e4567");
   });
 
-  it("çok markalı faturada official_domain null satırı başka markanın haritasına bağlamaz, çift sekme yarışında tek harita indirir ve yedek aramada alış fiyatını sızdırmaz", async () => {
+  it("çok markalı faturada official_domain null satırı başka markanın haritasına bağlamaz, çift sekme yarışında tek harita indirir, gzip saklar ve yedek aramada alış fiyatını sızdırmaz", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-sitemap-e2e");
+    vi.stubEnv("GEMINI_FATURA_SITEMAP_AKTIF", "1");
     const admin = bellekliAdmin();
     const interactionIstekleri: Array<Record<string, unknown>> = [];
     let haritaIndirmeSayisi = 0;
@@ -358,7 +360,7 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
                   total_amount: 3600,
                   manufacturers: [
                     { brand: "Hisar", official_domain: "shop.hisar.com.tr" },
-                    { brand: "Erdem", official_domain: null },
+                    { brand: "Schafer", official_domain: "schafer.com.tr" },
                   ],
                   items: [
                     {
@@ -378,8 +380,8 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
                     },
                     {
                       row_id: "2",
-                      title: "Erdem Pamuklu Atlet",
-                      brand: "Erdem",
+                      title: "Schafer Çelik Çaydanlık",
+                      brand: "Schafer",
                       model: "ERD-10",
                       barcode: null,
                       variant: "Beyaz",
@@ -387,9 +389,9 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
                       quantity: 10,
                       unit: "Adet",
                       unit_price: 143.21,
-                      category: "İç Giyim",
-                      short_description: "Pamuklu atlet",
-                      official_domain: null,
+                      category: "Mutfak",
+                      short_description: "Çelik çaydanlık",
+                      official_domain: "schafer.com.tr",
                     },
                   ],
                 }),
@@ -461,6 +463,8 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     expect(haritaIndirmeSayisi).toBe(1);
     expect(interactionIstekleri).toHaveLength(2);
     expect(admin.kaydiOku()?.discovery_state.faturaAsama).toBe("harita_eslestir");
+    expect(admin.kaydiOku()?.discovery_state.siteHaritasiKayitlari).toBeUndefined();
+    expect(typeof admin.kaydiOku()?.discovery_state.siteHaritasiGz).toBe("string");
 
     // Erdem satırı (official_domain: null) Step 2 harita eşleştirme istemine hiç gönderilmez
     const haritaGirisi = JSON.stringify(interactionIstekleri[1]?.input ?? "");
@@ -468,10 +472,11 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     expect(haritaGirisi).not.toContain("ERD-10");
     expect(haritaGirisi).not.toContain("987.65");
 
-    // Step 2 tamamlandığında model row_id "2" -> sira_no 1 uydursa bile Hisar haritasına bağlanmaz, yedek aramaya gider
-    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+    // Step 2 tamamlandığında model row_id "2" -> sira_no 1 uydursa bile Hisar haritasına bağlanmaz, yedek aramaya gider ve tüm önizleme satırları korunur
+    const araYanit = await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+    expect((araYanit.okunanSatirlar as unknown[] | undefined) ?? []).toHaveLength(2);
     expect(admin.kaydiOku()?.discovery_state.faturaAsama).toBe("yedek_arama");
-    expect(admin.kaydiOku()?.discovery_state.siteHaritasiKayitlari).toBeUndefined();
+    expect(admin.kaydiOku()?.discovery_state.siteHaritasiGz).toBeUndefined();
 
     // Yedek arama istemine birim alış fiyatı (143.21) asla gönderilmez
     const yedekGirisi = JSON.stringify(interactionIstekleri[2]?.input ?? "");
@@ -493,9 +498,9 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     expect(kaydedilen.satirlar[1].siteGorseller).toEqual(["https://cdn.myikas.com/erdem/atlet.webp"]);
   });
 
-  it("GEMINI_FATURA_SITEMAP_AKTIF=0 iken tek adımlı mevcut akışı başlatır", async () => {
+  it("GEMINI_FATURA_SITEMAP_AKTIF tanımlı değilken (varsayılan kapalı) tek adımlı mevcut akışı başlatır", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-single");
-    vi.stubEnv("GEMINI_FATURA_SITEMAP_AKTIF", "0");
+    delete process.env.GEMINI_FATURA_SITEMAP_AKTIF;
     expect(faturaSiteHaritasiAktifMi()).toBe(false);
 
     const admin = bellekliAdmin();

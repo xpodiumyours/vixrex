@@ -32,5 +32,5 @@ export function faturaPrizZamanSiniri(): number {
 }
 
 export function faturaSiteHaritasiAktifMi(): boolean {
-  return process.env.GEMINI_FATURA_SITEMAP_AKTIF?.trim() !== "0";
+  return process.env.GEMINI_FATURA_SITEMAP_AKTIF?.trim() === "1";
 }
