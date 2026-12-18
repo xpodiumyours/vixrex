@@ -169,13 +169,13 @@ export interface VitrinProfileViewProps {
 
 function MarkaRafiSeridi({
   storeSlug,
-  markaRafi, districtName,
+  markaRafi,
 }: {
   storeSlug: string;
-  markaRafi: MarkaRafiOgesi[]; districtName?: string | null;
+  markaRafi: MarkaRafiOgesi[];
 }) {
   const searchParams = useSearchParams();
-  const aktifMarka = searchParams.get("marka") || ""; const ilceSlug = districtName?.trim() ? turkceSeoSlug(districtName) : "";
+  const aktifMarka = searchParams.get("marka") || "";
   const buildMarkaUrl = (markaSlug: string) => {
     const params = new URLSearchParams();
     const cat = searchParams.get("category") || "";
@@ -187,22 +187,11 @@ function MarkaRafiSeridi({
     return "/v/" + storeSlug + (qs ? "?" + qs : "");
   };
   return (
-    <div className="mb-6 rounded-2xl border border-blue-500/15 bg-slate-900/50 p-4 backdrop-blur-xl">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-          Marka Rafı
-        </span>
-        {aktifMarka ? (
-          <Link
-            href={buildMarkaUrl("")}
-            scroll={false}
-            className="text-xs font-semibold text-blue-400 hover:text-blue-300"
-          >
-            Tüm Markalar
-          </Link>
-        ) : null}
-      </div>
-      <div className="vitrin-drag vitrin-no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+    <div aria-label="Marka filtresi" className="mb-3 flex min-w-0 items-center gap-2">
+      <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        Marka
+      </span>
+      <div className="vitrin-drag vitrin-no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scrollbar-none">
         {markaRafi.map((oge) => {
           const secili = aktifMarka === oge.markaSlug;
           return (
@@ -211,7 +200,7 @@ function MarkaRafiSeridi({
               href={buildMarkaUrl(secili ? "" : oge.markaSlug)}
               scroll={false}
               className={
-                "inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs transition duration-200 sm:text-sm " +
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] transition duration-200 sm:text-xs " +
                 (secili
                   ? "border border-blue-400/40 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 font-extrabold text-white shadow-lg shadow-blue-500/25"
                   : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 shadow-sm hover:border-blue-500/30 hover:text-white")
@@ -225,7 +214,38 @@ function MarkaRafiSeridi({
           );
         })}
       </div>
-      {ilceSlug ? (<div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-800/70 pt-2.5"><span className="text-[11px] font-semibold text-slate-400">{districtName} Yerel Marka Rehberi:</span>{markaRafi.map((oge) => (<Link key={`yerel-${oge.markaSlug}`} href={`/kesfet/yerel/${ilceSlug}/${oge.markaSlug}`} className="inline-flex items-center gap-1 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 transition hover:border-cyan-400/50 hover:bg-cyan-500/20 hover:text-white"><span>{oge.marka}</span><span aria-hidden="true">{"\u2197"}</span></Link>))}</div>) : null}</div>
+      {aktifMarka ? (
+        <Link
+          href={buildMarkaUrl("")}
+          scroll={false}
+          className="shrink-0 text-[11px] font-semibold text-blue-400 hover:text-blue-300"
+        >
+          Temizle
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function YerelMarkaRehberiSeridi({
+  markaRafi,
+  ilceSlug,
+  ilceAdi,
+}: {
+  markaRafi: MarkaRafiOgesi[];
+  ilceSlug: string;
+  ilceAdi?: string | null;
+}) {
+  return (
+    <div aria-label="Yerel marka rehberi" className="vitrin-drag vitrin-no-scrollbar mt-3 flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+      <span className="shrink-0 text-[11px] font-semibold text-slate-400">{ilceAdi} Yerel Marka Rehberi:</span>
+      {markaRafi.map((oge) => (
+        <Link key={`yerel-${oge.markaSlug}`} href={`/kesfet/yerel/${ilceSlug}/${oge.markaSlug}`} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 transition hover:border-cyan-400/50 hover:bg-cyan-500/20 hover:text-white">
+          <span>{oge.marka}</span>
+          <span aria-hidden="true">{"\u2197"}</span>
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -259,7 +279,7 @@ export default function VitrinProfileView({
   mapsEmbedUrl,
   isBookingEnabled = false,
   profile,
-  collections,
+  collections: _collections,
   productCount,
   isServiceStore = false,
   sectionVisibility,
@@ -291,6 +311,7 @@ export default function VitrinProfileView({
   }, [storeSlug]);
 
   const displayAddress = normalizeAddressDisplay(address);
+  const yerelIlceSlug = districtName?.trim() ? turkceSeoSlug(districtName) : "";
   const districtProvinceLabel = (neighborhoodName || districtName || provinceName)
       ? [neighborhoodName, districtName, provinceName].filter(Boolean).join(", ")
       : null;
@@ -348,7 +369,6 @@ export default function VitrinProfileView({
       Boolean(mapsUrl) ||
       Boolean(instagramUrl),
   );
-  const showCategories = bolumGorunur("categories", collections.length > 0);
   const showProducts = bolumGorunur("products", productCount > 0);
   const canDownloadVcard = Boolean(displayPhone || displayEmail);
   const vcardLines = [
@@ -708,75 +728,27 @@ export default function VitrinProfileView({
         </div>
       </section>
 
-      {/* ===== CATEGORIES ===== */}
-      {showCategories ? (
-        <section className="w-full lg:bg-[#111C33]/35" id="kategoriler" style={{ scrollMarginTop: "88px" }}>
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:px-8 lg:py-10">
-            <div className="flex flex-wrap items-baseline justify-between mb-5 sm:mb-8">
-              <h2 className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
-                Kategoriler
-              </h2>
-              <a href="#urunler" className="text-sm font-semibold text-blue-400 hover:text-blue-300 transition">Tümünü gör →</a>
-            </div>
-
-            <div className="vitrin-drag vitrin-no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:gap-5 sm:px-6 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
-              {collections.map((cat) => (
-                <div
-                  key={cat.name}
-                  className="vitrin-card vitrin-cat-card group relative h-44 w-[74vw] max-w-[280px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl md:w-auto md:max-w-none"
-                >
-                  {/* Aynı kural: görseli olmayan kategoriye yabancı bir
-                      fotoğraf konmaz. Kendi kapağı varsa o kullanılır,
-                      yoksa sade zemin — ad zaten üstünde yazıyor. */}
-                  {cat.imageUrl || heroImage ? (
-                    <Image
-                      src={cat.imageUrl || heroImage}
-                      alt={cat.name}
-                      fill
-                      sizes="(max-width: 767px) 74vw, 33vw"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-[#16223D] to-[#0B1120]" />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/45 to-transparent" />
-                  {/* Ad ve sayi ayri ayri `absolute` iken uzun kategori adi
-                      ikinci satira sarip rozetin altina giriyordu (mobilde
-                      "Telefon Ekran & Batarya D" diye kesiliyordu). Tek satir
-                      icinde: ad daralir ve iki satira sigar, rozet sabit kalir. */}
-                  <div className="absolute inset-x-0 bottom-0 z-10 p-3.5">
-                    <span className="mb-1.5 inline-block whitespace-nowrap rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-semibold text-slate-200 backdrop-blur-md">
-                      {cat.count} ürün
-                    </span>
-                    <p className="min-h-[2.5em] text-[15px] font-bold leading-tight text-white line-clamp-2">
-                      {cat.name}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
       {/* ===== PRODUCTS ===== */}
       {showProducts ? (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10" id="urunler" style={{ scrollMarginTop: "88px" }}>
-          <div className="flex items-baseline justify-between mb-5 sm:mb-8">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8" id="urunler" style={{ scrollMarginTop: "88px" }}>
+          <div className="flex items-baseline justify-between mb-3">
             <h2 className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
               {isServiceStore ? "Tüm Hizmetler" : "Tüm Ürünler"}
             </h2>
-            <span className="text-sm font-semibold text-slate-400">{liveCatalogCount ?? productCount} {isServiceStore ? "Hizmet" : "Ürün"} Listeleniyor</span>
+            <span className="text-sm font-semibold text-slate-400">{liveCatalogCount ?? productCount} {isServiceStore ? "hizmet" : "ürün"}</span>
           </div>
 
-          {!isServiceStore && markaRafi.length > 0 ? (
+          {!isServiceStore && markaRafi.length >= 2 ? (
             <Suspense fallback={null}>
-              <MarkaRafiSeridi storeSlug={storeSlug} markaRafi={markaRafi}  districtName={districtName}/>
+              <MarkaRafiSeridi storeSlug={storeSlug} markaRafi={markaRafi} />
             </Suspense>
           ) : null}
           <Suspense fallback={<div className="h-64 flex items-center justify-center text-slate-400">Ürünler yükleniyor...</div>}>
             {catalog}
           </Suspense>
+          {!isServiceStore && markaRafi.length > 0 && yerelIlceSlug ? (
+            <YerelMarkaRehberiSeridi markaRafi={markaRafi} ilceSlug={yerelIlceSlug} ilceAdi={districtName} />
+          ) : null}
         </section>
       ) : null}
 

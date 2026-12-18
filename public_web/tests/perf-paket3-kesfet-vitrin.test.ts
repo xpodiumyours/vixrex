@@ -482,9 +482,6 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
     expect(hero?.sizes).toBe("100vw");
     expect(String(hero?.className ?? "")).toContain("object-cover");
 
-    const kategori = yakala(kategoriUrl);
-    expect(kategori?.sizes).toBe("(max-width: 767px) 74vw, 33vw");
-    expect(kategori?.fill).toBe(true);
 
     const hakkinda = yakala(hakkindaUrl);
     expect(hakkinda?.sizes).toBe("(max-width: 767px) 100vw, 50vw");
