@@ -181,7 +181,7 @@ export function r2DepoAktifMi(): boolean {
 
 export function imzaliR2Istek(param: {
   r2: R2Yapilandirmasi;
-  method: "GET" | "PUT" | "POST" | "HEAD";
+  method: "GET" | "PUT" | "POST" | "HEAD" | "DELETE";
   canonicalUri: string;
   queryParams?: Array<[string, string]>;
   headers?: Record<string, string>;
@@ -377,6 +377,48 @@ function guvenliR2OnekiHazirla(onek: string): string | null {
     return null;
   }
   return `${parcalar.join("/")}/`;
+}
+
+export async function paylasimliR2GorselSil(
+  yolVeyaUrl: string,
+  fetcher?: typeof fetch,
+): Promise<boolean> {
+  let aday = String(yolVeyaUrl ?? "").trim();
+  if (!aday) return false;
+  if (aday.startsWith("https://") || aday.startsWith("http://")) {
+    try {
+      aday = new URL(aday).pathname.replace(/^\/+/, "");
+    } catch {
+      return false;
+    }
+  }
+  const temiz = aday.replace(/^\/+/, "");
+  const eslesme = /^_shared\/products\/fatura\/(u-[a-f0-9]{24}\.(?:jpg|jpeg|png|webp|avif))$/.exec(temiz);
+  if (!eslesme) return false;
+  const anahtar = `_shared/products/fatura/${eslesme[1]}`;
+  let r2: R2Yapilandirmasi | null;
+  try {
+    r2 = r2Yapilandirmasi();
+  } catch {
+    return false;
+  }
+  if (!r2) return false;
+  try {
+    const canonicalUri = `/${awsEncode(r2.bucketName)}/${anahtarKodla(anahtar)}`;
+    const { url, headers } = imzaliR2Istek({
+      r2,
+      method: "DELETE",
+      canonicalUri,
+    });
+    const yanit = await (fetcher ?? fetch)(url, { method: "DELETE", headers });
+    if (yanit.status === 200 || yanit.status === 204 || yanit.status === 404) {
+      return true;
+    }
+    await yanit.body?.cancel();
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export async function vitrinR2OnekSil(
