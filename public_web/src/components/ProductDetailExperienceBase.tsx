@@ -417,7 +417,7 @@ export default function ProductDetailExperience({
             </ProductInfoBody>
           </aside>
         </div>
-        <div className="mt-6 flex flex-col items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-center text-[11px] text-slate-400 sm:flex-row sm:text-left">
+        <div className="mb-36 mt-6 flex flex-col items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-center text-[11px] text-slate-400 sm:mb-12 sm:flex-row sm:text-left">
           <p>{`Ürün fiyat, stok ve satış bilgileri ${storeName} işletmesine aittir; markalar kendi hak sahiplerinindir.`}</p>
           <Link href={hakSahibiHref} className="shrink-0 font-extrabold text-blue-400 transition hover:text-blue-300">
             Marka / Görsel Hak Sahibi Bildirimi →

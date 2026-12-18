@@ -1303,7 +1303,7 @@ export default function VitrinProfileView({
       {/* ===== FLOATING WHATSAPP (mobil) ===== */}
 
       {/* ===== FOOTER ===== */}
-      <footer className="border-t border-blue-500/15 py-10 text-center">
+      <footer className="border-t border-blue-500/15 pt-10 pb-40 md:pb-14 text-center">
         <Link href="/" className="mb-2 inline-block text-xl font-extrabold tracking-widest bg-gradient-to-r from-blue-500 to-blue-400 bg-clip-text text-transparent">
           VIXREX
         </Link>
