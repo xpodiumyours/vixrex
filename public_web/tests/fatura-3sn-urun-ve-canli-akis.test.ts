@@ -792,4 +792,120 @@ describe("Resmi @google/genai 3.6.1 Long Decode fatura akışı", () => {
     expect(mocks.islemKaydet.mock.calls[0]?.[0]?.satirlar).toHaveLength(1);
     expect(silinenlerBosAra).toEqual(expect.arrayContaining(["int_ba0", "int_ba1"]));
   });
+
+  it("12 dakikadan eski bekleyen faturayi zaman asimi ile kapatir ve interactionlari siler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-timeout-key");
+    const silinenler: string[] = [];
+    let kaydedilenDurum: Record<string, unknown> = {
+      googleInteractionId: "int_stuck_timeout",
+      googleInteractionStatus: "in_progress",
+      googleInteractionBaslangic: new Date(Date.now() - 721_000).toISOString(),
+    };
+    const admin = {
+      rpc: vi.fn(async () => ({ data: null, error: null })),
+      from: (tablo: string) => {
+        const z: Record<string, unknown> = {};
+        z.select = () => z;
+        z.eq = () => z;
+        z.update = (veri: Record<string, unknown>) => {
+          if (tablo === "invoice_jobs" && veri.discovery_state && typeof veri.discovery_state === "object") {
+            kaydedilenDurum = veri.discovery_state as Record<string, unknown>;
+          }
+          return z;
+        };
+        z.maybeSingle = async () =>
+          tablo === "invoice_jobs"
+            ? {
+                data: {
+                  document_fingerprint: "fp-timeout",
+                  ingest_complete: false,
+                  discovery_state: kaydedilenDurum,
+                },
+                error: null,
+              }
+            : { data: null, error: null };
+        z.then = (basari: never, hata: never) =>
+          Promise.resolve({ data: null, error: null }).then(basari, hata);
+        return z;
+      },
+    } as unknown as SupabaseClient;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) silinenler.push(id);
+          return new Response("", { status: 200 });
+        }
+        return new Response(JSON.stringify({ id: "int_stuck_timeout", status: "in_progress" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    await expect(
+      arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID),
+    ).rejects.toThrow("OKUYUCU_ZAMAN_ASIMI");
+
+    expect(silinenler).toContain("int_stuck_timeout");
+    expect(kaydedilenDurum?.googleInteractionStatus).toBe("failed");
+    expect(kaydedilenDurum?.googleInteractionError).toBe("OKUYUCU_ZAMAN_ASIMI");
+  });
+
+  it("12 dakikanin altindaki (9 dk) bekleyen faturayi zaman asimi ile kapatmaz", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-timeout-key");
+    const silinenler: string[] = [];
+    const admin = {
+      rpc: vi.fn(async () => ({ data: null, error: null })),
+      from: (tablo: string) => {
+        const z: Record<string, unknown> = {};
+        z.select = () => z;
+        z.eq = () => z;
+        z.update = () => z;
+        z.maybeSingle = async () =>
+          tablo === "invoice_jobs"
+            ? {
+                data: {
+                  document_fingerprint: "fp-timeout-fresh",
+                  ingest_complete: false,
+                  discovery_state: {
+                    googleInteractionId: "int_fresh",
+                    googleInteractionStatus: "in_progress",
+                    googleInteractionBaslangic: new Date(Date.now() - 540_000).toISOString(),
+                  },
+                },
+                error: null,
+              }
+            : { data: null, error: null };
+        z.then = (basari: never, hata: never) =>
+          Promise.resolve({ data: null, error: null }).then(basari, hata);
+        return z;
+      },
+    } as unknown as SupabaseClient;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (method === "DELETE") {
+          const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+          if (id) silinenler.push(id);
+          return new Response("", { status: 200 });
+        }
+        return new Response(JSON.stringify({ id: "int_fresh", status: "in_progress" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    const sonuc = (await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID)) as { hazirlaniyor?: boolean };
+    expect(sonuc.hazirlaniyor).toBe(true);
+    expect(silinenler).not.toContain("int_fresh");
+  });
 });

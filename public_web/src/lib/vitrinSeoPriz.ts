@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import sanitizeHtmlLib from "sanitize-html";
@@ -72,6 +71,7 @@ interface MagazaSatiri {
   is_published: boolean | null;
   is_demo: boolean | null;
   version: number | null;
+  premium_expires_at: string | null;
 }
 
 interface UrunSatiri {
@@ -104,7 +104,7 @@ interface IlceMevcutMakale {
 }
 
 const MAGAZA_SECIM_SUTUNLARI =
-  "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, neighborhood_name, address, kategori, business_type, working_hours, description, corporate_bio, about_kicker, about_title, hero_badge, faq_items, is_published, is_demo, version";
+  "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, neighborhood_name, address, kategori, business_type, working_hours, description, corporate_bio, about_kicker, about_title, hero_badge, faq_items, is_published, is_demo, version, premium_expires_at";
 
 const URUN_SECIM_SUTUNLARI =
   "id, slug, name, brand, description, price_text, currency, image_urls, seo_title, seo_description, source_type, fatura_kanit, variants, stock_quantity, stock_status";
@@ -1560,12 +1560,17 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
 
   const { data: magaza, error: magazaHatasi } = await admin
     .from("stores")
-    .select("id, is_published, is_demo")
+    .select("id, is_published, is_demo, premium_expires_at, faq_items")
     .eq("id", storeId)
     .maybeSingle();
 
   if (magazaHatasi || !magaza) return null;
-  const magazaKaydi = magaza as { is_published?: unknown; is_demo?: unknown };
+  const magazaKaydi = magaza as {
+    is_published?: unknown;
+    is_demo?: unknown;
+    premium_expires_at?: unknown;
+    faq_items?: unknown;
+  };
   if (magazaKaydi.is_published !== true || magazaKaydi.is_demo === true) {
     return null;
   }
@@ -1579,46 +1584,9 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
     } catch {}
   }
 
-  const { data: hamUrunler, error: urunHatasi } = await admin
-    .from("products")
-    .select("id, name, brand, price_amount, updated_at, slug")
-    .eq("store_id", storeId)
-    .eq("is_active", true)
-    .eq("is_visible", true)
-    .order("id", { ascending: true });
-
-  if (urunHatasi || !Array.isArray(hamUrunler)) return null;
-
-  const ozet = createHash("sha256")
-    .update(
-      JSON.stringify(
-        [...hamUrunler]
-          .sort((a, b) =>
-            String((a as { id?: unknown }).id ?? "").localeCompare(
-              String((b as { id?: unknown }).id ?? ""),
-            ),
-          )
-          .map((urun) => {
-            const satir = urun as {
-              id?: unknown;
-              name?: unknown;
-              brand?: unknown;
-              price_amount?: unknown;
-              updated_at?: unknown;
-              slug?: unknown;
-            };
-            return [
-              satir.id ?? null,
-              satir.name ?? null,
-              satir.brand ?? null,
-              satir.price_amount ?? null,
-              satir.updated_at ?? null,
-              satir.slug ?? null,
-            ];
-          }),
-      ),
-    )
-    .digest("hex");
+  const premiumBitisHam = magazaKaydi.premium_expires_at;
+  const premiumBitisMs = typeof premiumBitisHam === "string" ? Date.parse(premiumBitisHam) : NaN;
+  const premiumAktif = Number.isFinite(premiumBitisMs) && premiumBitisMs > Date.now();
 
   const izinVarMi = async (
     istemciAnahtari: string,
@@ -1637,20 +1605,28 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
     return typeof izinDegeri === "boolean" && izinDegeri === true;
   };
 
-  const ozetIzni = await izinVarMi(
-    `vitrin_seo_oto:${storeId}:${ozet.slice(0, 16)}`,
-    1,
-    900,
-  );
-  if (!ozetIzni) return null;
-
-  const tavanIzni = await izinVarMi(
-    `vitrin_seo_oto_tavan:${storeId}`,
-    4,
-    900,
-  );
-  if (!tavanIzni) return null;
-
+  if (!premiumAktif) {
+    const faqDizi = sssDizisiniCoz(magazaKaydi.faq_items);
+    const otoSssVar = Array.isArray(faqDizi) && faqDizi.some((oge) => {
+      if (!oge || typeof oge !== "object") return false;
+      const id = (oge as { id?: unknown }).id;
+      return typeof id === "string" && id.startsWith("oto-sss-");
+    });
+    if (otoSssVar) return null;
+    const ilkYayinIzni = await izinVarMi(
+      `vitrin_seo_oto_ucretsiz_ilk:${storeId}`,
+      1,
+      86_400,
+    );
+    if (!ilkYayinIzni) return null;
+  } else {
+    const gunlukIzni = await izinVarMi(
+      `vitrin_seo_oto_gunluk:${storeId}`,
+      1,
+      86_400,
+    );
+    if (!gunlukIzni) return null;
+  }
   const sonuc = await vitrinGoogleSeoPriziniCalistir(admin, storeId, {
     fetcher: secenekler.fetcher,
     beklemeMs: secenekler.beklemeMs,

@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
   const { data: magaza, error: magazaHatasi } = await admin
     .from("stores")
     .select(
-      "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, address, is_demo",
+      "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, address, is_demo, premium_expires_at",
     )
     .eq("id", ownerSession.storeId)
     .maybeSingle();
@@ -132,30 +132,62 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data: kotaVerisi, error: kotaHatasi } = await admin.rpc(
-    "consume_assistant_request",
-    {
-      p_client_key: `vitrin_seo_manuel:${ownerSession.storeId}`,
-      p_max_requests: 3,
-      p_window_seconds: 86400,
-    },
-  );
-  if (kotaHatasi) {
+  const premiumBitisHam = (magaza as { premium_expires_at?: unknown }).premium_expires_at;
+  const premiumBitisMs = typeof premiumBitisHam === "string" ? Date.parse(premiumBitisHam) : NaN;
+  const premiumAktif = Number.isFinite(premiumBitisMs) && premiumBitisMs > Date.now();
+  if (!premiumAktif) {
+    return NextResponse.json(
+      { hata: "Vitrin yenileme yalnızca aktif üyelikte kullanılabilir. Devam etmek için üyeliğini aktifleştirebilirsin." },
+      { status: 403 },
+    );
+  }
+
+  const gunlukKotaVerisi = await admin.rpc("consume_assistant_request", {
+    p_client_key: `vitrin_seo_manuel_gunluk:${ownerSession.storeId}`,
+    p_max_requests: 1,
+    p_window_seconds: 86400,
+  });
+  if (gunlukKotaVerisi.error) {
     return NextResponse.json(
       { hata: "Yenileme servisi şu anda kullanılamıyor. Lütfen tekrar dene." },
       { status: 503 },
     );
   }
-  const kotaSonucu = Array.isArray(kotaVerisi) ? kotaVerisi[0] : kotaVerisi;
-  if (!kotaSonucu || typeof kotaSonucu !== "object" || typeof kotaSonucu.allowed !== "boolean") {
+  const gunlukKotaSonucu = Array.isArray(gunlukKotaVerisi.data) ? gunlukKotaVerisi.data[0] : gunlukKotaVerisi.data;
+  if (!gunlukKotaSonucu || typeof gunlukKotaSonucu !== "object" || typeof gunlukKotaSonucu.allowed !== "boolean") {
     return NextResponse.json(
       { hata: "Yenileme servisi şu anda kullanılamıyor. Lütfen tekrar dene." },
       { status: 503 },
     );
   }
-  if (kotaSonucu.allowed === false) {
+  if (gunlukKotaSonucu.allowed === false) {
     return NextResponse.json(
-      { hata: "Günlük yenileme hakkın doldu. Yarın tekrar deneyebilirsin." },
+      { hata: "Günlük vitrin yenileme sınırına ulaştın (1/gün). Yarın tekrar deneyebilirsin." },
+      { status: 429 },
+    );
+  }
+
+  const aylikKotaVerisi = await admin.rpc("consume_assistant_request", {
+    p_client_key: `vitrin_seo_manuel_30gun:${ownerSession.storeId}`,
+    p_max_requests: 6,
+    p_window_seconds: 2592000,
+  });
+  if (aylikKotaVerisi.error) {
+    return NextResponse.json(
+      { hata: "Yenileme servisi şu anda kullanılamıyor. Lütfen tekrar dene." },
+      { status: 503 },
+    );
+  }
+  const aylikKotaSonucu = Array.isArray(aylikKotaVerisi.data) ? aylikKotaVerisi.data[0] : aylikKotaVerisi.data;
+  if (!aylikKotaSonucu || typeof aylikKotaSonucu !== "object" || typeof aylikKotaSonucu.allowed !== "boolean") {
+    return NextResponse.json(
+      { hata: "Yenileme servisi şu anda kullanılamıyor. Lütfen tekrar dene." },
+      { status: 503 },
+    );
+  }
+  if (aylikKotaSonucu.allowed === false) {
+    return NextResponse.json(
+      { hata: "30 günlük vitrin yenileme sınırına ulaştın (6/30 gün). Daha sonra tekrar deneyebilirsin." },
       { status: 429 },
     );
   }

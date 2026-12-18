@@ -36,6 +36,7 @@ import {
 
 const MAKS_BEKLEME_SATIR_OZETI = 200;
 const MAKS_CONTINUATION_HOP_SAYISI = 8;
+const FATURA_OKUMA_ZAMAN_ASIMI_MS = 720_000;
 
 export function googleKartlariBelgeAdedi(kartlar: ReadonlyArray<{ quantity: number | null }>): number | null {
   if (!kartlar.length) return null;
@@ -603,6 +604,13 @@ export async function arkaPlanFaturaSonucunuAl(
     const tekilIdler = [...new Set([...oncekiIdler, interactionId].filter(Boolean))];
     await Promise.all(tekilIdler.map((id) => googleFaturaInteractionSil(id)));
   };
+
+  const baslangicMs = Date.parse(String(discoveryState.googleInteractionBaslangic ?? ""));
+  if (Number.isFinite(baslangicMs) && Date.now() - baslangicMs > FATURA_OKUMA_ZAMAN_ASIMI_MS) {
+    await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), "OKUYUCU_ZAMAN_ASIMI");
+    await tumInteractionlariSil();
+    throw new Error("OKUYUCU_ZAMAN_ASIMI");
+  }
 
   const durum = await googleFaturaInteractionDurumOku(interactionId);
   if (durum.durum === "in_progress") {

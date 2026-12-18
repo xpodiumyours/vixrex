@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getSupabaseAdmin: vi.fn(),
+  revalidatePath: vi.fn(),
+  kesfetOnbelleginiYenile: vi.fn(),
+  vitrinOnbelleginiYenile: vi.fn(),
+  syncStorePublishedCatalogToMerchant: vi.fn(),
+  hasGoogleMerchantCredentialsFromEnv: vi.fn(),
+}));
+
+vi.mock("next/cache", () => ({
+  revalidatePath: mocks.revalidatePath,
+}));
+
+vi.mock("@/lib/supabaseAdmin", () => ({
+  getSupabaseAdmin: mocks.getSupabaseAdmin,
+}));
+
+vi.mock("@/lib/explore", () => ({
+  kesfetOnbelleginiYenile: mocks.kesfetOnbelleginiYenile,
+}));
+
+vi.mock("@/lib/vitrinYayinDogrula", () => ({
+  vitrinOnbelleginiYenile: mocks.vitrinOnbelleginiYenile,
+}));
+
+vi.mock("@/lib/googleMerchantLocalInventory", () => ({
+  hasGoogleMerchantCredentialsFromEnv: mocks.hasGoogleMerchantCredentialsFromEnv,
+  syncStorePublishedCatalogToMerchant: mocks.syncStorePublishedCatalogToMerchant,
+}));
+
+vi.mock("@/lib/faturaPrizAyarlari", () => ({
+  geminiPrizAnahtari: () => "",
+}));
+
+import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
+
+function adminKur(opts: { premium_expires_at?: string | null; faq_items?: unknown; rpcAllowed?: boolean; rpcError?: unknown }) {
+  const rpc = vi.fn(async () => ({ data: [{ allowed: opts.rpcAllowed ?? true }], error: opts.rpcError ?? null }));
+  const admin = {
+    rpc,
+    from: (tablo: string) => {
+      const z: Record<string, unknown> = {};
+      z.select = () => z;
+      z.eq = () => z;
+      z.is = () => z;
+      z.order = () => z;
+      z.limit = () => z;
+      z.maybeSingle = async () => {
+        if (tablo === "stores") {
+          return {
+            data: {
+              id: "store-1",
+              is_published: true,
+              is_demo: false,
+              premium_expires_at: Object.prototype.hasOwnProperty.call(opts, "premium_expires_at") ? opts.premium_expires_at : null,
+              faq_items: Object.prototype.hasOwnProperty.call(opts, "faq_items") ? opts.faq_items : [],
+            },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      };
+      z.then = (basari: never, hata: never) => Promise.resolve({ data: [], error: null }).then(basari, hata);
+      return z;
+    },
+  };
+  return { admin, rpc };
+}
+
+describe("vitrinYayinSonrasiSeoVeMerchantTetikle kota vanasi", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.hasGoogleMerchantCredentialsFromEnv.mockReturnValue(false);
+    mocks.syncStorePublishedCatalogToMerchant.mockResolvedValue(undefined);
+  });
+
+  it("premium olmayan vitrinde oto-sss isareti varsa AI yenilemeyi atlar", async () => {
+    const { admin, rpc } = adminKur({
+      premium_expires_at: null,
+      faq_items: [{ id: "oto-sss-1", question: "Soru", answer: "Cevap" }],
+    });
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({ storeId: "store-1", slug: "dukkan", admin: admin as never });
+    expect(sonuc).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("suresi dolmus premium vitrinde oto-sss isareti varsa AI yenilemeyi atlar", async () => {
+    const { admin, rpc } = adminKur({
+      premium_expires_at: "2000-01-01T00:00:00.000Z",
+      faq_items: [{ id: "oto-sss-2", question: "Soru", answer: "Cevap" }],
+    });
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({ storeId: "store-1", slug: "dukkan", admin: admin as never });
+    expect(sonuc).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("premium olmayan vitrinde oto-sss yoksa AI yenileme yoluna girer", async () => {
+    const { admin, rpc } = adminKur({
+      premium_expires_at: null,
+      faq_items: [],
+    });
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({ storeId: "store-1", slug: "dukkan", admin: admin as never });
+    expect(sonuc).toBeNull();
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_client_key: "vitrin_seo_oto_ucretsiz_ilk:store-1",
+      p_max_requests: 1,
+      p_window_seconds: 86_400,
+    }));
+  });
+
+  it("premium vitrinde gunluk 1 kota dolunca AI yenilemeyi atlar", async () => {
+    const { admin, rpc } = adminKur({
+      premium_expires_at: "2099-01-01T00:00:00.000Z",
+      faq_items: [],
+      rpcAllowed: false,
+    });
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({ storeId: "store-1", slug: "dukkan", admin: admin as never });
+    expect(sonuc).toBeNull();
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_client_key: "vitrin_seo_oto_gunluk:store-1",
+      p_max_requests: 1,
+      p_window_seconds: 86_400,
+    }));
+  });
+
+  it("ucretsiz vitrinde ilk yayin kilidi doluysa AI cagrisi yapilmaz ve null doner", async () => {
+    mocks.hasGoogleMerchantCredentialsFromEnv.mockReturnValue(true);
+    const { admin, rpc } = adminKur({
+      premium_expires_at: null,
+      faq_items: [],
+      rpcAllowed: false,
+    });
+    const fetcher = vi.fn();
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-1",
+      slug: "dukkan",
+      syncFullMerchantCatalog: true,
+      admin: admin as never,
+      fetcher: fetcher as never,
+    });
+    expect(sonuc).toBeNull();
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_client_key: "vitrin_seo_oto_ucretsiz_ilk:store-1",
+      p_max_requests: 1,
+      p_window_seconds: 86_400,
+    }));
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(mocks.syncStorePublishedCatalogToMerchant).toHaveBeenCalledWith(admin, "store-1");
+  });
+
+  it("ucretsiz vitrinde ilk yayin kilidi RPC hatasinda fail-closed null doner", async () => {
+    const { admin, rpc } = adminKur({
+      premium_expires_at: null,
+      faq_items: [],
+      rpcError: { message: "rpc failed" },
+    });
+    const fetcher = vi.fn();
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-1",
+      slug: "dukkan",
+      admin: admin as never,
+      fetcher: fetcher as never,
+    });
+    expect(sonuc).toBeNull();
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_client_key: "vitrin_seo_oto_ucretsiz_ilk:store-1",
+      p_max_requests: 1,
+      p_window_seconds: 86_400,
+    }));
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});
