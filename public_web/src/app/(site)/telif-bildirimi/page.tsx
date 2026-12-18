@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function TelifBildirimiPage() {
   return (
-    <main className="bg-lp-bg-light px-5 py-12 text-lp-text sm:py-16">
+    <div className="vixrex-koyu-yuzey bg-lp-bg-light px-5 py-12 text-lp-text sm:py-16">
       <div className="mx-auto w-full max-w-3xl">
         <section className="overflow-hidden rounded-[28px] border border-lp-border bg-lp-bg-editor px-6 py-8 shadow-[0_24px_70px_rgba(14,32,58,0.12)] sm:px-10 sm:py-12">
           <p className="text-xs font-black uppercase tracking-[0.18em] text-lp-primary">
@@ -54,6 +54,6 @@ export default function TelifBildirimiPage() {
           </p>
         </section>
       </div>
-    </main>
+    </div>
   );
 }
