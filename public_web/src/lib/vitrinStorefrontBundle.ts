@@ -23,6 +23,7 @@ import {
 import { resolveVitrinProfile } from "@/lib/vitrinProfile";
 import { normalizeProductMetadata } from "@/lib/productRichData";
 import { vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
+import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import {
   PUBLIC_STORE_SELECT,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
@@ -296,7 +297,11 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
       ? `${magazaAdi} | ${ilceAdi} ${uzmanlik} - Vixrex`
       : `${magazaAdi} | ${ilceAdi} Mağazası - Vixrex`;
   const description =
-    store.description || store.corporate_bio || `${store.name} Dijital Vitrini`;
+    literalKacislariMetneDonustur(
+      store.description || store.corporate_bio || `${store.name} Dijital Vitrini`,
+    )
+      .replace(/\s+/g, " ")
+      .trim();
   const image = store.shelf_image_url || store.logo_url || "";
   const canonicalPath = `/v/${store.slug}`;
   const canonicalUrl = buildSiteUrl(canonicalPath);
@@ -345,8 +350,12 @@ export async function buildVitrinRenderModel(args: {
   )
     .map((item) => ({
       id: String(item.id || ""),
-      question: String(item.question || "").trim(),
-      answer: String(item.answer || "").trim(),
+      question: literalKacislariMetneDonustur(String(item.question || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
+      answer: literalKacislariMetneDonustur(String(item.answer || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
     }))
     .filter((item) => item.question && item.answer);
   const aboutValues = safeParseJson<{ id?: string; title?: string; description?: string }>(
@@ -354,14 +363,22 @@ export async function buildVitrinRenderModel(args: {
   )
     .map((item) => ({
       id: String(item.id || ""),
-      title: String(item.title || "").trim(),
-      description: String(item.description || "").trim(),
+      title: literalKacislariMetneDonustur(String(item.title || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
+      description: literalKacislariMetneDonustur(String(item.description || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
     }))
     .filter((item) => item.title && item.description);
   const aboutSection = {
-    kicker: String(store.about_kicker || "").trim(),
-    title: String(store.about_title || "").trim(),
-    body: String(store.corporate_bio || "").trim(),
+    kicker: literalKacislariMetneDonustur(String(store.about_kicker || ""))
+      .replace(/\s+/g, " ")
+      .trim(),
+    title: literalKacislariMetneDonustur(String(store.about_title || ""))
+      .replace(/\s+/g, " ")
+      .trim(),
+    body: literalKacislariMetneDonustur(String(store.corporate_bio || "")).trim(),
     imageUrl: String(store.about_image_url || "").trim(),
     values: aboutValues,
   };
@@ -370,7 +387,9 @@ export async function buildVitrinRenderModel(args: {
       .map((item) => ({
         id: item.id,
         imageUrl: String(item.imageUrl || "").trim(),
-        title: String(item.title || "").trim(),
+        title: literalKacislariMetneDonustur(String(item.title || ""))
+          .replace(/\s+/g, " ")
+          .trim(),
       }))
       .filter((item) => item.imageUrl),
   };
@@ -392,7 +411,9 @@ export async function buildVitrinRenderModel(args: {
   const displayEmail = String(store.email || "").trim();
   const displayHeroBadge = ownerTemplatePreview
     ? "ÖRNEK GÖRÜNÜM · DOKUNUP DEĞİŞTİR"
-    : String(store.hero_badge || "").trim();
+    : literalKacislariMetneDonustur(String(store.hero_badge || ""))
+        .replace(/\s+/g, " ")
+        .trim();
   const phoneDigitsForSchema = phoneDigits || whatsappDigits;
   const instagramValue = String(store.instagram || "").trim();
   const instagramUrl = (() => {
@@ -434,10 +455,13 @@ export async function buildVitrinRenderModel(args: {
   });
   const vitrinProfile = resolveVitrinProfile(store.kategori, store.business_type);
   const vitrinCopy = getVitrinCopy(vitrinProfile.id);
-  const displayDescription =
+  const displayDescription = literalKacislariMetneDonustur(
     store.description ||
-    store.corporate_bio ||
-    vitrinCopy.defaultBio(store.name);
+      store.corporate_bio ||
+      vitrinCopy.defaultBio(store.name),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
   const displayAddress = normalizeAddressDisplay(store.address);
 
   const categoryLower = (store.kategori || "").toLowerCase();
@@ -486,8 +510,11 @@ export async function buildVitrinRenderModel(args: {
     ? toOpeningHoursSpecification(weekMap)
     : undefined;
 
-  const schemaDescription =
-    store.description?.trim() || store.corporate_bio?.trim() || "";
+  const schemaDescription = literalKacislariMetneDonustur(
+    store.description?.trim() || store.corporate_bio?.trim() || "",
+  )
+    .replace(/\s+/g, " ")
+    .trim();
   const schemaImage =
     store.shelf_image_url?.trim() || store.logo_url?.trim() || "";
   const schemaLogo = store.logo_url?.trim() || "";

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import sanitizeHtmlLib from "sanitize-html";
+import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import {
   hasGoogleMerchantCredentialsFromEnv,
@@ -289,12 +290,12 @@ function bosMu(deger: unknown): boolean {
 
 function tekSatirTemizle(deger: unknown): string {
   if (typeof deger !== "string") return "";
-  return deger.trim().replace(/\s+/g, " ");
+  return literalKacislariMetneDonustur(deger).trim().replace(/\s+/g, " ");
 }
 
 function cokParagrafTemizle(deger: unknown): string {
   if (typeof deger !== "string") return "";
-  return deger
+  return literalKacislariMetneDonustur(deger)
     .split(/\n\s*\n/)
     .map((p) => p.trim().replace(/\s+/g, " "))
     .filter(Boolean)
@@ -505,7 +506,7 @@ function makaleHtmlTemizle(
   storeSlug: string,
   gecerliUrunSluglari: ReadonlySet<string>,
 ): string | null {
-  const ham = hamHtml.trim();
+  const ham = literalKacislariMetneDonustur(hamHtml).trim();
   if (!ham) return null;
   if (/<h1[\s>]/i.test(ham)) return null;
   if (/(?:^|\n)\s*#{1,6}\s+\S/.test(ham)) return null;
