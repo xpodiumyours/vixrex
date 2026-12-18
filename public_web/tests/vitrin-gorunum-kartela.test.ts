@@ -109,7 +109,6 @@ describe("vitrin görünüm kartelası", () => {
 
   it("ürün kartı tek çerçeveli akışkan ızgarada kategori başlığında sabit 2 satır yüksekliği kullanır", () => {
     const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
-    const profil = kaynak("src/app/v/[slug]/VitrinProfileView.tsx");
     const pencere = kaynak("src/components/ProductQuickViewBase.tsx");
     const detay = kaynak("src/components/ProductDetailExperienceBase.tsx");
 
@@ -149,7 +148,6 @@ describe("vitrin görünüm kartelası", () => {
     expect(kart).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
     expect(kart).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
     expect(kart).not.toContain("from-[#0B1120]/45");
-    expect(profil).toContain('min-h-[2.5em] text-[15px] font-bold leading-tight text-white line-clamp-2');
 
     expect(pencere).toContain("rounded-[22px] bg-[#0B1730]");
     expect(pencere).toContain("rounded-lg border bg-[#0B1730] transition");

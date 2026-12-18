@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:vixrex/models/chat_message.dart';
 import 'package:vixrex/config/chatbot_config.dart';
@@ -35,6 +33,7 @@ class VixRexCompanionChat extends StatefulWidget {
   final void Function(VixRexNluField field, String value) onSaveField;
   final void Function(String anahtar, Object? deger)? onUpdateField;
   final FocusNode inputFocusNode;
+  final ChatbotService? service;
 
   const VixRexCompanionChat({
     super.key,
@@ -47,30 +46,37 @@ class VixRexCompanionChat extends StatefulWidget {
     required this.onSaveField,
     this.onUpdateField,
     required this.inputFocusNode,
+    this.service,
   });
 
   @override
   State<VixRexCompanionChat> createState() => _VixRexCompanionChatState();
 }
 
-class _VixRexCompanionChatState extends State<VixRexCompanionChat> {
-  final _service = ChatbotService();
+class _VixRexCompanionChatState extends State<VixRexCompanionChat>
+    with WidgetsBindingObserver {
+  late final ChatbotService _service = widget.service ?? ChatbotService();
   final _nluService = VixRexAssistantNluService();
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final List<ChatMessage> _messages = [];
   bool _loading = true;
   bool _typing = false;
-  Timer? _pollTimer;
   bool _pollActive = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _bootstrap();
     // Faz 2/3: kalıcı hesaplarda Next.js sahip paneli ile çift yönlü senkron
-    // RLS nedeniyle Realtime postgres_changes dinlenemez, 15sn RPC poll daha güvenilir
-    _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) => _poll());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _poll();
+    }
   }
 
   @override
@@ -79,8 +85,6 @@ class _VixRexCompanionChatState extends State<VixRexCompanionChat> {
     final oldScope = _historyScopeFor(oldWidget.snapshot);
     if (oldScope != _historyScope) {
       // Scope değişince poll’u sıfırla — eski conversation’a poll etmemek için
-      _pollTimer?.cancel();
-      _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) => _poll());
       setState(() {
         _messages.clear();
         _loading = true;
@@ -420,7 +424,7 @@ class _VixRexCompanionChatState extends State<VixRexCompanionChat> {
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();

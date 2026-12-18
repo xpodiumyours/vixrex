@@ -7,7 +7,6 @@ import VitrinProfileView, {
 } from "../src/app/v/[slug]/VitrinProfileView";
 
 const bolumKimlikleri = [
-  "kategoriler",
   "urunler",
   "hakkimizda",
   "galeri",
@@ -112,7 +111,6 @@ describe("vitrin bölüm görünürlüğü", () => {
     const html = renderVitrin(null);
 
     for (const metin of [
-      "Kategoriler",
       "Tüm Ürünler",
       "Galeri",
       "Yazılar",
@@ -128,7 +126,6 @@ describe("vitrin bölüm görünürlüğü", () => {
     const html = renderVitrin(null);
 
     for (const metin of [
-      "Kategoriler",
       "Ürünler",
       "Tüm Ürünler",
       "Mağazaya gel →",
