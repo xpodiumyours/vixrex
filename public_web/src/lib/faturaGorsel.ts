@@ -17,6 +17,8 @@ import {
   VARSAYILAN_GORSEL_ZAMAN_ASIMI_MS,
 } from "@/lib/urunGorselIndir";
 import { gercekUrunGorseliMiDogrula, type UrunGorseliKararIstegi } from "@/lib/faturaPriz";
+import { kokAlanAdi } from "@/lib/faturaSiteHaritasi";
+import { telifEngelliKaynaklariOku } from "@/lib/telifKalkani";
 
 export { hostGuvenliMi };
 
@@ -186,6 +188,20 @@ function urlUzantiAdaylari(url: URL): KaynakGorselUzantisi[] {
   return ["jpg", "png", "webp"];
 }
 
+function kaynakSayfaNormalizeEt(deger: string): string {
+  const ham = deger.trim();
+  if (!ham) return "";
+  try {
+    const url = new URL(ham);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+    url.hash = "";
+    url.hostname = url.hostname.toLowerCase();
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
+
 function adayUrlNormalizeEt(aday: string): { normalized: string; hostname: string; url: URL } | null {
   let url: URL;
   try {
@@ -221,6 +237,34 @@ export async function kaynakGorselleriniHazirla(args: {
   const resolveHost = cozumleyiciSec(args.bagimliliklar);
   const depoFetcher = args.bagimliliklar?.fetcher as typeof fetch | undefined;
 
+  const adayAlanAdlari = benzersizAdaylar
+    .map((aday) => {
+      const normal = adayUrlNormalizeEt(aday);
+      return normal ? kokAlanAdi(normal.hostname) : "";
+    })
+    .filter(Boolean);
+  const kaynakSayfaAlani = kokAlanAdi(args.kaynakSayfa);
+  if (kaynakSayfaAlani) adayAlanAdlari.push(kaynakSayfaAlani);
+  const adayUrlSeti = new Set(
+    benzersizAdaylar
+      .map((aday) => adayUrlNormalizeEt(aday)?.normalized)
+      .filter((v): v is string => Boolean(v)),
+  );
+  const adayHashleri = [...adayUrlSeti].map((url) =>
+    createHash("sha256").update(url).digest("hex").slice(0, 24),
+  );
+  const kaynakSayfaNormalize = kaynakSayfaNormalizeEt(args.kaynakSayfa);
+  let engelliKaynaklar: { engelliAlanlar: Set<string>; engelliUrller: Set<string>; engelliHashler: Set<string> };
+  try {
+    engelliKaynaklar = await telifEngelliKaynaklariOku(args.admin, {
+      alanAdlari: [...new Set(adayAlanAdlari)],
+      gorselUrlleri: [...new Set([...adayUrlSeti, ...(kaynakSayfaNormalize ? [kaynakSayfaNormalize] : [])])],
+      gorselHashleri: adayHashleri,
+    });
+  } catch {
+    engelliKaynaklar = { engelliAlanlar: new Set(), engelliUrller: new Set(), engelliHashler: new Set() };
+  }
+
   const tekAdayIsle = async (aday: string, sira: number): Promise<AdayIslemSonucu> => {
     const birincilMi = sira === 0;
     const gerekliPay = birincilMi ? ZAMAN_ASIMI_MS : EK_GORSEL_GUVENLIK_PAYI_MS;
@@ -245,11 +289,23 @@ export async function kaynakGorselleriniHazirla(args: {
     if (vektorDosyaUzantisiMi(normal.url)) {
       return { durum: "red", red: { kaynakGorsel: aday, sebep: "logo-veya-yer-tutucu" }, altyapi: false };
     }
+
+    const hash = createHash("sha256").update(normal.normalized).digest("hex").slice(0, 24);
+    const adayKokAlani = kokAlanAdi(normal.hostname);
+    const kaynakSayfaKokAlani = kokAlanAdi(args.kaynakSayfa);
+    if (
+      (adayKokAlani && engelliKaynaklar.engelliAlanlar.has(adayKokAlani)) ||
+      (kaynakSayfaKokAlani && engelliKaynaklar.engelliAlanlar.has(kaynakSayfaKokAlani)) ||
+      (kaynakSayfaNormalize !== "" && engelliKaynaklar.engelliUrller.has(kaynakSayfaNormalize)) ||
+      engelliKaynaklar.engelliUrller.has(normal.normalized) ||
+      engelliKaynaklar.engelliHashler.has(hash)
+    ) {
+      return { durum: "red", red: { kaynakGorsel: aday, sebep: "kaynak-uyumsuz" }, altyapi: false };
+    }
+
     if (!hostGuvenliMi(normal.hostname) || !(await hostCozumlenipGuvenliMi(normal.hostname, resolveHost))) {
       return { durum: "red", red: { kaynakGorsel: aday, sebep: "erisilemedi" }, altyapi: true };
     }
-
-    const hash = createHash("sha256").update(normal.normalized).digest("hex").slice(0, 24);
 
     if (r2Aktif) {
       for (const adayUzanti of urlUzantiAdaylari(normal.url)) {
@@ -302,7 +358,7 @@ export async function kaynakGorselleriniHazirla(args: {
       };
     }
     if (karar.atlandi) {
-      console.warn("[faturaGorsel] Görsel logo kararı atlandı, görsel doğrulanmadan geçti:", aday);
+      console.warn("[faturaGorsel] GÃ¶rsel logo kararÄ± atlandÄ±, gÃ¶rsel doÄŸrulanmadan geÃ§ti:", aday);
     }
 
     const uzanti = gorselUzantisiSec(kontrol.tur);
@@ -369,7 +425,7 @@ export async function kaynakGorselleriniHazirla(args: {
   };
 
   const sonuclar = new Array<AdayIslemSonucu>(benzersizAdaylar.length);
-  // Zaman bütçesi daraldıysa (< 18 sn) önce 1. ana görseli tek başına garantile; geniş bütçede 3 işçiyi paralel koş.
+  // Zaman bÃ¼tÃ§esi daraldÄ±ysa (< 18 sn) Ã¶nce 1. ana gÃ¶rseli tek baÅŸÄ±na garantile; geniÅŸ bÃ¼tÃ§ede 3 iÅŸÃ§iyi paralel koÅŸ.
   const darButce =
     args.sonTarih !== undefined &&
     benzersizAdaylar.length > 1 &&
@@ -406,8 +462,7 @@ export async function kaynakGorselleriniHazirla(args: {
       reddedilenler.push(sonuc.red);
     }
   }
-
-  // 1. ana görsel (veya en az 1 resmi görsel) doğrulandığında 2./3. görsel zaman bütçesine takılsa bile kart eksik sayılmaz.
+  // 1. ana gÃ¶rsel (veya en az 1 resmi gÃ¶rsel) doÄŸrulandÄ±ÄŸÄ±nda 2./3. gÃ¶rsel zaman bÃ¼tÃ§esine takÄ±lsa bile kart eksik sayÄ±lmaz.
   const altyapiSorunu = gorseller.length === 0 && hamAltyapiSorunu;
 
   return { gorseller, reddedilenler, altyapiSorunu };

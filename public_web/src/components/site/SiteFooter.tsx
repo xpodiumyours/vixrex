@@ -86,6 +86,12 @@ export function SiteFooter() {
             KVKK Başvuru Formu
           </Link>
           <Link
+            href="/telif-bildirimi"
+            className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
+          >
+            Telif ve Görsel Kaldırma
+          </Link>
+          <Link
             href="/legal/data-deletion"
             className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
           >
