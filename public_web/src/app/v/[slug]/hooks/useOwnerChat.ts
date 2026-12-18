@@ -205,12 +205,7 @@ export function useOwnerChat(
       fetchAndSync({ forceReplace: true });
     });
 
-    const pollId = window.setInterval(() => {
-      if (document.visibilityState === "visible") fetchAndSync();
-    }, 15_000);
-
     return () => {
-      window.clearInterval(pollId);
       document.removeEventListener("visibilitychange", onVisible);
       sub.subscription.unsubscribe();
     };
