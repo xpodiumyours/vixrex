@@ -868,11 +868,12 @@ export default function ProductCatalog({
   return (
     <section className="@container/katalog">
       {birlesikCipler.length > 1 && (
-        <div className="vitrin-drag vitrin-no-scrollbar mb-8 flex items-center gap-2.5 overflow-x-auto pb-2 pr-6 scrollbar-none">
+        <div className="vitrin-drag vitrin-no-scrollbar mb-4 flex items-center gap-2.5 overflow-x-auto pb-1 pr-6 scrollbar-none">
           <Link
             href={buildCategoryUrl("")}
             scroll={false}
-            className={`inline-flex shrink-0 items-center justify-center rounded-full px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
+            aria-current={currentCategory === "" ? "true" : undefined}
+            className={`inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
               currentCategory === ""
                 ? "border border-blue-400/40 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 font-extrabold text-white shadow-lg shadow-blue-500/25"
                 : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 shadow-sm backdrop-blur-xl hover:border-blue-500/30 hover:text-white"
@@ -885,7 +886,8 @@ export default function ProductCatalog({
               key={cat.id}
               href={buildCategoryUrl(cat.id)}
               scroll={false}
-              className={`inline-flex shrink-0 items-center justify-center rounded-full px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
+              aria-current={currentCategory === cat.id ? "true" : undefined}
+              className={`inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-5 py-2.5 text-xs transition duration-200 sm:text-sm ${
                 currentCategory === cat.id
                   ? "border border-blue-400/40 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 font-extrabold text-white shadow-lg shadow-blue-500/25"
                   : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 shadow-sm backdrop-blur-xl hover:border-blue-500/30 hover:text-white"
