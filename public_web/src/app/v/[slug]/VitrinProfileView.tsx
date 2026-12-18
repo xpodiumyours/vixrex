@@ -1303,11 +1303,17 @@ export default function VitrinProfileView({
       {/* ===== FLOATING WHATSAPP (mobil) ===== */}
 
       {/* ===== FOOTER ===== */}
-      <footer className="border-t border-blue-500/15 py-10 text-center">
-        <div className="text-xl font-extrabold tracking-widest bg-gradient-to-r from-blue-500 to-blue-400 bg-clip-text text-transparent mb-2">
+      <footer className="border-t border-blue-500/15 pt-10 pb-40 md:pb-14 text-center">
+        <Link href="/" className="mb-2 inline-block text-xl font-extrabold tracking-widest bg-gradient-to-r from-blue-500 to-blue-400 bg-clip-text text-transparent">
           VIXREX
-        </div>
-        <p className="text-xs text-slate-400">Bu vitrin Vixrex ile oluşturuldu · Dijital vitrinlerin yeni nesli</p>
+        </Link>
+        <p className="text-xs text-slate-400">Bu vitrin Vixrex ile oluşturuldu · Ürün fiyat, stok ve satış bilgileri ilgili bağımsız işletmeye aittir; markalar kendi hak sahiplerinindir.</p>
+        <a
+          href={`/telif-bildirimi?hedef=${encodeURIComponent(publicUrl)}`}
+          className="mt-3 inline-flex min-h-9 items-center justify-center rounded-xl border border-blue-500/20 bg-slate-900/60 px-4 py-1.5 text-[11px] font-bold text-slate-300 transition hover:border-blue-400/50 hover:text-white"
+        >
+          Marka ve Hak Sahibi Bildirimi →
+        </a>
       </footer>
     </div>
   );

@@ -1549,5 +1549,209 @@ describe("telif kalkani", () => {
     expect(guvenliDonusYolu("https://kotu.example/telif-bildirimi")).toBe("/app");
     expect(guvenliDonusYolu(null)).toBe("/app");
   });
+  it("engelli uretici alanina sitemap istegi atmaz engelsiz markayi okur ve db hatasinda kilitlenmez", async () => {
+    const { ureticiSiteHaritalariniTopla } = await import("@/lib/faturaSiteHaritasi");
+    const istekler: string[] = [];
+    const fetcher = async (input: string | URL | Request) => {
+      const url = String(input);
+      istekler.push(url);
+      if (url.includes("marka-a.com/robots.txt")) return new Response("User-agent: *\nAllow: /\nSitemap: https://marka-a.com/sitemap.xml\n", { status: 200, headers: { "content-type": "text/plain" } });
+      if (url.includes("marka-a.com/sitemap.xml")) {
+        return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>https://marka-a.com/urun-1</loc><image:loc>https://marka-a.com/a.jpg</image:loc></url></urlset>`, { status: 200, headers: { "content-type": "application/xml" } });
+      }
+      return new Response("not found", { status: 404 });
+    };
+    const adminHata = { from() { throw new Error("db"); } };
+    const sonuc = await ureticiSiteHaritalariniTopla({ alanAdlari: ["engelli.com", "marka-a.com"], admin: adminHata, fetcher, engelliAlanlar: new Set(["engelli.com"]) });
+    expect(sonuc.length).toBe(1);
+    expect(sonuc[0].d).toBe("marka-a.com");
+    expect(sonuc[0].u).toBe("https://marka-a.com/urun-1");
+    expect(istekler.some((u) => u.includes("engelli.com"))).toBe(false);
+    expect(istekler.some((u) => u.includes("marka-a.com/sitemap.xml"))).toBe(true);
+  });
+
+  it("robots kok yasagi tam disallow slash ise taramaz ama alt yol disallowlari normal sitemap okumayi engellemez", async () => {
+    const { robotsKokYasakliMi, ureticiSiteHaritalariniTopla } = await import("@/lib/faturaSiteHaritasi");
+    expect(robotsKokYasakliMi("User-agent: *\nDisallow: /\n")).toBe(true);
+    expect(robotsKokYasakliMi("User-agent: *\nDisallow: /admin\nDisallow: /sepet\nAllow: /\n")).toBe(false);
+    expect(robotsKokYasakliMi("<html>merhaba</html>")).toBe(false);
+    const istekler: string[] = [];
+    const fetcher = async (input: string | URL | Request) => {
+      const url = String(input);
+      istekler.push(url);
+      if (url.includes("yasakli.com/robots.txt")) return new Response("User-agent: *\nDisallow: /\n", { status: 200, headers: { "content-type": "text/plain" } });
+      if (url.includes("acik.com/robots.txt")) return new Response("User-agent: *\nDisallow: /admin\nDisallow: /sepet\nSitemap: https://acik.com/sitemap.xml\n", { status: 200, headers: { "content-type": "text/plain" } });
+      if (url.includes("acik.com/sitemap.xml")) {
+        return new Response(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>https://acik.com/urun-a</loc><image:loc>https://acik.com/a.jpg</image:loc></url><url><loc>https://acik.com/urun-b</loc><image:loc>https://acik.com/b.jpg</image:loc></url></urlset>`, { status: 200, headers: { "content-type": "application/xml" } });
+      }
+      return new Response("not found", { status: 404 });
+    };
+    const sonuc = await ureticiSiteHaritalariniTopla({ alanAdlari: ["yasakli.com", "acik.com"], fetcher });
+    expect(sonuc.map((k) => k.u).sort()).toEqual(["https://acik.com/urun-a", "https://acik.com/urun-b"]);
+    expect(istekler.some((u) => u.includes("yasakli.com/sitemap"))).toBe(false);
+  });
+
+  it("single image sikayetinde dogrudan kaynak gorsel eslesirse yalniz o gorseli siler diger gorsel ve gorunurluk korunur", async () => {
+    const h1 = "1111111111111111111111a1";
+    const h2 = "2222222222222222222222b2";
+    const shared1 = `https://cdn.vixrex.com/_shared/products/fatura/u-${h1}.jpg`;
+    const shared2 = `https://cdn.vixrex.com/_shared/products/fatura/u-${h2}.jpg`;
+    const kaynak1 = "https://uretici.com/foto/urun-1-on.jpg";
+    const kaynak2 = "https://uretici.com/foto/urun-1-yan.jpg";
+    const mock = createAdminMock({
+      stores: [{ id: "s1", slug: "magaza", is_published: true, user_id: "u1" }],
+      products: [
+        {
+          id: "p1",
+          store_id: "s1",
+          slug: "urun-1",
+          image_urls: [shared1, shared2],
+          is_visible: true,
+          fatura_kanit: {
+            kaynakSayfa: "https://uretici.com/urun-1",
+            gorselKaynaklari: [
+              { kaynakGorsel: kaynak1, kaynakSayfa: "https://uretici.com/urun-1", depoUrl: shared1 },
+              { kaynakGorsel: kaynak2, kaynakSayfa: "https://uretici.com/urun-1", depoUrl: shared2 },
+            ],
+          },
+        },
+      ],
+      listResult: [
+        {
+          id: "req-kaynak-1",
+          tracking_code: "VXR-TLF-20261219-KYN001",
+          requester_name: "Marka Sahibi",
+          requester_role: "brand_owner",
+          requester_email: "hak@uretici.com",
+          requester_phone: "5551112233",
+          brand_name: "Uretici Marka",
+          ownership_proof: "Tescil no 999",
+          scope: "single_image",
+          target_url: kaynak1,
+          target_domain: "uretici.com",
+          target_r2_key: null,
+          good_faith_declared: true,
+          reporter_ip_hash: null,
+          status: "pending",
+          decision_note: null,
+          resolved_by_email: null,
+          affected_product_count: 0,
+          created_at: "2026-12-19T10:00:00.000Z",
+          resolved_at: null,
+        },
+      ],
+    });
+    process.env.R2_ACCOUNT_ID = "hesap1";
+    process.env.R2_ACCESS_KEY_ID = "ak";
+    process.env.R2_SECRET_ACCESS_KEY = "sk";
+    process.env.R2_BUCKET_NAME = "kova";
+    process.env.R2_PUBLIC_URL = "https://cdn.vixrex.com";
+    delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+
+    const silmeler: Array<{ url: string; method: string }> = [];
+    const fetcher = async (url: string | URL | Request, init?: RequestInit) => {
+      silmeler.push({ url: String(url), method: String(init?.method ?? "") });
+      return new Response(null, { status: 204 });
+    };
+    const { telifBasvurusuSonuclandir } = await import("@/lib/telifKalkani");
+    const sonuc = await telifBasvurusuSonuclandir(mock.admin as unknown as import("@supabase/supabase-js").SupabaseClient, {
+      requestId: "req-kaynak-1",
+      karar: "approved",
+      yoneticiEposta: "xpodiumyours@gmail.com",
+      fetcher,
+    });
+    expect(sonuc.durum).toBe("approved");
+    expect(mock.products[0].image_urls).toEqual([shared2]);
+    expect(mock.products[0].is_visible).toBe(true);
+    expect(silmeler.length).toBe(1);
+    expect(silmeler[0].url).toContain(h1);
+    expect(silmeler.some((s) => s.url.includes(h2))).toBe(false);
+  });
+
+  it("VitrinProfileView ve ProductDetailExperienceBase renderinda bagimsiz isletme sorumluluk ve tek tik telif bildirimi baglantisi uretilir", async () => {
+    vi.resetModules();
+    const React = await import("react");
+    vi.doMock("next/navigation", () => ({
+      useSearchParams: () => new URLSearchParams(""),
+    }));
+    vi.doMock("next/image", () => ({
+      __esModule: true,
+      default: (props: Record<string, unknown>) => {
+        const { fill, priority, unoptimized, sizes, ...rest } = props as Record<string, unknown>;
+        void fill; void priority; void unoptimized; void sizes;
+        return React.createElement("img", rest);
+      },
+    }));
+    vi.doMock("next/link", () => ({
+      __esModule: true,
+      default: (props: { href: string; children: React.ReactNode; scroll?: boolean }) => {
+        const { href, children, scroll, ...rest } = props;
+        void scroll;
+        return React.createElement("a", { href, ...rest }, children);
+      },
+    }));
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: VitrinProfileView } = await import("@/app/v/[slug]/VitrinProfileView");
+    const vitrinHtml = renderToStaticMarkup(
+      React.createElement(VitrinProfileView, {
+        storeName: "Test Magaza",
+        storeSlug: "test-magaza",
+        kategori: "Giyim",
+        businessType: "Butik",
+        status: "active",
+        logoUrl: null,
+        heroImage: "",
+        description: "Aciklama",
+        corporateBio: null,
+        address: "Adres",
+        phone: null,
+        phoneUrl: null,
+        email: null,
+        workingHoursToday: null,
+        workingHoursWeek: [],
+        googleBusinessLink: null,
+        publicUrl: "https://vixrex.com/v/test-magaza",
+        whatsappUrl: null,
+        instagramUrl: null,
+        mapsUrl: null,
+        mapsEmbedUrl: null,
+        isBookingEnabled: false,
+        profile: { id: "butik", label: "Butik", family: "product", sectionTitle: "Koleksiyon", heroTitle: "", heroSubtitle: "", ctaLabel: "Urun Sor", primaryActions: ["whatsapp", "maps", "website"], faq: [] },
+        collections: [],
+        productCount: 0,
+        isServiceStore: false,
+        sectionVisibility: null,
+        provinceName: null,
+        districtName: null,
+        neighborhoodName: null,
+        galleryItems: [],
+        marketplaceLinks: [],
+        articles: [],
+        catalog: null,
+      } as never),
+    );
+    expect(vitrinHtml).toContain("Bu vitrin Vixrex ile oluşturuldu");
+    expect(vitrinHtml).toContain("Ürün fiyat, stok ve satış bilgileri ilgili bağımsız işletmeye aittir; markalar kendi hak sahiplerinindir.");
+    expect(vitrinHtml).toContain("/telif-bildirimi?hedef=https%3A%2F%2Fvixrex.com%2Fv%2Ftest-magaza");
+    expect(vitrinHtml).toContain("Marka ve Hak Sahibi Bildirimi");
+
+    const { default: ProductDetailExperienceBase } = await import("@/components/ProductDetailExperienceBase");
+    const urunHtml = renderToStaticMarkup(
+      React.createElement(ProductDetailExperienceBase, {
+        product: { id: "p1", name: "Mavi Elbise", slug: "mavi-elbise", brand: "Acme Marka", price: "100 TL", priceAmount: 100, imageUrl: null, images: [], description: "", category: "Giyim", stockQuantity: 5, stockStatus: "Stokta", variants: [], badgeTag: null, oldPriceAmount: null, fulfillmentRegion: null, metadata: {} },
+        images: [],
+        storeName: "Test Magaza",
+        storeSlug: "test-magaza",
+        storeUrl: "https://vixrex.com/v/test-magaza",
+        productSlug: "mavi-elbise",
+        detailFacts: [],
+      } as never),
+    );
+    expect(urunHtml).toContain("Ürün fiyat, stok ve satış bilgileri Test Magaza işletmesine aittir; markalar kendi hak sahiplerinindir.");
+    expect(urunHtml).toContain("/telif-bildirimi?kapsam=single_image&amp;hedef=");
+    expect(urunHtml).toContain("marka=Acme%20Marka");
+    expect(urunHtml).toContain("Marka / Görsel Hak Sahibi Bildirimi");
+  });
+
 });
 

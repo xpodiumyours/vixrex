@@ -2,6 +2,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { FATURA_MAKS_RESMI_GORSEL } from "@/lib/productImagePolicy";
 import { alanAdiCikar, gorselAdaylariniSuz, kanonikUrunSayfasiUrl } from "@/lib/faturaUrunHazirlama";
 import { indirGuvenliHttpsBayti, type GorselIndirmeSecenekleri } from "@/lib/urunGorselIndir";
+import { telifEngelliKaynaklariOku } from "@/lib/telifKalkani";
 
 const ROBOTS_MAKS_BAYT = 64 * 1024;
 const SITEMAP_MAKS_BAYT = 5 * 1024 * 1024;
@@ -133,6 +134,62 @@ function urlBloklarindanUrunleriCikar(xml: string, hedefKokAlan: string): Array<
   return kayitlar;
 }
 
+export async function engelliUreticiAlanlariniOku(admin: unknown, alanAdlari: readonly string[]): Promise<Set<string>> {
+  try {
+    const kokAlanAdlari = [...new Set(alanAdlari.map((alan) => kokAlanAdi(alan)).filter(Boolean))];
+    if (kokAlanAdlari.length === 0) return new Set<string>();
+    const sonuc = await telifEngelliKaynaklariOku(admin, { alanAdlari: kokAlanAdlari });
+    return new Set([...sonuc.engelliAlanlar].map((alan) => kokAlanAdi(alan)).filter(Boolean));
+  } catch {
+    return new Set<string>();
+  }
+}
+
+export function robotsKokYasakliMi(robotsMetni: string): boolean {
+  const satirlar = robotsMetni.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const gruplar: Array<{ ajanlar: string[]; kurallar: Array<{ izin: boolean; yol: string }> }> = [];
+  let aktif: { ajanlar: string[]; kurallar: Array<{ izin: boolean; yol: string }> } | null = null;
+  let sonTur: "agent" | "rule" | null = null;
+  for (const ham of satirlar) {
+    const temiz = ham.replace(/#.*$/, "").trim();
+    if (!temiz) continue;
+    const eslesme = /^([a-zA-Z-]+)\s*:\s*(.*?)\s*$/.exec(temiz);
+    if (!eslesme) continue;
+    const anahtar = eslesme[1].toLowerCase();
+    const deger = eslesme[2];
+    if (anahtar === "user-agent") {
+      const ajan = deger.toLowerCase();
+      if (!ajan) continue;
+      if (!aktif || sonTur === "rule") {
+        aktif = { ajanlar: [], kurallar: [] };
+        gruplar.push(aktif);
+      }
+      aktif.ajanlar.push(ajan);
+      sonTur = "agent";
+      continue;
+    }
+    if (anahtar === "allow" || anahtar === "disallow") {
+      if (!aktif) continue;
+      aktif.kurallar.push({ izin: anahtar === "allow", yol: deger });
+      sonTur = "rule";
+    }
+  }
+  const hedef =
+    gruplar.find((grup) => grup.ajanlar.includes("vixrexcatalogverifier")) ||
+    gruplar.find((grup) => grup.ajanlar.includes("*"));
+  if (!hedef) return false;
+  let kokYasak = false;
+  let kokIzin = false;
+  for (const kural of hedef.kurallar) {
+    const yol = kural.yol.trim();
+    if (yol === "/") {
+      if (kural.izin) kokIzin = true;
+      else kokYasak = true;
+    }
+  }
+  return kokYasak && !kokIzin;
+}
+
 async function tekAlanAdiHaritasiniOku(
   girilenAlan: string,
   hedefKokAlan: string,
@@ -149,6 +206,7 @@ async function tekAlanAdiHaritasiniOku(
   }
   const robotsAdresleri: string[] = [];
   if (robotsMetni && !robotsMetni.slice(0, 500).toLowerCase().includes("<html")) {
+    if (robotsKokYasakliMi(robotsMetni)) return [];
     for (const satir of robotsMetni.split(/\r?\n/)) {
       const m = /^\s*sitemap\s*:\s*(\S+)\s*$/i.exec(satir);
       const gecerli = m ? ayniUreticiAlaniMi(m[1], hedefKokAlan) : null;
@@ -208,12 +266,23 @@ export async function ureticiSiteHaritalariniTopla(args: {
   alanAdlari: readonly string[];
   fetcher?: (input: string, init?: RequestInit) => Promise<Response>;
   resolveHost?: (hostname: string) => Promise<string[]>;
+  admin?: unknown;
+  engelliAlanlar?: ReadonlySet<string>;
 }): Promise<SiteHaritasiKaydi[]> {
   const kokHaritasi = new Map<string, string>();
   for (const ham of args.alanAdlari) {
     const temiz = alanAdiCikar(ham);
     const kok = kokAlanAdi(temiz);
     if (temiz && kok && !kokHaritasi.has(kok)) kokHaritasi.set(kok, temiz);
+  }
+  let engelliAlanlar = args.engelliAlanlar;
+  if (!engelliAlanlar && args.admin && kokHaritasi.size > 0) {
+    engelliAlanlar = await engelliUreticiAlanlariniOku(args.admin, [...kokHaritasi.keys()]);
+  }
+  if (engelliAlanlar && engelliAlanlar.size > 0) {
+    for (const kok of [...kokHaritasi.keys()]) {
+      if (engelliAlanlar.has(kok)) kokHaritasi.delete(kok);
+    }
   }
   if (kokHaritasi.size === 0) return [];
 

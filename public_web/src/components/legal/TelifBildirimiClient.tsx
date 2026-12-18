@@ -62,24 +62,54 @@ function tarihGoster(deger: string | null): string {
   return tarih.toLocaleString("tr-TR");
 }
 
+type AlindiOzet = {
+  takipKodu: string;
+  markaAdi: string;
+  kapsam: string;
+  hedef: string;
+  olusturulmaTarihi: string;
+  durum: string;
+  sonuclanmaTarihi?: string | null;
+  kararNotu?: string | null;
+};
+
+function baslangicParametreleri() {
+  if (typeof window === "undefined") {
+    return { kapsam: "single_image" as const, hedef: "", alan: "", marka: "", takip: "" };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const kapsamParam = params.get("kapsam");
+  const hedef = params.get("hedef") || "";
+  const alan = params.get("alan") || "";
+  const marka = params.get("marka") || "";
+  const takip = params.get("takip") || "";
+  if (kapsamParam === "entire_domain" || (alan && kapsamParam !== "single_image")) {
+    return { kapsam: "entire_domain" as const, hedef, alan, marka, takip };
+  }
+  return { kapsam: "single_image" as const, hedef, alan, marka, takip };
+}
+
 export function TelifBildirimiClient() {
+  const [baslangic] = useState(baslangicParametreleri);
   const [requesterName, setRequesterName] = useState("");
   const [requesterRole, setRequesterRole] = useState("brand_owner");
   const [requesterEmail, setRequesterEmail] = useState("");
   const [requesterPhone, setRequesterPhone] = useState("");
-  const [brandName, setBrandName] = useState("");
+  const [brandName, setBrandName] = useState(baslangic.marka);
   const [ownershipProof, setOwnershipProof] = useState("");
-  const [scope, setScope] = useState<"single_image" | "entire_domain">("single_image");
-  const [targetUrl, setTargetUrl] = useState("");
-  const [targetDomain, setTargetDomain] = useState("");
+  const [scope, setScope] = useState<"single_image" | "entire_domain">(baslangic.kapsam);
+  const [targetUrl, setTargetUrl] = useState(baslangic.kapsam === "single_image" ? baslangic.hedef : "");
+  const [targetDomain, setTargetDomain] = useState(baslangic.kapsam === "entire_domain" ? (baslangic.alan || baslangic.hedef || "") : "");
   const [goodFaithDeclared, setGoodFaithDeclared] = useState(false);
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const [formHatasi, setFormHatasi] = useState<string | null>(null);
   const [alindiTakipKodu, setAlindiTakipKodu] = useState<string | null>(null);
   const [alindiTarih, setAlindiTarih] = useState<string | null>(null);
+  const [alindiOzet, setAlindiOzet] = useState<AlindiOzet | null>(null);
+  const [kopyalandiKod, setKopyalandiKod] = useState<string | null>(null);
 
-  const [sorguKodu, setSorguKodu] = useState("");
-  const [sorguYukleniyor, setSorguYukleniyor] = useState(false);
+  const [sorguKodu, setSorguKodu] = useState(baslangic.takip);
+  const [sorguYukleniyor, setSorguYukleniyor] = useState(Boolean(baslangic.takip));
   const [sorguHatasi, setSorguHatasi] = useState<string | null>(null);
   const [sorguSonucu, setSorguSonucu] = useState<DurumSonucu | null>(null);
 
@@ -127,6 +157,49 @@ export function TelifBildirimiClient() {
       setYoneticiYukleniyor(false);
     }
   }
+
+  useEffect(() => {
+    const baslangic = baslangicParametreleri();
+    queueMicrotask(() => {
+      setBrandName(baslangic.marka);
+      setScope(baslangic.kapsam);
+      if (baslangic.kapsam === "entire_domain") {
+        setTargetDomain(baslangic.alan || baslangic.hedef || "");
+        setTargetUrl("");
+      } else {
+        setTargetUrl(baslangic.hedef);
+        setTargetDomain("");
+      }
+      if (baslangic.takip) {
+        setSorguKodu(baslangic.takip);
+        setSorguYukleniyor(true);
+      }
+    });
+    if (!baslangic.takip) return;
+    let iptal = false;
+    void (async () => {
+      try {
+        const yanit = await fetch(`/api/copyright-takedown?takipKodu=${encodeURIComponent(baslangic.takip)}`, {
+          method: "GET",
+          cache: "no-store",
+        });
+        const veri = (await yanit.json().catch(() => null)) as { basvuru?: DurumSonucu; hata?: string } | null;
+        if (iptal) return;
+        if (!yanit.ok || !veri?.basvuru) {
+          setSorguHatasi(veri?.hata || "Başvuru bulunamadı.");
+          return;
+        }
+        setSorguSonucu(veri.basvuru);
+      } catch {
+        if (!iptal) setSorguHatasi("Başvuru durumu okunamadı.");
+      } finally {
+        if (!iptal) setSorguYukleniyor(false);
+      }
+    })();
+    return () => {
+      iptal = true;
+    };
+  }, []);
 
   useEffect(() => {
     let iptal = false;
@@ -179,10 +252,62 @@ export function TelifBildirimiClient() {
     };
   }, []);
 
+  function takipBaglantisi(kod: string): string {
+    if (typeof window === "undefined") return `/telif-bildirimi?takip=${encodeURIComponent(kod)}`;
+    return `${window.location.origin}/telif-bildirimi?takip=${encodeURIComponent(kod)}`;
+  }
+
+  function tutanakMetni(ozet: AlindiOzet): string {
+    const satirlar = [
+      "Vixrex Resmî Uyar-Kaldır Başvuru ve Kayıt Tutanağı",
+      "Dayanak: 5846 Sayılı FSEK Ek Madde 4 ve 6563 Sayılı Kanun m. 9",
+      "",
+      `Takip Kodu: ${ozet.takipKodu}`,
+      `Marka Adı: ${ozet.markaAdi}`,
+      `Kapsam: ${kapsamEtiketi(ozet.kapsam)}`,
+      `Hedef: ${ozet.hedef}`,
+      `Durum: ${durumEtiketi(ozet.durum)}`,
+      `Oluşturulma: ${tarihGoster(ozet.olusturulmaTarihi)}`,
+    ];
+    if (ozet.sonuclanmaTarihi) satirlar.push(`Sonuçlanma: ${tarihGoster(ozet.sonuclanmaTarihi)}`);
+    if (ozet.kararNotu) satirlar.push(`Karar Notu: ${ozet.kararNotu}`);
+    satirlar.push(`Takip Adresi: ${takipBaglantisi(ozet.takipKodu)}`);
+    return satirlar.join("\n");
+  }
+
+  function tutanakIndir(ozet: AlindiOzet) {
+    const blob = new Blob([tutanakMetni(ozet)], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const baglanti = document.createElement("a");
+    baglanti.href = url;
+    baglanti.download = `Vixrex-Telif-Kaydi-${ozet.takipKodu}.txt`;
+    document.body.appendChild(baglanti);
+    baglanti.click();
+    document.body.removeChild(baglanti);
+    URL.revokeObjectURL(url);
+  }
+
+  async function takipBaglantisiniKopyala(kod: string) {
+    const metin = takipBaglantisi(kod);
+    try {
+      await navigator.clipboard.writeText(metin);
+    } catch {
+      const alan = document.createElement("textarea");
+      alan.value = metin;
+      document.body.appendChild(alan);
+      alan.select();
+      document.execCommand("copy");
+      document.body.removeChild(alan);
+    }
+    setKopyalandiKod(kod);
+    window.setTimeout(() => setKopyalandiKod((mevcut) => (mevcut === kod ? null : mevcut)), 2000);
+  }
+
   async function formGonder() {
     setFormHatasi(null);
     setAlindiTakipKodu(null);
     setAlindiTarih(null);
+    setAlindiOzet(null);
 
     if (!requesterName.trim()) {
       setFormHatasi("Ad soyad veya ticari unvan zorunludur.");
@@ -242,8 +367,19 @@ export function TelifBildirimiClient() {
         setFormHatasi(veri?.hata || "Başvuru gönderilemedi.");
         return;
       }
+      const hedefKaydi = scope === "entire_domain" ? targetDomain.trim() : targetUrl.trim();
+      const markaKaydi = brandName.trim();
+      const kapsamKaydi = scope;
       setAlindiTakipKodu(veri.takipKodu);
       setAlindiTarih(veri.olusturulmaTarihi ?? null);
+      setAlindiOzet({
+        takipKodu: veri.takipKodu,
+        markaAdi: markaKaydi,
+        kapsam: kapsamKaydi,
+        hedef: hedefKaydi,
+        olusturulmaTarihi: veri.olusturulmaTarihi ?? new Date().toISOString(),
+        durum: "pending",
+      });
       setRequesterName("");
       setRequesterEmail("");
       setRequesterPhone("");
@@ -434,6 +570,24 @@ export function TelifBildirimiClient() {
             <p className="mt-2 text-xs leading-relaxed text-lp-muted">
               Başvurunuz kayıt altına alındı. Doğrulama sonrası yasal süre içinde sonuçlandırılır.
             </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (alindiOzet) tutanakIndir(alindiOzet);
+                }}
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-lp-border bg-lp-bg-light px-4 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
+              >
+                Resmî Kayıt Tutanağını İndir
+              </button>
+              <button
+                type="button"
+                onClick={() => void takipBaglantisiniKopyala(alindiTakipKodu)}
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-lp-border bg-lp-bg-light px-4 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
+              >
+                {kopyalandiKod === alindiTakipKodu ? "Bağlantı Kopyalandı" : "Takip Bağlantısını Kopyala"}
+              </button>
+            </div>
           </div>
         ) : null}
 
@@ -635,6 +789,33 @@ export function TelifBildirimiClient() {
             <p className="mt-1"><span className="font-black">Oluşturulma:</span> {tarihGoster(sorguSonucu.olusturulmaTarihi)}</p>
             <p className="mt-1"><span className="font-black">Sonuçlanma:</span> {tarihGoster(sorguSonucu.sonuclanmaTarihi)}</p>
             {sorguSonucu.kararNotu ? <p className="mt-1"><span className="font-black">Not:</span> {sorguSonucu.kararNotu}</p> : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  tutanakIndir({
+                    takipKodu: sorguSonucu.takipKodu,
+                    markaAdi: sorguSonucu.markaAdi,
+                    kapsam: sorguSonucu.kapsam,
+                    hedef: alindiOzet?.takipKodu === sorguSonucu.takipKodu ? alindiOzet.hedef : "-",
+                    olusturulmaTarihi: sorguSonucu.olusturulmaTarihi,
+                    durum: sorguSonucu.durum,
+                    sonuclanmaTarihi: sorguSonucu.sonuclanmaTarihi,
+                    kararNotu: sorguSonucu.kararNotu,
+                  })
+                }
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-lp-border bg-lp-surface px-4 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
+              >
+                Resmî Kayıt Tutanağını İndir
+              </button>
+              <button
+                type="button"
+                onClick={() => void takipBaglantisiniKopyala(sorguSonucu.takipKodu)}
+                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-lp-border bg-lp-surface px-4 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
+              >
+                {kopyalandiKod === sorguSonucu.takipKodu ? "Bağlantı Kopyalandı" : "Takip Bağlantısını Kopyala"}
+              </button>
+            </div>
           </div>
         ) : null}
       </section>

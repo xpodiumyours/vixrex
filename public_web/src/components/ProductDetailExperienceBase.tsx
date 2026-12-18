@@ -31,6 +31,7 @@ import {
   type ProductQuickFact,
 } from "@/lib/productCardPresentation";
 import { normalizeProductMetadata } from "@/lib/productRichData";
+import { buildSiteUrl } from "@/lib/siteUrl";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 
 export { formatVariantPrice, stockTone } from "@/components/ProductSurfaceShared";
@@ -246,6 +247,9 @@ export default function ProductDetailExperience({
     whatsappUrl,
     selectedVariantText,
   );
+  const urunTamAdresi = buildSiteUrl(`/v/${encodeURIComponent(storeSlug)}/urun/${encodeURIComponent(productSlug)}`);
+  const markaTemiz = String(product.brand || "").trim();
+  const hakSahibiHref = `/telif-bildirimi?kapsam=single_image&hedef=${encodeURIComponent(urunTamAdresi)}${markaTemiz ? `&marka=${encodeURIComponent(markaTemiz)}` : ""}`;
 
   return (
     <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-4 py-6 text-[#F7FBFF] sm:px-6 sm:py-8">
@@ -412,6 +416,12 @@ export default function ProductDetailExperience({
               </div>
             </ProductInfoBody>
           </aside>
+        </div>
+        <div className="mb-36 mt-6 flex flex-col items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-center text-[11px] text-slate-400 sm:mb-12 sm:flex-row sm:text-left">
+          <p>{`Ürün fiyat, stok ve satış bilgileri ${storeName} işletmesine aittir; markalar kendi hak sahiplerinindir.`}</p>
+          <Link href={hakSahibiHref} className="shrink-0 font-extrabold text-blue-400 transition hover:text-blue-300">
+            Marka / Görsel Hak Sahibi Bildirimi →
+          </Link>
         </div>
       </section>
     </main>
