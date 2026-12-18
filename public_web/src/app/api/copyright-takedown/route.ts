@@ -72,8 +72,16 @@ async function bearerKullanicisi(request: NextRequest): Promise<AdminUser | null
   });
 
   const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user?.email) return null;
-  return { id: data.user.id, email: data.user.email };
+  if (error || !data.user) return null;
+  const kullanici = data.user;
+  if (!kullanici.email || !kullanici.email_confirmed_at) return null;
+  const appMetadata = kullanici.app_metadata;
+  const googleSaglayici =
+    appMetadata?.provider === "google" ||
+    (Array.isArray(appMetadata?.providers) && appMetadata.providers.includes("google")) ||
+    (Array.isArray(kullanici.identities) && kullanici.identities.some((kimlik) => kimlik?.provider === "google"));
+  if (!googleSaglayici) return null;
+  return { id: kullanici.id, email: kullanici.email };
 }
 
 function genelDurumOzeti(kayit: Record<string, unknown>) {

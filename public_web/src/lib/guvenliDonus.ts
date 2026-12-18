@@ -24,6 +24,7 @@ const ALLOWLIST_EXACT = new Set<string>([
   "/kayit",
   "/legal",
   "/privacy",
+  "/telif-bildirimi",
 ]);
 
 export function guvenliDonusYolu(aday: string | null): string {

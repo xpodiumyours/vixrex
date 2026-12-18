@@ -503,7 +503,7 @@ describe("telif kalkani", () => {
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
     vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-    const getUser = vi.fn(async () => ({ data: { user: { id: "admin-1", email: "xpodiumyours@gmail.com" } }, error: null }));
+    const getUser = vi.fn(async () => ({ data: { user: { id: "admin-1", email: "xpodiumyours@gmail.com", email_confirmed_at: "2026-12-18T10:00:00.000Z", app_metadata: { provider: "google" } } }, error: null }));
     vi.doMock("@supabase/supabase-js", () => ({
       createClient: () => ({ auth: { getUser } }),
     }));
@@ -548,7 +548,7 @@ describe("telif kalkani", () => {
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
     vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-    const getUser = vi.fn(async () => ({ data: { user: { id: "u-1", email: "normal@ornek.com" } }, error: null }));
+    const getUser = vi.fn(async () => ({ data: { user: { id: "u-1", email: "normal@ornek.com", email_confirmed_at: "2026-12-18T10:00:00.000Z", app_metadata: { provider: "google" } } }, error: null }));
     vi.doMock("@supabase/supabase-js", () => ({
       createClient: () => ({ auth: { getUser } }),
     }));
@@ -1474,6 +1474,80 @@ describe("telif kalkani", () => {
     expect(sonuc.altyapiSorunu).toBe(false);
     expect(fetchCagrilari.length).toBe(0);
     expect(cozCagrilari.length).toBe(0);
+  });
+
+  it("Google saglayicisi olmayan veya email_confirmed_at bos kullanicida yonetici yetkisi verilmez", async () => {
+    const mock = createAdminMock();
+    vi.doMock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => mock.admin }));
+    vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+    let kullanici: Record<string, unknown> = {
+      id: "u-google-yok",
+      email: "xpodiumyours@gmail.com",
+      email_confirmed_at: "2026-12-18T10:00:00.000Z",
+      app_metadata: { provider: "email", providers: ["email"] },
+      identities: [{ provider: "email" }],
+    };
+    const getUser = vi.fn(async () => ({ data: { user: kullanici }, error: null }));
+    vi.doMock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: { getUser } }) }));
+
+    const { GET, PATCH } = await import("@/app/api/copyright-takedown/route");
+
+    const getYanit = await GET(
+      new NextRequest("https://vixrex.com/api/copyright-takedown", { headers: { Authorization: "Bearer token-1" } }),
+    );
+    const getSonuc = await readJson(getYanit);
+    expect(getSonuc.status).toBe(400);
+    expect(getSonuc.body.yonetici).toBeUndefined();
+    expect(getSonuc.body.basvurular).toBeUndefined();
+
+    const patchYanit = await PATCH(
+      jsonRequest(
+        "https://vixrex.com/api/copyright-takedown",
+        "PATCH",
+        { requestId: "req-1", karar: "approved" },
+        { Authorization: "Bearer token-1" },
+      ) as unknown as NextRequest,
+    );
+    const patchSonuc = await readJson(patchYanit);
+    expect(patchSonuc.status).toBe(401);
+    expect(mock.updates.filter((u) => u.table === "copyright_takedown_requests").length).toBe(0);
+
+    kullanici = {
+      id: "u-onaysiz",
+      email: "xpodiumyours@gmail.com",
+      email_confirmed_at: "",
+      app_metadata: { provider: "google", providers: ["google"] },
+    };
+
+    const getBosYanit = await GET(
+      new NextRequest("https://vixrex.com/api/copyright-takedown", { headers: { Authorization: "Bearer token-2" } }),
+    );
+    const getBosSonuc = await readJson(getBosYanit);
+    expect(getBosSonuc.status).toBe(400);
+    expect(getBosSonuc.body.yonetici).toBeUndefined();
+
+    const patchBosYanit = await PATCH(
+      jsonRequest(
+        "https://vixrex.com/api/copyright-takedown",
+        "PATCH",
+        { requestId: "req-1", karar: "approved" },
+        { Authorization: "Bearer token-2" },
+      ) as unknown as NextRequest,
+    );
+    const patchBosSonuc = await readJson(patchBosYanit);
+    expect(patchBosSonuc.status).toBe(401);
+    expect(mock.updates.filter((u) => u.table === "copyright_takedown_requests").length).toBe(0);
+  });
+
+  it("guvenliDonusYolu /telif-bildirimi hedefini korur, dis adresi /app adresine duser", async () => {
+    const { guvenliDonusYolu } = await import("@/lib/guvenliDonus");
+    expect(guvenliDonusYolu("/telif-bildirimi")).toBe("/telif-bildirimi");
+    expect(guvenliDonusYolu("/telif-bildirimi?takip=VXR-TLF-1")).toBe("/telif-bildirimi?takip=VXR-TLF-1");
+    expect(guvenliDonusYolu("https://kotu.example/telif-bildirimi")).toBe("/app");
+    expect(guvenliDonusYolu(null)).toBe("/app");
   });
 });
 

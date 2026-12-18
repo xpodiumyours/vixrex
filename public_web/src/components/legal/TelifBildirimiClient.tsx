@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -203,8 +204,12 @@ export function TelifBildirimiClient() {
       setFormHatasi("Hak sahipliği beyanı zorunludur.");
       return;
     }
-    if (!targetUrl.trim()) {
-      setFormHatasi("Hedef bağlantı veya alan adı zorunludur.");
+    if (scope === "single_image" && !targetUrl.trim()) {
+      setFormHatasi("Ürün veya görsel bağlantısı zorunludur.");
+      return;
+    }
+    if (scope === "entire_domain" && !targetDomain.trim()) {
+      setFormHatasi("Üretici alan adı zorunludur.");
       return;
     }
     if (!goodFaithDeclared) {
@@ -225,8 +230,8 @@ export function TelifBildirimiClient() {
           brandName,
           ownershipProof,
           scope,
-          targetUrl,
-          targetDomain: scope === "entire_domain" ? targetDomain || targetUrl : "",
+          targetUrl: scope === "entire_domain" ? targetDomain : targetUrl,
+          targetDomain: scope === "entire_domain" ? targetDomain : "",
           goodFaithDeclared,
         }),
       });
@@ -539,33 +544,35 @@ export function TelifBildirimiClient() {
               ))}
             </select>
           </div>
-          <div>
-            <label htmlFor="telif-alan-adi" className="block text-xs font-black uppercase tracking-wide text-lp-muted">
-              Üretici Alan Adı {scope === "entire_domain" ? "*" : "(İsteğe Bağlı)"}
-            </label>
-            <input
-              id="telif-alan-adi"
-              type="text"
-              value={targetDomain}
-              onChange={(e) => setTargetDomain(e.target.value)}
-              placeholder="ornekmarka.com"
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-lp-border bg-lp-bg-light px-3.5 text-sm font-semibold text-lp-text outline-none focus:border-lp-primary"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="telif-hedef" className="block text-xs font-black uppercase tracking-wide text-lp-muted">
-            Hedef Bağlantı veya Alan Adı *
-          </label>
-          <input
-            id="telif-hedef"
-            type="text"
-            value={targetUrl}
-            onChange={(e) => setTargetUrl(e.target.value)}
-            placeholder="https://vixrex.com/v/ornek/urun/ornek-urun veya https://ornekmarka.com/urun"
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-lp-border bg-lp-bg-light px-3.5 text-sm font-semibold text-lp-text outline-none focus:border-lp-primary"
-          />
+          {scope === "entire_domain" ? (
+            <div>
+              <label htmlFor="telif-alan-adi" className="block text-xs font-black uppercase tracking-wide text-lp-muted">
+                Üretici Alan Adı *
+              </label>
+              <input
+                id="telif-alan-adi"
+                type="text"
+                value={targetDomain}
+                onChange={(e) => setTargetDomain(e.target.value)}
+                placeholder="ornekmarka.com"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-lp-border bg-lp-bg-light px-3.5 text-sm font-semibold text-lp-text outline-none focus:border-lp-primary"
+              />
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="telif-hedef" className="block text-xs font-black uppercase tracking-wide text-lp-muted">
+                Ürün veya Görsel Bağlantısı *
+              </label>
+              <input
+                id="telif-hedef"
+                type="text"
+                value={targetUrl}
+                onChange={(e) => setTargetUrl(e.target.value)}
+                placeholder="https://vixrex.com/v/ornek/urun/ornek-urun veya https://ornekmarka.com/urun"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-lp-border bg-lp-bg-light px-3.5 text-sm font-semibold text-lp-text outline-none focus:border-lp-primary"
+              />
+            </div>
+          )}
         </div>
 
         <label className="flex items-start gap-3 rounded-xl border border-lp-border bg-lp-bg-light p-3.5 text-xs leading-relaxed text-lp-muted">
@@ -631,6 +638,14 @@ export function TelifBildirimiClient() {
           </div>
         ) : null}
       </section>
+
+      {!yoneticiYukleniyor && !yonetici ? (
+        <p className="text-center text-xs text-lp-muted">
+          <Link href="/giris?next=/telif-bildirimi" className="font-black text-lp-primary underline">
+            Yönetici Girişi
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }
