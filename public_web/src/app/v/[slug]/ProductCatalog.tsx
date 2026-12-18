@@ -133,6 +133,29 @@ function stockTone(stockStatus: string | undefined) {
   };
 }
 
+function markaEslesir(product: CatalogProduct, markaSlug: string): boolean {
+  return !markaSlug || turkceSeoSlug(String(product.brand || "")) === markaSlug;
+}
+
+function kategoriEslesir(product: CatalogProduct, kategoriId: string): boolean {
+  return (
+    !kategoriId ||
+    product.categoryId === kategoriId ||
+    kategoriBirlestir(String(product.category || "")).anahtar === kategoriId
+  );
+}
+
+function sorguEslesir(product: CatalogProduct, sorgu: string): boolean {
+  if (!sorgu) return true;
+  const q = sorgu.toLowerCase();
+  return (
+    product.name.toLowerCase().includes(q) ||
+    Boolean(product.description?.toLowerCase().includes(q)) ||
+    Boolean(product.category?.toLowerCase().includes(q)) ||
+    Boolean(product.brand?.toLowerCase().includes(q))
+  );
+}
+
 export function CatalogProductImage(props: {
   src: string | null;
   alt: string;
@@ -776,27 +799,33 @@ export default function ProductCatalog({
     return Array.from(gruplar.values());
   }, [categoryMap]);
 
-  const filteredProducts = useMemo(() => {
+  const temelUrunler = useMemo(() => {
     return products.filter((product) => {
       if (!isOwnerSession && !isPublicCatalogProduct(product)) return false;
       if (isOwnerSession && !String(product.name || "").trim()) return false;
-      if (
-        currentCategory &&
-        product.categoryId !== currentCategory &&
-        kategoriBirlestir(String(product.category || "")).anahtar !== currentCategory
-      ) return false;
-      if (currentQuery) {
-        const q = currentQuery.toLowerCase();
-        const matchName = product.name.toLowerCase().includes(q);
-        const matchDesc = product.description?.toLowerCase().includes(q) || false;
-        const matchCat = product.category?.toLowerCase().includes(q) || false;
-        const matchBrand = product.brand?.toLowerCase().includes(q) || false;
-        if (!matchName && !matchDesc && !matchCat && !matchBrand) return false;
-      }
-            if (currentBrand && turkceSeoSlug(String(product.brand || "")) !== currentBrand) return false;
+      if (!markaEslesir(product, currentBrand)) return false;
       return true;
     });
-  }, [products, currentCategory, currentQuery, currentBrand, isOwnerSession]);
+  }, [products, currentBrand, isOwnerSession]);
+
+  const filteredProducts = useMemo(() => {
+    return temelUrunler.filter(
+      (product) =>
+        kategoriEslesir(product, currentCategory) &&
+        sorguEslesir(product, currentQuery),
+    );
+  }, [temelUrunler, currentCategory, currentQuery]);
+
+  const kategoriSayilari = useMemo(() => {
+    const sayilar = new Map<string, number>();
+    for (const cat of birlesikCipler) {
+      sayilar.set(
+        cat.id,
+        temelUrunler.filter((product) => kategoriEslesir(product, cat.id)).length,
+      );
+    }
+    return sayilar;
+  }, [birlesikCipler, temelUrunler]);
 
   const totalCount = filteredProducts.length;
   useEffect(() => {
@@ -868,7 +897,7 @@ export default function ProductCatalog({
   return (
     <section className="@container/katalog">
       {birlesikCipler.length > 1 && (
-        <div className="vitrin-drag vitrin-no-scrollbar mb-4 flex items-center gap-2.5 overflow-x-auto pb-1 pr-6 scrollbar-none">
+        <div className="vitrin-drag vitrin-no-scrollbar mb-3 flex items-center gap-2.5 overflow-x-auto pb-1 pr-6 scrollbar-none">
           <Link
             href={buildCategoryUrl("")}
             scroll={false}
@@ -879,7 +908,7 @@ export default function ProductCatalog({
                 : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 shadow-sm backdrop-blur-xl hover:border-blue-500/30 hover:text-white"
             }`}
           >
-            Tümü
+            Tümü<span className="ml-1.5 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">{temelUrunler.length}</span>
           </Link>
           {birlesikCipler.map((cat) => (
             <Link
@@ -893,7 +922,7 @@ export default function ProductCatalog({
                   : "border border-blue-500/15 bg-slate-900/60 font-semibold text-slate-300 shadow-sm backdrop-blur-xl hover:border-blue-500/30 hover:text-white"
               }`}
             >
-              {cat.name}
+              {cat.name}<span className="ml-1.5 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">{kategoriSayilari.get(cat.id) ?? 0}</span>
             </Link>
           ))}
         </div>
