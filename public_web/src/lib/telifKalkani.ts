@@ -916,9 +916,38 @@ export async function telifBasvurusuSonuclandir(
           }
         }
       } else if (!hedefUrun && hedefNormalizeUrl && !hedefHashBilgisi && dogrudanUrlEslesmesi) {
+        const spesifikGorseller = new Set<string>();
         for (const url of imageUrls) {
-          if (yonetilenPaylasimliGorselMi(url)) {
+          if (ayniUrlMi(url, hedefNormalizeUrl) && yonetilenPaylasimliGorselMi(url)) {
+            spesifikGorseller.add(url);
+          }
+        }
+        if (urun.fatura_kanit && typeof urun.fatura_kanit === "object" && !Array.isArray(urun.fatura_kanit)) {
+          const kanit = urun.fatura_kanit as Record<string, unknown>;
+          if (Array.isArray(kanit.gorselKaynaklari)) {
+            for (const kaynak of kanit.gorselKaynaklari) {
+              if (!kaynak || typeof kaynak !== "object") continue;
+              const satir = kaynak as Record<string, unknown>;
+              const kaynakEslesmesi = ayniUrlMi(satir.kaynakGorsel, hedefNormalizeUrl) || ayniUrlMi(satir.kaynakSayfa, hedefNormalizeUrl);
+              if (!kaynakEslesmesi) continue;
+              const depoUrl = temizMetin(satir.depoUrl);
+              if (!depoUrl) continue;
+              const eslesenDepo = imageUrls.find((url) => ayniUrlMi(url, depoUrl) || url === depoUrl);
+              if (eslesenDepo && yonetilenPaylasimliGorselMi(eslesenDepo)) {
+                spesifikGorseller.add(eslesenDepo);
+              }
+            }
+          }
+        }
+        if (spesifikGorseller.size > 0) {
+          for (const url of spesifikGorseller) {
             kaldirilacaklar.add(url);
+          }
+        } else {
+          for (const url of imageUrls) {
+            if (yonetilenPaylasimliGorselMi(url)) {
+              kaldirilacaklar.add(url);
+            }
           }
         }
       } else {
