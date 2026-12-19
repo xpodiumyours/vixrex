@@ -35,6 +35,7 @@ import {
 import { editableProps } from "@/lib/vitrinEditableProps";
 import { heroActions } from "@/lib/vitrinHeroActions";
 import { normalizeExternalUrl } from "@/lib/products";
+import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import {
   TrackedWhatsAppLink,
   trackWhatsAppClick,
@@ -311,6 +312,9 @@ export default function VitrinProfileView({
   }, [storeSlug]);
 
   const displayAddress = normalizeAddressDisplay(address);
+  const displayDescription = literalKacislariMetneDonustur(String(description || ""))
+    .replace(/\s+/g, " ")
+    .trim();
   const yerelIlceSlug = districtName?.trim() ? turkceSeoSlug(districtName) : "";
   const districtProvinceLabel = (neighborhoodName || districtName || provinceName)
       ? [neighborhoodName, districtName, provinceName].filter(Boolean).join(", ")
@@ -326,9 +330,13 @@ export default function VitrinProfileView({
     ? instagramUrl.replace(/^https?:\/\/(www\.)?instagram\.com\/?/i, "").replace(/\/+$/, "").split(/[/?#]/)[0] || ""
     : "";
   const instagramKullaniciAdi = instagramHam ? `@${instagramHam}` : null;
-  const aboutTitle = String(aboutSection?.title || "").trim();
-  const aboutKicker = String(aboutSection?.kicker || "").trim();
-  const aboutBody = String(aboutSection?.body || "").trim();
+  const aboutTitle = literalKacislariMetneDonustur(String(aboutSection?.title || ""))
+    .replace(/\s+/g, " ")
+    .trim();
+  const aboutKicker = literalKacislariMetneDonustur(String(aboutSection?.kicker || ""))
+    .replace(/\s+/g, " ")
+    .trim();
+  const aboutBody = literalKacislariMetneDonustur(String(aboutSection?.body || "")).trim();
   const aboutImageUrl = String(aboutSection?.imageUrl || "").trim();
   const heroImageKirpilmis = String(heroImage || "").trim();
   const heroIzinliMi = gorselAdresiIzinliMi(heroImageKirpilmis);
@@ -336,9 +344,17 @@ export default function VitrinProfileView({
     .split(/\n+/)
     .map((part) => part.trim())
     .filter(Boolean);
-  const aboutValues = (aboutSection?.values || []).filter(
-    (value) => value.title.trim() && value.description.trim()
-  );
+  const aboutValues = (aboutSection?.values || [])
+    .map((value) => ({
+      ...value,
+      title: literalKacislariMetneDonustur(String(value.title || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
+      description: literalKacislariMetneDonustur(String(value.description || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
+    }))
+    .filter((value) => value.title && value.description);
   const showAbout = bolumGorunur(
     "about",
     Boolean(aboutTitle) && (aboutParagraphs.length > 0 || aboutValues.length > 0),
@@ -644,12 +660,12 @@ export default function VitrinProfileView({
               </div>
             </div>
 
-            {description.trim() && (
+            {displayDescription && (
               <p
                 {...editableProps("kisaTanitim", ownerMode)}
                 className="text-slate-300 text-sm sm:text-base lg:text-[15px] max-w-xl mb-4 leading-relaxed line-clamp-2 lg:line-clamp-4 lg:max-w-2xl"
               >
-                {description}
+                {displayDescription}
               </p>
             )}
 

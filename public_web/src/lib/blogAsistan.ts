@@ -1,4 +1,5 @@
 import sanitizeHtmlLib from "sanitize-html";
+import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import {
   BLOG_YAYIN_ESIGI,
   blogSeoAnalizi,
@@ -146,7 +147,7 @@ function blogAsistanModeli(): string {
 
 function tekSatir(deger: unknown): string {
   if (typeof deger !== "string") return "";
-  return deger.trim().replace(/\s+/g, " ");
+  return literalKacislariMetneDonustur(deger).trim().replace(/\s+/g, " ");
 }
 
 function turkceKatla(deger: string): string {
@@ -266,7 +267,7 @@ function taslakHtmlTemizle(
   storeSlug: string,
   gecerliUrunSluglari: ReadonlySet<string>,
 ): string | null {
-  const ham = hamHtml.trim();
+  const ham = literalKacislariMetneDonustur(hamHtml).trim();
   if (!ham) return null;
   if (/<h1[\s>]/i.test(ham)) return null;
   if (/(?:^|\n)\s*#{1,6}\s+\S/.test(ham)) return null;

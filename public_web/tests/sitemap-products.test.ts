@@ -29,6 +29,7 @@ type QueryResult = {
 type QueryBuilder = {
   select: ReturnType<typeof vi.fn>;
   eq: ReturnType<typeof vi.fn>;
+  range: ReturnType<typeof vi.fn>;
   then: PromiseLike<QueryResult>["then"];
 };
 
@@ -37,6 +38,7 @@ function createQueryBuilder(data: unknown[]): QueryBuilder {
   const builder = {} as QueryBuilder;
   builder.select = vi.fn(() => builder);
   builder.eq = vi.fn(() => builder);
+  builder.range = vi.fn(() => builder);
   builder.then = (onFulfilled, onRejected) =>
     Promise.resolve(result).then(onFulfilled, onRejected);
   return builder;
@@ -50,12 +52,20 @@ describe("GET /sitemap.xml product URLs", () => {
     productQuery = createQueryBuilder([
       {
         store_id: "store-1",
-        slug: "iliski-urun",
+        slug: "gorselli-urun",
+        image_urls: ["https://cdn.vixrex.test/gorselli.jpg"],
         updated_at: "2026-08-20T11:30:00.000Z",
+      },
+      {
+        store_id: "store-1",
+        slug: "gorselsiz-urun",
+        image_urls: [],
+        updated_at: "2026-08-20T11:31:00.000Z",
       },
       {
         store_id: "unpublished-store",
         slug: "gizli-urun",
+        image_urls: ["https://cdn.vixrex.test/gizli.jpg"],
         updated_at: "2026-08-20T12:00:00.000Z",
       },
     ]);
@@ -76,8 +86,8 @@ describe("GET /sitemap.xml product URLs", () => {
     mocks.from.mockImplementation((table: string) => queries[table]);
   });
 
-  it("reads the relational products table and lists only products of published stores", async () => {
-    const response = await GET();
+  it("reads the relational products table and lists only imageful visible products of published stores", async () => {
+    const response = await GET(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);
@@ -85,9 +95,10 @@ describe("GET /sitemap.xml product URLs", () => {
     expect(productQuery.eq).toHaveBeenCalledWith("is_active", true);
     expect(productQuery.eq).toHaveBeenCalledWith("is_visible", true);
     expect(xml).toContain(
-      "<loc>https://vixrex.test/v/ornek-magaza/urun/iliski-urun</loc>",
+      "<loc>https://vixrex.test/v/ornek-magaza/urun/gorselli-urun</loc>",
     );
     expect(xml).toContain("<lastmod>2026-08-20T11:30:00.000Z</lastmod>");
+    expect(xml).not.toContain("gorselsiz-urun");
     expect(xml).not.toContain("gizli-urun");
   });
 
@@ -130,7 +141,7 @@ describe("GET /sitemap.xml product URLs", () => {
 
     mocks.from.mockImplementation((table: string) => queries[table]);
 
-    const response = await GET();
+    const response = await GET(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);
@@ -196,16 +207,14 @@ describe("GET /sitemap.xml product URLs", () => {
 
     mocks.from.mockImplementation((table: string) => queries[table]);
 
-    const response = await GET();
+    const response = await GET(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);
     expect(xml).toContain(
       "<loc>https://vixrex.test/v/ornek-magaza/urun/karisik-gorsel</loc>",
     );
-    expect(xml).toContain(
-      "<loc>https://vixrex.test/v/ornek-magaza/urun/tamami-gecersiz</loc>",
-    );
+    expect(xml).not.toContain("tamami-gecersiz");
     expect(xml).toContain(
       "<image:loc>https://cdn.vixrex.test/gecerli.jpg</image:loc>",
     );
@@ -216,5 +225,37 @@ describe("GET /sitemap.xml product URLs", () => {
     expect(xml).not.toContain("/local/path.jpg");
     expect(xml).not.toContain("yalniz-http.jpg");
     expect(xml).not.toContain("<image:loc>https://</image:loc>");
+  });
+
+  it("statik sayfalarda deterministik lastmod kullanir ve blog URL'lerini gercek tarihlerle ekler", async () => {
+    const queries: Record<string, QueryBuilder> = {
+      stores: createQueryBuilder([]),
+      store_articles: createQueryBuilder([]),
+      products: createQueryBuilder([]),
+    };
+    mocks.from.mockImplementation((table: string) => queries[table]);
+
+    const response1 = await GET(new Request("https://vixrex.test/sitemap.xml"));
+    const xml1 = await response1.text();
+    const response2 = await GET(new Request("https://vixrex.test/sitemap.xml"));
+    const xml2 = await response2.text();
+
+    expect(xml1).toContain("<loc>https://vixrex.test/</loc>");
+    expect(xml1).toContain("<loc>https://vixrex.test/kesfet</loc>");
+    expect(xml1).toContain("<loc>https://vixrex.test/yardim</loc>");
+    expect(xml1).toContain("<loc>https://vixrex.test/blog</loc>");
+    expect(xml1).toContain("<loc>https://vixrex.test/blog/esnaf-dijital-vitrin-rehberi</loc>");
+    expect(xml1).toContain("<loc>https://vixrex.test/blog/yerel-magaza-stogu-nasil-bulunur</loc>");
+    expect(xml1).toContain("<loc>https://vixrex.test/blog/rafta-2-saat-ayirtma-nasil-calisir</loc>");
+    expect(xml1).toContain("<loc>https://vixrex.test/blog/marka-urunlerinde-resmi-gorsel-guvencesi</loc>");
+    expect(xml1).toContain("<lastmod>2026-09-15T00:00:00.000Z</lastmod>");
+    expect(xml1).not.toContain("<loc>https://vixrex.test/blog/dijital-vitrin-hazirlik-listesi</loc>");
+
+    const homeBlock = xml1.split("<loc>https://vixrex.test/</loc>")[1].split("</url>")[0];
+    expect(homeBlock).toContain("<lastmod>2026-09-15T00:00:00.000Z</lastmod>");
+    const blogBlock = xml1.split("<loc>https://vixrex.test/blog/esnaf-dijital-vitrin-rehberi</loc>")[1].split("</url>")[0];
+    expect(blogBlock).toContain("<lastmod>2026-09-15T00:00:00.000Z</lastmod>");
+
+    expect(xml1).toBe(xml2);
   });
 });

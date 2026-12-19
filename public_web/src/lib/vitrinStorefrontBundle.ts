@@ -23,6 +23,8 @@ import {
 import { resolveVitrinProfile } from "@/lib/vitrinProfile";
 import { normalizeProductMetadata } from "@/lib/productRichData";
 import { vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
+import { literalKacislariMetneDonustur } from "@/lib/sanitize";
+import { magazaJsonLdMarkaRafiniZenginlestir, storeDescriptionFallback } from "@/lib/kurumsalDeterministicSeoGeo";
 import {
   PUBLIC_STORE_SELECT,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
@@ -296,7 +298,14 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
       ? `${magazaAdi} | ${ilceAdi} ${uzmanlik} - Vixrex`
       : `${magazaAdi} | ${ilceAdi} Mağazası - Vixrex`;
   const description =
-    store.description || store.corporate_bio || `${store.name} Dijital Vitrini`;
+    literalKacislariMetneDonustur(
+      store.description ||
+        storeDescriptionFallback(store, []) ||
+        store.corporate_bio ||
+        `${store.name} Dijital Vitrini`,
+    )
+      .replace(/\s+/g, " ")
+      .trim();
   const image = store.shelf_image_url || store.logo_url || "";
   const canonicalPath = `/v/${store.slug}`;
   const canonicalUrl = buildSiteUrl(canonicalPath);
@@ -345,8 +354,12 @@ export async function buildVitrinRenderModel(args: {
   )
     .map((item) => ({
       id: String(item.id || ""),
-      question: String(item.question || "").trim(),
-      answer: String(item.answer || "").trim(),
+      question: literalKacislariMetneDonustur(String(item.question || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
+      answer: literalKacislariMetneDonustur(String(item.answer || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
     }))
     .filter((item) => item.question && item.answer);
   const aboutValues = safeParseJson<{ id?: string; title?: string; description?: string }>(
@@ -354,14 +367,22 @@ export async function buildVitrinRenderModel(args: {
   )
     .map((item) => ({
       id: String(item.id || ""),
-      title: String(item.title || "").trim(),
-      description: String(item.description || "").trim(),
+      title: literalKacislariMetneDonustur(String(item.title || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
+      description: literalKacislariMetneDonustur(String(item.description || ""))
+        .replace(/\s+/g, " ")
+        .trim(),
     }))
     .filter((item) => item.title && item.description);
   const aboutSection = {
-    kicker: String(store.about_kicker || "").trim(),
-    title: String(store.about_title || "").trim(),
-    body: String(store.corporate_bio || "").trim(),
+    kicker: literalKacislariMetneDonustur(String(store.about_kicker || ""))
+      .replace(/\s+/g, " ")
+      .trim(),
+    title: literalKacislariMetneDonustur(String(store.about_title || ""))
+      .replace(/\s+/g, " ")
+      .trim(),
+    body: literalKacislariMetneDonustur(String(store.corporate_bio || "")).trim(),
     imageUrl: String(store.about_image_url || "").trim(),
     values: aboutValues,
   };
@@ -370,7 +391,9 @@ export async function buildVitrinRenderModel(args: {
       .map((item) => ({
         id: item.id,
         imageUrl: String(item.imageUrl || "").trim(),
-        title: String(item.title || "").trim(),
+        title: literalKacislariMetneDonustur(String(item.title || ""))
+          .replace(/\s+/g, " ")
+          .trim(),
       }))
       .filter((item) => item.imageUrl),
   };
@@ -392,7 +415,9 @@ export async function buildVitrinRenderModel(args: {
   const displayEmail = String(store.email || "").trim();
   const displayHeroBadge = ownerTemplatePreview
     ? "ÖRNEK GÖRÜNÜM · DOKUNUP DEĞİŞTİR"
-    : String(store.hero_badge || "").trim();
+    : literalKacislariMetneDonustur(String(store.hero_badge || ""))
+        .replace(/\s+/g, " ")
+        .trim();
   const phoneDigitsForSchema = phoneDigits || whatsappDigits;
   const instagramValue = String(store.instagram || "").trim();
   const instagramUrl = (() => {
@@ -434,10 +459,23 @@ export async function buildVitrinRenderModel(args: {
   });
   const vitrinProfile = resolveVitrinProfile(store.kategori, store.business_type);
   const vitrinCopy = getVitrinCopy(vitrinProfile.id);
-  const displayDescription =
+  const markaRafi = vitrinMarkaRafiniCikar(
+    visibleProducts.map((p) => ({
+      id: String(p.id ?? ""),
+      slug: String(p.slug ?? ""),
+      name: p.name,
+      brand: p.brand ?? null,
+      source_type: p.source ?? null,
+    })),
+  );
+  const displayDescription = literalKacislariMetneDonustur(
     store.description ||
-    store.corporate_bio ||
-    vitrinCopy.defaultBio(store.name);
+      storeDescriptionFallback(store, markaRafi) ||
+      store.corporate_bio ||
+      vitrinCopy.defaultBio(store.name),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
   const displayAddress = normalizeAddressDisplay(store.address);
 
   const categoryLower = (store.kategori || "").toLowerCase();
@@ -486,11 +524,31 @@ export async function buildVitrinRenderModel(args: {
     ? toOpeningHoursSpecification(weekMap)
     : undefined;
 
-  const schemaDescription =
-    store.description?.trim() || store.corporate_bio?.trim() || "";
+  const schemaDescription = literalKacislariMetneDonustur(
+    store.description?.trim() || store.corporate_bio?.trim() || "",
+  )
+    .replace(/\s+/g, " ")
+    .trim();
   const schemaImage =
     store.shelf_image_url?.trim() || store.logo_url?.trim() || "";
   const schemaLogo = store.logo_url?.trim() || "";
+  const schemaEmail = displayEmail.includes("@") ? displayEmail : "";
+  const schemaSameAs = [instagramUrl, googleBusinessUrl].filter(
+    (value): value is string => typeof value === "string" && /^https?:\/\//i.test(value),
+  );
+  const schemaAreaServed = [store.district_name, store.province_name]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean)
+    .join(", ");
+  const markaZenginlestirme = magazaJsonLdMarkaRafiniZenginlestir(
+    markaRafi.map((m) => ({ marka: m.marka, urunSayisi: m.urunSayisi })),
+    publicUrl,
+  );
+  const jsonLdMarkalar = markaRafi
+    .slice(0, 12)
+    .map((m) => m.marka)
+    .filter(Boolean)
+    .map((name) => ({ "@type": "Brand" as const, name }));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -504,6 +562,8 @@ export async function buildVitrinRenderModel(args: {
         ...(schemaImage ? { image: schemaImage } : {}),
         ...(schemaLogo ? { logo: schemaLogo } : {}),
         telephone: phoneDigitsForSchema ? `+${phoneDigitsForSchema}` : undefined,
+        ...(schemaEmail ? { email: schemaEmail } : {}),
+        ...(schemaSameAs.length > 0 ? { sameAs: schemaSameAs } : {}),
         url: publicUrl,
         address:
           hasPhysicalLocation || store.address || store.district_name || store.province_name
@@ -526,6 +586,23 @@ export async function buildVitrinRenderModel(args: {
           : undefined,
         hasMap: canonicalStoreMapUrl || undefined,
         openingHoursSpecification: openingHoursSpecification,
+        ...(schemaAreaServed ? { areaServed: schemaAreaServed } : {}),
+        ...(phoneDigitsForSchema || schemaEmail
+          ? {
+              contactPoint: {
+                "@type": "ContactPoint",
+                contactType: "customer support",
+                ...(phoneDigitsForSchema ? { telephone: `+${phoneDigitsForSchema}` } : {}),
+                ...(schemaEmail ? { email: schemaEmail } : {}),
+                availableLanguage: ["tr"],
+              },
+            }
+          : {}),
+        ...(markaZenginlestirme?.knowsAbout && markaZenginlestirme.knowsAbout.length > 0
+          ? { knowsAbout: markaZenginlestirme.knowsAbout }
+          : {}),
+        ...(jsonLdMarkalar.length > 0 ? { brand: jsonLdMarkalar } : {}),
+        ...(markaZenginlestirme?.makesOffer ? { hasOfferCatalog: markaZenginlestirme.makesOffer } : {}),
       },
       {
         "@type": "WebPage",
@@ -569,16 +646,6 @@ export async function buildVitrinRenderModel(args: {
         : []),
     ],
   };
-
-  const markaRafi = vitrinMarkaRafiniCikar(
-    visibleProducts.map((p) => ({
-      id: String(p.id ?? ""),
-      slug: String(p.slug ?? ""),
-      name: p.name,
-      brand: p.brand ?? null,
-      source_type: p.source ?? null,
-    })),
-  );
 
   const sharedStoreProps = {
     storeName: store.name,

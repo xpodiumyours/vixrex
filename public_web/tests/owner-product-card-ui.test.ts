@@ -348,9 +348,19 @@ describe("OwnerProductManager kart ve fatura esitleme sozlesmesi", () => {
     const html = renderKartYonetimi([MANUEL_URUN]);
 
     expect(html).not.toContain("aspect-[16/11]");
-    expect(html).toContain("h-[72px]");
+    expect(html).toContain("min-h-[72px]");
     expect(html).toContain("Fotoğraf yok");
     expect(html).toContain("Düzenle");
+    expect(html).not.toContain("Görseli eksik olduğu için Google ve yapay zekâ listelerine girmiyor.");
+  });
+
+  it("fotografsiz fiziksel urun kartinda eksik gorsel uyarisi ve Duzenle butonu gosterir", () => {
+    const html = renderKartYonetimi([{ ...FATURA_URUNU, image_urls: null }]);
+
+    expect(html).toContain("min-h-[72px]");
+    expect(html).toContain("Fotoğraf yok");
+    expect(html).toContain("Düzenle");
+    expect(html).toContain("Görseli eksik olduğu için Google ve yapay zekâ listelerine girmiyor.");
   });
 
   it("hizmet urununde stok butonlari ve alis kutusu gizlenir, fiyat birimi ve yayinda rozeti gosterilir", () => {

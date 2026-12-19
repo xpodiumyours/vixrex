@@ -497,6 +497,7 @@ describe("Site blog publisher logo", () => {
       yazar: { ad: "Vixrex Editör", tur: "kurum" },
       inceleyen: null,
       kaynaklar: [],
+      sikSorulanSorular: [],
       urunDogrulamaOrtami: null,
       kapak: null,
       kapakAlt: null,

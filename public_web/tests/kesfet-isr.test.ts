@@ -80,6 +80,10 @@ vi.mock("@/lib/explore", () => ({
   kesfetVitrinleriniGetir: vi.fn(async () => m.vitrinler),
 }));
 
+vi.mock("@/lib/yerelMarkaDizini", () => ({
+  getAktifYerelMarkaBaglantilari: vi.fn(async () => []),
+}));
+
 import KesfetPage, { revalidate } from "@/app/(site)/kesfet/page";
 import { KesfetIcerik } from "@/components/kesfet/KesfetIcerik";
 
@@ -158,9 +162,15 @@ describe("Keşfet gerçek Edge ISR ve istemci query parametreleri", () => {
 
   it("KesfetPage sunucu bileşeni çerez veya searchParams olmadan vitrinleri geçirir", async () => {
     const element = await KesfetPage();
-    expect(element.props.vitrinler).toEqual(ORNEK_VITRINLER);
-    expect(element.props.baslik).toBe("Vixrex'leri Keşfet");
-    expect(element.props.aciklama).toContain("Sektörünüze uygun hazır şablonla");
+    const children = Array.isArray(element.props.children)
+      ? element.props.children
+      : [element.props.children];
+    const icerik = children.find((c: { type?: unknown }) => c?.type === KesfetIcerik) as {
+      props: { vitrinler: unknown; baslik: string; aciklama: string };
+    };
+    expect(icerik.props.vitrinler).toEqual(ORNEK_VITRINLER);
+    expect(icerik.props.baslik).toBe("Vixrex'leri Keşfet");
+    expect(icerik.props.aciklama).toContain("Sektörünüze uygun hazır şablonla");
   });
 
   it("?yalniz_kiralik=1 parametresinde kiralık görünümüne ve filtreye geçer", async () => {

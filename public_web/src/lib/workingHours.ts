@@ -216,3 +216,14 @@ export function toOpeningHoursSpecification(map: WeekMap) {
       closes: hours.end,
     }));
 }
+
+const OPENING_HOURS_DAY_CODES = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const;
+
+export function toOpeningHoursLines(map: WeekMap): string[] {
+  return Object.entries(map)
+    .filter(([, hours]) => hours.active)
+    .map(
+      ([day, hours]) =>
+        `${OPENING_HOURS_DAY_CODES[Number(day) - 1]} ${hours.start}-${hours.end}`,
+    );
+}

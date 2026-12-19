@@ -31,6 +31,15 @@ const IZINLI_ETIKETLER = [
   "a",
 ];
 
+export function literalKacislariMetneDonustur(deger: string): string {
+  if (!deger || !deger.includes("\\")) return deger;
+  return deger
+    .replace(/\\r\\n/g, "\n")
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\n")
+    .replace(/\\t/g, " ");
+}
+
 export function icBaglantiMi(href: string): boolean {
   const temiz = href.trim();
   if (!temiz) return false;

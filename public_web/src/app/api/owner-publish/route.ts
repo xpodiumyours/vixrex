@@ -1,6 +1,5 @@
-import { after, NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import {
   OWNER_SESSION_COOKIE,
@@ -14,16 +13,9 @@ import {
   setGuestDeviceCookie,
   setOwnerSessionCookie,
 } from "@/lib/guestDeviceSession";
-import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 import { YAYIN_KAPISI_UYARISI } from "@/lib/fiyatlandirma";
-import { kesfetOnbelleginiYenile } from "@/lib/explore";
-import {
-  hasGoogleMerchantCredentialsFromEnv,
-  syncStorePublishedCatalogToMerchant,
-} from "@/lib/googleMerchantLocalInventory";
-import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
-import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
+import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -172,41 +164,13 @@ export async function POST(request: NextRequest) {
     } catch {}
   }
 
-  if (hasGoogleMerchantCredentialsFromEnv()) {
-    try {
-      await syncStorePublishedCatalogToMerchant(getSupabaseAdmin(), ownerSession.storeId);
-    } catch {}
-  }
-
-  vitrinOnbelleginiYenile(slug);
-  if (finalSlug !== slug) vitrinOnbelleginiYenile(finalSlug);
-  try {
-    revalidatePath(`/v/${slug}`);
-    if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
-    revalidatePath("/sitemap.xml");
-    revalidatePath("/sitemap-yerel.xml");
-    revalidatePath("/llms-full.txt");
-  } catch {}
-  kesfetOnbelleginiYenile();
-
-  const hedefStoreId = ownerSession.storeId;
-  const hedefSlug = finalSlug;
-  try {
-    after(async () => {
-      try {
-        await vitrinYayinSonrasiSeoVeMerchantTetikle({
-          storeId: hedefStoreId,
-          slug: hedefSlug,
-          syncFullMerchantCatalog: false,
-        });
-      } catch (err) {
-        console.error(
-          "[owner-publish] vitrin seo priz hatasi",
-          err instanceof Error ? err.message : String(err),
-        );
-      }
-    });
-  } catch {}
+  await triggerEsnafKurumsalYayinOtomasyonu({
+    storeId: ownerSession.storeId,
+    slug: finalSlug,
+    previousSlug: finalSlug !== slug ? slug : null,
+    triggerAiSeoPriz: true,
+    syncFullMerchantCatalog: true,
+  });
 
   const response = NextResponse.json({
     tamam: true,

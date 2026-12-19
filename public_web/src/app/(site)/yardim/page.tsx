@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { safeJsonLdHtml } from "@/lib/jsonLd";
+import { buildSiteUrl } from "@/lib/siteUrl";
+import { buildFaqPageJsonLd, buildWebPageSpeakableJsonLd } from "@/lib/seoAeoFaq";
 
 export const metadata: Metadata = {
   title: "Yardım ve Destek | Vixrex",
@@ -7,7 +10,6 @@ export const metadata: Metadata = {
     "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, randevu yönetimi ve hesap işlemleri hakkında yardım.",
   alternates: { canonical: "/yardim" },
 };
-
 
 type YardimSorusu = {
   soru: string;
@@ -56,8 +58,37 @@ const SORULAR: readonly YardimSorusu[] = [
 ];
 
 export default function YardimPage() {
+  const sayfaUrl = buildSiteUrl("/yardim");
+  const sayfaAdi = "Vixrex Yardım ve Destek";
+  const sayfaAciklama =
+    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, randevu yönetimi ve hesap işlemleri hakkında yardım.";
+  const faqItems = SORULAR.map((item) => ({
+    question: item.soru,
+    answer: item.cevap,
+  }));
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      buildWebPageSpeakableJsonLd({
+        pageUrl: sayfaUrl,
+        name: sayfaAdi,
+        description: sayfaAciklama,
+        speakableCssSelectors: ["h1", "#sss-baslik"],
+      }),
+      buildFaqPageJsonLd({
+        pageUrl: sayfaUrl,
+        pageName: sayfaAdi,
+        items: faqItems,
+      }),
+    ],
+  };
+
   return (
     <div className="bg-lp-bg-light px-5 py-12 sm:py-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(jsonLd) }}
+      />
       <div className="mx-auto w-full max-w-3xl">
         <section className="overflow-hidden rounded-[28px] border border-lp-border bg-lp-bg-editor px-6 py-8 shadow-[0_24px_70px_rgba(14,32,58,0.12)] sm:px-10 sm:py-12">
           <p className="text-xs font-black uppercase tracking-[0.18em] text-lp-primary">

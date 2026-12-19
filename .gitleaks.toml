@@ -42,3 +42,10 @@ için kasıtlı sabitti; gerçek bir anahtar değildi. Sonraki commit'te gerçek
 anahtar biçiminden uzak bir değerle değiştirildi.
 """
 commits = ["8963ebe2c07aa402e3c9fd6c2fc4701875370bb1"]
+
+[[allowlists]]
+description = """
+public_web/tests/indexnow.test.ts - INDEXNOW_KEY olarak verilen sahte test anahtari.
+IndexNow ortam anahtarinin oldugu gibi kullanildigini sinamak icin kasitli sabit.
+"""
+commits = ["247bca55356ec36fe0e59f7e5474a93de07db0b1"]

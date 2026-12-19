@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
@@ -13,6 +14,7 @@ import {
   tutarYazisi,
 } from "@/lib/productCardPresentation";
 import { kural32MetinTemizle } from "@/lib/kural32Metin";
+import { buildWebPageSpeakableJsonLd } from "@/lib/seoAeoFaq";
 
 export const revalidate = 900;
 
@@ -288,11 +290,29 @@ export default async function YerelMarkaPage({ params }: Props) {
           {
             "@type": "ListItem",
             position: 3,
+            name: "Yerel Rehber",
+            item: buildSiteUrl("/kesfet/yerel"),
+          },
+          {
+            "@type": "ListItem",
+            position: 4,
+            name: veri.ilceAdi,
+            item: buildSiteUrl(`/kesfet/yerel/${ilceSlug}`),
+          },
+          {
+            "@type": "ListItem",
+            position: 5,
             name: `${veri.ilceAdi} ${veri.markaAdi}`,
             item: sayfaUrl,
           },
         ],
       },
+      buildWebPageSpeakableJsonLd({
+        pageUrl: sayfaUrl,
+        name: sayfaBasligi,
+        description: `${konum} bölgesindeki ${veri.markaAdi} mağaza ve ürün listesi.`,
+        speakableCssSelectors: ["h1", "#yerel-stok-ozeti"],
+      }),
       {
         "@type": "CollectionPage",
         "@id": `${sayfaUrl}#collection`,
@@ -385,12 +405,16 @@ export default async function YerelMarkaPage({ params }: Props) {
       />
       <div className="mx-auto w-full max-w-[1200px]">
         <p className="text-[12px] font-black tracking-[1.5px] text-lp-primary">
-          <Link href="/kesfet">KEŞFET</Link> / {veri.ilceAdi.toUpperCase()}
+          <Link href="/">ANA SAYFA</Link> / <Link href="/kesfet">KEŞFET</Link> /{" "}
+          <Link href="/kesfet/yerel">YEREL REHBER</Link> /{" "}
+          <Link href={`/kesfet/yerel/${ilceSlug}`}>{veri.ilceAdi.toUpperCase()}</Link> /{" "}
+          {veri.markaAdi.toUpperCase()}
         </p>
         <h1 className="mt-3 text-[32px] font-black leading-tight text-lp-text md:text-[38px]">
           {sayfaBasligi}
         </h1>
         <aside
+          id="yerel-stok-ozeti"
           aria-label="Yerel stok özeti"
           className="mt-5 rounded-2xl border border-lp-border bg-lp-surface-soft/80 p-5 shadow-lp-card"
         >
@@ -465,10 +489,13 @@ export default async function YerelMarkaPage({ params }: Props) {
                             href={`/v/${vitrin.slug}/urun/${urun.slug}`}
                             className="mb-3 block overflow-hidden rounded-lg"
                           >
-                            <img
+                            <Image
                               src={gorsel}
                               alt={urunAdi}
+                              width={640}
+                              height={320}
                               loading="lazy"
+                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                               className="h-40 w-full object-cover"
                             />
                           </Link>

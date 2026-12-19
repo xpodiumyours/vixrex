@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { BlogKesif } from "@/components/blog/BlogKesif";
 import { type BlogListeYazisi, yayindakiYazilar } from "@/data/blogYazilari";
 import { okumaDakikasiHesapla } from "@/lib/blogIcerik";
+import { safeJsonLdHtml } from "@/lib/jsonLd";
+import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 
 export const metadata: Metadata = {
   title: "İşletmeler için pratik rehberler | Vixrex Blog",
@@ -30,5 +32,50 @@ export default function BlogListePage() {
     okumaDakika: okumaDakikasiHesapla(yazi.govde),
   }));
 
-  return <BlogKesif yazilar={listeYazilari} />;
+  const siteUrl = getSiteUrl();
+  const blogUrl = buildSiteUrl("/blog");
+  const blogSemasi = {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    name: "Vixrex Blog",
+    description:
+      "Dijital vitrin, müşteri iletişimi, Google'da keşfedilme ve Vixrex yenilikleri için pratik ve kontrol edilmiş işletme rehberleri.",
+    url: blogUrl,
+    inLanguage: "tr-TR",
+    publisher: {
+      "@type": "Organization",
+      name: "Vixrex",
+      url: siteUrl,
+      logo: { "@type": "ImageObject", url: buildSiteUrl("/icon-512.png") },
+    },
+    blogPost: yazilar.map((yazi) => ({
+      "@type": "BlogPosting",
+      headline: yazi.baslik,
+      url: buildSiteUrl(`/blog/${yazi.slug}`),
+      datePublished: yazi.yayinTarihi,
+      dateModified: yazi.guncellemeTarihi || yazi.yayinTarihi,
+    })),
+  };
+  const izYolu = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Ana Sayfa", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Blog", item: blogUrl },
+    ],
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(blogSemasi) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(izYolu) }}
+      />
+      <BlogKesif yazilar={listeYazilari} />
+    </>
+  );
 }

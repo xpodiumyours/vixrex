@@ -28,12 +28,14 @@ test("masaüstü: arama, kategori, boş sonuç ve sıfırlama", async ({ page })
     .click();
   await expect(page.getByText("Bu aramada yazı bulunamadı.")).toBeVisible();
   await page.getByRole("button", { name: "Tüm rehberleri göster" }).click();
-  await expect(page.locator("article")).toHaveCount(5);
+  await expect(page.locator("article")).toHaveCount(9);
   await page
     .getByRole("button", { name: "Müşteri İletişimi", exact: true })
     .click();
-  await expect(page.locator("article")).toHaveCount(1);
-  await expect(page.locator("article")).toContainText("Müşteri mesajlarına");
+  await expect(page.locator("article")).toHaveCount(2);
+  await expect(
+    page.locator("article").filter({ hasText: "Müşteri mesajlarına" }),
+  ).toHaveCount(1);
   await tasmaYok(page);
   expect(hatalar).toEqual([]);
 });

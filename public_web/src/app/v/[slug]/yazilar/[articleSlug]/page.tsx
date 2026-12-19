@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
-import { sanitizeHtml } from "@/lib/sanitize";
+import { literalKacislariMetneDonustur, sanitizeHtml } from "@/lib/sanitize";
 import { duzMetinCikar } from "@/lib/blogSeo";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
@@ -41,7 +41,7 @@ interface ArticleRow {
 function formatContent(text: string): string {
   if (!text) return "";
 
-  const sanitizedInput = sanitizeHtml(text);
+  const sanitizedInput = sanitizeHtml(literalKacislariMetneDonustur(text));
 
   if (
     sanitizedInput.includes("<p>") ||
@@ -96,8 +96,10 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const article = await getArticleData(params.slug, params.articleSlug);
   if (!article) return {};
 
-  const title = `${article.title} - ${article.store.name} | Vixrex`;
-  const description = article.summary?.trim() || duzMetinCikar(article.content).substring(0, 150);
+  const articleTitle = literalKacislariMetneDonustur(article.title || "").replace(/\s+/g, " ").trim();
+  const articleSummary = literalKacislariMetneDonustur(article.summary || "").replace(/\s+/g, " ").trim();
+  const title = `${articleTitle} - ${article.store.name} | Vixrex`;
+  const description = articleSummary || literalKacislariMetneDonustur(duzMetinCikar(article.content)).replace(/\s+/g, " ").trim().substring(0, 150);
   const image = article.cover_image_url || "";
 
   return {
@@ -124,6 +126,8 @@ export default async function ArticleDetailPage(props: PageProps) {
   const article = await getArticleData(params.slug, params.articleSlug);
   if (!article) notFound();
 
+  const articleTitle = literalKacislariMetneDonustur(article.title || "").replace(/\s+/g, " ").trim();
+  const articleSummary = literalKacislariMetneDonustur(article.summary || "").replace(/\s+/g, " ").trim();
   const formattedHtml = formatContent(article.content);
   const siteUrl = getSiteUrl();
   const articleUrl = buildSiteUrl(
@@ -142,7 +146,7 @@ export default async function ArticleDetailPage(props: PageProps) {
   const storeLogo = article.store.logo_url?.trim() || "";
   const targetCity = article.target_city?.trim() || "";
   const targetTopic = article.target_topic?.trim() || "";
-  const descriptionText = article.summary?.trim() || duzMetinCikar(article.content).substring(0, 150);
+  const descriptionText = articleSummary || literalKacislariMetneDonustur(duzMetinCikar(article.content)).replace(/\s+/g, " ").trim().substring(0, 150);
 
   // BlogPosting Schema Markup
   const jsonLd = {
@@ -152,7 +156,7 @@ export default async function ArticleDetailPage(props: PageProps) {
       "@type": "WebPage",
       "@id": articleUrl,
     },
-    "headline": article.title,
+    "headline": articleTitle,
     ...(coverImage ? { "image": coverImage } : {}),
     "datePublished": article.published_at || article.created_at,
     "dateModified": article.updated_at || article.published_at || article.created_at,
@@ -216,7 +220,7 @@ export default async function ArticleDetailPage(props: PageProps) {
       {
         "@type": "ListItem",
         "position": 4,
-        "name": article.title,
+        "name": articleTitle,
         "item": articleUrl
       }
     ]
@@ -249,7 +253,7 @@ export default async function ArticleDetailPage(props: PageProps) {
             <div className="relative aspect-video overflow-hidden rounded-2xl border border-[#294D88]/55 bg-[#0B1730]">
               <Image
                 src={coverImage}
-                alt={article.title}
+                alt={articleTitle}
                 fill
                 className="object-contain p-2"
               />
@@ -273,12 +277,12 @@ export default async function ArticleDetailPage(props: PageProps) {
               </div>
 
               <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[#F7FBFF] sm:text-3xl">
-                {article.title}
+                {articleTitle}
               </h1>
 
-              {article.summary && (
+              {articleSummary && (
                 <p className="rounded-r-xl border-l-2 border-[#147DFF] bg-[#112448]/45 py-2.5 pl-4 pr-3 text-sm font-medium leading-relaxed text-[#D9E7FF]">
-                  {article.summary}
+                  {articleSummary}
                 </p>
               )}
             </div>
