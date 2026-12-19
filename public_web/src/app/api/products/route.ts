@@ -273,6 +273,8 @@ export async function POST(request: NextRequest) {
     if (owned.store.is_published === true && owned.store.is_demo !== true) {
       try {
         revalidatePath("/llms-full.txt");
+        revalidatePath("/feeds/merchant.xml");
+        revalidatePath("/feeds/products.json");
       } catch {}
       try {
         after(() =>
@@ -532,6 +534,8 @@ export async function PATCH(request: NextRequest) {
     if (owned.store.is_published === true && owned.store.is_demo !== true) {
       try {
         revalidatePath("/llms-full.txt");
+        revalidatePath("/feeds/merchant.xml");
+        revalidatePath("/feeds/products.json");
       } catch {}
       const urunSlug = cleanString((current as { slug?: string | null }).slug) || "";
       try {
