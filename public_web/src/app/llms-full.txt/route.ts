@@ -7,12 +7,16 @@ import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { kural32GizliMetinMi, kural32TemizKonumMetni } from "@/lib/productCardPresentation";
 import { kural32MetinTemizle } from "@/lib/kural32Metin";
 import { asistanGirdisiniKural32Temizle } from "@/lib/vixrexAsistanPriz";
+import { getProductImages, isLikelyUiScreenshotUrl } from "@/lib/products";
+import { yayindakiYazilar } from "@/data/blogYazilari";
 
 export const revalidate = 3600;
 
 const MAGAZA_PARCA_BOYUTU = 200;
 const URUN_SAYFA_BOYUTU = 1000;
 const MAKS_URUN_SAYFASI = 10;
+const MAKS_KATALOG_URUNU = 500;
+const MAKS_GORSEL_SAYISI = 3;
 
 interface StoreRow {
   id: string;
@@ -35,8 +39,21 @@ interface ProductRow {
   slug: string | null;
   name: string | null;
   brand: string | null;
-  source_type: string | null;
-  fatura_kanit: unknown;
+  price_amount: number | null;
+  currency: string | null;
+  stock_status: string | null;
+  stock_quantity: number | null;
+  image_urls: unknown;
+  variants: unknown;
+  category_id: string | null;
+  updated_at: string | null;
+  is_active: boolean | null;
+  is_visible: boolean | null;
+}
+
+interface CategoryRow {
+  id: string;
+  name: string | null;
 }
 
 interface YerelStokKaydi {
@@ -72,26 +89,113 @@ function temizMetin(deger: string | null | undefined): string {
 }
 
 function platformOzetiSatirlari(): string[] {
+  const blogSatirlari = yayindakiYazilar().map((yazi) => {
+    const baslik = temizMetin(yazi.baslik);
+    const slug = String(yazi.slug || "").trim();
+    if (!baslik || !slug) return "";
+    return `- [${baslik}](${buildSiteUrl(`/blog/${slug}`)})`;
+  }).filter(Boolean);
+
   return [
     "# Vixrex — Genişletilmiş Platform ve Yerel Stok Rehberi",
     "",
     "## Platform Özeti",
     "",
-    `Vixrex (${buildSiteUrl("/")}), Türkiye'deki fiziksel esnaf ve işletmelerin mağaza vitrinlerini, güncel ürün stoklarını, açık adreslerini ve WhatsApp iletişimini tek bağlantıda yayınladığı dijital vitrin platformudur.`,
+    `Vixrex (${buildSiteUrl("/")}), Türkiye'deki fiziksel esnaf ve işletmelerin mağaza vitrinlerini, güncel ürün stoklarını, açık adreslerini ve WhatsApp iletişimini tek bağlantıda yayınlayan dijital vitrin platformudur.`,
     "Müşteriler ürünleri mahallesindeki fiziksel mağazada yerinde inceleyip teslim alabilir veya mağaza sayfasından 2 saatliğine rafta ayırtabilir.",
     "Platform perakende satıştan komisyon almaz; alış fiyatı, VKN, TCKN, IBAN ve ETTN gibi ticari sırlar kesinlikle yayınlanmaz.",
     "",
     "### Temel Bağlantılar",
     "",
     `- [Keşfet](${buildSiteUrl("/kesfet")}): Yayındaki tüm fiziksel mağaza vitrinleri`,
+    `- [Yardım](${buildSiteUrl("/yardim")}): Kurulum ve kullanım rehberi`,
+    `- [Kurumsal Blog](${buildSiteUrl("/blog")}): İşletmeler için pratik rehberler`,
     `- [Yerel Site Haritası](${buildSiteUrl("/sitemap-yerel.xml")}): İlçe ve marka bazlı yerel stok sayfaları dizini`,
     `- [Ana Site Haritası](${buildSiteUrl("/sitemap.xml")}): Tüm mağaza, ürün ve yazı bağlantıları`,
+    "",
+    "## Kurumsal Blog Rehberleri",
+    "",
+    ...(blogSatirlari.length > 0 ? blogSatirlari : ["- Henüz yayınlanmış rehber bulunmuyor."]),
   ];
+}
+
+function gecerliGorseller(imageUrls: unknown): string[] {
+  const adaylar = getProductImages({ name: "", imageUrls: Array.isArray(imageUrls) ? imageUrls as string[] : undefined, imagePath: typeof imageUrls === "string" ? imageUrls : undefined });
+  const sonuc: string[] = [];
+  for (const aday of adaylar) {
+    const url = String(aday || "").trim();
+    if (!url) continue;
+    if (isLikelyUiScreenshotUrl(url)) continue;
+    if (!/^https?:\/\//i.test(url)) continue;
+    if (kural32GizliMetinMi(url)) continue;
+    sonuc.push(url);
+    if (sonuc.length >= MAKS_GORSEL_SAYISI) break;
+  }
+  return sonuc;
+}
+
+function perakendeFiyatMetni(priceAmount: number | null | undefined, currency: string | null | undefined): string {
+  const fiyat = typeof priceAmount === "number" && Number.isFinite(priceAmount) ? priceAmount : null;
+  if (fiyat === null || fiyat <= 0) return "";
+  const paraBirimi = String(currency || "TRY").trim().toUpperCase() || "TRY";
+  if (paraBirimi !== "TRY" && paraBirimi !== "TL") return "";
+  const sayi = Number.isInteger(fiyat) ? String(fiyat) : fiyat.toFixed(2).replace(/\.?0+$/, "");
+  return `${sayi} TL`;
+}
+
+function stokDurumuMetni(stockStatus: string | null | undefined, stockQuantity: number | null | undefined): string {
+  if (typeof stockQuantity === "number" && Number.isFinite(stockQuantity) && stockQuantity <= 0) {
+    return "Stokta yok";
+  }
+  const durum = String(stockStatus || "").trim().toLocaleLowerCase("tr-TR");
+  if (!durum) return "Stokta / 2 saat rafta ayırtılabilir";
+  const yok = ["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out of stock", "unavailable", "siparişle", "siparisle", "ön sipariş", "on siparis"];
+  if (yok.some((token) => durum.includes(token))) return "Stokta yok";
+  return "Stokta / 2 saat rafta ayırtılabilir";
+}
+
+function varyantMetni(variants: unknown): string {
+  if (!Array.isArray(variants)) return "";
+  const parcalar: string[] = [];
+  for (const ham of variants) {
+    if (!ham || typeof ham !== "object" || Array.isArray(ham)) continue;
+    const kayit = ham as Record<string, unknown>;
+    const options = kayit.options && typeof kayit.options === "object" && !Array.isArray(kayit.options)
+      ? kayit.options as Record<string, unknown>
+      : null;
+    const adaylar = [
+      options?.size,
+      options?.beden,
+      options?.numara,
+      options?.renk,
+      kayit.size,
+      kayit.beden,
+      kayit.name,
+      kayit.label,
+      kayit.value,
+    ];
+    for (const aday of adaylar) {
+      const temiz = temizMetin(typeof aday === "string" || typeof aday === "number" ? String(aday) : "");
+      if (!temiz) continue;
+      const kucuk = temiz.toLocaleLowerCase("tr-TR");
+      if (parcalar.some((p) => p.toLocaleLowerCase("tr-TR") === kucuk)) continue;
+      parcalar.push(temiz);
+      if (parcalar.length >= 8) return parcalar.join(", ");
+    }
+  }
+  return parcalar.join(", ");
+}
+
+function guncelZamanDegeri(deger: string | null | undefined): number {
+  if (!deger) return 0;
+  const ms = Date.parse(deger);
+  return Number.isFinite(ms) ? ms : 0;
 }
 
 async function _getLlmsFullData(): Promise<{
   stores: StoreRow[];
   products: ProductRow[];
+  categories: CategoryRow[];
 }> {
   const { data: stores, error: storeError } = await supabase
     .from("stores")
@@ -110,7 +214,7 @@ async function _getLlmsFullData(): Promise<{
     (s) => s.is_demo !== true && !isTestOrDenemeStore(s) && Boolean((s.slug || "").trim()),
   );
   if (gecerliMagazalar.length === 0) {
-    return { stores: [], products: [] };
+    return { stores: [], products: [], categories: [] };
   }
 
   const magazaIdleri = gecerliMagazalar.map((s) => s.id);
@@ -122,7 +226,7 @@ async function _getLlmsFullData(): Promise<{
       const offset = sayfa * URUN_SAYFA_BOYUTU;
       const { data: productPage, error: productError } = await supabase
         .from("products")
-        .select("id, store_id, slug, name, brand, source_type, fatura_kanit")
+        .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, updated_at, is_active, is_visible")
         .in("store_id", magazaIdleriParca)
         .eq("is_active", true)
         .eq("is_visible", true)
@@ -140,9 +244,26 @@ async function _getLlmsFullData(): Promise<{
     }
   }
 
+  const kategoriIdleri = Array.from(new Set(allProducts.map((p) => String(p.category_id || "").trim()).filter(Boolean)));
+  let categories: CategoryRow[] = [];
+  if (kategoriIdleri.length > 0) {
+    for (let i = 0; i < kategoriIdleri.length; i += MAGAZA_PARCA_BOYUTU) {
+      const parca = kategoriIdleri.slice(i, i + MAGAZA_PARCA_BOYUTU);
+      const { data: kategoriSatirlari, error: kategoriError } = await supabase
+        .from("product_categories")
+        .select("id, name")
+        .in("id", parca);
+      if (kategoriError) {
+        throw new Error(`llms-full categories query failed: ${kategoriError.message}`);
+      }
+      categories = categories.concat((kategoriSatirlari || []) as CategoryRow[]);
+    }
+  }
+
   return {
     stores: gecerliMagazalar,
     products: allProducts,
+    categories,
   };
 }
 
@@ -152,15 +273,23 @@ const getLlmsFullData = () =>
     revalidate: 3600,
   })();
 
-function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[]): string {
+function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], categories: CategoryRow[]): string {
   const gecerliMagazalar = stores.filter(
     (s) => s.is_demo !== true && !isTestOrDenemeStore(s) && Boolean((s.slug || "").trim()),
   );
+
+  const kategoriAdlari = new Map<string, string>();
+  for (const kategori of categories) {
+    const id = String(kategori.id || "").trim();
+    const ad = temizMetin(kategori.name);
+    if (id && ad) kategoriAdlari.set(id, ad);
+  }
 
   const urunlerByStore = new Map<string, ProductRow[]>();
   for (const product of products) {
     const storeId = String(product.store_id || "").trim();
     if (!storeId) continue;
+    if (product.is_active === false || product.is_visible === false) continue;
     const liste = urunlerByStore.get(storeId) || [];
     liste.push(product);
     urunlerByStore.set(storeId, liste);
@@ -168,6 +297,9 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[]): st
 
   const yerelStokHaritasi = new Map<string, YerelStokKaydi>();
   const magazaSatirlari: string[] = [];
+  const katalogSatirlari: string[] = [];
+
+  const katalogAdaylari: Array<{ store: StoreRow; product: ProductRow; gorseller: string[]; fiyat: string }> = [];
 
   for (const store of gecerliMagazalar) {
     const slug = (store.slug || "").trim();
@@ -187,8 +319,8 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[]): st
         slug: String(p.slug || "").trim(),
         name: temizMetin(p.name) || "Ürün",
         brand: temizMetin(p.brand),
-        source_type: p.source_type,
-        fatura_kanit: p.fatura_kanit,
+        source_type: null,
+        fatura_kanit: null,
       }));
 
     const markaRafi = vitrinMarkaRafiniCikar(normalizedForShelf);
@@ -239,6 +371,58 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[]): st
     if (aciklama) detaylar.push(`Açıklama: ${aciklama}`);
 
     magazaSatirlari.push(`- [${ad}](${buildSiteUrl(`/v/${slug}`)}) — ${detaylar.join(" | ")}`);
+
+    for (const product of storeProducts) {
+      const urunSlug = String(product.slug || "").trim();
+      const urunAdi = temizMetin(product.name);
+      if (!urunSlug || !urunAdi) continue;
+      const gorseller = gecerliGorseller(product.image_urls);
+      if (gorseller.length === 0) continue;
+      const fiyat = perakendeFiyatMetni(product.price_amount, product.currency);
+      if (!fiyat) continue;
+      katalogAdaylari.push({ store, product, gorseller, fiyat });
+    }
+  }
+
+  katalogAdaylari.sort((a, b) => {
+    const fark = guncelZamanDegeri(b.product.updated_at) - guncelZamanDegeri(a.product.updated_at);
+    if (fark !== 0) return fark;
+    return String(a.product.name || "").localeCompare(String(b.product.name || ""), "tr");
+  });
+
+  const secilenKatalog = katalogAdaylari.slice(0, MAKS_KATALOG_URUNU);
+  const secilenStoreIds = new Set<string>();
+  for (const kayit of secilenKatalog) secilenStoreIds.add(kayit.store.id);
+
+  for (const store of gecerliMagazalar) {
+    if (!secilenStoreIds.has(store.id)) continue;
+    const storeSlug = String(store.slug || "").trim();
+    const magazaAdi = temizMetin(store.name) || "Mağaza";
+    const ilce = temizKonum(store.district_name);
+    const il = temizKonum(store.province_name);
+    const mahalle = temizKonum(store.neighborhood_name);
+    const adres = temizKonum(store.address);
+    const konum = [ilce, il].filter(Boolean).join(" / ");
+    const acikAdresParcalari = [mahalle, adres, ilce, il].filter(Boolean);
+    const acikAdres = acikAdresParcalari.filter((parca, idx) => idx === 0 || parca !== acikAdresParcalari[idx - 1]).join(", ");
+    const magazaKonum = [magazaAdi, konum ? `(${konum})` : "", acikAdres ? `- ${acikAdres}` : ""].filter(Boolean).join(" ");
+
+    katalogSatirlari.push(`### ${magazaKonum}`);
+    katalogSatirlari.push("");
+
+    const storeUrunleri = secilenKatalog.filter((k) => k.store.id === store.id);
+    for (const kayit of storeUrunleri) {
+      const urunAdi = temizMetin(kayit.product.name) || "Ürün";
+      const marka = temizMetin(kayit.product.brand) || "-";
+      const kategoriAdi = temizMetin(kategoriAdlari.get(String(kayit.product.category_id || "").trim()) || "") || "-";
+      const stok = stokDurumuMetni(kayit.product.stock_status, kayit.product.stock_quantity);
+      const varyantlar = varyantMetni(kayit.product.variants) || "-";
+      const urunSlug = String(kayit.product.slug || "").trim();
+      const urunLinki = buildSiteUrl(`/v/${storeSlug}/urun/${urunSlug}`);
+      const gorsel = kayit.gorseller.join(" | ");
+      katalogSatirlari.push(`- ${urunAdi} | Marka: ${marka} | Kategori: ${kategoriAdi} | Perakende Satış Fiyatı: ${kayit.fiyat} | Stok / 2 Saat Rafta Ayırtma Durumu: ${stok} | Beden/Varyantlar: ${varyantlar} | Mağaza: ${magazaKonum} | Ürün Bağlantısı: ${urunLinki} | Ürün Görseli: ${gorsel}`);
+    }
+    katalogSatirlari.push("");
   }
 
   const yerelSatirlar = Array.from(yerelStokHaritasi.values())
@@ -254,6 +438,11 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[]): st
   const bolumler = [
     ...platformOzetiSatirlari(),
     "",
+    "## Mağaza Bazlı Ürün Kataloğu",
+    "",
+    ...(katalogSatirlari.length > 0
+      ? katalogSatirlari
+      : ["- Henüz yayınlanmış, görselli ve geçerli fiyatlı ürün bulunmuyor."]),
     "## İlçe ve Marka Bazlı Yerel Stok Sayfaları",
     "",
     ...(yerelSatirlar.length > 0
@@ -276,6 +465,10 @@ export async function GET() {
     const statik = [
       ...platformOzetiSatirlari(),
       "",
+      "## Mağaza Bazlı Ürün Kataloğu",
+      "",
+      `- [Keşfet](${buildSiteUrl("/kesfet")}) üzerinden mağaza ve ürünlere ulaşabilirsiniz.`,
+      "",
       "## İlçe ve Marka Bazlı Yerel Stok Sayfaları",
       "",
       `- [Keşfet](${buildSiteUrl("/kesfet")}) üzerinden yerel mağazalara ulaşabilirsiniz.`,
@@ -292,8 +485,8 @@ export async function GET() {
   }
 
   try {
-    const { stores, products } = await getLlmsFullData();
-    const icerik = llmsFullMarkdownOlustur(stores, products);
+    const { stores, products, categories } = await getLlmsFullData();
+    const icerik = llmsFullMarkdownOlustur(stores, products, categories);
 
     return new NextResponse(icerik, {
       status: 200,
