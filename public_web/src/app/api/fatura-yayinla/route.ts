@@ -1,6 +1,5 @@
-import { after, NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
 import {
   OWNER_SESSION_COOKIE,
   signGuestDeviceBinding,
@@ -17,15 +16,9 @@ import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { verifyStoreEditToken } from "@/lib/instagramServer";
 import { publishInvoiceProduct } from "@/lib/productCoreServer";
-import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
-import {
-  hasGoogleMerchantCredentialsFromEnv,
-  syncPublishedProductsToMerchantFromEnv,
-  type MerchantProductRowLike,
-} from "@/lib/googleMerchantLocalInventory";
+import { tuketicideGorunenler } from "@/lib/vitrinYayinDogrula";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
-import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
-import { notifyIndexNowUrls } from "@/lib/indexNow";
+import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -188,95 +181,20 @@ export async function POST(request: NextRequest) {
         }
       } catch {}
     }
-    vitrinOnbelleginiYenile(slug);
-    if (finalSlug !== slug) vitrinOnbelleginiYenile(finalSlug);
-    try {
-      revalidatePath(`/v/${slug}`);
-      if (finalSlug !== slug) revalidatePath(`/v/${finalSlug}`);
-      revalidatePath("/sitemap.xml");
-      revalidatePath("/sitemap-yerel.xml");
-      revalidatePath("/llms-full.txt");
-      revalidatePath("/llms.txt");
-      revalidatePath("/feeds/merchant.xml");
-      revalidatePath("/feeds/products.json");
-    } catch {}
 
-    const hedefStoreId = storeId;
-    const hedefSlug = finalSlug;
     const kesinYayindakiler = sonuclar
       .filter((sonuc) => sonuc.durum === "yayinda")
       .map((sonuc) => sonuc.id);
 
-      let indexNowStore: { is_published?: boolean | null; is_demo?: boolean | null } | null = null;
-    let indexNowProductSlugs: string[] = [];
-    if (kesinYayindakiler.length > 0) {
-      try {
-        const [{ data: magazaBilgi }, { data: urunSatirlari }] = await Promise.all([
-          admin
-            .from("stores")
-            .select("id, slug, is_published, is_demo, google_store_code")
-            .eq("id", storeId)
-            .maybeSingle(),
-          admin
-            .from("products")
-            .select(
-              "id, slug, name, description, brand, barcode, external_product_id, metadata, fatura_kanit, price_amount, price_text, currency, image_urls, stock_quantity, stock_status",
-            )
-            .in("id", kesinYayindakiler)
-            .eq("store_id", storeId),
-        ]);
-        indexNowStore = (magazaBilgi as { is_published?: boolean | null; is_demo?: boolean | null } | null) ?? null;
-        const urunlar = Array.isArray(urunSatirlari) ? (urunSatirlari as Array<MerchantProductRowLike & { slug?: string | null }>) : [];
-        indexNowProductSlugs = urunlar
-          .map((urun) => (typeof urun.slug === "string" ? urun.slug.trim() : ""))
-          .filter((s): s is string => s.length > 0);
-        if (magazaBilgi && urunlar.length > 0 && hasGoogleMerchantCredentialsFromEnv()) {
-          await syncPublishedProductsToMerchantFromEnv({
-            store: magazaBilgi as {
-              id: string;
-              slug: string;
-              is_published?: boolean | null;
-              is_demo?: boolean | null;
-              google_store_code?: string | null;
-            },
-            products: urunlar as MerchantProductRowLike[],
-          });
-        }
-      } catch {}
-    }
-
-    try {
-      after(async () => {
-        try {
-          await vitrinYayinSonrasiSeoVeMerchantTetikle({
-            storeId: hedefStoreId,
-            slug: hedefSlug,
-            syncFullMerchantCatalog: false,
-          });
-        } catch (err) {
-          console.error(
-            "[fatura-yayinla] vitrin seo priz hatasi",
-            err instanceof Error ? err.message : String(err),
-          );
-        }
-        try {
-          if (indexNowStore?.is_published === true && indexNowStore?.is_demo !== true) {
-            await notifyIndexNowUrls([
-              `/v/${hedefSlug}`,
-              ...indexNowProductSlugs.map((urunSlug) => `/v/${hedefSlug}/urun/${urunSlug}`),
-              "/sitemap.xml",
-              "/sitemap-yerel.xml",
-              "/llms-full.txt",
-            ]);
-          }
-        } catch (err) {
-          console.error(
-            "[fatura-yayinla] indexnow hatasi",
-            err instanceof Error ? err.message : String(err),
-          );
-        }
-      });
-    } catch {}
+    await triggerEsnafKurumsalYayinOtomasyonu({
+      storeId,
+      slug: finalSlug,
+      previousSlug: finalSlug !== slug ? slug : null,
+      publishedProductIds: kesinYayindakiler,
+      triggerAiSeoPriz: true,
+      syncFullMerchantCatalog: false,
+      admin,
+    });
   }
 
   const response = NextResponse.json({

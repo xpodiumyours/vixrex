@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
 
 /**
  * POST /api/revalidate
@@ -102,6 +104,42 @@ export async function POST(req: NextRequest) {
     for (const path of paths) {
       revalidatePath(path, "page");
       revalidated.push(`path:${path}`);
+    }
+
+    const slugAdaylari = new Set<string>();
+    for (const tag of tags) {
+      if (tag.startsWith("store-")) slugAdaylari.add(tag.slice("store-".length).trim());
+      if (tag.startsWith("products-")) slugAdaylari.add(tag.slice("products-".length).trim());
+    }
+    for (const path of paths) {
+      const eslesen = path.match(/^\/v\/([^/]+)(?:\/.*)?$/);
+      if (eslesen?.[1]) slugAdaylari.add(eslesen[1].trim());
+    }
+
+    const hedefSlug = Array.from(slugAdaylari).find((deger) => deger.length > 0) ?? "";
+    if (hedefSlug) {
+      try {
+        const admin = getSupabaseAdmin();
+        const { data: magaza } = await admin
+          .from("stores")
+          .select("id, slug, is_published, is_demo")
+          .eq("slug", hedefSlug)
+          .maybeSingle();
+        const storeId = typeof (magaza as { id?: unknown } | null)?.id === "string"
+          ? String((magaza as { id: string }).id).trim()
+          : "";
+        const yayinliMi = (magaza as { is_published?: boolean } | null)?.is_published === true;
+        const demoMu = (magaza as { is_demo?: boolean } | null)?.is_demo === true;
+        if (storeId && yayinliMi && !demoMu) {
+          await triggerEsnafKurumsalYayinOtomasyonu({
+            storeId,
+            slug: hedefSlug,
+            triggerAiSeoPriz: true,
+            syncFullMerchantCatalog: true,
+            admin,
+          });
+        }
+      } catch {}
     }
 
     return NextResponse.json({ revalidated, now: Date.now() });
