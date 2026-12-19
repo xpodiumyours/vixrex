@@ -52,12 +52,12 @@ const CEREZ_TABLOSU: readonly CerezKaydi[] = [
     sure: "Kullanıcı değiştirene veya tarayıcı verisi silinene kadar (12 ay)",
   },
   {
-    ad: "vixrex_cart_v1 / vixrex_kesfet_favoriler / vixrex_appointments",
+    ad: "vixrex_cart_v1 / vixrex_appointments",
     saglayici: "Vixrex (Tarayıcı localStorage)",
     kategori: "Zorunlu / İşlevsel",
-    amac: "Kullanıcının kendi eklediği WhatsApp sepet ürünlerini, favori vitrinlerini ve oluşturduğu randevu takip bağlantısını kendi cihazında tutmak.",
+    amac: "Kullanıcının mağazada yerinde incelemek üzere seçtiği 2 saatlik rafta ayırtma listesini ve oluşturduğu randevu/ayırtma takip bağlantısını kendi cihazında tutmak.",
     hukukiSebep: "KVKK m. 5/2-c (Kullanıcının açıkça talep ettiği hizmetin ifası)",
-    sure: "Kullanıcı sepeti/favorileri temizleyene kadar",
+    sure: "Kullanıcı ayırtma listesini temizleyene veya süre dolana kadar",
   },
   {
     ad: "_GRECAPTCHA / cf_clearance",

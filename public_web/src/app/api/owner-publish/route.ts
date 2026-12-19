@@ -16,6 +16,7 @@ import {
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 import { YAYIN_KAPISI_UYARISI } from "@/lib/fiyatlandirma";
 import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
+import { trafikIzKaydet } from "@/lib/trafikIzKaydet";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -172,10 +173,18 @@ export async function POST(request: NextRequest) {
     syncFullMerchantCatalog: true,
   });
 
+  const canliSurum = (data as { live_version?: number } | null)?.live_version ?? null;
+
+  await trafikIzKaydet(request, {
+    action: "store.publish.traffic_log",
+    storeId: ownerSession.storeId,
+    ek: { slug: finalSlug, canliSurum },
+  });
+
   const response = NextResponse.json({
     tamam: true,
     slug: finalSlug,
-    canliSurum: (data as { live_version?: number } | null)?.live_version ?? null,
+    canliSurum,
   });
   if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
   if (yeniMisafirCerez) setGuestDeviceCookie(response, yeniMisafirCerez);

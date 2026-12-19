@@ -211,7 +211,7 @@ describe("vitrin UI yüzeyleri: zorunlu beden seçimi, tükenen beden görünüm
     expect(secimsizHtml).not.toContain('aria-pressed="true"');
     expect(secimsizHtml).toContain("line-through opacity-45");
     expect(secimsizHtml).toContain('aria-disabled="true"');
-    expect(secimsizHtml).toContain("Sepete ekle");
+    expect(secimsizHtml).toContain("Ayırtma sepetine ekle");
     expect(secimsizHtml).toContain("Adıma Ayırt (2 Saat)");
 
     const seciliHtml = renderToStaticMarkup(
@@ -316,7 +316,7 @@ describe("vitrin UI yüzeyleri: zorunlu beden seçimi, tükenen beden görünüm
       }),
     );
 
-    expect(aktifHtml).toContain("Sepete ekle");
+    expect(aktifHtml).toContain("Ayırtma sepetine ekle");
     expect(aktifHtml).toContain("Adıma Ayırt (2 Saat)");
 
     const tukendiHtml = renderToStaticMarkup(
@@ -759,7 +759,7 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
       driver.findAll((el) => el.type === "a" && elementText(el).includes(label))[0];
 
     const cartEvent = makeFakeClickEvent();
-    (btn("Sepete ekle")!.props.onClick as (e: unknown) => void)(cartEvent);
+    (btn("Ayırtma sepetine ekle")!.props.onClick as (e: unknown) => void)(cartEvent);
     driver.render();
     let alerts = driver.findAll((el) => el.props.role === "alert").map(elementText);
     expect(alerts).toContain("Lütfen beden seçin");
@@ -790,12 +790,12 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
       (plusBtn!.props.onClick as () => void)();
       driver.render();
     }
-    expect(elementText(btn("Sepete ekle")!)).toContain("2.449,50 ₺");
+    expect(elementText(btn("Ayırtma sepetine ekle")!)).toContain("2.449,50 ₺");
 
     (btnExact("XXL")!.props.onClick as () => void)();
     driver.render();
     expect(elementText(driver.getTree())).toContain("499,90 ₺");
-    expect(elementText(btn("Sepete ekle")!)).toContain("999,80 ₺");
+    expect(elementText(btn("Ayırtma sepetine ekle")!)).toContain("999,80 ₺");
     expect(clampCartQuantity(5, 2)).toBe(2);
     expect(clampCartQuantity(5, 0)).toBe(1);
 
@@ -926,7 +926,7 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
     });
 
     const addCartBtn = driver.findAll(
-      (el) => el.type === "button" && elementText(el).includes("Sepete ekle"),
+      (el) => el.type === "button" && elementText(el).includes("Ayırtma sepetine ekle"),
     )[0];
     (addCartBtn!.props.onClick as (e: unknown) => void)(makeFakeClickEvent());
     driver.render();

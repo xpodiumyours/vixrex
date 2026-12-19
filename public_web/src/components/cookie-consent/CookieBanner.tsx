@@ -84,7 +84,7 @@ export function CookieBanner() {
       <div className="mx-auto flex max-w-6xl flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex-1">
           <p className="text-xs leading-relaxed text-lp-text-alt md:text-sm">
-            Sitemizde oturum, sepet ve güvenlik için zorunlu çerezler kullanılır. Analitik (Google Analytics) ve pazarlama/bildirim (OneSignal) araçları yalnızca ayrı açık rızanızla çalıştırılır. Çerezlerin tek tek adı, amacı ve saklama süresi için{" "}
+            Sitemizde oturum, rafta ayırtma listesi ve güvenlik için zorunlu çerezler kullanılır. Analitik (Google Analytics) ve pazarlama/bildirim (OneSignal) araçları yalnızca ayrı açık rızanızla çalıştırılır. Çerezlerin tek tek adı, amacı ve saklama süresi için{" "}
             <Link href="/cerez-politikasi" className="underline hover:text-lp-text">
               Çerez Politikası
             </Link>{" "}
@@ -133,7 +133,7 @@ export function CookieBanner() {
       {customize ? (
         <div className="mx-auto mt-3 max-w-6xl flex flex-col gap-2.5 rounded-xl border border-lp-border/70 bg-lp-surface-soft/60 p-3.5">
           <label className="flex items-center justify-between gap-3 text-xs md:text-sm font-medium text-lp-text cursor-pointer">
-            <span>Gerekli (zorunlu — oturum, sepet, güvenlik)</span>
+            <span>Gerekli (zorunlu — oturum, rafta ayırtma listesi, güvenlik)</span>
             <input type="checkbox" checked disabled readOnly className="accent-lp-primary opacity-60" />
           </label>
           <label className="flex items-center justify-between gap-3 text-xs md:text-sm font-medium text-lp-text cursor-pointer">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { etbisKayitliMi, kunyeSatirlari } from "@/lib/resmiKunye";
 
 // Onay kutusunun (PublishBar) linklediği yasal belge sayfası. `legal_documents`
 // tablosundaki AKTİF sürümü okur — bu, accept_store_legal_consent RPC'sinin
@@ -50,14 +51,16 @@ const YEDEK_VERI_SILME_BELGESI = {
   ] satisfies LegalSection[],
 };
 
-const YEDEK_KULLANIM_SARTLARI_BELGESI = {
+function yedekKullanimSartlariBelgesi() {
+  const etbisNotu = etbisKayitliMi() ? ", ETBİS kayıtlı" : "";
+  return {
   title: BASLIK.terms,
   subtitle: "Vixrex platformunu kullanarak bu şartları kabul etmiş olursunuz.",
   version: "terms-2026-08-28",
   sections: [
     {
       title: "Taraflar ve Hizmet",
-      body: "Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret — destek@vixrex.com (Furkan Aksakal, Ümraniye Vergi Dairesi · 0340472476, vergi levhası NACE kodu: 479114) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir dijital vitrin yazılım hizmeti (SaaS) platformudur. Vixrex bir pazaryeri veya satıcı değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasındadır.",
+      body: `Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret — destek@vixrex.com (Furkan Aksakal, Ümraniye Vergi Dairesi · 0340472476, D-U-N-S: 751147069${etbisNotu}) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur. Vixrex bir pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Vitrinlerdeki 2 saatlik rafta ayırtma özelliği yalnızca mağazada yerinde inceleme amaçlı ön ziyaret kaydıdır; internetten mesafeli satış sözleşmesi veya online sipariş oluşturmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasında mağazada yüz yüze gerçekleşir.`,
     },
     {
       title: "Hesap ve Kullanım",
@@ -104,7 +107,8 @@ const YEDEK_KULLANIM_SARTLARI_BELGESI = {
       body: "Şartlar, içerik şikayeti, fesih ve hesap talepleri için destek@vixrex.com adresine veya 0542 180 25 73 numarasına ulaşabilirsiniz.",
     },
   ] satisfies LegalSection[],
-};
+  };
+}
 
 function gecerliTurMu(deger: string): deger is GecerliTur {
   return (GECERLI_TURLER as readonly string[]).includes(deger);
@@ -144,7 +148,7 @@ export default async function LegalTypePage({ params }: Params) {
     type === "data-deletion"
       ? YEDEK_VERI_SILME_BELGESI
       : type === "terms"
-        ? YEDEK_KULLANIM_SARTLARI_BELGESI
+        ? yedekKullanimSartlariBelgesi()
         : null;
   if (!belge && !yedekBelge) notFound();
 
@@ -155,12 +159,7 @@ export default async function LegalTypePage({ params }: Params) {
     sections?: LegalSection[];
   };
   const sections = Array.isArray(gosterilecekBelge.sections)
-    ? (gosterilecekBelge.sections as LegalSection[]).map((sec) => ({
-        ...sec,
-        body: sec.body
-          ? sec.body.replace(/,\s*[^,()]*Vergi Dairesi,\s*Vergi No:\s*\d+/gi, " — destek@vixrex.com")
-          : sec.body,
-      }))
+    ? (gosterilecekBelge.sections as LegalSection[])
     : [];
 
   return (
@@ -188,6 +187,34 @@ export default async function LegalTypePage({ params }: Params) {
           {section.body ? <p style={{ whiteSpace: "pre-wrap" }}>{section.body}</p> : null}
         </section>
       ))}
+
+      <section
+        style={{
+          marginTop: 32,
+          paddingTop: 24,
+          borderTop: "1px solid rgba(255,255,255,0.12)",
+        }}
+      >
+        <h2>Resmî Künye ve 6563/5651 Yasal Bilgilendirme</h2>
+        <dl style={{ margin: 0 }}>
+          {kunyeSatirlari().map(({ etiket, deger }) => (
+            <div key={etiket} style={{ margin: "4px 0" }}>
+              <dt style={{ display: "inline", fontWeight: 700 }}>{etiket}: </dt>
+              <dd style={{ display: "inline", margin: 0 }}>{deger}</dd>
+            </div>
+          ))}
+        </dl>
+        {type === "terms" ? (
+          <p>
+            Vixrex yalnızca B2B dijital vitrin yazılım aboneliği sunar; pazaryeri,
+            aracı hizmet sağlayıcı veya perakende satıcı değildir. Vitrinlerdeki 2
+            Saatlik Rafta Ayırtma yalnızca mağazada yerinde inceleme amaçlı ön
+            ziyaret kaydıdır; mesafeli satış sözleşmesi veya online sipariş
+            oluşturmaz. Ayrıntılı ön bilgilendirme için{" "}
+            <Link href="/islem-rehberi">İşlem Rehberi</Link>.
+          </p>
+        ) : null}
+      </section>
 
       <p style={{ opacity: 0.6, fontSize: 13, marginTop: 32 }}>
         Sürüm: {gosterilecekBelge.version}

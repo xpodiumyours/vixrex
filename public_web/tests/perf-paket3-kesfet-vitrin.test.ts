@@ -531,28 +531,27 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
     expect(html).toContain("vitrin-hero-scrim");
   });
 
-  it("VitrinKarti favori düğmesi favoriyiDegistir üzerinden vitrin adını bildirir", () => {
-    const favoriyiDegistir = vi.fn();
-    const surucu = createBilesenSurucusu(() =>
+  it("VitrinKarti ve KesfetIcerik üzerinde favori veya kalp düğmesi yer almaz", () => {
+    const kartHtml = renderToStaticMarkup(
       createElement(VitrinKarti, {
         vitrin: ornekVitrin(),
-        favoriyiDegistir,
       }),
     );
-    surucu.render();
+    expect(kartHtml).not.toContain("favorilere ekle");
+    expect(kartHtml).not.toContain("favorilerden çıkar");
 
-    const dugme = surucu.findAll(
-      (el) =>
-        el.type === "button" &&
-        el.props["aria-label"] === "Örnek Butik favorilere ekle",
-    )[0];
-    expect(dugme).toBeDefined();
-    (dugme!.props.onClick as () => void)();
-    expect(favoriyiDegistir).toHaveBeenCalledTimes(1);
-    expect(favoriyiDegistir).toHaveBeenCalledWith("Örnek Butik");
+    const kesfetHtml = renderToStaticMarkup(
+      createElement(KesfetIcerik, {
+        vitrinler: [ornekVitrin()],
+        baslik: "Keşfet",
+        aciklama: "Vitrinler",
+      }),
+    );
+    expect(kesfetHtml).not.toContain('aria-label="Favorilerim"');
+    expect(kesfetHtml).toContain('aria-label="Yakınımdakiler"');
   });
 
-  it("KesfetIcerik içinde bir kart favoriye alınınca diğer kart memo sayesinde yeniden çizilmez", () => {
+  it("KesfetIcerik aynı kategori düğmesine tıklandığında kartları memo sayesinde yeniden çizmez", () => {
     const birinciKapak = "https://cdn.example.com/birinci.jpg?w=800";
     const ikinciKapak = "https://cdn.example.com/ikinci.jpg?w=800";
     const vitrinler = [
@@ -581,26 +580,15 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
     expect(say(birinciKapak)).toBe(1);
     expect(say(ikinciKapak)).toBe(1);
 
-    const dugme = surucu.findAll(
-      (el) =>
-        el.type === "button" &&
-        el.props["aria-label"] === "Birinci Butik favorilere ekle",
+    const tumuDugmesi = surucu.findAll(
+      (el) => el.type === "button" && el.props["aria-pressed"] === true,
     )[0];
-    expect(dugme).toBeDefined();
-    (dugme!.props.onClick as () => void)();
+    expect(tumuDugmesi).toBeDefined();
+    (tumuDugmesi!.props.onClick as () => void)();
     surucu.render();
 
-    expect(say(birinciKapak)).toBe(2);
+    expect(say(birinciKapak)).toBe(1);
     expect(say(ikinciKapak)).toBe(1);
-
-    const tiklanan = surucu.findAll(
-      (el) => el.props["aria-label"] === "Birinci Butik favorilerden çıkar",
-    )[0];
-    expect(tiklanan?.props["aria-pressed"]).toBe(true);
-    const digeri = surucu.findAll(
-      (el) => el.props["aria-label"] === "İkinci Butik favorilere ekle",
-    )[0];
-    expect(digeri?.props["aria-pressed"]).toBe(false);
   });
 
   it("negatif uç durum: VitrinKarti data ve blob adreslerini güvenli img ile, boşluklu ve yerel adresi kırpılmış Image ile çizer", () => {

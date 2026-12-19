@@ -467,7 +467,7 @@ export default function ProductQuickView({
               enabled={commerceEnabled}
               cartDisabledReason={
                 isService
-                  ? "Hizmetler sipariş sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
+                  ? "Hizmetler rafta ayırtma sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
                   : tukendi
                     ? "Bu seçenek şu anda stokta görünmüyor."
                     : ""

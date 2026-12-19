@@ -4,8 +4,6 @@ export type KesfetFiltreleri = {
   sorgu: string;
   grup: BusinessTemplateGroup | undefined;
   kategoriKimligi: string | null;
-  sadeceFavoriler: boolean;
-  favoriAdlari: readonly string[];
   sadeceKiralik: boolean;
 };
 
@@ -58,12 +56,6 @@ export function kesfetVitrinleriniFiltrele<T extends FiltrelenebilirVitrin>(
     if (
       filtreler.kategoriKimligi &&
       vitrin.kategoriKimligi !== filtreler.kategoriKimligi
-    ) {
-      return false;
-    }
-    if (
-      filtreler.sadeceFavoriler &&
-      !filtreler.favoriAdlari.includes(vitrin.ad)
     ) {
       return false;
     }

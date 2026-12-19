@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { resmiKayitOzeti } from '@/lib/resmiKunye';
 
 export const metadata: Metadata = {
   title: 'Gizlilik Politikası ve KVKK Aydınlatma Metni | Vixrex',
@@ -14,17 +15,18 @@ export default function PrivacyPage() {
         <Link href="/" style={{ color: '#FFFFFF', fontWeight: 800, textDecoration: 'none', fontSize: 18 }}>Vixrex</Link>
         <div style={{ display: 'flex', gap: 16, fontSize: 14 }}>
           <Link href="/kesfet" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>Keşfet</Link>
+          <Link href="/islem-rehberi" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>İşlem Rehberi</Link>
           <Link href="/cerez-politikasi" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>Çerez Politikası</Link>
           <Link href="/iletisim" style={{ color: '#93C5FD', textDecoration: 'none', fontWeight: 600 }}>İletişim</Link>
         </div>
       </nav>
       <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
-      <p>Son güncelleme: 11 Aralık 2026</p>
+      <p>Son güncelleme: 19 Aralık 2026</p>
 
       <h2>1. Veri Sorumlusu</h2>
       <p>
         <strong>Veri sorumlusu:</strong> Furkan Aksakal (Aksakal Ticaret — gerçek kişi ticari işletmesi)<br />
-        Vixrex dijital vitrin yazılım hizmeti (SaaS platformu; pazaryeri veya satıcı değildir — vergi levhası NACE kodu: 479114) bu işletme tarafından sunulmaktadır.<br />
+        Vixrex dijital vitrin yazılım hizmeti (B2B SaaS platformu; pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir · {resmiKayitOzeti()}) bu işletme tarafından sunulmaktadır.<br />
         Adres: Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul<br />
         Vergi Dairesi ve Vergi No: Ümraniye Vergi Dairesi · 0340472476<br />
         E-posta: <a href="mailto:destek@vixrex.com">destek@vixrex.com</a><br />
@@ -41,7 +43,7 @@ export default function PrivacyPage() {
         <li><strong>Fatura, vitrin düzenleme ve yapay zekâ işleme verileri:</strong> İşletmenin kendi isteğiyle yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge satırları (alış fiyatı, VKN, iskonto ve ETTN tüketici vitrininde yayınlanmaz), vitrin yönetim sohbetinde yazdığı alan düzenleme mesajları, üretilen ürün kartı taslakları ve işlem kullanım kayıtları.</li>
         <li><strong>Randevu ve 2 saatlik ürün ayırtma verileri:</strong> Müşteri adı, telefonu, isteğe bağlı notu ve randevu/ayırtma zamanı (yalnızca ilgili işletmeye ve takip bağlantısına sahip müşteriye gösterilir; açık takvimde isim yayınlanmaz).</li>
         <li><strong>Kullanım ve güvenlik verileri:</strong> Cihaz/tarayıcı bilgisi, oturum güvenliği ve görüntülenme kayıtları. Web vitrin ölçümünde IP adresi ham olarak saklanmaz; kötüye kullanım kontrolü için tek yönlü teknik özet (hash) üretilir.</li>
-        <li><strong>Çerez ve yerel depolama verileri:</strong> Oturum, çerez tercihi, WhatsApp sepeti, favori vitrinler ve yalnızca açık rıza verilmesi hâlinde analitik/bildirim kayıtları. Tek tek tüm çerezlerin adı, amacı ve süresi <Link href="/cerez-politikasi">Çerez Politikası</Link> sayfasında listelenmiştir.</li>
+        <li><strong>Çerez ve yerel depolama verileri:</strong> Oturum, çerez tercihi, 2 saatlik rafta ayırtma listesi, randevu takip bağlantısı ve yalnızca açık rıza verilmesi hâlinde analitik/bildirim kayıtları. Tek tek tüm çerezlerin adı, amacı ve süresi <Link href="/cerez-politikasi">Çerez Politikası</Link> sayfasında listelenmiştir.</li>
       </ul>
 
       <h2>Mobil Uygulama ve Tarayıcı İzinleri</h2>
@@ -87,7 +89,7 @@ export default function PrivacyPage() {
 
       <h2>5. Veri Saklama Süreleri ve Silme</h2>
       <p>
-        Kalıcı hesaba bağlanmamış ücretsiz deneme vitrinleri <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları <strong>12 ay</strong>, vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
+        Kalıcı hesaba bağlanmamış ücretsiz deneme vitrinleri <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları ile 5651 sayılı Kanun m. 5/3 kapsamındaki yer sağlayıcı trafik bilgileri 1 yıldan az ve 2 yıldan fazla olmamak üzere <strong>24 ay</strong> (bütünlüğü korunarak), vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
       </p>
       <p>
         Hesabınızı ve verilerinizi silmek için uygulama içindeki Hesap ve Veri Yönetimi ekranını kullanabilir,{" "}

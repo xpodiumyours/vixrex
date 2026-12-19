@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { kunyeSatirlari } from "@/lib/resmiKunye";
 
 export const metadata: Metadata = {
   title: "Hakkımızda | Vixrex",
@@ -96,17 +97,7 @@ export default function HakkimizdaPage() {
             İşletme künyesi ve yasal bilgiler
           </h2>
           <dl className="mt-4 divide-y divide-lp-border overflow-hidden rounded-2xl border border-lp-border bg-lp-surface">
-            {[
-              ["Ticaret unvanı", "Furkan Aksakal — Aksakal Ticaret (Gerçek kişi ticari işletmesi)"],
-              ["Vergi dairesi ve no", "Ümraniye Vergi Dairesi · 0340472476"],
-              ["İşletme adresi", "Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul"],
-              ["Telefon", "0542 180 25 73"],
-              ["E-posta", "destek@vixrex.com"],
-              [
-                "Hizmet niteliği ve NACE",
-                "Dijital vitrin yazılım hizmeti (SaaS platformu; pazaryeri veya satıcı değildir) — Vergi levhası NACE kodu: 479114",
-              ],
-            ].map(([etiket, deger]) => (
+            {kunyeSatirlari().map(({ etiket, deger }) => (
               <div key={etiket} className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:gap-4">
                 <dt className="text-[13px] font-black uppercase tracking-wide text-lp-muted sm:w-48 sm:shrink-0">
                   {etiket}
@@ -122,6 +113,10 @@ export default function HakkimizdaPage() {
               İletişim sayfasından
             </Link>{" "}
             bize ulaşabilirsiniz. Yasal metinler ve veri sahibi başvuruları için{" "}
+            <Link href="/islem-rehberi" className="font-black text-lp-primary hover:underline">
+              İşlem Rehberi
+            </Link>
+            ,{" "}
             <Link href="/legal/terms" className="font-black text-lp-primary hover:underline">
               Kullanım Şartları
             </Link>

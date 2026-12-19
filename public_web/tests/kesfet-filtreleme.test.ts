@@ -32,8 +32,6 @@ const temelFiltre = {
   sorgu: "",
   grup: undefined as BusinessTemplateGroup | undefined,
   kategoriKimligi: null,
-  sadeceFavoriler: false,
-  favoriAdlari: [] as string[],
   sadeceKiralik: false,
 };
 
@@ -50,7 +48,7 @@ describe("Keşfet filtreleme sözleşmesi", () => {
     }
   });
 
-  it("grup, kategori, favori ve yalnız kiralık filtrelerini birlikte uygular", () => {
+  it("grup, kategori ve yalnız kiralık filtrelerini birlikte uygular", () => {
     expect(
       kesfetVitrinleriniFiltrele(
         vitrinler,
@@ -58,8 +56,6 @@ describe("Keşfet filtreleme sözleşmesi", () => {
           ...temelFiltre,
           grup: "perakende",
           kategoriKimligi: "giyim",
-          sadeceFavoriler: true,
-          favoriAdlari: ["Aymira"],
           sadeceKiralik: true,
         },
         gruplar

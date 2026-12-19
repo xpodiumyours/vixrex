@@ -18,15 +18,15 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
   if (!order) {
     return {
-      title: "Sipariş Özeti | Vixrex",
+      title: "Rafta Ayırtma Özeti | Vixrex",
       robots: { index: false, follow: false },
     };
   }
 
   const amountPart =
     order.totalAmount != null ? ` · ${tutarYazisi(order.totalAmount)}` : "";
-  const title = `Sipariş #${order.shortCode} — ${order.store.name} | Vixrex`;
-  const description = `${order.totalQuantity} ürün${amountPart}. Sepetteki tüm ürünlerin fotoğrafları ve detayları.`;
+  const title = `Ayırtma Özeti #${order.shortCode} — ${order.store.name} | Vixrex`;
+  const description = `${order.totalQuantity} ürün${amountPart}. Mağazada yerinde incelemek üzere ayrılan ürünlerin fotoğrafları ve detayları.`;
   const canonicalPath = `/v/${order.store.slug}/siparis/${order.orderKey}`;
   const ogImageUrl = buildSiteUrl(`${canonicalPath}/opengraph-image`);
 
@@ -75,14 +75,14 @@ export default async function SiparisOzetPage(props: PageProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-extrabold tracking-widest text-[#147DFF] uppercase">
-                Vixrex Sipariş Özeti
+                Rafta Ayırtma Özeti (2 Saat)
               </p>
               <h1 className="mt-1 text-2xl font-black text-slate-900">
                 {order.store.name}
               </h1>
             </div>
             <div className="rounded-2xl bg-slate-100 px-4 py-2 text-right">
-              <p className="text-xs font-bold text-slate-500">Sipariş No</p>
+              <p className="text-xs font-bold text-slate-500">Ayırtma Kodu</p>
               <p className="text-base font-black text-slate-900">#{order.shortCode}</p>
             </div>
           </div>
@@ -98,7 +98,7 @@ export default async function SiparisOzetPage(props: PageProps) {
           </div>
         </header>
 
-        <section className="space-y-3" aria-label="Sipariş ürünleri">
+        <section className="space-y-3" aria-label="Ayrılan ürünler">
           {order.items.map((item, idx) => {
             const productHref = item.product_slug
               ? `/v/${order.store.slug}/urun/${item.product_slug}`
@@ -177,7 +177,7 @@ export default async function SiparisOzetPage(props: PageProps) {
 
         <footer className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 text-xs text-slate-600 shadow-sm">
           <p className="font-semibold">
-            Bu sipariş özeti vitrinden otomatik derlenmiştir. Fiyat, stok ve teslimat işletme teyidinden sonra kesinleşir.
+            Bu özet yalnızca mağazada yerinde incelemek üzere ayrılan ürünlerin bilgilendirme kaydıdır; internetten mesafeli satış sözleşmesi veya online sipariş değildir. Satın alma ve ödeme yalnızca mağazada yüz yüze gerçekleşir.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link

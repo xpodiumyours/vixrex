@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
+import { trafikIzKaydet } from "@/lib/trafikIzKaydet";
 
 // Sahip oturumundan yasal onay verir (Vixrex Asistan içinden, üyelik
 // paneline gitmeden). owner-publish/route.ts ile birebir aynı oturum
@@ -127,6 +128,11 @@ export async function POST(request: NextRequest) {
     tamam: true,
     slug,
     kabulEdildi: (data as { accepted?: boolean } | null)?.accepted ?? false,
+  });
+  await trafikIzKaydet(request, {
+    action: "legal.consent.accepted",
+    storeId: ownerSession.storeId,
+    ek: { slug, acikRiza },
   });
   if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
   return response;

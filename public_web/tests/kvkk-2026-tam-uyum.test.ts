@@ -44,6 +44,7 @@ import CerezPolitikasiPage from "@/app/cerez-politikasi/page";
 import KvkkBasvuruFormuPage from "@/app/(site)/kvkk-basvuru-formu/page";
 import HakkimizdaPage from "@/app/(site)/hakkimizda/page";
 import IletisimPage from "@/app/(site)/iletisim/page";
+import IslemRehberiPage from "@/app/(site)/islem-rehberi/page";
 import PrivacyPage from "@/app/privacy/page";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { POST as ownerAcceptLegalPost } from "@/app/api/owner-accept-legal/route";
@@ -157,14 +158,24 @@ describe("2026 KVKK ve ETK tam uyum davranis testleri", () => {
 
     expect(basvuruHtml).toContain("KVKK İlgili Kişi Başvuru Formu");
     expect(basvuruHtml).toContain("30 (otuz) gün");
-    expect(hakkimizdaHtml).toContain("479114");
+    const islemRehberiHtml = renderToStaticMarkup(createElement(IslemRehberiPage));
+    expect(hakkimizdaHtml).toContain("751147069");
+    expect(hakkimizdaHtml).not.toContain("479114");
     expect(hakkimizdaHtml).toContain("SaaS");
-    expect(iletisimHtml).toContain("479114");
+    expect(iletisimHtml).toContain("751147069");
+    expect(iletisimHtml).not.toContain("479114");
     expect(iletisimHtml).toContain("SaaS");
+    expect(privacyHtml).toContain("751147069");
+    expect(privacyHtml).not.toContain("479114");
+    expect(privacyHtml).not.toContain("favori vitrinler");
     expect(privacyHtml).toContain("Vixrex kullanıcı parolası saklamaz");
     expect(privacyHtml).toContain('href="/kvkk-basvuru-formu"');
     expect(privacyHtml).toContain('href="/cerez-politikasi"');
+    expect(islemRehberiHtml).toContain("İşlem Rehberi ve Ön Bilgilendirme");
+    expect(islemRehberiHtml).toContain("1295 TL");
+    expect(islemRehberiHtml).toContain("Adıma Ayırtma Sepeti (2 Saat)");
 
+    expect(footerHtml).toContain('href="/islem-rehberi"');
     expect(footerHtml).toContain('href="/cerez-politikasi"');
     expect(footerHtml).toContain('href="/kvkk-basvuru-formu"');
     expect(footerHtml).toContain("Çerez Tercihleri");

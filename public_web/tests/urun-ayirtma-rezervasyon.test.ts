@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import ProductCommercePanel, { holdErrorMessage } from "../src/components/ProductCommercePanel";
+import VitrinCartDock from "../src/components/VitrinCartDock";
 
 const {
   mockAnonRpc,
@@ -385,5 +389,165 @@ describe("ProductCommercePanel Adıma Ayırt UI sözleşmesi", () => {
     expect(commercePanelSource).toContain('kind: "product_hold"');
     expect(commercePanelSource).toContain("/v/${storeSlug}/randevu/${holdSuccess.token}");
     expect(commercePanelSource).not.toMatch(/otomatik WhatsApp/i);
+  });
+});
+
+describe("POST /api/create-booking — product_hold_batch ve birleşik Rafta Ayırtma Sepeti", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-key";
+  });
+
+  it("2 ve 3. ürünü tek reCAPTCHA doğrulamasıyla rafta ayırtır ve her ürün için takip anahtarı döner", async () => {
+    mockVerifyRecaptchaToken.mockResolvedValue({ success: true, score: 0.9 });
+    mockAdminRpc
+      .mockResolvedValueOnce({
+        data: { allowed: true },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { appointment_id: "hold-1", token: "tok-urun-1", expires_at: "2026-12-19T12:00:00.000Z" },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { appointment_id: "hold-2", token: "tok-urun-2", expires_at: "2026-12-19T12:00:00.000Z" },
+        error: null,
+      });
+
+    const response = await POST(
+      makeRequest({
+        kind: "product_hold_batch",
+        storeSlug: "kadikoy-butik",
+        customerName: "Ayşe Yılmaz",
+        customerPhone: "0555 123 45 67",
+        customerNotes: "Akşam uğrayacağım",
+        recaptchaToken: "valid-recaptcha-token",
+        items: [
+          { productSlug: "keten-gomlek", variantKey: "M", quantity: 1 },
+          { productSlug: "pamuk-pantolon", variantKey: null, quantity: 2 },
+        ],
+      }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(mockVerifyRecaptchaToken).toHaveBeenCalledTimes(1);
+    expect(mockAdminRpc).toHaveBeenCalledTimes(3);
+    expect(mockAdminRpc).toHaveBeenNthCalledWith(2, "create_product_hold", {
+      p_store_slug: "kadikoy-butik",
+      p_product_slug: "keten-gomlek",
+      p_customer_name: "Ayşe Yılmaz",
+      p_customer_phone: "0555 123 45 67",
+      p_customer_notes: "Akşam uğrayacağım",
+      p_variant_key: "M",
+      p_quantity: 1,
+    });
+    expect(body.data.holds).toHaveLength(2);
+    expect(body.data.holds[0].token).toBe("tok-urun-1");
+    expect(body.data.holds[1].token).toBe("tok-urun-2");
+    expect(body.data.partialError).toBeUndefined();
+  });
+
+  it("negatif: boş ürün listesi veya 5'ten fazla ürün içeren toplu ayırtma isteğini 400 ile reddeder", async () => {
+    const emptyRes = await POST(
+      makeRequest({
+        kind: "product_hold_batch",
+        storeSlug: "kadikoy-butik",
+        customerName: "Ayşe Yılmaz",
+        customerPhone: "05551234567",
+        recaptchaToken: "valid-recaptcha-token",
+        items: [],
+      }),
+    );
+    expect(emptyRes.status).toBe(400);
+
+    const sixItems = Array.from({ length: 6 }, (_, i) => ({
+      productSlug: `urun-${i + 1}`,
+      quantity: 1,
+    }));
+    const overflowRes = await POST(
+      makeRequest({
+        kind: "product_hold_batch",
+        storeSlug: "kadikoy-butik",
+        customerName: "Ayşe Yılmaz",
+        customerPhone: "05551234567",
+        recaptchaToken: "valid-recaptcha-token",
+        items: sixItems,
+      }),
+    );
+    expect(overflowRes.status).toBe(400);
+    expect(mockAdminRpc).not.toHaveBeenCalled();
+  });
+
+  it("kısmi stok hatasında ilk ayrılan ürünü korur ve partialError döner", async () => {
+    mockVerifyRecaptchaToken.mockResolvedValue({ success: true, score: 0.9 });
+    mockAdminRpc
+      .mockResolvedValueOnce({
+        data: { allowed: true },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { appointment_id: "hold-1", token: "tok-1", expires_at: "2026-12-19T12:00:00.000Z" },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { message: "STOCK_UNAVAILABLE", code: "P0001" },
+      });
+
+    const response = await POST(
+      makeRequest({
+        kind: "product_hold_batch",
+        storeSlug: "kadikoy-butik",
+        customerName: "Ayşe Yılmaz",
+        customerPhone: "05551234567",
+        recaptchaToken: "valid-recaptcha-token",
+        items: [
+          { productSlug: "keten-gomlek", quantity: 1 },
+          { productSlug: "tukenen-kemer", quantity: 1 },
+        ],
+      }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.data.holds).toHaveLength(1);
+    expect(body.data.partialError).toBe("STOCK_UNAVAILABLE");
+    expect(holdErrorMessage(body.data.partialError)).toContain("yeterli stok kalmadı");
+  });
+
+  it("ProductCommercePanel üzerinde Beğen butonu sökülmüştür; ana buton Adıma Ayırt (2 Saat), ikincil buton Ayırtma sepetine ekle olarak render edilir", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductCommercePanel, {
+        storeSlug: "kadikoy-butik",
+        productSlug: "keten-gomlek",
+        productName: "Keten Gömlek",
+        priceText: "750 TL",
+        priceAmount: 750,
+        imageUrl: null,
+        stockQuantity: 4,
+        selectedVariantId: null,
+        selectedVariantText: "",
+        variantSelectionPrompt: undefined,
+        cartEnabled: true,
+      }),
+    );
+
+    expect(html).not.toContain("Beğen");
+    expect(html).toContain("Adıma Ayırt (2 Saat)");
+    expect(html).toContain("Ayırtma sepetine ekle");
+    expect(html).not.toContain(">Sepete ekle<");
+
+    const bosSepetHtml = renderToStaticMarkup(
+      createElement(VitrinCartDock, {
+        storeSlug: "kadikoy-butik",
+        storeName: "Kadıköy Butik",
+        whatsappBaseUrl: "https://wa.me/905551112233",
+        trackingEnabled: true,
+      }),
+    );
+    expect(bosSepetHtml).toBe("");
   });
 });

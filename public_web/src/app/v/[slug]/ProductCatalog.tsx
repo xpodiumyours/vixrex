@@ -604,12 +604,11 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
             className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.ana}`}
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="shrink-0">
-              <circle cx="9" cy="20" r="1.5" />
-              <circle cx="18" cy="20" r="1.5" />
-              <path d="M2 3h3l2.5 12h11l2-8H6" />
+              <rect x="3" y="4" width="18" height="16" rx="2.5" />
+              <path d="M12 8v4l2.5 2" />
             </svg>
             <span className="truncate">
-              {totalProductCartQty > 0 ? `Sepette (${totalProductCartQty})` : "Rafta Ayırt"}
+              {totalProductCartQty > 0 ? `Ayırtma (${totalProductCartQty})` : "Rafta Ayırt"}
             </span>
           </button>
         ) : totalProductCartQty === 0 ? (
@@ -627,8 +626,8 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
             </button>
             <button
               type="button"
-              aria-label="Sepete ekle"
-              title="Sepete ekle"
+              aria-label="Ayırtma sepetine ekle"
+              title="2. veya 3. ürün olarak ayırtma sepetine ekle"
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -652,9 +651,8 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${vitrinGorunum.buton.ikincil}`}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <circle cx="9" cy="20" r="1.5" />
-                <circle cx="18" cy="20" r="1.5" />
-                <path d="M2 3h3l2.5 12h11l2-8H6" />
+                <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                <path d="M12 8.5v7M8.5 12h7" />
               </svg>
             </button>
           </>
