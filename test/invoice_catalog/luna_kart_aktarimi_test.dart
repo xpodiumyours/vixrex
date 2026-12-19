@@ -208,9 +208,13 @@ void main() {
           originOverride: 'https://vixrex-test.local',
           httpClient: MockClient((request) async {
             final state = jsonDecode(request.body) as Map;
-            final row = (state['satirlar'] as List).single as Map;
+            final satirlar = state['satirlar'] as List;
+            final row = satirlar.single as Map;
             expect((row['sahipDurumu'] as Map)['stok'], '2.5');
-            return http.Response('{"tamam":true}', 200);
+            return http.Response(
+              jsonEncode({'tamam': true, 'kaydedilen': satirlar.length}),
+              200,
+            );
           }),
         ),
         faturaKaydiServisi: FaturaUrunKaydiServisi(
