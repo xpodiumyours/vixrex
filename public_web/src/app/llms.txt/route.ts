@@ -31,8 +31,6 @@ function llmsTxtIcerigi(): string {
     `- [Genişletilmiş LLM Dizini](${buildSiteUrl("/llms-full.txt")}): Mağaza ve ürün katalog dizini`,
     `- [Ürün Beslemesi (JSON)](${buildSiteUrl("/feeds/products.json")}): Yapay zeka ve katalog sistemleri için canlı ürün beslemesi`,
     `- [Merchant Ürün Beslemesi (XML)](${buildSiteUrl("/feeds/merchant.xml")}): Google Merchant uyumlu canlı ürün beslemesi`,
-    `- [Ürün Beslemesi (JSON)](${buildSiteUrl("/feeds/products.json")}): Yapay zeka ve katalog sistemleri için ürün beslemesi`,
-    `- [Merchant Ürün Beslemesi (XML)](${buildSiteUrl("/feeds/merchant.xml")}): Google Merchant Center ürün beslemesi`,
     `- [Ana Site Haritası](${buildSiteUrl("/sitemap.xml")})`,
     `- [Yerel Site Haritası](${buildSiteUrl("/sitemap-yerel.xml")})`,
     "",

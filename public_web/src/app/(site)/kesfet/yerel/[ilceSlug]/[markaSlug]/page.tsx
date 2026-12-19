@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
@@ -473,10 +474,13 @@ export default async function YerelMarkaPage({ params }: Props) {
                             href={`/v/${vitrin.slug}/urun/${urun.slug}`}
                             className="mb-3 block overflow-hidden rounded-lg"
                           >
-                            <img
+                            <Image
                               src={gorsel}
                               alt={urunAdi}
+                              width={640}
+                              height={320}
                               loading="lazy"
+                              unoptimized
                               className="h-40 w-full object-cover"
                             />
                           </Link>
