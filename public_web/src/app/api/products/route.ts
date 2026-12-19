@@ -1,8 +1,6 @@
 import { normalizeProductVariants } from "@/lib/productRichData";
-import { after, NextResponse, type NextRequest } from "next/server";
-import { revalidatePath } from "next/cache";
+import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
-import { notifyIndexNowUrls } from "@/lib/indexNow";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import {
   renewOwnerSessionFromBearer,
@@ -12,15 +10,10 @@ import {
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import {
-  hasGoogleMerchantCredentialsFromEnv,
-  syncPublishedProductsToMerchantFromEnv,
-  type MerchantProductRowLike,
-} from "@/lib/googleMerchantLocalInventory";
-import {
   createRichCoreProduct,
   updateRichCoreProduct,
 } from "@/lib/productCoreServer";
-import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
+import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
 import {
   FATURA_MIN_PRODUCT_IMAGES,
   MIN_PRODUCT_IMAGES,
@@ -234,58 +227,16 @@ export async function POST(request: NextRequest) {
       variants: hazirlik.girdi.variants,
       isVisible: gorunur,
     });
-    if (gorunur && owned.store.is_published === true && owned.store.is_demo !== true && hasGoogleMerchantCredentialsFromEnv()) {
-      try {
-        await syncPublishedProductsToMerchantFromEnv({
-          store: owned.store,
-          products: [
-            {
-              id: result.id,
-              slug: result.slug,
-              name: hazirlik.girdi.name,
-              description: hazirlik.girdi.description,
-              brand: hazirlik.girdi.brand,
-              barcode: hazirlik.girdi.barcode,
-              metadata: hazirlik.girdi.metadata,
-              price_amount: hazirlik.girdi.priceAmount,
-              price_text: hazirlik.girdi.priceText,
-              currency: "TRY",
-              image_urls: hazirlik.girdi.imageUrls,
-              stock_quantity: hazirlik.girdi.stockQuantity,
-              stock_status: hazirlik.girdi.stockStatus,
-            } satisfies MerchantProductRowLike,
-          ],
-        });
-      } catch {
-      }
-    }
-    if (gorunur) {
-      try {
-        after(() =>
-          vitrinYayinSonrasiSeoVeMerchantTetikle({
-            storeId: owned.store.id,
-            slug: owned.store.slug,
-            syncFullMerchantCatalog: false,
-          }),
-        );
-      } catch {}
-    }
     if (owned.store.is_published === true && owned.store.is_demo !== true) {
-      try {
-        revalidatePath("/llms-full.txt");
-        revalidatePath("/feeds/merchant.xml");
-        revalidatePath("/feeds/products.json");
-      } catch {}
-      try {
-        after(async () => {
-          try {
-            await notifyIndexNowUrls([
-              `/v/${owned.store.slug}`,
-              ...(result.slug ? [`/v/${owned.store.slug}/urun/${result.slug}`] : []),
-            ]);
-          } catch {}
-        });
-      } catch {}
+      await triggerEsnafKurumsalYayinOtomasyonu({
+        storeId: owned.store.id,
+        slug: owned.store.slug,
+        publishedProductIds: gorunur ? [result.id] : [],
+        publishedProductSlugs: gorunur && result.slug ? [result.slug] : [],
+        triggerAiSeoPriz: gorunur,
+        syncFullMerchantCatalog: false,
+        admin: owned.admin,
+      });
     }
     return finalizeOwnedJson(
       {
@@ -489,67 +440,17 @@ export async function PATCH(request: NextRequest) {
       : gorunurlukYenidenHesaplanacak
         ? eksikFotografSayisi === 0
         : (current as { is_visible?: boolean }).is_visible === true;
-    if (
-      gorunurKayit &&
-      owned.store.is_published === true &&
-      owned.store.is_demo !== true &&
-      hasGoogleMerchantCredentialsFromEnv()
-    ) {
-      const updatedRow: MerchantProductRowLike = {
-        id: productId,
-        slug: cleanString((current as { slug?: string | null }).slug) || productId,
-        name,
-        description,
-        brand,
-        barcode,
-        external_product_id:
-          (current as { external_product_id?: string | null }).external_product_id ?? null,
-        metadata,
-        fatura_kanit:
-          (current as { fatura_kanit?: unknown }).fatura_kanit ?? null,
-        price_amount: priceAmount,
-        price_text: priceText,
-        currency: "TRY",
-        image_urls: imageUrls,
-        stock_quantity: stockQuantity,
-        stock_status: stockStatus,
-      };
-      await syncPublishedProductsToMerchantFromEnv({
-        store: owned.store,
-        products: [updatedRow],
-      }).catch((err) => {
-        console.warn("[products] merchant sync on patch warning:", err);
-      });
-    }
-
-    if (gorunurKayit) {
-      try {
-        after(() =>
-          vitrinYayinSonrasiSeoVeMerchantTetikle({
-            storeId: owned.store.id,
-            slug: owned.store.slug,
-            syncFullMerchantCatalog: false,
-          }),
-        );
-      } catch {}
-    }
     if (owned.store.is_published === true && owned.store.is_demo !== true) {
-      try {
-        revalidatePath("/llms-full.txt");
-        revalidatePath("/feeds/merchant.xml");
-        revalidatePath("/feeds/products.json");
-      } catch {}
       const urunSlug = cleanString((current as { slug?: string | null }).slug) || "";
-      try {
-        after(async () => {
-          try {
-            await notifyIndexNowUrls([
-              `/v/${owned.store.slug}`,
-              ...(urunSlug ? [`/v/${owned.store.slug}/urun/${urunSlug}`] : []),
-            ]);
-          } catch {}
-        });
-      } catch {}
+      await triggerEsnafKurumsalYayinOtomasyonu({
+        storeId: owned.store.id,
+        slug: owned.store.slug,
+        publishedProductIds: gorunurKayit ? [productId] : [],
+        publishedProductSlugs: urunSlug ? [urunSlug] : [],
+        triggerAiSeoPriz: gorunurKayit,
+        syncFullMerchantCatalog: false,
+        admin: owned.admin,
+      });
     }
 
     return finalizeOwnedJson(
@@ -596,21 +497,14 @@ export async function DELETE(request: NextRequest) {
     if (error) return NextResponse.json({ hata: "\u00dcr\u00fcn silinemedi." }, { status: 500 });
 
     if (owned.store.is_published === true && owned.store.is_demo !== true) {
-      try {
-        revalidatePath("/llms-full.txt");
-        revalidatePath("/feeds/merchant.xml");
-        revalidatePath("/feeds/products.json");
-      } catch {}
-      try {
-        after(async () => {
-          try {
-            await notifyIndexNowUrls([
-              `/v/${owned.store.slug}`,
-              ...(urunSlug ? [`/v/${owned.store.slug}/urun/${urunSlug}`] : []),
-            ]);
-          } catch {}
-        });
-      } catch {}
+      await triggerEsnafKurumsalYayinOtomasyonu({
+        storeId: owned.store.id,
+        slug: owned.store.slug,
+        publishedProductSlugs: urunSlug ? [urunSlug] : [],
+        triggerAiSeoPriz: false,
+        syncFullMerchantCatalog: false,
+        admin: owned.admin,
+      });
     }
 
     return finalizeOwnedJson({ tamam: true }, owned.yeniOturumCerez);
