@@ -18,7 +18,7 @@ type JsonLdScript = {
 
 type Eleman = {
   type?: unknown;
-  props?: { children?: unknown };
+  props?: { children?: unknown; type?: string; dangerouslySetInnerHTML?: { __html: string } };
 };
 
 function cocuklariAl(sonuc: Eleman): Eleman[] {
@@ -30,7 +30,7 @@ function cocuklariAl(sonuc: Eleman): Eleman[] {
 
 function jsonLdSemalari(sonuc: Eleman): Record<string, unknown>[] {
   return cocuklariAl(sonuc)
-    .filter((c): c is JsonLdScript => c?.type === 'script' && (c as JsonLdScript).props?.type === 'application/ld+json')
+    .filter((c): c is Eleman & JsonLdScript => c?.type === 'script' && c.props?.type === 'application/ld+json')
     .map((s) => JSON.parse(String(s.props.dangerouslySetInnerHTML.__html)) as Record<string, unknown>);
 }
 

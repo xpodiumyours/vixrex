@@ -6,6 +6,7 @@ const mockBlogYayindaMi = vi.hoisted(() => vi.fn(() => false));
 
 vi.mock("@/lib/siteUrl", () => ({
   getSiteUrl: () => "https://vixrex.com",
+  buildSiteUrl: (path: string) => `https://vixrex.com${path.startsWith("/") ? path : `/${path}`}`,
 }));
 
 vi.mock("@/data/blogYazilari", () => ({

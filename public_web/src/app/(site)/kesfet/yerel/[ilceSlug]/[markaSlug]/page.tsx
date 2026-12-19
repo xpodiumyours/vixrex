@@ -13,6 +13,7 @@ import {
   tutarYazisi,
 } from "@/lib/productCardPresentation";
 import { kural32MetinTemizle } from "@/lib/kural32Metin";
+import { buildFaqPageJsonLd, buildWebPageSpeakableJsonLd, buildYerelMarkaAeoFaqItems } from "@/lib/seoAeoFaq";
 
 export const revalidate = 900;
 
@@ -266,6 +267,19 @@ export default async function YerelMarkaPage({ params }: Props) {
   );
 
   const magazaAdlari = veri.vitrinler.map((v) => guvenliKural32Metin(v.name, "Mağaza"));
+  const fiyatlar = listeOgeleri
+    .map((oge) => oge.urun.price_amount)
+    .filter((fiyat): fiyat is number => typeof fiyat === "number" && Number.isFinite(fiyat) && fiyat > 0);
+  const minFiyat = fiyatlar.length > 0 ? Math.min(...fiyatlar) : null;
+  const maxFiyat = fiyatlar.length > 0 ? Math.max(...fiyatlar) : null;
+  const faqItems = buildYerelMarkaAeoFaqItems({
+    ilceAdi: veri.ilceAdi,
+    markaAdi: veri.markaAdi,
+    magazaAdlari,
+    toplamUrun: veri.toplamUrun,
+    minFiyatText: minFiyat != null ? tutarYazisi(minFiyat) : null,
+    maxFiyatText: maxFiyat != null ? tutarYazisi(maxFiyat) : null,
+  });
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -293,6 +307,12 @@ export default async function YerelMarkaPage({ params }: Props) {
           },
         ],
       },
+      buildWebPageSpeakableJsonLd({
+        pageUrl: sayfaUrl,
+        name: sayfaBasligi,
+        description: `${konum} bölgesindeki ${veri.markaAdi} mağaza ve ürün listesi.`,
+        speakableCssSelectors: ["h1", "#yerel-hizli-cevaplar"],
+      }),
       {
         "@type": "CollectionPage",
         "@id": `${sayfaUrl}#collection`,
@@ -374,6 +394,15 @@ export default async function YerelMarkaPage({ params }: Props) {
           };
         }),
       },
+      ...(faqItems.length > 0
+        ? [
+            buildFaqPageJsonLd({
+              pageUrl: sayfaUrl,
+              pageName: sayfaBasligi,
+              items: faqItems,
+            }),
+          ]
+        : []),
     ],
   };
 
@@ -408,6 +437,26 @@ export default async function YerelMarkaPage({ params }: Props) {
             2 saatliğine rafta ayırtabilirsiniz.
           </p>
         </aside>
+        {faqItems.length > 0 ? (
+          <section id="yerel-hizli-cevaplar" className="mt-8 rounded-2xl border border-lp-border bg-lp-surface p-5">
+            <p className="text-[12px] font-black uppercase tracking-[1.2px] text-lp-secondary">
+              Hızlı Cevaplar
+            </p>
+            <div className="mt-4 space-y-3">
+              {faqItems.map((item) => (
+                <details key={item.question} className="group rounded-xl border border-lp-border/80 bg-lp-surface-soft/60 px-4 py-1">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 text-sm font-black text-lp-text marker:content-none">
+                    {item.question}
+                    <span className="text-lg text-lp-primary transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                  </summary>
+                  <div className="border-t border-lp-border pb-4 pt-3 text-sm font-medium leading-7 text-lp-muted">
+                    <p>{item.answer}</p>
+                  </div>
+                </details>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section className="mt-10 space-y-8">
           {veri.vitrinler.map((vitrin) => {

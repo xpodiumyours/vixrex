@@ -20,6 +20,8 @@ import {
 import type { RichProductItem } from "@/lib/richProductItem";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
+import { tutarYazisi, buildVariantOptionGroups, productVariantsForTemplate } from "@/lib/productCardPresentation";
+import { buildFaqPageJsonLd, buildWebPageSpeakableJsonLd, buildProductAeoFaqItems } from "@/lib/seoAeoFaq";
 import ProductDetailExperience from "@/components/ProductDetailExperience";
 import VitrinCartDock from "@/components/VitrinCartDock";
 
@@ -372,6 +374,80 @@ export default async function ProductDetailPage(props: PageProps) {
     ],
   };
 
+  const productPriceText =
+    product.priceAmount != null && Number.isFinite(product.priceAmount) && product.priceAmount > 0
+      ? tutarYazisi(product.priceAmount)
+      : "";
+  const normalizedVariants = productVariantsForTemplate(
+    product.variants,
+    metadata.templateKey,
+    metadata.lunaInvoice,
+  );
+  const variantGroups = buildVariantOptionGroups(
+    product.variants,
+    metadata.templateKey,
+    metadata.lunaInvoice,
+  );
+  const variantLabels = variantGroups
+    .map((group) => {
+      const values = group.values.map((value) => String(value || "").trim()).filter(Boolean);
+      if (values.length === 0) return "";
+      return `${group.label}: ${values.join(", ")}`;
+    })
+    .filter(Boolean);
+  const allVariantsOutOfStock =
+    normalizedVariants.length > 0 &&
+    !normalizedVariants.some((variant) => {
+      if (variant.stockQuantity != null) return variant.stockQuantity > 0;
+      const status = String(variant.stockStatus || "").trim().toLocaleLowerCase("tr-TR");
+      if (!status) return true;
+      return !["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out of stock", "unavailable"].some((token) => status.includes(token));
+    });
+  const productOutOfStock =
+    !isService &&
+    (normalizedVariants.length > 0
+      ? allVariantsOutOfStock
+      : product.stockQuantity === 0 ||
+        ["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out of stock", "unavailable"].some((token) =>
+          String(product.stockStatus || "").trim().toLocaleLowerCase("tr-TR").includes(token),
+        ));
+  const cartEnabled = !isService && !productOutOfStock;
+  const storeLocationLabel = [store.neighborhood_name, store.district_name, store.province_name]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean)
+    .join(", ");
+  const addressText = String(store.address || "").trim() || storeLocationLabel;
+  const faqItems = buildProductAeoFaqItems({
+    productName: product.name,
+    storeName: store.name,
+    priceText: productPriceText || null,
+    isService,
+    isOutOfStock: productOutOfStock,
+    cartEnabled,
+    variantLabels,
+    addressText: addressText || null,
+    mapsUrl: resolvedStoreMapsUrl,
+  });
+  const faqJsonLd =
+    faqItems.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@graph": [
+            buildWebPageSpeakableJsonLd({
+              pageUrl: publicUrl,
+              name: `${product.name} - ${store.name}`,
+              description: productDescription,
+              speakableCssSelectors: ["h1", "#urun-hizli-cevaplar"],
+            }),
+            buildFaqPageJsonLd({
+              pageUrl: publicUrl,
+              pageName: `${product.name} - ${store.name}`,
+              items: faqItems,
+            }),
+          ],
+        }
+      : null;
+
   return (
     <>
       {structuredData ? (
@@ -394,6 +470,12 @@ export default async function ProductDetailPage(props: PageProps) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(videoJsonLd) }}
+        />
+      ) : null}
+      {faqJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(faqJsonLd) }}
         />
       ) : null}
       <ProductDetailExperience
@@ -425,6 +507,29 @@ export default async function ProductDetailPage(props: PageProps) {
               allowFullScreen
               className="h-full w-full border-0"
             />
+          </div>
+        </section>
+      ) : null}
+
+      {faqItems.length > 0 ? (
+        <section id="urun-hizli-cevaplar" className="mx-auto max-w-5xl px-4 pb-8">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">
+              Ürün ve Mağaza Hızlı Cevaplar
+            </p>
+            <div className="mt-4 space-y-3">
+              {faqItems.map((item) => (
+                <details key={item.question} className="group rounded-xl border border-slate-200 bg-slate-50 px-4 py-1">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 text-sm font-black text-slate-900 marker:content-none">
+                    {item.question}
+                    <span className="text-lg text-slate-500 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                  </summary>
+                  <div className="border-t border-slate-200 pb-4 pt-3 text-sm font-medium leading-7 text-slate-600">
+                    <p>{item.answer}</p>
+                  </div>
+                </details>
+              ))}
+            </div>
           </div>
         </section>
       ) : null}
