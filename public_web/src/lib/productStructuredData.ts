@@ -217,6 +217,9 @@ export interface SellerLocation {
   longitude?: number | null;
   branchCode?: string | null;
   mapsUrl?: string | null;
+  email?: string | null;
+  telephone?: string | null;
+  sameAs?: string[] | null;
 }
 
 export function buildLocalBusinessSeller(storeName: string, storeLocation?: SellerLocation) {
@@ -225,6 +228,11 @@ export function buildLocalBusinessSeller(storeName: string, storeLocation?: Sell
   const locality = kural32TemizKonumMetni(storeLocation?.locality) ?? "";
   const region = kural32TemizKonumMetni(storeLocation?.region) ?? "";
   const branchCode = kural32TemizKonumMetni(storeLocation?.branchCode) ?? "";
+  const email = typeof storeLocation?.email === "string" ? storeLocation.email.trim() : "";
+  const telephone = typeof storeLocation?.telephone === "string" ? storeLocation.telephone.trim() : "";
+  const sameAs = Array.isArray(storeLocation?.sameAs)
+    ? storeLocation.sameAs.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value))
+    : [];
   const latitude = storeLocation?.latitude;
   const longitude = storeLocation?.longitude;
   return {
@@ -232,6 +240,9 @@ export function buildLocalBusinessSeller(storeName: string, storeLocation?: Sell
     ...(url ? { "@id": `${url}#store`, url } : {}),
     name: storeName,
     ...(branchCode ? { branchCode } : {}),
+    ...(telephone ? { telephone } : {}),
+    ...(email && email.includes("@") ? { email } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
     ...(address || locality || region
       ? {
           address: {
@@ -263,11 +274,19 @@ export function buildAvailableAtOrFrom(storeName: string, storeLocation?: Seller
   const url = typeof storeLocation.url === "string" ? storeLocation.url.trim() : "";
   const branchCode = kural32TemizKonumMetni(storeLocation.branchCode) ?? "";
   const hasMap = guvenliMapsUrl(storeLocation.mapsUrl) ?? "";
+  const email = typeof storeLocation.email === "string" ? storeLocation.email.trim() : "";
+  const telephone = typeof storeLocation.telephone === "string" ? storeLocation.telephone.trim() : "";
+  const sameAs = Array.isArray(storeLocation.sameAs)
+    ? storeLocation.sameAs.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value))
+    : [];
   return {
     "@type": "Store",
     ...(url ? { "@id": `${url}#store`, url } : {}),
     name: storeName,
     ...(branchCode ? { branchCode } : {}),
+    ...(telephone ? { telephone } : {}),
+    ...(email && email.includes("@") ? { email } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
     ...(hasMap ? { hasMap } : {}),
     ...(address || locality || region
       ? {
@@ -298,17 +317,27 @@ function offer(args: {
 }) {
   if (args.price == null || String(args.price).trim() === "") return undefined;
   const availableAtOrFrom = buildAvailableAtOrFrom(args.storeName, args.storeLocation);
+  const inStock = productIsInStock(args.stockStatus, args.stockQuantity);
   return {
     "@type": "Offer",
     url: args.url,
     priceCurrency: args.currency,
     price: String(args.price),
-    availability: productIsInStock(args.stockStatus, args.stockQuantity)
+    availability: inStock
       ? "https://schema.org/InStoreOnly"
       : "https://schema.org/OutOfStock",
     itemCondition: args.itemCondition,
     seller: buildLocalBusinessSeller(args.storeName, args.storeLocation),
     ...(availableAtOrFrom ? { availableAtOrFrom } : {}),
+    ...(inStock
+      ? {
+          availableDeliveryMethod: "http://purl.org/goodrelations/v1#OnSitePickup",
+          potentialAction: {
+            "@type": "ReserveAction",
+            target: args.url,
+          },
+        }
+      : {}),
   };
 }
 

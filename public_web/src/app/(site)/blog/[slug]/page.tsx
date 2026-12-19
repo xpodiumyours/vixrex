@@ -131,6 +131,7 @@ export default async function BlogYaziPage({ params }: SayfaProps) {
     Boolean(yazi.guncellemeTarihi) &&
     yazi.guncellemeTarihi !== yazi.yayinTarihi;
   const cta = baglamsalCta(yazi);
+  const sikSorulanSorular = yazi.sikSorulanSorular ?? [];
 
   const blogPosting = {
     "@context": "https://schema.org",
@@ -169,6 +170,19 @@ export default async function BlogYaziPage({ params }: SayfaProps) {
     ],
   };
 
+  const sikSorulanSorularSemasi =
+    sikSorulanSorular.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: sikSorulanSorular.map((madde) => ({
+            "@type": "Question",
+            name: madde.soru,
+            acceptedAnswer: { "@type": "Answer", text: madde.cevap },
+          })),
+        }
+      : null;
+
   return (
     <>
       <script
@@ -179,6 +193,12 @@ export default async function BlogYaziPage({ params }: SayfaProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(izYolu) }}
       />
+      {sikSorulanSorularSemasi ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(sikSorulanSorularSemasi) }}
+        />
+      ) : null}
 
       <div className="bg-lp-bg-editor px-4 py-10 sm:px-5 sm:py-14">
         <div className="mx-auto w-full max-w-[1180px]">
@@ -428,7 +448,36 @@ export default async function BlogYaziPage({ params }: SayfaProps) {
                 </section>
               ) : null}
 
-              <section className="mt-12 rounded-[18px] border border-lp-border bg-lp-surface px-5 py-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+                            {sikSorulanSorular.length > 0 ? (
+                <section
+                  className="mt-12 border-t border-lp-border pt-7"
+                  aria-labelledby="sik-sorulan-sorular"
+                >
+                  <h2
+                    id="sik-sorulan-sorular"
+                    className="text-2xl font-black text-lp-text"
+                  >
+                    Sık sorulan sorular
+                  </h2>
+                  <div className="mt-4 divide-y divide-lp-border">
+                    {sikSorulanSorular.map((madde) => (
+                      <details key={madde.soru} className="group py-4">
+                        <summary className="cursor-pointer list-none pr-8 font-black text-lp-text outline-none focus-visible:ring-2 focus-visible:ring-lp-secondary">
+                          <span className="flex items-start justify-between gap-4">
+                            <span>{madde.soru}</span>
+                            <span aria-hidden="true" className="mt-0.5 text-lp-secondary transition-transform group-open:rotate-45">+</span>
+                          </span>
+                        </summary>
+                        <p className="mt-3 text-sm font-medium leading-7 text-lp-muted sm:text-base">
+                          {madde.cevap}
+                        </p>
+                      </details>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+<section className="mt-12 rounded-[18px] border border-lp-border bg-lp-surface px-5 py-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
                 <div>
                   <h2 className="text-base font-black text-lp-text">
                     Bu bilgi yanlış veya eski mi?

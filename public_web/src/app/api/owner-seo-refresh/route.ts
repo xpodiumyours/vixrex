@@ -285,6 +285,9 @@ export async function POST(request: NextRequest) {
     revalidatePath("/sitemap.xml");
     revalidatePath("/sitemap-yerel.xml");
     revalidatePath("/llms-full.txt");
+    revalidatePath("/llms.txt");
+    revalidatePath("/feeds/merchant.xml");
+    revalidatePath("/feeds/products.json");
   } catch {}
   kesfetOnbelleginiYenile();
 

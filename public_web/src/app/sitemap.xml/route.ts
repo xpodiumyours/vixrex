@@ -166,8 +166,8 @@ export async function GET() {
     // 2026-08-26 (#344): kök artık Flutter'a yönlenmiyor, gerçek bir sayfa.
     // Platform yüzeyleri de site haritasına girer — daha önce yalnız
     // /v/ içerik URL'leri vardı, platformun kendisi hiç yoktu.
-    const simdi = new Date().toISOString();
     const blogLastMod = blogSonAnlamliDegisiklikTarihi();
+    const statikSayfaLastMod = "2026-09-15";
     let xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">`;
 
@@ -175,23 +175,24 @@ export async function GET() {
       yol: string;
       oncelik: string;
       siklik: string;
-      lastmod?: string;
+      lastmod: string;
     }> = [
-      { yol: "/", oncelik: "1.0", siklik: "weekly" },
-      { yol: "/kesfet", oncelik: "0.9", siklik: "daily" },
+      { yol: "/", oncelik: "1.0", siklik: "weekly", lastmod: statikSayfaLastMod },
+      { yol: "/kesfet", oncelik: "0.9", siklik: "daily", lastmod: statikSayfaLastMod },
       ...AKTIF_BUSINESS_CATEGORIES.map((kategori) => ({
         yol: `/kesfet/${kategoriUrlParcasi(kategori.id)}`,
         oncelik: "0.7",
         siklik: "weekly",
+        lastmod: statikSayfaLastMod,
       })),
       // Yardım sayfası aramadan gelen esnaf için giriş kapısı: "vitrin nasıl
       // kurulur", "QR menü" gibi sorulara cevap veriyor. Yasal metinlerden
       // yüksek öncelikli, Keşfet'ten düşük.
-      { yol: "/yardim", oncelik: "0.6", siklik: "monthly" },
+      { yol: "/yardim", oncelik: "0.6", siklik: "monthly", lastmod: statikSayfaLastMod },
       // Kimlik sayfalari: hem ziyaretcinin "bu kim" sorusu hem de
       // affiliate programlarinin publisher dogrulamasi buradan geciyor.
-      { yol: "/hakkimizda", oncelik: "0.5", siklik: "monthly" },
-      { yol: "/iletisim", oncelik: "0.5", siklik: "monthly" },
+      { yol: "/hakkimizda", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },
+      { yol: "/iletisim", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },
       // Blog YAYIN ANAHTARINA bağlı: hiç yayında yazı yokken `/blog` 404
       // veriyor, o yüzden site haritasına da hiçbir şey eklenmez. Var
       // olmayan adres bildirmek arama motoruna yanlış sinyal verir.
@@ -201,7 +202,7 @@ export async function GET() {
               yol: "/blog",
               oncelik: "0.6",
               siklik: "weekly",
-              ...(blogLastMod ? { lastmod: blogLastMod } : {}),
+              lastmod: blogLastMod || statikSayfaLastMod,
             },
             ...yayindakiYazilar().map((yazi) => ({
               yol: `/blog/${yazi.slug}`,
@@ -211,14 +212,12 @@ export async function GET() {
             })),
           ]
         : []),
-      { yol: "/privacy", oncelik: "0.3", siklik: "yearly" },
-      { yol: "/legal/terms", oncelik: "0.3", siklik: "yearly" },
+      { yol: "/privacy", oncelik: "0.3", siklik: "yearly", lastmod: "2026-01-01" },
+      { yol: "/legal/terms", oncelik: "0.3", siklik: "yearly", lastmod: "2026-01-01" },
     ];
 
     for (const platform of platformUrlleri) {
-      const platformLastMod = platform.lastmod
-        ? new Date(`${platform.lastmod}T00:00:00Z`).toISOString()
-        : simdi;
+      const platformLastMod = new Date(`${platform.lastmod}T00:00:00Z`).toISOString();
       xml += `
   <url>
     <loc>${escapeXml(`${baseUrl}${platform.yol}`)}</loc>
@@ -262,6 +261,10 @@ export async function GET() {
                   }
                 })
                 .slice(0, MAX_PRODUCT_IMAGES);
+
+          if (productImages.length === 0) {
+            continue;
+          }
 
           const imageTags = productImages
             .map(

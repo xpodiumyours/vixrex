@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
@@ -13,6 +14,7 @@ import {
   tutarYazisi,
 } from "@/lib/productCardPresentation";
 import { kural32MetinTemizle } from "@/lib/kural32Metin";
+import { buildWebPageSpeakableJsonLd } from "@/lib/seoAeoFaq";
 
 export const revalidate = 900;
 
@@ -293,6 +295,12 @@ export default async function YerelMarkaPage({ params }: Props) {
           },
         ],
       },
+      buildWebPageSpeakableJsonLd({
+        pageUrl: sayfaUrl,
+        name: sayfaBasligi,
+        description: `${konum} bölgesindeki ${veri.markaAdi} mağaza ve ürün listesi.`,
+        speakableCssSelectors: ["h1", "#yerel-stok-ozeti"],
+      }),
       {
         "@type": "CollectionPage",
         "@id": `${sayfaUrl}#collection`,
@@ -391,6 +399,7 @@ export default async function YerelMarkaPage({ params }: Props) {
           {sayfaBasligi}
         </h1>
         <aside
+          id="yerel-stok-ozeti"
           aria-label="Yerel stok özeti"
           className="mt-5 rounded-2xl border border-lp-border bg-lp-surface-soft/80 p-5 shadow-lp-card"
         >
@@ -465,10 +474,13 @@ export default async function YerelMarkaPage({ params }: Props) {
                             href={`/v/${vitrin.slug}/urun/${urun.slug}`}
                             className="mb-3 block overflow-hidden rounded-lg"
                           >
-                            <img
+                            <Image
                               src={gorsel}
                               alt={urunAdi}
+                              width={640}
+                              height={320}
                               loading="lazy"
+                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                               className="h-40 w-full object-cover"
                             />
                           </Link>

@@ -112,6 +112,7 @@ vi.mock("@/lib/siteUrl", () => ({
 }));
 
 import { GET as llmsFullGet } from "@/app/llms-full.txt/route";
+import { GET as llmsGet } from "@/app/llms.txt/route";
 import { GET as robotsGet } from "@/app/robots.txt/route";
 import { GET as sitemapGet } from "@/app/sitemap.xml/route";
 import { GET as sitemapYerelGet } from "@/app/sitemap-yerel.xml/route";
@@ -257,8 +258,10 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(tracker.selects.every((s) => !s.columns.includes("*"))).toBe(true);
       const productSelectCols =
         tracker.selects.find((s) => s.table === "products")?.columns ?? "";
-      expect(productSelectCols).not.toContain("price_amount");
-      expect(productSelectCols).not.toContain("currency");
+      expect(productSelectCols).not.toContain("unit_price");
+      expect(productSelectCols).not.toContain("alis_fiyati");
+      expect(productSelectCols).not.toContain("fatura_no");
+      expect(productSelectCols).not.toContain("ettn");
       expect(body).toContain("https://vixrex.test/v/kadikoy-yapi-market");
       expect(body).toContain("https://vixrex.test/kesfet/yerel/kadikoy/bosch");
       expect(body).not.toContain("ornek-vitrin-demo");
@@ -349,6 +352,166 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(body).toContain("Vixrex");
       expect(body).not.toContain("/uretici-pilot");
       expect(mocks.from).not.toHaveBeenCalled();
+    });
+
+    it("bireysel ürün satırını fiyat, stok, konum, ürün linki ve görselle üretir; 0 görselli, gizli ve alış fiyatı verisini dışlar", async () => {
+      const tracker = createSelectTracker();
+      tracker.register({
+        stores: () => ({
+          data: [
+            {
+              id: "store-katalog",
+              slug: "kadikoy-yapi-market",
+              name: "Kadıköy Yapı Market",
+              description: "Hırdavat",
+              kategori: "Yapı Market",
+              business_type: "hardware",
+              province_name: "İstanbul",
+              district_name: "Kadıköy",
+              neighborhood_name: "Moda",
+              address: "Bahariye Cad. No: 12",
+              is_demo: false,
+              updated_at: "2026-12-10T10:00:00.000Z",
+            },
+          ],
+          error: null,
+        }),
+        product_categories: () => ({
+          data: [{ id: "cat-1", name: "Elektrikli Aletler" }],
+          error: null,
+        }),
+        products: () => ({
+          data: [
+            {
+              id: "p-gorselli",
+              store_id: "store-katalog",
+              slug: "bosch-matkap",
+              name: "Bosch Darbeli Matkap",
+              brand: "Bosch",
+              price_amount: 3499,
+              currency: "TRY",
+              stock_status: "in_stock",
+              stock_quantity: 4,
+              image_urls: ["https://cdn.vixrex.test/urunler/bosch-matkap.jpg"],
+              variants: [{ options: { size: "18V" } }],
+              category_id: "cat-1",
+              updated_at: "2026-12-10T10:00:00.000Z",
+            },
+            {
+              id: "p-gorselsiz",
+              store_id: "store-katalog",
+              slug: "gorselsiz-urun",
+              name: "Görselsiz Ürün",
+              brand: "Bosch",
+              price_amount: 199,
+              currency: "TRY",
+              stock_status: "in_stock",
+              stock_quantity: 2,
+              image_urls: [],
+              variants: [],
+              category_id: "cat-1",
+              updated_at: "2026-12-10T09:00:00.000Z",
+            },
+            {
+              id: "p-gizli-fiyat",
+              store_id: "store-katalog",
+              slug: "fiyatsiz-urun",
+              name: "Fiyatsız Ürün",
+              brand: "Bosch",
+              price_amount: 0,
+              currency: "TRY",
+              stock_status: "in_stock",
+              stock_quantity: 2,
+              image_urls: ["https://cdn.vixrex.test/urunler/fiyatsiz.jpg"],
+              variants: [],
+              category_id: "cat-1",
+              updated_at: "2026-12-10T08:00:00.000Z",
+            },
+            {
+              id: "p-alis-sizinti",
+              store_id: "store-katalog",
+              slug: "alis-sizinti-kontrol",
+              name: "Sızdırmaz Ürün",
+              brand: "Bosch",
+              price_amount: 299,
+              currency: "TRY",
+              stock_status: "in_stock",
+              stock_quantity: 1,
+              image_urls: ["https://cdn.vixrex.test/urunler/sizdirmaz.jpg"],
+              variants: [],
+              category_id: "cat-1",
+              updated_at: "2026-12-10T07:00:00.000Z",
+              unit_price: 120,
+              alis_fiyati: 120,
+            },
+            {
+              id: "p-gizli",
+              store_id: "store-katalog",
+              slug: "gizli-urun",
+              name: "Gizli Ürün",
+              brand: "Bosch",
+              price_amount: 499,
+              currency: "TRY",
+              stock_status: "in_stock",
+              stock_quantity: 3,
+              image_urls: ["https://cdn.vixrex.test/urunler/gizli.jpg"],
+              variants: [],
+              category_id: "cat-1",
+              updated_at: "2026-12-10T06:00:00.000Z",
+              is_visible: false,
+              is_active: true,
+            },
+          ],
+          error: null,
+        }),
+      });
+
+      const response = await llmsFullGet();
+      const body = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(body).toContain("Bosch Darbeli Matkap");
+      expect(body).toContain("3499 TL");
+      expect(body).toContain("Stokta / 2 saat rafta ayırtılabilir");
+      expect(body).toContain("Kadıköy / İstanbul");
+      expect(body).toContain("Bahariye Cad. No: 12");
+      expect(body).toContain("https://vixrex.test/v/kadikoy-yapi-market/urun/bosch-matkap");
+      expect(body).toContain("https://cdn.vixrex.test/urunler/bosch-matkap.jpg");
+      expect(body).toContain("18V");
+      expect(body).toContain("Elektrikli Aletler");
+
+      expect(body).not.toContain("Görselsiz Ürün");
+      expect(body).not.toContain("gorselsiz-urun");
+      expect(body).not.toContain("Fiyatsız Ürün");
+      expect(body).not.toContain("fiyatsiz-urun");
+      expect(body).not.toContain("Gizli Ürün");
+      expect(body).not.toContain("gizli-urun");
+      expect(body).not.toContain("unit_price");
+      expect(body).not.toContain("alis_fiyati");
+      expect(body).not.toContain("120 TL");
+
+      const productSelectCols =
+        tracker.selects.find((s) => s.table === "products")?.columns ?? "";
+      expect(productSelectCols).toContain("price_amount");
+      expect(productSelectCols).not.toContain("unit_price");
+      expect(productSelectCols).not.toContain("alis_fiyati");
+    });
+  });
+
+  describe("GET /llms.txt", () => {
+    it("yardım ve kurumsal blog rehber başlıklarını kaynak dizininde sunar", async () => {
+      const response = await llmsGet();
+      const body = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+      expect(response.headers.get("cache-control")).toContain("s-maxage=3600");
+      expect(body).toContain("https://vixrex.test/yardim");
+      expect(body).toContain("https://vixrex.test/blog");
+      expect(body).toContain("https://vixrex.test/llms-full.txt");
+      expect(body).toContain("Kurumsal Blog Rehberleri");
+      expect(body).not.toContain("unit_price");
+      expect(body).not.toContain("alis_fiyati");
     });
   });
 
@@ -716,7 +879,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).toContain('aria-label="Yerel stok özeti"');
       expect(html).toContain("Yerel Stok Özeti");
       expect(html).toContain("2 fiziksel esnaf mağazasında toplam 2 aktif modelle");
-      const ozetEslesme = html.match(/<aside aria-label="Yerel stok özeti"[^>]*>[\s\S]*?<\/aside>/);
+      const ozetEslesme = html.match(/<aside[^>]*id="yerel-stok-ozeti"[^>]*>[\s\S]*?<\/aside>/);
       expect(ozetEslesme).not.toBeNull();
       const ozetHtml = ozetEslesme?.[0] ?? "";
       expect(ozetHtml).not.toContain("Güncel mağaza raf fiyat");

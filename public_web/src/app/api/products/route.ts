@@ -1,5 +1,5 @@
 import { normalizeProductVariants } from "@/lib/productRichData";
-import { after, NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import {
@@ -10,15 +10,10 @@ import {
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { ownerSessionStillActive } from "@/lib/ownerSessionValidity";
 import {
-  hasGoogleMerchantCredentialsFromEnv,
-  syncPublishedProductsToMerchantFromEnv,
-  type MerchantProductRowLike,
-} from "@/lib/googleMerchantLocalInventory";
-import {
   createRichCoreProduct,
   updateRichCoreProduct,
 } from "@/lib/productCoreServer";
-import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
+import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
 import {
   FATURA_MIN_PRODUCT_IMAGES,
   MIN_PRODUCT_IMAGES,
@@ -232,41 +227,16 @@ export async function POST(request: NextRequest) {
       variants: hazirlik.girdi.variants,
       isVisible: gorunur,
     });
-    if (gorunur && owned.store.is_published === true && owned.store.is_demo !== true && hasGoogleMerchantCredentialsFromEnv()) {
-      try {
-        await syncPublishedProductsToMerchantFromEnv({
-          store: owned.store,
-          products: [
-            {
-              id: result.id,
-              slug: result.slug,
-              name: hazirlik.girdi.name,
-              description: hazirlik.girdi.description,
-              brand: hazirlik.girdi.brand,
-              barcode: hazirlik.girdi.barcode,
-              metadata: hazirlik.girdi.metadata,
-              price_amount: hazirlik.girdi.priceAmount,
-              price_text: hazirlik.girdi.priceText,
-              currency: "TRY",
-              image_urls: hazirlik.girdi.imageUrls,
-              stock_quantity: hazirlik.girdi.stockQuantity,
-              stock_status: hazirlik.girdi.stockStatus,
-            } satisfies MerchantProductRowLike,
-          ],
-        });
-      } catch {
-      }
-    }
-    if (gorunur) {
-      try {
-        after(() =>
-          vitrinYayinSonrasiSeoVeMerchantTetikle({
-            storeId: owned.store.id,
-            slug: owned.store.slug,
-            syncFullMerchantCatalog: false,
-          }),
-        );
-      } catch {}
+    if (owned.store.is_published === true && owned.store.is_demo !== true) {
+      await triggerEsnafKurumsalYayinOtomasyonu({
+        storeId: owned.store.id,
+        slug: owned.store.slug,
+        publishedProductIds: gorunur ? [result.id] : [],
+        publishedProductSlugs: gorunur && result.slug ? [result.slug] : [],
+        triggerAiSeoPriz: gorunur,
+        syncFullMerchantCatalog: false,
+        admin: owned.admin,
+      });
     }
     return finalizeOwnedJson(
       {
@@ -470,49 +440,17 @@ export async function PATCH(request: NextRequest) {
       : gorunurlukYenidenHesaplanacak
         ? eksikFotografSayisi === 0
         : (current as { is_visible?: boolean }).is_visible === true;
-    if (
-      gorunurKayit &&
-      owned.store.is_published === true &&
-      owned.store.is_demo !== true &&
-      hasGoogleMerchantCredentialsFromEnv()
-    ) {
-      const updatedRow: MerchantProductRowLike = {
-        id: productId,
-        slug: cleanString((current as { slug?: string | null }).slug) || productId,
-        name,
-        description,
-        brand,
-        barcode,
-        external_product_id:
-          (current as { external_product_id?: string | null }).external_product_id ?? null,
-        metadata,
-        fatura_kanit:
-          (current as { fatura_kanit?: unknown }).fatura_kanit ?? null,
-        price_amount: priceAmount,
-        price_text: priceText,
-        currency: "TRY",
-        image_urls: imageUrls,
-        stock_quantity: stockQuantity,
-        stock_status: stockStatus,
-      };
-      await syncPublishedProductsToMerchantFromEnv({
-        store: owned.store,
-        products: [updatedRow],
-      }).catch((err) => {
-        console.warn("[products] merchant sync on patch warning:", err);
+    if (owned.store.is_published === true && owned.store.is_demo !== true) {
+      const urunSlug = cleanString((current as { slug?: string | null }).slug) || "";
+      await triggerEsnafKurumsalYayinOtomasyonu({
+        storeId: owned.store.id,
+        slug: owned.store.slug,
+        publishedProductIds: gorunurKayit ? [productId] : [],
+        publishedProductSlugs: urunSlug ? [urunSlug] : [],
+        triggerAiSeoPriz: gorunurKayit,
+        syncFullMerchantCatalog: false,
+        admin: owned.admin,
       });
-    }
-
-    if (gorunurKayit) {
-      try {
-        after(() =>
-          vitrinYayinSonrasiSeoVeMerchantTetikle({
-            storeId: owned.store.id,
-            slug: owned.store.slug,
-            syncFullMerchantCatalog: false,
-          }),
-        );
-      } catch {}
     }
 
     return finalizeOwnedJson(
@@ -530,27 +468,48 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+export const PUT = PATCH;
+
 export async function DELETE(request: NextRequest) {
   let govde: Record<string, unknown>;
-  try { govde = await request.json(); } catch { return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 }); }
+  try { govde = await request.json(); } catch { return NextResponse.json({ hata: "Ge\u00e7ersiz istek." }, { status: 400 }); }
 
   const productId = cleanString(govde.productId) || "";
   const slug = cleanString(govde.slug) || "";
-  if (!productId || !slug) return NextResponse.json({ hata: "Ürün ID ve vitrin zorunludur." }, { status: 422 });
+  if (!productId || !slug) return NextResponse.json({ hata: "\u00dcr\u00fcn ID ve vitrin zorunludur." }, { status: 422 });
 
   const owned = await ownerContext(slug, request);
-  if (!owned) return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
-
+  if (!owned) return NextResponse.json({ hata: "Oturumun ge\u00e7ersiz veya s\u00fcresi dolmu\u015f." }, { status: 401 });
 
   try {
+    const { data: mevcut } = await owned.admin
+      .from("products")
+      .select("slug")
+      .eq("id", productId)
+      .eq("store_id", owned.store.id)
+      .maybeSingle();
+    const urunSlug = cleanString((mevcut as { slug?: string | null } | null)?.slug) || "";
+
     const { error } = await owned.admin.rpc("delete_store_product", {
       p_product_id: productId,
       p_edit_token: owned.store.edit_token,
     });
-    if (error) return NextResponse.json({ hata: "Ürün silinemedi." }, { status: 500 });
+    if (error) return NextResponse.json({ hata: "\u00dcr\u00fcn silinemedi." }, { status: 500 });
+
+    if (owned.store.is_published === true && owned.store.is_demo !== true) {
+      await triggerEsnafKurumsalYayinOtomasyonu({
+        storeId: owned.store.id,
+        slug: owned.store.slug,
+        publishedProductSlugs: urunSlug ? [urunSlug] : [],
+        triggerAiSeoPriz: false,
+        syncFullMerchantCatalog: false,
+        admin: owned.admin,
+      });
+    }
+
     return finalizeOwnedJson({ tamam: true }, owned.yeniOturumCerez);
   } catch (err) {
     console.error("[products] delete failed:", err);
-    return NextResponse.json({ hata: "Ürün silinemedi." }, { status: 500 });
+    return NextResponse.json({ hata: "\u00dcr\u00fcn silinemedi." }, { status: 500 });
   }
 }

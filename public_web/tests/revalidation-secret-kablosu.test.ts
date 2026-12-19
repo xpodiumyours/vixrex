@@ -8,6 +8,7 @@ const mockFetch = vi.fn();
 vi.mock("next/cache", () => ({
   revalidateTag: (...args: unknown[]) => mockRevalidateTag(...args),
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
+  unstable_cache: (fn: unknown) => fn,
 }));
 
 vi.stubGlobal("fetch", mockFetch);

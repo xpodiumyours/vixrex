@@ -242,6 +242,15 @@ export default function UrunlerPage() {
           </Link>
         </div>
         {hata && <p role="alert" className="owner-error text-sm">{hata}</p>}
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-[11px] leading-5 text-white/70 sm:px-4">
+          <p className="font-semibold text-white/90">Görünürlük nasıl çalışır?</p>
+          <p className="mt-1">
+            <span className="font-semibold text-emerald-300">Hesapsız otomatik:</span> Vitrin ve ürün sayfalarınız, adres listeleri, yapay zekâ dosyaları ve ürün beslemeleri VixRex tarafından otomatik hazırlanır.
+          </p>
+          <p className="mt-1">
+            <span className="font-semibold text-sky-300">İsteğe bağlı Google bağlantısı:</span> Google İşletme Profili ve Google hesabı bağlamak zorunlu değildir; bağlamak isteyen esnaf için ek güç sağlar.
+          </p>
+        </div>
         <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} storeAddress={store.address ?? null} storeDistrictName={store.district_name ?? null} storeProvinceName={store.province_name ?? null} storeGoogleBusinessLink={store.google_business_link ?? null} onRefresh={yukle} />
       </div>
     </div>

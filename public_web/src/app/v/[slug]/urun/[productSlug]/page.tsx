@@ -17,6 +17,12 @@ import {
   resolveProductYouTubeUrl,
   type SellerLocation,
 } from "@/lib/productStructuredData";
+import {
+  deterministikUrunSeoAciklamasi,
+  deterministikUrunSeoBasligi,
+  urunSeoJenerikMi,
+  urunVaryantOzeti,
+} from "@/lib/kurumsalDeterministicSeoGeo";
 import type { RichProductItem } from "@/lib/richProductItem";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
@@ -36,6 +42,8 @@ interface StoreRow {
   description?: string;
   corporate_bio?: string;
   whatsapp?: string;
+  phone?: string | null;
+  email?: string | null;
   instagram?: string;
   address?: string;
   district_name?: string | null;
@@ -86,7 +94,7 @@ async function _getProductData(slug: string, productSlug: string) {
   const { data: store, error } = await supabase
     .from("stores")
     .select(
-      "id,slug,name,description,corporate_bio,whatsapp,instagram,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,is_published,is_demo,product_storage_version",
+      "id,slug,name,description,corporate_bio,whatsapp,phone,email,instagram,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,is_published,is_demo,product_storage_version",
     )
     .eq("slug", slug)
     .eq("is_published", true)
@@ -175,14 +183,51 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   if (!data) return { robots: { index: false, follow: false } };
 
   const { store, product, productSlug } = data;
-  const metadata = normalizeProductMetadata(product.metadata);
-  const isService = metadata.itemKind === "service";
 
-  const title = product.seoTitle || `${product.name} - ${store.name} | Vixrex`;
-  const description =
-    product.seoDescription ||
-    product.description ||
-    `${store.name} vitrindeki ${product.name} ${isService ? "hizmeti" : "ürünü"} için detay ve iletişim bilgileri.`;
+  const varyantOzeti = urunVaryantOzeti(product.variants);
+  const seoTitleJenerik = urunSeoJenerikMi({
+    seoTitle: product.seoTitle,
+    seoDescription: product.seoDescription || "__dolu__",
+    urunAdi: product.name,
+    magazaAdi: store.name,
+    ilceAdi: store.district_name || "",
+  });
+  const seoDescriptionJenerik = urunSeoJenerikMi({
+    seoTitle: product.seoTitle || "__dolu__",
+    seoDescription: product.seoDescription,
+    urunAdi: product.name,
+    magazaAdi: store.name,
+    ilceAdi: store.district_name || "",
+  });
+  const title = !seoTitleJenerik && product.seoTitle
+    ? product.seoTitle
+    : deterministikUrunSeoBasligi({
+        urunAdi: product.name,
+        marka: product.brand,
+        magazaAdi: store.name,
+        ilceAdi: store.district_name,
+        varyantOzeti,
+      });
+  const description = !seoDescriptionJenerik && product.seoDescription
+    ? product.seoDescription
+    : product.description && !urunSeoJenerikMi({
+        seoTitle: "__dolu__",
+        seoDescription: product.description,
+        urunAdi: product.name,
+        magazaAdi: store.name,
+        ilceAdi: store.district_name || "",
+      })
+      ? product.description
+      : deterministikUrunSeoAciklamasi({
+          urunAdi: product.name,
+          marka: product.brand,
+          magazaAdi: store.name,
+          ilceAdi: store.district_name,
+          mahalleAdi: store.neighborhood_name,
+          varyantOzeti,
+          stokDurumu: product.stockStatus,
+          stokAdedi: product.stockQuantity,
+        });
   const canonicalPath = `/v/${store.slug}/urun/${productSlug}`;
   const canonicalUrl = buildSiteUrl(canonicalPath);
   const ogCardUrl = buildSiteUrl(`${canonicalPath}/opengraph-image`);
@@ -237,16 +282,6 @@ export default async function ProductDetailPage(props: PageProps) {
       : typeof store.latitude === "number" && typeof store.longitude === "number"
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name} ${store.latitude},${store.longitude}`)}`
         : null);
-  const storeLocation: SellerLocation = {
-    url: buildSiteUrl(storeUrl),
-    address: store.address || null,
-    locality: store.district_name || null,
-    region: store.province_name || null,
-    latitude: store.latitude ?? null,
-    longitude: store.longitude ?? null,
-    branchCode: `VIXREX-${store.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
-    mapsUrl: resolvedStoreMapsUrl,
-  };
   const phoneDigits = normalizeWhatsappDigits(store.whatsapp);
   const itemAccusative = isService ? "hizmeti" : "ürünü";
   const productDetailUrl = buildSiteUrl(`/v/${store.slug}/urun/${productSlug}`);
@@ -262,6 +297,24 @@ export default async function ProductDetailPage(props: PageProps) {
     const username = instagramValue.replace(/^@/, "").replace(/\//g, "").trim();
     return username ? `https://instagram.com/${username}` : null;
   })();
+  const storeEmail = String(store.email || "").trim();
+  const storeSameAs = [instagramUrl, normalizeExternalUrl(store.google_business_link)].filter(
+    (value): value is string => typeof value === "string" && /^https?:\/\//i.test(value),
+  );
+  const storeTelephone = phoneDigits ? `+${phoneDigits}` : null;
+  const storeLocation: SellerLocation = {
+    url: buildSiteUrl(storeUrl),
+    address: store.address || null,
+    locality: store.district_name || null,
+    region: store.province_name || null,
+    latitude: store.latitude ?? null,
+    longitude: store.longitude ?? null,
+    branchCode: `VIXREX-${store.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+    mapsUrl: resolvedStoreMapsUrl,
+    email: storeEmail || null,
+    telephone: storeTelephone,
+    sameAs: storeSameAs.length > 0 ? storeSameAs : null,
+  };
   const sourceUrl = normalizeExternalUrl(product.sourcePermalink);
   const productImages = getProductImages(product);
   const fallbackImage = store.shelf_image_url || store.logo_url || "";
@@ -271,12 +324,35 @@ export default async function ProductDetailPage(props: PageProps) {
       : fallbackImage
         ? [fallbackImage]
         : [];
+  const bodyVaryantOzeti = urunVaryantOzeti(product.variants);
+  const bodyDescriptionJenerik = urunSeoJenerikMi({
+    seoTitle: product.seoTitle || "__dolu__",
+    seoDescription: product.seoDescription,
+    urunAdi: product.name,
+    magazaAdi: store.name,
+    ilceAdi: store.district_name || "",
+  });
   const productDescription =
-    product.seoDescription ||
-    product.description ||
-    store.description ||
-    store.corporate_bio ||
-    `${store.name} vitrindeki ${product.name} ${itemAccusative} için detay ve iletişim bilgileri.`;
+    !bodyDescriptionJenerik && product.seoDescription
+      ? product.seoDescription
+      : product.description && !urunSeoJenerikMi({
+          seoTitle: "__dolu__",
+          seoDescription: product.description,
+          urunAdi: product.name,
+          magazaAdi: store.name,
+          ilceAdi: store.district_name || "",
+        })
+        ? product.description
+        : deterministikUrunSeoAciklamasi({
+            urunAdi: product.name,
+            marka: product.brand,
+            magazaAdi: store.name,
+            ilceAdi: store.district_name,
+            mahalleAdi: store.neighborhood_name,
+            varyantOzeti: bodyVaryantOzeti,
+            stokDurumu: product.stockStatus,
+            stokAdedi: product.stockQuantity,
+          });
   const structuredPrice =
     product.priceAmount != null
       ? String(product.priceAmount)
@@ -336,6 +412,9 @@ export default async function ProductDetailPage(props: PageProps) {
           name: store.name,
           branchCode: storeLocation.branchCode || undefined,
           url: buildSiteUrl(storeUrl),
+          ...(storeTelephone ? { telephone: storeTelephone } : {}),
+          ...(storeEmail.includes("@") ? { email: storeEmail } : {}),
+          ...(storeSameAs.length > 0 ? { sameAs: storeSameAs } : {}),
           hasMap: resolvedStoreMapsUrl || undefined,
           image: store.logo_url || store.shelf_image_url || undefined,
           address: {

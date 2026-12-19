@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { icBaglantiMi, sanitizeHtml } from "../src/lib/sanitize";
+import { icBaglantiMi, literalKacislariMetneDonustur, sanitizeHtml } from "../src/lib/sanitize";
 
 // Blog içeriğini esnaf yazıyor ve sayfaya dangerouslySetInnerHTML ile
 // basılıyor. Girdi güvenilmez, çıktı herkese görünür — bu testler o
@@ -177,5 +177,35 @@ describe("sanitizeHtml — meşru içerik korunur", () => {
 
   it("boş girdi boş döner", () => {
     expect(sanitizeHtml("")).toBe("");
+  });
+});
+
+describe("literalKacislariMetneDonustur", () => {
+  it("literal \\n dizilerini gercek satir sonuna cevirir", () => {
+    expect(literalKacislariMetneDonustur("merhaba\\n\\ndunya")).toBe("merhaba\n\ndunya");
+  });
+
+  it("literal \\r\\n dizilerini gercek satir sonuna cevirir", () => {
+    expect(literalKacislariMetneDonustur("satir1\\r\\nsatir2")).toBe("satir1\nsatir2");
+  });
+
+  it("literal \\t dizisini bosluga cevirir", () => {
+    expect(literalKacislariMetneDonustur("kolon\\tdeger")).toBe("kolon deger");
+  });
+
+  it("gercek satir sonlarini bozmaz", () => {
+    expect(literalKacislariMetneDonustur("a\n\nb")).toBe("a\n\nb");
+  });
+
+  it("normal metni degistirmez", () => {
+    expect(literalKacislariMetneDonustur("Aymira Tuhafiye")).toBe("Aymira Tuhafiye");
+  });
+
+  it("bos metinde bos doner", () => {
+    expect(literalKacislariMetneDonustur("")).toBe("");
+  });
+
+  it("karisik literal kacislari temizler", () => {
+    expect(literalKacislariMetneDonustur("bir\\n\\nikinci\\r\\nucuncu")).toBe("bir\n\nikinci\nucuncu");
   });
 });

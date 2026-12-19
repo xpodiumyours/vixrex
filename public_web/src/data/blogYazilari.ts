@@ -39,6 +39,11 @@ export type BlogGuncellemeNotu = {
   aciklama: string;
 };
 
+export type BlogSoruCevap = {
+  soru: string;
+  cevap: string;
+};
+
 export type BlogYazisi = {
   slug: string;
   baslik: string;
@@ -73,6 +78,7 @@ export type BlogYazisi = {
 
   /** Gezinme / gelecek asistan hazırlığı */
   ilgiliYazilar: string[];
+  sikSorulanSorular: BlogSoruCevap[];
   asistanKullaniminaUygun: boolean;
 
   /** Mevcut yayın anahtarı — güvenlik sözleşmesi korunur. */
@@ -182,6 +188,7 @@ Vitrin bir kez hazırlanıp unutulacak bir afiş değildir. Telefon, çalışma 
       "kuafor-icin-internet-sitesi",
       "musteri-mesajlari-icin-yanit-ornekleri",
     ],
+    sikSorulanSorular: [],
     asistanKullaniminaUygun: false,
     yayinda: false,
   },
@@ -258,6 +265,7 @@ Sık sorulan bir bilgi her konuşmada tekrar eksik kalıyorsa o bilgiyi vitrinin
       "dijital-vitrin-hazirlik-listesi",
       "kuafor-icin-internet-sitesi",
     ],
+    sikSorulanSorular: [],
     asistanKullaniminaUygun: false,
     yayinda: false,
   },
@@ -334,6 +342,7 @@ Bir ürün geçici olarak yoksa menüyü buna göre düzenle. Güncelliği koruy
       "dijital-vitrin-hazirlik-listesi",
       "urun-fotografi-cekme-rehberi",
     ],
+    sikSorulanSorular: [],
     asistanKullaniminaUygun: false,
     yayinda: false,
   },
@@ -408,6 +417,7 @@ Fotoğrafı telefondaki galeri uygulamasında beğenmiş olman, sayfadaki kırpm
       "kafe-dijital-menu-hazirlama",
       "dijital-vitrin-hazirlik-listesi",
     ],
+    sikSorulanSorular: [],
     asistanKullaniminaUygun: false,
     yayinda: false,
   },
@@ -514,6 +524,7 @@ Bu rehberin amacı vitrini daha çok metinle doldurmak değil; müşterinin kar�
     durum: "taslak",
     kontrolSinifi: "genel",
     ilgiliYazilar: ["isletmemi-googleda-nasil-gosteririm"],
+    sikSorulanSorular: [],
     asistanKullaniminaUygun: false,
     yayinda: false,
   },
@@ -657,10 +668,276 @@ Bu rehber, Google'da belirli bir sıralama veya belirli sürede indekslenme vaad
       "kuafor-icin-internet-sitesi",
       "dijital-vitrin-hazirlik-listesi",
     ],
+    sikSorulanSorular: [],
     asistanKullaniminaUygun: false,
     yayinda: false,
   },
+  {
+    slug: "esnaf-dijital-vitrin-rehberi",
+    baslik: "Esnaf için dijital vitrin rehberi: ilk sayfayı doğru kurmak",
+    ozet: "İşletme bilgilerini, ürünlerini ve iletişim kanallarını tek bir vitrinde düzenlemek isteyen esnaf için adım adım kurulum rehberi.",
+    govde: `Yerel bir işletme için dijital vitrin, müşterinin sizi tanıdığı ve iletişime geçtiği ilk duraklardan biridir. Amaç süslü bir sayfa açmak değil; doğru bilgiyi, doğru ürünle ve doğru iletişim kanalıyla tek yerde sunmaktır.
+
+## Vitrinin temelini işletme bilgisiyle kurun
+
+Müşteri vitrini açtığında önce şunu anlamalı: bu işletme ne yapıyor, nerede ve nasıl ulaşılır? İşletme adını tabelanızdaki adla aynı yazın. Açık adres, ilçe, telefon ve çalışma saatlerini güncel tutun.
+
+Kısa bir tanıtım cümlesi yeterlidir. "Kadıköy'de erkek saç kesimi ve sakal bakımı hizmeti sunar" gibi somut bir cümle, genel reklam cümlelerinden daha açıklayıcıdır.
+
+## Ürün ve hizmetleri ayrı kartlar halinde gösterin
+
+Her ürün veya hizmet için ad, kısa açıklama ve varsa fiyat bilgisini ayrı ayrı yazın. Uzun tek paragraf yerine liste düzeni müşterinin aradığını bulmasını kolaylaştırır.
+
+- Ürün adını müşterinin anlayacağı şekilde yazın.
+- Fiyat değişiyorsa hangi koşula göre değiştiğini belirtin.
+- Stokta olmayan veya artık sunmadığınız kalemleri yayından kaldırın.
+
+## İletişim ve konum bilgisini doğrulayın
+
+Telefon ve mesaj bağlantısını kendi cihazınızdan test edin. Harita konumu yanlışsa müşteri kapınıza değil başka bir noktaya yönelir. Adres satırı ile harita pinini aynı noktayı gösterecek şekilde kontrol edin.
+
+Çalışma saatleri değiştiğinde vitrini de güncelleyin. Tatil veya geçici kapanış günlerinde eski saatlerin görünmesi güven kaybına yol açar.
+
+## Görselleri güvenilir kaynaklardan seçin
+
+Kullandığınız görselin size ait olduğundan veya kullanım hakkınızın bulunduğundan emin olun. Marka ürünü gösteriyorsanız resmi ürün görseli kullanmak, müşterinin doğru ürünü tanımasını sağlar. Bulanık, kırpılmış veya kaynağı belirsiz görseller vitrinin güvenilirliğini düşürür.
+
+## Yayın öncesi son kontrol
+
+1. İşletme adı, adres ve telefon doğru mu?
+2. Her ürünün adı ve fiyatı güncel mi?
+3. Bağlantılar ve harita doğru yere gidiyor mu?
+4. Sayfa telefonda taşma yapmadan okunuyor mu?
+5. Görseller net ve kullanım hakkı açık mı?
+
+Bu adımlar tamamlandıktan sonra vitrinin bağlantısını müşterilerinize gönderebilir, profil ve kartvizit alanlarında kullanabilirsiniz.`,
+    cozduguSoru: "Esnaf olarak dijital vitrini ilk kez kurarken hangi bilgileri hazırlamalı ve yayın öncesinde neleri kontrol etmeliyim?",
+    kategori: "Dijital Vitrin",
+    icerikTuru: "rehber",
+    sektorler: [],
+    yazar: { ad: "Vixrex Ekibi", tur: "kurum", url: "/hakkimizda" },
+    inceleyen: null,
+    kaynaklar: [],
+    urunDogrulamaOrtami: "public_web/src/app/(site) vitrin ve kesfet akislari, 2026-09-15 kontrolu",
+    kapak: null,
+    kapakAlt: null,
+    gorselKaynagi: null,
+    gorselKullanimHakki: null,
+    yayinTarihi: "2026-09-15",
+    guncellemeTarihi: "2026-09-15",
+    sonKontrolTarihi: "2026-09-15",
+    guncellemeNotlari: [],
+    durum: "yayinda",
+    kontrolSinifi: "vixrex_urun",
+    ilgiliYazilar: ["yerel-magaza-stogu-nasil-bulunur", "rafta-2-saat-ayirtma-nasil-calisir", "marka-urunlerinde-resmi-gorsel-guvencesi"],
+    sikSorulanSorular: [
+      { soru: "Dijital vitrin açmak için teknik bilgi gerekir mi?", cevap: "Hayır. İşletme adı, adres, iletişim bilgisi, ürün listesi ve net görseller hazırsa temel vitrin bu bilgilerle kurulabilir." },
+      { soru: "Vitrinde hangi bilgiler zorunludur?", cevap: "İşletme adı, ne sunduğunuz, hizmet bölgesi veya adres, güncel iletişim kanalı ve doğru çalışma saatleri temel bilgilerdir." },
+      { soru: "Fiyat yazmak zorunda mıyım?", cevap: "Zorunlu değildir; ancak müşterinin karar vermesini kolaylaştırır. Fiyat değişkense hangi koşula göre değiştiğini açıkça belirtmek yeterlidir." }
+    ],
+    asistanKullaniminaUygun: true,
+    yayinda: true,
+  },
+  {
+    slug: "yerel-magaza-stogu-nasil-bulunur",
+    baslik: "Yerel mağaza stoğu nasıl bulunur? Esnaf ve müşteri için pratik rehber",
+    ozet: "Yakındaki mağazada aradığınız ürünün stokta olup olmadığını görmenin ve işletme olarak stok bilgisini doğru göstermenin yolu.",
+    govde: `Müşteri için en sık yaşanan sorun, ürünü internette görüp mağazaya gittiğinde stokta bulamamaktır. İşletme için ise sorun farklıdır: rafta olan ürünü doğru gösterememek satış kaçırır. Yerel stok görünürlüğü bu iki tarafı buluşturur.
+
+## Müşteri olarak yerel stok nasıl kontrol edilir?
+
+Aradığınız ürünün marka ve model adını netleştirin. Vixrex üzerindeki ilgili ürün sayfasında mağaza bilgisi, konum ve iletişim kanalları görünür. Satın almadan önce mağazaya kısa bir mesaj veya arama ile son durumu teyit etmek en güvenli adımdır.
+
+Konuma göre yakın mağazaları karşılaştırırken şu bilgilere bakın:
+
+- Ürün adı ve varyantı (renk, beden, model) aynı mı?
+- Mağaza çalışma saati şu an açık mı?
+- Adres ve harita konumu güncel mi?
+- İletişim bağlantısı çalışan bir numaraya mı gidiyor?
+
+## İşletme olarak stok bilgisini neden güncel tutmalısınız?
+
+Stok bilgisi güncel olduğunda müşteri boşuna yola düşmez, işletme de gereksiz telefon trafiği yaşamaz. Vitrinde gösterdiğiniz ürünün adı, görseli ve fiyatı rafla uyumlu olmalıdır.
+
+Stok güncellemesi için basit bir düzen yeterlidir:
+
+1. Raf stoğu biten ürünü vitrinde görünürlükten çıkarın veya stok durumunu güncelleyin.
+2. Yeni gelen ürünü adı, fiyatı ve görseliyle ekleyin.
+3. Fiyat değiştiğinde hem raftaki etiketi hem vitrindeki fiyatı aynı gün düzeltin.
+
+## Yerel aramada doğru bilgi neden önemlidir?
+
+Müşteriler "yakınımda", "bugün açık" ve "stokta var mı?" gibi niyetlerle arama yapar. İşletme vitrininizde açık adres, güncel saat ve doğru ürün bilgisi varsa bu aramalarda doğru eşleşme şansı artar.
+
+Yanlış stok bilgisi kısa vadede tıklama getirse bile uzun vadede güven kaybettirir. Bu nedenle yalnızca gerçekten satabildiğiniz ve teslim edebildiğiniz ürünleri görünür tutun.
+
+## Hızlı kontrol listesi
+
+- Ürün adı raftaki etiketle aynı mı?
+- Fiyat güncel mi?
+- Stok yoksa ürün yayında kalıyor mu?
+- Telefon ve konum bilgisi doğru mu?`,
+    cozduguSoru: "Yakınımdaki mağazada ürün stoğunu nasıl kontrol ederim ve işletme olarak stok bilgisini nasıl güncel tutarım?",
+    kategori: "Dijital Vitrin",
+    icerikTuru: "rehber",
+    sektorler: ["perakende"],
+    yazar: { ad: "Vixrex Ekibi", tur: "kurum", url: "/hakkimizda" },
+    inceleyen: null,
+    kaynaklar: [],
+    urunDogrulamaOrtami: "public_web/src/app/(site) vitrin urun sayfasi ve kesfet akisi, 2026-09-15 kontrolu",
+    kapak: null,
+    kapakAlt: null,
+    gorselKaynagi: null,
+    gorselKullanimHakki: null,
+    yayinTarihi: "2026-09-15",
+    guncellemeTarihi: "2026-09-15",
+    sonKontrolTarihi: "2026-09-15",
+    guncellemeNotlari: [],
+    durum: "yayinda",
+    kontrolSinifi: "vixrex_urun",
+    ilgiliYazilar: ["esnaf-dijital-vitrin-rehberi", "rafta-2-saat-ayirtma-nasil-calisir", "marka-urunlerinde-resmi-gorsel-guvencesi"],
+    sikSorulanSorular: [
+      { soru: "Ürün stokta görünüyor ama mağazada yoksa ne yapmalıyım?", cevap: "Mağazaya gitmeden önce mesaj veya arama ile son durumu teyit edin. İşletme de stok değiştiğinde vitrini aynı gün güncellemelidir." },
+      { soru: "İşletme stok bilgisini ne sıklıkla güncellemelidir?", cevap: "Stok değiştiği gün güncellenmelidir. Özellikle son adet ürünlerde ve fiyat değişimlerinde aynı gün düzeltme yapılması gerekir." },
+      { soru: "Stokta olmayan ürünü vitrinde tutmak doğru mu?", cevap: "Hayır. Stokta olmayan ürün yayında kalırsa müşteri boşuna yola düşer ve güven kaybı oluşur." }
+    ],
+    asistanKullaniminaUygun: true,
+    yayinda: true,
+  },
+  {
+    slug: "rafta-2-saat-ayirtma-nasil-calisir",
+    baslik: "2 saat rafta ayırtma nasıl çalışır? Yerel alışveriş için pratik rehber",
+    ozet: "Müşterinin ürünü mağazaya gelmeden önce kısa süreli ayırtmasını sağlayan 2 saat rafta ayırtma akışını adım adım açıklar.",
+    govde: `Yerel alışverişte en sık yaşanan sorun, müşterinin mağazaya gelene kadar ürünün başkasına satılmasıdır. 2 saat rafta ayırtma, bu boşluğu kapatmak için tasarlanmış kısa süreli bir ayırma akışıdır.
+
+## 2 saat rafta ayırtma nedir?
+
+Müşteri vitrinde gördüğü ürünü mağazaya gitmeden önce kısa süreli olarak ayırtır. İşletme bu süre içinde ürünü rafta müşteriye hazır tutar. Amaç, müşteriye gelmeden önce güven vermek; işletmeye ise boşuna bekleme yükü oluşturmamaktır.
+
+## Müşteri için adım adım akış
+
+1. Ürün sayfasında mağaza bilgilerini ve ürün detayını kontrol edin.
+2. Ayırtma seçeneğini kullanarak talebinizi iletin.
+3. Mağazadan onay gelince belirlenen süre içinde mağazaya gidin.
+4. Süre dolarsa ürün yeniden satışa açılabilir.
+
+Ayırtma, ürünün sınırsız süreyle tutulması anlamına gelmez. Bu nedenle mağazaya ulaşabileceğiniz bir zaman penceresinde işlem yapmanız önemlidir.
+
+## İşletme için adım adım akış
+
+İşletme olarak bu akışın sorunsuz çalışması için birkaç temel kural yeterlidir:
+
+- Ayırtılan ürünü fiziksel rafta ayrı bir noktada veya etiketle belirgin tutun.
+- Aynı üründen tek adet varsa ikinci bir satışa kapatın.
+- Müşteri gelmezse sürenin sonunda ürünü yeniden görünür yapın.
+- Fiyat, varyant ve teslim koşulunu ayırtma öncesi net yazın.
+
+## Hangi durumlarda faydalıdır?
+
+Bu akış özellikle son adet ürünlerde, yoğun saatlerde ve müşteri mağazaya kısa sürede ulaşabilecek durumlarda faydalıdır. Müşteri yoldayken "ürün duruyor mu?" sorusunu azaltır, işletme için de daha düzenli bir teslim planı oluşturur.
+
+## Güvenli kullanım için kontrol listesi
+
+- Ürün adı ve varyantı doğru mu?
+- Mağaza çalışma saati ayırtma süresiyle uyumlu mu?
+- Müşterinin iletişim bilgisi doğrulanabilir mi?
+- Süre dolduğunda ürünün yeniden açılacağı açık mı?`,
+    cozduguSoru: "2 saat rafta ayırtma nasıl çalışır ve müşteri ile esnaf bu akışta nelere dikkat etmelidir?",
+    kategori: "Müşteri İletişimi",
+    icerikTuru: "rehber",
+    sektorler: ["perakende"],
+    yazar: { ad: "Vixrex Ekibi", tur: "kurum", url: "/hakkimizda" },
+    inceleyen: null,
+    kaynaklar: [],
+    urunDogrulamaOrtami: "public_web/src/app/(site) urun ve vitrin siparis akisi, 2026-09-15 kontrolu",
+    kapak: null,
+    kapakAlt: null,
+    gorselKaynagi: null,
+    gorselKullanimHakki: null,
+    yayinTarihi: "2026-09-15",
+    guncellemeTarihi: "2026-09-15",
+    sonKontrolTarihi: "2026-09-15",
+    guncellemeNotlari: [],
+    durum: "yayinda",
+    kontrolSinifi: "vixrex_urun",
+    ilgiliYazilar: ["yerel-magaza-stogu-nasil-bulunur", "esnaf-dijital-vitrin-rehberi", "marka-urunlerinde-resmi-gorsel-guvencesi"],
+    sikSorulanSorular: [
+      { soru: "2 saat rafta ayırtma ücreti var mı?", cevap: "Ayırtma koşulları işletmenin uyguladığı kurala göre değişebilir. İşlem öncesinde ürün sayfasındaki bilgi ve mağaza mesajı kontrol edilmelidir." },
+      { soru: "Süre dolarsa ürün ne olur?", cevap: "Süre dolduğunda ürün yeniden satışa açılabilir. Bu nedenle ayırtma yaptıktan sonra mağazaya ulaşılabilecek zaman seçilmelidir." },
+      { soru: "Ayırtma kesin satış anlamına gelir mi?", cevap: "Hayır. Ayırtma, belirlenen kısa süre içinde ürünü müşteriye hazır tutma işlemidir; teslim ve ödeme koşulları mağazanın uygulamasına göre tamamlanır." }
+    ],
+    asistanKullaniminaUygun: true,
+    yayinda: true,
+  },
+  {
+    slug: "marka-urunlerinde-resmi-gorsel-guvencesi",
+    baslik: "Marka ürünlerinde resmi görsel güvencesi: doğru ürün fotoğrafı rehberi",
+    ozet: "Markalı ürünlerde resmi görsel kullanmanın müşteri güveni, doğru tanıtım ve hak sahibi uyumu açısından neden önemli olduğunu açıklar.",
+    govde: `Markalı bir ürünü vitrinde gösterirken en kritik konu görselin güvenilirliğidir. Müşteri, gördüğü fotoğrafın sattığınız ürünle aynı olmasını bekler. Resmi ürün görseli bu beklentiyi karşılamanın en temiz yoludur.
+
+## Resmi görsel ne sağlar?
+
+Resmi görsel, ürünün marka sahibi veya yetkili kaynak tarafından sunulan doğru görselidir. Ürün rengi, ambalaj, model adı ve genel görünüm müşteriyle tutarlı şekilde paylaşılır. Bu da yanlış anlaşılmayı ve iade riskini azaltır.
+
+## Neden önemli?
+
+- Müşteri doğru ürünü tanır.
+- Ürün adı ile görsel arasında tutarlılık oluşur.
+- Marka ve hak sahibi haklarına saygılı bir yayın yapılır.
+- Vitrin daha güvenilir görünür.
+
+## İşletme olarak nasıl uygulamalısınız?
+
+Önce ürünün marka ve model bilgisini doğru yazın. Ardından ürüne ait resmi görseli kullanın. Görselin hangi ürüne ait olduğu belirsizse yayına almadan önce kontrol edin.
+
+Şu durumlarda görseli yeniden gözden geçirin:
+
+- Ürün ambalajı değiştiyse.
+- Renk veya model varyantı farklıysa.
+- Görsel bulanık, kırpılmış veya düşük çözünürlüklüyse.
+- Görselin kaynağı veya kullanım hakkı belirsizse.
+
+## Kaçınılması gereken hatalar
+
+Başka bir satıcının fotoğrafını izinsiz almak, ürünü olmayan bir ambalajla göstermek veya farklı modelin görselini kullanmak müşteri güvenini bozar. Ayrıca hak sahibi taleplerine yol açabilir.
+
+Emin olmadığınız bir görseli "şimdilik" yayına almak yerine, doğru görseli doğruladıktan sonra eklemek daha güvenlidir.
+
+## Yayın öncesi kontrol listesi
+
+1. Görsel ürünle birebir aynı modeli mi gösteriyor?
+2. Marka adı ve ürün adı görselle uyumlu mu?
+3. Görsel net ve telefon ekranında anlaşılır mı?
+4. Görselin kaynağı ve kullanım hakkı açık mı?`,
+    cozduguSoru: "Markalı ürünlerde resmi görsel kullanmak neden önemlidir ve işletme doğru görseli nasıl seçmelidir?",
+    kategori: "Dijital Vitrin",
+    icerikTuru: "rehber",
+    sektorler: ["perakende"],
+    yazar: { ad: "Vixrex Ekibi", tur: "kurum", url: "/hakkimizda" },
+    inceleyen: null,
+    kaynaklar: [],
+    urunDogrulamaOrtami: "public_web/src/lib/urunGorsel.ts ve vitrin urun gorsel akisi, 2026-09-15 kontrolu",
+    kapak: null,
+    kapakAlt: null,
+    gorselKaynagi: null,
+    gorselKullanimHakki: null,
+    yayinTarihi: "2026-09-15",
+    guncellemeTarihi: "2026-09-15",
+    sonKontrolTarihi: "2026-09-15",
+    guncellemeNotlari: [],
+    durum: "yayinda",
+    kontrolSinifi: "vixrex_urun",
+    ilgiliYazilar: ["esnaf-dijital-vitrin-rehberi", "yerel-magaza-stogu-nasil-bulunur", "rafta-2-saat-ayirtma-nasil-calisir"],
+    sikSorulanSorular: [
+      { soru: "Resmi görsel yerine kendi çektiğim fotoğrafı kullanabilir miyim?", cevap: "Ürün size aitse ve fotoğraf gerçeği doğru yansıtıyorsa kullanılabilir. Ancak markalı ürünlerde resmi görsel, model ve paket tutarlılığı açısından daha güvenli bir referans sağlar." },
+      { soru: "Yanlış ürün görseli ne gibi sorunlar yaratır?", cevap: "Müşteri yanlış beklentiyle sipariş verebilir, iade talebi artar ve marka/hak sahibi itirazları doğabilir." },
+      { soru: "Görselin resmi olup olmadığını nasıl anlarım?", cevap: "Görselin marka sahibi veya yetkili kaynaktan geldiği, ürün modeli ve ambalajıyla eşleştiği kontrol edilmelidir. Kaynağı belirsiz görseller yayına alınmamalıdır." }
+    ],
+    asistanKullaniminaUygun: true,
+    yayinda: true,
+  },
 ];
+
 
 const GUN_MS = 24 * 60 * 60 * 1000;
 const ISO_TARIH_DESENI = /^\d{4}-\d{2}-\d{2}$/;
@@ -791,6 +1068,7 @@ export function yaziYayinKalitesiUygun(
   return true;
 }
 
+
 function yayinaUygun(yazi: BlogYazisi): yazi is YayindakiBlogYazisi {
   return (
     yazi.yayinda === true &&
@@ -802,7 +1080,6 @@ function yayinaUygun(yazi: BlogYazisi): yazi is YayindakiBlogYazisi {
   );
 }
 
-/** Taslak ve arşiv içerikleri dışarı sızdırmadan yeniden eskiye sıralar. */
 export function blogOnizlemeMi(): boolean {
   return (
     process.env.NODE_ENV === "development" && process.env.BLOG_ONIZLEME === "1"
