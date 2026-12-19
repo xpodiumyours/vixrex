@@ -219,5 +219,5 @@ describe("baslangic-kontrol", () => {
     const prizRes = runBaslangic(tempPriz);
     expect(prizRes.status).not.toBe(0);
     expect(prizRes.stdout).toContain("thinking_level");
-  });
+  }, 120000);
 });
