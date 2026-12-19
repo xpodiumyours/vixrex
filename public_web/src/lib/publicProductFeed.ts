@@ -142,7 +142,7 @@ function stokDurumu(stockStatus: string | null | undefined, stockQuantity: numbe
   }
   const durum = String(stockStatus || "").trim().toLocaleLowerCase("tr-TR");
   if (!durum) return "in_stock";
-  const yok = ["tÃ¼kendi", "tukendi", "stokta yok", "mevcut deÄŸil", "mevcut degil", "out of stock", "unavailable", "sipariÅŸle", "siparisle", "Ã¶n sipariÅŸ", "on siparis"];
+  const yok = ["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out of stock", "unavailable", "siparişle", "siparisle", "ön sipariş", "on siparis"];
   if (yok.some((token) => durum.includes(token))) return "out_of_stock";
   return "in_stock";
 }
@@ -214,7 +214,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
     const baseImages = guvenliGorseller(product.image_urls);
     const basePrice = gecerliFiyat(product.price_amount, product.currency);
     const mpn = temizMetin(metadata.identifiers?.mpn) || temizMetin(metadata.identifiers?.sku) || null;
-    const sellerName = temizMetin(store.name) || "MaÄŸaza";
+    const sellerName = temizMetin(store.name) || "Mağaza";
     const storeCity = temizKonum(store.province_name);
     const storeDistrict = temizKonum(store.district_name);
     const storeAddress = acikAdresSatiri(store);
@@ -396,9 +396,9 @@ function xmlTag(tag: string, value: string | null | undefined): string {
 }
 
 export function renderMerchantRssXml(items: PublicFeedItem[]): string {
-  const channelTitle = "Vixrex ÃœrÃ¼n KataloÄŸu";
+  const channelTitle = "Vixrex Ürün Kataloğu";
   const channelLink = buildSiteUrl("/");
-  const channelDescription = "Vixrex maÄŸazalarÄ±ndan yayÄ±nlanan gÃ¼ncel Ã¼rÃ¼n kataloÄŸu.";
+  const channelDescription = "Vixrex mağazalarından yayınlanan güncel ürün kataloğu.";
 
   const itemXml = items
     .map((item) => {
