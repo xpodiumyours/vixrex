@@ -1,4 +1,4 @@
-﻿import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const notFoundError = new Error('NEXT_NOT_FOUND');
 const notFound = vi.fn(() => { throw notFoundError; });

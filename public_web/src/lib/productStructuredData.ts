@@ -298,17 +298,27 @@ function offer(args: {
 }) {
   if (args.price == null || String(args.price).trim() === "") return undefined;
   const availableAtOrFrom = buildAvailableAtOrFrom(args.storeName, args.storeLocation);
+  const inStock = productIsInStock(args.stockStatus, args.stockQuantity);
   return {
     "@type": "Offer",
     url: args.url,
     priceCurrency: args.currency,
     price: String(args.price),
-    availability: productIsInStock(args.stockStatus, args.stockQuantity)
+    availability: inStock
       ? "https://schema.org/InStoreOnly"
       : "https://schema.org/OutOfStock",
     itemCondition: args.itemCondition,
     seller: buildLocalBusinessSeller(args.storeName, args.storeLocation),
     ...(availableAtOrFrom ? { availableAtOrFrom } : {}),
+    ...(inStock
+      ? {
+          availableDeliveryMethod: "http://purl.org/goodrelations/v1#OnSitePickup",
+          potentialAction: {
+            "@type": "ReserveAction",
+            target: args.url,
+          },
+        }
+      : {}),
   };
 }
 
