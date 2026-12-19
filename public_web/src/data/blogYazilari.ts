@@ -942,7 +942,7 @@ Emin olmadığınız bir görseli "şimdilik" yayına almak yerine, doğru görs
 const GUN_MS = 24 * 60 * 60 * 1000;
 const ISO_TARIH_DESENI = /^\d{4}-\d{2}-\d{2}$/;
 
-
+/** Yalnız gerçek takvim günlerini kabul eder; ör. 2026-02-31 geçersizdir. */
 function isoTarihMs(iso: string | null): number | null {
   if (!iso || !ISO_TARIH_DESENI.test(iso)) return null;
   const ms = Date.parse(`${iso}T00:00:00Z`);
@@ -958,7 +958,15 @@ function utcGunBaslangici(tarih: Date): number {
   );
 }
 
-
+/**
+ * Planın kontrol hedefleri:
+ * - Haricî platform rehberi: en geç 60 günde yeniden kontrol.
+ * - Genel işletme rehberi: 90 günde yeniden kontrol.
+ * - Vixrex ürün değişiklikleri: zaman sayacıyla değil ürün değiştiğinde.
+ *
+ * 30–60 günlük Google kontrol penceresinin üst sınırı olan 60 gün,
+ * otomatik "inceleme gerekli" eşiğidir; 30. gün içerik eskimiş sayılmaz.
+ */
 function otomatikKontrolEsigiGun(yazi: BlogYazisi): number | null {
   if (yazi.kontrolSinifi === "harici_platform") return 60;
   if (yazi.kontrolSinifi === "vixrex_urun") return null;
@@ -984,7 +992,10 @@ export function yaziDurumunuHesapla(
   return gecenGun > esikGun ? "inceleme_gerekli" : "yayinda";
 }
 
-
+/**
+ * Yayın anahtarına ek kalite kapısı. İçerik eksikliği yazıyı otomatik
+ * düzeltmez; yalnız yanlışlıkla yayına açılmasını engeller.
+ */
 export function yaziYayinKalitesiUygun(
   yazi: BlogYazisi,
   bugun = new Date(),
@@ -1075,6 +1086,7 @@ export function blogOnizlemeMi(): boolean {
   );
 }
 
+/** Taslak ve arşiv içerikleri dışarı sızdırmadan yeniden eskiye sıralar. */
 export function yayindakiYazilar(): YayindakiBlogYazisi[] {
   const kaynak = blogOnizlemeMi()
     ? BLOG_YAZILARI.filter((yazi) => yazi.durum !== "arsiv").map((yazi) => ({
@@ -1089,6 +1101,7 @@ export function yayindakiYazilar(): YayindakiBlogYazisi[] {
     .sort((a, b) => b.yayinTarihi.localeCompare(a.yayinTarihi));
 }
 
+/** Yayındaki bir yazıyı adresinden bulur. Taslak/arşiv asla dönmez. */
 export function yaziyiBul(slug: string): YayindakiBlogYazisi | undefined {
   return yayindakiYazilar().find((yazi) => yazi.slug === slug);
 }
@@ -1097,6 +1110,7 @@ export function blogYayindaMi(): boolean {
   return yayindakiYazilar().length > 0;
 }
 
+/** Süresi dolan veya editörce işaretlenen yazıları tek yerde toplar. */
 export function incelemeGerekenYazilar(bugun = new Date()): BlogYazisi[] {
   return BLOG_YAZILARI.filter(
     (yazi) =>
@@ -1104,6 +1118,7 @@ export function incelemeGerekenYazilar(bugun = new Date()): BlogYazisi[] {
   );
 }
 
+/** Blog ve yazı sitemap lastmod için yalnız anlamlı yayın/güncelleme tarihleri. */
 export function blogSonAnlamliDegisiklikTarihi(): string | null {
   const tarihler = yayindakiYazilar()
     .map((yazi) => yazi.guncellemeTarihi || yazi.yayinTarihi)
@@ -1113,11 +1128,13 @@ export function blogSonAnlamliDegisiklikTarihi(): string | null {
   return tarihler[0] || null;
 }
 
+/** Boş kategorileri göstermemek için yayımlanmış içerikten kategori listesi üretir. */
 export function aktifBlogKategorileri(): BlogKategori[] {
   const aktif = new Set(yayindakiYazilar().map((yazi) => yazi.kategori));
   return BLOG_KATEGORILERI.filter((kategori) => aktif.has(kategori));
 }
 
+/** En fazla üç ilgili içerik; yalnız yayımlanmış yazılardan. */
 export function ilgiliYazilariBul(yazi: BlogYazisi): YayindakiBlogYazisi[] {
   if (yazi.ilgiliYazilar.length === 0) return [];
   const yayin = new Map(yayindakiYazilar().map((aday) => [aday.slug, aday]));

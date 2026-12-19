@@ -163,6 +163,9 @@ export async function GET() {
       }
     }
 
+    // 2026-08-26 (#344): kök artık Flutter'a yönlenmiyor, gerçek bir sayfa.
+    // Platform yüzeyleri de site haritasına girer — daha önce yalnız
+    // /v/ içerik URL'leri vardı, platformun kendisi hiç yoktu.
     const blogLastMod = blogSonAnlamliDegisiklikTarihi();
     const statikSayfaLastMod = "2026-09-15";
     let xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -182,9 +185,17 @@ export async function GET() {
         siklik: "weekly",
         lastmod: statikSayfaLastMod,
       })),
+      // Yardım sayfası aramadan gelen esnaf için giriş kapısı: "vitrin nasıl
+      // kurulur", "QR menü" gibi sorulara cevap veriyor. Yasal metinlerden
+      // yüksek öncelikli, Keşfet'ten düşük.
       { yol: "/yardim", oncelik: "0.6", siklik: "monthly", lastmod: statikSayfaLastMod },
+      // Kimlik sayfalari: hem ziyaretcinin "bu kim" sorusu hem de
+      // affiliate programlarinin publisher dogrulamasi buradan geciyor.
       { yol: "/hakkimizda", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },
       { yol: "/iletisim", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },
+      // Blog YAYIN ANAHTARINA bağlı: hiç yayında yazı yokken `/blog` 404
+      // veriyor, o yüzden site haritasına da hiçbir şey eklenmez. Var
+      // olmayan adres bildirmek arama motoruna yanlış sinyal verir.
       ...(blogYayindaMi()
         ? [
             {
