@@ -879,7 +879,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).toContain('aria-label="Yerel stok özeti"');
       expect(html).toContain("Yerel Stok Özeti");
       expect(html).toContain("2 fiziksel esnaf mağazasında toplam 2 aktif modelle");
-      const ozetEslesme = html.match(/<aside aria-label="Yerel stok özeti"[^>]*>[\s\S]*?<\/aside>/);
+      const ozetEslesme = html.match(/<aside[^>]*id="yerel-stok-ozeti"[^>]*>[\s\S]*?<\/aside>/);
       expect(ozetEslesme).not.toBeNull();
       const ozetHtml = ozetEslesme?.[0] ?? "";
       expect(ozetHtml).not.toContain("Güncel mağaza raf fiyat");
