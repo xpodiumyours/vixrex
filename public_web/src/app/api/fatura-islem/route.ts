@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const KIMLIK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EN_FAZLA_SATIR = 200;
+const EN_FAZLA_SATIR = 500;
 const ISLEM_OKUMA_SAATLIK_LIMIT = 180;
 const ISLEM_DURUM_SAATLIK_LIMIT = 1200;
 const PENCERE_SANIYE = 3600;

@@ -85,6 +85,49 @@ export function fiyatiGirilenYayinAdayiMi(
   );
 }
 
+export interface SahipSecimleriniKaydetSecenekleri {
+  storeSlug: string;
+  islemKimligi: string;
+  kaydedilecek: SatirDurumu[];
+  fetcher?: typeof fetch;
+}
+
+export async function sahipSecimleriniKaydetParcali({
+  storeSlug,
+  islemKimligi,
+  kaydedilecek,
+  fetcher = sahipIstegi,
+}: SahipSecimleriniKaydetSecenekleri): Promise<void> {
+  for (let baslangic = 0; baslangic < kaydedilecek.length; baslangic += TOPLU_UST_SINIR) {
+    const parca = kaydedilecek.slice(baslangic, baslangic + TOPLU_UST_SINIR);
+    const cevap = await fetcher("/api/fatura-islem", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: storeSlug,
+        islemKimligi,
+        satirlar: parca.map((satir, parcaIndeksi) => ({
+          satirSirasi: baslangic + parcaIndeksi,
+          sahipDurumu: {
+            satisFiyati: satir.satisFiyati,
+            stok: satir.stok,
+            stokOnaylandi: satir.stokOnaylandi,
+            kategoriId: satir.kategoriId,
+            onayli: satir.onayli,
+            esnafGorselleri: satir.esnafGorselleri,
+          },
+        })),
+      }),
+    });
+    if (!cevap.ok) {
+      const govde = await cevap.json().catch(() => null);
+      throw new Error(
+        govde && typeof govde.hata === "string" ? govde.hata : "Değişikliklerin kaydedilemedi. Tekrar dene.",
+      );
+    }
+  }
+}
+
 /**
  * Kâr marjı aracının yanındaki Yayınla düğmesi:
  * Yalnızca satış fiyatı girilmiş ve birleştirme beklemeyen uygun ürün kartlarını
@@ -341,22 +384,7 @@ export default function InvoiceToProducts({
     if (!belge?.islemKimligi || kaydedilecek.length === 0) return Promise.resolve();
     const islemKimligi = belge.islemKimligi;
     const istek = kayitSirasi.current.catch(() => undefined).then(async () => {
-      const cevap = await sahipIstegi("/api/fatura-islem", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug: storeSlug, islemKimligi,
-          satirlar: kaydedilecek.map((satir, sira) => ({
-            satirSirasi: sira,
-            sahipDurumu: {
-              satisFiyati: satir.satisFiyati, stok: satir.stok,
-              stokOnaylandi: satir.stokOnaylandi, kategoriId: satir.kategoriId,
-              onayli: satir.onayli, esnafGorselleri: satir.esnafGorselleri,
-            },
-          })),
-        }),
-      });
-      if (!cevap.ok) throw new Error("Değişikliklerin kaydedilemedi. Tekrar dene.");
+      await sahipSecimleriniKaydetParcali({ storeSlug, islemKimligi, kaydedilecek });
     });
     kayitSirasi.current = istek;
     return istek;

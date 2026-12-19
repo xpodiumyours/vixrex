@@ -560,16 +560,24 @@ export async function hataliOncekiIslemiSifirla(
   }
 }
 
+const RPC_UST_SINIR = 100;
+
 export async function sahipDurumlariniKaydet(
   admin: SupabaseClient,
   storeId: string,
   islemKimligi: string,
   guncellemeler: Array<{ satirSirasi: number; sahipDurumu: SahipDurumu }>,
 ): Promise<boolean> {
-  const { data, error } = await admin.rpc("save_invoice_owner_state", {
-    p_store_id: storeId,
-    p_job_id: islemKimligi,
-    p_updates: guncellemeler,
-  });
-  return !error && data?.success === true && data.kaydedilen === guncellemeler.length;
+  let kaydedilenToplam = 0;
+  for (let baslangic = 0; baslangic < guncellemeler.length; baslangic += RPC_UST_SINIR) {
+    const parca = guncellemeler.slice(baslangic, baslangic + RPC_UST_SINIR);
+    const { data, error } = await admin.rpc("save_invoice_owner_state", {
+      p_store_id: storeId,
+      p_job_id: islemKimligi,
+      p_updates: parca,
+    });
+    if (error || data?.success !== true || data.kaydedilen !== parca.length) return false;
+    kaydedilenToplam += parca.length;
+  }
+  return kaydedilenToplam === guncellemeler.length;
 }
