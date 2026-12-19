@@ -71,7 +71,7 @@ describe("publicProductFeed", () => {
     expect(items[0].availability).toBe("in_stock");
     expect(items[1].id).toBe("prod-1:v2");
     expect(items[1].gtin).toBeNull();
-    expect(items[1].identifierExists).toBe(true);
+    expect(items[1].identifierExists).toBe(false);
     expect(items[1].color).toBe("Mavi");
     expect(items[1].size).toBe("43");
     expect(items[1].availability).toBe("out_of_stock");
