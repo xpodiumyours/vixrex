@@ -36,15 +36,15 @@ function yerelEtiket(ilceAdi?: string | null, mahalleAdi?: string | null): strin
 
 function turkceKatla(deger: string): string {
   return deger
-    .replace(/İ/g, "i")
-    .replace(/I/g, "ı")
+    .replace(/\u0130/g, "i")
+    .replace(/I/g, "\u0131")
     .toLocaleLowerCase("tr-TR")
-    .replace(/ı/g, "i")
-    .replace(/ğ/g, "g")
-    .replace(/ü/g, "u")
-    .replace(/ş/g, "s")
-    .replace(/ö/g, "o")
-    .replace(/ç/g, "c");
+    .replace(/\u011f/g, "g")
+    .replace(/\u00fc/g, "u")
+    .replace(/\u015f/g, "s")
+    .replace(/\u00f6/g, "o")
+    .replace(/\u00e7/g, "c")
+    .replace(/\u0131/g, "i");
 }
 
 const JENERIK_SEO_KALIPLARI = [

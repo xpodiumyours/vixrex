@@ -525,7 +525,10 @@ export async function buildVitrinRenderModel(args: {
     : undefined;
 
   const schemaDescription = literalKacislariMetneDonustur(
-    store.description?.trim() || store.corporate_bio?.trim() || "",
+    store.description?.trim() ||
+      storeDescriptionFallback(store, markaRafi) ||
+      store.corporate_bio?.trim() ||
+      "",
   )
     .replace(/\s+/g, " ")
     .trim();
