@@ -33,10 +33,21 @@ vi.mock("@/lib/ownerSessionValidity", () => ({
 }));
 vi.mock("@/lib/instagramServer", () => ({ verifyStoreEditToken: mocks.verifyToken }));
 vi.mock("@/lib/productCoreServer", () => ({ publishInvoiceProduct: mocks.publish }));
+vi.mock("@/lib/esnafYayinOtomasyonu", () => ({
+  triggerEsnafKurumsalYayinOtomasyonu: vi.fn(async () => ({ storeSlug: "deneme-vitrin", previousSlug: null, productSlugs: [], localPaths: [], indexNowPaths: [], demoMu: false, yayindaMi: true })),
+}));
 
 import { POST as faturaYayinla } from "@/app/api/fatura-yayinla/route";
 
-const STORE = { id: "store-1", edit_token: "token-1" };
+const STORE = {
+  id: "store-1",
+  edit_token: "token-1",
+  slug: "deneme-vitrin",
+  is_published: true,
+  is_demo: false,
+  district_name: "Cekmekoy",
+  google_store_code: null,
+};
 
 const FOTOGRAFLAR = [
   "https://tedarikci.example.com/1.jpg",
@@ -46,6 +57,8 @@ const FOTOGRAFLAR = [
 
 const TASLAK_FATURA_URUNU = {
   id: "urun-1",
+  name: "Test Urun",
+  slug: "test-urun",
   source_type: "invoice",
   is_visible: false,
   price_amount: 199,
@@ -60,23 +73,32 @@ function adminMock() {
   return {
     from: vi.fn((tablo: string) => {
       if (tablo === "stores") {
+        const single = vi.fn(async () => ({ data: STORE, error: null }));
+        const maybeSingle = vi.fn(async () => ({ data: STORE, error: null }));
         return {
           select: vi.fn(() => ({
             eq: vi.fn(() => ({
-              single: vi.fn(async () => ({ data: STORE, error: null })),
+              single,
+              maybeSingle,
             })),
           })),
         };
       }
       if (tablo === "products") {
+        const listResult = { data: urunSatiri ? [urunSatiri] : [], error: null };
+        const singleResult = { data: urunSatiri, error: null };
+        const makeChain = (): Record<string, unknown> => {
+          const chain: Record<string, unknown> = {};
+          chain.eq = vi.fn(() => makeChain());
+          chain.in = vi.fn(() => makeChain());
+          chain.maybeSingle = vi.fn(async () => singleResult);
+          chain.single = vi.fn(async () => singleResult);
+          chain.then = (onFulfilled: (value: unknown) => unknown, onRejected: (reason: unknown) => unknown) =>
+            Promise.resolve(listResult).then(onFulfilled, onRejected);
+          return chain;
+        };
         return {
-          select: vi.fn(() => ({
-            eq: vi.fn(() => ({
-              eq: vi.fn(() => ({
-                maybeSingle: vi.fn(async () => ({ data: urunSatiri, error: null })),
-              })),
-            })),
-          })),
+          select: vi.fn(() => makeChain()),
         };
       }
       throw new Error(`beklenmeyen tablo: ${tablo}`);
