@@ -98,6 +98,8 @@ export async function sahipSecimleriniKaydetParcali({
   kaydedilecek,
   fetcher = sahipIstegi,
 }: SahipSecimleriniKaydetSecenekleri): Promise<void> {
+  if (kaydedilecek.length === 0) return;
+  let kaydedilen = 0;
   for (let baslangic = 0; baslangic < kaydedilecek.length; baslangic += TOPLU_UST_SINIR) {
     const parca = kaydedilecek.slice(baslangic, baslangic + TOPLU_UST_SINIR);
     const cevap = await fetcher("/api/fatura-islem", {
@@ -121,10 +123,11 @@ export async function sahipSecimleriniKaydetParcali({
     });
     if (!cevap.ok) {
       const govde = await cevap.json().catch(() => null);
-      throw new Error(
-        govde && typeof govde.hata === "string" ? govde.hata : "Değişikliklerin kaydedilemedi. Tekrar dene.",
-      );
+      const mesaj =
+        govde && typeof govde.hata === "string" ? govde.hata : "Değişikliklerin kaydedilemedi. Tekrar dene.";
+      throw new Error(`${mesaj} (${kaydedilen}/${kaydedilecek.length} satır kaydedildi)`);
     }
+    kaydedilen += parca.length;
   }
 }
 

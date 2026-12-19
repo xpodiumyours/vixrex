@@ -38,7 +38,7 @@ describe("sahipDurumlariniKaydet RPC dilimleme", () => {
     const rpc = basariliRpc();
     const sonuc = await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(150));
 
-    expect(sonuc).toBe(true);
+    expect(sonuc).toEqual({ durum: "tamam", kaydedilen: 150 });
     expect(rpc).toHaveBeenCalledTimes(2);
     expect(rpc.mock.calls[0][0]).toBe("save_invoice_owner_state");
     expect(cagriArgs(rpc, 0).p_store_id).toBe("store-1");
@@ -55,13 +55,19 @@ describe("sahipDurumlariniKaydet RPC dilimleme", () => {
 
   it("tam 100 güncelleme tek çağrıdır", async () => {
     const rpc = basariliRpc();
-    expect(await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(100))).toBe(true);
+    expect(await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(100))).toEqual({
+      durum: "tamam",
+      kaydedilen: 100,
+    });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
   it("101 güncelleme 100 + 1 iki çağrıdır", async () => {
     const rpc = basariliRpc();
-    expect(await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(101))).toBe(true);
+    expect(await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(101))).toEqual({
+      durum: "tamam",
+      kaydedilen: 101,
+    });
     expect(rpc).toHaveBeenCalledTimes(2);
     expect(cagriArgs(rpc, 1).p_updates.map((u) => u.satirSirasi)).toEqual([100]);
   });
@@ -72,7 +78,7 @@ describe("sahipDurumlariniKaydet RPC dilimleme", () => {
       .mockResolvedValueOnce({ data: { success: true, kaydedilen: 100 }, error: null })
       .mockResolvedValueOnce({ data: null, error: { message: "boom" } });
     const sonuc = await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(250));
-    expect(sonuc).toBe(false);
+    expect(sonuc).toEqual({ durum: "hata", kaydedilen: 100, toplam: 250 });
     expect(rpc).toHaveBeenCalledTimes(2);
   });
 
@@ -80,7 +86,11 @@ describe("sahipDurumlariniKaydet RPC dilimleme", () => {
     const rpc = vi
       .fn()
       .mockResolvedValueOnce({ data: { success: true, kaydedilen: 99 }, error: null });
-    expect(await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(100))).toBe(false);
+    expect(await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(100))).toEqual({
+      durum: "hata",
+      kaydedilen: 99,
+      toplam: 100,
+    });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 
@@ -91,5 +101,30 @@ describe("sahipDurumlariniKaydet RPC dilimleme", () => {
     for (let i = 0; i < 5; i += 1) {
       expect(cagriArgs(rpc, i).p_updates).toHaveLength(100);
     }
+  });
+
+  it("yinelenen satır sırası ilk RPC çağrısından önce reddedilir", async () => {
+    const rpc = basariliRpc();
+    const liste = guncellemeler(2);
+    liste[1].satirSirasi = 0;
+    const sonuc = await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, liste);
+    expect(sonuc.durum).toBe("gecersiz");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("RPC hatası 'bulunamadı' sayılmaz; ilerleme bilgisiyle hata döner", async () => {
+    const hataSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const rpc = vi.fn(async () => ({ data: null, error: { message: "baglanti_koptu" } }));
+    const sonuc = await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(100));
+    expect(sonuc).toEqual({ durum: "hata", kaydedilen: 0, toplam: 100 });
+    expect(hataSpy).toHaveBeenCalled();
+    hataSpy.mockRestore();
+  });
+
+  it("işlem bulunamadı hatası 404 sonucuna eşlenir", async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: { message: "FATURA_ISLEMI_BULUNAMADI" } }));
+    const sonuc = await sahipDurumlariniKaydet(sahteAdmin(rpc), "store-1", ISLEM, guncellemeler(1));
+    expect(sonuc).toEqual({ durum: "bulunamadi" });
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 });

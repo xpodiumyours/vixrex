@@ -119,7 +119,7 @@ describe("sahipSecimleriniKaydetParcali", () => {
         kaydedilecek: Array.from({ length: 250 }, (_, i) => kart(i)),
         fetcher: sahteFetcher(cagrilar, 2),
       }),
-    ).rejects.toThrow("İşlem bulunamadı ya da kaydedilemedi.");
+    ).rejects.toThrow("İşlem bulunamadı ya da kaydedilemedi. (100/250 satır kaydedildi)");
     expect(putlar(cagrilar)).toHaveLength(2);
   });
 
@@ -131,7 +131,7 @@ describe("sahipSecimleriniKaydetParcali", () => {
         kaydedilecek: [kart(0)],
         fetcher: (async () => new Response("sunucu hatasi", { status: 500 })) as typeof fetch,
       }),
-    ).rejects.toThrow("Değişikliklerin kaydedilemedi. Tekrar dene.");
+    ).rejects.toThrow("Değişikliklerin kaydedilemedi. Tekrar dene. (0/1 satır kaydedildi)");
   });
 });
 
