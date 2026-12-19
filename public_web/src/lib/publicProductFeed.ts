@@ -10,7 +10,7 @@ import { normalizeProductMetadata, normalizeProductVariants } from "@/lib/produc
 import { normalizeGoogleGtin } from "@/lib/productStructuredData";
 
 export const PUBLIC_PRODUCT_FEED_REVALIDATE = 3600;
-export const PUBLIC_PRODUCT_FEED_LIMIT = 1000;
+export const PUBLIC_PRODUCT_FEED_LIMIT = 500;
 
 interface FeedStoreRow {
   id: string;
@@ -198,7 +198,6 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
 
   const items: PublicFeedItem[] = [];
   for (const product of products) {
-    if (items.length >= PUBLIC_PRODUCT_FEED_LIMIT) break;
     if (product.is_active === false || product.is_visible === false) continue;
     const store = storeById.get(String(product.store_id || "").trim());
     if (!store) continue;
@@ -226,7 +225,6 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
     const variants = normalizeProductVariants(product.variants, metadata.lunaInvoice);
     if (variants.length > 1) {
       for (const variant of variants) {
-        if (items.length >= PUBLIC_PRODUCT_FEED_LIMIT) break;
         const variantImages = Array.from(new Set([...guvenliGorseller(variant.imageUrls), ...baseImages]));
         if (variantImages.length === 0) continue;
         const variantPrice = gecerliFiyat(variant.priceAmount ?? product.price_amount, product.currency);
@@ -305,7 +303,15 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
     });
   }
 
-  return items;
+  items.sort((a, b) => {
+    const storeCmp = a.storeSlug.localeCompare(b.storeSlug, "tr");
+    if (storeCmp !== 0) return storeCmp;
+    const titleCmp = a.title.localeCompare(b.title, "tr");
+    if (titleCmp !== 0) return titleCmp;
+    return a.id.localeCompare(b.id, "en");
+  });
+
+  return items.slice(0, PUBLIC_PRODUCT_FEED_LIMIT);
 }
 
 async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; products: FeedProductRow[] }> {

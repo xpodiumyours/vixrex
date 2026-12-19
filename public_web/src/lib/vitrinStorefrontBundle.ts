@@ -532,6 +532,14 @@ export async function buildVitrinRenderModel(args: {
   const schemaImage =
     store.shelf_image_url?.trim() || store.logo_url?.trim() || "";
   const schemaLogo = store.logo_url?.trim() || "";
+  const schemaEmail = displayEmail.includes("@") ? displayEmail : "";
+  const schemaSameAs = [instagramUrl, googleBusinessUrl].filter(
+    (value): value is string => typeof value === "string" && /^https?:\/\//i.test(value),
+  );
+  const schemaAreaServed = [store.district_name, store.province_name]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean)
+    .join(", ");
   const markaZenginlestirme = magazaJsonLdMarkaRafiniZenginlestir(
     markaRafi.map((m) => ({ marka: m.marka, urunSayisi: m.urunSayisi })),
     publicUrl,
@@ -554,6 +562,8 @@ export async function buildVitrinRenderModel(args: {
         ...(schemaImage ? { image: schemaImage } : {}),
         ...(schemaLogo ? { logo: schemaLogo } : {}),
         telephone: phoneDigitsForSchema ? `+${phoneDigitsForSchema}` : undefined,
+        ...(schemaEmail ? { email: schemaEmail } : {}),
+        ...(schemaSameAs.length > 0 ? { sameAs: schemaSameAs } : {}),
         url: publicUrl,
         address:
           hasPhysicalLocation || store.address || store.district_name || store.province_name
@@ -576,6 +586,18 @@ export async function buildVitrinRenderModel(args: {
           : undefined,
         hasMap: canonicalStoreMapUrl || undefined,
         openingHoursSpecification: openingHoursSpecification,
+        ...(schemaAreaServed ? { areaServed: schemaAreaServed } : {}),
+        ...(phoneDigitsForSchema || schemaEmail
+          ? {
+              contactPoint: {
+                "@type": "ContactPoint",
+                contactType: "customer support",
+                ...(phoneDigitsForSchema ? { telephone: `+${phoneDigitsForSchema}` } : {}),
+                ...(schemaEmail ? { email: schemaEmail } : {}),
+                availableLanguage: ["tr"],
+              },
+            }
+          : {}),
         ...(markaZenginlestirme?.knowsAbout && markaZenginlestirme.knowsAbout.length > 0
           ? { knowsAbout: markaZenginlestirme.knowsAbout }
           : {}),
