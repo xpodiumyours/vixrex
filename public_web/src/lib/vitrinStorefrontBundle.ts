@@ -24,6 +24,7 @@ import { resolveVitrinProfile } from "@/lib/vitrinProfile";
 import { normalizeProductMetadata } from "@/lib/productRichData";
 import { vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
+import { magazaJsonLdMarkaRafiniZenginlestir, storeDescriptionFallback } from "@/lib/kurumsalDeterministicSeoGeo";
 import {
   PUBLIC_STORE_SELECT,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
@@ -298,7 +299,10 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
       : `${magazaAdi} | ${ilceAdi} Mağazası - Vixrex`;
   const description =
     literalKacislariMetneDonustur(
-      store.description || store.corporate_bio || `${store.name} Dijital Vitrini`,
+      store.description ||
+        storeDescriptionFallback(store, []) ||
+        store.corporate_bio ||
+        `${store.name} Dijital Vitrini`,
     )
       .replace(/\s+/g, " ")
       .trim();
@@ -455,8 +459,18 @@ export async function buildVitrinRenderModel(args: {
   });
   const vitrinProfile = resolveVitrinProfile(store.kategori, store.business_type);
   const vitrinCopy = getVitrinCopy(vitrinProfile.id);
+  const markaRafi = vitrinMarkaRafiniCikar(
+    visibleProducts.map((p) => ({
+      id: String(p.id ?? ""),
+      slug: String(p.slug ?? ""),
+      name: p.name,
+      brand: p.brand ?? null,
+      source_type: p.source ?? null,
+    })),
+  );
   const displayDescription = literalKacislariMetneDonustur(
     store.description ||
+      storeDescriptionFallback(store, markaRafi) ||
       store.corporate_bio ||
       vitrinCopy.defaultBio(store.name),
   )
@@ -518,6 +532,15 @@ export async function buildVitrinRenderModel(args: {
   const schemaImage =
     store.shelf_image_url?.trim() || store.logo_url?.trim() || "";
   const schemaLogo = store.logo_url?.trim() || "";
+  const markaZenginlestirme = magazaJsonLdMarkaRafiniZenginlestir(
+    markaRafi.map((m) => ({ marka: m.marka, urunSayisi: m.urunSayisi })),
+    publicUrl,
+  );
+  const jsonLdMarkalar = markaRafi
+    .slice(0, 12)
+    .map((m) => m.marka)
+    .filter(Boolean)
+    .map((name) => ({ "@type": "Brand" as const, name }));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -553,6 +576,11 @@ export async function buildVitrinRenderModel(args: {
           : undefined,
         hasMap: canonicalStoreMapUrl || undefined,
         openingHoursSpecification: openingHoursSpecification,
+        ...(markaZenginlestirme?.knowsAbout && markaZenginlestirme.knowsAbout.length > 0
+          ? { knowsAbout: markaZenginlestirme.knowsAbout }
+          : {}),
+        ...(jsonLdMarkalar.length > 0 ? { brand: jsonLdMarkalar } : {}),
+        ...(markaZenginlestirme?.makesOffer ? { hasOfferCatalog: markaZenginlestirme.makesOffer } : {}),
       },
       {
         "@type": "WebPage",
@@ -596,16 +624,6 @@ export async function buildVitrinRenderModel(args: {
         : []),
     ],
   };
-
-  const markaRafi = vitrinMarkaRafiniCikar(
-    visibleProducts.map((p) => ({
-      id: String(p.id ?? ""),
-      slug: String(p.slug ?? ""),
-      name: p.name,
-      brand: p.brand ?? null,
-      source_type: p.source ?? null,
-    })),
-  );
 
   const sharedStoreProps = {
     storeName: store.name,

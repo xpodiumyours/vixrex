@@ -17,6 +17,12 @@ import {
   resolveProductYouTubeUrl,
   type SellerLocation,
 } from "@/lib/productStructuredData";
+import {
+  deterministikUrunSeoAciklamasi,
+  deterministikUrunSeoBasligi,
+  urunSeoJenerikMi,
+  urunVaryantOzeti,
+} from "@/lib/kurumsalDeterministicSeoGeo";
 import type { RichProductItem } from "@/lib/richProductItem";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
@@ -175,14 +181,51 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   if (!data) return { robots: { index: false, follow: false } };
 
   const { store, product, productSlug } = data;
-  const metadata = normalizeProductMetadata(product.metadata);
-  const isService = metadata.itemKind === "service";
 
-  const title = product.seoTitle || `${product.name} - ${store.name} | Vixrex`;
-  const description =
-    product.seoDescription ||
-    product.description ||
-    `${store.name} vitrindeki ${product.name} ${isService ? "hizmeti" : "ürünü"} için detay ve iletişim bilgileri.`;
+  const varyantOzeti = urunVaryantOzeti(product.variants);
+  const seoTitleJenerik = urunSeoJenerikMi({
+    seoTitle: product.seoTitle,
+    seoDescription: product.seoDescription || "__dolu__",
+    urunAdi: product.name,
+    magazaAdi: store.name,
+    ilceAdi: store.district_name || "",
+  });
+  const seoDescriptionJenerik = urunSeoJenerikMi({
+    seoTitle: product.seoTitle || "__dolu__",
+    seoDescription: product.seoDescription,
+    urunAdi: product.name,
+    magazaAdi: store.name,
+    ilceAdi: store.district_name || "",
+  });
+  const title = !seoTitleJenerik && product.seoTitle
+    ? product.seoTitle
+    : deterministikUrunSeoBasligi({
+        urunAdi: product.name,
+        marka: product.brand,
+        magazaAdi: store.name,
+        ilceAdi: store.district_name,
+        varyantOzeti,
+      });
+  const description = !seoDescriptionJenerik && product.seoDescription
+    ? product.seoDescription
+    : product.description && !urunSeoJenerikMi({
+        seoTitle: "__dolu__",
+        seoDescription: product.description,
+        urunAdi: product.name,
+        magazaAdi: store.name,
+        ilceAdi: store.district_name || "",
+      })
+      ? product.description
+      : deterministikUrunSeoAciklamasi({
+          urunAdi: product.name,
+          marka: product.brand,
+          magazaAdi: store.name,
+          ilceAdi: store.district_name,
+          mahalleAdi: store.neighborhood_name,
+          varyantOzeti,
+          stokDurumu: product.stockStatus,
+          stokAdedi: product.stockQuantity,
+        });
   const canonicalPath = `/v/${store.slug}/urun/${productSlug}`;
   const canonicalUrl = buildSiteUrl(canonicalPath);
   const ogCardUrl = buildSiteUrl(`${canonicalPath}/opengraph-image`);
@@ -271,12 +314,35 @@ export default async function ProductDetailPage(props: PageProps) {
       : fallbackImage
         ? [fallbackImage]
         : [];
+  const bodyVaryantOzeti = urunVaryantOzeti(product.variants);
+  const bodyDescriptionJenerik = urunSeoJenerikMi({
+    seoTitle: product.seoTitle || "__dolu__",
+    seoDescription: product.seoDescription,
+    urunAdi: product.name,
+    magazaAdi: store.name,
+    ilceAdi: store.district_name || "",
+  });
   const productDescription =
-    product.seoDescription ||
-    product.description ||
-    store.description ||
-    store.corporate_bio ||
-    `${store.name} vitrindeki ${product.name} ${itemAccusative} için detay ve iletişim bilgileri.`;
+    !bodyDescriptionJenerik && product.seoDescription
+      ? product.seoDescription
+      : product.description && !urunSeoJenerikMi({
+          seoTitle: "__dolu__",
+          seoDescription: product.description,
+          urunAdi: product.name,
+          magazaAdi: store.name,
+          ilceAdi: store.district_name || "",
+        })
+        ? product.description
+        : deterministikUrunSeoAciklamasi({
+            urunAdi: product.name,
+            marka: product.brand,
+            magazaAdi: store.name,
+            ilceAdi: store.district_name,
+            mahalleAdi: store.neighborhood_name,
+            varyantOzeti: bodyVaryantOzeti,
+            stokDurumu: product.stockStatus,
+            stokAdedi: product.stockQuantity,
+          });
   const structuredPrice =
     product.priceAmount != null
       ? String(product.priceAmount)

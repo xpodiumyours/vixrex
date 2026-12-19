@@ -6,7 +6,12 @@ vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
   unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
 }));
+vi.mock("@/lib/indexNow", () => ({
+  notifyIndexNowUrls: vi.fn(async () => ({ sent: false, reason: "SKIPPED_ENV", urlCount: 0 })),
+}));
 import { BLOG_YAYIN_ESIGI } from "@/lib/blogSeo";
+import { notifyIndexNowUrls } from "@/lib/indexNow";
+import { revalidatePath } from "next/cache";
 import {
   vitrinGoogleSeoPriziniCalistir,
   vitrinYayinSonrasiSeoVeMerchantTetikle,
@@ -34,6 +39,7 @@ interface BellekMagaza {
   is_published: boolean;
   is_demo: boolean;
   version: number;
+  premium_expires_at?: string | null;
   updated_at?: string;
 }
 
@@ -585,6 +591,7 @@ function tamMagazaOlustur(ek?: Partial<BellekMagaza>): BellekMagaza {
     is_published: true,
     is_demo: false,
     version: 3,
+    premium_expires_at: null,
     ...ek,
   };
 }
@@ -1943,5 +1950,122 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     });
     expect(ikinciSonuc).toBeNull();
     expect(createSayisi).toBe(1);
+  });
+
+  it("basarili yayin sonrasi tetikte llms ve feed yollarini revalidate eder, makale slug varsa IndexNow ping listesine ekler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    vi.mocked(revalidatePath).mockClear();
+    vi.mocked(notifyIndexNowUrls).mockClear();
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur({ premium_expires_at: "2099-01-01T00:00:00.000Z" }),
+      draft: {
+        store_id: "store-kadikoy-1",
+        draft_data: { name: "Anadolu Züccaciye", kategori: "diger", faq_items: [] },
+        base_live_version: 3,
+      },
+      articles: [],
+      products: ornekUrunlerOlustur(),
+    };
+
+    const sahteFetch: typeof fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = (input instanceof Request ? input.method : (init?.method ?? "GET")).toUpperCase();
+      if (method === "POST") {
+        return new Response(
+          JSON.stringify({
+            id: "int_publish_1",
+            status: "completed",
+            outputs: [{ type: "text", text: JSON.stringify(ornekGoogleSeoCiktisi()) }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (method === "DELETE") {
+        return new Response("{}", { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-kadikoy-1",
+      slug: "anadolu-züccaciye-kadikoy",
+      admin: sahteAdminOlustur(db),
+      fetcher: sahteFetch,
+      beklemeMs: 0,
+    });
+
+    expect(sonuc).not.toBeNull();
+    expect(sonuc?.makaleSlug).toBeTruthy();
+    const revalidateArgumanlari = vi.mocked(revalidatePath).mock.calls.map((c) => String(c[0]));
+    expect(revalidateArgumanlari).toContain("/v/anadolu-züccaciye-kadikoy");
+    expect(revalidateArgumanlari).toContain("/v/anadolu-züccaciye-kadikoy/yazilar");
+    expect(revalidateArgumanlari).toContain("/llms.txt");
+    expect(revalidateArgumanlari).toContain("/llms-full.txt");
+    expect(revalidateArgumanlari).toContain("/sitemap.xml");
+    expect(revalidateArgumanlari).toContain("/sitemap-yerel.xml");
+    expect(revalidateArgumanlari).toContain("/feeds/merchant.xml");
+    expect(revalidateArgumanlari).toContain("/feeds/products.json");
+
+    expect(notifyIndexNowUrls).toHaveBeenCalledTimes(1);
+    const pingListesi = vi.mocked(notifyIndexNowUrls).mock.calls[0]?.[0] as string[];
+    expect(pingListesi).toContain("/v/anadolu-züccaciye-kadikoy");
+    expect(pingListesi).toContain("/v/anadolu-züccaciye-kadikoy/yazilar");
+    expect(pingListesi).toContain("/llms.txt");
+    expect(pingListesi).toContain("/feeds/merchant.xml");
+    expect(pingListesi).toContain("/feeds/products.json");
+    expect(pingListesi).toContain("/v/anadolu-züccaciye-kadikoy/yazilar/" + sonuc?.makaleSlug);
+  });
+
+  it("jenerik seo baslikli urun AI product_seo dondugunde bos olmasa bile guncellenir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const urunler = ornekUrunlerOlustur();
+    urunler[0] = {
+      ...urunler[0]!,
+      seo_title: "Paşabahçe Elysia 6'lı Su Bardağı 355 cc - Anadolu Züccaciye | Vixrex",
+      seo_description: "Anadolu Züccaciye vitrindeki Paşabahçe Elysia 6'lı Su Bardağı 355 cc ürünü için detay ve iletişim bilgileri.",
+    };
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      draft: {
+        store_id: "store-kadikoy-1",
+        draft_data: { name: "Anadolu Züccaciye", kategori: "diger", faq_items: [] },
+        base_live_version: 3,
+      },
+      articles: [],
+      products: urunler,
+    };
+
+    const sahteFetch: typeof fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = (input instanceof Request ? input.method : (init?.method ?? "GET")).toUpperCase();
+      if (method === "POST") {
+        return new Response(
+          JSON.stringify({
+            id: "int_jenerik_1",
+            status: "completed",
+            outputs: [{ type: "text", text: JSON.stringify(ornekGoogleSeoCiktisi()) }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (method === "DELETE") {
+        return new Response("{}", { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc).not.toBeNull();
+    expect(sonuc!.urunSayisi).toBe(2);
+    expect(db.products[0]?.seo_title).toBe(
+      "Paşabahçe Elysia 6'lı Su Bardağı 355 cc | Kadıköy Mağaza",
+    );
+    expect(db.products[0]?.seo_description).toContain("Kadıköy");
+    expect(db.products[0]?.seo_description).not.toContain("detay ve iletişim bilgileri");
   });
 });

@@ -26,6 +26,8 @@ import {
   jsonCiktisiniCoz,
   maskeliAsistanHatasi,
 } from "@/lib/vixrexAsistanPriz";
+import { notifyIndexNowUrls } from "@/lib/indexNow";
+import { urunSeoJenerikMi } from "@/lib/kurumsalDeterministicSeoGeo";
 
 export interface VitrinSeoPrizSonucu {
   magazaAlanlari: string[];
@@ -148,7 +150,7 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
     description: {
       type: "string",
       description:
-        "Kesinlikle 90 ile 160 karakter arası Türkçe Google vitrin meta özeti; mağazanın ilçesi, raftaki gerçek markalar ve fiziksel mağazadan yerinde teslim bilgisini içermelidir.",
+        "Kesinlikle 90 ile 160 karakter arası Türkçe Google vitrin meta özeti; mağazanın gerçek mahalle/ilçe konumu, raftaki doğrulanmış markalar ve fiziksel mağazada yerinde inceleyip teslim alma sinyalini net biçimde içermelidir.",
     },
     about_kicker: {
       type: "string",
@@ -163,7 +165,7 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
     corporate_bio: {
       type: "string",
       description:
-        "İki doğal paragraftan oluşan ve paragrafları \\n\\n ile ayrılmış 250-700 karakter arası Türkçe mağaza tanıtımı. Uydurma kuruluş yılı, sahte aile hikayesi, kargo ve online ödeme iddiası kesinlikle yasaktır; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürünler, mağazada yerinde inceleyip teslim alma ve WhatsApp stok teyidi anlatılır.",
+        "İki doğal paragraftan oluşan ve paragrafları \\n\\n ile ayrılmış 250-700 karakter arası Türkçe mağaza tanıtımı. Uydurma kuruluş yılı, sahte aile hikayesi, kargo ve online ödeme iddiası kesinlikle yasaktır; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürün kategorileri, mağazada yerinde inceleyip teslim alma ve WhatsApp stok teyidi ile 2 saat rafta ayırtma gerçeği anlatılır. Cümleler alıntılanabilir ve net olmalıdır.",
     },
     kategori_label: {
       type: "string",
@@ -179,7 +181,7 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
     faq_items: {
       type: "array",
       description:
-        "4 veya 5 öğeli yerel müşteri soru-cevap dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine ve mağazadan teslim almaya dair soracağı özgün sorular.",
+        "4 veya 5 öğeli yerel müşteri soru-cevap dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine, mağazadan teslim almaya ve rafta ayırtmaya dair soracağı özgün sorular.",
       items: {
         type: "object",
         additionalProperties: false,
@@ -188,12 +190,12 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
           question: {
             type: "string",
             description:
-              "O ilçedeki müşterinin soracağı doğal ve özgün Türkçe soru cümlesi (15-140 karakter).",
+              "O ilçedeki müşterinin sesli asistana veya arama motoruna soracağı doğal ve özgün Türkçe soru cümlesi (15-140 karakter).",
           },
           answer: {
             type: "string",
             description:
-              "Gerçek mağaza adresine, raftaki ürünlere, WhatsApp stok teyidine ve mağazadan teslim gerçeğine dayalı net Türkçe yanıt (40-360 karakter); kargo veya online ödeme uydurulamaz.",
+              "Gerçek mağaza adresine, raftaki ürünlere, WhatsApp stok teyidine ve mağazadan teslim gerçeğine dayalı net Türkçe yanıt (40-360 karakter). İlk cümlede sorunun doğrudan cevabını ver, toplam 30-75 kelime aralığını hedefle; kargo veya online ödeme uydurulamaz.",
           },
         },
       },
@@ -250,7 +252,7 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
     product_seo: {
       type: "array",
       description:
-        "seo_title veya seo_description alanı eksik olan görünür ürünler için ürün SEO başlığı ve açıklaması dizisi.",
+        "seo_title veya seo_description alanı eksik ya da jenerik/sablon kalmış görünür ürünler için ürün SEO başlığı ve açıklaması dizisi.",
       items: {
         type: "object",
         additionalProperties: false,
@@ -263,12 +265,12 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
           seo_title: {
             type: "string",
             description:
-              "Kesinlikle 32 ile 58 karakter arası Türkçe ürün SEO başlığı.",
+              "Kesinlikle 32 ile 58 karakter arası Türkçe ürün SEO başlığı; ürün adı, marka ve mümkünse ilçe sinyalini doğal biçimde taşır.",
           },
           seo_description: {
             type: "string",
             description:
-              "Kesinlikle 85 ile 155 karakter arası Türkçe ürün SEO açıklaması; ürün adı, marka, model/ölçü ve ilçedeki fiziksel mağaza stoğu bilgisini içerir.",
+              "Kesinlikle 85 ile 155 karakter arası Türkçe ürün SEO açıklaması; ürün adı, marka, model/ölçü, ilçedeki fiziksel mağaza stoğu ve yerinde inceleme/WhatsApp teyidi bilgisini içerir.",
           },
         },
       },
@@ -300,6 +302,47 @@ function cokParagrafTemizle(deger: unknown): string {
     .map((p) => p.trim().replace(/\s+/g, " "))
     .filter(Boolean)
     .join("\n\n");
+}
+
+function kelimeSayisi(deger: string): number {
+  const temiz = tekSatirTemizle(deger);
+  if (!temiz) return 0;
+  return temiz.split(/\s+/).filter(Boolean).length;
+}
+
+function ilkCumleNetMi(deger: string): boolean {
+  const temiz = tekSatirTemizle(deger);
+  if (temiz.length < 35) return false;
+  const eslesme = temiz.match(/[.!?](?:\s|$)/);
+  if (!eslesme || typeof eslesme.index !== "number") return temiz.length >= 35;
+  return eslesme.index + 1 >= 35;
+}
+
+function jenerikUrunSeoMetniMi(deger: unknown, urunAdi?: string): boolean {
+  const metin = tekSatirTemizle(deger);
+  if (!metin) return true;
+  const katli = turkceKatla(metin);
+  if (katli.length < 12) return true;
+  if (/[{}\[\]<>]/.test(metin)) return true;
+  const kaliplar = [
+    "urun seo basligi",
+    "seo basligi",
+    "seo title",
+    "urun aciklamasi",
+    "seo aciklamasi",
+    "meta aciklama",
+    "lorem ipsum",
+    "ornek urun",
+    "ornek baslik",
+    "test urun",
+    "deneme urun",
+    "baslik buraya",
+    "aciklama buraya",
+  ];
+  if (kaliplar.some((kalip) => katli.includes(kalip))) return true;
+  const urunKatli = turkceKatla(tekSatirTemizle(urunAdi));
+  if (urunKatli && katli === urunKatli) return true;
+  return false;
 }
 
 function turkceKatla(deger: string): string {
@@ -571,17 +614,20 @@ function sistemTalimatiniOlustur(storeSlug: string, ilce: string): string {
     "KURAL 32 TİCARİ SIR KALKANI: Toptancı veya tedarikçi adı, VKN, TCKN, IBAN, fatura numarası, ETTN, alış fiyatı veya iskonto bilgisini kesinlikle yazma.",
     "VERİ KULLANIMI: Web araması aracı kullanılmaz; yalnızca bağlamda verilen doğrulanmış mağaza, ürün, beden/renk (variants) ve stok verisini kullan; uydurma teknik özellik veya fiyat yazma.",
     "FİYAT KURALI: Blog/rehber gövdesine (articles.content_html) fiyat değiştiğinde bayatlayacak sabit TL rakamı yazma; bunun yerine ürün bağlantısı ve mevcut beden/kumaş bilgisini kullan.",
+    "GEO VARLIK NETLİĞİ: corporate_bio ve description içinde mağazanın gerçek mahalle/ilçe/şehir konumu, raftaki doğrulanmış gerçek markalar, ürün kategorileri, fiziksel mağazada yerinde inceleyip teslim alma ve 2 saat rafta ayırtma / WhatsApp stok teyidi gerçekleri net, alıntılanabilir (quotable) cümlelerle yer alsın. Kargo ve online ödeme kesinlikle yasaktır.",
+    "AEO DOĞRUDAN CEVAP STANDARDI: faq_items 4 veya 5 soru-cevap olsun. Her cevap ilk cümlede sorunun net cevabını versin, toplam 30-75 kelime aralığını hedeflesin. Müşterinin sesli asistanlara ve arama motorlarına soracağı gerçek yerel ürün/marka/adres/stok/rafta ayırtma sorularına cevap ver.",
+    "ÜRÜN BAZLI SEO/GEO TAMLIĞI: seo_eksik alanı true olan ürünler için üretim yap; bu ürünler boş ya da jenerik/sablon kalmış olabilir. Her ürün için seo_title 32-58 karakter, seo_description 85-155 karakter olsun; ürün adı, marka, model/ölçü/varyant ve ilçedeki fiziksel mağaza stoğu ile yerinde inceleme/WhatsApp teyidi sinyali doğal biçimde geçsin.",
     "ZORUNLU UZUNLUK VE ŞEMA KURALLARI (Google şema motoru minLength/maxLength anahtarlarını yok saydığı için bu sınırlara harfiyen uy):",
     "1) hero_badge: 2-5 kelimelik yerel uzmanlık rozeti, en fazla 55 karakter.",
-    "2) description: Kesinlikle 90 ile 160 karakter arası; mağaza ilçesi, raftaki gerçek markalar ve mağazadan yerinde teslim bilgisini içeren Google vitrin meta özeti.",
+    "2) description: Kesinlikle 90 ile 160 karakter arası; mağaza ilçesi/mahallesi, raftaki gerçek markalar ve mağazadan yerinde teslim bilgisini içeren Google vitrin meta özeti.",
     "3) about_kicker: İlçe veya uzmanlık üst başlığı, en fazla 35 karakter.",
     "4) about_title: Doğal Türkçe Hakkımızda başlığı, en fazla 80 karakter, kesinlikle boş bırakılamaz.",
-    "5) corporate_bio: \\n\\n ile ayrılmış 2 doğal paragraf, toplam 250 ile 700 karakter arası; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürünler, mağazada yerinde inceleyip teslim alma ve WhatsApp stok teyidi.",
+    "5) corporate_bio: \\n\\n ile ayrılmış 2 doğal paragraf, toplam 250 ile 700 karakter arası; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürünler, mağazada yerinde inceleyip teslim alma, 2 saat rafta ayırtma ve WhatsApp stok teyidi.",
     "6) kategori_label: Mağazanın sattığı ürünler bu 7 kategoriden (Giyim, Butik, Gıda, Dekorasyon, Kafe / Lokanta, Kuaför, Teknik Servis) birine doğrudan ve gerçekten giriyorsa o etiketi seç; Hırdavat/Nalbur, Kırtasiye, Tuhafiye, Züccaciye, Küçük Ev Aletleri, Elektronik, Oto, Pet Shop gibi bu 7 kategoriye girmeyen bir esnaf sektörü ise zorla yanlış kategori seçme, \"\" (boş dizge) döndür.",
     "7) business_type: Mağazanın faturadaki gerçek ürünlerine dayalı, 2-4 kelimelik doğal Türkçe uzmanlık/meslek türü (en fazla 40 karakter; örn. Hırdavat ve El Aletleri, Tuhafiye ve Örgü Malzemeleri, Kırtasiye ve Ofis Gereçleri, Züccaciye ve Mutfak).",
-    "8) faq_items: 4 veya 5 öğeli { question, answer } dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine ve mağazadan teslim almaya dair soracağı özgün sorular.",
+    "8) faq_items: 4 veya 5 öğeli { question, answer } dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine, mağazadan teslim almaya ve rafta ayırtmaya dair soracağı özgün sorular. Her cevap ilk cümlede doğrudan net cevap versin ve 30-75 kelime aralığını hedeflesin.",
     `9) articles: 1 veya 2 öğeli uzman mağaza rehber makalesi dizisi. Her makalede: title kesinlikle 32 ile 58 karakter arası Türkçe başlık (içinde target_topic ve '${ilce}' ilçesi doğal geçmeli); summary kesinlikle 85 ile 155 karakter arası Google arama özeti; target_topic 2-4 kelimelik ana ürün/marka konusu (title ve content_html içinde birebir geçmeli); target_city '${ilce}' (title ve content_html içinde birebir geçmeli); cover_product_slug raftaki ürünlerden birinin gerçek slug değeri; content_html kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="..."> temiz HTML etiketleriyle yazılmış özgün uzman rehberi (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK). Makale içinde hem mağazadaki ilgili ürün sayfalarına (/v/${storeSlug}/urun/<urunSlug>) hem de bağlamda verilen ilgili ilçe-marka sayfasına (/kesfet/yerel/<ilceSlug>/<markaSlug>) doğal Türkçe cümle içinde <a href="..."> bağlantısı ver.`,
-    "10) product_seo: seo_eksik alanı true olan ürünler için { product_id, seo_title, seo_description }; seo_title kesinlikle 32 ile 58 karakter arası, seo_description kesinlikle 85 ile 155 karakter arası (ürün + marka + model/ölçü + ilçe mağaza stoğu).",
+    "10) product_seo: seo_eksik alanı true olan ürünler için { product_id, seo_title, seo_description }; seo_title kesinlikle 32 ile 58 karakter arası, seo_description kesinlikle 85 ile 155 karakter arası (ürün + marka + model/ölçü + ilçe mağaza stoğu + yerinde inceleme/WhatsApp teyidi).",
   ].join("\n");
 }
 
@@ -660,6 +706,7 @@ function duzeltmeGerekceleriniTopla(params: {
   cozulen: Record<string, unknown>;
   storeSlug: string;
   ilceAdi: string;
+  magazaAdi: string;
   gecerliUrunSluglari: ReadonlySet<string>;
   urunKapakHaritasi: ReadonlyMap<string, string>;
   varsayilanUrunKapagi: string | null;
@@ -670,6 +717,7 @@ function duzeltmeGerekceleriniTopla(params: {
     cozulen,
     storeSlug,
     ilceAdi,
+    magazaAdi,
     gecerliUrunSluglari,
     urunKapakHaritasi,
     varsayilanUrunKapagi,
@@ -736,8 +784,16 @@ function duzeltmeGerekceleriniTopla(params: {
       if (!hedefUrun) continue;
       gorulenUrunIdleri.add(urunId);
 
-      const baslikEksik = bosMu(hedefUrun.seo_title);
-      const aciklamaEksik = bosMu(hedefUrun.seo_description);
+      const urunAdi = String(hedefUrun.name ?? "");
+      const fallbackBaslik = tekSatirTemizle(`${urunAdi} - ${magazaAdi} | Vixrex`).toLocaleLowerCase("tr-TR");
+      const fallbackAciklamaBaslangic = tekSatirTemizle(`${magazaAdi} vitrindeki ${urunAdi}`).toLocaleLowerCase("tr-TR");
+      const baslikEksik =
+        bosMu(hedefUrun.seo_title) ||
+        tekSatirTemizle(hedefUrun.seo_title).toLocaleLowerCase("tr-TR") === fallbackBaslik;
+      const aciklamaEksik =
+        bosMu(hedefUrun.seo_description) ||
+        jenerikUrunSeoMetniMi(hedefUrun.seo_description, urunAdi) ||
+        tekSatirTemizle(hedefUrun.seo_description).toLocaleLowerCase("tr-TR").startsWith(fallbackAciklamaBaslangic);
       if (!baslikEksik && !aciklamaEksik) continue;
 
       if (baslikEksik) {
@@ -901,7 +957,16 @@ export async function vitrinGoogleSeoPriziniCalistir(
         ? asistanGirdisiniKural32Temizle(urun.price_text)
         : null,
       official_url: secilenResmiUrl,
-      seo_eksik: bosMu(urun.seo_title) || bosMu(urun.seo_description),
+      seo_eksik:
+        bosMu(urun.seo_title) ||
+        bosMu(urun.seo_description) ||
+        urunSeoJenerikMi({
+          seoTitle: urun.seo_title,
+          seoDescription: urun.seo_description,
+          urunAdi: asistanGirdisiniKural32Temizle(String(urun.name ?? "")),
+          magazaAdi,
+          ilceAdi,
+        }),
       variants: normalizeProductVariants(urun.variants).map((varyant) => ({
         secenekler: Object.fromEntries(
           Object.entries(varyant.options).map(([anahtar, deger]) => [
@@ -1048,6 +1113,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
       cozulen,
       storeSlug,
       ilceAdi,
+      magazaAdi,
       gecerliUrunSluglari,
       urunKapakHaritasi,
       varsayilanUrunKapagi,
@@ -1248,11 +1314,15 @@ export async function vitrinGoogleSeoPriziniCalistir(
       const kayit = hamOge as Record<string, unknown>;
       const soru = tekSatirTemizle(kayit.question);
       const cevap = tekSatirTemizle(kayit.answer);
+      const cevapKelime = kelimeSayisi(cevap);
       if (
         soru.length < 10 ||
         soru.length > 200 ||
-        cevap.length < 20 ||
-        cevap.length > 500
+        cevap.length < 80 ||
+        cevap.length > 520 ||
+        cevapKelime < 15 ||
+        cevapKelime > 90 ||
+        !ilkCumleNetMi(cevap)
       ) {
         continue;
       }
@@ -1496,8 +1566,18 @@ export async function vitrinGoogleSeoPriziniCalistir(
       if (!hedefUrun) continue;
       islenenUrunIdleri.add(urunId);
 
+      const urunAdi = String(hedefUrun.name ?? "");
+      const fallbackBaslik = tekSatirTemizle(`${urunAdi} - ${magazaAdi} | Vixrex`).toLocaleLowerCase("tr-TR");
+      const fallbackAciklamaBaslangic = tekSatirTemizle(`${magazaAdi} vitrindeki ${urunAdi}`).toLocaleLowerCase("tr-TR");
+      const baslikJenerik =
+        bosMu(hedefUrun.seo_title) ||
+        tekSatirTemizle(hedefUrun.seo_title).toLocaleLowerCase("tr-TR") === fallbackBaslik;
+      const aciklamaJenerik =
+        bosMu(hedefUrun.seo_description) ||
+        jenerikUrunSeoMetniMi(hedefUrun.seo_description, urunAdi) ||
+        tekSatirTemizle(hedefUrun.seo_description).toLocaleLowerCase("tr-TR").startsWith(fallbackAciklamaBaslangic);
       const urunPatch: Record<string, unknown> = {};
-      if (bosMu(hedefUrun.seo_title)) {
+      if (baslikJenerik) {
         const adayBaslik = tekSatirTemizle(kayit.seo_title);
         if (
           adayBaslik.length >= 30 &&
@@ -1508,7 +1588,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
         }
       }
 
-      if (bosMu(hedefUrun.seo_description)) {
+      if (aciklamaJenerik) {
         const adayAciklama = tekSatirTemizle(kayit.seo_description);
         if (
           adayAciklama.length >= 80 &&
@@ -1640,9 +1720,28 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
     revalidatePath(`/v/${slug}/yazilar`);
     revalidatePath("/sitemap.xml");
     revalidatePath("/sitemap-yerel.xml");
+    revalidatePath("/llms.txt");
     revalidatePath("/llms-full.txt");
+    revalidatePath("/feeds/merchant.xml");
+    revalidatePath("/feeds/products.json");
   } catch {}
   kesfetOnbelleginiYenile();
+  const indexNowUrls = [
+    `/v/${slug}`,
+    `/v/${slug}/yazilar`,
+    "/llms.txt",
+    "/llms-full.txt",
+    "/sitemap.xml",
+    "/sitemap-yerel.xml",
+    "/feeds/merchant.xml",
+    "/feeds/products.json",
+  ];
+  if (sonuc.makaleSlug) {
+    indexNowUrls.push(`/v/${slug}/yazilar/${sonuc.makaleSlug}`);
+  }
+  try {
+    await notifyIndexNowUrls(indexNowUrls);
+  } catch {}
 
   return sonuc;
 }
