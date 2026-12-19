@@ -64,7 +64,13 @@ export default async function KesfetPage() {
           className="mx-3 mb-8 mt-2 rounded-2xl border border-lp-border bg-lp-surface px-4 py-4 sm:mx-4 sm:px-5 min-[901px]:mx-6"
         >
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-lp-muted">
-            İlçe ve Marka Vitrinleri
+            İlçe ve Marka Vitrinleri{" "}
+            <Link
+              href="/kesfet/yerel"
+              className="ml-1 font-black text-lp-primary hover:underline"
+            >
+              Yerel Rehber →
+            </Link>
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {yerelBaglantilar.map((item) => (

@@ -290,6 +290,18 @@ export default async function YerelMarkaPage({ params }: Props) {
           {
             "@type": "ListItem",
             position: 3,
+            name: "Yerel Rehber",
+            item: buildSiteUrl("/kesfet/yerel"),
+          },
+          {
+            "@type": "ListItem",
+            position: 4,
+            name: veri.ilceAdi,
+            item: buildSiteUrl(`/kesfet/yerel/${ilceSlug}`),
+          },
+          {
+            "@type": "ListItem",
+            position: 5,
             name: `${veri.ilceAdi} ${veri.markaAdi}`,
             item: sayfaUrl,
           },
@@ -393,7 +405,10 @@ export default async function YerelMarkaPage({ params }: Props) {
       />
       <div className="mx-auto w-full max-w-[1200px]">
         <p className="text-[12px] font-black tracking-[1.5px] text-lp-primary">
-          <Link href="/kesfet">KEŞFET</Link> / {veri.ilceAdi.toUpperCase()}
+          <Link href="/">ANA SAYFA</Link> / <Link href="/kesfet">KEŞFET</Link> /{" "}
+          <Link href="/kesfet/yerel">YEREL REHBER</Link> /{" "}
+          <Link href={`/kesfet/yerel/${ilceSlug}`}>{veri.ilceAdi.toUpperCase()}</Link> /{" "}
+          {veri.markaAdi.toUpperCase()}
         </p>
         <h1 className="mt-3 text-[32px] font-black leading-tight text-lp-text md:text-[38px]">
           {sayfaBasligi}

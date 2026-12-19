@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { buildSiteUrl } from "@/lib/siteUrl";
+import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
 
 export const revalidate = 3600;
 
@@ -42,29 +43,33 @@ function dahaYeniTarih(
   mevcut: string | undefined,
   aday: string | null | undefined,
 ): string | undefined {
-  if (!aday) return mevcut;
-  const adayZaman = new Date(aday).getTime();
-  if (Number.isNaN(adayZaman)) return mevcut;
-  if (!mevcut) return new Date(adayZaman).toISOString();
-  const mevcutZaman = new Date(mevcut).getTime();
-  return adayZaman > mevcutZaman ? new Date(adayZaman).toISOString() : mevcut;
+  const adayZaman = aday ? new Date(aday).getTime() : Number.NaN;
+  const mevcutZaman = mevcut ? new Date(mevcut).getTime() : Number.NaN;
+  const adayGecerli = Number.isFinite(adayZaman);
+  const mevcutGecerli = Number.isFinite(mevcutZaman);
+  if (!adayGecerli) return mevcutGecerli ? mevcut : undefined;
+  if (!mevcutGecerli) return new Date(adayZaman).toISOString();
+  return adayZaman > mevcutZaman
+    ? new Date(adayZaman).toISOString()
+    : mevcut;
 }
 
 async function _getSitemapYerelData(): Promise<{
   gecerliVitrinler: StoreRow[];
   productRows: ProductRow[];
 }> {
-  const { data: storeRows, error: storeError } = await supabase
-    .from("stores")
-    .select("id, slug, name, district_name, is_demo, updated_at")
-    .eq("is_published", true)
-    .eq("is_demo", false);
+  const storeRows = await sayfaliOku<StoreRow>(
+    (from, to) =>
+      supabase
+        .from("stores")
+        .select("id, slug, name, district_name, is_demo, updated_at")
+        .eq("is_published", true)
+        .eq("is_demo", false)
+        .range(from, to),
+    { hataEtiketi: "sitemap-yerel stores" },
+  );
 
-  if (storeError) {
-    throw new Error(`sitemap-yerel stores failed: ${storeError.message}`);
-  }
-
-  const gecerliVitrinler = ((storeRows || []) as StoreRow[]).filter(
+  const gecerliVitrinler = storeRows.filter(
     (s) =>
       s.is_demo !== true &&
       !isTestOrDenemeStore(s) &&
@@ -76,20 +81,21 @@ async function _getSitemapYerelData(): Promise<{
   }
 
   const storeIds = gecerliVitrinler.map((s) => s.id);
-  const { data: productRows, error: productError } = await supabase
-    .from("products")
-    .select("id, store_id, slug, name, brand, source_type, fatura_kanit, updated_at")
-    .in("store_id", storeIds)
-    .eq("is_active", true)
-    .eq("is_visible", true);
-
-  if (productError) {
-    throw new Error(`sitemap-yerel products failed: ${productError.message}`);
-  }
+  const productRows = await sayfaliOku<ProductRow>(
+    (from, to) =>
+      supabase
+        .from("products")
+        .select("id, store_id, slug, name, brand, source_type, fatura_kanit, updated_at")
+        .in("store_id", storeIds)
+        .eq("is_active", true)
+        .eq("is_visible", true)
+        .range(from, to),
+    { hataEtiketi: "sitemap-yerel products" },
+  );
 
   return {
     gecerliVitrinler,
-    productRows: (productRows || []) as ProductRow[],
+    productRows,
   };
 }
 
@@ -102,6 +108,7 @@ const getSitemapYerelData = () =>
 export async function GET() {
   try {
     const entries = new Map<string, string | undefined>();
+    const ilceEntries = new Map<string, string | undefined>();
 
     const { gecerliVitrinler, productRows } = await getSitemapYerelData();
 
@@ -123,6 +130,11 @@ export async function GET() {
       );
       if (izinliMarkaSluglari.size === 0) continue;
 
+      const ilceLoc = buildSiteUrl(
+        "/kesfet/yerel/" + encodeURIComponent(ilceSlug),
+      );
+      let ilceLastmod = dahaYeniTarih(undefined, vitrin.updated_at);
+
       for (const urun of storeProducts) {
         if (!urun.brand) continue;
         const markaSlug = turkceSeoSlug(urun.brand);
@@ -135,7 +147,19 @@ export async function GET() {
           urun.updated_at,
         );
         entries.set(loc, guncelLastmod);
+        ilceLastmod = dahaYeniTarih(ilceLastmod, urun.updated_at);
       }
+
+      ilceEntries.set(ilceLoc, dahaYeniTarih(ilceEntries.get(ilceLoc), ilceLastmod));
+    }
+
+    if (ilceEntries.size > 0) {
+      let rehberLastmod: string | undefined;
+      for (const [loc, lastmod] of ilceEntries.entries()) {
+        entries.set(loc, lastmod);
+        rehberLastmod = dahaYeniTarih(rehberLastmod, lastmod);
+      }
+      entries.set(buildSiteUrl("/kesfet/yerel"), rehberLastmod);
     }
 
     const urlBlocks: string[] = [];

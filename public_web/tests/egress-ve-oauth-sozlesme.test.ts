@@ -175,6 +175,7 @@ function createTableRouter(
         in: () => Promise.resolve(listResult),
         order: () => builder,
         limit: () => Promise.resolve(listResult),
+        range: () => builder,
         single: () => Promise.resolve(singleResult),
         maybeSingle: () => Promise.resolve(singleResult),
         then: (
@@ -337,7 +338,7 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
       };
     });
 
-    const response = await sitemapGet();
+    const response = await sitemapGet(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);

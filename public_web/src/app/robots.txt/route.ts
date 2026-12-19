@@ -3,12 +3,17 @@ import { buildSiteUrl } from "@/lib/siteUrl";
 
 const AI_ARAMA_BOTLARI = [
   "OAI-SearchBot",
+  "OAI-AdsBot",
   "ChatGPT-User",
   "GPTBot",
   "PerplexityBot",
+  "Perplexity-User",
   "ClaudeBot",
+  "Claude-SearchBot",
+  "Claude-User",
   "Google-Extended",
   "Applebot-Extended",
+  "Bingbot",
 ] as const;
 
 const ORTAK_ERISIM_KURALLARI = [

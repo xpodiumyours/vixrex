@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
-import { getPublicProductFeedItems, renderAiProductCatalogJson } from "@/lib/publicProductFeed";
+import {
+  feedSayfaParametresi,
+  getPublicProductFeedItems,
+  renderAiProductCatalogJson,
+  sayfaliFeedDilimi,
+} from "@/lib/publicProductFeed";
 
 export const revalidate = 3600;
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const items = await getPublicProductFeedItems();
-    const body = renderAiProductCatalogJson(items);
+    const sayfa = sayfaliFeedDilimi(items, feedSayfaParametresi(request));
+    const body = renderAiProductCatalogJson(sayfa.items, sayfa);
     return NextResponse.json(body, {
       status: 200,
       headers: {

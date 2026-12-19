@@ -292,7 +292,7 @@ describe("product structured data", () => {
     expect(serialized).toContain("Beyaz");
   });
 
-  it("yerel vitrin Offer icinde InStoreOnly kullanir, uydurma priceValidUntil ve iade politikasi basmaz", () => {
+  it("yerel vitrin Offer icinde InStoreOnly kullanir, uydurma priceValidUntil basmaz ve magazadan iade politikasini tanimlar", () => {
     const result = buildPhysicalProductStructuredData({
       product: baseProduct,
       productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
@@ -303,8 +303,11 @@ describe("product structured data", () => {
 
     expect(result.offers?.availability).toBe("https://schema.org/InStoreOnly");
     expect(result.offers?.priceValidUntil).toBeUndefined();
-    expect(result.offers?.hasMerchantReturnPolicy).toBeUndefined();
-    expect(JSON.stringify(result)).not.toContain("MerchantReturnPolicy");
+    expect(result.offers?.hasMerchantReturnPolicy).toEqual({
+      "@type": "MerchantReturnPolicy",
+      applicableCountry: "TR",
+      returnMethod: "https://schema.org/ReturnInStore",
+    });
     expect(JSON.stringify(result)).not.toContain("merchantReturnDays");
   });
 

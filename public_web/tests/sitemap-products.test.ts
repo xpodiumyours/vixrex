@@ -29,6 +29,7 @@ type QueryResult = {
 type QueryBuilder = {
   select: ReturnType<typeof vi.fn>;
   eq: ReturnType<typeof vi.fn>;
+  range: ReturnType<typeof vi.fn>;
   then: PromiseLike<QueryResult>["then"];
 };
 
@@ -37,6 +38,7 @@ function createQueryBuilder(data: unknown[]): QueryBuilder {
   const builder = {} as QueryBuilder;
   builder.select = vi.fn(() => builder);
   builder.eq = vi.fn(() => builder);
+  builder.range = vi.fn(() => builder);
   builder.then = (onFulfilled, onRejected) =>
     Promise.resolve(result).then(onFulfilled, onRejected);
   return builder;
@@ -85,7 +87,7 @@ describe("GET /sitemap.xml product URLs", () => {
   });
 
   it("reads the relational products table and lists only imageful visible products of published stores", async () => {
-    const response = await GET();
+    const response = await GET(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);
@@ -139,7 +141,7 @@ describe("GET /sitemap.xml product URLs", () => {
 
     mocks.from.mockImplementation((table: string) => queries[table]);
 
-    const response = await GET();
+    const response = await GET(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);
@@ -205,7 +207,7 @@ describe("GET /sitemap.xml product URLs", () => {
 
     mocks.from.mockImplementation((table: string) => queries[table]);
 
-    const response = await GET();
+    const response = await GET(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);
@@ -233,9 +235,9 @@ describe("GET /sitemap.xml product URLs", () => {
     };
     mocks.from.mockImplementation((table: string) => queries[table]);
 
-    const response1 = await GET();
+    const response1 = await GET(new Request("https://vixrex.test/sitemap.xml"));
     const xml1 = await response1.text();
-    const response2 = await GET();
+    const response2 = await GET(new Request("https://vixrex.test/sitemap.xml"));
     const xml2 = await response2.text();
 
     expect(xml1).toContain("<loc>https://vixrex.test/</loc>");

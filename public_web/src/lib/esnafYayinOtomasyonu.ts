@@ -199,7 +199,14 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   const hedefSlug = temizMetin(magaza.slug) || slug;
   const urunler = yayindaMi && !demoMu ? await yayinliUrunleriOku(admin, storeId) : [];
   const localPaths = yayindaMi && !demoMu ? etkilenenYerelSayfaYollariniCikar(magaza.district_name, urunler) : [];
-  for (const yol of localPaths) guvenliRevalidate(yol);
+  const yerelMerkezPaths =
+    localPaths.length > 0
+      ? benzersiz([
+          "/kesfet/yerel",
+          ...localPaths.map((yol) => yol.split("/").slice(0, 4).join("/")),
+        ])
+      : [];
+  for (const yol of [...localPaths, ...yerelMerkezPaths]) guvenliRevalidate(yol);
 
   const secilenUrunSluglari = benzersiz(
     urunler
@@ -222,6 +229,7 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
         `/v/${hedefSlug}`,
         ...indexNowUrunSluglari.map((urunSlug) => `/v/${hedefSlug}/urun/${urunSlug}`),
         ...localPaths,
+        ...yerelMerkezPaths,
         "/kesfet",
         "/sitemap.xml",
         "/sitemap-yerel.xml",

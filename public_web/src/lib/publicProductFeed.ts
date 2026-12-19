@@ -8,9 +8,12 @@ import { asistanGirdisiniKural32Temizle } from "@/lib/vixrexAsistanPriz";
 import { getProductImages, isLikelyUiScreenshotUrl } from "@/lib/products";
 import { normalizeProductMetadata, normalizeProductVariants } from "@/lib/productRichData";
 import { normalizeGoogleGtin } from "@/lib/productStructuredData";
+import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
 
 export const PUBLIC_PRODUCT_FEED_REVALIDATE = 3600;
-export const PUBLIC_PRODUCT_FEED_LIMIT = 500;
+export const PUBLIC_PRODUCT_FEED_PAGE_SIZE = 2500;
+export const PUBLIC_PRODUCT_FEED_MAX_ITEMS = 50000;
+const PUBLIC_PRODUCT_FEED_DB_PAGE_SIZE = 1000;
 
 interface FeedStoreRow {
   id: string;
@@ -311,22 +314,22 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
     return a.id.localeCompare(b.id, "en");
   });
 
-  return items.slice(0, PUBLIC_PRODUCT_FEED_LIMIT);
+  return items.slice(0, PUBLIC_PRODUCT_FEED_MAX_ITEMS);
 }
 
 async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; products: FeedProductRow[] }> {
-  const { data: stores, error: storeError } = await supabase
-    .from("stores")
-    .select("id, slug, name, province_name, district_name, neighborhood_name, address, is_demo")
-    .eq("is_published", true)
-    .eq("is_demo", false)
-    .limit(500);
+  const stores = await sayfaliOku<FeedStoreRow>(
+    (from, to) =>
+      supabase
+        .from("stores")
+        .select("id, slug, name, province_name, district_name, neighborhood_name, address, is_demo")
+        .eq("is_published", true)
+        .eq("is_demo", false)
+        .range(from, to),
+    { hataEtiketi: "public-product-feed stores" },
+  );
 
-  if (storeError) {
-    throw new Error(`public-product-feed stores query failed: ${storeError.message}`);
-  }
-
-  const gecerliMagazalar = ((stores || []) as FeedStoreRow[]).filter(
+  const gecerliMagazalar = stores.filter(
     (store) => store.is_demo !== true && !isTestOrDenemeStore(store) && Boolean(String(store.slug || "").trim()),
   );
   if (gecerliMagazalar.length === 0) {
@@ -336,31 +339,26 @@ async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; p
   const storeIds = gecerliMagazalar.map((store) => store.id);
   const allProducts: FeedProductRow[] = [];
   const chunkSize = 200;
-  const pageSize = 1000;
-  const maxPages = 10;
 
   for (let i = 0; i < storeIds.length; i += chunkSize) {
     const storeIdChunk = storeIds.slice(i, i + chunkSize);
-    for (let page = 0; page < maxPages; page += 1) {
-      const offset = page * pageSize;
-      const { data: productPage, error: productError } = await supabase
-        .from("products")
-        .select("id, store_id, slug, name, brand, barcode, price_amount, currency, stock_status, stock_quantity, image_urls, variants, metadata, description, is_active, is_visible")
-        .in("store_id", storeIdChunk)
-        .eq("is_active", true)
-        .eq("is_visible", true)
-        .range(offset, offset + pageSize - 1);
-
-      if (productError) {
-        throw new Error(`public-product-feed products query failed: ${productError.message}`);
-      }
-
-      const rows = (productPage || []) as FeedProductRow[];
-      allProducts.push(...rows);
-      if (rows.length < pageSize) break;
-      if (allProducts.length >= PUBLIC_PRODUCT_FEED_LIMIT * 4) break;
-    }
-    if (allProducts.length >= PUBLIC_PRODUCT_FEED_LIMIT * 4) break;
+    const productRows = await sayfaliOku<FeedProductRow>(
+      (from, to) =>
+        supabase
+          .from("products")
+          .select("id, store_id, slug, name, brand, barcode, price_amount, currency, stock_status, stock_quantity, image_urls, variants, metadata, description, is_active, is_visible")
+          .in("store_id", storeIdChunk)
+          .eq("is_active", true)
+          .eq("is_visible", true)
+          .range(from, to),
+      {
+        sayfaBoyutu: PUBLIC_PRODUCT_FEED_DB_PAGE_SIZE,
+        ustSinir: PUBLIC_PRODUCT_FEED_MAX_ITEMS,
+        hataEtiketi: "public-product-feed products",
+      },
+    );
+    allProducts.push(...productRows);
+    if (allProducts.length >= PUBLIC_PRODUCT_FEED_MAX_ITEMS) break;
   }
 
   return { stores: gecerliMagazalar, products: allProducts };
@@ -443,7 +441,58 @@ export function renderMerchantRssXml(items: PublicFeedItem[]): string {
   ].join("");
 }
 
-export function renderAiProductCatalogJson(items: PublicFeedItem[]) {
+function formatTryIkiHane(priceAmount: number): string {
+  return `${priceAmount.toFixed(2)} TRY`;
+}
+
+export interface PublicFeedSayfaBilgisi {
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+  total: number;
+}
+
+export function sayfaliFeedDilimi(
+  items: PublicFeedItem[],
+  page: number,
+  pageSize = PUBLIC_PRODUCT_FEED_PAGE_SIZE,
+): PublicFeedSayfaBilgisi & { items: PublicFeedItem[] } {
+  const istenenSayfa = Number.isInteger(page) && page > 0 ? page : 1;
+  const boyut =
+    Number.isInteger(pageSize) && pageSize > 0
+      ? pageSize
+      : PUBLIC_PRODUCT_FEED_PAGE_SIZE;
+  const baslangic = (istenenSayfa - 1) * boyut;
+  return {
+    items: items.slice(baslangic, baslangic + boyut),
+    page: istenenSayfa,
+    pageSize: boyut,
+    hasMore: baslangic + boyut < items.length,
+    total: items.length,
+  };
+}
+
+export function feedSayfaParametresi(request?: Request): number {
+  if (!request) return 1;
+  try {
+    const ham = new URL(request.url).searchParams.get("page");
+    const sayfa = Number(ham);
+    return Number.isInteger(sayfa) && sayfa > 0 ? sayfa : 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function renderAiProductCatalogJson(
+  items: PublicFeedItem[],
+  sayfa?: PublicFeedSayfaBilgisi,
+) {
+  const sayfalama: PublicFeedSayfaBilgisi = sayfa ?? {
+    page: 1,
+    pageSize: Math.max(items.length, 1),
+    hasMore: false,
+    total: items.length,
+  };
   return {
     version: "1.0",
     platform: "Vixrex",
@@ -451,10 +500,19 @@ export function renderAiProductCatalogJson(items: PublicFeedItem[]) {
     enable_search: true,
     enable_checkout: false,
     pickup_reserve_hours: 2,
+    page: sayfalama.page,
+    pageSize: sayfalama.pageSize,
+    hasMore: sayfalama.hasMore,
+    nextPageUrl: sayfalama.hasMore
+      ? buildSiteUrl(`/feeds/products.json?page=${sayfalama.page + 1}`)
+      : null,
     itemCount: items.length,
     items: items.map((item) => ({
       id: item.id,
+      item_id: item.id,
       item_group_id: item.itemGroupId,
+      group_id: item.itemGroupId,
+      listing_has_variations: Boolean(item.itemGroupId),
       title: item.title,
       description: item.description,
       url: item.url,
@@ -463,6 +521,7 @@ export function renderAiProductCatalogJson(items: PublicFeedItem[]) {
       brand: item.brand,
       category: item.category,
       price_amount: item.priceAmount,
+      price: formatTryIkiHane(item.priceAmount),
       currency: item.currency,
       formatted_price: item.formattedPrice,
       availability: item.availability,
@@ -474,6 +533,7 @@ export function renderAiProductCatalogJson(items: PublicFeedItem[]) {
       size: item.size,
       pickup_method: item.pickupMethod,
       pickup_sla: item.pickupSla,
+      seller_name: item.sellerName,
       store_name: item.sellerName,
       store_slug: item.storeSlug,
       store_url: item.storeUrl,

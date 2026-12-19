@@ -11,6 +11,7 @@ import {
   type ProductVariant,
 } from "./productRichData";
 import { kategoriBirlestir } from "./kategoriBirlesim";
+import { kural32MetinTemizle } from "./kural32Metin";
 import { normalizeGoogleGtin } from "./productStructuredData";
 import { ilIlceCikar } from "./turkeyPlaceMatcher";
 
@@ -725,6 +726,18 @@ export function kural32TemizKonumMetni(value: unknown): string | null {
   const cleaned = value.replace(/\s+/g, " ").trim();
   if (!cleaned || kural32GizliMetinMi(cleaned)) return null;
   return cleaned;
+}
+
+export function kural32GuvenliMetin(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const ham = value.replace(/\s+/g, " ").trim();
+  if (!ham) return "";
+  const piiTemiz = kural32MetinTemizle(ham)
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "")
+    .replace(/(?:\+?90[\s.-]*)?(?:\(\s*0?\d{3}\s*\)|0?\d{3})[\s.-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return piiTemiz && !kural32GizliMetinMi(piiTemiz) ? piiTemiz : "";
 }
 
 function guvenliHttpUrl(value: unknown): URL | null {

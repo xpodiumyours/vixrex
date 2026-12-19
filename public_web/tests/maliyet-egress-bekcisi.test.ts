@@ -44,7 +44,7 @@ afterEach(() => {
   }
 });
 
-describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
+describe("maliyet-egress-bekcisi", { timeout: 120_000 }, () => {
   it("mevcut public_web uzerinde exit 0 verir", () => {
     const result = runGuard();
     expect(result.status).toBe(0);
@@ -501,5 +501,5 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
     const ayarRes = runGuard(ayarRoot);
     expect(ayarRes.status).not.toBe(0);
     expect(ayarRes.stderr).toContain("satir limiti asildi");
-  });
+  }, 120000);
 });

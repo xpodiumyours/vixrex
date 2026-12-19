@@ -9,13 +9,14 @@ import { kural32MetinTemizle } from "@/lib/kural32Metin";
 import { asistanGirdisiniKural32Temizle } from "@/lib/vixrexAsistanPriz";
 import { getProductImages, isLikelyUiScreenshotUrl } from "@/lib/products";
 import { yayindakiYazilar } from "@/data/blogYazilari";
+import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
 
 export const revalidate = 3600;
 
 const MAGAZA_PARCA_BOYUTU = 200;
 const URUN_SAYFA_BOYUTU = 1000;
-const MAKS_URUN_SAYFASI = 10;
-const MAKS_KATALOG_URUNU = 500;
+const MAKS_URUN_SAYISI = 50000;
+const MAKS_KATALOG_URUNU = 2500;
 const MAKS_GORSEL_SAYISI = 3;
 
 interface StoreRow {
@@ -199,20 +200,20 @@ async function _getLlmsFullData(): Promise<{
   products: ProductRow[];
   categories: CategoryRow[];
 }> {
-  const { data: stores, error: storeError } = await supabase
-    .from("stores")
-    .select(
-      "id, slug, name, description, kategori, business_type, province_name, district_name, neighborhood_name, address, is_demo, updated_at",
-    )
-    .eq("is_published", true)
-    .eq("is_demo", false)
-    .limit(500);
+  const storeRows = await sayfaliOku<StoreRow>(
+    (from, to) =>
+      supabase
+        .from("stores")
+        .select(
+          "id, slug, name, description, kategori, business_type, province_name, district_name, neighborhood_name, address, is_demo, updated_at",
+        )
+        .eq("is_published", true)
+        .eq("is_demo", false)
+        .range(from, to),
+    { hataEtiketi: "llms-full stores" },
+  );
 
-  if (storeError) {
-    throw new Error(`llms-full stores query failed: ${storeError.message}`);
-  }
-
-  const gecerliMagazalar = ((stores || []) as StoreRow[]).filter(
+  const gecerliMagazalar = storeRows.filter(
     (s) => s.is_demo !== true && !isTestOrDenemeStore(s) && Boolean((s.slug || "").trim()),
   );
   if (gecerliMagazalar.length === 0) {
@@ -224,26 +225,23 @@ async function _getLlmsFullData(): Promise<{
 
   for (let i = 0; i < magazaIdleri.length; i += MAGAZA_PARCA_BOYUTU) {
     const magazaIdleriParca = magazaIdleri.slice(i, i + MAGAZA_PARCA_BOYUTU);
-    for (let sayfa = 0; sayfa < MAKS_URUN_SAYFASI; sayfa += 1) {
-      const offset = sayfa * URUN_SAYFA_BOYUTU;
-      const { data: productPage, error: productError } = await supabase
-        .from("products")
-        .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, updated_at, is_active, is_visible")
-        .in("store_id", magazaIdleriParca)
-        .eq("is_active", true)
-        .eq("is_visible", true)
-        .range(offset, offset + URUN_SAYFA_BOYUTU - 1);
-
-      if (productError) {
-        throw new Error(`llms-full products query failed: ${productError.message}`);
-      }
-
-      const satirlar = (productPage || []) as ProductRow[];
-      allProducts.push(...satirlar);
-      if (satirlar.length < URUN_SAYFA_BOYUTU) {
-        break;
-      }
-    }
+    const satirlar = await sayfaliOku<ProductRow>(
+      (from, to) =>
+        supabase
+          .from("products")
+          .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, updated_at, is_active, is_visible")
+          .in("store_id", magazaIdleriParca)
+          .eq("is_active", true)
+          .eq("is_visible", true)
+          .range(from, to),
+      {
+        sayfaBoyutu: URUN_SAYFA_BOYUTU,
+        ustSinir: MAKS_URUN_SAYISI,
+        hataEtiketi: "llms-full products",
+      },
+    );
+    allProducts.push(...satirlar);
+    if (allProducts.length >= MAKS_URUN_SAYISI) break;
   }
 
   const kategoriIdleri = Array.from(new Set(allProducts.map((p) => String(p.category_id || "").trim()).filter(Boolean)));

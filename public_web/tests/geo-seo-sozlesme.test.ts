@@ -550,7 +550,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
         store_articles: () => ({ data: [], error: null }),
       });
 
-      const response = await sitemapGet();
+      const response = await sitemapGet(new Request("https://vixrex.test/sitemap.xml"));
       const xml = await response.text();
 
       expect(response.status).toBe(200);

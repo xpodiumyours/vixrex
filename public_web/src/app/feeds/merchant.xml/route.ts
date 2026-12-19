@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
-import { getPublicProductFeedItems, renderMerchantRssXml } from "@/lib/publicProductFeed";
+import {
+  feedSayfaParametresi,
+  getPublicProductFeedItems,
+  renderMerchantRssXml,
+  sayfaliFeedDilimi,
+} from "@/lib/publicProductFeed";
 
 export const revalidate = 3600;
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const items = await getPublicProductFeedItems();
-    const xml = renderMerchantRssXml(items);
+    const sayfa = sayfaliFeedDilimi(items, feedSayfaParametresi(request));
+    const xml = renderMerchantRssXml(sayfa.items);
     return new NextResponse(xml, {
       status: 200,
       headers: {

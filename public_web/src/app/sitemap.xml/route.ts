@@ -13,8 +13,11 @@ import {
 } from "@/data/blogYazilari";
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 import { getProductImages } from "@/lib/products";
+import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
 
 export const revalidate = 3600;
+
+const SITEMAP_SAYFA_BOYUTU = 50000;
 
 const SITEMAP_DISI_SLUGLAR = new Set([
   "moda-sofra-ve-ev-gerecleri-mxipfmvb",
@@ -73,33 +76,39 @@ function isTestOrDenemeStore(store: {
 }
 
 async function _getSitemapData() {
-  // is_demo eklendi (#345): demo/örnek vitrinler site haritasından çıkar.
-  // Bunlar gerçek işletme değil, kiralanmayı bekleyen şablonlar; arama
-  // sonuçlarında gerçek müşteri vitrinleriyle yarışmamalılar.
-  // Kapsam kararı: YALNIZ is_demo. Kiralanmış kopyalar (cloned_from_slug
-  // dolu ama is_demo false) gerçek müşterilerin vitrinidir, indekslenir.
-  const { data: stores } = await supabase
-    .from("stores")
+  const stores = await sayfaliOku(
+    (from, to) =>
+      supabase
+        .from("stores")
         .select("id, slug, name, updated_at, is_demo")
-    .eq("is_published", true)
-    .eq("is_demo", false);
+        .eq("is_published", true)
+        .eq("is_demo", false)
+        .range(from, to),
+    { hataEtiketi: "sitemap stores" },
+  );
 
-  const { data: products } = await supabase
-    .from("products")
-    .select("store_id, slug, name, image_urls, source_type, updated_at")
-    .eq("is_active", true)
-    .eq("is_visible", true);
+  const products = await sayfaliOku(
+    (from, to) =>
+      supabase
+        .from("products")
+        .select("store_id, slug, name, image_urls, source_type, updated_at")
+        .eq("is_active", true)
+        .eq("is_visible", true)
+        .range(from, to),
+    { hataEtiketi: "sitemap products" },
+  );
 
-  const { data: articles } = await supabase
-    .from("store_articles")
-    .select("store_slug, slug, updated_at")
-    .eq("status", "published");
+  const articles = await sayfaliOku(
+    (from, to) =>
+      supabase
+        .from("store_articles")
+        .select("store_slug, slug, updated_at")
+        .eq("status", "published")
+        .range(from, to),
+    { hataEtiketi: "sitemap articles" },
+  );
 
-  return {
-    stores: stores || [],
-    products: products || [],
-    articles: articles || [],
-  };
+  return { stores, products, articles };
 }
 
 const getSitemapData = () =>
@@ -117,11 +126,32 @@ function escapeXml(value: string) {
     .replaceAll("'", "&apos;");
 }
 
-export async function GET() {
+function gecerliIsoTarih(deger: string | null | undefined, yedek: string): string {
+  if (!deger) return yedek;
+  const zaman = new Date(deger).getTime();
+  if (!Number.isFinite(zaman)) return yedek;
+  return new Date(zaman).toISOString();
+}
+
+function istenenSiteHaritasiSayfasi(request?: Request): number | null {
+  if (!request) return null;
+  try {
+    const ham = new URL(request.url).searchParams.get("page");
+    if (!ham) return null;
+    const sayfa = Number(ham);
+    return Number.isInteger(sayfa) && sayfa > 0 ? sayfa : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function GET(request: Request) {
   try {
     const { stores, products, articles } = await getSitemapData();
     const filteredStores = (stores || []).filter((s) => !isTestOrDenemeStore(s));
     const baseUrl = getSiteUrl();
+    const statikSayfaLastMod = "2026-09-15";
+    const statikSayfaLastModIso = `${statikSayfaLastMod}T00:00:00.000Z`;
     const articleLastModByStore = new Map<string, string>();
     const productsByStoreId = new Map<
       string,
@@ -153,9 +183,7 @@ export async function GET() {
 
     if (articles) {
       for (const article of articles) {
-        const lastMod = article.updated_at
-          ? new Date(article.updated_at).toISOString()
-          : new Date().toISOString();
+        const lastMod = gecerliIsoTarih(article.updated_at, statikSayfaLastModIso);
         const currentLastMod = articleLastModByStore.get(article.store_slug);
         if (!currentLastMod || lastMod > currentLastMod) {
           articleLastModByStore.set(article.store_slug, lastMod);
@@ -167,8 +195,8 @@ export async function GET() {
     // Platform yüzeyleri de site haritasına girer — daha önce yalnız
     // /v/ içerik URL'leri vardı, platformun kendisi hiç yoktu.
     const blogLastMod = blogSonAnlamliDegisiklikTarihi();
-    const statikSayfaLastMod = "2026-09-15";
-    let xml = `<?xml version="1.0" encoding="UTF-8"?>
+    const urlBloklari: string[] = [];
+    const xmlBasligi = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">`;
 
     const platformUrlleri: Array<{
@@ -179,6 +207,7 @@ export async function GET() {
     }> = [
       { yol: "/", oncelik: "1.0", siklik: "weekly", lastmod: statikSayfaLastMod },
       { yol: "/kesfet", oncelik: "0.9", siklik: "daily", lastmod: statikSayfaLastMod },
+      { yol: "/kesfet/yerel", oncelik: "0.8", siklik: "daily", lastmod: statikSayfaLastMod },
       ...AKTIF_BUSINESS_CATEGORIES.map((kategori) => ({
         yol: `/kesfet/${kategoriUrlParcasi(kategori.id)}`,
         oncelik: "0.7",
@@ -217,32 +246,33 @@ export async function GET() {
     ];
 
     for (const platform of platformUrlleri) {
-      const platformLastMod = new Date(`${platform.lastmod}T00:00:00Z`).toISOString();
-      xml += `
+      const platformLastMod = gecerliIsoTarih(
+        `${platform.lastmod}T00:00:00Z`,
+        statikSayfaLastModIso,
+      );
+      urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}${platform.yol}`)}</loc>
     <lastmod>${platformLastMod}</lastmod>
     <changefreq>${platform.siklik}</changefreq>
     <priority>${platform.oncelik}</priority>
-  </url>`;
+  </url>`);
     }
     // Add stores + blog list pages only when they have published articles
     if (filteredStores) {
       for (const store of filteredStores) {
-        const lastMod = store.updated_at ? new Date(store.updated_at).toISOString() : new Date().toISOString();
+        const lastMod = gecerliIsoTarih(store.updated_at, statikSayfaLastModIso);
         const blogLastMod = articleLastModByStore.get(store.slug);
-        xml += `
+        urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}/v/${store.slug}`)}</loc>
     <lastmod>${lastMod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-  </url>`;
+  </url>`);
         const storeProducts = productsByStoreId.get(store.id) || [];
         for (const product of storeProducts) {
-          const productLastMod = product.updated_at
-            ? new Date(product.updated_at).toISOString()
-            : lastMod;
+          const productLastMod = gecerliIsoTarih(product.updated_at, lastMod);
           const productImages = getProductImages({
             name: product.name,
             imageUrls: Array.isArray(product.image_urls)
@@ -275,23 +305,23 @@ export async function GET() {
             )
             .join("");
 
-          xml += `
+          urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}/v/${store.slug}/urun/${product.slug}`)}</loc>
     <lastmod>${productLastMod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.65</priority>${imageTags}
-  </url>`;
+  </url>`);
         }
 
         if (blogLastMod) {
-          xml += `
+          urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}/v/${store.slug}/yazilar`)}</loc>
     <lastmod>${blogLastMod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
-  </url>`;
+  </url>`);
         }
       }
     }
@@ -306,18 +336,25 @@ export async function GET() {
         if (!yayindakiSluglar.has(String(article.store_slug || "").trim())) {
           continue;
         }
-        const lastMod = article.updated_at ? new Date(article.updated_at).toISOString() : new Date().toISOString();
-        xml += `
+        const lastMod = gecerliIsoTarih(article.updated_at, statikSayfaLastModIso);
+        urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}/v/${article.store_slug}/yazilar/${article.slug}`)}</loc>
     <lastmod>${lastMod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-  </url>`;
+  </url>`);
       }
     }
 
-    xml += "\n</urlset>";
+    const istenenSayfa = istenenSiteHaritasiSayfasi(request);
+    const seciliBloklar = istenenSayfa
+      ? urlBloklari.slice(
+          (istenenSayfa - 1) * SITEMAP_SAYFA_BOYUTU,
+          istenenSayfa * SITEMAP_SAYFA_BOYUTU,
+        )
+      : urlBloklari;
+    const xml = `${xmlBasligi}${seciliBloklar.join("")}\n</urlset>`;
 
     return new NextResponse(xml, {
       headers: {

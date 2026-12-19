@@ -12,11 +12,28 @@ export type YerelMarkaBaglantisi = {
   urunSayisi: number;
 };
 
+export type YerelMagazaOzeti = {
+  slug: string;
+  name: string;
+};
+
+export type YerelIlceOzeti = {
+  ilceAdi: string;
+  ilceSlug: string;
+  ilAdi: string | null;
+  magazaSayisi: number;
+  markaSayisi: number;
+  urunSayisi: number;
+  magazalar: YerelMagazaOzeti[];
+  oneCikanMarkalar: YerelMarkaBaglantisi[];
+};
+
 type StoreRow = {
   id: string;
   slug: string | null;
   name: string | null;
   district_name: string | null;
+  province_name?: string | null;
   is_demo: boolean | null;
 };
 
@@ -30,15 +47,20 @@ type ProductRow = {
   fatura_kanit: unknown;
 };
 
-async function aktifYerelMarkaBaglantilariniGetir(): Promise<YerelMarkaBaglantisi[]> {
+type YerelDizinVerisi = {
+  baglantilar: YerelMarkaBaglantisi[];
+  ilceler: YerelIlceOzeti[];
+};
+
+async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
   const { data: storeRows, error: storeError } = await supabase
     .from("stores")
-    .select("id, slug, name, district_name, is_demo")
+    .select("id, slug, name, district_name, province_name, is_demo")
     .eq("is_published", true)
     .eq("is_demo", false);
 
   if (storeError) {
-    return [];
+    return { baglantilar: [], ilceler: [] };
   }
 
   const gecerliVitrinler = ((storeRows || []) as StoreRow[]).filter(
@@ -49,7 +71,7 @@ async function aktifYerelMarkaBaglantilariniGetir(): Promise<YerelMarkaBaglantis
   );
 
   if (gecerliVitrinler.length === 0) {
-    return [];
+    return { baglantilar: [], ilceler: [] };
   }
 
   const storeIds = gecerliVitrinler.map((s) => s.id);
@@ -61,7 +83,7 @@ async function aktifYerelMarkaBaglantilariniGetir(): Promise<YerelMarkaBaglantis
     .eq("is_visible", true);
 
   if (productError) {
-    return [];
+    return { baglantilar: [], ilceler: [] };
   }
 
   const urunlerByStore = new Map<string, ProductRow[]>();
@@ -72,6 +94,17 @@ async function aktifYerelMarkaBaglantilariniGetir(): Promise<YerelMarkaBaglantis
   }
 
   const birlesik = new Map<string, YerelMarkaBaglantisi>();
+  const ilceHaritasi = new Map<
+    string,
+    {
+      ilceAdi: string;
+      ilceSlug: string;
+      ilAdi: string | null;
+      magazalar: Map<string, YerelMagazaOzeti>;
+      markaSluglari: Set<string>;
+      urunSayisi: number;
+    }
+  >();
 
   for (const vitrin of gecerliVitrinler) {
     const ilceAdi = String(vitrin.district_name || "").trim();
@@ -83,6 +116,24 @@ async function aktifYerelMarkaBaglantilariniGetir(): Promise<YerelMarkaBaglantis
 
     const izinliMarkalar = vitrinMarkaRafiniCikar(storeProducts);
     if (izinliMarkalar.length === 0) continue;
+
+    const ilceKaydi =
+      ilceHaritasi.get(ilceSlug) ??
+      {
+        ilceAdi,
+        ilceSlug,
+        ilAdi: String(vitrin.province_name || "").trim() || null,
+        magazalar: new Map<string, YerelMagazaOzeti>(),
+        markaSluglari: new Set<string>(),
+        urunSayisi: 0,
+      };
+    const magazaSlug = String(vitrin.slug || "").trim();
+    if (magazaSlug) {
+      ilceKaydi.magazalar.set(magazaSlug, {
+        slug: magazaSlug,
+        name: String(vitrin.name || "").trim() || magazaSlug,
+      });
+    }
 
     for (const marka of izinliMarkalar) {
       const markaAdi = String(marka.marka || "").trim();
@@ -103,24 +154,79 @@ async function aktifYerelMarkaBaglantilariniGetir(): Promise<YerelMarkaBaglantis
           urunSayisi: marka.urunSayisi,
         });
       }
+      ilceKaydi.markaSluglari.add(markaSlug);
+      ilceKaydi.urunSayisi += marka.urunSayisi;
     }
+    ilceHaritasi.set(ilceSlug, ilceKaydi);
   }
 
-  return Array.from(birlesik.values())
+  const baglantilar = Array.from(birlesik.values()).sort((a, b) => {
+    if (b.urunSayisi !== a.urunSayisi) return b.urunSayisi - a.urunSayisi;
+    const ilceKarsilastirma = a.ilceAdi.localeCompare(b.ilceAdi, "tr");
+    if (ilceKarsilastirma !== 0) return ilceKarsilastirma;
+    return a.markaAdi.localeCompare(b.markaAdi, "tr");
+  });
+
+  const ilceler: YerelIlceOzeti[] = Array.from(ilceHaritasi.values())
+    .map((ilce) => ({
+      ilceAdi: ilce.ilceAdi,
+      ilceSlug: ilce.ilceSlug,
+      ilAdi: ilce.ilAdi,
+      magazaSayisi: ilce.magazalar.size,
+      markaSayisi: ilce.markaSluglari.size,
+      urunSayisi: ilce.urunSayisi,
+      magazalar: Array.from(ilce.magazalar.values()).sort((a, b) =>
+        a.name.localeCompare(b.name, "tr"),
+      ),
+      oneCikanMarkalar: baglantilar
+        .filter((baglanti) => baglanti.ilceSlug === ilce.ilceSlug)
+        .slice(0, 12),
+    }))
     .sort((a, b) => {
       if (b.urunSayisi !== a.urunSayisi) return b.urunSayisi - a.urunSayisi;
-      const ilceKarsilastirma = a.ilceAdi.localeCompare(b.ilceAdi, "tr");
-      if (ilceKarsilastirma !== 0) return ilceKarsilastirma;
-      return a.markaAdi.localeCompare(b.markaAdi, "tr");
-    })
-    .slice(0, 48);
+      return a.ilceAdi.localeCompare(b.ilceAdi, "tr");
+    });
+
+  return { baglantilar, ilceler };
 }
 
-export const getAktifYerelMarkaBaglantilari = unstable_cache(
-  aktifYerelMarkaBaglantilariniGetir,
+const yerelDizinOnbellegi = unstable_cache(
+  yerelDizinVerisiniOlustur,
   ["yerel-marka-dizini"],
   {
     revalidate: 3600,
     tags: ["kesfet", "sitemap-yerel"],
   },
 );
+
+export async function getAktifYerelMarkaBaglantilari(): Promise<YerelMarkaBaglantisi[]> {
+  const veri = await yerelDizinOnbellegi();
+  return veri.baglantilar.slice(0, 48);
+}
+
+export async function getAktifYerelIlceOzetleri(): Promise<YerelIlceOzeti[]> {
+  const veri = await yerelDizinOnbellegi();
+  return veri.ilceler;
+}
+
+export async function getYerelIlceOzeti(
+  ilceSlug: string,
+): Promise<YerelIlceOzeti | null> {
+  const ilceler = await getAktifYerelIlceOzetleri();
+  return ilceler.find((ilce) => ilce.ilceSlug === ilceSlug) ?? null;
+}
+
+export async function getYerelIlceDetayi(ilceSlug: string): Promise<{
+  ilce: YerelIlceOzeti;
+  markalar: YerelMarkaBaglantisi[];
+} | null> {
+  const veri = await yerelDizinOnbellegi();
+  const ilce = veri.ilceler.find((kayit) => kayit.ilceSlug === ilceSlug);
+  if (!ilce) return null;
+  return {
+    ilce,
+    markalar: veri.baglantilar.filter(
+      (baglanti) => baglanti.ilceSlug === ilceSlug,
+    ),
+  };
+}

@@ -7,6 +7,7 @@ import {
 } from "./productCardPresentation";
 import { normalizeProductMetadata, normalizeProductVariants } from "./productRichData";
 import { parseProductPriceString } from "./productPrice";
+import { resolveWeekMap, toOpeningHoursLines } from "./workingHours";
 
 const VARIANT_SCHEMA_PROPERTIES: Record<string, { property: string; field: string }> = {
   color: { property: "https://schema.org/color", field: "color" },
@@ -167,6 +168,14 @@ function productIsInStock(stockStatus?: string | null, stockQuantity?: number | 
   ].some((token) => status.includes(token));
 }
 
+export { productIsInStock as productStoktaMi };
+
+function openingHoursSatirlari(value: unknown): string[] {
+  const weekMap = resolveWeekMap(null, value);
+  if (!weekMap) return [];
+  return toOpeningHoursLines(weekMap);
+}
+
 export function normalizeGoogleGtin(value: string | null | undefined): string | undefined {
   const digits = String(value || "").replace(/[\s-]+/g, "");
   if (!/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(digits)) return undefined;
@@ -220,6 +229,7 @@ export interface SellerLocation {
   email?: string | null;
   telephone?: string | null;
   sameAs?: string[] | null;
+  workingHours?: string | null;
 }
 
 export function buildLocalBusinessSeller(storeName: string, storeLocation?: SellerLocation) {
@@ -230,6 +240,7 @@ export function buildLocalBusinessSeller(storeName: string, storeLocation?: Sell
   const branchCode = kural32TemizKonumMetni(storeLocation?.branchCode) ?? "";
   const email = typeof storeLocation?.email === "string" ? storeLocation.email.trim() : "";
   const telephone = typeof storeLocation?.telephone === "string" ? storeLocation.telephone.trim() : "";
+  const openingHours = openingHoursSatirlari(storeLocation?.workingHours);
   const sameAs = Array.isArray(storeLocation?.sameAs)
     ? storeLocation.sameAs.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value))
     : [];
@@ -242,6 +253,7 @@ export function buildLocalBusinessSeller(storeName: string, storeLocation?: Sell
     ...(branchCode ? { branchCode } : {}),
     ...(telephone ? { telephone } : {}),
     ...(email && email.includes("@") ? { email } : {}),
+    ...(openingHours.length > 0 ? { openingHours } : {}),
     ...(sameAs.length > 0 ? { sameAs } : {}),
     ...(address || locality || region
       ? {
@@ -276,6 +288,7 @@ export function buildAvailableAtOrFrom(storeName: string, storeLocation?: Seller
   const hasMap = guvenliMapsUrl(storeLocation.mapsUrl) ?? "";
   const email = typeof storeLocation.email === "string" ? storeLocation.email.trim() : "";
   const telephone = typeof storeLocation.telephone === "string" ? storeLocation.telephone.trim() : "";
+  const openingHours = openingHoursSatirlari(storeLocation.workingHours);
   const sameAs = Array.isArray(storeLocation.sameAs)
     ? storeLocation.sameAs.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value))
     : [];
@@ -286,6 +299,7 @@ export function buildAvailableAtOrFrom(storeName: string, storeLocation?: Seller
     ...(branchCode ? { branchCode } : {}),
     ...(telephone ? { telephone } : {}),
     ...(email && email.includes("@") ? { email } : {}),
+    ...(openingHours.length > 0 ? { openingHours } : {}),
     ...(sameAs.length > 0 ? { sameAs } : {}),
     ...(hasMap ? { hasMap } : {}),
     ...(address || locality || region
@@ -332,6 +346,16 @@ function offer(args: {
     ...(inStock
       ? {
           availableDeliveryMethod: "http://purl.org/goodrelations/v1#OnSitePickup",
+          deliveryLeadTime: {
+            "@type": "QuantitativeValue",
+            value: 0,
+            unitCode: "DAY",
+          },
+          hasMerchantReturnPolicy: {
+            "@type": "MerchantReturnPolicy",
+            applicableCountry: "TR",
+            returnMethod: "https://schema.org/ReturnInStore",
+          },
           potentialAction: {
             "@type": "ReserveAction",
             target: args.url,
