@@ -1,6 +1,8 @@
 import { normalizeProductVariants } from "@/lib/productRichData";
 import { after, NextResponse, type NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { notifyIndexNowUrls } from "@/lib/indexNow";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import {
   renewOwnerSessionFromBearer,
@@ -268,6 +270,19 @@ export async function POST(request: NextRequest) {
         );
       } catch {}
     }
+    if (owned.store.is_published === true && owned.store.is_demo !== true) {
+      try {
+        revalidatePath("/llms-full.txt");
+      } catch {}
+      try {
+        after(() =>
+          notifyIndexNowUrls([
+            `/v/${owned.store.slug}`,
+            ...(result.slug ? [`/v/${owned.store.slug}/urun/${result.slug}`] : []),
+          ]),
+        );
+      } catch {}
+    }
     return finalizeOwnedJson(
       {
         tamam: true,
@@ -514,6 +529,20 @@ export async function PATCH(request: NextRequest) {
         );
       } catch {}
     }
+    if (owned.store.is_published === true && owned.store.is_demo !== true) {
+      try {
+        revalidatePath("/llms-full.txt");
+      } catch {}
+      const urunSlug = cleanString((current as { slug?: string | null }).slug) || "";
+      try {
+        after(() =>
+          notifyIndexNowUrls([
+            `/v/${owned.store.slug}`,
+            ...(urunSlug ? [`/v/${owned.store.slug}/urun/${urunSlug}`] : []),
+          ]),
+        );
+      } catch {}
+    }
 
     return finalizeOwnedJson(
       {
@@ -529,6 +558,8 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ hata: "Ürün güncellenemedi." }, { status: 500 });
   }
 }
+
+export const PUT = PATCH;
 
 export async function DELETE(request: NextRequest) {
   let govde: Record<string, unknown>;

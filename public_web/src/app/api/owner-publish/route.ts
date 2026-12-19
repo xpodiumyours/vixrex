@@ -24,6 +24,7 @@ import {
 } from "@/lib/googleMerchantLocalInventory";
 import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
+import { notifyIndexNowUrls } from "@/lib/indexNow";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -203,6 +204,20 @@ export async function POST(request: NextRequest) {
       } catch (err) {
         console.error(
           "[owner-publish] vitrin seo priz hatasi",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+      try {
+        await notifyIndexNowUrls([
+          `/v/${hedefSlug}`,
+          "/kesfet",
+          "/sitemap.xml",
+          "/sitemap-yerel.xml",
+          "/llms-full.txt",
+        ]);
+      } catch (err) {
+        console.error(
+          "[owner-publish] indexnow hatasi",
           err instanceof Error ? err.message : String(err),
         );
       }

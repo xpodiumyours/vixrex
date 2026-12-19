@@ -25,6 +25,7 @@ import {
 } from "@/lib/googleMerchantLocalInventory";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
+import { notifyIndexNowUrls } from "@/lib/indexNow";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -195,32 +196,18 @@ export async function POST(request: NextRequest) {
       revalidatePath("/sitemap.xml");
       revalidatePath("/sitemap-yerel.xml");
       revalidatePath("/llms-full.txt");
+      revalidatePath("/llms.txt");
     } catch {}
 
     const hedefStoreId = storeId;
     const hedefSlug = finalSlug;
-    try {
-      after(async () => {
-        try {
-          await vitrinYayinSonrasiSeoVeMerchantTetikle({
-            storeId: hedefStoreId,
-            slug: hedefSlug,
-            syncFullMerchantCatalog: false,
-          });
-        } catch (err) {
-          console.error(
-            "[fatura-yayinla] vitrin seo priz hatasi",
-            err instanceof Error ? err.message : String(err),
-          );
-        }
-      });
-    } catch {}
-  }
-  if (yayinda > 0) {
     const kesinYayindakiler = sonuclar
       .filter((sonuc) => sonuc.durum === "yayinda")
       .map((sonuc) => sonuc.id);
-    if (kesinYayindakiler.length > 0 && hasGoogleMerchantCredentialsFromEnv()) {
+
+      let indexNowStore: { is_published?: boolean | null; is_demo?: boolean | null } | null = null;
+    let indexNowProductSlugs: string[] = [];
+    if (kesinYayindakiler.length > 0) {
       try {
         const [{ data: magazaBilgi }, { data: urunSatirlari }] = await Promise.all([
           admin
@@ -236,7 +223,12 @@ export async function POST(request: NextRequest) {
             .in("id", kesinYayindakiler)
             .eq("store_id", storeId),
         ]);
-        if (magazaBilgi && Array.isArray(urunSatirlari) && urunSatirlari.length > 0) {
+        indexNowStore = (magazaBilgi as { is_published?: boolean | null; is_demo?: boolean | null } | null) ?? null;
+        const urunlar = Array.isArray(urunSatirlari) ? (urunSatirlari as Array<MerchantProductRowLike & { slug?: string | null }>) : [];
+        indexNowProductSlugs = urunlar
+          .map((urun) => (typeof urun.slug === "string" ? urun.slug.trim() : ""))
+          .filter((s): s is string => s.length > 0);
+        if (magazaBilgi && urunlar.length > 0 && hasGoogleMerchantCredentialsFromEnv()) {
           await syncPublishedProductsToMerchantFromEnv({
             store: magazaBilgi as {
               id: string;
@@ -245,11 +237,44 @@ export async function POST(request: NextRequest) {
               is_demo?: boolean | null;
               google_store_code?: string | null;
             },
-            products: urunSatirlari as MerchantProductRowLike[],
+            products: urunlar as MerchantProductRowLike[],
           });
         }
       } catch {}
     }
+
+    try {
+      after(async () => {
+        try {
+          await vitrinYayinSonrasiSeoVeMerchantTetikle({
+            storeId: hedefStoreId,
+            slug: hedefSlug,
+            syncFullMerchantCatalog: false,
+          });
+        } catch (err) {
+          console.error(
+            "[fatura-yayinla] vitrin seo priz hatasi",
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+        try {
+          if (indexNowStore?.is_published === true && indexNowStore?.is_demo !== true) {
+            await notifyIndexNowUrls([
+              `/v/${hedefSlug}`,
+              ...indexNowProductSlugs.map((urunSlug) => `/v/${hedefSlug}/urun/${urunSlug}`),
+              "/sitemap.xml",
+              "/sitemap-yerel.xml",
+              "/llms-full.txt",
+            ]);
+          }
+        } catch (err) {
+          console.error(
+            "[fatura-yayinla] indexnow hatasi",
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+      });
+    } catch {}
   }
 
   const response = NextResponse.json({
