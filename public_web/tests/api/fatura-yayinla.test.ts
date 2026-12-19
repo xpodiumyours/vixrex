@@ -36,6 +36,16 @@ vi.mock("@/lib/productCoreServer", () => ({ publishInvoiceProduct: mocks.publish
 vi.mock("@/lib/esnafYayinOtomasyonu", () => ({
   triggerEsnafKurumsalYayinOtomasyonu: vi.fn(async () => ({ storeSlug: "deneme-vitrin", previousSlug: null, productSlugs: [], localPaths: [], indexNowPaths: [], demoMu: false, yayindaMi: true })),
 }));
+vi.mock("@/lib/vitrinYayinDogrula", () => ({
+  tuketicideGorunenler: vi.fn(async (_admin, _storeId, ids) => {
+    const sonuc = new Map();
+    for (const id of ids) sonuc.set(id, { gorunur: true });
+    return sonuc;
+  }),
+}));
+vi.mock("@/lib/taslakSlugYenile", () => ({
+  taslakSluginiYenileVeGorselEsitle: vi.fn(async () => null),
+}));
 
 import { POST as faturaYayinla } from "@/app/api/fatura-yayinla/route";
 
