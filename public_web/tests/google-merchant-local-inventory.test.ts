@@ -303,7 +303,7 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
       yeniOturumCerez: "imzali.taze.cerez",
     });
     vi.spyOn(supabaseAdminMod, "getSupabaseAdmin").mockReturnValue({} as SupabaseClient);
-    vi.spyOn(faturaIslemOkuMod, "sahipDurumlariniKaydet").mockResolvedValue(true);
+    vi.spyOn(faturaIslemOkuMod, "sahipDurumlariniKaydet").mockResolvedValue({ durum: "tamam", kaydedilen: 1 });
 
     const res = await faturaIslemPut(
       new NextRequest("http://localhost/api/fatura-islem", {

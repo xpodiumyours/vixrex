@@ -68,6 +68,7 @@ type QueryResult = {
 type QueryBuilder = {
   select: ReturnType<typeof vi.fn>;
   eq: ReturnType<typeof vi.fn>;
+  range: ReturnType<typeof vi.fn>;
   then: PromiseLike<QueryResult>["then"];
 };
 
@@ -76,6 +77,7 @@ function createSitemapQueryBuilder(data: unknown[]): QueryBuilder {
   const builder = {} as QueryBuilder;
   builder.select = vi.fn(() => builder);
   builder.eq = vi.fn(() => builder);
+  builder.range = vi.fn(() => builder);
   builder.then = (onFulfilled, onRejected) =>
     Promise.resolve(result).then(onFulfilled, onRejected);
   return builder;
@@ -401,7 +403,7 @@ describe("GET /sitemap.xml görsel etiketleri", () => {
       store_articles: [],
     });
 
-    const response = await sitemapGet();
+    const response = await sitemapGet(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);
@@ -437,7 +439,7 @@ describe("GET /sitemap.xml görsel etiketleri", () => {
       store_articles: [],
     });
 
-    const response = await sitemapGet();
+    const response = await sitemapGet(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(response.status).toBe(200);
@@ -475,7 +477,7 @@ describe("GET /sitemap.xml görsel etiketleri", () => {
       store_articles: [],
     });
 
-    const response = await sitemapGet();
+    const response = await sitemapGet(new Request("https://vixrex.test/sitemap.xml"));
     const xml = await response.text();
 
     expect(xml).not.toContain("<image:caption>");

@@ -105,4 +105,103 @@ void main() {
     final body = jsonDecode(captured.body) as Map;
     expect(((body['satirlar'] as List).single as Map)['sahipDurumu'], owner);
   });
+
+  test(
+    '100 ustu satirlar 100luk dilimlerle ve mutlak satir sirayla kaydedilir',
+    () async {
+      final istekler = <http.Request>[];
+      final service = FaturaIslemServisi(
+        originOverride: 'https://vixrex-test.local',
+        httpClient: MockClient((request) async {
+          istekler.add(request);
+          final govde = jsonDecode(request.body) as Map;
+          final sayi = (govde['satirlar'] as List).length;
+          return http.Response('{"tamam":true,"kaydedilen":$sayi}', 200);
+        }),
+      );
+      final satirlar = List.generate(
+        150,
+        (i) => {
+          'satirSirasi': i,
+          'sahipDurumu': {'satisFiyati': '${i + 1}'},
+        },
+      );
+      final result = await service.kaydet(
+        slug: 'magaza',
+        editToken: 'session-token',
+        islemKimligi: '11111111-1111-4111-8111-111111111111',
+        satirlar: satirlar,
+      );
+      expect(result.isSuccess, isTrue);
+      expect(result.data!['kaydedilen'], 150);
+      expect(istekler, hasLength(2));
+      final ikinci = jsonDecode(istekler[1].body) as Map;
+      final ikinciSatirlar = ikinci['satirlar'] as List;
+      expect(ikinciSatirlar.first['satirSirasi'], 100);
+      expect(ikinciSatirlar.last['satirSirasi'], 149);
+    },
+  );
+
+  test(
+    'dilim yanitindaki kaydedilen sayisi dilimle uyusmazsa hata doner',
+    () async {
+      var sayac = 0;
+      final service = FaturaIslemServisi(
+        originOverride: 'https://vixrex-test.local',
+        httpClient: MockClient((request) async {
+          sayac += 1;
+          return http.Response(
+            sayac == 1
+                ? '{"tamam":true,"kaydedilen":100}'
+                : '{"tamam":true,"kaydedilen":49}',
+            200,
+          );
+        }),
+      );
+      final satirlar = List.generate(
+        150,
+        (i) => {
+          'satirSirasi': i,
+          'sahipDurumu': {'satisFiyati': '1'},
+        },
+      );
+      final result = await service.kaydet(
+        slug: 'magaza',
+        editToken: 'session-token',
+        islemKimligi: '11111111-1111-4111-8111-111111111111',
+        satirlar: satirlar,
+      );
+      expect(result.isFailure, isTrue);
+      expect(result.failure!.message, contains('100/150'));
+      expect(sayac, 2);
+    },
+  );
+
+  test('dilim hatasinda sonraki dilim gonderilmez', () async {
+    var sayac = 0;
+    final service = FaturaIslemServisi(
+      originOverride: 'https://vixrex-test.local',
+      httpClient: MockClient((request) async {
+        sayac += 1;
+        return sayac == 1
+            ? http.Response('{"tamam":true,"kaydedilen":100}', 200)
+            : http.Response('{"hata":"Kaydedilemedi."}', 500);
+      }),
+    );
+    final satirlar = List.generate(
+      250,
+      (i) => {
+        'satirSirasi': i,
+        'sahipDurumu': {'satisFiyati': '1'},
+      },
+    );
+    final result = await service.kaydet(
+      slug: 'magaza',
+      editToken: 'session-token',
+      islemKimligi: '11111111-1111-4111-8111-111111111111',
+      satirlar: satirlar,
+    );
+    expect(result.isFailure, isTrue);
+    expect(sayac, 2);
+  });
 }

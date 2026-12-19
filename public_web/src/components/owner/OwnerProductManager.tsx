@@ -489,28 +489,37 @@ export const EsnafUrunSatiri = memo(function EsnafUrunSatiri(props: EsnafUrunSat
                       ) : null}
                     </div>
                   ) : (
-                    <div className="flex h-[72px] w-full items-center justify-between gap-3 border-b border-[var(--owner-border)]/60 bg-[var(--owner-bg-soft)] px-4">
-                      <div className="flex items-center gap-2 text-xs text-[var(--owner-muted)]">
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 opacity-80">
-                          <rect x="3" y="4" width="18" height="16" rx="3" />
-                          <circle cx="9" cy="10" r="1.6" />
-                          <path d="M4 17l4.5-4.5 3.5 3.5 3-3L20 17" />
-                        </svg>
-                        <span>Fotoğraf yok</span>
+                    <div className="min-h-[72px] w-full border-b border-[var(--owner-border)]/60 bg-[var(--owner-bg-soft)] px-4 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 text-xs text-[var(--owner-muted)]">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 opacity-80">
+                              <rect x="3" y="4" width="18" height="16" rx="3" />
+                              <circle cx="9" cy="10" r="1.6" />
+                              <path d="M4 17l4.5-4.5 3.5 3.5 3-3L20 17" />
+                            </svg>
+                            <span>Fotoğraf yok</span>
+                          </div>
+                          {!isService ? (
+                            <p className="mt-1.5 text-[11px] leading-5 text-amber-300/90">
+                              Görseli eksik olduğu için Google ve yapay zekâ listelerine girmiyor.
+                            </p>
+                          ) : null}
+                        </div>
+                        {!secimModu ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEditProduct(product);
+                            }}
+                            className="shrink-0 rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--owner-text)] transition hover:border-[var(--owner-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Düzenle
+                          </button>
+                        ) : null}
                       </div>
-                      {!secimModu ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditProduct(product);
-                          }}
-                          className="shrink-0 rounded-lg border border-[var(--owner-border)] bg-[var(--owner-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--owner-text)] transition hover:border-[var(--owner-primary)] disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Düzenle
-                        </button>
-                      ) : null}
                     </div>
                   )}
 

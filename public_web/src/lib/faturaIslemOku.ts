@@ -560,16 +560,76 @@ export async function hataliOncekiIslemiSifirla(
   }
 }
 
+const RPC_UST_SINIR = 100;
+
+export type SahipDurumuKayitSonucu =
+  | { durum: "tamam"; kaydedilen: number }
+  | { durum: "bulunamadi" }
+  | { durum: "gecersiz"; sebep: string }
+  | { durum: "hata"; kaydedilen: number; toplam: number };
+
+const BULUNAMADI_HATALARI = new Set(["FATURA_ISLEMI_BULUNAMADI", "FATURA_SATIRI_BULUNAMADI"]);
+const GECERSIZ_HATALARI = new Set([
+  "FATURA_SATIRLARI_GECERSIZ",
+  "FATURA_SATIR_SAYISI_GECERSIZ",
+  "FATURA_SATIRLARI_TEKRARLI",
+  "FATURA_SAHIP_DURUMU_GECERSIZ",
+]);
+
 export async function sahipDurumlariniKaydet(
   admin: SupabaseClient,
   storeId: string,
   islemKimligi: string,
   guncellemeler: Array<{ satirSirasi: number; sahipDurumu: SahipDurumu }>,
-): Promise<boolean> {
-  const { data, error } = await admin.rpc("save_invoice_owner_state", {
-    p_store_id: storeId,
-    p_job_id: islemKimligi,
-    p_updates: guncellemeler,
-  });
-  return !error && data?.success === true && data.kaydedilen === guncellemeler.length;
+): Promise<SahipDurumuKayitSonucu> {
+  const toplam = guncellemeler.length;
+  const gorulen = new Set<number>();
+  for (const guncelleme of guncellemeler) {
+    if (
+      !Number.isInteger(guncelleme.satirSirasi) ||
+      guncelleme.satirSirasi < 0 ||
+      gorulen.has(guncelleme.satirSirasi)
+    ) {
+      return { durum: "gecersiz", sebep: "Satır sırası geçersiz ya da yineleniyor." };
+    }
+    gorulen.add(guncelleme.satirSirasi);
+  }
+  let kaydedilen = 0;
+  for (let baslangic = 0; baslangic < toplam; baslangic += RPC_UST_SINIR) {
+    const parca = guncellemeler.slice(baslangic, baslangic + RPC_UST_SINIR);
+    const { data, error } = await admin.rpc("save_invoice_owner_state", {
+      p_store_id: storeId,
+      p_job_id: islemKimligi,
+      p_updates: parca,
+    });
+    if (error) {
+      const kod = String(error.message ?? error.code ?? "RPC_HATASI");
+      if (BULUNAMADI_HATALARI.has(kod)) return { durum: "bulunamadi" };
+      if (GECERSIZ_HATALARI.has(kod)) {
+        return { durum: "gecersiz", sebep: "Satır bilgisi sunucuda reddedildi." };
+      }
+      console.error("[fatura-islem] sahip durumu dilimi kaydedilemedi", {
+        baslangic,
+        uzunluk: parca.length,
+        kaydedilen,
+        toplam,
+        kod,
+      });
+      return { durum: "hata", kaydedilen, toplam };
+    }
+    const dilimKaydedilen = typeof data?.kaydedilen === "number" ? data.kaydedilen : 0;
+    if (data?.success !== true || dilimKaydedilen !== parca.length) {
+      const toplamKaydedilen = kaydedilen + dilimKaydedilen;
+      if (toplamKaydedilen === 0) return { durum: "bulunamadi" };
+      console.error("[fatura-islem] sahip durumu dilimi eksik kaydedildi", {
+        baslangic,
+        uzunluk: parca.length,
+        kaydedilen: toplamKaydedilen,
+        toplam,
+      });
+      return { durum: "hata", kaydedilen: toplamKaydedilen, toplam };
+    }
+    kaydedilen += parca.length;
+  }
+  return { durum: "tamam", kaydedilen };
 }

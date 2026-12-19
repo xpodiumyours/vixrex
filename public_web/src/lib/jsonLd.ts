@@ -71,6 +71,13 @@ export function organizationJsonLd(siteUrl: string) {
     duns: "751147069",
     iso6523Code: "0060:751147069",
     sameAs: [GOOGLE_PLAY_APP_URL],
+    email: "destek@vixrex.com",
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: "destek@vixrex.com",
+      availableLanguage: ["tr"],
+    },
   };
 }
 

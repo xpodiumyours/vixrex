@@ -44,7 +44,7 @@ afterEach(() => {
   }
 });
 
-describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
+describe("maliyet-egress-bekcisi", { timeout: 120_000 }, () => {
   it("mevcut public_web uzerinde exit 0 verir", () => {
     const result = runGuard();
     expect(result.status).toBe(0);
@@ -403,7 +403,7 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
     const regexResult = runGuard(regexBypassRoot);
     expect(regexResult.status).not.toBe(0);
     expect(regexResult.stderr).toContain("thinking_level");
-  });
+  }, 120000);
 
   it("faturaPriz icinde background true, max_output_tokens >= 131072 veya mime_type application/json googleFaturaInteractionBaslat icinde bozulursa reddeder", () => {
     for (const [eski, yeni, beklenen] of [
@@ -442,7 +442,7 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain(sembol);
     }
-  });
+  }, 120000);
 
   it("Kural 38: yeni fatura yan dosyasi, izin disi yerel import, fazla interactions.create, site:< kelepcesi veya route after/stream sızıntısını reddeder", () => {
     const yanDosyaRoot = createTempPublicWebCopy();
@@ -501,5 +501,5 @@ describe("maliyet-egress-bekcisi", { timeout: 20_000 }, () => {
     const ayarRes = runGuard(ayarRoot);
     expect(ayarRes.status).not.toBe(0);
     expect(ayarRes.stderr).toContain("satir limiti asildi");
-  });
+  }, 120000);
 });

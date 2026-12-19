@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const KIMLIK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EN_FAZLA_SATIR = 200;
+const EN_FAZLA_SATIR = 500;
 const ISLEM_OKUMA_SAATLIK_LIMIT = 180;
 const ISLEM_DURUM_SAATLIK_LIMIT = 1200;
 const PENCERE_SANIYE = 3600;
@@ -240,6 +240,7 @@ export async function PUT(request: NextRequest) {
   }
 
   const guncellemeler: Array<{ satirSirasi: number; sahipDurumu: SahipDurumu }> = [];
+  const gorulenSatirlar = new Set<number>();
   for (const ham of govde.satirlar) {
     const satir = (ham ?? {}) as { satirSirasi?: unknown; sahipDurumu?: unknown };
     const sahipDurumu = sahipDurumunuTemizle(satir.sahipDurumu);
@@ -251,6 +252,10 @@ export async function PUT(request: NextRequest) {
     ) {
       return NextResponse.json({ hata: "Satır bilgisi geçersiz." }, { status: 422 });
     }
+    if (gorulenSatirlar.has(satir.satirSirasi)) {
+      return NextResponse.json({ hata: "Aynı satır birden fazla kez gönderilemez." }, { status: 422 });
+    }
+    gorulenSatirlar.add(satir.satirSirasi);
     guncellemeler.push({ satirSirasi: satir.satirSirasi, sahipDurumu });
   }
 
@@ -258,15 +263,27 @@ export async function PUT(request: NextRequest) {
   if (!yetki.tamam) return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
 
   const admin = getSupabaseAdmin();
-  const kaydedildi = await sahipDurumlariniKaydet(admin, yetki.storeId, islemKimligi, guncellemeler);
-  if (!kaydedildi) {
+  const sonuc = await sahipDurumlariniKaydet(admin, yetki.storeId, islemKimligi, guncellemeler);
+  if (sonuc.durum === "gecersiz") {
+    return cerezleDon(NextResponse.json({ hata: sonuc.sebep }, { status: 422 }), yetki.yeniOturumCerez);
+  }
+  if (sonuc.durum === "bulunamadi") {
     return cerezleDon(
       NextResponse.json({ hata: "İşlem bulunamadı ya da kaydedilemedi." }, { status: 404 }),
       yetki.yeniOturumCerez,
     );
   }
+  if (sonuc.durum === "hata") {
+    return cerezleDon(
+      NextResponse.json(
+        { hata: `Kayıt tamamlanamadı: ${sonuc.kaydedilen}/${sonuc.toplam} satır kaydedildi. Tekrar dene.` },
+        { status: 500 },
+      ),
+      yetki.yeniOturumCerez,
+    );
+  }
   return cerezleDon(
-    NextResponse.json({ tamam: true, kaydedilen: guncellemeler.length }),
+    NextResponse.json({ tamam: true, kaydedilen: sonuc.kaydedilen }),
     yetki.yeniOturumCerez,
   );
 }

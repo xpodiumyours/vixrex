@@ -1,9 +1,10 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { yayinSahiplikKarari } from "@/lib/yayinSahiplikKarari";
 import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { slugifyTR } from "@/lib/products";
+import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
 import { sektorelPaketUret, type SektorelVitrinPaketi } from "@/lib/sektorelSablonlar";
 import {
   GUEST_DEVICE_COOKIE,
@@ -610,10 +611,34 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // Yayın bitti. Keşfet listesi 5 dakika saklanıyor; hemen düşürülmezse
-  // esnaf kendi vitrinini dakikalarca göremez.
   if (!taslakOlarakKur) {
     kesfetOnbelleginiYenile();
+    try {
+      after(async () => {
+        try {
+          const admin = getSupabaseAdmin();
+          const { data: olusan } = await admin
+            .from("stores")
+            .select("id, is_demo")
+            .eq("slug", slug)
+            .maybeSingle();
+          const storeId =
+            typeof (olusan as { id?: unknown } | null)?.id === "string"
+              ? String((olusan as { id: string }).id).trim()
+              : "";
+          const demoMu = (olusan as { is_demo?: boolean } | null)?.is_demo === true;
+          if (storeId && !demoMu) {
+            await triggerEsnafKurumsalYayinOtomasyonu({
+              storeId,
+              slug,
+              triggerAiSeoPriz: true,
+              syncFullMerchantCatalog: true,
+              admin,
+            });
+          }
+        } catch {}
+      });
+    } catch {}
   }
 
   // Sahip oturumu çerezini ve misafir 14 günlük cihaz bağını doğrudan 200 OK

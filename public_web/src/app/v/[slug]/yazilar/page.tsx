@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { duzMetinCikar } from "@/lib/blogSeo";
+import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { VitrinSubpageHeader, yaziTuruEtiketi } from "@/components/VitrinSubpageHeader";
 
 export const revalidate = 900;
@@ -147,7 +148,7 @@ export default async function BlogIndexPage(props: PageProps) {
                   {coverSrc && (
                     <Image
                       src={coverSrc}
-                      alt={article.title}
+                      alt={literalKacislariMetneDonustur(article.title || "").replace(/\s+/g, " ").trim()}
                       width={128}
                       height={128}
                       className="aspect-video w-full shrink-0 rounded-xl bg-[#0B1730] object-contain p-1.5 md:aspect-square md:w-32"
@@ -159,10 +160,10 @@ export default async function BlogIndexPage(props: PageProps) {
                         {yaziTuruEtiketi(article.article_type, "Rehber")}
                       </span>
                       <h2 className="text-base font-extrabold leading-snug text-[#F7FBFF]">
-                        {article.title}
+                        {literalKacislariMetneDonustur(article.title || "").replace(/\s+/g, " ").trim()}
                       </h2>
                       <p className="line-clamp-2 text-xs font-medium leading-relaxed text-[#D9E7FF]/85">
-                        {article.summary || duzMetinCikar(article.content).slice(0, 150)}
+                        {literalKacislariMetneDonustur(article.summary || "").replace(/\s+/g, " ").trim() || literalKacislariMetneDonustur(duzMetinCikar(article.content)).replace(/\s+/g, " ").trim().slice(0, 150)}
                       </p>
                     </div>
                     <div className="flex items-center justify-between border-t border-[#294D88]/45 pt-2 text-[11px] font-semibold text-[#A9BBDA]">
