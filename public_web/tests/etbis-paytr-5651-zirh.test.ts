@@ -29,9 +29,18 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: mocks.createClient,
 }));
 
+vi.mock("@/lib/taslakSlugYenile", () => ({
+  taslakSluginiYenileVeGorselEsitle: vi.fn(async () => null),
+}));
+
+vi.mock("@/lib/esnafYayinOtomasyonu", () => ({
+  triggerEsnafKurumsalYayinOtomasyonu: vi.fn(async () => {}),
+}));
+
 import { OWNER_SESSION_COOKIE, signOwnerSession } from "@/lib/ownerSession";
 import { POST as paytrCreateLinkPost } from "@/app/api/paytr/create-link/route";
 import { POST as ownerAcceptLegalPost } from "@/app/api/owner-accept-legal/route";
+import { POST as ownerPublishPost } from "@/app/api/owner-publish/route";
 import { TRAFIK_IZ_SAKLAMA_AYI, trafikIzKaydet } from "@/lib/trafikIzKaydet";
 import {
   RESMI_KUNYE,
@@ -45,7 +54,10 @@ import {
   yerSaglayiciBildirimi,
 } from "@/lib/resmiKunye";
 import HakkimizdaPage from "@/app/(site)/hakkimizda/page";
+import IletisimPage from "@/app/(site)/iletisim/page";
+import IslemRehberiPage from "@/app/(site)/islem-rehberi/page";
 import PrivacyPage from "@/app/privacy/page";
+import LegalTypePage from "@/app/legal/[type]/page";
 
 const MAGAZA_ID = "11111111-1111-4111-8111-111111111111";
 const SLUG = "aksakal-ticaret";
@@ -65,11 +77,26 @@ const AKTIF_BELGELER = [
   { document_type: "terms", version: "terms-2026-12-11", content_hash: "h-terms-2026" },
 ];
 
-function zincir(sonuc: { data?: unknown; error?: unknown }) {
+interface Gozlem {
+  select: string[];
+  eq: Array<[string, unknown]>;
+  in: Array<[string, unknown]>;
+}
+
+function zincir(sonuc: { data?: unknown; error?: unknown }, gozlem?: Gozlem) {
   const z: Record<string, unknown> = {};
-  z.select = vi.fn(() => z);
-  z.eq = vi.fn(() => z);
-  z.in = vi.fn(async () => sonuc);
+  z.select = vi.fn((kolonlar: string) => {
+    gozlem?.select.push(kolonlar);
+    return z;
+  });
+  z.eq = vi.fn((kolon: string, deger: unknown) => {
+    gozlem?.eq.push([kolon, deger]);
+    return z;
+  });
+  z.in = vi.fn(async (kolon: string, degerler: unknown) => {
+    gozlem?.in.push([kolon, degerler]);
+    return sonuc;
+  });
   z.maybeSingle = vi.fn(async () => sonuc);
   return z;
 }
@@ -155,24 +182,54 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     expect(ozet).toContain("Yer Sağlayıcı Bildirimi: 12345");
   });
 
-  it("Hakkımızda ve Gizlilik sayfaları varsayılan durumda ETBİS Kayıtlı yazmaz, ortam açılınca yazar", () => {
-    const varsayilan = [
-      renderToStaticMarkup(createElement(HakkimizdaPage)),
-      renderToStaticMarkup(createElement(PrivacyPage)),
+  it("Hakkımızda, İletişim, İşlem Rehberi ve Gizlilik sayfaları varsayılan durumda ETBİS yazmaz, ortam açılınca yazar", () => {
+    const sayfalar = [
+      () => renderToStaticMarkup(createElement(HakkimizdaPage)),
+      () => renderToStaticMarkup(createElement(IletisimPage)),
+      () => renderToStaticMarkup(createElement(IslemRehberiPage)),
+      () => renderToStaticMarkup(createElement(PrivacyPage)),
     ];
-    for (const html of varsayilan) {
+    for (const html of sayfalar.map((uret) => uret())) {
       expect(html).toContain("0340472476");
-      expect(html).not.toContain("ETBİS Kayıtlı");
+      expect(html).not.toContain("ETBİS");
     }
 
     vi.stubEnv("NEXT_PUBLIC_VIXREX_ETBIS_KAYITLI", "1");
-    const acik = [
-      renderToStaticMarkup(createElement(HakkimizdaPage)),
-      renderToStaticMarkup(createElement(PrivacyPage)),
-    ];
-    for (const html of acik) {
+    for (const html of sayfalar.map((uret) => uret())) {
       expect(html).toContain("ETBİS Kayıtlı");
     }
+  });
+
+  it("Gizlilik ve İşlem Rehberi 5651 m. 5/3 uyumlu 24 ay saklamayı yazar, eski 12 ay ifadesini taşımaz", () => {
+    const privacyHtml = renderToStaticMarkup(createElement(PrivacyPage));
+    const islemRehberiHtml = renderToStaticMarkup(createElement(IslemRehberiPage));
+
+    for (const html of [privacyHtml, islemRehberiHtml]) {
+      expect(html).toContain("5651");
+      expect(html).toContain("24 ay");
+      expect(html).toContain("1 yıldan az ve 2 yıldan fazla olmamak üzere");
+    }
+    expect(privacyHtml).not.toContain(">12 ay<");
+  });
+
+  it("LegalTypePage terms künyesinde vergi numarasını korur ve B2B / 2 saat sınırını İşlem Rehberi bağlantısıyla gösterir", async () => {
+    const varsayilanHtml = renderToStaticMarkup(
+      await LegalTypePage({ params: Promise.resolve({ type: "terms" }) })
+    );
+
+    expect(varsayilanHtml).toContain("Resmî Künye ve 6563/5651 Yasal Bilgilendirme");
+    expect(varsayilanHtml).toContain("Ümraniye Vergi Dairesi · 0340472476");
+    expect(varsayilanHtml).toContain('href="/islem-rehberi"');
+    expect(varsayilanHtml).toContain("2 Saatlik Rafta Ayırtma");
+    expect(varsayilanHtml).toContain("mesafeli satış");
+    expect(varsayilanHtml).not.toContain("ETBİS");
+
+    vi.stubEnv("NEXT_PUBLIC_VIXREX_ETBIS_KAYITLI", "1");
+    const acikHtml = renderToStaticMarkup(
+      await LegalTypePage({ params: Promise.resolve({ type: "terms" }) })
+    );
+    expect(acikHtml).toContain("ETBİS Kayıtlı");
+    expect(acikHtml).toContain("ETBİS kayıtlı");
   });
 });
 
@@ -275,6 +332,54 @@ describe("POST /api/paytr/create-link — ödeme öncesi zorunlu sözleşme onay
     expect(mocks.adminRpc).not.toHaveBeenCalled();
   });
 
+  it("privacy sürümü eskiyken PayTR anahtarları tanımlı olsa bile 422 döner, sipariş ve link üretilmez", async () => {
+    mocks.cookieGet.mockReturnValue({ value: imzaliCerez() });
+    vi.stubEnv("PAYTR_MERCHANT_ID", "123456");
+    vi.stubEnv("PAYTR_MERCHANT_KEY", "a".repeat(32));
+    vi.stubEnv("PAYTR_MERCHANT_SALT", "b".repeat(32));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    mocks.adminFrom.mockImplementation((tablo: string) => {
+      if (tablo === "stores") {
+        return zincir({
+          data: { ...GUNCEL_MAGAZA, privacy_notice_version: "privacy-2025-01-01" },
+          error: null,
+        });
+      }
+      if (tablo === "legal_documents") return zincir({ data: AKTIF_BELGELER, error: null });
+      throw new Error(`beklenmeyen tablo: ${tablo}`);
+    });
+
+    const yanit = await paytrCreateLinkPost(paytrIstegi());
+    const govde = (await yanit.json()) as { kod?: string };
+
+    expect(yanit.status).toBe(422);
+    expect(govde.kod).toBe("LEGAL_VERSION_STALE");
+    expect(mocks.adminRpc).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { durum: "hiç aktif belge yok", belgeler: [] as unknown[] },
+    { durum: "terms aktif belgesi yok", belgeler: [AKTIF_BELGELER[0]] },
+    { durum: "privacy aktif belgesi yok", belgeler: [AKTIF_BELGELER[1]] },
+  ])(
+    "aktif yasal belge kümesi eksikse ($durum) 503 ile kapalı kalır ve sipariş açılmaz",
+    async ({ belgeler }) => {
+      mocks.cookieGet.mockReturnValue({ value: imzaliCerez() });
+      mocks.adminFrom.mockImplementation((tablo: string) => {
+        if (tablo === "stores") return zincir({ data: GUNCEL_MAGAZA, error: null });
+        if (tablo === "legal_documents") return zincir({ data: belgeler, error: null });
+        throw new Error(`beklenmeyen tablo: ${tablo}`);
+      });
+
+      const yanit = await paytrCreateLinkPost(paytrIstegi());
+
+      expect(yanit.status).toBe(503);
+      expect(mocks.adminRpc).not.toHaveBeenCalled();
+    }
+  );
+
   it("yasal onay güncelken PayTR anahtarı yoksa 503 döner ve ödeme linki üretilmez", async () => {
     mocks.cookieGet.mockReturnValue({ value: imzaliCerez() });
     const fetchMock = vi.fn();
@@ -289,6 +394,13 @@ describe("POST /api/paytr/create-link — ödeme öncesi zorunlu sözleşme onay
 
   it("geçerli onayda ödeme linki üretir ve 5651 trafik izini audit_logs'a yazar", async () => {
     mocks.cookieGet.mockReturnValue({ value: imzaliCerez() });
+    const gozlem: Gozlem = { select: [], eq: [], in: [] };
+    mocks.adminFrom.mockImplementation((tablo: string) => {
+      if (tablo === "stores") return zincir({ data: GUNCEL_MAGAZA, error: null }, gozlem);
+      if (tablo === "legal_documents") return zincir({ data: AKTIF_BELGELER, error: null }, gozlem);
+      if (tablo === "audit_logs") return { insert: mocks.adminInsert };
+      throw new Error(`beklenmeyen tablo: ${tablo}`);
+    });
     vi.stubEnv("PAYTR_MERCHANT_ID", "123456");
     vi.stubEnv("PAYTR_MERCHANT_KEY", "a".repeat(32));
     vi.stubEnv("PAYTR_MERCHANT_SALT", "b".repeat(32));
@@ -334,6 +446,15 @@ describe("POST /api/paytr/create-link — ödeme öncesi zorunlu sözleşme onay
     expect(iz.metadata.user_agent).toBe("VixrexTest/1.0");
     expect(JSON.stringify(iz.metadata)).not.toContain(OTURUM_TOKENI);
     expect(Object.keys(iz.metadata).some((anahtar) => /token|secret/i.test(anahtar))).toBe(false);
+
+    expect(gozlem.eq).toContainEqual(["id", MAGAZA_ID]);
+    expect(gozlem.in).toContainEqual(["document_type", ["privacy", "terms"]]);
+    const magazaKolonlari = gozlem.select.find((kolonlar) =>
+      kolonlar.includes("privacy_notice_hash")
+    );
+    expect(magazaKolonlari).toContain("privacy_notice_acknowledged");
+    expect(magazaKolonlari).toContain("terms_accepted");
+    expect(magazaKolonlari).toContain("terms_hash");
   });
 });
 
@@ -369,6 +490,15 @@ describe("trafikIzKaydet — 5651 m. 5/3 trafik iz kaydı", () => {
         canliSurum: 3,
         sessionToken: "g".repeat(20),
         authorization: "b".repeat(12),
+        kimlik: {
+          apiKey: "a".repeat(20),
+          jwt: "j".repeat(20),
+          session: "s".repeat(20),
+          private_key: "p".repeat(20),
+          bearer: "e".repeat(20),
+          gorunen: "korunur",
+        },
+        derin: { seviye1: { seviye2: { seviye3: { token: "c".repeat(20) } } } },
       },
     });
 
@@ -391,6 +521,16 @@ describe("trafikIzKaydet — 5651 m. 5/3 trafik iz kaydı", () => {
     expect(kayit.metadata).not.toHaveProperty("sessionToken");
     expect(kayit.metadata).not.toHaveProperty("authorization");
     expect(JSON.stringify(kayit.metadata)).not.toContain("g".repeat(20));
+
+    const kimlik = kayit.metadata.kimlik as Record<string, unknown>;
+    expect(kimlik.gorunen).toBe("korunur");
+    for (const anahtar of ["apiKey", "jwt", "session", "private_key", "bearer"]) {
+      expect(kimlik).not.toHaveProperty(anahtar);
+    }
+    const metin = JSON.stringify(kayit.metadata);
+    for (const sir of ["a".repeat(20), "j".repeat(20), "s".repeat(20), "p".repeat(20), "e".repeat(20), "c".repeat(20)]) {
+      expect(metin).not.toContain(sir);
+    }
   });
 
   it("insert hata döndürse de ana akışı çökertmez ve hatayı sessizce yutmaz", async () => {
@@ -405,6 +545,24 @@ describe("trafikIzKaydet — 5651 m. 5/3 trafik iz kaydı", () => {
     ).resolves.toBeUndefined();
 
     expect(hataSpy).toHaveBeenCalled();
+    hataSpy.mockRestore();
+  });
+
+  it("insert {error} döndürdüğünde de çökmez ve hatayı konsola yazar", async () => {
+    const hataSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.adminInsert.mockResolvedValueOnce({ error: { message: "rls reddetti" } });
+
+    await expect(
+      trafikIzKaydet(new Request("https://vixrex.com/api/test"), {
+        action: "legal.consent.accepted",
+        storeId: MAGAZA_ID,
+      })
+    ).resolves.toBeUndefined();
+
+    expect(hataSpy).toHaveBeenCalledWith(
+      "[trafikIzKaydet] audit_logs insert failed:",
+      "rls reddetti"
+    );
     hataSpy.mockRestore();
   });
 
@@ -478,6 +636,66 @@ describe("POST /api/owner-accept-legal — yasal onay iz kaydı", () => {
     expect(iz.metadata.slug).toBe(SLUG);
     expect(iz.metadata.acikRiza).toBe(false);
     expect(iz.metadata.ip).toBe("203.0.113.9");
+    expect(JSON.stringify(iz.metadata)).not.toContain(OTURUM_TOKENI);
+  });
+});
+
+describe("POST /api/owner-publish � yay�n trafik izi", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("OWNER_SESSION_SECRET", "k".repeat(32));
+    vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "s".repeat(32));
+    mocks.rpc.mockResolvedValue({ data: { live_version: 7 }, error: null });
+    mocks.createClient.mockReturnValue({ rpc: mocks.rpc });
+    mocks.adminInsert.mockResolvedValue({ error: null });
+    mocks.adminFrom.mockImplementation((tablo: string) => {
+      if (tablo === "audit_logs") return { insert: mocks.adminInsert };
+      throw new Error(`beklenmeyen tablo: ${tablo}`);
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("ba�ar�l� yay�ndan sonra canl� s�r�m� ve nihai slug'� audit_logs'a yazar", async () => {
+    mocks.cookieGet.mockImplementation((ad: string) =>
+      ad === OWNER_SESSION_COOKIE ? { value: imzaliCerez() } : undefined
+    );
+
+    const yanit = await ownerPublishPost(
+      new NextRequest("http://localhost:3000/api/owner-publish", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "203.0.113.11",
+          "user-agent": "VixrexTest/3.0",
+        },
+        body: JSON.stringify({ slug: SLUG }),
+      })
+    );
+
+    expect(yanit.status).toBe(200);
+    const govde = (await yanit.json()) as {
+      tamam?: boolean;
+      slug?: string;
+      canliSurum?: number | null;
+    };
+    expect(govde.tamam).toBe(true);
+    expect(govde.slug).toBe(SLUG);
+    expect(govde.canliSurum).toBe(7);
+    expect(mocks.adminInsert).toHaveBeenCalledTimes(1);
+    const iz = mocks.adminInsert.mock.calls[0]?.[0] as {
+      action: string;
+      target_id: string;
+      metadata: Record<string, unknown>;
+    };
+    expect(iz.action).toBe("store.publish.traffic_log");
+    expect(iz.target_id).toBe(MAGAZA_ID);
+    expect(iz.metadata.slug).toBe(SLUG);
+    expect(iz.metadata.canliSurum).toBe(7);
+    expect(iz.metadata.retention_months).toBe(24);
     expect(JSON.stringify(iz.metadata)).not.toContain(OTURUM_TOKENI);
   });
 });

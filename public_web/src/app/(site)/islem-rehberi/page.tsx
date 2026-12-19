@@ -37,8 +37,6 @@ const SOZLESME_ADIMLARI = [
   },
 ];
 
-const KUNYE_SATIRLARI = kunyeSatirlari();
-
 export default function IslemRehberiPage() {
   return (
     <div className="bg-lp-bg-light px-5 py-12 sm:py-16">
@@ -64,7 +62,7 @@ export default function IslemRehberiPage() {
             1. Hizmet Sağlayıcı Künyesi
           </h2>
           <dl className="mt-4 divide-y divide-lp-border overflow-hidden rounded-2xl border border-lp-border bg-lp-surface">
-            {KUNYE_SATIRLARI.map(({ etiket, deger }) => (
+            {kunyeSatirlari().map(({ etiket, deger }) => (
               <div key={etiket} className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:gap-4">
                 <dt className="text-[13px] font-black uppercase tracking-wide text-lp-muted sm:w-52 sm:shrink-0">
                   {etiket}

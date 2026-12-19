@@ -123,26 +123,41 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const onayEskiMi = (Array.isArray(aktifBelgeler) ? aktifBelgeler : []).some((belge) => {
-    const kayit = belge as {
-      document_type?: string;
-      version?: string;
-      content_hash?: string;
-    };
-    if (kayit.document_type === "privacy") {
-      return (
-        magazaKaydi.privacy_notice_version !== kayit.version ||
-        magazaKaydi.privacy_notice_hash !== kayit.content_hash
-      );
-    }
-    if (kayit.document_type === "terms") {
-      return (
-        magazaKaydi.terms_version !== kayit.version ||
-        magazaKaydi.terms_hash !== kayit.content_hash
-      );
-    }
-    return false;
-  });
+  const aktifBelgeListesi = Array.isArray(aktifBelgeler)
+    ? (aktifBelgeler as Array<{
+        document_type?: string;
+        version?: string;
+        content_hash?: string;
+      }>)
+    : [];
+  const privacyBelgesi = aktifBelgeListesi.find(
+    (belge) => belge.document_type === "privacy"
+  );
+  const termsBelgesi = aktifBelgeListesi.find(
+    (belge) => belge.document_type === "terms"
+  );
+
+  if (
+    !privacyBelgesi?.version ||
+    !privacyBelgesi.content_hash ||
+    !termsBelgesi?.version ||
+    !termsBelgesi.content_hash
+  ) {
+    return NextResponse.json(
+      { hata: "Yasal onay durumu şu an doğrulanamıyor. Lütfen daha sonra tekrar dene." },
+      { status: 503 }
+    );
+  }
+
+  const onayEskiMi =
+    !magazaKaydi.privacy_notice_version ||
+    !magazaKaydi.privacy_notice_hash ||
+    !magazaKaydi.terms_version ||
+    !magazaKaydi.terms_hash ||
+    magazaKaydi.privacy_notice_version !== privacyBelgesi.version ||
+    magazaKaydi.privacy_notice_hash !== privacyBelgesi.content_hash ||
+    magazaKaydi.terms_version !== termsBelgesi.version ||
+    magazaKaydi.terms_hash !== termsBelgesi.content_hash;
 
   if (onayEskiMi) {
     return NextResponse.json(

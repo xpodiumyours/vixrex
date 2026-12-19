@@ -4,7 +4,9 @@ import { getClientIp } from "@/lib/rentDemoSecurity";
 export const TRAFIK_IZ_SAKLAMA_AYI = 24;
 const USER_AGENT_EN_UZUN = 512;
 
-const GIZLI_ALAN_DESENI = /(token|secret|password|parola|sifre|authorization|cookie)/i;
+const GIZLI_ALAN_DESENI =
+  /(token|secret|password|passwd|parola|sifre|authorization|auth|cookie|jwt|bearer|api[_-]?key|private[_-]?key|credential|session)/i;
+const EN_FAZLA_DERINLIK = 3;
 
 export interface TrafikIzGirdisi {
   action: string;
@@ -12,11 +14,35 @@ export interface TrafikIzGirdisi {
   ek?: Record<string, unknown>;
 }
 
+function temizDeger(deger: unknown, derinlik: number): unknown {
+  if (derinlik > EN_FAZLA_DERINLIK) return undefined;
+  if (Array.isArray(deger)) {
+    return deger
+      .map((oge) => temizDeger(oge, derinlik + 1))
+      .filter((oge) => oge !== undefined);
+  }
+  if (deger && typeof deger === "object") {
+    return Object.fromEntries(
+      Object.entries(deger as Record<string, unknown>)
+        .filter(([anahtar]) => !GIZLI_ALAN_DESENI.test(anahtar))
+        .map(([anahtar, icDeger]) => [anahtar, temizDeger(icDeger, derinlik + 1)])
+        .filter(([, icDeger]) => icDeger !== undefined)
+    );
+  }
+  if (
+    typeof deger === "string" ||
+    typeof deger === "number" ||
+    typeof deger === "boolean" ||
+    deger === null
+  ) {
+    return deger;
+  }
+  return undefined;
+}
+
 function temizBaglam(ek: Record<string, unknown> | undefined): Record<string, unknown> {
   if (!ek) return {};
-  return Object.fromEntries(
-    Object.entries(ek).filter(([anahtar]) => !GIZLI_ALAN_DESENI.test(anahtar))
-  );
+  return (temizDeger(ek, 0) ?? {}) as Record<string, unknown>;
 }
 
 export async function trafikIzKaydet(
