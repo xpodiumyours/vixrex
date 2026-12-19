@@ -277,12 +277,14 @@ export async function POST(request: NextRequest) {
         revalidatePath("/feeds/products.json");
       } catch {}
       try {
-        after(() =>
-          notifyIndexNowUrls([
-            `/v/${owned.store.slug}`,
-            ...(result.slug ? [`/v/${owned.store.slug}/urun/${result.slug}`] : []),
-          ]),
-        );
+        after(async () => {
+          try {
+            await notifyIndexNowUrls([
+              `/v/${owned.store.slug}`,
+              ...(result.slug ? [`/v/${owned.store.slug}/urun/${result.slug}`] : []),
+            ]);
+          } catch {}
+        });
       } catch {}
     }
     return finalizeOwnedJson(
@@ -539,12 +541,14 @@ export async function PATCH(request: NextRequest) {
       } catch {}
       const urunSlug = cleanString((current as { slug?: string | null }).slug) || "";
       try {
-        after(() =>
-          notifyIndexNowUrls([
-            `/v/${owned.store.slug}`,
-            ...(urunSlug ? [`/v/${owned.store.slug}/urun/${urunSlug}`] : []),
-          ]),
-        );
+        after(async () => {
+          try {
+            await notifyIndexNowUrls([
+              `/v/${owned.store.slug}`,
+              ...(urunSlug ? [`/v/${owned.store.slug}/urun/${urunSlug}`] : []),
+            ]);
+          } catch {}
+        });
       } catch {}
     }
 
@@ -567,25 +571,51 @@ export const PUT = PATCH;
 
 export async function DELETE(request: NextRequest) {
   let govde: Record<string, unknown>;
-  try { govde = await request.json(); } catch { return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 }); }
+  try { govde = await request.json(); } catch { return NextResponse.json({ hata: "Ge\u00e7ersiz istek." }, { status: 400 }); }
 
   const productId = cleanString(govde.productId) || "";
   const slug = cleanString(govde.slug) || "";
-  if (!productId || !slug) return NextResponse.json({ hata: "Ürün ID ve vitrin zorunludur." }, { status: 422 });
+  if (!productId || !slug) return NextResponse.json({ hata: "\u00dcr\u00fcn ID ve vitrin zorunludur." }, { status: 422 });
 
   const owned = await ownerContext(slug, request);
-  if (!owned) return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
-
+  if (!owned) return NextResponse.json({ hata: "Oturumun ge\u00e7ersiz veya s\u00fcresi dolmu\u015f." }, { status: 401 });
 
   try {
+    const { data: mevcut } = await owned.admin
+      .from("products")
+      .select("slug")
+      .eq("id", productId)
+      .eq("store_id", owned.store.id)
+      .maybeSingle();
+    const urunSlug = cleanString((mevcut as { slug?: string | null } | null)?.slug) || "";
+
     const { error } = await owned.admin.rpc("delete_store_product", {
       p_product_id: productId,
       p_edit_token: owned.store.edit_token,
     });
-    if (error) return NextResponse.json({ hata: "Ürün silinemedi." }, { status: 500 });
+    if (error) return NextResponse.json({ hata: "\u00dcr\u00fcn silinemedi." }, { status: 500 });
+
+    if (owned.store.is_published === true && owned.store.is_demo !== true) {
+      try {
+        revalidatePath("/llms-full.txt");
+        revalidatePath("/feeds/merchant.xml");
+        revalidatePath("/feeds/products.json");
+      } catch {}
+      try {
+        after(async () => {
+          try {
+            await notifyIndexNowUrls([
+              `/v/${owned.store.slug}`,
+              ...(urunSlug ? [`/v/${owned.store.slug}/urun/${urunSlug}`] : []),
+            ]);
+          } catch {}
+        });
+      } catch {}
+    }
+
     return finalizeOwnedJson({ tamam: true }, owned.yeniOturumCerez);
   } catch (err) {
     console.error("[products] delete failed:", err);
-    return NextResponse.json({ hata: "Ürün silinemedi." }, { status: 500 });
+    return NextResponse.json({ hata: "\u00dcr\u00fcn silinemedi." }, { status: 500 });
   }
 }

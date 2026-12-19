@@ -416,8 +416,6 @@ export function renderMerchantRssXml(items: PublicFeedItem[]): string {
       lines.push(xmlTag("g:identifier_exists", item.identifierExists ? "yes" : "no"));
       if (item.color) lines.push(xmlTag("g:color", item.color));
       if (item.size) lines.push(xmlTag("g:size", item.size));
-      if (item.color) lines.push(xmlTag("g:color", item.color));
-      if (item.size) lines.push(xmlTag("g:size", item.size));
       lines.push(xmlTag("g:pickup_method", item.pickupMethod));
       lines.push(xmlTag("g:pickup_sla", item.pickupSla));
       lines.push(xmlTag("g:store_code", item.storeCode));
