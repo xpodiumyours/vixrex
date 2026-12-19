@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AYLIK_PREMIUM_FIYAT } from "@/lib/fiyatlandirma";
+import { kunyeSatirlari } from "@/lib/resmiKunye";
 
 export const metadata: Metadata = {
   title: "İşlem Rehberi ve Ön Bilgilendirme | Vixrex",
@@ -36,17 +37,7 @@ const SOZLESME_ADIMLARI = [
   },
 ];
 
-const KUNYE_SATIRLARI = [
-  ["Hizmet sağlayıcı unvanı", "Furkan Aksakal — Aksakal Ticaret (Gerçek kişi ticari işletmesi)"],
-  ["Vergi dairesi ve vergi no", "Ümraniye Vergi Dairesi · 0340472476"],
-  ["Merkez ve tebligat adresi", "Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul"],
-  ["E-posta ve telefon", "destek@vixrex.com · 0542 180 25 73"],
-  ["Uluslararası sicil ve ETBİS", "D-U-N-S: 751147069 · ETBİS Kayıtlı (vixrex.com)"],
-  [
-    "Hizmetin hukuki niteliği",
-    "İşletmelere yönelik dijital vitrin yazılım hizmeti (B2B SaaS). Vixrex elektronik ticaret pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir.",
-  ],
-] as const;
+const KUNYE_SATIRLARI = kunyeSatirlari();
 
 export default function IslemRehberiPage() {
   return (
@@ -73,7 +64,7 @@ export default function IslemRehberiPage() {
             1. Hizmet Sağlayıcı Künyesi
           </h2>
           <dl className="mt-4 divide-y divide-lp-border overflow-hidden rounded-2xl border border-lp-border bg-lp-surface">
-            {KUNYE_SATIRLARI.map(([etiket, deger]) => (
+            {KUNYE_SATIRLARI.map(({ etiket, deger }) => (
               <div key={etiket} className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:gap-4">
                 <dt className="text-[13px] font-black uppercase tracking-wide text-lp-muted sm:w-52 sm:shrink-0">
                   {etiket}
@@ -167,7 +158,9 @@ export default function IslemRehberiPage() {
             6563 sayılı Kanun ve ilgili yönetmelik uyarınca 3 yıl, vergi
             mevzuatı kapsamındaki kayıtlar 5 yıl, Türk Ticaret Kanunu
             kapsamındaki ticari defter ve belgeler ise 10 yıl süreyle güvenli
-            elektronik ortamda saklanır.
+            elektronik ortamda saklanır. 5651 sayılı Kanun m. 5/3 uyarınca yer
+            sağlayıcı trafik bilgileri ise 1 yıldan az ve 2 yıldan fazla olmamak
+            üzere 24 ay süreyle, bütünlüğü korunarak saklanır.
           </p>
 
           <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">

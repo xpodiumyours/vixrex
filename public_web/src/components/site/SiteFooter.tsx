@@ -3,6 +3,7 @@ import { blogYayindaMi } from "@/data/blogYazilari";
 import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
 import { CookiePreferencesButton } from "@/components/cookie-consent/CookiePreferencesButton";
 import { GOOGLE_PLAY_APP_URL } from "@/lib/jsonLd";
+import { altbilgiKunyeOzeti } from "@/lib/resmiKunye";
 
 export function SiteFooter() {
   return (
@@ -22,6 +23,9 @@ export function SiteFooter() {
           >
             destek@vixrex.com
           </a>
+        </p>
+        <p className="max-w-[760px] text-[12px] leading-relaxed text-lp-muted">
+          {altbilgiKunyeOzeti()}
         </p>
 
         <nav

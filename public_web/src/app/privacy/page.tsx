@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { resmiKayitOzeti } from '@/lib/resmiKunye';
 
 export const metadata: Metadata = {
   title: 'Gizlilik Politikası ve KVKK Aydınlatma Metni | Vixrex',
@@ -25,7 +26,7 @@ export default function PrivacyPage() {
       <h2>1. Veri Sorumlusu</h2>
       <p>
         <strong>Veri sorumlusu:</strong> Furkan Aksakal (Aksakal Ticaret — gerçek kişi ticari işletmesi)<br />
-        Vixrex dijital vitrin yazılım hizmeti (B2B SaaS platformu; pazaryeri veya perakende satıcı değildir · D-U-N-S: 751147069 · ETBİS Kayıtlı) bu işletme tarafından sunulmaktadır.<br />
+        Vixrex dijital vitrin yazılım hizmeti (B2B SaaS platformu; pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir · {resmiKayitOzeti()}) bu işletme tarafından sunulmaktadır.<br />
         Adres: Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul<br />
         Vergi Dairesi ve Vergi No: Ümraniye Vergi Dairesi · 0340472476<br />
         E-posta: <a href="mailto:destek@vixrex.com">destek@vixrex.com</a><br />
@@ -88,7 +89,7 @@ export default function PrivacyPage() {
 
       <h2>5. Veri Saklama Süreleri ve Silme</h2>
       <p>
-        Kalıcı hesaba bağlanmamış ücretsiz deneme vitrinleri <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları <strong>12 ay</strong>, vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
+        Kalıcı hesaba bağlanmamış ücretsiz deneme vitrinleri <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları ile 5651 sayılı Kanun m. 5/3 kapsamındaki yer sağlayıcı trafik bilgileri 1 yıldan az ve 2 yıldan fazla olmamak üzere <strong>24 ay</strong> (bütünlüğü korunarak), vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
       </p>
       <p>
         Hesabınızı ve verilerinizi silmek için uygulama içindeki Hesap ve Veri Yönetimi ekranını kullanabilir,{" "}

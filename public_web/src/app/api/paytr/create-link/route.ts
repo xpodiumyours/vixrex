@@ -12,6 +12,7 @@ import {
   PAYTR_AYLIK_PREMIUM_KRUS,
   PAYTR_LINK_API_URL,
 } from "@/lib/paytr";
+import { trafikIzKaydet } from "@/lib/trafikIzKaydet";
 
 // "Premium ile yayınla" → PayTR ödeme linki üretir (spec PR #4).
 //
@@ -65,6 +66,94 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const admin = getSupabaseAdmin();
+  const { data: magaza, error: magazaHatasi } = await admin
+    .from("stores")
+    .select(
+      "privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash"
+    )
+    .eq("id", ownerSession.storeId)
+    .maybeSingle();
+
+  if (magazaHatasi) {
+    console.error("[paytr/create-link] stores lookup failed:", magazaHatasi.message);
+    return NextResponse.json(
+      { hata: "Vitrin doğrulanamadı. Lütfen tekrar dene." },
+      { status: 500 }
+    );
+  }
+
+  if (!magaza) {
+    return NextResponse.json({ hata: HATA_METNI.STORE_NOT_FOUND }, { status: 400 });
+  }
+
+  const magazaKaydi = magaza as {
+    privacy_notice_acknowledged: boolean | null;
+    privacy_notice_version: string | null;
+    privacy_notice_hash: string | null;
+    terms_accepted: boolean | null;
+    terms_version: string | null;
+    terms_hash: string | null;
+  };
+
+  if (
+    magazaKaydi.privacy_notice_acknowledged !== true ||
+    magazaKaydi.terms_accepted !== true
+  ) {
+    return NextResponse.json(
+      {
+        hata: "Ödeme başlatılmadan önce Aydınlatma Metni ve Kullanım Şartları onaylanmalıdır.",
+        kod: "LEGAL_ACCEPTANCE_REQUIRED",
+      },
+      { status: 422 }
+    );
+  }
+
+  const { data: aktifBelgeler, error: belgeHatasi } = await admin
+    .from("legal_documents")
+    .select("document_type, version, content_hash")
+    .eq("is_active", true)
+    .in("document_type", ["privacy", "terms"]);
+
+  if (belgeHatasi) {
+    console.error("[paytr/create-link] legal_documents lookup failed:", belgeHatasi.message);
+    return NextResponse.json(
+      { hata: "Yasal onay durumu şu an doğrulanamıyor. Lütfen daha sonra tekrar dene." },
+      { status: 503 }
+    );
+  }
+
+  const onayEskiMi = (Array.isArray(aktifBelgeler) ? aktifBelgeler : []).some((belge) => {
+    const kayit = belge as {
+      document_type?: string;
+      version?: string;
+      content_hash?: string;
+    };
+    if (kayit.document_type === "privacy") {
+      return (
+        magazaKaydi.privacy_notice_version !== kayit.version ||
+        magazaKaydi.privacy_notice_hash !== kayit.content_hash
+      );
+    }
+    if (kayit.document_type === "terms") {
+      return (
+        magazaKaydi.terms_version !== kayit.version ||
+        magazaKaydi.terms_hash !== kayit.content_hash
+      );
+    }
+    return false;
+  });
+
+  if (onayEskiMi) {
+    return NextResponse.json(
+      {
+        hata: "Sözleşme metinleri güncellenmiş. Ödeme öncesinde güncel Aydınlatma Metni ve Kullanım Şartları onaylanmalıdır.",
+        kod: "LEGAL_VERSION_STALE",
+      },
+      { status: 422 }
+    );
+  }
+
   // PayTR kimlikleri henüz tanımlı değilse dürüstçe söyle — numara Vercel
   // env'ine girilince bu rota hiç değişmeden çalışır.
   const env = paytrEnv();
@@ -79,7 +168,7 @@ export async function POST(request: NextRequest) {
 
   const callbackId = `vx_${randomUUID().replace(/-/g, "")}`;
 
-  const { error: siparisHatasi } = await getSupabaseAdmin().rpc(
+  const { error: siparisHatasi } = await admin.rpc(
     "create_premium_order",
     {
       p_store_id: ownerSession.storeId,
@@ -136,6 +225,18 @@ export async function POST(request: NextRequest) {
       { status: 502 }
     );
   }
+
+  await trafikIzKaydet(request, {
+    action: "paytr.order.created",
+    storeId: ownerSession.storeId,
+    ek: {
+      slug,
+      callbackId,
+      amountKurus: PAYTR_AYLIK_PREMIUM_KRUS,
+      termsVersion: magazaKaydi.terms_version,
+      privacyNoticeVersion: magazaKaydi.privacy_notice_version,
+    },
+  });
 
   return NextResponse.json({ tamam: true, link: paytrBody.link });
 }
