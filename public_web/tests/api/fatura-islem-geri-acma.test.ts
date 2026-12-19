@@ -284,6 +284,110 @@ describe("fatura-islem ucu", () => {
     expect((await PUT(istek([]))).status).toBe(422);
     expect((await PUT(istek([{ satirSirasi: -1, sahipDurumu: {} }]))).status).toBe(422);
   });
+
+  it("300 satırlık PUT kabul edilir ve RPC 100'lük üç dilime bölünür", async () => {
+    mocks.admin.mockReturnValue(sahteAdmin({}));
+    mocks.rpc.mockImplementation(async (ad: string, args: { p_updates: unknown[] }) =>
+      ad === "save_invoice_owner_state"
+        ? { data: { success: true, kaydedilen: args.p_updates.length }, error: null }
+        : { data: [{ allowed: true, retry_after_seconds: 0 }], error: null },
+    );
+    const satirlar = Array.from({ length: 300 }, (_, i) => ({
+      satirSirasi: i,
+      sahipDurumu: { satisFiyati: "10", stok: "1", stokOnaylandi: true, onayli: true },
+    }));
+
+    const cevap = await PUT(
+      new NextRequest("http://localhost/api/fatura-islem", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug: "deneme-vitrin", islemKimligi: ISLEM, satirlar }),
+      }),
+    );
+
+    expect(cevap.status).toBe(200);
+    expect((await cevap.json()).kaydedilen).toBe(300);
+    const rpcCagrilari = mocks.rpc.mock.calls.filter((c) => c[0] === "save_invoice_owner_state");
+    expect(rpcCagrilari).toHaveLength(3);
+    expect(rpcCagrilari.map((c) => (c[1] as { p_updates: unknown[] }).p_updates.length)).toEqual([100, 100, 100]);
+    expect((rpcCagrilari[2][1] as { p_updates: Array<{ satirSirasi: number }> }).p_updates[0].satirSirasi).toBe(200);
+  });
+
+  it("500 satır kabul, 501 satır reddedilir", async () => {
+    mocks.admin.mockReturnValue(sahteAdmin({}));
+    mocks.rpc.mockImplementation(async (ad: string, args: { p_updates: unknown[] }) =>
+      ad === "save_invoice_owner_state"
+        ? { data: { success: true, kaydedilen: args.p_updates.length }, error: null }
+        : { data: [{ allowed: true, retry_after_seconds: 0 }], error: null },
+    );
+    const istek = (n: number) =>
+      new NextRequest("http://localhost/api/fatura-islem", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          slug: "deneme-vitrin",
+          islemKimligi: ISLEM,
+          satirlar: Array.from({ length: n }, (_, i) => ({
+            satirSirasi: i,
+            sahipDurumu: { satisFiyati: "10", stok: "1", stokOnaylandi: true, onayli: true },
+          })),
+        }),
+      });
+
+    expect((await PUT(istek(500))).status).toBe(200);
+    expect((await PUT(istek(501))).status).toBe(422);
+  });
+
+  it("yinelenen satirSirasi 422 döner ve RPC çağrılmaz", async () => {
+    mocks.admin.mockReturnValue(sahteAdmin({}));
+    const cevap = await PUT(
+      new NextRequest("http://localhost/api/fatura-islem", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          slug: "deneme-vitrin",
+          islemKimligi: ISLEM,
+          satirlar: [
+            { satirSirasi: 0, sahipDurumu: { satisFiyati: "10", stok: "1", stokOnaylandi: true, onayli: true } },
+            { satirSirasi: 0, sahipDurumu: { satisFiyati: "20", stok: "1", stokOnaylandi: true, onayli: true } },
+          ],
+        }),
+      }),
+    );
+    expect(cevap.status).toBe(422);
+    expect(mocks.rpc).not.toHaveBeenCalledWith("save_invoice_owner_state", expect.anything());
+  });
+
+  it("ikinci RPC dilimi düşerse 500 döner ve kaydedilen/toplam bildirilir", async () => {
+    const hataSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.admin.mockReturnValue(sahteAdmin({}));
+    let cagri = 0;
+    mocks.rpc.mockImplementation(async (ad: string, args: { p_updates: unknown[] }) => {
+      if (ad !== "save_invoice_owner_state") {
+        return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
+      }
+      cagri += 1;
+      return cagri === 1
+        ? { data: { success: true, kaydedilen: args.p_updates.length }, error: null }
+        : { data: null, error: { message: "baglanti_koptu" } };
+    });
+    const satirlar = Array.from({ length: 150 }, (_, i) => ({
+      satirSirasi: i,
+      sahipDurumu: { satisFiyati: "10", stok: "1", stokOnaylandi: true, onayli: true },
+    }));
+
+    const cevap = await PUT(
+      new NextRequest("http://localhost/api/fatura-islem", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug: "deneme-vitrin", islemKimligi: ISLEM, satirlar }),
+      }),
+    );
+
+    expect(cevap.status).toBe(500);
+    expect((await cevap.json()).hata).toContain("100/150");
+    hataSpy.mockRestore();
+  });
 });
 
 describe("ürün yönetiminden faturaya dönme", () => {
