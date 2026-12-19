@@ -1086,7 +1086,6 @@ export function blogOnizlemeMi(): boolean {
   );
 }
 
-/** Taslak ve arşiv içerikleri dışarı sızdırmadan yeniden eskiye sıralar. */
 export function yayindakiYazilar(): YayindakiBlogYazisi[] {
   const kaynak = blogOnizlemeMi()
     ? BLOG_YAZILARI.filter((yazi) => yazi.durum !== "arsiv").map((yazi) => ({
