@@ -99,7 +99,7 @@ describe("vitrin görünüm kartelası", () => {
     const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
     expect(kart).toContain("Rafta Ayırt");
     expect(kart).toContain('aria-label="Seçenekleri gör"');
-    expect(kart).toContain('aria-label="Sepete ekle"');
+    expect(kart).toContain('aria-label="Ayırtma sepetine ekle"');
     expect(kart).toContain("productVariantCount(product.variants, metadata.templateKey) > 1");
     expect(kart).toContain("const matchingCartItems = cartItems.filter((item) => item.productSlug === productSlug);");
     expect(kart).toContain("const totalProductCartQty = matchingCartItems.reduce((acc, item) => acc + item.quantity, 0);");
@@ -267,7 +267,7 @@ describe("vitrin görünüm kartelası", () => {
     expect(html).toContain("54,60 ₺");
     expect(html).toContain("Kuaför");
     expect(html).toContain("Rafta Ayırt");
-    expect(html).toContain('aria-label="Sepete ekle"');
+    expect(html).toContain('aria-label="Ayırtma sepetine ekle"');
     expect(html).toContain("Hizmeti incele →");
     expect(html).toContain('aria-label="Seçenekleri gör"');
     expect(html).toContain("Tükendi");
@@ -342,7 +342,7 @@ describe("vitrin görünüm kartelası", () => {
 
     expect(yalnizHizmetHtml).toContain("Hizmeti incele →");
     expect(yalnizHizmetHtml).not.toContain('aria-label="WhatsApp&#x27;tan Sor"');
-    expect(yalnizHizmetHtml).not.toContain('aria-label="Sepete ekle"');
+    expect(yalnizHizmetHtml).not.toContain('aria-label="Ayırtma sepetine ekle"');
 
     const whatsappYokHtml = renderToStaticMarkup(
       createElement(ProductCatalog, {
@@ -394,7 +394,7 @@ describe("vitrin görünüm kartelası", () => {
     );
 
     expect(tekilHtml).toContain('<span class="truncate">Rafta Ayırt</span>');
-    expect(tekilHtml).toContain('aria-label="Sepete ekle"');
+    expect(tekilHtml).toContain('aria-label="Ayırtma sepetine ekle"');
     expect(tekilHtml).toContain("flex items-center gap-1.5 overflow-hidden");
     expect(tekilHtml).toContain("flex h-full w-full flex-col items-center justify-center");
 

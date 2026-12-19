@@ -282,21 +282,21 @@ export function buildWhatsappOrderUrl(
     fiyatsizSayisi > 0 ? ` (+ ${fiyatsizSayisi} ürün için fiyat sorulacak)` : "";
 
   const message = [
-    safeSummaryUrl ? `Sipariş özeti (görselli): ${safeSummaryUrl}` : null,
-    `Sipariş no: ${shortCode} · ${tarihSaat}`,
-    `Merhaba, ${cleanText(storeName, 120)} vitrininizden sipariş vermek istiyorum:`,
+    safeSummaryUrl ? `Rafta ayırtma özeti (görselli): ${safeSummaryUrl}` : null,
+    `Ayırtma kodu: ${shortCode} · ${tarihSaat}`,
+    `Merhaba, ${cleanText(storeName, 120)} vitrininizden mağazada yerinde incelemek üzere 2 saatliğine rafta ayırttığım ürünler:`,
     "",
     ...lines,
     "",
     `Toplam ürün adedi: ${cartTotalQuantity(items)}`,
     toplamTutar != null
-      ? `Toplam tutar: ${toplamTutar.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL${fiyatsizEk}`
+      ? `Toplam mağaza etiket tutarı: ${toplamTutar.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL${fiyatsizEk}`
       : fiyatsizSayisi > 0
-        ? `Toplam tutar: (${fiyatsizSayisi} ürün için fiyat sorulacak)`
+        ? `Toplam mağaza etiket tutarı: (${fiyatsizSayisi} ürün için fiyat sorulacak)`
         : null,
-    "Uygunluk ve teslimat bilgisini paylaşabilir misiniz?",
+    "Mağazanıza uğrayıp yerinde inceleyeceğim, rafta hazır tutabilir misiniz?",
     "",
-    "⚠️ Bu sipariş özeti vitrinden otomatik derlenmiştir. Fiyat, stok ve teslimat işletme teyidinden sonra kesinleşir.",
+    "⚠️ Bu liste çevrim içi sipariş veya mesafeli satış değildir; satın alma yalnızca fiziksel mağazada yüz yüze gerçekleşir.",
   ]
     .filter((satir): satir is string => satir !== null)
     .join("\n");

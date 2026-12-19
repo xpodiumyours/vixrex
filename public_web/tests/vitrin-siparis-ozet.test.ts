@@ -28,7 +28,7 @@ describe("WhatsApp sipariş özeti ve görsel önizleme linkleri", () => {
     );
     expect(url).toBeTruthy();
     const decoded = new URL(url!).searchParams.get("text") ?? "";
-    expect(decoded.startsWith(`Sipariş özeti (görselli): ${summaryUrl}`)).toBe(true);
+    expect(decoded.startsWith(`Rafta ayırtma özeti (görselli): ${summaryUrl}`)).toBe(true);
     expect(decoded).toContain("• 2 × Keten Midi Elbise");
   });
 

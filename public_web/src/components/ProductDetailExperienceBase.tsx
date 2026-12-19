@@ -407,7 +407,7 @@ export default function ProductDetailExperience({
                   cartEnabled={!isService && !tukendi}
                   cartDisabledReason={
                     isService
-                      ? "Hizmetler sipariş sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
+                      ? "Hizmetler rafta ayırtma sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
                       : tukendi
                         ? "Bu ürün şu anda tükendi."
                         : ""

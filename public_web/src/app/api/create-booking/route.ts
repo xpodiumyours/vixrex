@@ -17,12 +17,19 @@ import { verifyRecaptchaToken } from "@/lib/recaptchaServer";
 // değişmeden) çağırıyor. Flutter'ın doğrudan RPC çağrısı DOKUNULMADI —
 // bugünkü davranışı aynen korunuyor, bu yalnız web'in girdiği ek bir kapı.
 
+interface HoldBatchItemInput {
+  productSlug?: unknown;
+  variantKey?: unknown;
+  quantity?: unknown;
+}
+
 interface CreateBookingBody {
   kind?: unknown;
   storeSlug?: unknown;
   productSlug?: unknown;
   variantKey?: unknown;
   quantity?: unknown;
+  items?: unknown;
   customerName?: unknown;
   customerPhone?: unknown;
   customerNotes?: unknown;
@@ -86,6 +93,30 @@ async function checkProductHoldRateLimit(
   }
 }
 
+function normalizeBatchItems(
+  raw: unknown,
+): Array<{ productSlug: string; variantKey: string | null; quantity: number }> | null {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 5) {
+    return null;
+  }
+  const normalized: Array<{ productSlug: string; variantKey: string | null; quantity: number }> = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") return null;
+    const item = entry as HoldBatchItemInput;
+    const productSlug = typeof item.productSlug === "string" ? item.productSlug.trim() : "";
+    const variantRaw = typeof item.variantKey === "string" ? item.variantKey.trim() : "";
+    const variantKey = variantRaw && variantRaw !== "standart" ? variantRaw : null;
+    const rawQty = item.quantity === undefined ? 1 : item.quantity;
+    const quantity =
+      typeof rawQty === "number" && Number.isInteger(rawQty) && rawQty >= 1 && rawQty <= 10
+        ? rawQty
+        : null;
+    if (!productSlug || quantity === null) return null;
+    normalized.push({ productSlug, variantKey, quantity });
+  }
+  return normalized;
+}
+
 export async function POST(request: Request) {
   let body: CreateBookingBody;
   try {
@@ -94,17 +125,103 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: { message: "Geçersiz istek." } }, { status: 400 });
   }
 
-  if (body.kind !== undefined && body.kind !== "service" && body.kind !== "product_hold") {
+  if (
+    body.kind !== undefined &&
+    body.kind !== "service" &&
+    body.kind !== "product_hold" &&
+    body.kind !== "product_hold_batch"
+  ) {
     return NextResponse.json({ error: { message: "Geçersiz rezervasyon türü." } }, { status: 400 });
   }
 
-  const kind = body.kind === "product_hold" ? "product_hold" : "service";
+  const kind =
+    body.kind === "product_hold_batch"
+      ? "product_hold_batch"
+      : body.kind === "product_hold"
+        ? "product_hold"
+        : "service";
   const storeSlug = typeof body.storeSlug === "string" ? body.storeSlug.trim() : "";
   const customerName = typeof body.customerName === "string" ? body.customerName.trim() : "";
   const customerPhone = typeof body.customerPhone === "string" ? body.customerPhone.trim() : "";
   const customerNotes = typeof body.customerNotes === "string" ? body.customerNotes.trim() : "";
   const recaptchaToken =
     typeof body.recaptchaToken === "string" ? body.recaptchaToken.trim() : "";
+
+  if (kind === "product_hold_batch") {
+    const batchItems = normalizeBatchItems(body.items);
+    if (
+      !storeSlug ||
+      !customerName ||
+      !customerPhone ||
+      batchItems === null ||
+      customerName.length < 2 ||
+      customerName.length > 120 ||
+      customerPhone.length < 7 ||
+      customerPhone.length > 32 ||
+      customerNotes.length > 240
+    ) {
+      return NextResponse.json(
+        { error: { message: "Eksik veya geçersiz toplu ürün ayırtma bilgisi (tek seferde en fazla 5 farklı ürün)." } },
+        { status: 400 },
+      );
+    }
+
+    const recaptchaError = await verifyBookingRecaptcha(recaptchaToken);
+    if (recaptchaError) return recaptchaError;
+
+    const gate = await checkProductHoldRateLimit(request);
+    if ("response" in gate) return gate.response;
+
+    const holds: Array<{
+      productSlug: string;
+      variantKey: string | null;
+      token: string;
+      expires_at: string;
+    }> = [];
+
+    for (const item of batchItems) {
+      const { data, error } = await gate.admin.rpc("create_product_hold", {
+        p_store_slug: storeSlug,
+        p_product_slug: item.productSlug,
+        p_customer_name: customerName,
+        p_customer_phone: customerPhone,
+        p_customer_notes: customerNotes,
+        p_variant_key: item.variantKey,
+        p_quantity: item.quantity,
+      });
+
+      if (error) {
+        console.error("[create-booking] product_hold_batch RPC hatası:", error.message);
+        if (holds.length > 0) {
+          return NextResponse.json({
+            data: {
+              holds,
+              partialError: error.message,
+              failedProductSlug: item.productSlug,
+            },
+          });
+        }
+        const status = error.message.includes("STOCK_UNAVAILABLE")
+          ? 409
+          : error.message.includes("DAILY_LIMIT_EXCEEDED")
+            ? 429
+            : 400;
+        return NextResponse.json({ error: { message: error.message } }, { status });
+      }
+
+      const row = (data ?? {}) as { token?: string; expires_at?: string };
+      if (row.token) {
+        holds.push({
+          productSlug: item.productSlug,
+          variantKey: item.variantKey,
+          token: row.token,
+          expires_at: row.expires_at || "",
+        });
+      }
+    }
+
+    return NextResponse.json({ data: { holds } });
+  }
 
   if (kind === "product_hold") {
     const productSlug = typeof body.productSlug === "string" ? body.productSlug.trim() : "";

@@ -19,7 +19,7 @@ export function clampCartQuantity(
   return 1;
 }
 
-function holdErrorMessage(raw: string): string {
+export function holdErrorMessage(raw: string): string {
   if (raw.includes("VARIANT_REQUIRED")) {
     return "Lütfen önce beden seçin.";
   }
@@ -50,8 +50,6 @@ type SocialComment = {
 };
 
 type SocialState = {
-  like_count: number;
-  liked: boolean;
   comment_count: number;
   comments: SocialComment[];
 };
@@ -95,8 +93,6 @@ export default function ProductCommercePanel({
 }: ProductCommercePanelProps) {
   const { executeRecaptcha, hazirla } = useRecaptcha();
   const [social, setSocial] = useState<SocialState>({
-    like_count: 0,
-    liked: false,
     comment_count: 0,
     comments: [],
   });
@@ -138,8 +134,6 @@ export default function ProductCommercePanel({
       if (!active || error || !data) return;
       const value = data as Partial<SocialState>;
       setSocial({
-        like_count: Number(value.like_count) || 0,
-        liked: value.liked === true,
         comment_count: Number(value.comment_count) || 0,
         comments: Array.isArray(value.comments) ? (value.comments as SocialComment[]) : [],
       });
@@ -151,39 +145,6 @@ export default function ProductCommercePanel({
   }, [enabled, productSlug, storeSlug]);
 
   if (!enabled) return null;
-
-  async function toggleLike() {
-    if (busy) return;
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session || session.user.is_anonymous) {
-      setMessage("Beğenmek için Google ile giriş yapmalısın.");
-      return;
-    }
-
-    const sessionKey = ziyaretAnahtariniOkuyaUret();
-    setBusy(true);
-    setMessage("");
-    try {
-      const { data, error } = await supabase.rpc("toggle_product_like", {
-        p_store_slug: storeSlug,
-        p_product_slug: productSlug,
-        p_session_key: sessionKey,
-      });
-      if (error) throw error;
-      const value = (data ?? {}) as { liked?: boolean; like_count?: number };
-      setSocial((current) => ({
-        ...current,
-        liked: value.liked === true,
-        like_count: Number(value.like_count) || 0,
-      }));
-    } catch {
-      setMessage("Beğeni şu anda kaydedilemedi.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function submitComment() {
     const sessionKey = ziyaretAnahtariniOkuyaUret();
@@ -283,7 +244,7 @@ export default function ProductCommercePanel({
     const toplamAdet = kalem?.quantity ?? adet;
     setMessage("");
     setSepetTeyidi(
-      `${toplamAdet} adet sepette${priceAmount != null ? ` · ${tutarYazisi(toplamAdet * priceAmount)}` : ""}`,
+      `${toplamAdet} adet ayırtma sepetinde${priceAmount != null ? ` · ${tutarYazisi(toplamAdet * priceAmount)}` : ""} — diğer ürünlerle birlikte 2 saatliğine rafta ayırtabilirsin`,
     );
   }
 
@@ -405,19 +366,21 @@ export default function ProductCommercePanel({
           ) : null}
           <button
             type="button"
-            onClick={() => void addCart()}
+            onClick={openHoldForm}
             className={`mt-2 min-h-12 w-full rounded-xl px-4 text-sm font-extrabold ${vitrinGorunum.buton.ana}`}
           >
             {priceAmount != null
-              ? `Sepete ekle · ${tutarYazisi(priceAmount * adet)}`
-              : "Sepete ekle"}
+              ? `Adıma Ayırt (2 Saat) · ${tutarYazisi(priceAmount * adet)}`
+              : "Adıma Ayırt (2 Saat)"}
           </button>
           <button
             type="button"
-            onClick={openHoldForm}
+            onClick={() => void addCart()}
             className={`mt-2 min-h-10 w-full rounded-xl px-4 text-xs font-extrabold ${vitrinGorunum.buton.ikincil}`}
           >
-            Adıma Ayırt (2 Saat)
+            {priceAmount != null
+              ? `Ayırtma sepetine ekle · ${tutarYazisi(priceAmount * adet)}`
+              : "Ayırtma sepetine ekle"}
           </button>
           {activeVariantPrompt ? (
             <p role="alert" className="mt-2 text-center text-xs font-bold text-amber-300">
@@ -460,10 +423,10 @@ export default function ProductCommercePanel({
                 className="min-h-10 w-full rounded-lg border border-white/10 bg-slate-950 px-3 text-xs text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
               />
               <p className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[11px] leading-relaxed text-white/75">
-                <strong className="font-bold text-white/95">KVKK Bilgilendirmesi:</strong>{" "}
+                <strong className="font-bold text-white/95">KVKK ve Mağaza Ziyaret Notu:</strong>{" "}
                 Ad-soyad, telefon ve not bilgileriniz, veri sorumlusu{" "}
                 <strong className="font-semibold text-white/95">{storeName?.trim() || "ilgili vitrin işletmesi"}</strong>{" "}
-                adına ürünün 2 saat süreyle ayrılması amacıyla KVKK m. 5/2-c kapsamında Vixrex (veri işleyen — Aksakal Ticaret) altyapısında işlenir; açık takvimde yayınlanmaz.{" "}
+                adına ürünün 2 saat süreyle rafta ayrılması amacıyla KVKK m. 5/2-c kapsamında Vixrex (veri işleyen — Aksakal Ticaret) altyapısında işlenir; açık takvimde yayınlanmaz. Çevrim içi sipariş, ödeme veya kargo yoktur; satın alma yalnızca mağazada yüz yüze gerçekleşir.{" "}
                 <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-sky-300 underline">
                   KVKK Aydınlatma Metni
                 </Link>
@@ -512,23 +475,13 @@ export default function ProductCommercePanel({
           disabled
           className={`mt-4 w-full rounded-xl px-4 py-3 text-sm font-extrabold ${vitrinGorunum.buton.devreDisi}`}
         >
-          Sepete ekle
+          Adıma Ayırt (2 Saat)
         </button>
       )}
 
       {!cartEnabled && cartDisabledReason ? (
         <p className="mt-2 text-xs font-semibold leading-5 text-amber-200/80">{cartDisabledReason}</p>
       ) : null}
-
-      <button
-        type="button"
-        onClick={() => void toggleLike()}
-        disabled={busy}
-        aria-pressed={social.liked}
-        className={`mt-2 min-h-10 w-full rounded-xl px-4 text-xs font-extrabold disabled:opacity-60 ${vitrinGorunum.buton.ikincil}`}
-      >
-        {social.liked ? "♥ Beğendin" : "♡ Beğen"} · {social.like_count}
-      </button>
 
       <div className="mt-4 border-t border-white/10 pt-4">
         <div className="flex items-center justify-between gap-3">

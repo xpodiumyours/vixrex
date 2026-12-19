@@ -18,7 +18,6 @@ import { hizliSecenekEtiketi } from "@/lib/vixrexMesajlari";
 import { VitrinKarti, type PremiumBilgisi } from "./VitrinKarti";
 import { MascotFab } from "@/components/landing/MascotFab";
 
-const FAVORI_ANAHTARI = "favorite_stores";
 const KATEGORI_GRUPLARI = new Map(
   BUSINESS_CATEGORIES.map((kategori) => [kategori.id, kategori.templateGroup])
 );
@@ -48,8 +47,6 @@ export function KesfetIcerik({
   const [grup, setGrup] = useState<BusinessTemplateGroup | undefined>(undefined);
   const [kategoriKimligi, setKategoriKimligi] = useState<string | null>(ilkKategoriKimligi);
   const [sadeceKiralikAktif, setSadeceKiralikAktif] = useState(sadeceKiralik);
-  const [sadeceFavoriler, setSadeceFavoriler] = useState(false);
-  const [favoriAdlari, setFavoriAdlari] = useState<string[]>([]);
   const [sadeceYakinim, setSadeceYakinim] = useState(false);
   const [yakinVitrinler, setYakinVitrinler] = useState<KesfetVitrini[] | null>(null);
   const [konumYukleniyor, setKonumYukleniyor] = useState(false);
@@ -84,22 +81,6 @@ export function KesfetIcerik({
     let iptal = false;
     async function tarayiciDurumunuGetir() {
       await Promise.resolve();
-      let kayitliFavoriler: string[] = [];
-      try {
-        const kayitli = localStorage.getItem(FAVORI_ANAHTARI);
-        if (kayitli) {
-          const cozulmus = JSON.parse(kayitli);
-          if (Array.isArray(cozulmus)) {
-            kayitliFavoriler = cozulmus.filter(
-              (ad): ad is string => typeof ad === "string"
-            );
-          }
-        }
-      } catch {
-        kayitliFavoriler = [];
-      }
-      if (!iptal) setFavoriAdlari(kayitliFavoriler);
-
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -142,8 +123,6 @@ export function KesfetIcerik({
         sorgu,
         grup,
         kategoriKimligi,
-        sadeceFavoriler,
-        favoriAdlari,
         sadeceKiralik: sadeceKiralikAktif,
       },
       KATEGORI_GRUPLARI
@@ -161,8 +140,6 @@ export function KesfetIcerik({
     sorgu,
     grup,
     kategoriKimligi,
-    sadeceFavoriler,
-    favoriAdlari,
     sadeceKiralikAktif,
     sahipSlug,
   ]);
@@ -222,25 +199,10 @@ export function KesfetIcerik({
     );
   }
 
-  const favoriyiDegistir = useMemo(() => (ad: string) => {
-    setFavoriAdlari((onceki) => {
-      const sonraki = onceki.includes(ad)
-        ? onceki.filter((kayitliAd) => kayitliAd !== ad)
-        : [...onceki, ad];
-      try {
-        localStorage.setItem(FAVORI_ANAHTARI, JSON.stringify(sonraki));
-      } catch {
-        // Tarayıcı depolaması kapalıysa ekran durumu yine çalışmaya devam eder.
-      }
-      return sonraki;
-    });
-  }, []);
-
   function filtreleriTemizle() {
     setSorgu("");
     setGrup(undefined);
     setKategoriKimligi(null);
-    setSadeceFavoriler(false);
     setSadeceYakinim(false);
     setYakinVitrinler(null);
     setKonumHatasi(null);
@@ -260,7 +222,6 @@ export function KesfetIcerik({
     sorgu.trim() ||
       grup !== undefined ||
       kategoriKimligi ||
-      sadeceFavoriler ||
       sadeceYakinim
   );
   const gosterilenBaslik = sadeceKiralikAktif
@@ -323,23 +284,6 @@ export function KesfetIcerik({
                   </button>
                 ) : null}
               </div>
-
-              <button
-                type="button"
-                aria-label="Favorilerim"
-                title="Favorilerim"
-                aria-pressed={sadeceFavoriler}
-                onClick={() => setSadeceFavoriler((deger) => !deger)}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
-                  sadeceFavoriler
-                    ? "bg-lp-primary/15 text-red-400"
-                    : "bg-white/[0.04] text-lp-muted hover:bg-white/[0.09] hover:text-lp-text"
-                }`}
-              >
-                <svg width="17" height="17" viewBox="0 0 24 24" fill={sadeceFavoriler ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M12 21s-6.5-4.2-8.2-8.2A5.2 5.2 0 0 1 12 5.2a5.2 5.2 0 0 1 8.2 7.6C18.5 16.8 12 21 12 21z" />
-                </svg>
-              </button>
 
               <button
                 type="button"
@@ -417,34 +361,28 @@ export function KesfetIcerik({
               <path d="M8 20v-6h8v6" />
             </svg>
             <p className="mt-3 text-[15px] font-black text-lp-text">
-              {sadeceFavoriler
-                ? "Favorilere ekli vitrin yok"
-                : sadeceYakinim
-                  ? "Yakınınızda kayıtlı vitrin yok"
-                  : "Aramanızla eşleşen vitrin yok"}
+              {sadeceYakinim
+                ? "Yakınınızda kayıtlı vitrin yok"
+                : "Aramanızla eşleşen vitrin yok"}
             </p>
             <p className="mt-2 text-[13px] font-semibold text-lp-muted">
-              {sadeceFavoriler
-                ? "Beğendiğiniz vitrinleri kalp simgesiyle kaydedin."
-                : sadeceYakinim
-                  ? "Yakın çevrenizde konumu eklenmiş yayında vitrin bulunamadı."
-                  : "Farklı bir kelime deneyin veya filtreleri temizleyin."}
+              {sadeceYakinim
+                ? "Yakın çevrenizde konumu eklenmiş yayında vitrin bulunamadı."
+                : "Farklı bir kelime deneyin veya filtreleri temizleyin."}
             </p>
             <button
               type="button"
               onClick={
-                sadeceFavoriler
-                  ? () => setSadeceFavoriler(false)
-                  : sadeceYakinim
-                    ? () => {
-                        setSadeceYakinim(false);
-                        setYakinVitrinler(null);
-                      }
-                    : filtreleriTemizle
+                sadeceYakinim
+                  ? () => {
+                      setSadeceYakinim(false);
+                      setYakinVitrinler(null);
+                    }
+                  : filtreleriTemizle
               }
               className="mt-4 min-h-11 rounded-xl border border-lp-border bg-lp-surface-soft px-4 text-[12px] font-black text-lp-text-alt hover:bg-lp-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary"
             >
-              {sadeceFavoriler || sadeceYakinim ? "Tüm vitrinleri gör" : "Filtreleri temizle"}
+              {sadeceYakinim ? "Tüm vitrinleri gör" : "Filtreleri temizle"}
             </button>
           </div>
         ) : (
@@ -460,8 +398,6 @@ export function KesfetIcerik({
               >
                 <VitrinKarti
                   vitrin={vitrin}
-                  favoriMi={favoriAdlari.includes(vitrin.ad)}
-                  favoriyiDegistir={favoriyiDegistir}
                   sahipMi={sahipSlug === vitrin.slug}
                   premium={sahipSlug === vitrin.slug ? premium : null}
                 />

@@ -58,14 +58,10 @@ function kapakGorseliIzinliMi(kapakUrl: string | null): boolean {
 
 function VitrinKartiIci({
   vitrin,
-  favoriMi = false,
-  favoriyiDegistir,
   sahipMi = false,
   premium = null,
 }: {
   vitrin: KesfetVitrini;
-  favoriMi?: boolean;
-  favoriyiDegistir?: (ad: string) => void;
   sahipMi?: boolean;
   premium?: PremiumBilgisi | null;
 }) {
@@ -152,19 +148,6 @@ function VitrinKartiIci({
             </span>
           ) : null}
 
-          {favoriyiDegistir ? (
-            <button
-              type="button"
-              onClick={() => favoriyiDegistir(vitrin.ad)}
-              aria-label={favoriMi ? `${vitrin.ad} favorilerden çıkar` : `${vitrin.ad} favorilere ekle`}
-              aria-pressed={favoriMi}
-              className="kesfet-glass absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-full border-white/25! bg-[#050C1C]/70 text-white backdrop-blur-md transition-all hover:bg-[#050C1C]/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill={favoriMi ? "#ff5252" : "none"} stroke={favoriMi ? "#ff5252" : "currentColor"} strokeWidth="1.8" aria-hidden="true">
-                <path d="M12 21s-6.5-4.2-8.2-8.2A5.2 5.2 0 0 1 12 5.2a5.2 5.2 0 0 1 8.2 7.6C18.5 16.8 12 21 12 21z" />
-              </svg>
-            </button>
-          ) : null}
         </div>
 
         <div className="flex flex-1 flex-col justify-between gap-3 p-4">

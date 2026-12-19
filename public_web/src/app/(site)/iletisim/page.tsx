@@ -121,8 +121,8 @@ export default function IletisimPage() {
               ["Telefon", "0542 180 25 73"],
               ["E-posta", "destek@vixrex.com"],
               [
-                "Hizmet niteliği ve NACE",
-                "Dijital vitrin yazılım hizmeti (SaaS platformu; pazaryeri veya satıcı değildir) — Vergi levhası NACE kodu: 479114",
+                "Hizmet niteliği ve kayıt",
+                "Dijital vitrin yazılım hizmeti (B2B SaaS platformu; pazaryeri veya perakende satıcı değildir) · D-U-N-S: 751147069 · ETBİS Kayıtlı",
               ],
             ].map(([etiket, deger]) => (
               <div key={etiket} className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:gap-4">
@@ -138,6 +138,10 @@ export default function IletisimPage() {
             Platform hakkında daha fazla bilgi için{" "}
             <Link href="/hakkimizda" className="font-black text-lp-primary hover:underline">
               Hakkımızda
+            </Link>
+            ,{" "}
+            <Link href="/islem-rehberi" className="font-black text-lp-primary hover:underline">
+              İşlem Rehberi
             </Link>
             ,{" "}
             <Link href="/privacy" className="font-black text-lp-primary hover:underline">

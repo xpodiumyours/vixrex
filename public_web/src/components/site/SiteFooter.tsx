@@ -74,6 +74,12 @@ export function SiteFooter() {
           </Link>
           <CookiePreferencesButton />
           <Link
+            href="/islem-rehberi"
+            className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
+          >
+            İşlem Rehberi
+          </Link>
+          <Link
             href="/legal/terms"
             className="px-3 py-2 text-[13px] font-extrabold text-lp-muted transition-colors hover:text-lp-text-alt"
           >

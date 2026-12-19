@@ -46,14 +46,14 @@ describe("Vitrin sepeti", () => {
     );
     const parsed = new URL(url!);
     const text = parsed.searchParams.get("text") || "";
-    expect(text).toContain("Sipariş no: #VX-AB12 · ");
+    expect(text).toContain("Ayırtma kodu: #VX-AB12 · ");
     expect(text).toContain("Aymira Butik");
     expect(text).toContain("2 × Siyah Tişört");
     expect(text).toContain("Beden: M, Renk: Siyah");
     expect(text).toContain("Toplam ürün adedi: 2");
-    expect(text).toContain("Toplam tutar: 998 TL");
+    expect(text).toContain("Toplam mağaza etiket tutarı: 998 TL");
     expect(text).toContain(
-      "⚠️ Bu sipariş özeti vitrinden otomatik derlenmiştir. Fiyat, stok ve teslimat işletme teyidinden sonra kesinleşir.",
+      "⚠️ Bu liste çevrim içi sipariş veya mesafeli satış değildir; satın alma yalnızca fiziksel mağazada yüz yüze gerçekleşir.",
     );
   });
 
@@ -98,7 +98,7 @@ describe("Vitrin sepeti", () => {
       fiyatsiz,
     ]);
     const text = new URL(url!).searchParams.get("text") || "";
-    expect(text).toContain("Toplam tutar: 998 TL (+ 1 ürün için fiyat sorulacak)");
+    expect(text).toContain("Toplam mağaza etiket tutarı: 998 TL (+ 1 ürün için fiyat sorulacak)");
   });
 
   it("stok tavanının üzerinde adet oluşturmaz", () => {
