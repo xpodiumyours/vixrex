@@ -181,9 +181,10 @@ class FaturaIslemServisi {
       baslangic < satirlar.length;
       baslangic += parcaSiniri
     ) {
-      final bitis = baslangic + parcaSiniri > satirlar.length
-          ? satirlar.length
-          : baslangic + parcaSiniri;
+      final bitis =
+          baslangic + parcaSiniri > satirlar.length
+              ? satirlar.length
+              : baslangic + parcaSiniri;
       final parca = satirlar.sublist(baslangic, bitis);
       final sonuc = await _istek(
         'PUT',
@@ -195,9 +196,7 @@ class FaturaIslemServisi {
       if (sonuc.isFailure) return sonuc;
       sonYanit = sonuc.data;
       final kaydedilen = sonYanit?['kaydedilen'];
-      toplamKaydedilen += kaydedilen is num
-          ? kaydedilen.toInt()
-          : parca.length;
+      toplamKaydedilen += kaydedilen is num ? kaydedilen.toInt() : parca.length;
     }
     if (satirlar.isEmpty) {
       return _istek(
