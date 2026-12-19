@@ -489,7 +489,7 @@ export const EsnafUrunSatiri = memo(function EsnafUrunSatiri(props: EsnafUrunSat
                       ) : null}
                     </div>
                   ) : (
-                    <div className="w-full border-b border-[var(--owner-border)]/60 bg-[var(--owner-bg-soft)] px-4 py-3">
+                    <div className="min-h-[72px] w-full border-b border-[var(--owner-border)]/60 bg-[var(--owner-bg-soft)] px-4 py-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 text-xs text-[var(--owner-muted)]">
