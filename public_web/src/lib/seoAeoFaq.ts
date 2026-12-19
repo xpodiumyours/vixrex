@@ -1,4 +1,4 @@
-﻿export type AeoFaqItem = {
+export type AeoFaqItem = {
   question: string;
   answer: string;
 };
@@ -93,16 +93,16 @@ export function buildProductAeoFaqItems(input: ProductAeoFaqInput): AeoFaqItem[]
     });
   }
 
-  if (productName && storeName) {
+  if (productName && storeName && !input.isService) {
     const durum = input.isOutOfStock
       ? "şu an tükendi görünüyor"
       : "şu an stokta görünüyor";
     const ayirtma =
-      !input.isService && input.cartEnabled && !input.isOutOfStock
+      input.cartEnabled && !input.isOutOfStock
         ? " Mağaza sayfasından 2 saatliğine rafta ayırtma talebi oluşturulabilir."
         : "";
     const secenekler =
-      !input.isService && input.variantLabels.length > 0
+      input.variantLabels.length > 0
         ? ` Seçilebilir seçenekler: ${input.variantLabels.join(", ")}.`
         : "";
     items.push({

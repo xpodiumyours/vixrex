@@ -126,6 +126,26 @@ describe("buildProductAeoFaqItems", () => {
 
     expect(items).toEqual([]);
   });
+
+  it("hizmet urununde stok ve rafta ayirtma sorusu uretmez", () => {
+    const items = buildProductAeoFaqItems({
+      productName: "Cilt Bakımı",
+      storeName: "Luna Güzellik",
+      priceText: "750 TL",
+      isService: true,
+      isOutOfStock: false,
+      cartEnabled: false,
+      variantLabels: [],
+      addressText: "Moda, Kadıköy",
+      mapsUrl: null,
+    });
+
+    expect(items.map((item) => item.question)).toEqual([
+      "Cilt Bakımı hangi mağazada satılıyor ve fiyatı nedir?",
+      "Luna Güzellik mağazasının adresi ve konumu nedir?",
+    ]);
+    expect(items.some((item) => item.answer.includes("rafta ayırtma"))).toBe(false);
+  });
 });
 
 describe("buildYerelMarkaAeoFaqItems", () => {
