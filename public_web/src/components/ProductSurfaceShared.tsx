@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type {
   ProductQuickFact,
   ProductVariantOptionGroup,
@@ -121,24 +121,26 @@ export function ProductLocationPanel({
     });
 
   return (
-    <div className="mt-5 rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-500/10 to-cyan-500/5 p-4">
+    <div className="mt-4 rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-500/10 to-cyan-500/5 px-3.5 py-3">
       <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-500/15">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500/15">
           <MapPinIcon className="h-4 w-4 text-blue-300" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
           {region ? (
-            <div>
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-blue-300">
-                {isService ? "Hizmet bölgesi" : "Ürün konumu / teslim bölgesi"}
-              </p>
-              <p className="mt-1 text-xs font-semibold leading-5 text-slate-200">{region}</p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-blue-300">
+                  {isService ? "Hizmet bölgesi" : "Ürün konumu / teslim bölgesi"}
+                </p>
+                <p className="mt-0.5 truncate text-xs font-semibold leading-5 text-slate-200">{region}</p>
+              </div>
               {regionMapUrl ? (
                 <a
                   href={regionMapUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1.5 inline-flex text-xs font-extrabold text-blue-400 hover:text-blue-300"
+                  className="inline-flex min-h-8 shrink-0 items-center text-xs font-extrabold text-blue-400 hover:text-blue-300"
                 >
                   Haritada ara →
                 </a>
@@ -146,26 +148,30 @@ export function ProductLocationPanel({
             </div>
           ) : null}
           {label || address ? (
-            <div className={region ? "mt-3 border-t border-white/10 pt-3" : ""}>
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                İşletme konumu
-              </p>
-              {label ? (
-                <p className="mt-1 text-xs font-semibold leading-5 text-slate-200">{label}</p>
-              ) : null}
-              {addressFarkli ? (
-                <p className="mt-1 text-xs font-semibold leading-5 text-slate-300">{address}</p>
-              ) : null}
-              {directionsUrl ? (
-                <a
-                  href={directionsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1.5 inline-flex text-xs font-extrabold text-blue-400 hover:text-blue-300"
-                >
-                  Yol tarifi →
-                </a>
-              ) : null}
+            <div className={region ? "mt-2 border-t border-white/10 pt-2" : ""}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                    İşletme konumu
+                  </p>
+                  {label ? (
+                    <p className="mt-0.5 truncate text-xs font-semibold leading-5 text-slate-200">{label}</p>
+                  ) : null}
+                  {addressFarkli ? (
+                    <p className="mt-0.5 truncate text-xs font-semibold leading-5 text-slate-300">{address}</p>
+                  ) : null}
+                </div>
+                {directionsUrl ? (
+                  <a
+                    href={directionsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-8 shrink-0 items-center text-xs font-extrabold text-blue-400 hover:text-blue-300"
+                  >
+                    Yol tarifi →
+                  </a>
+                ) : null}
+              </div>
             </div>
           ) : null}
           {!region && !label && !address ? (
@@ -244,6 +250,14 @@ export function ProductInfoBody({
   const Heading = heading;
   const marka = String(brand || "").trim();
   const stokDurumu = String(stockStatus || "").trim();
+  const [factsOpen, setFactsOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const visibleFacts = factsOpen || facts.length <= 4 ? facts : facts.slice(0, 4);
+  const hiddenFactsCount = Math.max(0, facts.length - 4);
+  const normalizedDescription = String(description || "").trim();
+  const descriptionIsLong = normalizedDescription.length > 180 || normalizedDescription.split("\n").length > 3;
+  const showDescriptionToggle = descriptionIsLong;
+  const descriptionClampClass = showDescriptionToggle && !descriptionOpen ? "line-clamp-3" : "";
 
   return (
     <>
@@ -372,24 +386,31 @@ export function ProductInfoBody({
       {children}
 
       {facts.length > 0 ? (
-        // Ozellikler ince satir listesi olarak cizilir: etiket solda, deger
-        // sagda. Onceki iki sutunlu kutu duzeni tek sayida bilgide yaninda
-        // bos hucre birakiyordu.
-        <dl className="mt-5 flex flex-col">
-          {facts.map((fact) => (
-            <div
-              key={fact.key}
-              className="flex items-baseline justify-between gap-4 border-b border-white/8 py-2 last:border-b-0"
+        <div className="mt-5">
+          <dl className="flex flex-col">
+            {visibleFacts.map((fact) => (
+              <div
+                key={fact.key}
+                className="flex items-baseline justify-between gap-4 border-b border-white/8 py-2 last:border-b-0"
+              >
+                <dt className="shrink-0 text-[11px] font-semibold text-slate-400">{fact.label}</dt>
+                <dd className="min-w-0 break-words text-right text-xs font-bold leading-5 text-slate-200">
+                  {fact.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {hiddenFactsCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setFactsOpen((current) => !current)}
+              className="mt-2 inline-flex min-h-8 items-center text-[11px] font-extrabold text-blue-300 hover:text-blue-200"
             >
-              <dt className="shrink-0 text-[11px] font-semibold text-slate-400">{fact.label}</dt>
-              <dd className="min-w-0 break-words text-right text-xs font-bold leading-5 text-slate-200">
-                {fact.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+              {factsOpen ? "Özellikleri gizle" : `Tüm özellikleri gör (+${hiddenFactsCount})`}
+            </button>
+          ) : null}
+        </div>
       ) : null}
-
 
       <ProductLocationPanel
         isService={isService}
@@ -399,14 +420,25 @@ export function ProductInfoBody({
         storeMapUrl={storeMapUrl}
       />
 
-      {description ? (
-        <p
-          className={`mt-5 whitespace-pre-wrap text-sm font-medium leading-6 text-slate-300 ${
-            clampDescription ? "line-clamp-3" : ""
-          }`}
-        >
-          {description}
-        </p>
+      {normalizedDescription ? (
+        <div className="mt-5">
+          <p
+            className={`whitespace-pre-wrap text-sm font-medium leading-6 text-slate-300 ${
+              showDescriptionToggle ? descriptionClampClass : clampDescription ? "line-clamp-3" : ""
+            }`}
+          >
+            {normalizedDescription}
+          </p>
+          {showDescriptionToggle ? (
+            <button
+              type="button"
+              onClick={() => setDescriptionOpen((current) => !current)}
+              className="mt-2 inline-flex min-h-8 items-center text-[11px] font-extrabold text-blue-300 hover:text-blue-200"
+            >
+              {descriptionOpen ? "Daralt" : "Devamını gör"}
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
     </>

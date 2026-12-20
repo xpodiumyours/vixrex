@@ -9,7 +9,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { TrackedWhatsAppLink } from "@/components/TrackedWhatsAppLink";
+
 import ProductCommercePanel from "@/components/ProductCommercePanel";
 import {
   ProductInfoBody,
@@ -252,14 +252,14 @@ export default function ProductDetailExperience({
   const hakSahibiHref = `/telif-bildirimi?kapsam=single_image&hedef=${encodeURIComponent(urunTamAdresi)}${markaTemiz ? `&marka=${encodeURIComponent(markaTemiz)}` : ""}`;
 
   return (
-    <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-4 py-6 text-[#F7FBFF] sm:px-6 sm:py-8">
+    <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-4 pb-20 pt-5 text-[#F7FBFF] sm:px-6 sm:pb-8 sm:pt-8">
       <section className="mx-auto w-full max-w-[1120px]">
-        <header className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#294D88]/55 bg-[#0B1730]/95 px-3.5 py-3 shadow-[0_14px_32px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:px-4">
+        <header className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#294D88]/55 bg-[#0B1730]/95 px-3 py-2 shadow-[0_14px_32px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:mb-5 sm:gap-3 sm:px-4 sm:py-3">
           <Link
             href={storeUrl}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF]"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF] sm:gap-2.5"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 text-sm font-extrabold text-[#57B7FF]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 text-sm font-extrabold text-[#57B7FF] sm:h-9 sm:w-9">
               {(storeName.trim().charAt(0) || "V").toLocaleUpperCase("tr-TR")}
             </span>
             <span className="min-w-0">
@@ -273,15 +273,15 @@ export default function ProductDetailExperience({
           </Link>
           <Link
             href={storeUrl}
-            className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#147DFF] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(20,125,255,0.65)] transition hover:bg-[#0B5FD7]"
+            className="inline-flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#147DFF] px-3 py-1.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(20,125,255,0.65)] transition hover:bg-[#0B5FD7] sm:min-h-9 sm:px-3.5"
           >
             ← Vitrine Dön
           </Link>
         </header>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)]">
-          <div className={`rounded-3xl ${vitrinGorunum.yuzey.panel} p-2.5`}>
-            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#0B1730] lg:max-h-[560px]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)] lg:gap-5">
+          <div className={`rounded-3xl ${vitrinGorunum.yuzey.panel} p-2 sm:p-2.5`}>
+            <div className="relative h-[250px] overflow-hidden rounded-2xl bg-[#0B1730] sm:h-[360px] lg:h-auto lg:aspect-[4/5] lg:max-h-[540px]">
               {currentImage ? (
                 <Image
                   src={currentImage}
@@ -298,13 +298,13 @@ export default function ProductDetailExperience({
               )}
             </div>
             {gallery.length > 1 ? (
-              <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
+              <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
                 {gallery.map((imageUrl, index) => (
                   <button
                     key={`${imageUrl}-${index}`}
                     type="button"
                     onClick={() => setImageIndex(index)}
-                    className={`relative h-16 w-14 shrink-0 overflow-hidden rounded-xl border bg-[#0B1730] transition ${
+                    className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border bg-[#0B1730] transition ${
                       index === imageIndex
                         ? "border-blue-400 ring-2 ring-blue-400/15"
                         : "border-white/10 opacity-70 hover:opacity-100"
@@ -315,7 +315,7 @@ export default function ProductDetailExperience({
                       src={imageUrl}
                       alt={`${gorselAlt} - ${index + 1}. fotoğraf`}
                       fill
-                      sizes="56px"
+                      sizes="48px"
                       className="object-contain p-1"
                     />
                   </button>
@@ -353,42 +353,6 @@ export default function ProductDetailExperience({
               storeMapUrl={storeMapUrl}
               description={product.description}
             >
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {selectedWhatsappUrl ? (
-                  <TrackedWhatsAppLink
-                    href={selectedWhatsappUrl}
-                    storeSlug={storeSlug}
-                    productSlug={productSlug}
-                    clickLocation="product_detail"
-                    onClick={(event) => {
-                      if (requiresVariantSelection) {
-                        event.preventDefault();
-                        triggerVariantSelectionWarning();
-                      }
-                    }}
-                    className={`flex min-h-12 items-center justify-center rounded-xl px-5 text-center text-sm font-extrabold ${vitrinGorunum.buton.whatsapp}`}
-                  >
-                    {isService ? "WhatsApp’tan hizmeti sor" : "WhatsApp’tan ürünü sor"}
-                  </TrackedWhatsAppLink>
-                ) : null}
-                {instagramUrl ? (
-                  <Link
-                    href={instagramUrl}
-                    className={`flex min-h-12 items-center justify-center rounded-xl px-5 text-center text-sm font-extrabold ${vitrinGorunum.buton.ikincil}`}
-                  >
-                    Instagram
-                  </Link>
-                ) : null}
-              </div>
-              {sourceUrl ? (
-                <Link
-                  href={sourceUrl}
-                  className="mt-2 flex min-h-11 items-center justify-center rounded-xl border border-white/10 px-5 text-center text-xs font-extrabold text-white/60"
-                >
-                  Kaynak paylaşımı
-                </Link>
-              ) : null}
-
               <div className="mt-3 border-t border-white/10 pt-3">
                 <ProductCommercePanel
                   storeSlug={storeSlug}
@@ -412,12 +376,29 @@ export default function ProductDetailExperience({
                         ? "Bu ürün şu anda tükendi."
                         : ""
                   }
+                  whatsappUrl={selectedWhatsappUrl}
+                  whatsappLabel={isService ? "WhatsApp’tan hizmeti sor" : "WhatsApp’tan ürünü sor"}
+                  whatsappClassName={vitrinGorunum.buton.whatsapp}
                 />
               </div>
+              {instagramUrl || sourceUrl ? (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] font-semibold text-white/45">
+                  {instagramUrl ? (
+                    <Link href={instagramUrl} className="inline-flex min-h-8 items-center underline-offset-2 hover:text-white/75 hover:underline">
+                      Instagram
+                    </Link>
+                  ) : null}
+                  {sourceUrl ? (
+                    <Link href={sourceUrl} className="inline-flex min-h-8 items-center underline-offset-2 hover:text-white/75 hover:underline">
+                      Kaynak paylaşımı
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
             </ProductInfoBody>
           </aside>
         </div>
-        <div className="mb-36 mt-6 flex flex-col items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-center text-[11px] text-slate-400 sm:mb-12 sm:flex-row sm:text-left">
+        <div className="mb-4 mt-5 flex flex-col items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-center text-[11px] text-slate-400 sm:mb-8 sm:flex-row sm:text-left">
           <p>{`Ürün fiyat, stok ve satış bilgileri ${storeName} işletmesine aittir; markalar kendi hak sahiplerinindir.`}</p>
           <Link href={hakSahibiHref} className="shrink-0 font-extrabold text-blue-400 transition hover:text-blue-300">
             Marka / Görsel Hak Sahibi Bildirimi →
