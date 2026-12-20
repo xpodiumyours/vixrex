@@ -397,7 +397,7 @@ export default function ProductQuickView({
                       ? "border-blue-400 ring-2 ring-blue-400/20"
                       : "border-white/10 opacity-70 hover:opacity-100"
                   }`}
-                  aria-label={`${index + 1}. ürün fotoğrafını göster`}
+                  aria-label={`${index + 1}. görseli göster`}
                 >
                   <Image
                     src={imageUrl}

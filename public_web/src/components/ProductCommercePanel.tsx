@@ -383,13 +383,15 @@ export default function ProductCommercePanel({
               Rafta Ayırt
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void addCart()}
-            className={`mt-2 min-h-10 w-full rounded-xl px-4 text-xs font-extrabold ${vitrinGorunum.buton.ikincil}`}
-          >
-            Ayırtma Sepetine Ekle
-          </button>
+          {!requiresVariantSelection ? (
+            <button
+              type="button"
+              onClick={() => { void addCartToList(); }}
+              className={`mt-2 min-h-10 w-full rounded-xl px-4 text-xs font-extrabold ${vitrinGorunum.buton.ikincil}`}
+            >
+              Ayırtma Sepetine Ekle
+            </button>
+          ) : null}
           {stokSinirinda && stockQuantity != null ? (
             <p className={`mt-1 text-center text-[11px] font-bold ${vitrinGorunum.durum.uyari}`}>
               Stok sınırı: en fazla {stockQuantity} adet

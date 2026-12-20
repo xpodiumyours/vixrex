@@ -168,7 +168,7 @@ export function ProductLocationPanel({
                     rel="noopener noreferrer"
                     className="inline-flex min-h-8 shrink-0 items-center text-xs font-extrabold text-blue-400 hover:text-blue-300"
                   >
-                    Yol tarifi →
+                    Yol Tarifi ↗
                   </a>
                 ) : null}
               </div>
@@ -432,7 +432,7 @@ export function ProductInfoBody({
                   rel="noopener noreferrer"
                   className="inline-flex min-h-8 shrink-0 items-center text-xs font-extrabold text-blue-400 hover:text-blue-300"
                 >
-                  Yol tarifi →
+                  Yol Tarifi ↗
                 </a>
               ) : null}
             </div>

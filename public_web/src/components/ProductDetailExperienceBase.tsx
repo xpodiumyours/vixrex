@@ -255,23 +255,38 @@ export default function ProductDetailExperience({
   return (
     <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-3 pb-16 pt-2.5 text-[#F7FBFF] sm:px-6 sm:pb-8 sm:pt-8">
       <section className="mx-auto w-full max-w-[1120px]">
-        <header className="mb-2.5 rounded-xl border border-[#294D88]/45 bg-[#0B1730]/95 px-3 py-2 shadow-[0_10px_24px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:mb-4 sm:rounded-2xl sm:px-4 sm:py-3">
+        <header className="mb-2.5 rounded-xl border border-[#294D88]/45 bg-[#0B1730]/95 px-3 py-2.5 shadow-[0_10px_24px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:mb-4 sm:rounded-2xl sm:px-4 sm:py-3">
           <div className="flex items-center justify-between gap-3">
             <Link
               href={storeUrl}
-              className="flex min-w-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF]"
+              className="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF]"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 text-[11px] font-extrabold text-[#57B7FF] sm:h-9 sm:w-9 sm:text-sm">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 text-[11px] font-extrabold text-[#57B7FF] sm:h-9 sm:w-9 sm:text-sm">
                 {(storeName.trim().charAt(0) || "V").toLocaleUpperCase("tr-TR")}
               </span>
-              <span className="min-w-0 truncate text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-[15px]">
-                {storeName}
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-[15px]">
+                  {storeName}
+                </span>
+                <span className="block truncate text-[10px] font-semibold text-[#A9BBDA] sm:text-[11px]">
+                  {storeLocationLabel || "Mağaza Vitrini"}
+                </span>
               </span>
             </Link>
-            <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 text-[10px] font-semibold text-[#A9BBDA]">
-              {kategoriEtiketi}
-            </span>
+            <Link
+              href={storeUrl}
+              className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold text-[#A9BBDA] transition hover:text-white"
+            >
+              Mağaza Vitrini
+            </Link>
           </div>
+          <nav aria-label="Ekmek kırıntısı" className="mt-2 flex min-w-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[10px] font-semibold text-slate-400 sm:text-[11px]">
+            <Link href={storeUrl} className="shrink-0 transition hover:text-white">{storeName}</Link>
+            <span aria-hidden="true" className="text-slate-600">/</span>
+            <span className="shrink-0">{kategoriEtiketi}</span>
+            <span aria-hidden="true" className="text-slate-600">/</span>
+            <span className="min-w-0 truncate text-slate-300">{product.name}</span>
+          </nav>
         </header>
 
         <div className="grid gap-2.5 sm:gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)] lg:gap-5">
