@@ -260,7 +260,8 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
     expect(html).toContain("Müşteriler vitrinimi nasıl görür?");
     expect(html).toContain("Randevu sistemi nasıl çalışır?");
     expect(html).toContain("Verilerimi nasıl silebilirim?");
-    expect(html).toContain("2 Saat Rafta Ayırt");
+    expect(html).toContain("Rafta Ayırt");
+    expect(html).not.toContain("2 Saat Rafta Ayırt");
     expect(html).toContain("mahallendeki müşteri");
     expect(html).not.toContain("Yakında");
     expect(html).toContain('href="/kvkk-basvuru-formu"');

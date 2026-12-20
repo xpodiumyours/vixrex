@@ -8,6 +8,7 @@ import { addToVitrinCart, cartItemKey } from "@/lib/vitrinCart";
 import { tutarYazisi } from "@/lib/productCardPresentation";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 import { useRecaptcha } from "@/components/recaptcha/RecaptchaProvider";
+import { TrackedWhatsAppLink } from "@/components/TrackedWhatsAppLink";
 
 export function clampCartQuantity(
   current: number,
@@ -71,6 +72,11 @@ interface ProductCommercePanelProps {
   cartEnabled?: boolean;
   cartDisabledReason?: string;
   enabled?: boolean;
+  whatsappUrl?: string | null;
+  whatsappLabel?: string;
+  whatsappClassName?: string;
+  showComments?: boolean;
+  bare?: boolean;
 }
 
 export default function ProductCommercePanel({
@@ -90,6 +96,11 @@ export default function ProductCommercePanel({
   cartEnabled = true,
   cartDisabledReason = "",
   enabled = true,
+  whatsappUrl = null,
+  whatsappLabel = "WhatsApp'tan sor",
+  whatsappClassName: _whatsappClassName,
+  showComments = true,
+  bare = false,
 }: ProductCommercePanelProps) {
   const { executeRecaptcha, hazirla } = useRecaptcha();
   const [social, setSocial] = useState<SocialState>({
@@ -109,6 +120,7 @@ export default function ProductCommercePanel({
   const [holdError, setHoldError] = useState("");
   const [holdSuccess, setHoldSuccess] = useState<{ token: string; expiresAt: string } | null>(null);
   const [variantPromptShown, setVariantPromptShown] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const variantSyncKey = `${selectedVariantId ?? ""}:${stockQuantity ?? ""}`;
   const [prevVariantSyncKey, setPrevVariantSyncKey] = useState(variantSyncKey);
   if (prevVariantSyncKey !== variantSyncKey) {
@@ -223,9 +235,8 @@ export default function ProductCommercePanel({
     return false;
   }
 
-  async function addCart() {
-    if (!ensureVariantSelected()) return;
-    if (!cartEnabled || stockQuantity === 0) return;
+  function addCartToList(): boolean {
+    if (!cartEnabled || stockQuantity === 0) return false;
     const variantKey = selectedVariantId?.trim() || selectedVariantText.trim() || "standart";
     const guncel = addToVitrinCart(storeSlug, {
       productSlug,
@@ -244,15 +255,17 @@ export default function ProductCommercePanel({
     const toplamAdet = kalem?.quantity ?? adet;
     setMessage("");
     setSepetTeyidi(
-      `${toplamAdet} adet ayırtma sepetinde${priceAmount != null ? ` · ${tutarYazisi(toplamAdet * priceAmount)}` : ""} — diğer ürünlerle birlikte 2 saatliğine rafta ayırtabilirsin`,
+      `${toplamAdet} adet Rafta Ayırtma Listesi'nde${priceAmount != null ? ` · ${tutarYazisi(toplamAdet * priceAmount)}` : ""}`,
     );
+    return true;
   }
 
-  function openHoldForm() {
+  function startHoldFlow() {
     if (!ensureVariantSelected()) return;
+    addCartToList();
     hazirla();
     setHoldError("");
-    setHoldFormOpen((current) => !current);
+    setHoldFormOpen(true);
   }
 
   async function submitHold(event: FormEvent<HTMLFormElement>) {
@@ -319,69 +332,69 @@ export default function ProductCommercePanel({
   }
 
   return (
-    <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3" aria-label="Ürün etkileşimleri">
+    <section className={bare ? "" : "mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3"} aria-label="Ürün etkileşimleri">
       {stockQuantity === 0 ? (
-        <button
-          type="button"
-          disabled
-          className={`mt-4 w-full rounded-xl py-3 text-sm font-extrabold ${vitrinGorunum.buton.devreDisi}`}
-        >
-          Tükendi
-        </button>
-      ) : cartEnabled ? (
-        <div className="mt-1">
-          <div className="flex items-center justify-between rounded-xl border border-blue-500/40 bg-blue-500/10 px-2 py-2">
-            <button
-              type="button"
-              onClick={() => setAdet((mevcut) => Math.max(1, mevcut - 1))}
-              aria-label="Adedi azalt"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-xl font-black text-white transition active:scale-90"
-            >
-              −
-            </button>
-            <span aria-live="polite" className="text-sm font-extrabold text-white">
-              {adet}
-            </span>
-            <button
-              type="button"
-              onClick={() => setAdet((mevcut) => mevcut + 1)}
-              disabled={stokSinirinda}
-              aria-label={stokSinirinda ? "Stok sınırına ulaşıldı" : "Adedi artır"}
-              title={
-                stokSinirinda && stockQuantity != null
-                  ? `Stokta ${stockQuantity} adet var`
-                  : undefined
-              }
-              className={`flex h-9 w-9 items-center justify-center rounded-lg text-xl font-black transition active:scale-90 ${
-                stokSinirinda ? "cursor-not-allowed text-white/25" : "text-white hover:bg-white/10"
-              }`}
-            >
-              +
-            </button>
-          </div>
-          {stokSinirinda && stockQuantity != null ? (
-            <p className={`mt-1 text-center text-[11px] font-bold ${vitrinGorunum.durum.uyari}`}>
-              Stok sınırı: en fazla {stockQuantity} adet
-            </p>
-          ) : null}
+        <div className="mt-2.5">
           <button
             type="button"
-            onClick={openHoldForm}
-            className={`mt-2 min-h-12 w-full rounded-xl px-4 text-sm font-extrabold ${vitrinGorunum.buton.ana}`}
+            disabled
+            className={`h-10 w-full rounded-xl px-4 text-xs font-extrabold sm:h-11 sm:text-sm ${vitrinGorunum.buton.devreDisi}`}
           >
-            {priceAmount != null
-              ? `Adıma Ayırt (2 Saat) · ${tutarYazisi(priceAmount * adet)}`
-              : "Adıma Ayırt (2 Saat)"}
+            Tükendi
           </button>
+        </div>
+      ) : cartEnabled ? (
+        <div className="mt-2.5">
+          <div className="flex items-center gap-2">
+            <div className="flex h-10 w-[112px] shrink-0 items-center justify-between rounded-xl border border-blue-500/35 bg-blue-500/10 px-1.5 sm:h-11">
+              <button
+                type="button"
+                onClick={() => setAdet((mevcut) => Math.max(1, mevcut - 1))}
+                aria-label="Adedi azalt"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-lg font-black text-white transition active:scale-90"
+              >
+                −
+              </button>
+              <span aria-live="polite" className="min-w-6 text-center text-sm font-extrabold text-white">
+                {adet}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAdet((mevcut) => mevcut + 1)}
+                disabled={stokSinirinda}
+                aria-label={stokSinirinda ? "Stok sınırına ulaşıldı" : "Adedi artır"}
+                title={
+                  stokSinirinda && stockQuantity != null
+                    ? `Stokta ${stockQuantity} adet var`
+                    : undefined
+                }
+                className={`flex h-8 w-8 items-center justify-center rounded-lg text-lg font-black transition active:scale-90 ${
+                  stokSinirinda ? "cursor-not-allowed text-white/25" : "text-white hover:bg-white/10"
+                }`}
+              >
+                +
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={startHoldFlow}
+              className={`h-10 min-w-0 flex-1 rounded-xl px-3 text-xs font-extrabold sm:h-11 sm:text-sm ${vitrinGorunum.buton.ana}`}
+            >
+              Rafta Ayırt
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => void addCart()}
             className={`mt-2 min-h-10 w-full rounded-xl px-4 text-xs font-extrabold ${vitrinGorunum.buton.ikincil}`}
           >
-            {priceAmount != null
-              ? `Ayırtma sepetine ekle · ${tutarYazisi(priceAmount * adet)}`
-              : "Ayırtma sepetine ekle"}
+            Ayırtma Sepetine Ekle
           </button>
+          {stokSinirinda && stockQuantity != null ? (
+            <p className={`mt-1 text-center text-[11px] font-bold ${vitrinGorunum.durum.uyari}`}>
+              Stok sınırı: en fazla {stockQuantity} adet
+            </p>
+          ) : null}
           {activeVariantPrompt ? (
             <p role="alert" className="mt-2 text-center text-xs font-bold text-amber-300">
               {activeVariantPrompt}
@@ -397,7 +410,7 @@ export default function ProductCommercePanel({
               onSubmit={(event) => void submitHold(event)}
               className="mt-3 space-y-2.5 rounded-xl border border-white/10 bg-slate-950/75 p-3"
             >
-              <div className="text-xs font-extrabold text-white">2 saatliğine ürün ayırt ({adet} adet)</div>
+              <div className="text-xs font-extrabold text-white">Ürünü rafta adına ayırt</div>
               <input
                 type="text"
                 value={holdName}
@@ -426,7 +439,7 @@ export default function ProductCommercePanel({
                 <strong className="font-bold text-white/95">KVKK ve Mağaza Ziyaret Notu:</strong>{" "}
                 Ad-soyad, telefon ve not bilgileriniz, veri sorumlusu{" "}
                 <strong className="font-semibold text-white/95">{storeName?.trim() || "ilgili vitrin işletmesi"}</strong>{" "}
-                adına ürünün 2 saat süreyle rafta ayrılması amacıyla KVKK m. 5/2-c kapsamında Vixrex (veri işleyen — Aksakal Ticaret) altyapısında işlenir; açık takvimde yayınlanmaz. Çevrim içi sipariş, ödeme veya kargo yoktur; satın alma yalnızca mağazada yüz yüze gerçekleşir.{" "}
+                adına ürünün mağazada yerinde incelemek üzere rafta ayrılması amacıyla KVKK m. 5/2-c kapsamında Vixrex (veri işleyen — Aksakal Ticaret) altyapısında işlenir; açık takvimde yayınlanmaz. Ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir. Çevrim içi sipariş, ödeme veya kargo yoktur; satın alma yalnızca mağazada yüz yüze gerçekleşir.{" "}
                 <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-sky-300 underline">
                   KVKK Aydınlatma Metni
                 </Link>
@@ -442,7 +455,7 @@ export default function ProductCommercePanel({
                   disabled={holdBusy}
                   className={`min-h-10 flex-1 rounded-lg px-3 text-xs font-extrabold disabled:opacity-55 ${vitrinGorunum.buton.ana}`}
                 >
-                  {holdBusy ? "Ayırtılıyor..." : "Ayırtmayı Onayla"}
+                  {holdBusy ? "Ayırtılıyor..." : "Rafta Ayırt"}
                 </button>
                 <button
                   type="button"
@@ -459,7 +472,7 @@ export default function ProductCommercePanel({
               role="status"
               className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200"
             >
-              <p className="font-bold">Ürün 2 saatliğine adına ayrıldı.</p>
+              <p className="font-bold">Ürün mağaza rafında adına ayrıldı. Ayırma süresi ve teslim detayını WhatsApp üzerinden işletmeyle netleştirebilirsin.</p>
               <Link
                 href={`/v/${storeSlug}/randevu/${holdSuccess.token}`}
                 className="mt-1 inline-flex font-extrabold text-emerald-300 underline"
@@ -470,79 +483,115 @@ export default function ProductCommercePanel({
           ) : null}
         </div>
       ) : (
-        <button
-          type="button"
-          disabled
-          className={`mt-4 w-full rounded-xl px-4 py-3 text-sm font-extrabold ${vitrinGorunum.buton.devreDisi}`}
-        >
-          Adıma Ayırt (2 Saat)
-        </button>
+        <div className="mt-2.5">
+          <button
+            type="button"
+            disabled
+            className={`h-10 w-full rounded-xl px-4 text-xs font-extrabold sm:h-11 sm:text-sm ${vitrinGorunum.buton.devreDisi}`}
+          >
+            Rafta Ayırt
+          </button>
+        </div>
       )}
+
+      {whatsappUrl ? (
+        <div className="mt-2 text-center">
+          <TrackedWhatsAppLink
+            href={whatsappUrl}
+            storeSlug={storeSlug}
+            productSlug={productSlug}
+            clickLocation="product_detail"
+            onClick={(event) => {
+              if (requiresVariantSelection) {
+                event.preventDefault();
+                ensureVariantSelected();
+              }
+            }}
+            className="inline-flex min-h-8 items-center text-[11px] font-semibold text-emerald-300/90 underline-offset-2 transition hover:text-emerald-200 hover:underline"
+          >
+            {whatsappLabel || "Mağazaya WhatsApp ile sor"} →
+          </TrackedWhatsAppLink>
+        </div>
+      ) : null}
 
       {!cartEnabled && cartDisabledReason ? (
         <p className="mt-2 text-xs font-semibold leading-5 text-amber-200/80">{cartDisabledReason}</p>
       ) : null}
 
-      <div className="mt-4 border-t border-white/10 pt-4">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-extrabold text-white">Yorumlar</h3>
-          <span className="text-xs font-bold text-white/40">{social.comment_count}</span>
-        </div>
+      {showComments ? (
+      <div className="mt-4 border-t border-white/10 pt-3">
+        <button
+          type="button"
+          onClick={() => setCommentsOpen((current) => !current)}
+          className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-1.5 text-left"
+          aria-expanded={commentsOpen}
+          aria-controls="urun-yorumlar-paneli"
+        >
+          <span className="text-xs font-extrabold text-white/85">
+            Yorumlar ({social.comment_count}) · {commentsOpen ? "Kapat" : "Yorum yaz / gör"}
+          </span>
+          <span className="text-[11px] font-bold text-white/45">{commentsOpen ? "▲" : "▼"}</span>
+        </button>
 
-        <div className="mt-3 flex gap-2">
-          <input
-            value={comment}
-            maxLength={500}
-            onChange={(event) => setComment(event.target.value)}
-            placeholder="Ürün hakkında yorum yaz"
-            className="min-h-11 w-0 min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
-          />
-          <button
-            type="button"
-            onClick={() => void submitComment()}
-            disabled={busy || comment.trim().length < 3}
-            className="min-h-11 rounded-xl border border-blue-500/30 px-4 text-xs font-extrabold text-blue-200 disabled:opacity-45"
-          >
-            Gönder
-          </button>
-        </div>
+        {commentsOpen ? (
+          <div id="urun-yorumlar-paneli" className="mt-2">
+            <div className="flex gap-2">
+              <input
+                value={comment}
+                maxLength={500}
+                onChange={(event) => setComment(event.target.value)}
+                placeholder="Ürün hakkında yorum yaz"
+                className="min-h-10 w-0 min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-950 px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
+              />
+              <button
+                type="button"
+                onClick={() => void submitComment()}
+                disabled={busy || comment.trim().length < 3}
+                className="min-h-10 rounded-xl border border-blue-500/30 px-4 text-xs font-extrabold text-blue-200 disabled:opacity-45"
+              >
+                Gönder
+              </button>
+            </div>
 
-        {message.includes("Google") ? (
-          <Link
-            href={`/giris?next=${encodeURIComponent(`/v/${storeSlug}/urun/${productSlug}`)}`}
-            className="mt-2 inline-flex text-xs font-extrabold text-blue-300 underline"
-          >
-            Google ile giriş yap
-          </Link>
-        ) : null}
+            {message.includes("Google") ? (
+              <Link
+                href={`/giris?next=${encodeURIComponent(`/v/${storeSlug}/urun/${productSlug}`)}`}
+                className="mt-2 inline-flex text-xs font-extrabold text-blue-300 underline"
+              >
+                Google ile giriş yap
+              </Link>
+            ) : null}
 
-        {social.comments.length > 0 ? (
-          <div className="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
-            {social.comments.map((item) => (
-              <article key={item.id} className="rounded-xl border border-white/8 bg-slate-950/55 px-3 py-2.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-extrabold text-white/55">{item.author_name}</div>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-white/80">{item.body}</p>
-                  </div>
-                  {item.can_delete ? (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void deleteComment(item.id)}
-                      className={`shrink-0 text-[10px] font-extrabold disabled:opacity-50 ${vitrinGorunum.baglanti.sessiz}`}
-                    >
-                      Sil
-                    </button>
-                  ) : null}
-                </div>
-              </article>
-            ))}
+            {social.comments.length > 0 ? (
+              <div className="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
+                {social.comments.map((item) => (
+                  <article key={item.id} className="rounded-xl border border-white/8 bg-slate-950/55 px-3 py-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-extrabold text-white/55">{item.author_name}</div>
+                        <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-white/80">{item.body}</p>
+                      </div>
+                      {item.can_delete ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void deleteComment(item.id)}
+                          className={`shrink-0 text-[10px] font-extrabold disabled:opacity-50 ${vitrinGorunum.baglanti.sessiz}`}
+                        >
+                          Sil
+                        </button>
+                      ) : null}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs font-medium text-white/40">Henüz yorum yok.</p>
+            )}
           </div>
-        ) : (
-          <p className="mt-3 text-xs font-medium text-white/40">Henüz yorum yok.</p>
-        )}
+        ) : null}
       </div>
+      ) : null}
 
       {message ? <p className="mt-3 text-xs font-semibold text-blue-200" role="status">{message}</p> : null}
     </section>

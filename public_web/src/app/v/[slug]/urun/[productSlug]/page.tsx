@@ -517,7 +517,7 @@ export default async function ProductDetailPage(props: PageProps) {
           {isService
             ? "Mağazada yerinde inceleme: hizmet mağazadan alınabilir."
             : stoktaMi
-              ? "Mağazada yerinde inceleme mümkün; rafta 2 saat ayırtma yapılabilir."
+              ? "Mağazada yerinde inceleme mümkün; rafta ayırtma yapılabilir."
               : "Mağazada yerinde inceleme mümkün; ürün stokta olmadığı için rafta ayırtma yapılamaz."}
         </p>
       </section>

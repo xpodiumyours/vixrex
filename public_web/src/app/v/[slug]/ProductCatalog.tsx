@@ -626,7 +626,7 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
             </button>
             <button
               type="button"
-              aria-label="Ayırtma sepetine ekle"
+              aria-label="Ayırtma Sepetine Ekle"
               title="2. veya 3. ürün olarak ayırtma sepetine ekle"
               onClick={(event) => {
                 event.preventDefault();

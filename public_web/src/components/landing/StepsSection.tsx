@@ -30,7 +30,7 @@ const ADIMLAR = [
     aciklama:
       "Mahallendeki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; doğrudan fiziksel dükkânına ulaşır.",
     maddeler: [
-      "2 Saat Rafta Ayırt ile hazır mağaza müşterisi",
+      "Rafta Ayırt ile hazır mağaza müşterisi",
       "WhatsApp tek tık beden ve stok teyidi",
       "Açık sokak adresi ve yol tarifi (%0 komisyon)",
     ],

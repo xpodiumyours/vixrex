@@ -42,7 +42,6 @@ export default async function BookingPage(props: PageProps) {
           storeSlug={data.store.slug}
           storeLogoUrl={data.store.logo_url}
           sectionLabel="Online Randevu"
-          primaryLabel="← Vitrine Dön"
         />
 
         <BookingWizardClient store={data.store} />

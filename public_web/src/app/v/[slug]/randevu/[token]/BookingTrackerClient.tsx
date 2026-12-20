@@ -262,14 +262,14 @@ export default function BookingTrackerClient({ initialAppointment, token }: Book
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#294D88]/55 bg-[#0B1730]/95 px-3.5 py-3 shadow-[0_14px_32px_-18px_rgba(5,11,26,0.9)]">
-        <div className="min-w-0 flex-1">
+        <Link href={`/v/${appointment.store_slug}`} className="min-w-0 flex-1 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF]">
           <p className="truncate text-sm font-extrabold text-[#F7FBFF]">
             {appointment.store_name}
           </p>
           <p className="truncate text-[11px] font-semibold text-[#A9BBDA]">
             Randevu Takibi
           </p>
-        </div>
+        </Link>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -279,12 +279,6 @@ export default function BookingTrackerClient({ initialAppointment, token }: Book
           >
             {loading ? "Güncelleniyor..." : "Yenile"}
           </button>
-          <Link
-            href={`/v/${appointment.store_slug}`}
-            className="inline-flex min-h-9 items-center justify-center rounded-xl bg-[#147DFF] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(20,125,255,0.65)] transition hover:bg-[#0B5FD7]"
-          >
-            ← Vitrine Dön
-          </Link>
         </div>
       </header>
 

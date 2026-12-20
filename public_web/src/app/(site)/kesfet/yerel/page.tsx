@@ -93,7 +93,7 @@ export default async function YerelRehberPage() {
         <p className="mt-3 max-w-[720px] text-[16px] leading-[1.5] text-lp-text-alt">
           Doğrulanmış ürün stoğu bulunan ilçeleri, markaları ve fiziksel esnaf
           mağazalarını tek yerde keşfedin. Ürünleri dükkânda yerinde inceleyip
-          teslim alabilir veya mağaza sayfasından 2 saatliğine rafta ayırtabilirsiniz.
+          teslim alabilir veya mağaza sayfasından mağazada yerinde incelemek üzere rafta ayırtabilirsiniz.
         </p>
 
         <aside

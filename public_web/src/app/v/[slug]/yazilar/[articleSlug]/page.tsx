@@ -246,7 +246,6 @@ export default async function ArticleDetailPage(props: PageProps) {
             sectionLabel="Mağaza Rehberi"
             secondaryHref={`/v/${article.store.slug}/yazilar`}
             secondaryLabel="Tüm Yazılar"
-            primaryLabel="← Vitrine Dön"
           />
 
           {coverImage && (

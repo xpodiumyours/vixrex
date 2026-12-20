@@ -103,7 +103,7 @@ function platformOzetiSatirlari(): string[] {
     "## Platform Özeti",
     "",
     `Vixrex (${buildSiteUrl("/")}), Türkiye'deki fiziksel esnaf ve işletmelerin mağaza vitrinlerini, güncel ürün stoklarını, açık adreslerini ve WhatsApp iletişimini tek bağlantıda yayınlayan dijital vitrin platformudur.`,
-    "Müşteriler ürünleri mahallesindeki fiziksel mağazada yerinde inceleyip teslim alabilir veya mağaza sayfasından 2 saatliğine rafta ayırtabilir.",
+    "Müşteriler ürünleri mahallesindeki fiziksel mağazada yerinde inceleyip teslim alabilir veya mağaza sayfasından mağazada yerinde incelemek üzere rafta ayırtabilir.",
     "Platform perakende satıştan komisyon almaz; alış fiyatı, VKN, TCKN, IBAN ve ETTN gibi ticari sırlar kesinlikle yayınlanmaz.",
     "",
     "### Temel Bağlantılar",
@@ -151,10 +151,10 @@ function stokDurumuMetni(stockStatus: string | null | undefined, stockQuantity: 
     return "Stokta yok";
   }
   const durum = String(stockStatus || "").trim().toLocaleLowerCase("tr-TR");
-  if (!durum) return "Stokta / 2 saat rafta ayırtılabilir";
+  if (!durum) return "Stokta / rafta ayırtılabilir";
   const yok = ["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out of stock", "unavailable", "siparişle", "siparisle", "ön sipariş", "on siparis"];
   if (yok.some((token) => durum.includes(token))) return "Stokta yok";
-  return "Stokta / 2 saat rafta ayırtılabilir";
+  return "Stokta / rafta ayırtılabilir";
 }
 
 function varyantMetni(variants: unknown): string {
@@ -420,7 +420,7 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
       const urunSlug = String(kayit.product.slug || "").trim();
       const urunLinki = buildSiteUrl(`/v/${storeSlug}/urun/${urunSlug}`);
       const gorsel = kayit.gorseller.join(" | ");
-      katalogSatirlari.push(`- ${urunAdi} | Marka: ${marka} | Kategori: ${kategoriAdi} | Perakende Satış Fiyatı: ${kayit.fiyat} | Stok / 2 Saat Rafta Ayırtma Durumu: ${stok} | Beden/Varyantlar: ${varyantlar} | Mağaza: ${magazaKonum} | Ürün Bağlantısı: ${urunLinki} | Ürün Görseli: ${gorsel}`);
+      katalogSatirlari.push(`- ${urunAdi} | Marka: ${marka} | Kategori: ${kategoriAdi} | Perakende Satış Fiyatı: ${kayit.fiyat} | Stok / Rafta Ayırtma Durumu: ${stok} | Beden/Varyantlar: ${varyantlar} | Mağaza: ${magazaKonum} | Ürün Bağlantısı: ${urunLinki} | Ürün Görseli: ${gorsel}`);
     }
     katalogSatirlari.push("");
   }

@@ -1,0 +1,70 @@
+﻿import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import ProductQuickViewBase from "../src/components/ProductQuickViewBase";
+
+vi.mock("@/components/recaptcha/RecaptchaProvider", () => ({
+  useRecaptcha: () => ({ executeRecaptcha: vi.fn(), hazirla: vi.fn() }),
+}));
+
+vi.mock("@/lib/supabase", () => ({
+  supabase: {
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+    auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) },
+  },
+}));
+
+const product = {
+  id: "p-1",
+  slug: "mavi-elbise",
+  name: "Mavi Elbise",
+  brand: "Vix Marka",
+  category: "Elbise",
+  priceAmount: 750,
+  stockQuantity: 5,
+  stockStatus: "Stokta",
+  imageUrls: ["https://cdn.vixrex.com/p/1.webp", "https://cdn.vixrex.com/p/2.webp"],
+  description: "Kisa aciklama",
+  metadata: { schemaVersion: 1, itemKind: "physical", templateKey: "generic" },
+  variants: [],
+};
+
+describe("kurumsal urun cekmecesi", () => {
+  it("sag slide-over yapisi, ust bar ve sabit alt aksiyonlari render eder", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductQuickViewBase, {
+        product,
+        images: product.imageUrls,
+        productUrl: "/v/butik/urun/mavi-elbise",
+        storeName: "Butik",
+        storeSlug: "butik",
+        storeDistrictName: "Kadıköy",
+        storeProvinceName: "İstanbul",
+        productSlug: "mavi-elbise",
+        whatsappBaseUrl: "https://wa.me/905551112233",
+        onClose: vi.fn(),
+      }),
+    );
+
+    expect(html).toContain('sm:justify-end');
+    expect(html).toContain('sm:w-[480px]');
+    expect(html).toContain('lg:w-[540px]');
+    expect(html).toContain('Ürün Sayfası');
+    expect(html).toContain('aria-label="Kapat"');
+    expect(html).toContain("h-[240px]");
+    expect(html).toContain("sm:h-[300px]");
+    expect(html).toContain("object-contain");
+    expect(html).toContain("bg-[#0B1730]");
+    expect(html).toContain('aria-label="Önceki görsel"');
+    expect(html).toContain('aria-label="Sonraki görsel"');
+    expect(html).toContain('mt-2.5 flex items-center gap-2 overflow-x-auto');
+    expect(html).toContain("Rafta Ayırt");
+    expect(html).toContain("Ayırtma Sepetine Ekle");
+    expect(html).toContain("Mağazaya WhatsApp ile sor");
+    expect(html).toContain("Kadıköy, İstanbul");
+    expect(html).toContain("Yol Tarifi");
+    expect(html).not.toContain("Yorumlar (0)");
+    expect(html).not.toContain("Vitrine Dön");
+    expect(html).not.toContain("2 saat");
+  });
+});

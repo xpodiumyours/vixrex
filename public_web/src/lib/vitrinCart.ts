@@ -284,7 +284,7 @@ export function buildWhatsappOrderUrl(
   const message = [
     safeSummaryUrl ? `Rafta ayırtma özeti (görselli): ${safeSummaryUrl}` : null,
     `Ayırtma kodu: ${shortCode} · ${tarihSaat}`,
-    `Merhaba, ${cleanText(storeName, 120)} vitrininizden mağazada yerinde incelemek üzere 2 saatliğine rafta ayırttığım ürünler:`,
+    `Merhaba, ${cleanText(storeName, 120)} vitrininizden mağazada yerinde incelemek üzere rafta ayırttığım ürünler:`,
     "",
     ...lines,
     "",
