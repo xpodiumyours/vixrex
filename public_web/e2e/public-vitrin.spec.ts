@@ -126,14 +126,13 @@ test.describe("ürün detay sayfası", () => {
 });
 
 test.describe("randevu sayfası", () => {
-  test("randevu sayfası 200 döner ve wizard içeriği gösterir", async ({ page }) => {
+  test("kaldırılan randevu sayfası 404 döner", async ({ page }) => {
     const response = await page.goto(`/v/${DEMO_SLUG}/randevu`, {
       waitUntil: "domcontentloaded",
     });
 
     const status = response?.status() ?? 0;
-    expect(status, `randevu sayfası canlıda 200 döner — 404 kabul edilmez (audit: randevu 200/307/404 esnekliği)`).toBe(200);
-    await expect(page.getByText(/randevu|rezervasyon|online/i).first()).toBeVisible({ timeout: 15_000 });
+    expect(status).toBe(404);
   });
 
   test("bilinmeyen vitrin randevusu 404 döner", async ({ page }) => {

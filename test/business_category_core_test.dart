@@ -36,14 +36,27 @@ void main() {
     expect(resolveBusinessCategoryId('pet hizmetleri'), 'pet_shop_veteriner');
   });
 
-  test('Flutter adapter ortak core kimliklerini eksiksiz kapsar', () {
+  test('Flutter adapter aktif core kimliklerini eksiksiz kapsar', () {
+    const aktifIds = [
+      'giyim',
+      'butik',
+      'gida',
+      'kozmetik',
+      'dekorasyon',
+      'elektronik',
+      'kirtasiye',
+    ];
+    final aktif =
+        businessCategories
+            .where((category) => aktifIds.contains(category.id))
+            .toList();
     expect(
       BusinessCategoryConfig.categories.map((category) => category.id),
-      orderedEquals(businessCategories.map((category) => category.id)),
+      orderedEquals(aktif.map((category) => category.id)),
     );
     expect(
       BusinessCategoryConfig.categories.map((category) => category.label),
-      orderedEquals(businessCategories.map((category) => category.label)),
+      orderedEquals(aktif.map((category) => category.label)),
     );
   });
 }

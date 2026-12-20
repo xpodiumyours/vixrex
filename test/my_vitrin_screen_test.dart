@@ -143,46 +143,4 @@ void main() {
     expect(find.textContaining('Taslağınızı onay vermeden'), findsOneWidget);
     await tester.pumpAndSettle();
   });
-
-  testWidgets('Randevu hizmeti önerisi eklenir ve tekrar eklenemez', (
-    WidgetTester tester,
-  ) async {
-    await pumpEditorAsKuafor(tester);
-    await enableBooking(tester);
-
-    expect(find.text('Randevu Hizmetleri'), findsOneWidget);
-
-    final chipFinder = find.textContaining('Saç Kesimi & Yıkama').first;
-    await tester.ensureVisible(chipFinder);
-    await tester.tap(chipFinder);
-    await tester.pump();
-
-    expect(find.text('Saç Kesimi & Yıkama'), findsOneWidget);
-
-    await tester.tap(chipFinder);
-    await tester.pump();
-
-    expect(find.text('Bu hizmet zaten eklenmiş.'), findsOneWidget);
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('Randevu hizmeti önerisi süre bilgisini korur', (
-    WidgetTester tester,
-  ) async {
-    await pumpEditorAsKuafor(tester);
-    await enableBooking(tester);
-
-    final chipFinder = find.textContaining('Saç Kesimi & Yıkama').first;
-    await tester.ensureVisible(chipFinder);
-    await tester.tap(chipFinder);
-    await tester.pump();
-
-    final dropdownValues =
-        tester
-            .widgetList<DropdownButton<int>>(find.byType(DropdownButton<int>))
-            .map((dropdown) => dropdown.value)
-            .toList();
-    expect(dropdownValues, contains(45));
-    await tester.pumpAndSettle();
-  });
 }
