@@ -9,20 +9,16 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import ProductQuickView from "@/components/ProductQuickView";
-import { productWhatsappUrl } from "@/components/ProductQuickViewBase";
 import VitrinCartDock from "@/components/VitrinCartDock";
 import { TrackedDirectionsLink } from "@/components/TrackedContactLink";
-import { TrackedWhatsAppLink } from "@/components/TrackedWhatsAppLink";
-import { buildSiteUrl } from "@/lib/siteUrl";
 import {
   readVitrinCart,
-  addToVitrinCart,
   setVitrinCartQuantity,
   removeFromVitrinCart,
   VITRIN_CART_EVENT,
   type VitrinCartItem,
 } from "@/lib/vitrinCart";
-import { MapPinIcon, WhatsAppIcon } from "@/lib/vitrinBrandIcons";
+import { MapPinIcon } from "@/lib/vitrinBrandIcons";
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 import {
   getProductImages,
@@ -209,7 +205,6 @@ interface VitrinUrunKartiProps {
   globalIndex: number;
   storeSlug: string;
   storeName: string;
-  whatsappBaseUrl?: string | null;
   storeDistrictName?: string | null;
   storeNeighborhoodName?: string | null;
   storeProvinceName?: string | null;
@@ -235,7 +230,6 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
   globalIndex,
   storeSlug,
   storeName,
-  whatsappBaseUrl,
   storeDistrictName,
   storeNeighborhoodName,
   storeProvinceName,
@@ -350,22 +344,12 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
     typeof product.stockQuantity === "number" && product.stockQuantity > 0
       ? product.stockQuantity
       : null;
-  const priceText =
-    fiyatTutar != null ? tutarYazisi(fiyatTutar) : String(product.price || "").trim();
   const hasVariants =
     !isService &&
     (metadata.lunaInvoice
       ? productVariantCount(product.variants, metadata.templateKey, true) > 1
       : productVariantCount(product.variants, metadata.templateKey) > 1);
   const stokSinirinda = maxQuantity != null && totalProductCartQty >= maxQuantity;
-  const whatsappAskUrl = productWhatsappUrl(
-    whatsappBaseUrl,
-    storeName,
-    product.name,
-    isService,
-    "",
-    buildSiteUrl(productUrl),
-  );
   return (
     <article
       className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]`}
@@ -612,50 +596,17 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
             </span>
           </button>
         ) : totalProductCartQty === 0 ? (
-          <>
-            <button
-              type="button"
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onQuickViewOpen(product, quickImages, productUrl, productSlug);
-              }}
-              className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-1.5 text-[11px] font-bold whitespace-nowrap sm:px-2 sm:text-xs ${vitrinGorunum.buton.ana}`}
-            >
-              <span className="truncate">Rafta Ayırt</span>
-            </button>
-            <button
-              type="button"
-              aria-label="Ayırtma Sepetine Ekle"
-              title="2. veya 3. ürün olarak ayırtma sepetine ekle"
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                if (!trackingEnabled) {
-                  onQuickViewOpen(product, quickImages, productUrl, productSlug);
-                  return;
-                }
-                const next = addToVitrinCart(storeSlug, {
-                  productSlug,
-                  productName: product.name,
-                  variantKey: "standart",
-                  variantText: "",
-                  priceText,
-                  priceAmount: fiyatTutar,
-                  imageUrl: image,
-                  maxQuantity,
-                  quantity: 1,
-                });
-                onCartItemsChange(next);
-              }}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${vitrinGorunum.buton.ikincil}`}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="16" rx="2.5" />
-                <path d="M12 8.5v7M8.5 12h7" />
-              </svg>
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onQuickViewOpen(product, quickImages, productUrl, productSlug);
+            }}
+            className={`vitrin-btn-primary flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-1.5 text-[11px] font-bold whitespace-nowrap sm:px-2 sm:text-xs ${vitrinGorunum.buton.ana}`}
+          >
+            <span className="truncate">Rafta Ayırt</span>
+          </button>
         ) : (
           <div className="flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden rounded-xl border border-[#147DFF]/40 bg-[#147DFF]/10 px-0.5">
             <button
@@ -716,23 +667,6 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
             </button>
           </div>
         )}
-        {whatsappAskUrl ? (
-          <TrackedWhatsAppLink
-            href={whatsappAskUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            storeSlug={storeSlug}
-            productSlug={productSlug}
-            clickLocation="product_card"
-            trackingEnabled={trackingEnabled}
-            aria-label="WhatsApp'tan Sor"
-            title="WhatsApp'tan Sor"
-            onClick={(event) => event.stopPropagation()}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-          >
-            <WhatsAppIcon size={15} />
-          </TrackedWhatsAppLink>
-        ) : null}
       </div>
       </div>
 
@@ -942,7 +876,6 @@ export default function ProductCatalog({
               globalIndex={globalIndex}
               storeSlug={storeSlug}
               storeName={storeName}
-              whatsappBaseUrl={whatsappBaseUrl}
               storeDistrictName={storeDistrictName}
               storeNeighborhoodName={storeNeighborhoodName}
               storeProvinceName={storeProvinceName}

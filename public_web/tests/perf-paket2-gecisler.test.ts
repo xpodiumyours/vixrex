@@ -369,7 +369,7 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     expect(html).not.toContain(">Sonraki<");
   });
 
-  it("ürün kartı Rafta Ayırt, sepet ve WhatsApp aksiyonlarını ve ürün bağlantısını korur", () => {
+  it("ürün kartı tek Rafta Ayırt aksiyonunu ve ürün bağlantısını korur", () => {
     const html = katalogHtml(
       "",
       [
@@ -387,8 +387,8 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     );
     expect(html).toContain("urun-karti");
     expect(html).toContain('<span class="truncate">Rafta Ayırt</span>');
-    expect(html).toContain('aria-label="Ayırtma Sepetine Ekle"');
-    expect(html).toContain('aria-label="WhatsApp&#x27;tan Sor"');
+    expect(html).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
+    expect(html).not.toContain('aria-label="WhatsApp&#x27;tan Sor"');
     expect(html).toContain('href="/v/ornek-magaza/urun/tekil-urun"');
     expect(html).toContain("250,00 ₺");
     expect(html).toContain("object-contain");

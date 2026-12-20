@@ -255,7 +255,7 @@ export default function ProductDetailExperience({
   return (
     <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-3 pb-16 pt-2.5 text-[#F7FBFF] sm:px-6 sm:pb-8 sm:pt-8">
       <section className="mx-auto w-full max-w-[1120px]">
-        <header className="mb-2.5 rounded-xl border border-[#294D88]/45 bg-[#0B1730]/95 px-3 py-2.5 shadow-[0_10px_24px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:mb-4 sm:rounded-2xl sm:px-4 sm:py-3">
+        <header className="mb-2.5 rounded-xl border border-[#294D88]/45 bg-[#0B1730]/95 px-3 py-2 shadow-[0_10px_24px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:mb-4 sm:rounded-2xl sm:px-4 sm:py-2.5">
           <div className="flex items-center justify-between gap-3">
             <Link
               href={storeUrl}
@@ -273,20 +273,10 @@ export default function ProductDetailExperience({
                 </span>
               </span>
             </Link>
-            <Link
-              href={storeUrl}
-              className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold text-[#A9BBDA] transition hover:text-white"
-            >
-              Mağaza Vitrini
-            </Link>
+            <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold text-[#A9BBDA]">
+              {kategoriEtiketi}
+            </span>
           </div>
-          <nav aria-label="Ekmek kırıntısı" className="mt-2 flex min-w-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[10px] font-semibold text-slate-400 sm:text-[11px]">
-            <Link href={storeUrl} className="shrink-0 transition hover:text-white">{storeName}</Link>
-            <span aria-hidden="true" className="text-slate-600">/</span>
-            <span className="shrink-0">{kategoriEtiketi}</span>
-            <span aria-hidden="true" className="text-slate-600">/</span>
-            <span className="min-w-0 truncate text-slate-300">{product.name}</span>
-          </nav>
         </header>
 
         <div className="grid gap-2.5 sm:gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)] lg:gap-5">

@@ -788,12 +788,16 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
       (plusBtn!.props.onClick as () => void)();
       driver.render();
     }
-    expect(elementText(btn("Ayırtma sepetine ekle")!)).toContain("2.449,50 ₺");
+    (btn("Rafta Ayırt")!.props.onClick as () => void)();
+    driver.render();
+    expect(elementText(driver.getTree())).toContain("2.449,50 ₺");
 
     (btnExact("XXL")!.props.onClick as () => void)();
     driver.render();
     expect(elementText(driver.getTree())).toContain("499,90 ₺");
-    expect(elementText(btn("Ayırtma sepetine ekle")!)).toContain("999,80 ₺");
+    (btn("Rafta Ayırt")!.props.onClick as () => void)();
+    driver.render();
+    expect(elementText(driver.getTree())).toContain("999,80 ₺");
     expect(clampCartQuantity(5, 2)).toBe(2);
     expect(clampCartQuantity(5, 0)).toBe(1);
 
@@ -923,10 +927,10 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
       detailFacts: [],
     });
 
-    const addCartBtn = driver.findAll(
-      (el) => el.type === "button" && elementText(el).includes("Ayırtma sepetine ekle"),
+    const ayirtBtn = driver.findAll(
+      (el) => el.type === "button" && elementText(el).includes("Rafta Ayırt"),
     )[0];
-    (addCartBtn!.props.onClick as (e: unknown) => void)(makeFakeClickEvent());
+    (ayirtBtn!.props.onClick as (e: unknown) => void)(makeFakeClickEvent());
     driver.render();
     const alerts = driver.findAll((el) => el.props.role === "alert").map(elementText);
     expect(alerts.length).toBeGreaterThanOrEqual(2);

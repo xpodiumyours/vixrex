@@ -59,7 +59,7 @@ describe("kurumsal urun cekmecesi", () => {
     expect(html).toContain('aria-label="Sonraki görsel"');
     expect(html).toContain('mt-2.5 flex items-center gap-2 overflow-x-auto');
     expect(html).toContain("Rafta Ayırt");
-    expect(html).toContain("Ayırtma Sepetine Ekle");
+    expect(html).not.toContain("Ayırtma Sepetine Ekle");
     expect(html).toContain("Mağazaya WhatsApp ile sor");
     expect(html).toContain("Kadıköy, İstanbul");
     expect(html).toContain("Yol Tarifi");
