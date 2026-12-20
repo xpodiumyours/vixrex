@@ -131,6 +131,22 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+const appShellHarness = vi.hoisted(() => ({
+  hasOwnerStore: true,
+  globalSearch: "",
+  setGlobalSearch: vi.fn(),
+}));
+
+vi.mock("@/components/app/AppShellContext", () => ({
+  useAppShell: () => ({
+    hasOwnerStore: appShellHarness.hasOwnerStore,
+    globalSearch: appShellHarness.globalSearch,
+    setGlobalSearch: appShellHarness.setGlobalSearch,
+    refreshStatus: vi.fn(),
+  }),
+  AppShellProvider: ({ children }: { children: unknown }) => children,
+}));
+
 vi.mock("@/lib/supabase", () => ({
   supabase: {
     auth: {
@@ -400,7 +416,7 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     expect(renderEdilenAlanlar.every((anahtar) => bilinenAnahtarlar.has(anahtar))).toBe(true);
   });
 
-  it("OwnerAssistantPanel efektleri masaüstü önizlemede body sınıfını, --owner-rail-w=0px değerini, SpotlightGuide gizlemeyi, mobil ve cleanup davranışını doğru işletir", () => {
+  it("OwnerAssistantPanel masaüstünde sabit sağ sütun olarak kalır, rail çökmez ve Sohbet/Vitrin Alanları sekmelerini basar", () => {
     const bodyClassList = createClassList();
     const docStyle = createStyleStore();
     vi.stubGlobal("document", {
@@ -422,61 +438,45 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       clearInterval: vi.fn(),
     });
 
-    resetHarness("manual", { 0: false, 1: false, 5: true, 6: true });
-    const onizlemeHtml = renderToStaticMarkup(
+    resetHarness("manual", { 0: false, 1: false, 5: true, 6: "sohbet", 7: true });
+    const masaustuHtml = renderToStaticMarkup(
       createElement(OwnerAssistantPanel, {
         slug: "ilmek-tuhafiye",
         draftData: {},
         isPublished: true,
       }),
     );
-    expect(onizlemeHtml).not.toContain('data-testid="spotlight-guide-mock"');
+    expect(masaustuHtml).toContain("Sohbet");
+    expect(masaustuHtml).toContain("Vitrin Alanları");
+    expect(masaustuHtml).toContain("vixrex-owner-assistant-shell");
+    expect(masaustuHtml).not.toContain('aria-label="Vixrex Asistanı Aç"');
 
-    const cleanups: Array<() => void> = [];
-    for (const effect of hookHarness.effects) {
-      const cleanup = effect();
-      if (typeof cleanup === "function") cleanups.push(cleanup);
-    }
-
-    expect(bodyClassList.contains("vixrex-owner-onizleme")).toBe(true);
-    expect(docStyle.getPropertyValue("--owner-rail-w")).toBe("0px");
-
-    for (const cleanup of cleanups) cleanup();
-    expect(bodyClassList.contains("vixrex-owner-onizleme")).toBe(false);
-    expect(docStyle.getPropertyValue("--owner-rail-w")).toBe("");
-
-    resetHarness("manual", { 0: false, 1: false, 5: false, 6: false });
-    renderToStaticMarkup(
-      createElement(OwnerAssistantPanel, {
-        slug: "ilmek-tuhafiye",
-        draftData: {},
-        isPublished: true,
-      }),
-    );
     for (const effect of hookHarness.effects) effect();
     expect(bodyClassList.contains("vixrex-owner-onizleme")).toBe(false);
     expect(docStyle.getPropertyValue("--owner-rail-w")).toBe("");
 
-    resetHarness("manual", { 0: true, 1: false, 5: true, 6: true });
-    const acikHtml = renderToStaticMarkup(
+    resetHarness("manual", { 0: false, 1: false, 5: false, 6: "sohbet", 7: false });
+    const mobilKapaliHtml = renderToStaticMarkup(
       createElement(OwnerAssistantPanel, {
         slug: "ilmek-tuhafiye",
         draftData: {},
         isPublished: true,
       }),
     );
-    expect(acikHtml).toContain('data-testid="spotlight-guide-mock"');
-    for (const effect of hookHarness.effects) effect();
-    expect(bodyClassList.contains("vixrex-owner-onizleme")).toBe(false);
-    expect(docStyle.getPropertyValue("--owner-rail-w")).toBe("");
+    expect(mobilKapaliHtml).toContain('aria-label="Vixrex Asistanı Aç"');
+    expect(mobilKapaliHtml).not.toContain("Vitrin Alanları");
   });
 
   it("AppSidebar gerçek render çıktısında Mağaza Yönetimi ve 4 rotasını min-h-11 hizasıyla basar", () => {
     resetHarness("passthrough");
     hookHarness.pathname = "/app/urunler";
+    appShellHarness.hasOwnerStore = true;
     const html = renderToStaticMarkup(createElement(AppSidebar));
 
     expect(html).toContain("Mağaza Yönetimi");
+    expect(html).toContain("border-t border-lp-border");
+    expect(html).not.toContain("rounded-2xl border border-lp-border/80 bg-lp-bg-editor/50 p-1.5");
+    expect(html).toContain('id="app-shell-search"');
     const beklenen = [
       { href: "/app/urunler?fatura=1", etiket: "Faturadan Ürün Ekle" },
       { href: "/app/urunler", etiket: "Ürünlerim" },
@@ -487,7 +487,7 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     for (const { href, etiket } of beklenen) {
       const kacisliHref = href.replace("?", "\\?");
       const linkRegex = new RegExp(
-        `<a[^>]*href="${kacisliHref}"[^>]*class="([^"]*)"[^>]*>[\\s\\S]*?${etiket}[\\s\\S]*?<\\/a>`,
+        `<a[^>]*href=\"${kacisliHref}\"[^>]*class=\"([^\"]*)\"[^>]*>[\\s\\S]*?${etiket}[\\s\\S]*?<\\/a>`,
       );
       const match = html.match(linkRegex);
       expect(match, `${href} bağlantısı bulunamadı`).not.toBeNull();
@@ -495,6 +495,21 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       expect(siniflar).toContain("min-h-11");
       expect(siniflar).not.toContain("min-h-10");
     }
+  });
+
+  it("AppSidebar vitrini olmayan kullanıcıda kesfet dahil hiçbir yüzeyde Mağaza Yönetimi göstermez ama arama kutusu sabit kalır", () => {
+    resetHarness("passthrough");
+    appShellHarness.hasOwnerStore = false;
+    for (const pathname of ["/kesfet", "/app", "/app/vixrex", "/app/profil", "/app/ayarlar"]) {
+      hookHarness.pathname = pathname;
+      const html = renderToStaticMarkup(createElement(AppSidebar));
+      expect(html).not.toContain("Mağaza Yönetimi");
+      expect(html).not.toContain("Faturadan Ürün Ekle");
+      expect(html).not.toContain("Ürünlerim");
+      expect(html).not.toContain(">Bildirimler<");
+      expect(html).toContain('id="app-shell-search"');
+    }
+    appShellHarness.hasOwnerStore = true;
   });
 
   it("ProfilPage ve UrunlerPage mobil erişim eşitliğini, sağ üst Kapat bağlantısını ve vixrex:fatura-modu olayını sağlar", () => {
@@ -520,6 +535,21 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     expect(profilHtml).toContain("Uygulama Ayarları");
 
     resetHarness("state-override", {
+      1: "ilmek-tuhafiye",
+      2: "İlmek Tuhafiye",
+      3: false,
+      4: false,
+    });
+    const taslakProfilHtml = renderToStaticMarkup(createElement(ProfilPage));
+    expect(taslakProfilHtml).toContain("Mağaza Yönetimi");
+    expect(taslakProfilHtml).toContain("Vitrinimi Düzenle");
+    expect(taslakProfilHtml).toContain("Faturadan Ürün Ekle");
+    expect(taslakProfilHtml).toContain("Ürünlerim");
+    expect(taslakProfilHtml).toContain("Bildirimler");
+    expect(taslakProfilHtml).toContain("Vitrin Bağlantısı");
+    expect(taslakProfilHtml).toContain("Hızlı QR Kod Paylaşımı");
+
+    resetHarness("state-override", {
       1: null,
       2: "",
       3: false,
@@ -527,10 +557,17 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     });
     const vitrinsizProfilHtml = renderToStaticMarkup(createElement(ProfilPage));
     expect(vitrinsizProfilHtml).not.toContain("Vitrinimi Düzenle");
-    expect(vitrinsizProfilHtml).toContain("Faturadan Ürün Ekle");
-    expect(vitrinsizProfilHtml).toContain("Ürünlerim");
-    expect(vitrinsizProfilHtml).toContain("Bildirimler");
+    expect(vitrinsizProfilHtml).not.toContain("Mağaza Yönetimi");
+    expect(vitrinsizProfilHtml).not.toContain("Faturadan Ürün Ekle");
+    expect(vitrinsizProfilHtml).not.toContain("Ürünlerim");
+    expect(vitrinsizProfilHtml).not.toContain(">Bildirimler<");
+    expect(vitrinsizProfilHtml).not.toContain("Vitrin Bağlantısı");
+    expect(vitrinsizProfilHtml).not.toContain("Hızlı QR Kod Paylaşımı");
+    expect(vitrinsizProfilHtml).toContain("Vitrinimi Oluştur");
+    expect(vitrinsizProfilHtml).toContain('href="/app"');
     expect(vitrinsizProfilHtml).toContain("Uygulama Ayarları");
+    expect(vitrinsizProfilHtml).toContain("Kullanım Bilgisi &amp; Destek");
+    expect(vitrinsizProfilHtml).toContain("Gizlilik ve Güvenlik politikası");
 
     const dispatchedEvents: Array<{ type: string; detail?: unknown }> = [];
     vi.stubGlobal("window", {

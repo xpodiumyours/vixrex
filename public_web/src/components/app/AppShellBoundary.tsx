@@ -31,6 +31,8 @@ function shellRotasi(pathname: string): boolean {
     pathname === "/app/vixrex" ||
     pathname === "/app/profil" ||
     pathname === "/app/bildirimler" ||
+    pathname.startsWith("/app/ayarlar") ||
+    pathname.startsWith("/app/hesap") ||
     pathname === "/kesfet" ||
     pathname.startsWith("/kesfet/")
   );

@@ -754,7 +754,7 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
   });
 
   it("OwnerAssistantPanel Faturadan Ürün Ekle altında Google Haritalar Kaydımı Vixrex ile Doldur butonunu ve HesapBaglaPage yükleme durumunu çizer", () => {
-    resetReactHarness("state-override", { 0: true, 5: true });
+    resetReactHarness("state-override", { 0: true, 5: true, 6: "alanlar", 7: true });
     const panelHtml = renderToStaticMarkup(
       createElement(OwnerAssistantPanel, {
         slug: "mercan-ticaret",
@@ -763,6 +763,8 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
       }),
     );
 
+    expect(panelHtml).toContain("Sohbet");
+    expect(panelHtml).toContain("Vitrin Alanları");
     expect(panelHtml).toContain("Faturadan Ürün Ekle");
     expect(panelHtml).toContain("Google Haritalar Kaydımı Vixrex ile Doldur");
     expect(panelHtml.indexOf("Faturadan Ürün Ekle")).toBeLessThan(

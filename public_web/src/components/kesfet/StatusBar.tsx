@@ -13,12 +13,42 @@ type BootstrapSonucu = {
   store?: { slug?: string; is_published?: boolean } | null;
 };
 
+const OWNER_STORE_CACHE_KEY = "vixrex-owner-store-cache-v1";
+
+function cacheYaz(slug: string | null, yayinda: boolean | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (!slug) {
+      window.sessionStorage.removeItem(OWNER_STORE_CACHE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      OWNER_STORE_CACHE_KEY,
+      JSON.stringify({ slug, yayinda: yayinda === true })
+    );
+  } catch {
+  }
+}
+
+function cacheOku(): { slug: string | null; yayinda: boolean | null } {
+  if (typeof window === "undefined") return { slug: null, yayinda: null };
+  try {
+    const ham = window.sessionStorage.getItem(OWNER_STORE_CACHE_KEY);
+    if (!ham) return { slug: null, yayinda: null };
+    const veri = JSON.parse(ham) as { slug?: unknown; yayinda?: unknown };
+    const slug = typeof veri.slug === "string" && veri.slug.trim() ? veri.slug : null;
+    return { slug, yayinda: slug ? veri.yayinda === true : null };
+  } catch {
+    return { slug: null, yayinda: null };
+  }
+}
+
 export function StatusBar() {
   const router = useRouter();
   const { statusVersion, setHasOwnerStore } = useAppShell();
-  const [slug, setSlug] = useState<string | null>(null);
-  const [yayinda, setYayinda] = useState<boolean | null>(null);
-  const [yukleniyor, setYukleniyor] = useState(true);
+  const [slug, setSlug] = useState<string | null>(() => cacheOku().slug);
+  const [yayinda, setYayinda] = useState<boolean | null>(() => cacheOku().yayinda);
+  const [yukleniyor, setYukleniyor] = useState(() => cacheOku().slug === null);
   const [qrAcik, setQrAcik] = useState(false);
 
   useEffect(() => {
@@ -67,10 +97,12 @@ export function StatusBar() {
       }
 
       if (!aktif) return;
-      setSlug(bulunanSlug || null);
-      setHasOwnerStore(Boolean(bulunanSlug) && yayinDurumu !== null);
+      const sonrakiSlug = bulunanSlug || null;
+      setSlug(sonrakiSlug);
+      setHasOwnerStore(Boolean(sonrakiSlug));
       setYayinda(yayinDurumu);
       setYukleniyor(false);
+      cacheYaz(sonrakiSlug, yayinDurumu);
     }
 
     async function durumuGetir() {
@@ -116,7 +148,7 @@ export function StatusBar() {
     };
   }, [statusVersion, setHasOwnerStore]);
 
-  if (!slug || yayinda === null) return null;
+  if (!slug) return null;
 
   async function linkiKopyala() {
     if (!slug) return;
@@ -126,28 +158,28 @@ export function StatusBar() {
   return (
     <>
       <div className="flex min-h-[44px] items-center justify-between gap-2.5 border-b border-[#182E5B]/80 bg-lp-bg-light px-3.5 py-1.5 sm:px-5 sm:py-2">
-        <div className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${yayinda ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400" : "border-white/10 bg-white/[0.04] text-lp-muted"}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${yayinda ? "bg-emerald-400" : "bg-lp-muted"}`} aria-hidden="true" />
-          {yukleniyor ? "Yükleniyor…" : yayinda === null ? "Vitrin durumu" : yayinda ? "Yayında" : "Yayında değil"}
+        <div className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${yayinda === true ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400" : "border-white/10 bg-white/[0.04] text-lp-muted"}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${yayinda === true ? "bg-emerald-400" : "bg-lp-muted"}`} aria-hidden="true" />
+          {yukleniyor && !slug ? "Yükleniyor…" : yayinda === true ? "Yayında" : "Taslak vitrin"}
         </div>
         <p className="hidden min-w-0 flex-1 truncate text-[12px] font-medium text-lp-muted min-[901px]:block">
-          {yayinda && slug ? `vixrex.com/v/${slug}` : yayinda === false ? "Vitrinin henüz yayınlanmadı" : yukleniyor ? "Vitrin bilgileri yükleniyor" : "Vitrin bilgisi doğrulanamadı"}
+          {yayinda === true ? `vixrex.com/v/${slug}` : "Vitrinin henüz yayınlanmadı"}
         </p>
 
-        {yayinda && slug ? (
+        {yayinda === true ? (
           <div className="ml-auto min-[901px]:ml-0">
             <OwnerGoogleOlcumHapi />
           </div>
         ) : null}
 
-        {yayinda && slug ? (
+        {yayinda === true ? (
           <div className="hidden shrink-0 items-center gap-1.5 min-[901px]:flex">
             <button type="button" onClick={() => void linkiKopyala()} className="h-7 rounded-lg border border-lp-border bg-lp-surface px-2.5 text-[11px] font-semibold text-lp-text-alt hover:bg-lp-surface-soft">Kopyala</button>
             <button type="button" onClick={() => setQrAcik(true)} className="h-7 rounded-lg border border-lp-border bg-lp-surface px-2.5 text-[11px] font-semibold text-lp-text-alt hover:bg-lp-surface-soft">QR</button>
             <button type="button" onClick={() => router.push(`/v/${slug}`)} className="h-7 rounded-lg bg-lp-primary px-3 text-[11px] font-bold text-lp-on-primary hover:brightness-110">Vitrini aç</button>
           </div>
         ) : (
-          <button type="button" onClick={() => router.push(yayinda === false ? "/app/vixrex" : "/app")} className="ml-auto h-7 shrink-0 rounded-lg bg-lp-primary px-3 text-[11px] font-bold text-lp-on-primary hover:brightness-110 min-[901px]:ml-0">{yayinda === false ? "Vitrini yayınla" : "Vitrinim"}</button>
+          <button type="button" onClick={() => router.push("/app/vixrex")} className="ml-auto h-7 shrink-0 rounded-lg bg-lp-primary px-3 text-[11px] font-bold text-lp-on-primary hover:brightness-110 min-[901px]:ml-0">Vitrini yayınla</button>
         )}
       </div>
       <VitrinQrSheet slug={slug} acik={qrAcik} kapat={() => setQrAcik(false)} />

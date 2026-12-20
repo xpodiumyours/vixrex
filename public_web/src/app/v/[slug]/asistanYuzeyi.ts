@@ -18,7 +18,7 @@ export function alanSecimiPaneliAcarMi(): boolean {
 }
 
 export function asistanYuzeyi(girdi: AsistanYuzeyGirdisi): AsistanYuzeyi {
-  const panelAcik = girdi.masaustu ? girdi.acik : girdi.mobilGecmisAcik;
+  const panelAcik = girdi.masaustu ? true : girdi.mobilGecmisAcik;
 
   return {
     telefonCubugu: false,

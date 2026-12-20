@@ -402,7 +402,7 @@ describe("Paket 1B: Keşfet misafir menüsü, portre hizası ve footer", () => {
     expect(hataSonucu.sidebarHtml).not.toContain("Mağaza Yönetimi");
   });
 
-  it("StatusBar yayın durumu null döndüğünde hasOwnerStore'u false bırakır", async () => {
+  it("StatusBar yayın durumu null döndüğünde slug varsa hasOwnerStore'u true tutar", async () => {
     m.pathname = "/kesfet";
     m.getSession.mockResolvedValue({
       data: { session: { user: { id: "user-1" }, access_token: "tok" } },
@@ -415,9 +415,9 @@ describe("Paket 1B: Keşfet misafir menüsü, portre hizası ve footer", () => {
     m.maybeSingle.mockRejectedValue(new Error("db read error"));
 
     const sonuc = await statusBarVeSidebarCalistir();
-    expect(sonuc.setHasOwnerStoreSpy).toHaveBeenCalledWith(false);
-    expect(sonuc.shell.hasOwnerStore).toBe(false);
-    expect(sonuc.sidebarHtml).not.toContain("Mağaza Yönetimi");
+    expect(sonuc.setHasOwnerStoreSpy).toHaveBeenCalledWith(true);
+    expect(sonuc.shell.hasOwnerStore).toBe(true);
+    expect(sonuc.sidebarHtml).toContain("Mağaza Yönetimi");
   });
 
   it("Keşfet loading ve error bileşenleri tek main semantiğini korur", () => {
@@ -452,12 +452,12 @@ describe("Paket 1B: Keşfet misafir menüsü, portre hizası ve footer", () => {
     expect(m.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it("AppSidebar /app yolunda Mağaza Yönetimi bloğunu üretir", () => {
+  it("AppSidebar /app yolunda vitrini olmayan kullanıcıda Mağaza Yönetimi bloğunu üretmez", () => {
     m.pathname = "/app";
     const html = renderToStaticMarkup(
       createElement(AppShellProvider, null, createElement(AppSidebar)),
     );
-    expect(html).toContain("Mağaza Yönetimi");
-    expect(html).toContain("/app/urunler?fatura=1");
+    expect(html).not.toContain("Mağaza Yönetimi");
+    expect(html).not.toContain("/app/urunler?fatura=1");
   });
 });

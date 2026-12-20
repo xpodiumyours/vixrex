@@ -11,6 +11,7 @@ export interface OwnerEditorBarProps {
   onAyarlar: () => void;
   onYayinla: () => void;
   onYasalOnayGerek: () => void;
+  onizlemeEtiketi?: string;
 }
 
 export default function OwnerEditorBar({
@@ -22,6 +23,7 @@ export default function OwnerEditorBar({
   onAyarlar,
   onYayinla,
   onYasalOnayGerek,
+  onizlemeEtiketi,
 }: OwnerEditorBarProps) {
   const [sonKayit, setSonKayit] = useState<string | null>(null);
   const oncekiKaydediliyor = useRef(kaydediliyor);
@@ -80,7 +82,7 @@ export default function OwnerEditorBar({
           onClick={onOnizleme}
           className="rounded-xl border border-white/15 px-4 py-2 text-[12px] font-bold text-slate-100 transition-colors hover:bg-white/5"
         >
-          {panelAcik ? "Önizleme" : "Düzenlemeye dön"}
+          {onizlemeEtiketi ?? (panelAcik ? "Önizleme" : "Düzenlemeye dön")}
         </button>
 
         {!panelAcik ? (

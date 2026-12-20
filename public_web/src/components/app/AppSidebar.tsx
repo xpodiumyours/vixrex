@@ -100,8 +100,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { globalSearch, setGlobalSearch, hasOwnerStore } = useAppShell();
-  const kesfetSayfasi = pathname.startsWith("/kesfet");
-  const yonetimMenusuGoster = !kesfetSayfasi || hasOwnerStore;
+  const yonetimMenusuGoster = hasOwnerStore;
   const [faturaModu, setFaturaModu] = useState(false);
 
   useEffect(() => {
@@ -150,24 +149,22 @@ export function AppSidebar() {
         <span className="text-[18px] font-black">Vixrex</span>
       </Link>
 
-      {kesfetSayfasi ? null : (
-        <form onSubmit={onSearch} className="px-3 pb-2 pt-4">
-          <label htmlFor="app-shell-search" className="sr-only">Vitrin veya ürün ara</label>
-          <div className="relative">
-            <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lp-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-4.5-4.5" />
-            </svg>
-            <input
-              id="app-shell-search"
-              value={globalSearch}
-              onChange={(e) => setGlobalSearch(e.target.value)}
-              placeholder="Vitrin veya ürün ara"
-              className="vixrex-app-sidebar-search h-11 w-full pl-10 pr-3 text-[13px] font-semibold placeholder:text-lp-muted focus:outline-none"
-            />
-          </div>
-        </form>
-      )}
+      <form onSubmit={onSearch} className="px-3 pb-2 pt-4">
+        <label htmlFor="app-shell-search" className="sr-only">Vitrin veya ürün ara</label>
+        <div className="relative">
+          <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lp-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-4.5-4.5" />
+          </svg>
+          <input
+            id="app-shell-search"
+            value={globalSearch}
+            onChange={(e) => setGlobalSearch(e.target.value)}
+            placeholder="Vitrin veya ürün ara"
+            className="vixrex-app-sidebar-search h-11 w-full pl-10 pr-3 text-[13px] font-semibold placeholder:text-lp-muted focus:outline-none"
+          />
+        </div>
+      </form>
 
       <nav className="flex-1 overflow-y-auto px-3 py-1" aria-label="Ana bölümler">
         {NAV.map((item) => {
@@ -192,8 +189,8 @@ export function AppSidebar() {
         })}
 
         {yonetimMenusuGoster ? (
-          <div className="mt-4 rounded-2xl border border-lp-border/80 bg-lp-bg-editor/50 p-1.5">
-            <p className="px-3 pb-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-[0.1em] text-lp-muted">
+          <div className="mt-3 border-t border-lp-border pt-3">
+            <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-lp-muted">
               Mağaza Yönetimi
             </p>
             <Link
@@ -202,7 +199,7 @@ export function AppSidebar() {
               onClick={() => faturaSekmesiniBildir(true)}
               className={`relative my-[2px] flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
                 faturaSekmesiAktif
-                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
+                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
                   : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}
             >
@@ -217,7 +214,7 @@ export function AppSidebar() {
               onClick={() => faturaSekmesiniBildir(false)}
               className={`relative my-[2px] flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
                 urunlerSekmesiAktif
-                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
+                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
                   : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}
             >
@@ -231,7 +228,7 @@ export function AppSidebar() {
               aria-current={pathname.startsWith("/app/bildirimler") ? "page" : undefined}
               className={`relative my-[2px] flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
                 pathname.startsWith("/app/bildirimler")
-                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
+                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
                   : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}
             >
@@ -245,7 +242,7 @@ export function AppSidebar() {
               aria-current={pathname.startsWith("/app/ayarlar") || pathname.startsWith("/app/hesap") ? "page" : undefined}
               className={`relative my-[2px] flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-primary ${
                 pathname.startsWith("/app/ayarlar") || pathname.startsWith("/app/hesap")
-                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
+                  ? "vixrex-app-sidebar-item-active font-extrabold text-lp-text before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-full before:bg-lp-primary"
                   : "font-semibold text-lp-muted hover:bg-lp-surface-soft hover:text-lp-text"
               }`}
             >
