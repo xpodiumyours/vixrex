@@ -211,8 +211,8 @@ describe("vitrin UI yüzeyleri: zorunlu beden seçimi, tükenen beden görünüm
     expect(secimsizHtml).not.toContain('aria-pressed="true"');
     expect(secimsizHtml).toContain("line-through opacity-45");
     expect(secimsizHtml).toContain('aria-disabled="true"');
-    expect(secimsizHtml).toContain("Ayırtma sepetine ekle");
-    expect(secimsizHtml).toContain("Adıma Ayırt (2 Saat)");
+    expect(secimsizHtml).not.toContain("Ayırtma Sepetine Ekle");
+    expect(secimsizHtml).toContain("Rafta Ayırt");
 
     const seciliHtml = renderToStaticMarkup(
       createElement(ProductDetailExperienceBase, {
@@ -251,7 +251,8 @@ describe("vitrin UI yüzeyleri: zorunlu beden seçimi, tükenen beden görünüm
 
     expect(html).toContain("#050B1A");
     expect(html).toContain("#147DFF");
-    expect(html).toContain("← Vitrine Dön");
+    expect(html).not.toContain("← Vitrine Dön");
+    expect(html).not.toContain("Vitrine Dön");
     expect(html).toContain("Örnek Butik");
     expect(html).not.toContain("#0c0d10");
     expect(html).not.toContain("#f4f1ea");
@@ -316,8 +317,8 @@ describe("vitrin UI yüzeyleri: zorunlu beden seçimi, tükenen beden görünüm
       }),
     );
 
-    expect(aktifHtml).toContain("Ayırtma sepetine ekle");
-    expect(aktifHtml).toContain("Adıma Ayırt (2 Saat)");
+    expect(aktifHtml).not.toContain("Ayırtma Sepetine Ekle");
+    expect(aktifHtml).toContain("Rafta Ayırt");
 
     const tukendiHtml = renderToStaticMarkup(
       createElement(ProductCommercePanel, {
@@ -684,14 +685,16 @@ function createComponentDriver<P extends Record<string, unknown>>(
     return render();
   }
 
-  function findAll(predicate: (el: RenderedElement) => boolean, node: RenderedNode = latestTree): RenderedElement[] {
+  function findAll(predicate: (el: RenderedElement) => boolean, node: RenderedNode = latestTree, seen: WeakSet<object> = new WeakSet()): RenderedElement[] {
     if (node == null || typeof node !== "object") return [];
+    if (seen.has(node as object)) return [];
+    seen.add(node as object);
     if (Array.isArray(node)) {
-      return node.flatMap((child) => findAll(predicate, child));
+      return node.flatMap((child) => findAll(predicate, child, seen));
     }
     const el = node as RenderedElement;
     const matches = predicate(el) ? [el] : [];
-    const childMatches = el.props?.children ? findAll(predicate, el.props.children as RenderedNode) : [];
+    const childMatches = el.props?.children ? findAll(predicate, el.props.children as RenderedNode, seen) : [];
     return [...matches, ...childMatches];
   }
 
@@ -758,16 +761,11 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
     const link = (label: string) =>
       driver.findAll((el) => el.type === "a" && elementText(el).includes(label))[0];
 
-    const cartEvent = makeFakeClickEvent();
-    (btn("Ayırtma sepetine ekle")!.props.onClick as (e: unknown) => void)(cartEvent);
+    const holdEvent = makeFakeClickEvent();
+    (btn("Rafta Ayırt")!.props.onClick as (e: unknown) => void)(holdEvent);
     driver.render();
     let alerts = driver.findAll((el) => el.props.role === "alert").map(elementText);
     expect(alerts).toContain("Lütfen beden seçin");
-
-    const holdEvent = makeFakeClickEvent();
-    (btn("Adıma Ayırt (2 Saat)")!.props.onClick as (e: unknown) => void)(holdEvent);
-    driver.render();
-    expect(driver.findAll((el) => el.type === "form")).toHaveLength(0);
 
     const waEvent = makeFakeClickEvent();
     (link("WhatsApp")!.props.onClick as (e: unknown) => void)(waEvent);
@@ -790,12 +788,16 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
       (plusBtn!.props.onClick as () => void)();
       driver.render();
     }
-    expect(elementText(btn("Ayırtma sepetine ekle")!)).toContain("2.449,50 ₺");
+    (btn("Rafta Ayırt")!.props.onClick as () => void)();
+    driver.render();
+    expect(elementText(driver.getTree())).toContain("2.449,50 ₺");
 
     (btnExact("XXL")!.props.onClick as () => void)();
     driver.render();
     expect(elementText(driver.getTree())).toContain("499,90 ₺");
-    expect(elementText(btn("Ayırtma sepetine ekle")!)).toContain("999,80 ₺");
+    (btn("Rafta Ayırt")!.props.onClick as () => void)();
+    driver.render();
+    expect(elementText(driver.getTree())).toContain("999,80 ₺");
     expect(clampCartQuantity(5, 2)).toBe(2);
     expect(clampCartQuantity(5, 0)).toBe(1);
 
@@ -843,7 +845,7 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
     (xlBtn!.props.onClick as () => void)();
     driver.render();
     const detailLink = driver.findAll(
-      (el) => el.type === "a" && elementText(el).includes("Tüm ürün detayları"),
+      (el) => el.type === "a" && elementText(el).includes("Ürün Sayfası"),
     )[0];
     expect(detailLink?.props.href).toBe("/v/ornek-butik/urun/keten-gomlek?variant=v-xl");
     expect(driver.findAll((el) => el.props.role === "alert")).toHaveLength(0);
@@ -925,10 +927,10 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
       detailFacts: [],
     });
 
-    const addCartBtn = driver.findAll(
-      (el) => el.type === "button" && elementText(el).includes("Ayırtma sepetine ekle"),
+    const ayirtBtn = driver.findAll(
+      (el) => el.type === "button" && elementText(el).includes("Rafta Ayırt"),
     )[0];
-    (addCartBtn!.props.onClick as (e: unknown) => void)(makeFakeClickEvent());
+    (ayirtBtn!.props.onClick as (e: unknown) => void)(makeFakeClickEvent());
     driver.render();
     const alerts = driver.findAll((el) => el.props.role === "alert").map(elementText);
     expect(alerts.length).toBeGreaterThanOrEqual(2);

@@ -39,12 +39,12 @@ const SORULAR: readonly YardimSorusu[] = [
   {
     soru: "Müşteriler vitrinimi nasıl görür?",
     cevap:
-      "Yayınlanan vitrini kalıcı web bağlantısı ve QR kod ile paylaşabilirsin. Ayrıca vitrinin ve ürünlerin Keşfet bölümünde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri 2 Saat Rafta Ayırt, WhatsApp tek tık beden/stok teyidi ve açık adres yol tarifi ile doğrudan dükkânına gelir.",
+      "Yayınlanan vitrini kalıcı web bağlantısı ve QR kod ile paylaşabilirsin. Ayrıca vitrinin ve ürünlerin Keşfet bölümünde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri Rafta Ayırt, WhatsApp tek tık beden/stok teyidi ve açık adres yol tarifi ile doğrudan dükkânına gelir.",
   },
   {
     soru: "Randevu sistemi nasıl çalışır?",
     cevap:
-      "Randevu özelliğini destekleyen kategorilerde randevu ayarlarını açabilirsin. Gelen talepleri Randevu Yönetimi sayfasından onaylayabilir veya reddedebilirsin; ürün mağazalarında ise müşteriler 2 Saat Rafta Ayırt ve WhatsApp üzerinden stok teyidi isteyebilir.",
+      "Randevu özelliğini destekleyen kategorilerde randevu ayarlarını açabilirsin. Gelen talepleri Randevu Yönetimi sayfasından onaylayabilir veya reddedebilirsin; ürün mağazalarında ise müşteriler Rafta Ayırt ve WhatsApp üzerinden stok teyidi isteyebilir.",
   },
   {
     soru: "Verilerimi nasıl silebilirim?",

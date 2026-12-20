@@ -212,7 +212,7 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     expect(privacyHtml).not.toContain(">12 ay<");
   });
 
-  it("LegalTypePage terms künyesinde vergi numarasını korur ve B2B / 2 saat sınırını İşlem Rehberi bağlantısıyla gösterir", async () => {
+  it("LegalTypePage terms künyesinde vergi numarasını korur ve B2B / rafta ayırtma sınırını İşlem Rehberi bağlantısıyla gösterir", async () => {
     const varsayilanHtml = renderToStaticMarkup(
       await LegalTypePage({ params: Promise.resolve({ type: "terms" }) })
     );
@@ -640,7 +640,7 @@ describe("POST /api/owner-accept-legal — yasal onay iz kaydı", () => {
   });
 });
 
-describe("POST /api/owner-publish � yay�n trafik izi", () => {
+describe("POST /api/owner-publish � yay�n trafik izi", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("OWNER_SESSION_SECRET", "k".repeat(32));
@@ -659,7 +659,7 @@ describe("POST /api/owner-publish � yay�n trafik izi", () => {
     vi.unstubAllEnvs();
   });
 
-  it("ba�ar�l� yay�ndan sonra canl� s�r�m� ve nihai slug'� audit_logs'a yazar", async () => {
+  it("ba�ar�l� yay�ndan sonra canl� s�r�m� ve nihai slug'� audit_logs'a yazar", async () => {
     mocks.cookieGet.mockImplementation((ad: string) =>
       ad === OWNER_SESSION_COOKIE ? { value: imzaliCerez() } : undefined
     );

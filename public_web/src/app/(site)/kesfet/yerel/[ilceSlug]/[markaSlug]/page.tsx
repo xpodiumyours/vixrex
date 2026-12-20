@@ -429,7 +429,7 @@ export default async function YerelMarkaPage({ params }: Props) {
               ? `Stoğu bulunan mağazalar: ${magazaAdlari.join(", ")}. `
               : ""}
             Ürünleri dükkânda yerinde inceleyip teslim alabilir veya mağaza sayfasından
-            2 saatliğine rafta ayırtabilirsiniz.
+            mağazada yerinde incelemek üzere rafta ayırtabilirsiniz.
           </p>
         </aside>
 

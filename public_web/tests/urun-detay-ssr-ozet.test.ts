@@ -130,7 +130,8 @@ describe("ürün detayı JavaScript çalıştıramayan botlar için SSR metin ö
     expect(ozet).toContain("Mağaza: Örnek Mağaza");
     expect(ozet).toContain("Konum: Caferağa, Kadıköy, İstanbul");
     expect(ozet).toContain("Çalışma saatleri: Mo 09:00-20:00");
-    expect(ozet).toContain("rafta 2 saat ayırtma yapılabilir");
+    expect(ozet).toContain("rafta ayırtma yapılabilir");
+    expect(ozet).not.toContain("2 saat ayırtma");
   });
 
   it("özet metninde telefon ve e-posta gibi kişisel verileri sızdırmaz", async () => {

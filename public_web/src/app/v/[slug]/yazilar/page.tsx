@@ -124,7 +124,6 @@ export default async function BlogIndexPage(props: PageProps) {
             storeSlug={store.slug}
             storeLogoUrl={store.logo_url}
             sectionLabel="Rehber ve Duyurular"
-            primaryLabel="← Vitrine Dön"
           />
 
           <div className="space-y-2 py-2 text-center">

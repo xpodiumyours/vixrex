@@ -277,12 +277,12 @@ export default function VitrinCartDock({
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 id="sepet-basligi" className="text-lg font-black">
-                  Adıma Ayırtma Sepeti (2 Saat)
+                  Rafta Ayırtma Listesi
                 </h2>
                 <p className="mt-1 text-xs font-semibold text-white/55">
                   {items.length > 0
-                    ? `${items.length} kalem (${totalQuantity} adet) · Mağazada yerinde incelemek için 2 saatliğine ayrılır`
-                    : "Seçilen ürünler 2 saatliğine mağaza rafında adına ayrıldı"}
+                    ? `${items.length} kalem (${totalQuantity} adet) · Mağazada yerinde incelemek üzere rafta ayrılır`
+                    : "Seçilen ürünler mağaza rafında adına ayrıldı"}
                 </p>
               </div>
               <button
@@ -391,7 +391,7 @@ export default function VitrinCartDock({
                   className="mt-4 space-y-2.5 rounded-xl border border-white/10 bg-slate-950/75 p-3.5"
                 >
                   <div className="text-xs font-extrabold text-white">
-                    2 saatliğine rafta ayırt ({items.length} ürün · {totalQuantity} adet)
+                    Ürünleri rafta adına ayırt ({items.length} ürün · {totalQuantity} adet)
                   </div>
                   <input
                     type="text"
@@ -421,7 +421,7 @@ export default function VitrinCartDock({
                     <strong className="font-bold text-white/95">KVKK ve Mağaza Ziyaret Notu:</strong>{" "}
                     Ad-soyad, telefon ve not bilgileriniz, veri sorumlusu{" "}
                     <strong className="font-semibold text-white/95">{storeName.trim() || "ilgili vitrin işletmesi"}</strong>{" "}
-                    adına seçtiğiniz ürünlerin 2 saat süreyle rafta ayrılması amacıyla KVKK m. 5/2-c kapsamında Vixrex (veri işleyen — Aksakal Ticaret) altyapısında işlenir; açık takvimde yayınlanmaz. Çevrim içi sipariş, tahsilat veya kargo yoktur; satın alma yalnızca mağazada yüz yüze gerçekleşir.{" "}
+                    adına seçtiğiniz ürünlerin mağazada yerinde incelemek üzere rafta ayrılması amacıyla KVKK m. 5/2-c kapsamında Vixrex (veri işleyen — Aksakal Ticaret) altyapısında işlenir; açık takvimde yayınlanmaz. Ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir. Çevrim içi sipariş, tahsilat veya kargo yoktur; satın alma yalnızca mağazada yüz yüze gerçekleşir.{" "}
                     <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-sky-300 underline">
                       KVKK Aydınlatma Metni
                     </Link>
@@ -436,11 +436,7 @@ export default function VitrinCartDock({
                     disabled={holdBusy}
                     className={`min-h-12 w-full rounded-xl px-4 text-sm font-extrabold disabled:opacity-55 ${vitrinGorunum.buton.ana} ${odakHalkasi}`}
                   >
-                    {holdBusy
-                      ? "Rafta Ayırtılıyor..."
-                      : toplamTutar != null
-                        ? `Tümünü Rafta Ayırt (2 Saat) · ${tutarYazisi(toplamTutar)}`
-                        : "Tümünü Rafta Ayırt (2 Saat)"}
+                    {holdBusy ? "Rafta Ayırtılıyor..." : "Rafta Ayırt"}
                   </button>
                 </form>
               </>
@@ -452,7 +448,7 @@ export default function VitrinCartDock({
                 className="mt-4 space-y-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200"
               >
                 <p className="font-bold">
-                  {completedHolds.length} ürün 2 saatliğine mağaza rafında adına ayrıldı.
+                  {completedHolds.length} ürün mağaza rafında adına ayrıldı. Ayırma süresi ve teslim detayını WhatsApp üzerinden işletmeyle netleştirebilirsin.
                 </p>
                 <ul className="space-y-1.5">
                   {completedHolds.map((kayit) => (
