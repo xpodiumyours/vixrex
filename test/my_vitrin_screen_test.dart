@@ -68,7 +68,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-
   testWidgets('Profil formunda Öne Çıkanlar bölümü gösterilmez', (
     WidgetTester tester,
   ) async {

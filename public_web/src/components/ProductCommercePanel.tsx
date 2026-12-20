@@ -416,7 +416,12 @@ export default function ProductCommercePanel({
               onSubmit={(event) => void submitHold(event)}
               className="mt-3 space-y-2.5 rounded-xl border border-white/10 bg-slate-950/75 p-3"
             >
-              <div className="text-xs font-extrabold text-white">Ürünü rafta adına ayırt</div>
+              <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-white">
+                <span>Ürünü rafta adına ayırt</span>
+                <span className="text-[11px] font-bold text-sky-300">
+                  {adet} adet{priceAmount != null ? ` · ${tutarYazisi(adet * priceAmount)}` : ""}
+                </span>
+              </div>
               <input
                 type="text"
                 value={holdName}
