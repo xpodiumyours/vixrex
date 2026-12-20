@@ -281,47 +281,89 @@ export default function ProductDetailExperience({
 
         <div className="grid gap-2.5 sm:gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)] lg:gap-5">
           <div className="sm:rounded-3xl sm:border sm:border-[#294D88]/40 sm:bg-[#0B1730]/60 sm:p-2.5">
-            <div className="relative h-[196px] overflow-hidden rounded-xl bg-[#0B1730] sm:h-[340px] sm:rounded-2xl lg:h-auto lg:aspect-[4/5] lg:max-h-[520px]">
-              {currentImage ? (
-                <Image
-                  src={currentImage}
-                  alt={gorselAlt}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 55vw"
-                  className="object-contain object-center"
-                  priority
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-sm font-bold text-white/40">
-                  {isService ? "Hizmet görseli bekleniyor" : "Ürün görseli bekleniyor"}
+            <div
+              className={
+                gallery.length > 1
+                  ? "grid grid-cols-[52px_minmax(0,1fr)] items-start gap-2.5 sm:grid-cols-[64px_minmax(0,1fr)] sm:gap-3"
+                  : ""
+              }
+            >
+              {gallery.length > 1 ? (
+                <div className="flex max-h-[248px] flex-col gap-2 overflow-y-auto pr-0.5 sm:max-h-[360px] lg:max-h-[520px]">
+                  {gallery.map((imageUrl, index) => (
+                    <button
+                      key={`${imageUrl}-${index}`}
+                      type="button"
+                      onClick={() => setImageIndex(index)}
+                      className={`relative flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-[#0B1730] p-1 transition sm:h-16 sm:w-14 ${
+                        index === imageIndex
+                          ? "border-[#147DFF] ring-2 ring-[#147DFF]/25"
+                          : "border-white/12 opacity-70 hover:opacity-100"
+                      }`}
+                      aria-label={`${index + 1}. görseli göster`}
+                    >
+                      <Image
+                        src={imageUrl}
+                        alt={`${gorselAlt} - ${index + 1}. fotoğraf`}
+                        width={120}
+                        height={120}
+                        sizes="56px"
+                        className="h-auto max-h-full w-auto max-w-full rounded-lg object-contain"
+                      />
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
-            {gallery.length > 1 ? (
-              <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1 sm:mt-2 sm:gap-2">
-                {gallery.map((imageUrl, index) => (
-                  <button
-                    key={`${imageUrl}-${index}`}
-                    type="button"
-                    onClick={() => setImageIndex(index)}
-                    className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border bg-[#0B1730] transition sm:h-12 sm:w-12 sm:rounded-xl ${
-                      index === imageIndex
-                        ? "border-blue-400 ring-2 ring-blue-400/15"
-                        : "border-white/10 opacity-70 hover:opacity-100"
-                    }`}
-                    aria-label={`${index + 1}. görseli göster`}
-                  >
+              ) : null}
+
+              <div className="relative h-[248px] w-full overflow-hidden rounded-2xl bg-[#0B1730] sm:h-[360px] lg:h-auto lg:aspect-[4/5] lg:max-h-[520px]">
+                {currentImage ? (
+                  <div className="absolute inset-2.5 flex items-center justify-center sm:inset-3">
                     <Image
-                      src={imageUrl}
-                      alt={`${gorselAlt} - ${index + 1}. fotoğraf`}
-                      fill
-                      sizes="36px"
-                      className="object-contain p-0.5 sm:p-1"
+                      src={currentImage}
+                      alt={gorselAlt}
+                      width={1080}
+                      height={1080}
+                      sizes="(max-width: 1024px) 85vw, 50vw"
+                      className="h-auto max-h-full w-auto max-w-full rounded-xl object-contain object-center shadow-[0_12px_32px_rgba(2,6,23,0.55)] ring-1 ring-white/12 sm:rounded-2xl"
+                      priority
                     />
-                  </button>
-                ))}
+                  </div>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm font-bold text-white/40">
+                    {isService ? "Hizmet görseli bekleniyor" : "Ürün görseli bekleniyor"}
+                  </div>
+                )}
+                {gallery.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setImageIndex((current) => Math.max(0, current - 1))}
+                      disabled={imageIndex === 0}
+                      className="absolute left-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-base font-bold text-white backdrop-blur disabled:opacity-30 sm:h-9 sm:w-9 sm:text-lg"
+                      aria-label="Önceki görsel"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setImageIndex((current) =>
+                          Math.min(gallery.length - 1, current + 1),
+                        )
+                      }
+                      disabled={imageIndex === gallery.length - 1}
+                      className="absolute right-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-base font-bold text-white backdrop-blur disabled:opacity-30 sm:h-9 sm:w-9 sm:text-lg"
+                      aria-label="Sonraki görsel"
+                    >
+                      ›
+                    </button>
+                    <span className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 rounded-full border border-white/15 bg-slate-950/80 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-200 backdrop-blur">
+                      {imageIndex + 1} / {gallery.length}
+                    </span>
+                  </>
+                ) : null}
               </div>
-            ) : null}
+            </div>
           </div>
 
           <aside className="min-w-0 sm:rounded-3xl sm:border sm:border-[#294D88]/40 sm:bg-[#0B1730]/60 sm:p-5 lg:p-7">

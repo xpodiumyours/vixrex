@@ -51,21 +51,42 @@ describe("kurumsal urun cekmecesi", () => {
     expect(html).toContain('lg:w-[540px]');
     expect(html).toContain('Ürün Sayfası');
     expect(html).toContain('aria-label="Kapat"');
-    expect(html).toContain("h-[240px]");
-    expect(html).toContain("sm:h-[300px]");
-    expect(html).toContain("object-contain");
+    expect(html).toContain("h-[252px]");
+    expect(html).toContain("sm:h-[312px]");
+    expect(html).toContain("grid-cols-[52px_minmax(0,1fr)]");
+    expect(html).toContain("rounded-xl object-contain");
     expect(html).toContain("bg-[#0B1730]");
+    expect(html).toContain("1 / 2");
     expect(html).toContain('aria-label="Önceki görsel"');
     expect(html).toContain('aria-label="Sonraki görsel"');
-    expect(html).toContain('mt-2.5 flex items-center gap-2 overflow-x-auto');
     expect(html).toContain("Rafta Ayırt");
     expect(html).not.toContain("Ayırtma Sepetine Ekle");
+    expect(html).not.toContain("background-color:");
     expect(html).toContain("Mağazaya WhatsApp ile sor");
     expect(html).toContain("Kadıköy, İstanbul");
     expect(html).toContain("Yol Tarifi");
     expect(html).not.toContain("Yorumlar (0)");
     expect(html).not.toContain("Vitrine Dön");
     expect(html).not.toContain("2 saat");
+  });
+
+  it("tek gorselli urunde sol dikey serit ve sayac cizmez", () => {
+    const tekHtml = renderToStaticMarkup(
+      createElement(ProductQuickViewBase, {
+        product: { ...product, imageUrls: ["https://cdn.vixrex.com/p/1.webp"] },
+        images: ["https://cdn.vixrex.com/p/1.webp"],
+        productUrl: "/v/butik/urun/mavi-elbise",
+        storeName: "Butik",
+        storeSlug: "butik",
+        productSlug: "mavi-elbise",
+        onClose: vi.fn(),
+      }),
+    );
+
+    expect(tekHtml).not.toContain("grid-cols-[52px_minmax(0,1fr)]");
+    expect(tekHtml).not.toContain('aria-label="Önceki görsel"');
+    expect(tekHtml).not.toContain("1 / 1");
+    expect(tekHtml).toContain("rounded-xl object-contain");
   });
 
   it("magaza adi ile urun markasi ayni oldugunda ust baslikta isim tekrari yapmaz", () => {

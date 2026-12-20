@@ -346,76 +346,89 @@ export default function ProductQuickView({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4">
-          <div className="relative overflow-hidden rounded-2xl border border-white/8 bg-[#0B1730]">
-            <div className="relative h-[240px] w-full sm:h-[300px]">
+          <div
+            className={
+              displayImages.length > 1
+                ? "grid grid-cols-[52px_minmax(0,1fr)] items-start gap-2.5 sm:grid-cols-[60px_minmax(0,1fr)] sm:gap-3"
+                : ""
+            }
+          >
+            {displayImages.length > 1 ? (
+              <div className="flex max-h-[252px] flex-col gap-2 overflow-y-auto pr-0.5 sm:max-h-[312px]">
+                {displayImages.map((imageUrl, index) => (
+                  <button
+                    key={`${imageUrl}-${index}`}
+                    type="button"
+                    onClick={() => setImageIndex(index)}
+                    className={`relative flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-[#0B1730] p-1 transition sm:h-16 sm:w-14 ${
+                      index === imageIndex
+                        ? "border-[#147DFF] ring-2 ring-[#147DFF]/25"
+                        : "border-white/12 opacity-70 hover:opacity-100"
+                    }`}
+                    aria-label={`${index + 1}. görseli göster`}
+                  >
+                    <Image
+                      src={imageUrl}
+                      alt=""
+                      width={120}
+                      height={120}
+                      sizes="56px"
+                      className="h-auto max-h-full w-auto max-w-full rounded-lg object-contain"
+                    />
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="relative h-[252px] w-full overflow-hidden rounded-2xl bg-[#0B1730] sm:h-[312px]">
               {currentImage ? (
-                <Image
-                  src={currentImage}
-                  alt={gorselAlt}
-                  fill
-                  sizes="(max-width: 640px) 100vw, 500px"
-                  className="object-contain object-center"
-                  priority
-                />
+                <div className="absolute inset-2.5 flex items-center justify-center sm:inset-3">
+                  <Image
+                    src={currentImage}
+                    alt={gorselAlt}
+                    width={960}
+                    height={960}
+                    sizes="(max-width: 640px) 85vw, 460px"
+                    className="h-auto max-h-full w-auto max-w-full rounded-xl object-contain object-center shadow-[0_12px_30px_rgba(2,6,23,0.55)] ring-1 ring-white/12"
+                    priority
+                  />
+                </div>
               ) : (
                 <div className="flex h-full items-center justify-center text-sm font-bold text-slate-500">
                   {isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
                 </div>
               )}
+              {displayImages.length > 1 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setImageIndex((current) => Math.max(0, current - 1))}
+                    disabled={imageIndex === 0}
+                    className="absolute left-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-base font-bold text-white backdrop-blur disabled:opacity-30 sm:h-9 sm:w-9 sm:text-lg"
+                    aria-label="Önceki görsel"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setImageIndex((current) =>
+                        Math.min(displayImages.length - 1, current + 1),
+                      )
+                    }
+                    disabled={imageIndex === displayImages.length - 1}
+                    className="absolute right-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-base font-bold text-white backdrop-blur disabled:opacity-30 sm:h-9 sm:w-9 sm:text-lg"
+                    aria-label="Sonraki görsel"
+                  >
+                    ›
+                  </button>
+                  <span className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 rounded-full border border-white/15 bg-slate-950/80 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-200 backdrop-blur">
+                    {imageIndex + 1} / {displayImages.length}
+                  </span>
+                </>
+              ) : null}
             </div>
-            {displayImages.length > 1 ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setImageIndex((current) => Math.max(0, current - 1))}
-                  disabled={imageIndex === 0}
-                  className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-lg font-bold text-white backdrop-blur disabled:opacity-30"
-                  aria-label="Önceki görsel"
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setImageIndex((current) =>
-                      Math.min(displayImages.length - 1, current + 1),
-                    )
-                  }
-                  disabled={imageIndex === displayImages.length - 1}
-                  className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-lg font-bold text-white backdrop-blur disabled:opacity-30"
-                  aria-label="Sonraki görsel"
-                >
-                  ›
-                </button>
-              </>
-            ) : null}
           </div>
-
-          {displayImages.length > 1 ? (
-            <div className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-1">
-              {displayImages.map((imageUrl, index) => (
-                <button
-                  key={`${imageUrl}-${index}`}
-                  type="button"
-                  onClick={() => setImageIndex(index)}
-                  className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border bg-[#0B1730] transition ${
-                    index === imageIndex
-                      ? "border-blue-400 ring-2 ring-blue-400/20"
-                      : "border-white/10 opacity-70 hover:opacity-100"
-                  }`}
-                  aria-label={`${index + 1}. görseli göster`}
-                >
-                  <Image
-                    src={imageUrl}
-                    alt=""
-                    fill
-                    sizes="36px"
-                    className="object-contain p-0.5"
-                  />
-                </button>
-              ))}
-            </div>
-          ) : null}
 
           <div className="mt-4">
             <ProductInfoBody

@@ -45,14 +45,31 @@ describe("mobil kompakt urun detayi", () => {
       }),
     );
 
-    expect(html).toContain("h-[196px]");
-    expect(html).toContain("sm:h-[340px]");
+    expect(html).toContain("h-[248px]");
+    expect(html).toContain("sm:h-[360px]");
     expect(html).toContain("lg:aspect-[4/5]");
-    expect(html).toContain("object-contain");
+    expect(html).toContain("rounded-xl object-contain");
+    expect(html).not.toContain("grid-cols-[52px_minmax(0,1fr)]");
+    expect(html).not.toContain("background-color:");
     expect(html).toContain("text-[17px]");
     expect(html).toContain("text-[19px]");
     expect(html).not.toContain("mb-36");
     expect(html).not.toContain("Vitrine Dön");
+
+    const cokluHtml = renderToStaticMarkup(
+      createElement(ProductDetailExperienceBase, {
+        product: baseProduct,
+        images: baseProduct.imageUrls,
+        storeName: "Butik",
+        storeSlug: "butik",
+        storeUrl: "/v/butik",
+        productSlug: "mavi-elbise",
+        detailFacts: [],
+        whatsappUrl: "https://wa.me/905551112233",
+      }),
+    );
+    expect(cokluHtml).toContain("grid-cols-[52px_minmax(0,1fr)]");
+    expect(cokluHtml).toContain("1 / 2");
   });
 
   it("stoklu urunde adet secici ve tek Rafta Ayirt vardir, WhatsApp ince metin linkidir", () => {

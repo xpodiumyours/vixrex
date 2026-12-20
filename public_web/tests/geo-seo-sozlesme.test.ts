@@ -1328,7 +1328,8 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).toContain("Duyuru");
       expect(html).toContain("Kampanya");
       expect(html).not.toContain("← Vitrine Dön");
-      expect(html).toContain("Mağaza Vitrini");
+      expect(html).toContain("Rehber ve Duyurular");
+      expect(html).toContain('href="/v/aksakal-ic-giyim"');
       expect(html).toContain("#050B1A");
       expect(html).toContain("#0B1730");
       expect(html).toContain("#147DFF");

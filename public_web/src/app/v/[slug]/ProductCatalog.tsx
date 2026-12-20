@@ -186,15 +186,31 @@ export function CatalogProductImage(props: {
     );
   }
 
+  if (isService) {
+    return (
+      <div className="relative h-full w-full">
+        <Image
+          src={imgSrc}
+          alt={alt}
+          fill
+          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+          onError={() => setHasError(true)}
+          className="object-cover object-top transition duration-500 group-hover:scale-[1.03]"
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="relative h-full w-full">
+    <div className="absolute inset-2.5 flex items-center justify-center">
       <Image
         src={imgSrc}
         alt={alt}
-        fill
+        width={800}
+        height={800}
         sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
         onError={() => setHasError(true)}
-        className={`${isService ? "object-cover object-top" : "object-contain max-h-full max-w-full object-center"} transition duration-500 group-hover:scale-[1.03]`}
+        className="h-auto max-h-full w-auto max-w-full rounded-xl object-contain object-center shadow-[0_8px_22px_rgba(2,6,23,0.45)] ring-1 ring-white/10 transition duration-500 group-hover:scale-[1.03]"
       />
     </div>
   );
@@ -365,8 +381,8 @@ const VitrinUrunKarti = memo(function VitrinUrunKarti({
         aria-label={`${kartBasligi} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
       >
         <div
-          className="urun-karti-gorsel relative flex h-[155px] w-full items-center justify-center overflow-hidden bg-[#0B1730] sm:h-[185px] lg:h-[210px]"
-          style={{ minHeight: "140px" }}
+          className="urun-karti-gorsel relative flex aspect-square w-full shrink-0 items-center justify-center overflow-hidden bg-[#0B1730]"
+          style={{ minHeight: "148px" }}
         >
           <CatalogProductImage
             src={image}

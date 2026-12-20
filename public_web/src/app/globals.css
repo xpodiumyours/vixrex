@@ -1657,7 +1657,8 @@ html:has(.owner-shell) {
 
 .urun-karti-gorsel {
   position: relative;
-  height: clamp(125px, 68cqw, 195px);
+  aspect-ratio: 1 / 1;
+  width: 100%;
 }
 
 @container urun-karti (min-width: 340px) {
