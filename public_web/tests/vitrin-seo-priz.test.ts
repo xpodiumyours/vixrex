@@ -859,6 +859,62 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     expect(sahteFetch).not.toHaveBeenCalled();
   });
 
+  it("durum adımı bütçesi maxDuration içinde kalır: sürekli in_progress yanıtta en fazla 65 sorgu yapar (65 x 3 sn = 195 sn <= 300 sn)", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    vi.useFakeTimers();
+    try {
+      const db: BellekVeritabani = {
+        store: tamMagazaOlustur(),
+        draft: null,
+        articles: [],
+        products: ornekUrunlerOlustur(),
+      };
+      let getSayisi = 0;
+      const sahteFetch = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = input instanceof Request ? input.url : String(input);
+          const method = (
+            input instanceof Request ? input.method : (init?.method ?? "GET")
+          ).toUpperCase();
+          if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+            return new Response(
+              JSON.stringify({ id: "int_butce_1", status: "in_progress" }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+          if (method === "GET" && url.includes("/v1beta/interactions/int_butce_1")) {
+            getSayisi += 1;
+            return new Response(
+              JSON.stringify({ id: "int_butce_1", status: "in_progress" }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+          if (method === "DELETE") {
+            return new Response(JSON.stringify({}), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        },
+      ) as unknown as typeof fetch;
+
+      const calisma = vitrinGoogleSeoPriziniCalistir(
+        sahteAdminOlustur(db),
+        "store-kadikoy-1",
+        { fetcher: sahteFetch },
+      );
+      await vi.advanceTimersByTimeAsync(65 * 3_000);
+      const sonuc = await calisma;
+
+      expect(sonuc).toBeNull();
+      expect(getSayisi).toBe(65);
+      expect(getSayisi * 3_000).toBeLessThanOrEqual(300_000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("6 adım dolu ve yayındayken interactions create -> get -> delete akışıyla stores, store_working_drafts, store_articles ve products kayıtlarını günceller", async () => {
     vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
 

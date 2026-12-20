@@ -32,6 +32,38 @@ export function productPhotoCountBadge(imageCount: number): string | null {
   return `1/${imageCount}`;
 }
 
+export function hesaplaYerindeIzgaraListesi<T>(
+  liste: readonly T[],
+  acikIndeks: number | null,
+  sutunSayisi: number,
+): Array<{ urun: T; orijinalIndeks: number }> {
+  const sutun = Math.max(1, Math.trunc(sutunSayisi) || 1);
+  const duzListe = liste.map((urun, orijinalIndeks) => ({ urun, orijinalIndeks }));
+  if (
+    acikIndeks == null ||
+    !Number.isInteger(acikIndeks) ||
+    acikIndeks < 0 ||
+    acikIndeks >= liste.length ||
+    sutun < 2
+  ) {
+    return duzListe;
+  }
+
+  const satirBasi = Math.floor(acikIndeks / sutun) * sutun;
+  if (acikIndeks % sutun !== sutun - 1) return duzListe;
+
+  const hedef = Math.max(0, satirBasi + sutun - 2);
+  const acikEleman = { urun: liste[acikIndeks], orijinalIndeks: acikIndeks };
+  const sonuc: Array<{ urun: T; orijinalIndeks: number }> = [];
+  for (let i = 0; i < liste.length; i += 1) {
+    if (i === acikIndeks) continue;
+    if (i === hedef) sonuc.push(acikEleman);
+    sonuc.push({ urun: liste[i], orijinalIndeks: i });
+  }
+  if (hedef >= liste.length) sonuc.push(acikEleman);
+  return sonuc;
+}
+
 function formatAttributeValue(value: ProductAttributeValue["value"], unit?: string) {
   const formatted = Array.isArray(value)
     ? value.join(", ")
@@ -51,12 +83,33 @@ function tuketiciMetni(value: string): string {
     .trim();
 }
 
+function hamEtiketMi(etiket: string): boolean {
+  return (
+    !etiket ||
+    etiket === "size" ||
+    etiket === "color" ||
+    etiket === "variant"
+  );
+}
+
 function bedenVeyaOlcuEtiketi(key: string, label: string, degerler: string[]): string {
-  if (key !== "size" && label !== "Beden") return label;
+  const anahtar = String(key || "").trim().toLowerCase();
+  const etiket = String(label || "").trim().toLowerCase();
+  const hamEtiket = hamEtiketMi(etiket);
   const hacimVeyaOlcuMu = degerler.some((d) =>
     /\d\s*(ml|lt|l|cl|cc|gr|g|kg|kilo|cm|mm|m|adet|paket|koli)\b/iu.test(d),
   );
-  return hacimVeyaOlcuMu ? "Ölçü" : label;
+  if (anahtar === "size" || etiket === "size" || etiket === "beden") {
+    if (hacimVeyaOlcuMu) return "Ölçü";
+    return hamEtiket || etiket === "beden" ? "Beden" : label;
+  }
+  if (anahtar === "color" || etiket === "color") {
+    return hamEtiket ? "Renk / Yüzey" : label;
+  }
+  if (anahtar === "variant" || etiket === "variant") {
+    return hamEtiket ? "Seçenek" : label;
+  }
+  return String(label || "").trim() || String(key || "").trim();
 }
 
 const PRICE_MODE_LABELS = {

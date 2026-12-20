@@ -31,6 +31,7 @@ function client(kayit = invoice(), duplicate = false) {
   const products: Array<{ id: string; is_visible: boolean; fatura_kanit: Record<string, unknown> }> = [];
   let errorCode: unknown = null;
   const ownerWrites: unknown[] = [];
+  let discoveryState: Record<string, unknown> = structuredClone(kayit.aramaDurumu ?? {}) as Record<string, unknown>;
   const from = vi.fn((table: string) => {
     const filters = new Map<string, unknown>();
     let update: Record<string, unknown> | null = null;
@@ -41,7 +42,7 @@ function client(kayit = invoice(), duplicate = false) {
       in: (key: string, value: unknown) => { filters.set(key, value); return q; },
       update: (value: Record<string, unknown>) => { update = value; return q; },
       maybeSingle: async () => {
-        if (table === "invoice_jobs") return { data: filters.get("store_id") === "store" ? { same_purchase_of: duplicate ? "previous-job" : null } : null, error: null };
+        if (table === "invoice_jobs") return { data: filters.get("store_id") === "store" ? { id: "job-1", same_purchase_of: duplicate ? "previous-job" : null, discovery_state: discoveryState } : null, error: null };
         if (table === "stores") return { data: filters.get("id") === "store" ? { id: "store", edit_token: "edit", name: "Mağaza" } : null, error: null };
         const line = kayit.satirlar.find((row) => row.satirId === filters.get("id"));
         if (update && line && !line.sahipDurumu && !line.urunId) {
@@ -52,6 +53,9 @@ function client(kayit = invoice(), duplicate = false) {
       },
       then: (resolve: (value: unknown) => unknown) => {
         if (table === "invoice_provider_runs") errorCode = update?.error_code;
+        if (table === "invoice_jobs" && update?.discovery_state && typeof update.discovery_state === "object") {
+          discoveryState = structuredClone(update.discovery_state) as Record<string, unknown>;
+        }
         return Promise.resolve(resolve({ data: table === "products" ? products : null, error: null }));
       },
     };
@@ -67,7 +71,7 @@ function client(kayit = invoice(), duplicate = false) {
     products.push({ id: line.urunId, is_visible: false, fatura_kanit: args.kanit });
     return { durum: "kaydedildi", id: line.urunId, created: true, kayit: "yeni" };
   });
-  m.load.mockImplementation(async () => structuredClone(kayit));
+  m.load.mockImplementation(async () => ({ ...structuredClone(kayit), aramaDurumu: structuredClone(discoveryState) as KayitliIslem["aramaDurumu"] }));
   return { admin: { from } as unknown as SupabaseClient, kayit, products, ownerWrites, errorCode: () => errorCode };
 }
 
@@ -165,7 +169,7 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
     const c = client();
     m.media.mockResolvedValue({ urunGorselleri: [], gorselDurumu: "aktarim-bekliyor", gorselKaynaklari: [] });
     await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
-    const reopened = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
+    const reopened = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", await m.load());
     expect(m.save).toHaveBeenCalledTimes(1);
     expect(reopened.taslakKayitUyarisi).toContain("fotoğraf");
     expect(c.errorCode()).toBeNull();
@@ -186,15 +190,21 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
     expect(reply.ozetSatiri).toContain("hata: yok");
   });
 
-  it("görsel aktarımı başarısız olsa da kalan satırları kaydeder", async () => {
+  it("görsel aktarımı başarısız olsa da kalan satırları kaydeder ve iki tur sonunda uyarıyı korur", async () => {
     const c = client(invoice(2));
-    m.media.mockResolvedValueOnce({ urunGorselleri: [], gorselDurumu: "aktarim-bekliyor", gorselKaynaklari: [] });
+    m.media.mockResolvedValue({ urunGorselleri: [], gorselDurumu: "aktarim-bekliyor", gorselKaynaklari: [] });
 
-    const reply = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
+    const ilk = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
 
     expect(m.save).toHaveBeenCalledTimes(2);
-    expect(reply).toMatchObject({ tamam: true, hazirlaniyor: false, otomatikTaslakRaporu: { kaydedildi: 2, bekleyen: 0 } });
-    expect(reply.taslakKayitUyarisi).toContain("fotoğraf");
+    expect(ilk).toMatchObject({ tamam: false, hazirlaniyor: true, otomatikTaslakRaporu: { kaydedildi: 2, bekleyen: 0 } });
+    expect(ilk.taslakKayitUyarisi).toContain("fotoğraf");
+
+    const son = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", await m.load());
+
+    expect(m.save).toHaveBeenCalledTimes(2);
+    expect(son).toMatchObject({ tamam: true, hazirlaniyor: false, otomatikTaslakRaporu: { kaydedildi: 2, bekleyen: 0 } });
+    expect(son.taslakKayitUyarisi).toContain("fotoğraf");
   });
 
   it("aynı alışveriş olarak doğrulanmış belgeyi tekrar ürüne dönüştürmez", async () => {

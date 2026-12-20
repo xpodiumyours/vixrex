@@ -12,6 +12,7 @@ import {
 } from "@/lib/products";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { qrSvgDataUriUret } from "@/lib/qrCode";
+import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
 import { getVitrinCopy, normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import {
   formatTodayLine,
@@ -481,12 +482,20 @@ export async function buildVitrinRenderModel(args: {
   })();
   const googleBusinessUrl = normalizeExternalUrl(store.google_business_link);
   const canonicalBranchCode = `VIXREX-${store.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+  const adresTemelliHaritaSorgusu =
+    [store.address, store.neighborhood_name, store.district_name, store.province_name]
+      .map((parca) => String(parca || "").trim())
+      .filter(Boolean)
+      .join(", ");
   const canonicalStoreMapUrl =
     googleBusinessUrl ||
+    buildOfficialGoogleMapsSearchUrl({ query: adresTemelliHaritaSorgusu }) ||
     (store.address
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
+      ? buildOfficialGoogleMapsSearchUrl({ query: store.address })
       : hasPhysicalLocation
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name} ${store.latitude},${store.longitude}`)}`
+        ? buildOfficialGoogleMapsSearchUrl({
+            query: `${store.name} ${store.latitude},${store.longitude}`,
+          })
         : null);
   const mapsUrl = canonicalStoreMapUrl;
   const mapsEmbedUrl =

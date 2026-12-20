@@ -263,7 +263,7 @@ function temizDiscoveryTemeli(discoveryState: Record<string, unknown>): Record<s
   delete kopya.googleOncekiInteractionIdler;
   delete kopya.googleContinuationSayisi;
   delete kopya.googleKayitKiraBitis; delete kopya.gecisKiraBitis; delete kopya.faturaAsama;
-  delete kopya.araSatirlar; delete kopya.siteHaritasiKayitlari; delete kopya.haritaKartlari;
+  delete kopya.araSatirlar; delete kopya.siteHaritasiKayitlari; delete kopya.haritaKartlari; delete kopya.yedekTur;
   return kopya;
 }
 
@@ -818,6 +818,15 @@ export async function arkaPlanFaturaSonucunuAl(
       await googleArkaPlanHatasiYaz(admin, storeId, islemKimligi, temizDiscoveryTemeli(discoveryState), "FOTOGRAFTA_YAZI_YOK");
       await tumInteractionlariSil();
       throw new Error("FOTOGRAFTA_YAZI_YOK");
+    }
+    const yedekTur = Number(discoveryState.yedekTur ?? 0);
+    const engelliSet = new Set(Array.isArray(discoveryState.engelliAlanlar) ? (discoveryState.engelliAlanlar as string[]) : []);
+    const kalanEksikSatirlar = yedekTur < 1 && (!Number.isFinite(baslangicMs) || FATURA_OKUMA_ZAMAN_ASIMI_MS - (Date.now() - baslangicMs) > 120_000)
+      ? araSatirlar.filter((satir, i) => { const kok = kokAlanAdi(satir.official_domain); const kart = birlesik[i]; return Boolean(kok) && !engelliSet.has(kok as string) && (!kart.official_product_url || kart.image_urls.length === 0); }).slice(0, 40) : [];
+    if (kalanEksikSatirlar.length > 0) {
+      const kira = await gecisKirasiAl();
+      if (kira) return sonrakiInteractionaGec(kira, () => googleFaturaYedekAramaBaslat(kalanEksikSatirlar), { faturaAsama: "yedek_arama", yedekTur: 1, haritaKartlari: birlesik.filter((k) => k.image_urls.length > 0) }, birlesik);
+      return bekleyenFaturaYaniti(islemKimligi, "okunuyor", beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(birlesik)));
     }
     return googleKartlariniDogrudanKaydet({
       admin, storeId, slug, islemKimligi, parmakIzi,

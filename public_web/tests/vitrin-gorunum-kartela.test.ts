@@ -100,7 +100,6 @@ describe("vitrin görünüm kartelası", () => {
     expect(kart).toContain("Rafta Ayırt");
     expect(kart).toContain('aria-label="Seçenekleri gör"');
     expect(kart).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
-    expect(kart).not.toContain('aria-label="WhatsApp\'tan Sor"');
     expect(kart).toContain("productVariantCount(product.variants, metadata.templateKey) > 1");
     expect(kart).toContain("const matchingCartItems = cartItems.filter((item) => item.productSlug === productSlug);");
     expect(kart).toContain("const totalProductCartQty = matchingCartItems.reduce((acc, item) => acc + item.quantity, 0);");
@@ -141,7 +140,7 @@ describe("vitrin görünüm kartelası", () => {
     expect(oranHtml).not.toContain("bg-[#08132D] p-2");
     expect(oranHtml).not.toContain("object-contain p-3");
     expect(oranHtml).not.toContain("aspect-[4/3]");
-    expect(oranHtml).not.toContain("aspect-[4/5]");
+    expect(oranHtml).toContain("aspect-[4/5]");
 
     expect(oranHtml).not.toContain("blur-xl");
     expect(oranHtml).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
