@@ -54,12 +54,15 @@ describe("kurumsal urun cekmecesi", () => {
     expect(html).toContain("h-[252px]");
     expect(html).toContain("sm:h-[312px]");
     expect(html).toContain("grid-cols-[52px_minmax(0,1fr)]");
-    expect(html).toContain("rounded-xl object-contain");
+    expect(html).toContain("rounded-[10px]");
+    expect(html).toContain("rounded-[12px] object-contain");
+    expect(html).toContain("vixrex-oz-gorsel");
     expect(html).toContain("bg-[#0B1730]");
     expect(html).toContain("1 / 2");
     expect(html).toContain('aria-label="Önceki görsel"');
     expect(html).toContain('aria-label="Sonraki görsel"');
     expect(html).toContain("Rafta Ayırt");
+    expect(html).toContain("+ Çoklu listeye ekle");
     expect(html).not.toContain("Ayırtma Sepetine Ekle");
     expect(html).not.toContain("background-color:");
     expect(html).toContain("Mağazaya WhatsApp ile sor");
@@ -86,7 +89,7 @@ describe("kurumsal urun cekmecesi", () => {
     expect(tekHtml).not.toContain("grid-cols-[52px_minmax(0,1fr)]");
     expect(tekHtml).not.toContain('aria-label="Önceki görsel"');
     expect(tekHtml).not.toContain("1 / 1");
-    expect(tekHtml).toContain("rounded-xl object-contain");
+    expect(tekHtml).toContain("rounded-[12px] object-contain");
   });
 
   it("magaza adi ile urun markasi ayni oldugunda ust baslikta isim tekrari yapmaz", () => {

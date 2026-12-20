@@ -48,7 +48,8 @@ describe("mobil kompakt urun detayi", () => {
     expect(html).toContain("h-[248px]");
     expect(html).toContain("sm:h-[360px]");
     expect(html).toContain("lg:aspect-[4/5]");
-    expect(html).toContain("rounded-xl object-contain");
+    expect(html).toContain("rounded-[12px] object-contain");
+    expect(html).toContain("vixrex-oz-gorsel");
     expect(html).not.toContain("grid-cols-[52px_minmax(0,1fr)]");
     expect(html).not.toContain("background-color:");
     expect(html).toContain("text-[17px]");

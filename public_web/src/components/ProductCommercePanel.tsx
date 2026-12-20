@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { ziyaretAnahtariniOkuyaUret } from "@/lib/vitrinZiyaretAnahtari";
-import { addToVitrinCart, cartItemKey } from "@/lib/vitrinCart";
+import { addToVitrinCart, cartItemKey, removeFromVitrinCart } from "@/lib/vitrinCart";
 import { tutarYazisi } from "@/lib/productCardPresentation";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
 import { useRecaptcha } from "@/components/recaptcha/RecaptchaProvider";
@@ -260,10 +260,17 @@ export default function ProductCommercePanel({
     return true;
   }
 
+  function addProductToMultiHoldList() {
+    if (!ensureVariantSelected()) return;
+    if (addCartToList()) {
+      setHoldFormOpen(false);
+    }
+  }
+
   function startHoldFlow() {
     if (!ensureVariantSelected()) return;
-    addCartToList();
     hazirla();
+    setSepetTeyidi("");
     setHoldError("");
     setHoldFormOpen(true);
   }
@@ -319,6 +326,12 @@ export default function ProductCommercePanel({
         return;
       }
 
+      removeFromVitrinCart(
+        storeSlug,
+        productSlug,
+        selectedVariantId?.trim() || selectedVariantText.trim() || "standart",
+      );
+      setSepetTeyidi("");
       setHoldSuccess({
         token: payload.data.token,
         expiresAt: payload.data.expires_at || "",
@@ -487,23 +500,34 @@ export default function ProductCommercePanel({
         </div>
       )}
 
-      {whatsappUrl ? (
-        <div className="mt-2 text-center">
-          <TrackedWhatsAppLink
-            href={whatsappUrl}
-            storeSlug={storeSlug}
-            productSlug={productSlug}
-            clickLocation="product_detail"
-            onClick={(event) => {
-              if (requiresVariantSelection) {
-                event.preventDefault();
-                ensureVariantSelected();
-              }
-            }}
-            className="inline-flex min-h-8 items-center text-[11px] font-semibold text-emerald-300/90 underline-offset-2 transition hover:text-emerald-200 hover:underline"
-          >
-            {whatsappLabel || "Mağazaya WhatsApp ile sor"} →
-          </TrackedWhatsAppLink>
+      {(cartEnabled && stockQuantity !== 0) || whatsappUrl ? (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center">
+          {cartEnabled && stockQuantity !== 0 ? (
+            <button
+              type="button"
+              onClick={addProductToMultiHoldList}
+              className="inline-flex min-h-8 items-center text-[11px] font-semibold text-sky-300/90 underline-offset-2 transition hover:text-sky-200 hover:underline"
+            >
+              + Çoklu listeye ekle
+            </button>
+          ) : null}
+          {whatsappUrl ? (
+            <TrackedWhatsAppLink
+              href={whatsappUrl}
+              storeSlug={storeSlug}
+              productSlug={productSlug}
+              clickLocation="product_detail"
+              onClick={(event) => {
+                if (requiresVariantSelection) {
+                  event.preventDefault();
+                  ensureVariantSelected();
+                }
+              }}
+              className="inline-flex min-h-8 items-center text-[11px] font-semibold text-emerald-300/90 underline-offset-2 transition hover:text-emerald-200 hover:underline"
+            >
+              {whatsappLabel || "Mağazaya WhatsApp ile sor"} →
+            </TrackedWhatsAppLink>
+          ) : null}
         </div>
       ) : null}
 

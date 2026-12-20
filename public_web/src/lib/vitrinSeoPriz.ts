@@ -171,7 +171,7 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
       type: "string",
       enum: KATEGORI_ENUM_SECENEKLERI,
       description:
-        "Mağazanın sattığı ürünler bu 7 kategoriden (Giyim, Butik, Gıda, Dekorasyon, Kafe / Lokanta, Kuaför, Teknik Servis) birine doğrudan ve gerçekten giriyorsa o etiketi seç; Hırdavat/Nalbur, Kırtasiye, Tuhafiye, Züccaciye, Küçük Ev Aletleri, Elektronik, Oto, Pet Shop gibi bu 7 kategoriye girmeyen bir esnaf sektörü ise zorla yanlış kategori seçme, \"\" (boş dizge) döndür.",
+        `Mağazanın sattığı ürünler bu aktif perakende kategorilerinden (${AKTIF_KATEGORI_ETIKETLERI.join(", ")}) birine doğrudan ve gerçekten giriyorsa o etiketi seç; Hırdavat/Nalbur, Tuhafiye/Örgü, Oto Yedek Parça, Pet Shop, Oyuncak gibi listede olmayan bir perakende sektörü ise zorla yanlış kategori seçme, "" (boş dizge) döndür ve gerçek mesleği business_type alanına yaz.`,
     },
     business_type: {
       type: "string",

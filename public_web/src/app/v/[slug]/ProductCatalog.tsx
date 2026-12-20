@@ -210,7 +210,7 @@ export function CatalogProductImage(props: {
         height={800}
         sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
         onError={() => setHasError(true)}
-        className="h-auto max-h-full w-auto max-w-full rounded-xl object-contain object-center shadow-[0_8px_22px_rgba(2,6,23,0.45)] ring-1 ring-white/10 transition duration-500 group-hover:scale-[1.03]"
+        className="vixrex-oz-gorsel h-auto max-h-full w-auto max-w-full rounded-[12px] object-contain object-center shadow-[0_8px_22px_rgba(2,6,23,0.45)] ring-1 ring-white/10 transition duration-500 group-hover:scale-[1.03]"
       />
     </div>
   );

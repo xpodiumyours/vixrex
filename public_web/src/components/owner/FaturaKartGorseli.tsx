@@ -92,7 +92,8 @@ export function FaturaKartGorseli({
         tur > 0 ? tur * (RETRY_GECIKMELERI_MS.length + 1) + deneme : deneme,
       )}
       alt={alt}
-      fill
+      width={640}
+      height={640}
       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
       loading="lazy"
       unoptimized
@@ -112,7 +113,7 @@ export function FaturaKartGorseli({
   }
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative flex h-full w-full items-center justify-center">
       {gorselIcerik}
       <button
         type="button"

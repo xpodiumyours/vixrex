@@ -8,9 +8,6 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vixrex/screens/my_vitrin_screen.dart';
 import 'package:vixrex/services/store_local_storage_service.dart';
-import 'package:vixrex/services/local_storage_keys.dart';
-import 'package:vixrex/models/store_data.dart';
-import 'package:vixrex/widgets/editor/working_hours_editor.dart';
 
 void main() {
   setUp(() async {
@@ -71,59 +68,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  // Kategori bu ekranda SEÇİLMİYOR — MyVitrinScreen'de kategori seçici yok,
-  // kategori kurulum sohbetinde belirleniyor ve Vixrex Asistan'dan
-  // değiştiriliyor. Test eskiden burada bir açılır liste açıp 'Diğer' →
-  // 'Kuaför' tıklıyordu; o arayüz yok, bu yüzden testler kırıktı.
-  //
-  // Testlerin niyeti kategori seçimi değil, kuaför kategorisinde RANDEVU
-  // HİZMET ÖNERİLERİNİN çalışması. Kategori artık doğrudan kayıtlı veriden
-  // geliyor; test asıl konusuna odaklanıyor.
-  Future<void> pumpEditorAsKuafor(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({
-      LocalStorageKeys.vitrinData: jsonEncode(
-        StoreData(name: 'Test Kuafor', kategori: 'Kuaför').toJson(),
-      ),
-    });
-    StoreLocalStorageService.resetCache();
-    await pumpEditor(tester);
-  }
-
-  Future<void> enableBooking(WidgetTester tester) async {
-    // Adım 5 (form bölümlenmesi): Randevu Ayarları artık "Konum ve saatler"
-    // akordeon bölümünün içinde, bölüm varsayılan olarak kapalı. Önce
-    // başlığa dokunup açmak gerekiyor — yoksa alttaki hiçbir widget ağaca
-    // hiç girmiyor ve arayan finder'lar sessizce boş döner/asılı kalır.
-    final locationSectionHeader = find.text('Konum ve saatler');
-    if (locationSectionHeader.evaluate().isNotEmpty) {
-      await tester.ensureVisible(locationSectionHeader);
-      await tester.tap(locationSectionHeader);
-      await tester.pumpAndSettle();
-    }
-
-    final bookingTitle = find.textContaining('Randevu Ayarları');
-    await tester.ensureVisible(bookingTitle);
-    await tester.tap(bookingTitle);
-    await tester.pumpAndSettle();
-
-    // Ekranda birden fazla anahtar var (puan bandi, yol tarifi, randevu).
-    // .last yanlis olani secebiliyor; randevu bolumunun ICINDEKI aranir.
-    final switchFinder = find.descendant(
-      of: find.byType(WorkingHoursEditor),
-      matching: find.byType(Switch),
-    );
-    if (switchFinder.evaluate().isNotEmpty) {
-      final Switch switchWidget = tester.widget<Switch>(switchFinder.last);
-      if (!switchWidget.value) {
-        // Anahtar test ekranının (800x600) altında kalıyor; görünür
-        // yapılmazsa tap() ıskalıyor ve randevu açılmıyor.
-        await tester.ensureVisible(switchFinder.last);
-        await tester.pumpAndSettle();
-        await tester.tap(switchFinder.last);
-        await tester.pumpAndSettle();
-      }
-    }
-  }
 
   testWidgets('Profil formunda Öne Çıkanlar bölümü gösterilmez', (
     WidgetTester tester,

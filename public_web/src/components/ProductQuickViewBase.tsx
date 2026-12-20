@@ -360,7 +360,7 @@ export default function ProductQuickView({
                     key={`${imageUrl}-${index}`}
                     type="button"
                     onClick={() => setImageIndex(index)}
-                    className={`relative flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-[#0B1730] p-1 transition sm:h-16 sm:w-14 ${
+                    className={`relative flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border bg-[#0B1730] p-1 transition sm:h-16 sm:w-14 ${
                       index === imageIndex
                         ? "border-[#147DFF] ring-2 ring-[#147DFF]/25"
                         : "border-white/12 opacity-70 hover:opacity-100"
@@ -373,14 +373,14 @@ export default function ProductQuickView({
                       width={120}
                       height={120}
                       sizes="56px"
-                      className="h-auto max-h-full w-auto max-w-full rounded-lg object-contain"
+                      className="vixrex-oz-gorsel h-auto max-h-full w-auto max-w-full rounded-[6px] object-contain"
                     />
                   </button>
                 ))}
               </div>
             ) : null}
 
-            <div className="relative h-[252px] w-full overflow-hidden rounded-2xl bg-[#0B1730] sm:h-[312px]">
+            <div className="relative h-[252px] w-full overflow-hidden rounded-[16px] bg-[#0B1730] sm:h-[312px]">
               {currentImage ? (
                 <div className="absolute inset-2.5 flex items-center justify-center sm:inset-3">
                   <Image
@@ -389,7 +389,7 @@ export default function ProductQuickView({
                     width={960}
                     height={960}
                     sizes="(max-width: 640px) 85vw, 460px"
-                    className="h-auto max-h-full w-auto max-w-full rounded-xl object-contain object-center shadow-[0_12px_30px_rgba(2,6,23,0.55)] ring-1 ring-white/12"
+                    className="vixrex-oz-gorsel h-auto max-h-full w-auto max-w-full rounded-[12px] object-contain object-center shadow-[0_12px_30px_rgba(2,6,23,0.55)] ring-1 ring-white/12"
                     priority
                   />
                 </div>

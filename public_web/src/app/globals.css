@@ -1661,6 +1661,10 @@ html:has(.owner-shell) {
   width: 100%;
 }
 
+.vixrex-oz-gorsel {
+  background-color: #f8fafc;
+}
+
 @container urun-karti (min-width: 340px) {
   .urun-karti-info {
     padding: 14px;

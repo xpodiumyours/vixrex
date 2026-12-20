@@ -68,7 +68,7 @@ function konumMetni(satir: StoreSatiri): string {
   return ilce || il || satir.address?.trim() || "Konum belirtilmedi";
 }
 
-const KESFET_DISI_KATEGORI_KIMLIKLERI = new Set(["kuafor", "teknik_servis", "kafe_lokanta", "firin"]);
+const KESFET_DISI_KATEGORI_KIMLIKLERI = new Set(["kuafor", "teknik_servis", "kafe_lokanta"]);
 const KESFET_DISI_KIRALIK_SLUG_DESENI = /^kiralik-(kuafor|nova-kuafor|kafe|teknik)/i;
 
 function kategoriEtiketi(satir: StoreSatiri): {
