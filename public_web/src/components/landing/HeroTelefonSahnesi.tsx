@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  BaglantiIkonu,
   InstagramIkonu,
-  RandevuIkonu,
   WhatsAppIkonu,
 } from "./MarkaIkonlari";
 import { PhoneMockup } from "./PhoneMockup";
@@ -15,6 +13,25 @@ type CamKart = {
   alt: string;
   renk: string;
 };
+
+function RaftaAyirtIkonu({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M6 7V6a4 4 0 0 1 8 0v1" />
+      <path d="M3 7h14l-1 13H4L3 7Z" />
+      <path d="M9 11h4" />
+    </svg>
+  );
+}
+
+function UrunKartiIkonu({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M7 8h4v4H7zM14 8h3M14 12h3M7 16h10" />
+    </svg>
+  );
+}
 
 const SOL_KARTLAR: CamKart[] = [
   {
@@ -33,16 +50,16 @@ const SOL_KARTLAR: CamKart[] = [
 
 const SAG_KARTLAR: CamKart[] = [
   {
-    Ikon: RandevuIkonu,
-    baslik: "Randevu",
-    alt: "Kolay randevu aldır",
-    renk: "bg-[#FF2D78] text-white",
+    Ikon: RaftaAyirtIkonu,
+    baslik: "Rafta Ayırt",
+    alt: "Mağazada yerinde incele",
+    renk: "bg-[#147DFF] text-white",
   },
   {
-    Ikon: BaglantiIkonu,
-    baslik: "Link ve QR",
-    alt: "Paylaşması kolay",
-    renk: "bg-lp-primary text-white",
+    Ikon: UrunKartiIkonu,
+    baslik: "Resmî Ürün Kartı",
+    alt: "Barkod ve koddan hazır",
+    renk: "bg-[#0B1730] text-sky-300 border border-sky-400/30",
   },
 ];
 
@@ -82,18 +99,14 @@ function ElYazisiNot({ metin, yon }: { metin: string; yon: "sol" | "sag" }) {
       className={`hidden w-full max-w-[168px] xl:block ${solTaraf ? "text-left" : "text-right"}`}
     >
       <p
-        className={`text-[12.5px] font-bold italic leading-snug text-sky-200/85 ${
-          solTaraf ? "-rotate-3" : "rotate-3"
-        }`}
+        className={`text-[12.5px] font-bold italic leading-snug text-sky-200/85 ${solTaraf ? "-rotate-3" : "rotate-3"}`}
       >
         {metin}
       </p>
       <svg
         viewBox="0 0 120 44"
         fill="none"
-        className={`mt-1 h-[34px] w-[82px] text-sky-300/55 ${
-          solTaraf ? "" : "ml-auto -scale-x-100"
-        }`}
+        className={`mt-1 h-[34px] w-[82px] text-sky-300/55 ${solTaraf ? "" : "ml-auto -scale-x-100"}`}
       >
         <path
           d="M8 8 C 48 12, 82 22, 100 36"
@@ -142,9 +155,7 @@ export function HeroTelefonSahnesi({
         </div>
 
         <div
-          className={`z-20 hidden min-w-0 w-full flex-col items-end justify-center gap-3.5 transition-opacity duration-500 xl:flex xl:gap-5 ${
-            isChatOpen ? "opacity-40" : "opacity-100"
-          }`}
+          className={`z-20 hidden min-w-0 w-full flex-col items-end justify-center gap-3.5 transition-opacity duration-500 xl:flex xl:gap-5 ${isChatOpen ? "opacity-40" : "opacity-100"}`}
         >
           <CamKartGorunumu kart={SOL_KARTLAR[0]} animasyonSinifi="lp-float-a" />
           <ElYazisiNot metin="Tüm bilgilerin tek vitrinde" yon="sol" />
@@ -162,13 +173,11 @@ export function HeroTelefonSahnesi({
         </div>
 
         <div
-          className={`z-20 hidden min-w-0 w-full flex-col items-start justify-center gap-3.5 transition-opacity duration-500 xl:flex xl:gap-5 ${
-            isChatOpen ? "opacity-40" : "opacity-100"
-          }`}
+          className={`z-20 hidden min-w-0 w-full flex-col items-start justify-center gap-3.5 transition-opacity duration-500 xl:flex xl:gap-5 ${isChatOpen ? "opacity-40" : "opacity-100"}`}
         >
           <CamKartGorunumu kart={SAG_KARTLAR[0]} animasyonSinifi="lp-float-b" />
           <ElYazisiNot
-            metin="İşletmeni daha fazla kişiye ulaştır"
+            metin="Müşterin ürünü görsün, mağazana gelsin"
             yon="sag"
           />
           <CamKartGorunumu kart={SAG_KARTLAR[1]} animasyonSinifi="lp-float-a" />

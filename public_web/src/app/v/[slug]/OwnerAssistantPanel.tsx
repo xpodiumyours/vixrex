@@ -12,7 +12,6 @@ import { HesapBaglaSeridi } from "./components/HesapBaglaSeridi";
 import { UpNextList } from "./components/UpNextList";
 import { SectionProgressList } from "./components/SectionProgressList";
 import { SectionVisibilityToggle } from "./components/SectionVisibilityToggle";
-import { BookingSettingsPanel } from "./components/BookingSettingsPanel";
 import { AboutEditor } from "./components/AboutEditor";
 import { FaqEditor } from "./components/FaqEditor";
 import { MarketplaceEditor } from "./components/MarketplaceEditor";
@@ -154,7 +153,7 @@ export default function OwnerAssistantPanel({
   initialConversationId = null,
   atlananAlanlar = null,
   premiumAktifMi = false,
-  bookingSettings = null,
+  bookingSettings: _bookingSettings = null,
   aboutSection = null,
   faqItems = null,
   marketplaceLinks = null,
@@ -1362,10 +1361,6 @@ export default function OwnerAssistantPanel({
                   mesajEkle={mesajEkle}
                 />
 
-                <BookingSettingsPanel
-                  slug={slug}
-                  mevcutAyarlar={bookingSettings as { is_enabled: boolean; capacity: number; working_hours: Record<string, { start: string; end: string; active: boolean }>; lunch_break: { start: string; end: string; active: boolean } } | null}
-                />
 
                 <div className="border-t border-white/10 px-3 py-2">
                   <p className="mb-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-slate-500">

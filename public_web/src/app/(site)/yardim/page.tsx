@@ -7,7 +7,7 @@ import { buildFaqPageJsonLd, buildWebPageSpeakableJsonLd } from "@/lib/seoAeoFaq
 export const metadata: Metadata = {
   title: "Yardım ve Destek | Vixrex",
   description:
-    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, randevu yönetimi ve hesap işlemleri hakkında yardım.",
+    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, Rafta Ayırt ve ürün yönetimi ve hesap işlemleri hakkında yardım.",
   alternates: { canonical: "/yardim" },
 };
 
@@ -41,10 +41,10 @@ const SORULAR: readonly YardimSorusu[] = [
     cevap:
       "Yayınlanan vitrini kalıcı web bağlantısı ve QR kod ile paylaşabilirsin. Ayrıca vitrinin ve ürünlerin Keşfet bölümünde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri 2 Saat Rafta Ayırt, WhatsApp tek tık beden/stok teyidi ve açık adres yol tarifi ile doğrudan dükkânına gelir.",
   },
-  {
-    soru: "Randevu sistemi nasıl çalışır?",
+    {
+    soru: "Rafta Ayırt ve ürün yönetimi nasıl çalışır?",
     cevap:
-      "Randevu özelliğini destekleyen kategorilerde randevu ayarlarını açabilirsin. Gelen talepleri Randevu Yönetimi sayfasından onaylayabilir veya reddedebilirsin; ürün mağazalarında ise müşteriler 2 Saat Rafta Ayırt ve WhatsApp üzerinden stok teyidi isteyebilir.",
+      "Müşteriler vitrindeki fiziksel ürünü 2 saatliğine rafta ayırtabilir; sen de panelden ürünlerini fatura veya barkodla ekleyip stok ve fiyatlarını güncel tutarsın. Sipariş ve ayırtma bildirimlerini panelinden takip edersin.",
   },
   {
     soru: "Verilerimi nasıl silebilirim?",
@@ -61,7 +61,7 @@ export default function YardimPage() {
   const sayfaUrl = buildSiteUrl("/yardim");
   const sayfaAdi = "Vixrex Yardım ve Destek";
   const sayfaAciklama =
-    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, randevu yönetimi ve hesap işlemleri hakkında yardım.";
+    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, Rafta Ayırt ve ürün yönetimi ve hesap işlemleri hakkında yardım.";
   const faqItems = SORULAR.map((item) => ({
     question: item.soru,
     answer: item.cevap,
@@ -98,7 +98,7 @@ export default function YardimPage() {
             Vitrinini kullanırken yanında olalım
           </h1>
           <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-lp-muted sm:text-base">
-            Yayınlama, ürünler, paylaşım ve randevu yönetimiyle ilgili en sık sorulan soruların kısa yanıtları burada.
+            Yayınlama, ürünler, paylaşım ve Rafta Ayırt ve ürün yönetimiyle ilgili en sık sorulan soruların kısa yanıtları burada.
           </p>
         </section>
 

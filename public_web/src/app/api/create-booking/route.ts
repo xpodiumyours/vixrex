@@ -128,6 +128,7 @@ export async function POST(request: Request) {
   if (
     body.kind !== undefined &&
     body.kind !== "service" &&
+    body.kind !== "appointment" &&
     body.kind !== "product_hold" &&
     body.kind !== "product_hold_batch"
   ) {
@@ -139,7 +140,16 @@ export async function POST(request: Request) {
       ? "product_hold_batch"
       : body.kind === "product_hold"
         ? "product_hold"
-        : "service";
+        : body.kind === "appointment" || body.kind === "service" || body.kind === undefined
+          ? "appointment"
+          : "appointment";
+
+  if (kind === "appointment") {
+    return NextResponse.json(
+      { error: { code: "APPOINTMENTS_REMOVED", message: "Randevu sistemi kaldırıldı." } },
+      { status: 410 },
+    );
+  }
   const storeSlug = typeof body.storeSlug === "string" ? body.storeSlug.trim() : "";
   const customerName = typeof body.customerName === "string" ? body.customerName.trim() : "";
   const customerPhone = typeof body.customerPhone === "string" ? body.customerPhone.trim() : "";

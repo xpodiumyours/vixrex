@@ -204,7 +204,6 @@ import HesapPage from "../src/app/app/hesap/page";
 import AyarlarPage from "../src/app/app/ayarlar/page";
 import BildirimlerPage from "../src/app/app/bildirimler/page";
 import BlogYonetimPage from "../src/app/v/[slug]/blog-yonetim/page";
-import RandevuYonetimPage from "../src/app/v/[slug]/randevu-yonetim/page";
 import { VITRIN_FIELDS } from "../src/lib/vitrinFieldSchema";
 import { resolveVitrinProfile } from "../src/lib/vitrinProfile";
 
@@ -625,12 +624,6 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     expect(blogHtml).toContain("Blog Yönetimi");
     expect(blogHtml).not.toContain("Vitrine Dön");
 
-    resetHarness("passthrough");
-    const randevuHtml = renderToStaticMarkup(createElement(RandevuYonetimPage));
-    expect(randevuHtml).toContain('aria-label="Kapat"');
-    expect(randevuHtml).toContain('href="/v/ilmek-tuhafiye"');
-    expect(randevuHtml).toContain("Randevu Yönetimi");
-    expect(randevuHtml).not.toContain("Vitrine Dön");
   });
 
   it("AppSidebar SSR ve ilk hydration renderinda faturaModu=false ile eslesir, mount ve UrunlerPage vixrex:fatura-modu sonrasi ?fatura=1 sekmesini aktif eder", () => {

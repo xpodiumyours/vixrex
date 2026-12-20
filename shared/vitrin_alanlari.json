@@ -68,11 +68,11 @@
       "secenekler": [
         "Giyim",
         "Butik",
-        "Gıda",
+        "GÄ±da",
+        "Kozmetik",
         "Dekorasyon",
-        "Kafe / Lokanta",
-        "Kuaför",
-        "Teknik Servis"
+        "Elektronik",
+        "KÄ±rtasiye"
       ],
       "ipucu": null,
       "dogrulama": "kategori",

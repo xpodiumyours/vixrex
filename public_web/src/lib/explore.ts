@@ -68,6 +68,9 @@ function konumMetni(satir: StoreSatiri): string {
   return ilce || il || satir.address?.trim() || "Konum belirtilmedi";
 }
 
+const KESFET_DISI_KATEGORI_KIMLIKLERI = new Set(["kuafor", "teknik_servis", "kafe_lokanta", "firin"]);
+const KESFET_DISI_KIRALIK_SLUG_DESENI = /^kiralik-(kuafor|nova-kuafor|kafe|teknik)/i;
+
 function kategoriEtiketi(satir: StoreSatiri): {
   etiket: string;
   kimlik: string | null;
@@ -76,6 +79,14 @@ function kategoriEtiketi(satir: StoreSatiri): {
   if (!ham) return { etiket: "Dijital Vitrin", kimlik: null };
   const cozulen = resolveBusinessCategory(ham);
   return { etiket: cozulen?.label ?? ham, kimlik: cozulen?.id ?? null };
+}
+
+function kesfetDisiVitrinMi(satir: StoreSatiri): boolean {
+  const slug = (satir.slug ?? "").trim().toLowerCase();
+  if (KESFET_DISI_KIRALIK_SLUG_DESENI.test(slug)) return true;
+  const { kimlik } = kategoriEtiketi(satir);
+  if (kimlik && KESFET_DISI_KATEGORI_KIMLIKLERI.has(kimlik)) return true;
+  return false;
 }
 
 export function koordinatGecerliMi(lat: number, lng: number): boolean {
@@ -91,7 +102,10 @@ export function koordinatGecerliMi(lat: number, lng: number): boolean {
 
 async function vitrinleriUrunlerleDoldur(hamSatirlar: StoreSatiri[]): Promise<KesfetVitrini[]> {
   const satirlar = hamSatirlar.filter(
-    (satir) => (satir.slug ?? "").trim().length > 0 && !isTestOrDenemeStore(satir)
+    (satir) =>
+      (satir.slug ?? "").trim().length > 0 &&
+      !isTestOrDenemeStore(satir) &&
+      !kesfetDisiVitrinMi(satir)
   );
   if (satirlar.length === 0) return [];
 

@@ -179,18 +179,17 @@ String? resolveBusinessCategoryId(String value) {
   if (normalized.isEmpty) return null;
   final exact = _businessCategoryTerms[normalized];
   if (exact != null) return exact;
-  final partialTerms =
-      _businessCategoryTerms.entries
-          .where((entry) => normalized.contains(entry.key))
-          .toList()
-        ..sort((left, right) {
-          final position = normalized
-              .indexOf(left.key)
-              .compareTo(normalized.indexOf(right.key));
-          return position != 0
-              ? position
-              : right.key.length.compareTo(left.key.length);
-        });
+  final partialTerms = _businessCategoryTerms.entries
+      .where((entry) => normalized.contains(entry.key))
+      .toList()
+    ..sort((left, right) {
+      final position = normalized.indexOf(left.key).compareTo(
+        normalized.indexOf(right.key),
+      );
+      return position != 0
+          ? position
+          : right.key.length.compareTo(left.key.length);
+    });
   for (final entry in partialTerms) {
     return entry.value;
   }

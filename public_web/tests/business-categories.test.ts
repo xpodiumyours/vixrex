@@ -83,17 +83,17 @@ describe("ortak kategori core", () => {
 });
 
 describe("aktif kategori süzgeci", () => {
-  it("19 kaydın hepsi yerinde durur, Ev & Yaşam / Züccaciye dahil 7'si aktiftir", () => {
+  it("19 kaydın hepsi yerinde durur, yalnız faturalı perakende kategoriler aktiftir", () => {
     expect(BUSINESS_CATEGORIES).toHaveLength(19);
     expect(BUSINESS_CATEGORIES.every((k) => typeof k.aktif === "boolean")).toBe(true);
     expect(AKTIF_BUSINESS_CATEGORIES.map((k) => k.id)).toEqual([
       "giyim",
       "butik",
       "gida",
+      "kozmetik",
       "dekorasyon",
-      "kafe_lokanta",
-      "kuafor",
-      "teknik_servis",
+      "elektronik",
+      "kirtasiye",
     ]);
     for (const terim of ["Dekorasyon", "Ev & Yaşam", "Züccaciye", "Mutfak & Sofra"]) {
       expect(resolveBusinessCategory(terim)?.id).toBe("dekorasyon");

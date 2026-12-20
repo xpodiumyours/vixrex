@@ -403,7 +403,7 @@ export async function buildVitrinRenderModel(args: {
   const heroImage = store.shelf_image_url || "";
   const hasPhysicalLocation =
     store.address && store.latitude != null && store.longitude != null;
-  const isBookingEnabled = Boolean((bookingSettings as { is_enabled?: boolean } | null)?.is_enabled);
+  const isBookingEnabled = false;
   const whatsappDigits = normalizeWhatsappDigits(store.whatsapp);
   const waBaseUrl = whatsappDigits ? `https://wa.me/${whatsappDigits}` : null;
   const whatsappActionUrl = waBaseUrl
