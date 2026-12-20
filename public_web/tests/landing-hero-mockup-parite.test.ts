@@ -296,8 +296,8 @@ describe("landing telefon mockup — gerçek davranış doğrulaması", () => {
       expect(html).not.toContain("data:image/");
     }
 
-    const ilk = renderToStaticMarkup(createElement(PhoneMockupSlaytlari, { profiller, aktif: 0 }));
-    const ikinci = renderToStaticMarkup(createElement(PhoneMockupSlaytlari, { profiller, aktif: 1 }));
+    const ilk = htmlMetin(renderToStaticMarkup(createElement(PhoneMockupSlaytlari, { profiller, aktif: 0 })));
+    const ikinci = htmlMetin(renderToStaticMarkup(createElement(PhoneMockupSlaytlari, { profiller, aktif: 1 })));
     expect(ilk).toContain(profiller[0].ad);
     expect(ikinci).toContain(profiller[1].ad);
     expect(ikinci).not.toContain(profiller[0].ad);

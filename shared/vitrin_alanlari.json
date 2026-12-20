@@ -69,10 +69,10 @@
         "Giyim",
         "Butik",
         "Gıda",
+        "Kozmetik",
         "Dekorasyon",
-        "Kafe / Lokanta",
-        "Kuaför",
-        "Teknik Servis"
+        "Elektronik",
+        "Kırtasiye"
       ],
       "ipucu": null,
       "dogrulama": "kategori",

@@ -278,7 +278,7 @@ export default function VitrinProfileView({
   instagramUrl,
   mapsUrl,
   mapsEmbedUrl,
-  isBookingEnabled = false,
+  isBookingEnabled: _isBookingEnabled = false,
   profile,
   collections: _collections,
   productCount,
@@ -403,9 +403,7 @@ export default function VitrinProfileView({
     phoneUrl: phoneUrl ?? null,
     whatsappNumarasi: whatsappUrl?.match(/wa\.me\/([0-9]+)/)?.[1] ?? null,
     mapsUrl: mapsUrl ?? null,
-    // Randevu Sistemi açıksa sihirbaz linki hero'dan gider; kapalıyken
-    // sayfa zaten 404 (randevu/page.tsx) — ölü buton basılmaz.
-    bookingUrl: isBookingEnabled ? `/v/${storeSlug}/randevu` : null,
+    bookingUrl: null,
   });
 
   const handleCopyUrl = () => {

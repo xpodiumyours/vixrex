@@ -1,12 +1,6 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { heroActions, type HeroActionVeri } from "../src/lib/vitrinHeroActions";
-import { PROFILES, type VitrinCategoryProfile } from "../src/lib/vitrinProfile";
-
-// Vitrin hero butonları kategori profiline göre üretilir (vitrinHeroActions).
-// Kurallar: telefon evrensel ve ilk sırada; bookingUrl varsa "Randevu Al"
-// iç sihirbaz butonu telefondan hemen sonra (mağaza düzeyi, kategoriden
-// bağımsız); whatsapp/booking/ctaLabel etkileşimi; verisi olmayan buton
-// çıkmaz; aynı anahtar iki kez dönmez.
+import { PROFILES } from "../src/lib/vitrinProfile";
 
 const doluVeri: HeroActionVeri = {
   phoneUrl: "tel:+905551234567",
@@ -17,74 +11,43 @@ const doluVeri: HeroActionVeri = {
 const kuafor = PROFILES.find((p) => p.id === "kuafor")!;
 const giyim = PROFILES.find((p) => p.id === "giyim")!;
 
-describe("heroActions — kategori profiline göre butonlar", () => {
-  it("kuaför + tüm veri → WhatsApp butonunun yazısı ctaLabel'dir (Randevu Sor)", () => {
+describe("heroActions - perakende mağaza aksiyonları", () => {
+  it("kuaför profilinde WhatsApp etiketi sabit WhatsApp'tır ve randevu metni taşımaz", () => {
     const butonlar = heroActions(kuafor, doluVeri);
     const whatsapp = butonlar.find((b) => b.anahtar === "whatsapp");
-    expect(whatsapp?.etiket).toBe(kuafor.ctaLabel);
-    expect(whatsapp?.etiket).toBe("Randevu Sor");
+    expect(whatsapp?.etiket).toBe("WhatsApp");
     expect(whatsapp?.href).toContain("wa.me/905551234567");
-    expect(whatsapp?.href).toContain(encodeURIComponent("Merhaba, randevu almak istiyorum."));
+    expect(whatsapp?.href).not.toContain("randevu");
   });
 
-  it("kuaför profilinde → Web Sitesi butonu ÇIKMAZ", () => {
-    const butonlar = heroActions(kuafor, doluVeri);
-    expect(butonlar.some((b) => b.anahtar === "website")).toBe(false);
-  });
-
-  it("kuaför profilinde tek WhatsApp butonu vardır (booking ikinci WhatsApp üretmez)", () => {
-    const butonlar = heroActions(kuafor, doluVeri);
-    expect(butonlar.filter((b) => b.anahtar === "whatsapp")).toHaveLength(1);
-  });
-
-  it("bookingUrl yoksa randevu butonu çıkmaz — kuaför dâhil (ölü buton yasak)", () => {
-    const butonlar = heroActions(kuafor, doluVeri);
-    expect(butonlar.some((b) => b.anahtar === "randevu")).toBe(false);
-  });
-
-  it("bookingUrl verilince 'Randevu Al' iç butonu telefondan hemen sonra çıkar", () => {
+  it("bookingUrl verilse bile Randevu Al butonu üretilmez", () => {
     const butonlar = heroActions(kuafor, {
       ...doluVeri,
       bookingUrl: "/v/kuafor-ayse/randevu",
     });
-    const randevu = butonlar.find((b) => b.anahtar === "randevu");
-    expect(randevu?.etiket).toBe("Randevu Al");
-    expect(randevu?.href).toBe("/v/kuafor-ayse/randevu");
-    expect(randevu?.disKapi).toBe(false);
-    expect(butonlar.map((b) => b.anahtar).slice(0, 2)).toEqual([
-      "telefon",
-      "randevu",
-    ]);
+    expect(butonlar.some((b) => b.anahtar === "randevu")).toBe(false);
+    expect(butonlar.some((b) => b.etiket === "Randevu Al")).toBe(false);
   });
 
-  it("bookingUrl ürün kategorisinde de buton üretir — randevu mağaza düzeyindedir", () => {
+  it("ürün kategorisinde de bookingUrl buton üretmez", () => {
     const butonlar = heroActions(giyim, {
       ...doluVeri,
       bookingUrl: "/v/edefter-butik/randevu",
     });
-    expect(butonlar.some((b) => b.anahtar === "randevu")).toBe(true);
+    expect(butonlar.some((b) => b.anahtar === "randevu")).toBe(false);
   });
 
-  it("giyim profilinde website aksiyonu olsa bile public Web Sitesi butonu çıkmaz", () => {
+  it("giyim profilinde WhatsApp ve Yol Tarifi çıkar, Web Sitesi çıkmaz", () => {
     const butonlar = heroActions(giyim, doluVeri);
     const whatsapp = butonlar.find((b) => b.anahtar === "whatsapp");
     expect(whatsapp?.etiket).toBe("WhatsApp");
-    expect(whatsapp?.href).not.toContain("?text=");
+    expect(butonlar.some((b) => b.anahtar === "maps")).toBe(true);
     expect(butonlar.some((b) => b.anahtar === "website")).toBe(false);
   });
 
-  it("whatsappNumarasi null → WhatsApp butonu hiç dönmez", () => {
+  it("whatsappNumarasi null ise WhatsApp butonu dönmez", () => {
     const butonlar = heroActions(kuafor, { ...doluVeri, whatsappNumarasi: null });
     expect(butonlar.some((b) => b.anahtar === "whatsapp")).toBe(false);
-  });
-
-  it("whatsappNumarasi yoksa ve primaryActions'ta whatsapp yoksa booking buton üretmez", () => {
-    const butonlar = heroActions(kuafor, {
-      phoneUrl: null,
-      whatsappNumarasi: null,
-      mapsUrl: null,
-    });
-    expect(butonlar).toHaveLength(0);
   });
 
   it("phoneUrl varsa telefon her zaman ilk sıradadır", () => {
@@ -97,12 +60,12 @@ describe("heroActions — kategori profiline göre butonlar", () => {
     }
   });
 
-  it("phoneUrl yoksa ilk buton profil aksiyonlarının ilk çıkabilenidir ve birincil sıradır", () => {
+  it("phoneUrl yoksa ilk buton WhatsApp olur", () => {
     const butonlar = heroActions(kuafor, { ...doluVeri, phoneUrl: null });
     expect(butonlar[0]?.anahtar).toBe("whatsapp");
   });
 
-  it("mapsUrl null → Yol Tarifi butonu çıkmaz", () => {
+  it("mapsUrl null ise Yol Tarifi butonu çıkmaz", () => {
     const butonlar = heroActions(giyim, { ...doluVeri, mapsUrl: null });
     expect(butonlar.some((b) => b.anahtar === "maps")).toBe(false);
   });
@@ -110,31 +73,19 @@ describe("heroActions — kategori profiline göre butonlar", () => {
   it("19 kategorinin hiçbirinde Web Sitesi CTA'sı üretilmez", () => {
     for (const p of PROFILES) {
       const butonlar = heroActions(p, doluVeri);
-      expect(
-        butonlar.some((b) => b.anahtar === "website"),
-        p.id,
-      ).toBe(false);
+      expect(butonlar.some((b) => b.anahtar === "website"), p.id).toBe(false);
     }
   });
 
-  it("istisna: whatsapp yoksa booking kendi WhatsApp butonunu üretir", () => {
-    const sadeceBooking: VitrinCategoryProfile = {
-      id: "test_booking",
-      label: "Test",
-      family: "service",
-      sectionTitle: "Test",
-      ctaLabel: "Randevu Al",
-      primaryActions: ["booking", "maps"],
-      waMesaji: "Merhaba, test randevusu almak istiyorum.",
-    };
-    const butonlar = heroActions(sadeceBooking, doluVeri);
-    const whatsapp = butonlar.filter((b) => b.anahtar === "whatsapp");
-    expect(whatsapp).toHaveLength(1);
-    expect(whatsapp[0].etiket).toBe("Randevu Al");
-    expect(whatsapp[0].href).toContain(encodeURIComponent("Merhaba, test randevusu almak istiyorum."));
+  it("19 kategorinin hiçbirinde randevu butonu üretilmez", () => {
+    for (const p of PROFILES) {
+      const butonlar = heroActions(p, { ...doluVeri, bookingUrl: `/v/test-${p.id}/randevu` });
+      expect(butonlar.some((b) => b.anahtar === "randevu"), p.id).toBe(false);
+      expect(butonlar.some((b) => b.etiket.toLowerCase().includes("randevu")), p.id).toBe(false);
+    }
   });
 
-  it("aynı anahtardan iki buton dönmez — 19 profilin hepsinde", () => {
+  it("aynı anahtardan iki buton dönmez - 19 profilin hepsinde", () => {
     for (const p of PROFILES) {
       const butonlar = heroActions(p, doluVeri);
       const anahtarlar = butonlar.map((b) => b.anahtar);
@@ -142,7 +93,7 @@ describe("heroActions — kategori profiline göre butonlar", () => {
     }
   });
 
-  it("19 kategorinin HEPSİ patlamadan çalışır ve her butonun href'i boş değildir", () => {
+  it("19 kategorinin hepsi patlamadan çalışır ve her butonun href'i boş değildir", () => {
     expect(PROFILES.length).toBe(19);
     for (const p of PROFILES) {
       const butonlar = heroActions(p, doluVeri);
@@ -151,24 +102,5 @@ describe("heroActions — kategori profiline göre butonlar", () => {
         expect(b.etiket.length, `${p.id}/${b.anahtar} etiket boş`).toBeGreaterThan(0);
       }
     }
-  });
-
-  it("booking içeren HER kategoride waMesaji tanımlı ve boş değil", () => {
-    const bookingli = PROFILES.filter((p) =>
-      p.primaryActions.includes("booking")
-    );
-    expect(bookingli.length).toBeGreaterThan(0);
-    for (const p of bookingli) {
-      expect(p.waMesaji, `${p.id} waMesaji eksik`).toBeTruthy();
-      expect(p.waMesaji!.trim().length, `${p.id} waMesaji boş`).toBeGreaterThan(0);
-    }
-  });
-
-  it("teknik_servis: buton etiketi 'Servis Talebi' ve mesajı 'servis talebinde' içerir", () => {
-    const teknikServis = PROFILES.find((p) => p.id === "teknik_servis")!;
-    const butonlar = heroActions(teknikServis, doluVeri);
-    const whatsapp = butonlar.find((b) => b.anahtar === "whatsapp");
-    expect(whatsapp?.etiket).toBe("Servis Talebi");
-    expect(decodeURIComponent(whatsapp!.href)).toContain("servis talebinde");
   });
 });

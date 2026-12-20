@@ -1,28 +1,4 @@
-// Vitrin hero butonları — kategori profiline göre üretilir.
-//
-// vitrinProfile.ts'teki her kategorinin `primaryActions` ve `ctaLabel`'ı
-// burada tüketilir: kuaförde randevu (WhatsApp) ve yol tarifi, giyimde
-// whatsapp ve yol tarifi. İşletmenin kendi dış web sitesi artık public
-// vitrinde CTA olarak gösterilmez; Vixrex vitrini işletmenin web yüzeyidir.
-//
-// SAF FONKSİYON: React, fetch, tarayıcı nesnesi yok. Girdi → liste.
-//
-// KURALLAR (sırayla):
-//  1. Telefon evrenseldir ve her zaman ilk sıradadır; primaryActions'a bakmaz.
-//  1.5 Randevu: sahibi "Randevu Sistemi"ni açtıysa (bookingUrl) iç sihirbaz
-//     (/v/<slug>/randevu — #584'ten beri TEK randevu kapısı) ikinci sıradan
-//     tek buton olarak çıkar; kategoriden bağımsızdır, dış kapı değildir.
-//     bookingUrl yoksa çıkmaz. Bu buton #584'e kadar eksikti: sihirbaz
-//     yayındaydı ama vitrin görünümünden giden link yoktu.
-//  2. primaryActions sırayla gezilir; "booking" WhatsApp'tan AYRI ikinci bir
-//     WhatsApp butonu üretmez, yalnız WhatsApp butonunun yazısını ctaLabel
-//     yapar (istisna: whatsapp yoksa booking kendi WhatsApp butonunu üretir).
-//     Hazır mesaj profile.waMesaji'dır; tanımlı değilse mesajsız düz wa.me
-//     linki gider.
-//  3. Verisi olmayan buton çıkmaz — ölü buton üretmek yasak.
-//  4. Aynı anahtardan iki buton dönmez.
-
-import type { VitrinCategoryProfile } from "./vitrinProfile";
+﻿import type { VitrinCategoryProfile } from "./vitrinProfile";
 
 export interface HeroAction {
   anahtar: string;
@@ -35,7 +11,6 @@ export interface HeroActionVeri {
   phoneUrl: string | null;
   whatsappNumarasi: string | null;
   mapsUrl: string | null;
-  /** Mağaza "Randevu Sistemi" açıksa `/v/<slug>/randevu`; yoksa null/eksik. */
   bookingUrl?: string | null;
 }
 
@@ -51,7 +26,6 @@ export function heroActions(
 ): HeroAction[] {
   const butonlar: HeroAction[] = [];
 
-  // 1. Telefon — her zaman ilk sırada, kategoriden bağımsız.
   if (veri.phoneUrl) {
     butonlar.push({
       anahtar: "telefon",
@@ -61,38 +35,13 @@ export function heroActions(
     });
   }
 
-  // 1.5 Randevu — mağaza düzeyi: sahibi açtıysa her kategoride görünür.
-  if (veri.bookingUrl) {
-    butonlar.push({
-      anahtar: "randevu",
-      etiket: "Randevu Al",
-      href: veri.bookingUrl,
-      disKapi: false,
-    });
-  }
-
-  const aksiyonlar = profile.primaryActions;
-  const whatsappVar = aksiyonlar.includes("whatsapp");
-  const bookingVar = aksiyonlar.includes("booking");
-
-  for (const aksiyon of aksiyonlar) {
+  for (const aksiyon of profile.primaryActions) {
     if (aksiyon === "whatsapp") {
       if (!veri.whatsappNumarasi) continue;
       if (butonlar.some((b) => b.anahtar === "whatsapp")) continue;
       butonlar.push({
         anahtar: "whatsapp",
-        etiket: bookingVar ? profile.ctaLabel : "WhatsApp",
-        href: waLinki(veri.whatsappNumarasi, bookingVar ? profile.waMesaji : undefined),
-        disKapi: true,
-      });
-    } else if (aksiyon === "booking") {
-      // Tek başına buton üretmez; whatsapp'ın yazısını ctaLabel yapar.
-      // İstisna: whatsapp hiç yoksa booking kendi WhatsApp butonunu üretir.
-      if (whatsappVar) continue;
-      if (!veri.whatsappNumarasi) continue;
-      butonlar.push({
-        anahtar: "whatsapp",
-        etiket: profile.ctaLabel,
+        etiket: "WhatsApp",
         href: waLinki(veri.whatsappNumarasi, profile.waMesaji),
         disKapi: true,
       });
@@ -105,10 +54,6 @@ export function heroActions(
         href: veri.mapsUrl,
         disKapi: true,
       });
-    } else if (aksiyon === "website") {
-      // Vixrex vitrini işletmenin web yüzeyidir. Profilde eski/veri uyumluluğu
-      // için "website" aksiyonu kalsa bile ziyaretçiyi dış siteye çıkarmayız.
-      continue;
     }
   }
 

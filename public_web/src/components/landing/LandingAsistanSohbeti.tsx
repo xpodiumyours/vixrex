@@ -18,6 +18,7 @@ import {
 import { vixRexMesajlari, hizliSecenekEtiketi } from "@/lib/vixrexMesajlari";
 import { validateField } from "@/lib/vitrinFieldValidation";
 import { PROFILES } from "@/lib/vitrinProfile";
+import { AKTIF_BUSINESS_CATEGORIES } from "@/lib/businessCategories";
 import { resolveBusinessCategory, kategoriUrlParcasi } from "@/lib/businessCategories";
 import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
 
@@ -757,7 +758,7 @@ export function LandingAsistanSohbeti({
            * serbestMetinCikarim.ts ile otomatik dolduruyor. */
           <div className="space-y-2">
             <KategoriGrid
-              secenekler={PROFILES.map((p) => p.label)}
+              secenekler={PROFILES.filter((p) => AKTIF_BUSINESS_CATEGORIES.some((a) => a.id === p.id)).map((p) => p.label)}
               secilen=""
               onSelect={(deger) => {
                 const kategori = resolveBusinessCategory(deger);

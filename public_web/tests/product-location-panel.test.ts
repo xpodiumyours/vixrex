@@ -46,7 +46,7 @@ describe("ProductLocationPanel çıktısı", () => {
     expect(html).not.toContain("teslim bölgesi");
     expect(html).not.toContain("query=Ma");
     expect(html).toContain("İşletme konumu");
-    expect(html).toContain("Yol tarifi");
+    expect(html).toContain("Yol Tarifi");
   });
 
   it("gerçek bölgede harita linkini korur", () => {

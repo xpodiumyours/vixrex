@@ -9,7 +9,7 @@ function gecerliHamDeger(anahtar: string, tip: string): string {
   if (tip === "telefon") return "0212 555 44 33";
   if (tip === "eposta") return "info@aymira.com";
   if (anahtar === "adres") return "Atatürk Cad. No:24";
-  if (anahtar === "kategori") return "Teknik Servis";
+  if (anahtar === "kategori") return "Kozmetik";
   if (tip === "url" || tip === "gorsel") return "https://example.com/deger";
   if (anahtar === "calismaSaatleri") return "09:00-18:00";
   if (anahtar === "instagram") return "aymiragiyim";

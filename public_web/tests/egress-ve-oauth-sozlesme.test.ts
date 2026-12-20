@@ -743,7 +743,7 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
       isBookingEnabled: boolean;
       articles: Array<{ title: string }>;
     };
-    expect(vitrinCall.isBookingEnabled).toBe(true);
+    expect(vitrinCall.isBookingEnabled).toBe(false);
     expect(vitrinCall.articles).toHaveLength(1);
     expect(vitrinCall.articles[0].title).toBe("Vitrin Yazısı");
 

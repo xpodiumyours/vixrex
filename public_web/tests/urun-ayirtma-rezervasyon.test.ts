@@ -1,4 +1,4 @@
-﻿import { readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -353,7 +353,7 @@ describe("POST /api/create-booking â€” product_hold ve service uyumluluÄŸ
     });
   });
 
-  it("varsayÄ±lan service randevu akÄ±ÅŸÄ±nÄ± bozmaz", async () => {
+  it("varsayilan service randevu akisi kaldirildigi icin 410 doner", async () => {
     mockVerifyRecaptchaToken.mockResolvedValue({ success: true, score: 0.9 });
     mockAnonRpc.mockResolvedValue({
       data: { appointment_id: "appt-1", token: "tok-1" },
@@ -363,19 +363,10 @@ describe("POST /api/create-booking â€” product_hold ve service uyumluluÄŸ
     const response = await POST(makeRequest(validServiceBody));
     const body = await response.json();
 
-    expect(response.status).toBe(200);
-    expect(mockAnonRpc).toHaveBeenCalledWith("create_appointment_request", {
-      p_store_slug: "kadikoy-butik",
-      p_customer_name: "AyÅŸe YÄ±lmaz",
-      p_customer_phone: "05551234567",
-      p_customer_notes: "",
-      p_service_title: "SaÃ§ kesimi",
-      p_service_price: "350 TL",
-      p_service_duration: 30,
-      p_appointment_time: "2026-11-22T10:00:00.000Z",
-    });
+    expect(response.status).toBe(410);
+    expect(body.error.code).toBe("APPOINTMENTS_REMOVED");
+    expect(mockAnonRpc).not.toHaveBeenCalled();
     expect(mockAdminRpc).not.toHaveBeenCalled();
-    expect(body.data).toEqual({ appointment_id: "appt-1", token: "tok-1" });
   });
 });
 

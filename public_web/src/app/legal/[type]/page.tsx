@@ -207,8 +207,8 @@ export default async function LegalTypePage({ params }: Params) {
         {type === "terms" ? (
           <p>
             Vixrex yalnızca B2B dijital vitrin yazılım aboneliği sunar; pazaryeri,
-            aracı hizmet sağlayıcı veya perakende satıcı değildir. Vitrinlerdeki 2
-            Saatlik Rafta Ayırtma yalnızca mağazada yerinde inceleme amaçlı ön
+            aracı hizmet sağlayıcı veya perakende satıcı değildir. Vitrinlerdeki
+            Rafta Ayırtma yalnızca mağazada yerinde inceleme amaçlı ön
             ziyaret kaydıdır; mesafeli satış sözleşmesi veya online sipariş
             oluşturmaz. Ayrıntılı ön bilgilendirme için{" "}
             <Link href="/islem-rehberi">İşlem Rehberi</Link>.

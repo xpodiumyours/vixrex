@@ -67,4 +67,23 @@ describe("kurumsal urun cekmecesi", () => {
     expect(html).not.toContain("Vitrine Dön");
     expect(html).not.toContain("2 saat");
   });
+
+  it("magaza adi ile urun markasi ayni oldugunda ust baslikta isim tekrari yapmaz", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductQuickViewBase, {
+        product: { ...product, brand: "Aymira Giyim", category: "Elbise & Alt Giyim" },
+        images: product.imageUrls,
+        productUrl: "/v/kiralik-aymira-giyim/urun/keten-midi-elbise",
+        storeName: "Aymira Giyim",
+        storeSlug: "kiralik-aymira-giyim",
+        storeDistrictName: "Şişli",
+        storeProvinceName: "İstanbul",
+        productSlug: "keten-midi-elbise",
+        whatsappBaseUrl: "https://wa.me/905551112233",
+        onClose: vi.fn(),
+      }),
+    );
+
+    expect(html).toContain("Şişli, İstanbul · Elbise &amp; Alt Giyim");
+  });
 });

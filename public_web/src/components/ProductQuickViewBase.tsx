@@ -300,7 +300,13 @@ export default function ProductQuickView({
     storeName,
     locality: storeDistrictName || storeNeighborhoodName,
   });
-  const markaEtiketi = String(product.brand || "").trim() || String(product.category || "").trim() || (isService ? "Hizmet" : "Ürün");
+  const markaHam = String(product.brand || "").trim();
+  const markaMagazaIleAyni =
+    markaHam.toLocaleLowerCase("tr-TR") === storeName.trim().toLocaleLowerCase("tr-TR");
+  const kategoriHam = String(product.category || "").trim();
+  const ustAltBaslik = !markaHam || markaMagazaIleAyni
+    ? [storeLocationLabelText, kategoriHam].filter(Boolean).join(" · ") || "Mağaza Vitrini"
+    : [markaHam, kategoriHam || storeLocationLabelText].filter(Boolean).join(" · ");
 
   return (
     <div
@@ -319,7 +325,7 @@ export default function ProductQuickView({
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
           <div className="min-w-0">
             <p className="truncate text-sm font-extrabold text-white">{storeName}</p>
-            <p className="truncate text-[11px] font-semibold text-slate-400">{markaEtiketi}</p>
+            <p className="truncate text-[11px] font-semibold text-slate-400">{ustAltBaslik}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <a

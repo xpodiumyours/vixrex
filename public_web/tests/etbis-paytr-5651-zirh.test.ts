@@ -220,7 +220,9 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     expect(varsayilanHtml).toContain("Resmî Künye ve 6563/5651 Yasal Bilgilendirme");
     expect(varsayilanHtml).toContain("Ümraniye Vergi Dairesi · 0340472476");
     expect(varsayilanHtml).toContain('href="/islem-rehberi"');
-    expect(varsayilanHtml).toContain("2 Saatlik Rafta Ayırtma");
+    expect(varsayilanHtml).toContain("Vitrinlerdeki");
+    expect(varsayilanHtml).toContain("Rafta Ayırtma");
+    expect(varsayilanHtml).not.toContain("2 Saatlik");
     expect(varsayilanHtml).toContain("mesafeli satış");
     expect(varsayilanHtml).not.toContain("ETBİS");
 
