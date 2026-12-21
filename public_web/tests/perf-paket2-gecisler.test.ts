@@ -369,7 +369,7 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     expect(html).not.toContain(">Sonraki<");
   });
 
-  it("ürün kartı Rafta Ayırt, sepet ve WhatsApp aksiyonlarını ve ürün bağlantısını korur", () => {
+  it("ürün kartı tek Rafta Ayırt aksiyonunu ve ürün bağlantısını korur", () => {
     const html = katalogHtml(
       "",
       [
@@ -387,8 +387,8 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     );
     expect(html).toContain("urun-karti");
     expect(html).toContain('<span class="truncate">Rafta Ayırt</span>');
-    expect(html).toContain('aria-label="Ayırtma sepetine ekle"');
-    expect(html).toContain('aria-label="WhatsApp&#x27;tan Sor"');
+    expect(html).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
+    expect(html).not.toContain('aria-label="WhatsApp&#x27;tan Sor"');
     expect(html).toContain('href="/v/ornek-magaza/urun/tekil-urun"');
     expect(html).toContain("250,00 ₺");
     expect(html).toContain("object-contain");
@@ -459,7 +459,7 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     ]);
     expect(html).toMatch(/<button[^>]*disabled[^>]*><span class="truncate">Tükendi<\/span><\/button>/);
     expect(html).not.toContain("Rafta Ayırt");
-    expect(html).not.toContain('aria-label="Ayırtma sepetine ekle"');
+    expect(html).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
   });
 
   it("itemKind service üründe Hizmeti incele aksiyonu render olur, Tükendi ve Rafta Ayırt çıkmaz", () => {
@@ -480,7 +480,7 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     expect(html).not.toContain("Rafta Ayırt");
   });
 
-  it("bir kartta Rafta Ayırt quick view açar ve diğer kart yeniden render olmaz; sepet adedi yalnız ilgili kartı günceller", () => {
+  it("bir kartta Rafta Ayırt kartı yerinde açar ve diğer kart yeniden render olmaz; sepet adedi yalnız ilgili kartı günceller", () => {
     mocks.search = new URLSearchParams("");
     const urunler = [
       {
@@ -529,23 +529,26 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     const ayirtDugmesi = dugmeBul(kartBul("izolasyon-1"), "Rafta Ayırt");
     (ayirtDugmesi.props.onClick as (event: unknown) => void)(fakeClickEvent());
 
-    const acikAgac = surucu.render();
-    const quickViewElementleri = surucu.findAll((el) => el.type === ProductQuickView, acikAgac);
-    expect(quickViewElementleri).toHaveLength(1);
-    expect((quickViewElementleri[0].props.product as { id?: string }).id).toBe("izolasyon-1");
-    expect(surucu.cardRenderCount("izolasyon-1")).toBe(1);
+    surucu.render();
+    const acikKart = kartBul("izolasyon-1");
+    expect(acikKart.props.isExpanded).toBe(true);
+    expect(elementText(acikKart)).toContain("2 Saat Rafta Ayırt");
+    expect(surucu.findAll((el) => el.props["aria-label"] === "Kapat")).toHaveLength(1);
+    expect(surucu.findAll((el) => el.type === ProductQuickView)).toHaveLength(0);
+    expect(surucu.cardRenderCount("izolasyon-1")).toBe(2);
     expect(surucu.cardRenderCount("izolasyon-2")).toBe(1);
 
-    (quickViewElementleri[0].props.onClose as () => void)();
-    const kapaliAgac = surucu.render();
-    expect(surucu.findAll((el) => el.type === ProductQuickView, kapaliAgac)).toHaveLength(0);
+    const kapatDugmesi = surucu.findAll((el) => el.props["aria-label"] === "Kapat")[0];
+    (kapatDugmesi.props.onClick as (event: unknown) => void)(fakeClickEvent());
+    surucu.render();
+    expect(kartBul("izolasyon-1").props.isExpanded).toBe(false);
 
     const ikinciKart = kartBul("izolasyon-2");
     (ikinciKart.props.onCartItemsChange as (items: unknown) => void)([
       { productSlug: "izolasyon-iki", quantity: 1, variantKey: "standart" },
     ]);
     surucu.render();
-    expect(surucu.cardRenderCount("izolasyon-1")).toBe(1);
+    expect(surucu.cardRenderCount("izolasyon-1")).toBe(3);
     expect(surucu.cardRenderCount("izolasyon-2")).toBe(2);
 
     const azaltDugmeleri = surucu.findAll(

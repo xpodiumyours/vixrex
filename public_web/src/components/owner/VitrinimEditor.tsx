@@ -13,6 +13,7 @@ import { OwnerDashboardMetrics } from "@/components/owner/OwnerDashboardMetrics"
 import { FIELD_BY_KEY, SYSTEM_FIELD_BY_KEY } from "@/lib/vitrinFieldSchema";
 import { safeParseJson } from "@/lib/products";
 import { gpsAdresiniCoz } from "@/lib/konumCozumleme";
+import { getDistrictsForProvince, turkeyProvinces } from "@/lib/turkeyCities";
 import type { OwnerProduct, OwnerProductCategory } from "./OwnerProductManager";
 import { AboutEditor } from "@/app/v/[slug]/components/AboutEditor";
 import { FaqEditor } from "@/app/v/[slug]/components/FaqEditor";
@@ -82,8 +83,8 @@ const SECTIONS: Array<{ title: string; required?: boolean; fields: FieldSpec[] }
     required: true,
     fields: [
       { key: "adres", placeholder: "Mahalle, cadde, bina no", kind: "textarea", required: true },
-      { key: "il", kind: "hidden" },
-      { key: "ilce", kind: "hidden" },
+      { key: "il", kind: "select", required: true, options: turkeyProvinces.map((il) => il.name) },
+      { key: "ilce", kind: "select", required: true },
       { key: "mahalle", placeholder: "Örn: Caddebostan" },
       { key: "calismaSaatleri", placeholder: "Pzt–Cmt 09.00–19.00", kind: "textarea" },
     ],
@@ -191,7 +192,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     setDraft((current) => ({ ...current, [column]: value }));
   }
 
-  async function save(key: string) {
+  async function save(key: string, deger?: string) {
     if (isCreationMode) {
       setMessage("Taslak güncellendi — yayınlayınca kaydedilecek.");
       return;
@@ -202,7 +203,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
       const response = await fetch("/api/owner-draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: store.slug, anahtar: key, deger: valueFor(draft, key) || null, clientId: null }),
+        body: JSON.stringify({ slug: store.slug, anahtar: key, deger: (deger !== undefined ? deger : valueFor(draft, key)) || null, clientId: null }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body?.hata ?? "Kaydedilemedi.");
@@ -354,14 +355,14 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
       const lng = pos.coords.longitude.toFixed(6);
       updateLocal("enlem", lat);
       updateLocal("boylam", lng);
-      await save("enlem");
-      await save("boylam");
+      await save("enlem", lat);
+      await save("boylam", lng);
       try {
         const cozum = await gpsAdresiniCoz(Number(lat), Number(lng));
-        if (cozum.provinceName) { updateLocal("il", cozum.provinceName); await save("il"); }
-        if (cozum.districtName) { updateLocal("ilce", cozum.districtName); await save("ilce"); }
+        if (cozum.provinceName) { updateLocal("il", cozum.provinceName); await save("il", cozum.provinceName); }
+        if (cozum.districtName) { updateLocal("ilce", cozum.districtName); await save("ilce", cozum.districtName); }
         const mevcutAdres = valueFor(draft, "adres").trim();
-        if (!mevcutAdres && cozum.address) { updateLocal("adres", cozum.address); await save("adres"); }
+        if (!mevcutAdres && cozum.address) { updateLocal("adres", cozum.address); await save("adres", cozum.address); }
         setMessage("Konum haritada işaretlendi ve il/ilçe güncellendi.");
       } catch (e) {
         setMessage(e instanceof Error ? e.message : "Konum haritada işaretlendi, açık adresi istersen elle yazabilirsin.");
@@ -512,7 +513,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                             ) : field.kind === "textarea" ? (
                               <textarea id={id} value={value} placeholder={field.placeholder} onChange={(event) => updateLocal(field.key, event.target.value)} onBlur={() => save(field.key)} className={`${common} min-h-24 resize-y py-3`} />
                             ) : field.kind === "select" ? (
-                              <select id={id} value={value} onChange={(event) => updateLocal(field.key, event.target.value)} onBlur={() => save(field.key)} className={common}><option value="">Seç</option>{field.options?.map((option) => <option key={option} value={option}>{option}</option>)}</select>
+                              <select id={id} value={value} onChange={(event) => { const yeni = event.target.value; updateLocal(field.key, yeni); if (field.key === "il") { const mevcutIlce = valueFor(draft, "ilce"); if (mevcutIlce && !getDistrictsForProvince(yeni).includes(mevcutIlce)) updateLocal("ilce", ""); } }} onBlur={() => save(field.key)} className={common}><option value="">Seç</option>{(field.key === "ilce" ? getDistrictsForProvince(valueFor(draft, "il")) : field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}</select>
                             ) : (
                               <input id={id} type={field.kind ?? "text"} value={value} placeholder={field.placeholder} onChange={(event) => updateLocal(field.key, event.target.value)} onBlur={() => save(field.key)} className={common} />
                             )}

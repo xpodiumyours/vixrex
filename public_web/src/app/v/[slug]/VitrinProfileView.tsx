@@ -22,7 +22,7 @@ const EYLEM_ALANI: Record<string, string> = {
   maps: "adres",
 };
 import Link from "next/link";
-import { Suspense, type ReactNode, useEffect, useState } from "react";
+import { Suspense, type ReactNode, useState } from "react";
 import type { VitrinCategoryProfile } from "@/lib/vitrinProfile";
 import { normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import {
@@ -278,7 +278,7 @@ export default function VitrinProfileView({
   instagramUrl,
   mapsUrl,
   mapsEmbedUrl,
-  isBookingEnabled = false,
+  isBookingEnabled: _isBookingEnabled = false,
   profile,
   collections: _collections,
   productCount,
@@ -297,19 +297,6 @@ export default function VitrinProfileView({
   isDemo = false,
 }: VitrinProfileViewProps) {
   const [copied, setCopied] = useState(false);
-  const [liveCatalogCount, setLiveCatalogCount] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
-    const onCount = (event: Event) => {
-      const detail = (event as CustomEvent<{ storeSlug?: string; count?: number }>).detail;
-      if (detail?.storeSlug === storeSlug && typeof detail.count === "number") {
-        setLiveCatalogCount(detail.count);
-      }
-    };
-    window.addEventListener("vixrex-catalog-count", onCount);
-    return () => window.removeEventListener("vixrex-catalog-count", onCount);
-  }, [storeSlug]);
 
   const displayAddress = normalizeAddressDisplay(address);
   const displayDescription = literalKacislariMetneDonustur(String(description || ""))
@@ -403,9 +390,7 @@ export default function VitrinProfileView({
     phoneUrl: phoneUrl ?? null,
     whatsappNumarasi: whatsappUrl?.match(/wa\.me\/([0-9]+)/)?.[1] ?? null,
     mapsUrl: mapsUrl ?? null,
-    // Randevu Sistemi açıksa sihirbaz linki hero'dan gider; kapalıyken
-    // sayfa zaten 404 (randevu/page.tsx) — ölü buton basılmaz.
-    bookingUrl: isBookingEnabled ? `/v/${storeSlug}/randevu` : null,
+    bookingUrl: null,
   });
 
   const handleCopyUrl = () => {
@@ -746,13 +731,10 @@ export default function VitrinProfileView({
 
       {/* ===== PRODUCTS ===== */}
       {showProducts ? (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8" id="urunler" style={{ scrollMarginTop: "88px" }}>
-          <div className="flex items-baseline justify-between mb-3">
-            <h2 className="text-[26px] sm:text-4xl lg:text-[30px] font-extrabold tracking-tight text-white">
-              {isServiceStore ? "Tüm Hizmetler" : "Tüm Ürünler"}
-            </h2>
-            <span className="text-sm font-semibold text-slate-400">{liveCatalogCount ?? productCount} {isServiceStore ? "hizmet" : "ürün"}</span>
-          </div>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-6 sm:pt-4 sm:pb-8" id="urunler" style={{ scrollMarginTop: "88px" }}>
+          <h2 className="sr-only">
+            {isServiceStore ? "Tüm Hizmetler" : "Tüm Ürünler"}
+          </h2>
 
           {!isServiceStore && markaRafi.length >= 2 ? (
             <Suspense fallback={null}>

@@ -70,16 +70,16 @@ void main() {
         "Merhaba, Lezzet Durağı. 'Sıcak Ekmek' siparişi vermek istiyorum.",
       );
 
-      // Randevu Talebi eylemi test edelim (kuafor)
-      final urlKuafor = WhatsAppLinkHelper.buildCategoryOfferingUrl(
+      // Teklif eylemi test edelim (dekorasyon)
+      final urlDekorasyon = WhatsAppLinkHelper.buildCategoryOfferingUrl(
         number: '0555 123 45 67',
-        storeName: 'Nova Kuaför',
-        offeringTitle: 'Saç Kesimi',
-        categoryId: 'kuafor',
+        storeName: 'Mira Dekor',
+        offeringTitle: 'Çiçek Aranjmanı',
+        categoryId: 'dekorasyon',
       );
       expect(
-        Uri.parse(urlKuafor!).queryParameters['text'],
-        "Merhaba, Nova Kuaför. 'Saç Kesimi' randevusu oluşturmak istiyorum.",
+        Uri.parse(urlDekorasyon!).queryParameters['text'],
+        "Merhaba, Mira Dekor. 'Çiçek Aranjmanı' teklifi almak istiyorum.",
       );
     });
 

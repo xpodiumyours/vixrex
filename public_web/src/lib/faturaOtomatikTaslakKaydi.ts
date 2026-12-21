@@ -209,6 +209,13 @@ async function tekSatirTaslakIsle(
   olusanUrunIdleri.set(sira, kayitSonucu.id);
 }
 
+const GECICI_TASLAK_HATA_RE =
+  /erisilemedi|aktarim-bekliyor|aktarım-bekliyor|timeout|timed out|zaman aşımı|zaman asimi|abort|network|ağ hatası|ag hatasi|ECONN|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|fetch failed|socket hang up/i;
+
+function geciciTaslakHatasi(mesaj: string): boolean {
+  return GECICI_TASLAK_HATA_RE.test(mesaj);
+}
+
 async function paralelTaslakGrubuIsle(
   grup: Array<{ satir: KayitliIslem["satirlar"][number]; sira: number }>,
   sonTarih: number,
@@ -223,7 +230,7 @@ async function paralelTaslakGrubuIsle(
   const isciSayisi = Math.min(grup.length >= 10 ? ESZAMANLI_TASLAK_SAYISI : 4, grup.length);
   const isci = async () => {
     while (true) {
-      if (durdu || Date.now() + 15_000 >= sonTarih) {
+      if (durdu || Date.now() + 5_000 >= sonTarih) {
         durdu = true;
         return;
       }
@@ -236,9 +243,11 @@ async function paralelTaslakGrubuIsle(
       } catch (err) {
         const mesaj = err instanceof Error ? err.message : "Ürün taslağı kaydedilemedi.";
         rapor.hatalar.push(mesaj);
-        rapor.atlandi += 1;
-        atlananSatirlar[eleman.satir.satirId] = mesaj;
-        buTurHataSatirlari.add(eleman.satir.satirId);
+        if (!geciciTaslakHatasi(mesaj)) {
+          rapor.atlandi += 1;
+          atlananSatirlar[eleman.satir.satirId] = mesaj;
+          buTurHataSatirlari.add(eleman.satir.satirId);
+        }
       }
     }
   };
@@ -444,10 +453,13 @@ export async function faturaTaslakYanitiniHazirla(
   };
   let guncelKayit = kayit;
   const tumEksik = kayit.satirlar.map((satir, sira) => ({ satir, sira })).filter(({ satir }) => !satir.urunId);
-  const sonTarih = Date.now() + (secenekler?.sonTarihMs ?? 180_000);
+  const sonTarih = Date.now() + (secenekler?.sonTarihMs ?? 280_000);
   const kategoriOnbellegi = new Map<string, { id: string; templateKey: string }>();
   const oncekiAtlanan = atlananSatirHaritasi(kesifDurumuNesnesi(kayit.aramaDurumu));
-  const tumAtlanan: Record<string, string> = { ...oncekiAtlanan };
+  const tumAtlanan: Record<string, string> = {};
+  for (const [satirId, mesaj] of Object.entries(oncekiAtlanan)) {
+    if (!geciciTaslakHatasi(mesaj)) tumAtlanan[satirId] = mesaj;
+  }
   const buTurHataSatirlari = new Set<string>();
   const olusanUrunIdleri = new Map<number, string>();
   kayit.satirlar.forEach((satir, sira) => {
@@ -464,7 +476,7 @@ export async function faturaTaslakYanitiniHazirla(
         const tazeDiscovery = kesifDurumuNesnesi(islem.data.discovery_state);
         const tazeAtlanan = atlananSatirHaritasi(tazeDiscovery);
         for (const [satirId, mesaj] of Object.entries(tazeAtlanan)) {
-          if (!Object.hasOwn(tumAtlanan, satirId)) tumAtlanan[satirId] = mesaj;
+          if (!geciciTaslakHatasi(mesaj) && !Object.hasOwn(tumAtlanan, satirId)) tumAtlanan[satirId] = mesaj;
         }
         if (!islem.data.same_purchase_of) {
           const islenebilirEksik = tumEksik.filter(
@@ -522,7 +534,7 @@ export async function faturaTaslakYanitiniHazirla(
             );
             if (zamanYetti) {
               for (const { satir, sira } of mukerrerEksik) {
-                if (Date.now() + 15_000 >= sonTarih) break;
+                if (Date.now() + 5_000 >= sonTarih) break;
                 try {
                   await tekSatirTaslakIsle(
                     admin,
@@ -539,9 +551,11 @@ export async function faturaTaslakYanitiniHazirla(
                 } catch (err) {
                   const mesaj = err instanceof Error ? err.message : "Ürün taslağı kaydedilemedi.";
                   rapor.hatalar.push(mesaj);
-                  rapor.atlandi += 1;
-                  tumAtlanan[satir.satirId] = mesaj;
-                  buTurHataSatirlari.add(satir.satirId);
+                  if (!geciciTaslakHatasi(mesaj)) {
+                    rapor.atlandi += 1;
+                    tumAtlanan[satir.satirId] = mesaj;
+                    buTurHataSatirlari.add(satir.satirId);
+                  }
                 }
               }
             }

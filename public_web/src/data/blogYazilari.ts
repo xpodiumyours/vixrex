@@ -806,11 +806,11 @@ Yanlış stok bilgisi kısa vadede tıklama getirse bile uzun vadede güven kayb
   },
   {
     slug: "rafta-2-saat-ayirtma-nasil-calisir",
-    baslik: "2 saat rafta ayırtma nasıl çalışır? Yerel alışveriş için pratik rehber",
-    ozet: "Müşterinin ürünü mağazaya gelmeden önce kısa süreli ayırtmasını sağlayan 2 saat rafta ayırtma akışını adım adım açıklar.",
-    govde: `Yerel alışverişte en sık yaşanan sorun, müşterinin mağazaya gelene kadar ürünün başkasına satılmasıdır. 2 saat rafta ayırtma, bu boşluğu kapatmak için tasarlanmış kısa süreli bir ayırma akışıdır.
+    baslik: "rafta ayırtma nasıl çalışır? Yerel alışveriş için pratik rehber",
+    ozet: "Müşterinin ürünü mağazaya gelmeden önce kısa süreli ayırtmasını sağlayan rafta ayırtma akışını adım adım açıklar.",
+    govde: `Yerel alışverişte en sık yaşanan sorun, müşterinin mağazaya gelene kadar ürünün başkasına satılmasıdır. rafta ayırtma, bu boşluğu kapatmak için tasarlanmış kısa süreli bir ayırma akışıdır.
 
-## 2 saat rafta ayırtma nedir?
+## rafta ayırtma nedir?
 
 Müşteri vitrinde gördüğü ürünü mağazaya gitmeden önce kısa süreli olarak ayırtır. İşletme bu süre içinde ürünü rafta müşteriye hazır tutar. Amaç, müşteriye gelmeden önce güven vermek; işletmeye ise boşuna bekleme yükü oluşturmamaktır.
 
@@ -842,7 +842,7 @@ Bu akış özellikle son adet ürünlerde, yoğun saatlerde ve müşteri mağaza
 - Mağaza çalışma saati ayırtma süresiyle uyumlu mu?
 - Müşterinin iletişim bilgisi doğrulanabilir mi?
 - Süre dolduğunda ürünün yeniden açılacağı açık mı?`,
-    cozduguSoru: "2 saat rafta ayırtma nasıl çalışır ve müşteri ile esnaf bu akışta nelere dikkat etmelidir?",
+    cozduguSoru: "rafta ayırtma nasıl çalışır ve müşteri ile esnaf bu akışta nelere dikkat etmelidir?",
     kategori: "Müşteri İletişimi",
     icerikTuru: "rehber",
     sektorler: ["perakende"],
@@ -862,7 +862,7 @@ Bu akış özellikle son adet ürünlerde, yoğun saatlerde ve müşteri mağaza
     kontrolSinifi: "vixrex_urun",
     ilgiliYazilar: ["yerel-magaza-stogu-nasil-bulunur", "esnaf-dijital-vitrin-rehberi", "marka-urunlerinde-resmi-gorsel-guvencesi"],
     sikSorulanSorular: [
-      { soru: "2 saat rafta ayırtma ücreti var mı?", cevap: "Ayırtma koşulları işletmenin uyguladığı kurala göre değişebilir. İşlem öncesinde ürün sayfasındaki bilgi ve mağaza mesajı kontrol edilmelidir." },
+      { soru: "rafta ayırtma ücreti var mı?", cevap: "Ayırtma koşulları işletmenin uyguladığı kurala göre değişebilir. İşlem öncesinde ürün sayfasındaki bilgi ve mağaza mesajı kontrol edilmelidir." },
       { soru: "Süre dolarsa ürün ne olur?", cevap: "Süre dolduğunda ürün yeniden satışa açılabilir. Bu nedenle ayırtma yaptıktan sonra mağazaya ulaşılabilecek zaman seçilmelidir." },
       { soru: "Ayırtma kesin satış anlamına gelir mi?", cevap: "Hayır. Ayırtma, belirlenen kısa süre içinde ürünü müşteriye hazır tutma işlemidir; teslim ve ödeme koşulları mağazanın uygulamasına göre tamamlanır." }
     ],

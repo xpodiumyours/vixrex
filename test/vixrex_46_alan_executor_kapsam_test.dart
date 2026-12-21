@@ -10,7 +10,7 @@ String _gecerliGirdi(VixrexNiyetAlan alan) {
     case 'isletmeAdi':
       return 'Deniz Teknik';
     case 'kategori':
-      return 'telefon servis';
+      return 'Giyim';
     case 'whatsapp':
       return '0532 555 44 33';
     case 'telefon':

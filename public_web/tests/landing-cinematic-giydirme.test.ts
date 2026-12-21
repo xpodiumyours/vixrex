@@ -162,7 +162,7 @@ describe("landing sinematik giydirme — gerçek girdi/çıktı doğrulaması", 
           createElement(PhoneMockupSlaytlari, { profiller, aktif: i }),
         );
         const gorunurMetin = html.replace(/<[^>]+>/g, " ");
-        expect(html).toContain(profil.ad);
+        expect(html).toContain(profil.ad.replace(/&/g, "&amp;"));
         expect(html).toContain(profil.basHarfler);
         expect(html).toContain(profil.konumSatiri);
         expect(html).toContain(profil.calismaSaati);

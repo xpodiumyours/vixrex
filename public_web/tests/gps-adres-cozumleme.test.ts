@@ -29,6 +29,24 @@ describe("GPS adres çözümleme", () => {
     });
   });
 
+  it("Kütahya/Merkez yanıtını 81 il listesindeki gerçek il ve ilçe adlarıyla eşler", () => {
+    expect(
+      nominatimAdresiniCoz({
+        display_name: "Cumhuriyet Mahallesi, Porselen Caddesi, Merkez, Kütahya, Türkiye",
+        address: {
+          road: "Porselen Caddesi",
+          suburb: "Cumhuriyet Mahallesi",
+          town: "Merkez",
+          city: "Kütahya",
+        },
+      }),
+    ).toEqual({
+      provinceName: "Kütahya",
+      districtName: "Merkez",
+      address: "Cumhuriyet Mahallesi, Porselen Caddesi, Merkez, Kütahya",
+    });
+  });
+
   it("reverse-geocode vekil ucu Flutter kökenleri için konum JSON yapısını ve CORS başlığını döner", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
       new Response(

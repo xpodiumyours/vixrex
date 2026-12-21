@@ -1,23 +1,6 @@
 import { kategoriSablonHaritasi } from "@/lib/categoryTemplates";
 import { kategoriUrlParcasi } from "@/lib/businessCategories";
 
-/**
- * Hero telefon mockup'ındaki dört örnek profil — envanter §2.3.
- *
- * Adlar Flutter landing'deki tanıtım mockup'ıyla aynı tutuldu (ürün kararı,
- * 2026-08-26): bunlar bir vitrin vaadini gösteren reklam görselleridir.
- *
- * İKİ FARK var, ikisi de bilinçli:
- *   1. Görseller uydurma Unsplash bağlantılarından değil, GERÇEK şablon
- *      kütüphanesinden gelir (category_image_templates). Flutter'da bu
- *      eşleme bozuktu: 20 arayüz anahtarının 11'i veritabanındaki 19
- *      kanonik kimlikle eşleşmiyordu, o kartlar sessizce yedek görsele
- *      düşüyordu. Burada doğrudan kanonik kimlik kullanılıyor.
- *   2. Tıklama `/v/demo-*` demo vitrinine değil, o kategorinin Keşfet
- *      sayfasına gider. Demo vitrinler #345 ile aramadan çıkarılıyor;
- *      ana sayfadan oraya iç bağlantı vermek o bağlantıyı boşa harcardı.
- */
-
 export type MockupAksiyonHapi = {
   etiket: string;
   vurgu: "birincil" | "whatsapp" | "notr";
@@ -40,22 +23,11 @@ export type MockupProfili = {
   kapakUrl: string | null;
   galeriUrlleri: string[];
   hedefUrl: string;
-  /** Uygulamadaki HeroDemoProfile ile aynı metinler */
   aciklama: string;
   durum: string;
-  /**
-   * Rozet metni Flutter'dan ayrı alan olarak alınır (landing_screen.dart
-   * 62/64, 101/103, 140/142, 179/181): rengine göre ternary ile tahmin
-   * etmek kırılgandı — 2026-09-08 canlı karşılaştırmada yanlış etiket
-   * ürettiği görüldü.
-   */
-  /** Üst rozet (ör. "Galeri", "Menü") */
   uStRozet: { simge: string; renk: string; metin: string };
-  /** Alt rozet (ör. "QR kod", "Yol tarifi") */
   altRozet: { simge: string; renk: string; metin: string };
-  /** Eylem simgeleri (ör. WhatsApp, Instagram) */
   eylemler: readonly { simge: string; renk: string }[];
-  /** Eylem satırları (ör. "Günün menüsü / Sıcak yemek ve tatlılar") */
   eylemSatirlari: readonly { baslik: string; altBaslik: string; renk: string }[];
   aksiyonHaplari: readonly MockupAksiyonHapi[];
   vitrinKartlari: readonly MockupVitrinKarti[];
@@ -69,23 +41,23 @@ const TANIMLAR = [
     kimlik: "giyim",
     konumSatiri: "Kadıköy, İstanbul",
     calismaSaati: "Örnek çalışma saatleri",
-    bolumBasligi: "Ürün Kategorileri",
+    bolumBasligi: "Ürün Reyonları",
     aciklama: "Yeni sezon reyonları ve mağaza fotoğrafları tek vitrinde.",
     durum: "AÇIK",
-    uStRozet: { simge: "🖼️", renk: "#FF5A1F", metin: "Galeri" },
-    altRozet: { simge: "📱", renk: "#FF5A1F", metin: "QR kod" },
+    uStRozet: { simge: "🛍️", renk: "#FF5A1F", metin: "Galeri" },
+    altRozet: { simge: "📍", renk: "#FF5A1F", metin: "Yol tarifi" },
     eylemler: [
       { simge: "💬", renk: "#25D366" },
-      { simge: "📷", renk: "#E1306C" },
+      { simge: "📸", renk: "#E1306C" },
     ],
     eylemSatirlari: [
       { baslik: "Vitrin galerisi", altBaslik: "Raf ve reyon fotoğrafları", renk: "#FF5A1F" },
-      { baslik: "Trendyol", altBaslik: "Mağazayı ziyaret edin", renk: "#F27A1A" },
+      { baslik: "Rafta ayırt", altBaslik: "Mağazada yerinde incele", renk: "#147DFF" },
     ],
     aksiyonHaplari: [
       { etiket: "Hemen Ara", vurgu: "birincil" as const },
       { etiket: "Rafta Ayırt", vurgu: "notr" as const },
-      { etiket: "WhatsApp Sor", vurgu: "whatsapp" as const },
+      { etiket: "WhatsApp", vurgu: "whatsapp" as const },
       { etiket: "Yol Tarifi", vurgu: "notr" as const },
     ],
     vitrinBolumleri: [
@@ -96,102 +68,102 @@ const TANIMLAR = [
     ],
   },
   {
-    ad: "Lezzet Durağı",
-    basHarfler: "LD",
-    serit: "KAFE / RESTORAN",
-    kimlik: "kafe_lokanta",
-    konumSatiri: "Şişli, İstanbul",
+    ad: "Evim Züccaciye & Dekor",
+    basHarfler: "EZ",
+    serit: "EV & YAŞAM / DEKORASYON",
+    kimlik: "dekorasyon",
+    konumSatiri: "Çankaya, Ankara",
     calismaSaati: "Örnek çalışma saatleri",
-    bolumBasligi: "Menü Kategorileri",
-    aciklama: "Menü, konum ve WhatsApp sipariş bilgileri tek ekranda.",
+    bolumBasligi: "Ürün Reyonları",
+    aciklama: "Sofra, mutfak ve dekor ürünleri vitrinde görünsün.",
     durum: "AÇIK",
-    uStRozet: { simge: "📖", renk: "#EA580C", metin: "Menü" },
-    altRozet: { simge: "📍", renk: "#EA580C", metin: "Yol tarifi" },
+    uStRozet: { simge: "🏠", renk: "#D97706", metin: "Reyonlar" },
+    altRozet: { simge: "📍", renk: "#D97706", metin: "Yol tarifi" },
     eylemler: [
       { simge: "💬", renk: "#25D366" },
-      { simge: "📍", renk: "#EF4444" },
+      { simge: "📍", renk: "#147DFF" },
     ],
     eylemSatirlari: [
-      { baslik: "Günün menüsü", altBaslik: "Sıcak yemek ve tatlılar", renk: "#EA580C" },
-      { baslik: "Paket servis", altBaslik: "WhatsApp ile sipariş", renk: "#10B981" },
+      { baslik: "Ürün vitrini", altBaslik: "Sofra ve dekor reyonları", renk: "#D97706" },
+      { baslik: "Rafta ayırt", altBaslik: "Gelmeden ürünün ayrılsın", renk: "#147DFF" },
     ],
     aksiyonHaplari: [
       { etiket: "Hemen Ara", vurgu: "birincil" as const },
-      { etiket: "Menüye Bak", vurgu: "notr" as const },
-      { etiket: "WhatsApp Sipariş", vurgu: "whatsapp" as const },
+      { etiket: "Rafta Ayırt", vurgu: "notr" as const },
+      { etiket: "WhatsApp", vurgu: "whatsapp" as const },
       { etiket: "Yol Tarifi", vurgu: "notr" as const },
     ],
     vitrinBolumleri: [
-      { baslik: "Günün Menüsü", altBilgi: "Sıcak tabaklar" },
-      { baslik: "Kahve & Tatlı", altBilgi: "Taze sunum" },
-      { baslik: "Kahvaltı", altBilgi: "Serpme seçki" },
-      { baslik: "Paket Servis", altBilgi: "Hızlı gönderim" },
+      { baslik: "Sofra & Mutfak", altBilgi: "Günlük kullanım" },
+      { baslik: "Dekoratif Ürünler", altBilgi: "Ev dekoru" },
+      { baslik: "Cam & Porselen", altBilgi: "Seçili ürünler" },
+      { baslik: "Hediye Seçenekleri", altBilgi: "Mağaza reyonu" },
     ],
   },
   {
-    ad: "Nova Kuaför",
-    basHarfler: "NK",
-    serit: "KUAFÖR / GÜZELLİK",
-    kimlik: "kuafor",
-    konumSatiri: "Beşiktaş, İstanbul",
+    ad: "Duru Kozmetik",
+    basHarfler: "DK",
+    serit: "KOZMETİK & BAKIM ÜRÜNLERİ",
+    kimlik: "kozmetik",
+    konumSatiri: "Nilüfer, Bursa",
     calismaSaati: "Örnek çalışma saatleri",
-    bolumBasligi: "Hizmet Kategorileri",
-    aciklama: "Randevu, hizmetler ve sosyal medya bağlantıları hazır.",
+    bolumBasligi: "Ürün Reyonları",
+    aciklama: "Kozmetik ve bakım ürünleri barkodla vitrinde, rafta ayırtmayla hazır.",
     durum: "AÇIK",
-    uStRozet: { simge: "📅", renk: "#DB2777", metin: "Randevu" },
-    altRozet: { simge: "📷", renk: "#DB2777", metin: "Instagram" },
+    uStRozet: { simge: "✨", renk: "#DB2777", metin: "Ürünler" },
+    altRozet: { simge: "📍", renk: "#DB2777", metin: "Yol tarifi" },
     eylemler: [
       { simge: "💬", renk: "#25D366" },
-      { simge: "📷", renk: "#E1306C" },
+      { simge: "📸", renk: "#E1306C" },
     ],
     eylemSatirlari: [
-      { baslik: "Hizmetler", altBaslik: "Kesim, boya ve bakım", renk: "#DB2777" },
-      { baslik: "Randevu al", altBaslik: "WhatsApp ile hızlı iletişim", renk: "#10B981" },
+      { baslik: "Ürün kataloğu", altBaslik: "Cilt bakım ve kozmetik reyonu", renk: "#DB2777" },
+      { baslik: "Rafta ayırt", altBaslik: "Ürün mağazada hazır beklesin", renk: "#147DFF" },
     ],
     aksiyonHaplari: [
       { etiket: "Hemen Ara", vurgu: "birincil" as const },
-      { etiket: "Randevu Al", vurgu: "notr" as const },
-      { etiket: "WhatsApp Sor", vurgu: "whatsapp" as const },
+      { etiket: "Rafta Ayırt", vurgu: "notr" as const },
+      { etiket: "WhatsApp", vurgu: "whatsapp" as const },
       { etiket: "Yol Tarifi", vurgu: "notr" as const },
     ],
     vitrinBolumleri: [
-      { baslik: "Saç Kesimi", altBilgi: "Stil tasarım" },
-      { baslik: "Renklendirme", altBilgi: "Boya & bakım" },
-      { baslik: "Fön & Şekil", altBilgi: "Günlük stil" },
-      { baslik: "Kişisel Bakım", altBilgi: "Randevulu" },
+      { baslik: "Cilt Bakımı", altBilgi: "Günlük bakım" },
+      { baslik: "Makyaj", altBilgi: "Renkli kozmetik" },
+      { baslik: "Kişisel Bakım", altBilgi: "Seçili ürünler" },
+      { baslik: "Parfüm & Hediye", altBilgi: "Mağaza reyonu" },
     ],
   },
   {
-    ad: "TeknoFix",
-    basHarfler: "TF",
-    serit: "TELEFON TEKNİK SERVİS",
-    kimlik: "teknik_servis",
+    ad: "Merkez Kırtasiye & Hobi",
+    basHarfler: "MK",
+    serit: "KIRTASİYE & OKUL / OFİS",
+    kimlik: "kirtasiye",
     konumSatiri: "Konak, İzmir",
     calismaSaati: "Örnek çalışma saatleri",
-    bolumBasligi: "Servis Kategorileri",
-    aciklama: "Servis talebi, adres ve güvenilir iletişim tek vitrinde.",
+    bolumBasligi: "Ürün Reyonları",
+    aciklama: "Okul, ofis ve hobi ürünleri tek vitrinde; stok ve fiyat güncel.",
     durum: "AÇIK",
-    uStRozet: { simge: "💬", renk: "#2563EB", metin: "WhatsApp" },
-    altRozet: { simge: "📍", renk: "#2563EB", metin: "Konum" },
+    uStRozet: { simge: "📚", renk: "#2563EB", metin: "Ürünler" },
+    altRozet: { simge: "📍", renk: "#2563EB", metin: "Yol tarifi" },
     eylemler: [
       { simge: "💬", renk: "#25D366" },
-      { simge: "📱", renk: "#2563EB" },
+      { simge: "📍", renk: "#147DFF" },
     ],
     eylemSatirlari: [
-      { baslik: "Servis kaydı", altBaslik: "Ekran, batarya ve bakım", renk: "#2563EB" },
-      { baslik: "Google yorumları", altBaslik: "Müşteri güveni", renk: "#6366F1" },
+      { baslik: "Ürün reyonları", altBaslik: "Okul, ofis ve hobi ürünleri", renk: "#2563EB" },
+      { baslik: "Rafta ayırt", altBaslik: "Liste hazırla, mağazadan al", renk: "#147DFF" },
     ],
     aksiyonHaplari: [
       { etiket: "Hemen Ara", vurgu: "birincil" as const },
-      { etiket: "Servis Kaydı", vurgu: "notr" as const },
-      { etiket: "WhatsApp Sor", vurgu: "whatsapp" as const },
+      { etiket: "Rafta Ayırt", vurgu: "notr" as const },
+      { etiket: "WhatsApp", vurgu: "whatsapp" as const },
       { etiket: "Yol Tarifi", vurgu: "notr" as const },
     ],
     vitrinBolumleri: [
-      { baslik: "Ekran Değişimi", altBilgi: "Aynı gün" },
-      { baslik: "Batarya", altBilgi: "Hızlı servis" },
-      { baslik: "Donanım", altBilgi: "Kontrol" },
-      { baslik: "Aksesuar", altBilgi: "Orijinal" },
+      { baslik: "Okul Setleri", altBilgi: "Sezon ürünleri" },
+      { baslik: "Ofis Malzemeleri", altBilgi: "Günlük ihtiyaç" },
+      { baslik: "Hobi & Sanat", altBilgi: "Seçili ürünler" },
+      { baslik: "Defter & Kalem", altBilgi: "Mağaza reyonu" },
     ],
   },
 ] as const;

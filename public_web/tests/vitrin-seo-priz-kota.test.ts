@@ -52,6 +52,13 @@ function adminKur(opts: { premium_expires_at?: string | null; faq_items?: unknow
           return {
             data: {
               id: "store-1",
+              slug: "dukkan",
+              name: "Dükkan",
+              shelf_image_url: "https://cdn.vixrex.com/kapak/dukkan.webp",
+              whatsapp: "905321112233",
+              province_name: "İstanbul",
+              district_name: "Kadıköy",
+              address: "Caferağa Mah. Mühürdar Cad. No:1",
               is_published: true,
               is_demo: false,
               premium_expires_at: Object.prototype.hasOwnProperty.call(opts, "premium_expires_at") ? opts.premium_expires_at : null,
@@ -62,7 +69,36 @@ function adminKur(opts: { premium_expires_at?: string | null; faq_items?: unknow
         }
         return { data: null, error: null };
       };
-      z.then = (basari: never, hata: never) => Promise.resolve({ data: [], error: null }).then(basari, hata);
+      z.then = (basari: never, hata: never) => {
+        if (tablo === "products") {
+          return Promise.resolve({
+            data: [
+              {
+                id: "urun-1",
+                slug: "urun-1",
+                name: "Kadıköy Cam Bardak",
+                brand: "Paşabahçe",
+                description: "Kadıköy mağaza rafında yerinde incelenebilir cam bardak.",
+                price_text: "100 TL",
+                currency: "TRY",
+                image_urls: ["https://cdn.vixrex.com/urun/urun-1.webp"],
+                seo_title: null,
+                seo_description: null,
+                source_type: "invoice",
+                fatura_kanit: {},
+                variants: [],
+                stock_quantity: 3,
+                stock_status: "in_stock",
+                is_active: true,
+                is_visible: true,
+                sort_order: 1,
+              },
+            ],
+            error: null,
+          }).then(basari, hata);
+        }
+        return Promise.resolve({ data: [], error: null }).then(basari, hata);
+      };
       return z;
     },
   };

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vixrex/config/business_categories.g.dart';
 import 'package:vixrex/config/business_category_config.dart';
 
 void main() {
@@ -23,42 +24,16 @@ void main() {
     );
 
     test(
-      'Kuaför category has correct rich suggested offerings with default booking options',
+      'aktif perakende kategorilerinde öneriler varsayılan olarak rezerve edilemez',
       () {
-        final kuafor = BusinessCategoryConfig.categories.firstWhere(
-          (c) => c.id == 'kuafor',
-        );
-
-        expect(kuafor.suggestedOfferings, isNotEmpty);
-        expect(kuafor.suggestedOfferings.length, greaterThanOrEqualTo(5));
-
-        final hairCut = kuafor.suggestedOfferings.firstWhere(
-          (o) => o.title == 'Saç Kesimi & Yıkama',
-        );
-        expect(hairCut.durationMinutes, 45);
-        expect(hairCut.isBookable, true);
-
-        final skinCare = kuafor.suggestedOfferings.firstWhere(
-          (o) => o.title == 'Medikal Cilt Bakımı',
-        );
-        expect(skinCare.durationMinutes, 60);
-        expect(skinCare.isBookable, true);
+        for (final category in BusinessCategoryConfig.categories) {
+          expect(category.suggestedOfferings, isNotEmpty);
+          for (final offering in category.suggestedOfferings) {
+            expect(offering.isBookable, isFalse);
+          }
+        }
       },
     );
-
-    test('Teknik Servis category has correct bookable suggested offerings', () {
-      final service = BusinessCategoryConfig.categories.firstWhere(
-        (c) => c.id == 'teknik_servis',
-      );
-
-      expect(service.suggestedOfferings, isNotEmpty);
-      final screenRep = service.suggestedOfferings.firstWhere(
-        (o) => o.title == 'Telefon Ekran Değişimi',
-      );
-      expect(screenRep.durationMinutes, 45);
-      expect(screenRep.isBookable, true);
-    });
-
     test('Giyim has suggestions that are not bookable by default', () {
       final clothing = BusinessCategoryConfig.categories.firstWhere(
         (c) => c.id == 'giyim',
@@ -72,41 +47,37 @@ void main() {
     });
 
     test('fromCategoryLabel maps categories correctly', () {
-      final categoryKuafor = BusinessCategoryConfig.fromCategoryLabel(
-        'Güzellik Salonu',
+      final categoryGiyim = BusinessCategoryConfig.fromCategoryLabel(
+        'Giyim & Butik',
       );
-      expect(categoryKuafor.id, 'kuafor');
+      expect(categoryGiyim.id, 'giyim');
 
-      final categoryRestoran = BusinessCategoryConfig.fromCategoryLabel(
-        'Restoran',
+      final categoryGida = BusinessCategoryConfig.fromCategoryLabel(
+        'Gıda & Fırın',
       );
-      expect(categoryRestoran.id, 'kafe_lokanta');
+      expect(categoryGida.id, 'gida');
     });
 
     test(
       'fromCategoryLabel is tolerant to English-character Turkish inputs (normalization)',
       () {
-        // Test exact matches without Turkish characters
-        expect(BusinessCategoryConfig.fromCategoryLabel('kuafor').id, 'kuafor');
+        expect(BusinessCategoryConfig.fromCategoryLabel('giyim').id, 'giyim');
         expect(BusinessCategoryConfig.fromCategoryLabel('gida').id, 'gida');
-        expect(BusinessCategoryConfig.fromCategoryLabel('firin').id, 'firin');
-
-        // Test partial/keyword matches without Turkish characters
         expect(
-          BusinessCategoryConfig.fromCategoryLabel('kuafor salonu').id,
-          'kuafor',
+          BusinessCategoryConfig.fromCategoryLabel('kozmetik').id,
+          'kozmetik',
         );
         expect(
-          BusinessCategoryConfig.fromCategoryLabel('ozel egitim dersleri').id,
-          'egitim_ders',
+          BusinessCategoryConfig.fromCategoryLabel('elektronik').id,
+          'elektronik',
         );
         expect(
-          BusinessCategoryConfig.fromCategoryLabel('saglik yasam koçu').id,
-          'saglik_yasam',
+          BusinessCategoryConfig.fromCategoryLabel('kirtasiye').id,
+          'kirtasiye',
         );
         expect(
-          BusinessCategoryConfig.fromCategoryLabel('oto yikama servisi').id,
-          'oto_arac',
+          BusinessCategoryConfig.fromCategoryLabel('dekorasyon').id,
+          'dekorasyon',
         );
       },
     );
@@ -142,31 +113,19 @@ void main() {
       }
     });
 
-    test('fromCategoryLabel resolves Next.js "/" formatted labels', () {
+    test('resolveBusinessCategoryId resolves Next.js "/" formatted labels', () {
+      expect(resolveBusinessCategoryId('Oto / Araç'), 'oto_arac');
+      expect(resolveBusinessCategoryId('Spor / Fitness'), 'spor_fitness');
+      expect(resolveBusinessCategoryId('Sağlık / Yaşam'), 'saglik_yasam');
       expect(
-        BusinessCategoryConfig.fromCategoryLabel('Oto / Araç').id,
-        'oto_arac',
-      );
-      expect(
-        BusinessCategoryConfig.fromCategoryLabel('Spor / Fitness').id,
-        'spor_fitness',
-      );
-      expect(
-        BusinessCategoryConfig.fromCategoryLabel('Sağlık / Yaşam').id,
-        'saglik_yasam',
-      );
-      expect(
-        BusinessCategoryConfig.fromCategoryLabel('Pet / Veteriner').id,
+        resolveBusinessCategoryId('Pet / Veteriner'),
         'pet_shop_veteriner',
       );
-      expect(
-        BusinessCategoryConfig.fromCategoryLabel('Kafe / Lokanta').id,
-        'kafe_lokanta',
-      );
+      expect(resolveBusinessCategoryId('Kafe / Lokanta'), 'kafe_lokanta');
     });
 
-    test('all 19 categories are configured with valid fields', () {
-      expect(BusinessCategoryConfig.categories, hasLength(19));
+    test('all active categories are configured with valid fields', () {
+      expect(BusinessCategoryConfig.categories, hasLength(7));
       for (final category in BusinessCategoryConfig.categories) {
         expect(category.id, isNotEmpty);
         expect(category.label, isNotEmpty);

@@ -44,7 +44,7 @@ export default function KvkkBasvuruFormuPage() {
                 <strong className="text-lp-text">Sonuçlandırma Süresi ve Ücret:</strong> Usulüne uygun başvurular niteliğine göre en kısa sürede ve en geç <strong>30 (otuz) gün</strong> içinde ücretsiz olarak sonuçlandırılır.
               </li>
               <li>
-                <strong className="text-lp-text">Vitrin Müşterileri İçin Önemli Not:</strong> Belirli bir esnaf vitrinindeki Randevu Al veya Adıma Ayırt (2 Saat) kaydına ilişkin taleplerde veri sorumlusu ilgili vitrin işletmesidir; ilgili vitrin bağlantısını formda belirtmeniz hâlinde talebiniz teknik veri işleyen sıfatıyla ilgili işletmeye de gecikmeksizin yönlendirilir.
+                <strong className="text-lp-text">Vitrin Müşterileri İçin Önemli Not:</strong> Belirli bir esnaf vitrinindeki Randevu Al veya Rafta Ayırt kaydına ilişkin taleplerde veri sorumlusu ilgili vitrin işletmesidir; ilgili vitrin bağlantısını formda belirtmeniz hâlinde talebiniz teknik veri işleyen sıfatıyla ilgili işletmeye de gecikmeksizin yönlendirilir.
               </li>
             </ul>
           </div>

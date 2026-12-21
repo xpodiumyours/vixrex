@@ -9,13 +9,14 @@ vi.mock("next/cache", () => ({
 vi.mock("@/lib/indexNow", () => ({
   notifyIndexNowUrls: vi.fn(async () => ({ sent: false, reason: "SKIPPED_ENV", urlCount: 0 })),
 }));
-import { BLOG_YAYIN_ESIGI } from "@/lib/blogSeo";
+import { BLOG_YAYIN_ESIGI, blogKelimeSayisi } from "@/lib/blogSeo";
 import { notifyIndexNowUrls } from "@/lib/indexNow";
 import { revalidatePath } from "next/cache";
 import {
   vitrinGoogleSeoPriziniCalistir,
   vitrinYayinSonrasiSeoVeMerchantTetikle,
 } from "@/lib/vitrinSeoPriz";
+import { buildFaqPageJsonLd } from "@/lib/seoAeoFaq";
 
 interface BellekMagaza {
   id: string;
@@ -857,6 +858,62 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     ).toBeNull();
 
     expect(sahteFetch).not.toHaveBeenCalled();
+  });
+
+  it("durum adımı bütçesi maxDuration içinde kalır: sürekli in_progress yanıtta en fazla 65 sorgu yapar (65 x 3 sn = 195 sn <= 300 sn)", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    vi.useFakeTimers();
+    try {
+      const db: BellekVeritabani = {
+        store: tamMagazaOlustur(),
+        draft: null,
+        articles: [],
+        products: ornekUrunlerOlustur(),
+      };
+      let getSayisi = 0;
+      const sahteFetch = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = input instanceof Request ? input.url : String(input);
+          const method = (
+            input instanceof Request ? input.method : (init?.method ?? "GET")
+          ).toUpperCase();
+          if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+            return new Response(
+              JSON.stringify({ id: "int_butce_1", status: "in_progress" }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+          if (method === "GET" && url.includes("/v1beta/interactions/int_butce_1")) {
+            getSayisi += 1;
+            return new Response(
+              JSON.stringify({ id: "int_butce_1", status: "in_progress" }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+          if (method === "DELETE") {
+            return new Response(JSON.stringify({}), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        },
+      ) as unknown as typeof fetch;
+
+      const calisma = vitrinGoogleSeoPriziniCalistir(
+        sahteAdminOlustur(db),
+        "store-kadikoy-1",
+        { fetcher: sahteFetch },
+      );
+      await vi.advanceTimersByTimeAsync(65 * 3_000);
+      const sonuc = await calisma;
+
+      expect(sonuc).toBeNull();
+      expect(getSayisi).toBe(65);
+      expect(getSayisi * 3_000).toBeLessThanOrEqual(300_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("6 adım dolu ve yayındayken interactions create -> get -> delete akışıyla stores, store_working_drafts, store_articles ve products kayıtlarını günceller", async () => {
@@ -2067,5 +2124,315 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     );
     expect(db.products[0]?.seo_description).toContain("Kadıköy");
     expect(db.products[0]?.seo_description).not.toContain("detay ve iletişim bilgileri");
+  });
+
+  it("0 ürünlü mağazada ücretsiz SEO kotasını tüketmez ve Google API'yi çağırmaz", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      draft: null,
+      articles: [],
+      products: [],
+    };
+    const admin = sahteAdminOlustur(db);
+    const rpcSpy = vi.spyOn(admin, "rpc");
+    const fetcher = vi.fn() as unknown as typeof fetch;
+
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-kadikoy-1",
+      slug: "anadolu-züccaciye-kadikoy",
+      admin,
+      fetcher,
+      beklemeMs: 0,
+    });
+
+    expect(sonuc).toBeNull();
+    expect(rpcSpy).not.toHaveBeenCalled();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("sektör şablonu dolu mağazada 6 zorunlu alan + ürün yayınında Hakkımızda, 4 yerel SSS (FAQPage) ve 300+ kelimelik Blog rehberini tek seferde yazar; yeni makale ve ilçe yolunu revalidate eder", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    vi.mocked(revalidatePath).mockClear();
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur({
+        kategori: "",
+        hero_badge: "Güvenilir Hizmet",
+        description:
+          "Müşteri memnuniyetini merkezine alan, kaliteli ve özenli hizmet anlayışı.",
+        about_kicker: "Hakkımızda",
+        about_title: "İşimize Tutku, Müşterimize Güven",
+        corporate_bio:
+          "Faaliyet gösterdiğimiz alanda güvenilirlik ve kalite standardını koruyarak sizlere en iyi hizmeti sunmak için çalışıyoruz.",
+        faq_items: [
+          {
+            id: "faq-1",
+            question: "Nasıl iletişime geçebilirim?",
+            answer:
+              "Telefon veya WhatsApp hattımız üzerinden mesai saatleri içinde bize doğrudan ulaşabilirsiniz.",
+          },
+          {
+            id: "faq-2",
+            question: "Ödeme yöntemleri nelerdir?",
+            answer:
+              "Nakit ve tüm kredi/banka kartları ile güvenli ödeme yapabilirsiniz.",
+          },
+          {
+            id: "faq-3",
+            question: "Ürünleriniz orijinal mi?",
+            answer:
+              "Rafımızdaki tüm ürünler üretici garantisi ve orijinal kutusuyla teslim edilir.",
+          },
+          {
+            id: "faq-4",
+            question: "Mağazanız nerede?",
+            answer:
+              "Kadıköy Caferağa Mahallesi Mühürdar Caddesi üzerindeki mağazamızda hizmet veriyoruz.",
+          },
+        ],
+      }),
+      draft: {
+        store_id: "store-kadikoy-1",
+        draft_data: { name: "Anadolu Züccaciye", kategori: "", faq_items: [] },
+        base_live_version: 3,
+      },
+      articles: [],
+      products: ornekUrunlerOlustur(),
+    };
+
+    const gonderilenGovdeler: Array<Record<string, unknown>> = [];
+    const sahteFetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST") {
+          const ham =
+            input instanceof Request
+              ? await input.clone().text()
+              : String(init?.body ?? "{}");
+          gonderilenGovdeler.push(JSON.parse(ham) as Record<string, unknown>);
+          return new Response(
+            JSON.stringify({
+              id: "int_sablon_paket_2",
+              status: "completed",
+              outputs: [
+                { type: "text", text: JSON.stringify(ornekGoogleSeoCiktisi()) },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-kadikoy-1",
+      slug: "anadolu-züccaciye-kadikoy",
+      admin: sahteAdminOlustur(db),
+      fetcher: sahteFetch,
+      beklemeMs: 0,
+    });
+
+    expect(sonuc).not.toBeNull();
+    expect(db.store?.hero_badge).toBe("Kadıköy Sofra ve Mutfak Uzmanı");
+    expect(db.store?.description).toContain("Kadıköy Caferağa");
+    expect(db.store?.about_kicker).toBe("Kadıköy Caferağa Mağazamız");
+    expect(db.store?.about_title).toBe(
+      "Kadıköy'de Seçkin Cam ve Mutfak Gereçleri Vitrini",
+    );
+    expect(db.store?.corporate_bio).toContain("Caferağa Mahallesi");
+
+    const yerelSss = db.store?.faq_items as Array<{
+      id: string;
+      question: string;
+      answer: string;
+    }>;
+    expect(yerelSss).toHaveLength(4);
+    expect(yerelSss.map((s) => s.id)).toEqual([
+      "oto-sss-1",
+      "oto-sss-2",
+      "oto-sss-3",
+      "oto-sss-4",
+    ]);
+    const faqJsonLd = buildFaqPageJsonLd({
+      pageUrl: "https://vixrex.com/v/anadolu-züccaciye-kadikoy",
+      pageName: "Anadolu Züccaciye",
+      items: yerelSss,
+    });
+    expect(faqJsonLd["@type"]).toBe("FAQPage");
+    expect(faqJsonLd.mainEntity).toHaveLength(4);
+
+    expect(db.articles).toHaveLength(1);
+    expect(blogKelimeSayisi(db.articles[0]!.content)).toBeGreaterThanOrEqual(300);
+    const makaleSlug = db.articles[0]!.slug;
+    const revalidateArgumanlari = vi
+      .mocked(revalidatePath)
+      .mock.calls.map((c) => String(c[0]));
+    expect(revalidateArgumanlari).toContain(
+      `/v/anadolu-züccaciye-kadikoy/yazilar/${makaleSlug}`,
+    );
+    expect(revalidateArgumanlari).toContain("/kesfet/yerel/kadikoy");
+
+    const sema = (
+      gonderilenGovdeler[0]?.response_format as {
+        schema?: {
+          properties?: Record<string, { minItems?: number; maxItems?: number }>;
+        };
+      }
+    )?.schema;
+    expect(sema?.properties?.faq_items).toMatchObject({
+      minItems: 4,
+      maxItems: 5,
+    });
+    expect(sema?.properties?.articles).toMatchObject({
+      minItems: 1,
+      maxItems: 1,
+    });
+  });
+
+  it("esnafın zaman damgalı elle eklediği SSS'yi ve özel Hakkımızda metnini asla ezmez", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+
+    const esnafBio =
+      "Esnafın kendi kalemiyle yazdığı özel Hakkımızda metni kesinlikle korunmalıdır ve yapay zekâ tarafından ezilmemelidir.";
+    const esnafSss = [
+      {
+        id: "faq-1797800000000",
+        question: "Pazar günleri Kadıköy mağazanız açık mı?",
+        answer: "Pazar günleri saat 11:00 ile 18:00 arasında mağazamız açıktır.",
+      },
+    ];
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur({
+        about_kicker: "Esnafın Üst Başlığı",
+        about_title: "Esnafın Kendi Hakkımızda Başlığı",
+        corporate_bio: esnafBio,
+        faq_items: esnafSss,
+      }),
+      draft: {
+        store_id: "store-kadikoy-1",
+        draft_data: {
+          about_kicker: "Esnafın Üst Başlığı",
+          about_title: "Esnafın Kendi Hakkımızda Başlığı",
+          corporate_bio: esnafBio,
+          faq_items: esnafSss,
+        },
+        base_live_version: 3,
+      },
+      articles: [],
+      products: ornekUrunlerOlustur(),
+    };
+
+    const sahteFetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST") {
+          return new Response(
+            JSON.stringify({
+              id: "int_esnaf_koruma_3",
+              status: "completed",
+              outputs: [
+                { type: "text", text: JSON.stringify(ornekGoogleSeoCiktisi()) },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(db.store?.faq_items).toEqual(esnafSss);
+    expect(db.store?.corporate_bio).toBe(esnafBio);
+    expect(db.store?.about_title).toBe("Esnafın Kendi Hakkımızda Başlığı");
+    expect(db.store?.about_kicker).toBe("Esnafın Üst Başlığı");
+    expect(db.draft?.draft_data.faq_items).toEqual(esnafSss);
+  });
+
+  it("Mah./Cad. kısaltmalı kısa ilk cümleli SSS cevaplarını ve <h1> içeren makaleyi çöpe atmadan yayınlar", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur({
+        address: "Atatürk Mah. Alemdağ Cad. No:118 Ümraniye",
+      }),
+      draft: null,
+      articles: [],
+      products: ornekUrunlerOlustur(),
+    };
+
+    const cikti = ornekGoogleSeoCiktisi();
+    cikti.faq_items = [
+      {
+        question: "Mağazanızın açık adresi nedir?",
+        answer:
+          "Atatürk Mah. Alemdağ Cad. No:118 adresindeyiz. Ürünleri yerinde inceleyip teslim alabilirsiniz.",
+      },
+      {
+        question: "Otomatik kapaklı tencere var mı?",
+        answer:
+          "Evet, otomatik kapaklı tencere modelleri rafımızda mevcuttur. WhatsApp hattımızdan güncel stok teyidi alabilirsiniz.",
+      },
+      {
+        question: "Ürünleri mağazada deneyebilir miyim?",
+        answer:
+          "Tüm ürünleri mağazamızda yakından inceleyebilirsiniz. Gelmeden önce adet teyidi için bize yazabilirsiniz.",
+      },
+    ];
+    cikti.articles[0]!.content_html =
+      "<h1>Kadıköy Rehber</h1>" + zenginMakaleHtml();
+
+    const sahteFetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST") {
+          return new Response(
+            JSON.stringify({
+              id: "int_kisa_sss_4",
+              status: "completed",
+              outputs: [{ type: "text", text: JSON.stringify(cikti) }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc).not.toBeNull();
+    const sss = db.store?.faq_items as Array<{ id: string; answer: string }>;
+    expect(sss).toHaveLength(3);
+    expect(sss[0]!.answer).toContain("Atatürk Mah.");
+    expect(db.articles).toHaveLength(1);
+    expect(db.articles[0]!.content).toContain("<h2>Kadıköy Rehber</h2>");
+    expect(db.articles[0]!.content).not.toContain("<h1>");
   });
 });

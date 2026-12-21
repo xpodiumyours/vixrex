@@ -12,6 +12,7 @@ import {
 } from "@/lib/products";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { qrSvgDataUriUret } from "@/lib/qrCode";
+import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
 import { getVitrinCopy, normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import {
   formatTodayLine,
@@ -25,6 +26,8 @@ import { normalizeProductMetadata } from "@/lib/productRichData";
 import { vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { magazaJsonLdMarkaRafiniZenginlestir, storeDescriptionFallback } from "@/lib/kurumsalDeterministicSeoGeo";
+import { sektorelPaketUret } from "@/lib/sektorelSablonlar";
+import { AKTIF_BUSINESS_CATEGORIES } from "@/lib/businessCategories";
 import {
   PUBLIC_STORE_SELECT,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
@@ -190,10 +193,43 @@ export async function fetchPublicStoreRow(slug: string): Promise<PublicStoreRow 
   return data as unknown as PublicStoreRow;
 }
 
+const GIYIM_DEMO_SABLON_KOK =
+  "https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/giyim/";
+
+export function normalizeDemoTemplateProductImages(
+  imageUrls: string[],
+  productName: string,
+  options: { isDemo?: boolean | null; storeSlug?: string | null; sourceType?: string | null },
+): string[] {
+  if (!Array.isArray(imageUrls) || imageUrls.length === 0) return [];
+  const slug = String(options.storeSlug || "").trim().toLowerCase();
+  const isTemplateStore = Boolean(options.isDemo) || slug.startsWith("kiralik-") || slug.startsWith("demo-");
+  if (!isTemplateStore) return imageUrls;
+  if (String(options.sourceType || "").trim().toLowerCase() === "invoice") return imageUrls;
+  const usesTemplateBucket = imageUrls.every((u) => typeof u === "string" && u.includes("/category-templates/"));
+  if (!usesTemplateBucket) return imageUrls;
+
+  const usesGiyimBucket = imageUrls.some((u) => u.startsWith(GIYIM_DEMO_SABLON_KOK));
+  if (usesGiyimBucket) {
+    const ad = String(productName || "").toLocaleLowerCase("tr-TR");
+    if (ad.includes("elbise") || ad.includes("abiye")) {
+      return [`${GIYIM_DEMO_SABLON_KOK}product-3-40b9e3.jpg`];
+    }
+    if (ad.includes("pantolon") || ad.includes("etek")) {
+      return [`${GIYIM_DEMO_SABLON_KOK}product-2-030a80.jpg`];
+    }
+    if (ad.includes("gömlek") || ad.includes("gomlek")) {
+      return [`${GIYIM_DEMO_SABLON_KOK}product-1-68eaa9.jpg`];
+    }
+  }
+  return imageUrls.slice(0, 1);
+}
+
 export function mapStoreProducts(
   productRows: Array<Record<string, unknown>>,
   categories: CategoryRow[],
   ownerMode: boolean,
+  demoContext?: { isDemo?: boolean | null; storeSlug?: string | null },
 ): StorefrontProductItem[] {
   const categoryMap = new Map<string, string>();
   categories.forEach((cat) => {
@@ -202,35 +238,45 @@ export function mapStoreProducts(
 
   return productRows
     .filter((p: Record<string, unknown>) => (p.name as string)?.trim())
-    .map((p: Record<string, unknown>) => ({
-      id: p.id as string,
-      slug: p.slug as string,
-      name: p.name as string,
-      description: (p.description as string) || undefined,
-      price:
-        (p.price_text as string) ||
-        (p.price_amount != null
-          ? `${p.price_amount} ${p.currency}`
-          : undefined),
-      priceAmount: (p.price_amount as number | null) ?? null,
-      currency: (p.currency as string) || undefined,
-      stockQuantity: (p.stock_quantity as number | null) ?? null,
-      brand: (p.brand as string | null) ?? null,
-      barcode: (p.barcode as string | null) ?? null,
-      variants: p.variants,
-      oldPriceAmount: (p.old_price_amount as number | null) ?? null,
-      badgeTag: (p.badge_tag as string | null) ?? null,
-      fulfillmentRegion: (p.fulfillment_region as string | null) ?? null,
-      imageUrls: Array.isArray(p.image_urls) ? (p.image_urls as string[]) : [],
-      categoryId: (p.category_id as string) || undefined,
-      category:
-        (p.category_id ? categoryMap.get(p.category_id as string) : undefined) ||
-        undefined,
-      stockStatus: (p.stock_status as string) || undefined,
-      isVisible: p.is_visible as boolean,
-      source: p.source_type as string,
-      metadata: p.metadata,
-    }))
+    .map((p: Record<string, unknown>) => {
+      const rawImages = Array.isArray(p.image_urls) ? (p.image_urls as string[]) : [];
+      const normalizedImages = demoContext
+        ? normalizeDemoTemplateProductImages(rawImages, String(p.name || ""), {
+            isDemo: demoContext.isDemo,
+            storeSlug: demoContext.storeSlug,
+            sourceType: p.source_type as string | null,
+          })
+        : rawImages;
+      return {
+        id: p.id as string,
+        slug: p.slug as string,
+        name: p.name as string,
+        description: (p.description as string) || undefined,
+        price:
+          (p.price_text as string) ||
+          (p.price_amount != null
+            ? `${p.price_amount} ${p.currency}`
+            : undefined),
+        priceAmount: (p.price_amount as number | null) ?? null,
+        currency: (p.currency as string) || undefined,
+        stockQuantity: (p.stock_quantity as number | null) ?? null,
+        brand: (p.brand as string | null) ?? null,
+        barcode: (p.barcode as string | null) ?? null,
+        variants: p.variants,
+        oldPriceAmount: (p.old_price_amount as number | null) ?? null,
+        badgeTag: (p.badge_tag as string | null) ?? null,
+        fulfillmentRegion: (p.fulfillment_region as string | null) ?? null,
+        imageUrls: normalizedImages,
+        categoryId: (p.category_id as string) || undefined,
+        category:
+          (p.category_id ? categoryMap.get(p.category_id as string) : undefined) ||
+          undefined,
+        stockStatus: (p.stock_status as string) || undefined,
+        isVisible: p.is_visible as boolean,
+        source: p.source_type as string,
+        metadata: p.metadata,
+      };
+    })
     .filter((p: StorefrontProductItem) =>
       ownerMode ? Boolean(p.name?.trim()) : isPublicCatalogProduct(p),
     );
@@ -255,7 +301,10 @@ export async function buildStoreDataBundleFromRow(
       productRows = publicCatalog.productRows;
     }
 
-    const visibleProducts = mapStoreProducts(productRows, categories, Boolean(ownerCatalog));
+    const visibleProducts = mapStoreProducts(productRows, categories, Boolean(ownerCatalog), {
+      isDemo: store.is_demo,
+      storeSlug: store.slug,
+    });
 
     return {
       store,
@@ -281,6 +330,12 @@ export const getCachedPublicStoreData = (slug: string) =>
     { tags: [`store-${slug}`, `products-${slug}`], revalidate: 300 },
   )();
 
+const SEKTOREL_SABLON_ACIKLAMALARI = new Set(
+  [...AKTIF_BUSINESS_CATEGORIES.map((kategori) => kategori.label), ""].map(
+    (etiket) => sektorelPaketUret(etiket).description.trim().replace(/\s+/g, " "),
+  ),
+);
+
 export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
   const ilceAdi = (store.district_name || "").trim();
   const uzmanlik = (store.business_type || store.kategori || "").trim();
@@ -297,9 +352,14 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
           .includes(uzmanlik.toLocaleLowerCase("tr-TR"))
       ? `${magazaAdi} | ${ilceAdi} ${uzmanlik} - Vixrex`
       : `${magazaAdi} | ${ilceAdi} Mağazası - Vixrex`;
+  const sektorelSablonAciklamasiMi =
+    typeof store.description === "string" &&
+    SEKTOREL_SABLON_ACIKLAMALARI.has(
+      store.description.trim().replace(/\s+/g, " "),
+    );
   const description =
     literalKacislariMetneDonustur(
-      store.description ||
+      (sektorelSablonAciklamasiMi ? null : store.description) ||
         storeDescriptionFallback(store, []) ||
         store.corporate_bio ||
         `${store.name} Dijital Vitrini`,
@@ -403,7 +463,7 @@ export async function buildVitrinRenderModel(args: {
   const heroImage = store.shelf_image_url || "";
   const hasPhysicalLocation =
     store.address && store.latitude != null && store.longitude != null;
-  const isBookingEnabled = Boolean((bookingSettings as { is_enabled?: boolean } | null)?.is_enabled);
+  const isBookingEnabled = false;
   const whatsappDigits = normalizeWhatsappDigits(store.whatsapp);
   const waBaseUrl = whatsappDigits ? `https://wa.me/${whatsappDigits}` : null;
   const whatsappActionUrl = waBaseUrl
@@ -430,12 +490,20 @@ export async function buildVitrinRenderModel(args: {
   })();
   const googleBusinessUrl = normalizeExternalUrl(store.google_business_link);
   const canonicalBranchCode = `VIXREX-${store.id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+  const adresTemelliHaritaSorgusu =
+    [store.address, store.neighborhood_name, store.district_name, store.province_name]
+      .map((parca) => String(parca || "").trim())
+      .filter(Boolean)
+      .join(", ");
   const canonicalStoreMapUrl =
     googleBusinessUrl ||
+    buildOfficialGoogleMapsSearchUrl({ query: adresTemelliHaritaSorgusu }) ||
     (store.address
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`
+      ? buildOfficialGoogleMapsSearchUrl({ query: store.address })
       : hasPhysicalLocation
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name} ${store.latitude},${store.longitude}`)}`
+        ? buildOfficialGoogleMapsSearchUrl({
+            query: `${store.name} ${store.latitude},${store.longitude}`,
+          })
         : null);
   const mapsUrl = canonicalStoreMapUrl;
   const mapsEmbedUrl =

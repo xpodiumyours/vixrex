@@ -9,7 +9,7 @@ describe("Yardım ve Destek sayfası SSS kart kontrastı", () => {
     expect(html).toContain("Vitrin nasıl yayınlanır?");
     expect(html).toContain("Ürünleri nasıl eklerim?");
     expect(html).toContain("Müşteriler vitrinimi nasıl görür?");
-    expect(html).toContain("Randevu sistemi nasıl çalışır?");
+    expect(html).toContain("Rafta Ayırt ve ürün yönetimi nasıl çalışır?");
     expect(html).toContain("Verilerimi nasıl silebilirim?");
     expect(html).toContain("bg-lp-surface");
     expect(html).not.toContain("bg-white");

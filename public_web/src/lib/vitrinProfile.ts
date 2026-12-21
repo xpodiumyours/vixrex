@@ -24,28 +24,27 @@ export interface VitrinCategoryProfile {
 type CategoryPresentation = Omit<VitrinCategoryProfile, "id" | "label">;
 
 const productActions: PrimaryActionId[] = ["whatsapp", "maps", "website"];
-const serviceActions: PrimaryActionId[] = ["whatsapp", "booking", "maps"];
 
 const PRESENTATION: Record<string, CategoryPresentation> = {
   giyim: { family: "product", sectionTitle: "Yeni Sezon", ctaLabel: "Ürün Sor", primaryActions: productActions },
   butik: { family: "product", sectionTitle: "Özel Tasarımlar", ctaLabel: "Ürün Sor", primaryActions: productActions },
-  gida: { family: "product", sectionTitle: "Taze Ürünler", ctaLabel: "Sipariş Talebi", primaryActions: productActions },
-  firin: { family: "product", sectionTitle: "Bugün Neler Var?", ctaLabel: "Sipariş Talebi", primaryActions: productActions },
-  kozmetik: { family: "product", sectionTitle: "Ürünler ve bakım", ctaLabel: "Bilgi Al", primaryActions: serviceActions, waMesaji: "Merhaba, ürünleriniz hakkında bilgi almak istiyorum." },
-  dekorasyon: { family: "product", sectionTitle: "Koleksiyon", ctaLabel: "Teklif İste", primaryActions: productActions },
+  gida: { family: "product", sectionTitle: "Taze Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  firin: { family: "product", sectionTitle: "Bugün Neler Var?", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  kozmetik: { family: "product", sectionTitle: "Ürünler ve Bakım", ctaLabel: "Ürün Sor", primaryActions: productActions, waMesaji: "Merhaba, ürünleriniz hakkında bilgi almak istiyorum." },
+  dekorasyon: { family: "product", sectionTitle: "Koleksiyon", ctaLabel: "Ürün Sor", primaryActions: productActions },
   elektronik: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
   kirtasiye: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
-  kafe_lokanta: { family: "venue", sectionTitle: "Menü", ctaLabel: "Sipariş / Rezervasyon", primaryActions: productActions },
-  kuafor: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Randevu Sor", primaryActions: serviceActions, waMesaji: "Merhaba, randevu almak istiyorum." },
-  teknik_servis: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Servis Talebi", primaryActions: serviceActions, waMesaji: "Merhaba, cihazım için servis talebinde bulunmak istiyorum." },
-  hizmet_danismanlik: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Bilgi Al", primaryActions: serviceActions, waMesaji: "Merhaba, hizmetleriniz hakkında bilgi almak istiyorum." },
-  egitim_ders: { family: "service", sectionTitle: "Programlar", ctaLabel: "Bilgi Al", primaryActions: serviceActions, waMesaji: "Merhaba, dersleriniz hakkında bilgi almak istiyorum." },
-  ev_temizlik: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Teklif İste", primaryActions: serviceActions, waMesaji: "Merhaba, temizlik hizmeti için teklif almak istiyorum." },
-  spor_fitness: { family: "service", sectionTitle: "Programlar", ctaLabel: "Bilgi Al", primaryActions: serviceActions, waMesaji: "Merhaba, üyelik ve fiyat bilgisi almak istiyorum." },
-  pet_shop_veteriner: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Bilgi Al", primaryActions: serviceActions, waMesaji: "Merhaba, randevu ve fiyat bilgisi almak istiyorum." },
-  saglik_yasam: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Bilgi Al", primaryActions: serviceActions, waMesaji: "Merhaba, randevu ve bilgi almak istiyorum." },
-  oto_arac: { family: "service", sectionTitle: "Hizmetler", ctaLabel: "Randevu Sor", primaryActions: serviceActions, waMesaji: "Merhaba, aracım için randevu almak istiyorum." },
-  diger: { family: "product", sectionTitle: "Öne çıkanlar", ctaLabel: "Bilgi Al", primaryActions: productActions },
+  kafe_lokanta: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  kuafor: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  teknik_servis: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  hizmet_danismanlik: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  egitim_ders: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  ev_temizlik: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  spor_fitness: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  pet_shop_veteriner: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  saglik_yasam: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  oto_arac: { family: "product", sectionTitle: "Ürünler", ctaLabel: "Ürün Sor", primaryActions: productActions },
+  diger: { family: "product", sectionTitle: "Öne Çıkanlar", ctaLabel: "Ürün Sor", primaryActions: productActions },
 };
 
 export const PROFILES: VitrinCategoryProfile[] = BUSINESS_CATEGORIES.map(

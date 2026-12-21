@@ -12,7 +12,6 @@ import { HesapBaglaSeridi } from "./components/HesapBaglaSeridi";
 import { UpNextList } from "./components/UpNextList";
 import { SectionProgressList } from "./components/SectionProgressList";
 import { SectionVisibilityToggle } from "./components/SectionVisibilityToggle";
-import { BookingSettingsPanel } from "./components/BookingSettingsPanel";
 import { AboutEditor } from "./components/AboutEditor";
 import { FaqEditor } from "./components/FaqEditor";
 import { MarketplaceEditor } from "./components/MarketplaceEditor";
@@ -154,7 +153,7 @@ export default function OwnerAssistantPanel({
   initialConversationId = null,
   atlananAlanlar = null,
   premiumAktifMi = false,
-  bookingSettings = null,
+  bookingSettings: _bookingSettings = null,
   aboutSection = null,
   faqItems = null,
   marketplaceLinks = null,
@@ -184,19 +183,12 @@ export default function OwnerAssistantPanel({
   const yayinBilgiAcilsin =
     faturaKurulumModu || kurulumHandoffVar || (yeniYayinlandi && taslakUrunSayisi > 0);
   const [acik, setAcik] = useState(() => Boolean(flowStateAdimi) || yayinBilgiAcilsin);
-  // Harita = "Tüm alanlar" paneli. Faz 4 (Casper, 2026-08-22): mobilde
-  // panel bütün sayfayı kapatıyordu — "sadece Vixrex maskotu olsun,
-  // kutucuklarda zaten ne yapılacağı yazıyor". Artık alan seçilince
-  // mobilde harita kapanır; sayfada yalnız sembol ve balon kalır.
-  // Masaüstünde yer bol, harita açık durmaya devam eder.
   const [haritaAcik, setHaritaAcik] = useState(false);
-  // Mobil hedef (2026-09-21): mesaj kutusu her zaman altta görünür;
-  // yalnız sohbet geçmişi yukarı çekildiğinde büyüyen çekmece açılır.
-  // Masaüstü panel state'i bundan tamamen ayrıdır.
   const [mobilGecmisAcik, setMobilGecmisAcik] = useState(() => yayinBilgiAcilsin);
   const [mobilTamAcik, setMobilTamAcik] = useState(false);
   const [disOnayAcik, setDisOnayAcik] = useState(false);
   const [masaustu, setMasaustu] = useState(false);
+  const [masaustuSekme, setMasaustuSekme] = useState<"sohbet" | "alanlar">("sohbet");
 
   useEffect(() => {
     const sorgu = window.matchMedia("(min-width: 1024px)");
@@ -285,7 +277,7 @@ export default function OwnerAssistantPanel({
   }, [acik]);
 
   useEffect(() => {
-    const masaustuOnizleme = masaustu && !acik;
+    const masaustuOnizleme = false;
     document.body.classList.toggle("vixrex-owner-onizleme", masaustuOnizleme);
     if (masaustuOnizleme) {
       document.documentElement.style.setProperty("--owner-rail-w", "0px");
@@ -453,6 +445,7 @@ export default function OwnerAssistantPanel({
   useEffect(() => {
     masaustuRef.current = masaustu;
   }, [masaustu]);
+
 
   useEffect(() => {
     const onKonumAc = () => {
@@ -1030,20 +1023,35 @@ export default function OwnerAssistantPanel({
     <>
       <OwnerEditorBar
         kaydediliyor={actions.kaydediliyor}
-        panelAcik={acik}
+        panelAcik={masaustu ? true : acik}
         yayinlaniyor={actions.yayinlaniyor}
         yasalOnayli={yasalOnayli}
-        onOnizleme={() => setAcik((onceki) => !onceki)}
+        onOnizleme={() => {
+          if (masaustu) {
+            window.open(`/v/${encodeURIComponent(slug)}`, "_blank", "noopener,noreferrer");
+            return;
+          }
+          setAcik((onceki) => !onceki);
+        }}
+        onizlemeEtiketi={masaustu ? "Vitrini aç" : undefined}
         onAyarlar={() => {
           setAcik(true);
-          setHaritaAcik(true);
+          if (masaustu) {
+            setMasaustuSekme("alanlar");
+          } else {
+            setHaritaAcik(true);
+          }
         }}
         onYayinla={
           rapor.temelTamam
             ? actions.yayinla
             : async () => {
                 setAcik(true);
-                setHaritaAcik(true);
+                if (masaustu) {
+                  setMasaustuSekme("alanlar");
+                } else {
+                  setHaritaAcik(true);
+                }
               }
         }
         onYasalOnayGerek={() => {
@@ -1067,15 +1075,12 @@ export default function OwnerAssistantPanel({
         />
       )}
 
-      {/* 2026-11-16 (Casper Kararı & Kurumsal Marka Yüzü): Kutusuz, çerçevesiz, doğrudan süzülen parıltılı Vixrex Maskot FAB */}
-      {!(masaustu ? acik : mobilGecmisAcik || haritaAcik) && !yuzey.telefonCubugu && (
+      {!masaustu && !(mobilGecmisAcik || haritaAcik) && !yuzey.telefonCubugu && (
         <button
           type="button"
           onClick={() => {
             setAcik(true);
-            if (!masaustu) {
-              setMobilGecmisAcik(true);
-            }
+            setMobilGecmisAcik(true);
           }}
           aria-label="Vixrex Asistanı Aç"
           className="fixed bottom-5 right-5 z-[74] flex items-center justify-center p-0 bg-transparent border-0 cursor-pointer transition-transform duration-300 hover:scale-110 active:scale-95 group focus:outline-none"
@@ -1084,7 +1089,7 @@ export default function OwnerAssistantPanel({
         </button>
       )}
 
-      {(masaustu ? acik : mobilGecmisAcik || haritaAcik) && (
+      {(masaustu || mobilGecmisAcik || haritaAcik) && (
         // 2026-09-03 (Çalışma masası / Yön C, Faz 3) — Casper'ın kararı:
         // yazma yeri panelin ALT ŞERİDİNDE ve asistan açıkken HEP açık,
         // "Tüm alanlar" (☰) kapalıyken de. Önceki hâlde bu kutu yalnız
@@ -1165,7 +1170,7 @@ export default function OwnerAssistantPanel({
             }}
             onKapat={() => {
               if (masaustu) {
-                setAcik(false);
+                return;
               } else if (mobilTamAcik || haritaAcik || disOnayAcik) {
                 setMobilTamAcik(false);
                 setHaritaAcik(false);
@@ -1176,6 +1181,27 @@ export default function OwnerAssistantPanel({
               }
             }}
           />
+
+          {masaustu ? (
+            <div className="shrink-0 border-b border-white/10 px-3 pt-2">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.04] p-1">
+                <button
+                  type="button"
+                  onClick={() => setMasaustuSekme("sohbet")}
+                  className={`min-h-9 rounded-lg px-3 text-[12px] font-bold transition-colors ${masaustuSekme === "sohbet" ? "bg-[#147DFF] text-white" : "text-slate-300 hover:bg-white/[0.05]"}`}
+                >
+                  Sohbet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMasaustuSekme("alanlar")}
+                  className={`min-h-9 rounded-lg px-3 text-[12px] font-bold transition-colors ${masaustuSekme === "alanlar" ? "bg-[#147DFF] text-white" : "text-slate-300 hover:bg-white/[0.05]"}`}
+                >
+                  Vitrin Alanları
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Telefon geçmişi: mobil PR #545'in onaylanan davranışı.
            * Masaüstü yeniden düzeni bu kola dokunmaz. */}
@@ -1194,7 +1220,7 @@ export default function OwnerAssistantPanel({
               </p>
             ) : null}
 
-            {!mobilPeekModu ? (
+            {!mobilPeekModu && !masaustu ? (
               <button
                 type="button"
                 onClick={() => setHaritaAcik((onceki) => !onceki)}
@@ -1208,7 +1234,7 @@ export default function OwnerAssistantPanel({
               </button>
             ) : null}
 
-            {!mobilPeekModu ? (
+            {!mobilPeekModu && (!masaustu || masaustuSekme === "alanlar") ? (
               <Link
                 href="/app/urunler?fatura=1"
                 className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#147DFF]/35 bg-[#10233D] px-3 py-2 text-left text-[11px] font-bold text-slate-100 transition hover:border-[#147DFF]/65 hover:bg-[#142C4C]"
@@ -1220,7 +1246,7 @@ export default function OwnerAssistantPanel({
               </Link>
             ) : null}
 
-            {!mobilPeekModu ? (
+            {!mobilPeekModu && (!masaustu || masaustuSekme === "alanlar") ? (
               <button
                 type="button"
                 onClick={() => void handleGoogleIsletmePush()}
@@ -1238,7 +1264,7 @@ export default function OwnerAssistantPanel({
               </button>
             ) : null}
 
-            {haritaAcik ? (
+            {(masaustu ? masaustuSekme === "alanlar" : haritaAcik) ? (
               <div className="space-y-1 rounded-xl border border-white/10 bg-white/[0.02]">
                 <UpNextList
                   yerelTaslak={yerelTaslak}
@@ -1246,6 +1272,7 @@ export default function OwnerAssistantPanel({
                   atlanmisAlanlar={atlanmisAlanlar}
                   alanSec={(anahtar) => {
                     setHaritaAcik(false);
+                    setMasaustuSekme("sohbet");
                     alanSec(anahtar);
                   }}
                   alanAtla={anahtariAtlaVeKaydet}
@@ -1265,6 +1292,7 @@ export default function OwnerAssistantPanel({
                             type="button"
                             onClick={() => {
                               setHaritaAcik(false);
+                              setMasaustuSekme("sohbet");
                               alanSec(eksik.anahtar);
                             }}
                             className="flex w-full items-center gap-2 rounded-lg border border-amber-400/20 bg-amber-500/[0.07] px-2.5 py-2 text-left hover:bg-amber-500/[0.12]"
@@ -1295,6 +1323,7 @@ export default function OwnerAssistantPanel({
                           type="button"
                           onClick={() => {
                             setHaritaAcik(false);
+                            setMasaustuSekme("sohbet");
                             alanSec(eksik.anahtar);
                           }}
                           className="flex w-full items-center gap-2 rounded-lg border border-white/10 bg-white/[0.035] px-2.5 py-2 text-left hover:bg-white/[0.06]"
@@ -1333,6 +1362,7 @@ export default function OwnerAssistantPanel({
                                 type="button"
                                 onClick={() => {
                                   setHaritaAcik(false);
+                                  setMasaustuSekme("sohbet");
                                   alanSec(hedefAlan);
                                 }}
                                 className="font-bold text-sky-400 hover:underline"
@@ -1351,6 +1381,7 @@ export default function OwnerAssistantPanel({
                   yerelTaslak={yerelTaslak}
                   alanSec={(anahtar) => {
                     setHaritaAcik(false);
+                    setMasaustuSekme("sohbet");
                     alanSec(anahtar);
                   }}
                 />
@@ -1362,10 +1393,6 @@ export default function OwnerAssistantPanel({
                   mesajEkle={mesajEkle}
                 />
 
-                <BookingSettingsPanel
-                  slug={slug}
-                  mevcutAyarlar={bookingSettings as { is_enabled: boolean; capacity: number; working_hours: Record<string, { start: string; end: string; active: boolean }>; lunch_break: { start: string; end: string; active: boolean } } | null}
-                />
 
                 <div className="border-t border-white/10 px-3 py-2">
                   <p className="mb-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-slate-500">
@@ -1416,18 +1443,22 @@ export default function OwnerAssistantPanel({
               </div>
             ) : null}
 
-            {mobilPeekModu && gizliMesajSayisi > 0 ? (
-              <button
-                type="button"
-                onClick={() => setMobilTamAcik(true)}
-                className="w-full text-center text-[10px] font-semibold text-[#57B7FF] hover:underline"
-              >
-                Önceki mesajları gör ({gizliMesajSayisi}) ↑
-              </button>
+            {(!masaustu || masaustuSekme === "sohbet") ? (
+              <>
+                {mobilPeekModu && gizliMesajSayisi > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setMobilTamAcik(true)}
+                    className="w-full text-center text-[10px] font-semibold text-[#57B7FF] hover:underline"
+                  >
+                    Önceki mesajları gör ({gizliMesajSayisi}) ↑
+                  </button>
+                ) : null}
+                {gosterilenMesajlar.map((m) => (
+                  <ChatBubble key={m.id} mesaj={m} onHizliCevap={handleHizliCevap} />
+                ))}
+              </>
             ) : null}
-            {gosterilenMesajlar.map((m) => (
-              <ChatBubble key={m.id} mesaj={m} onHizliCevap={handleHizliCevap} />
-            ))}
           </div>
 
           {yuzey.panelKutusu ? (
@@ -1436,7 +1467,10 @@ export default function OwnerAssistantPanel({
                 compact
                 isPublished={isPublished}
                 kayitliDeger={seciliAlanKayitliDeger}
-                onHaritaAc={() => setHaritaAcik(true)}
+                onHaritaAc={() => {
+                setHaritaAcik(true);
+                setMasaustuSekme("alanlar");
+              }}
                 seciliAlan={seciliAlan}
                 giris={giris}
                 girisRef={girisRef}

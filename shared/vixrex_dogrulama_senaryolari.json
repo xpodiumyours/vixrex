@@ -1,20 +1,128 @@
 [
-  {"id":"isim-zorunlu","anahtar":"isletmeAdi","girdi":"","ok":false,"hata":"İşletme Adı boş bırakılamaz."},
-  {"id":"isim-cok-kisa","anahtar":"isletmeAdi","girdi":"A","ok":false,"hata":"İşletme Adı en az 2 karakter olmalı."},
-  {"id":"isim-gecerli","anahtar":"isletmeAdi","girdi":"Deniz Teknik","ok":true,"deger":"Deniz Teknik"},
-  {"id":"whatsapp-gecerli","anahtar":"whatsapp","girdi":"0532 555 44 33","ok":true,"deger":"905325554433"},
-  {"id":"whatsapp-gecersiz","anahtar":"whatsapp","girdi":"0212 555 44 33","ok":false,"hata":"Geçerli bir Türkiye cep telefonu numarası girin. Örn: 0555 123 45 67"},
-  {"id":"telefon-gecerli","anahtar":"telefon","girdi":"0212 555 44 33","ok":true,"deger":"02125554433"},
-  {"id":"telefon-temizle","anahtar":"telefon","girdi":"","ok":true,"deger":null},
-  {"id":"eposta-gecersiz","anahtar":"eposta","girdi":"deniz@","ok":false,"hata":"E-posta geçerli bir e-posta olmalı."},
-  {"id":"eposta-gecerli","anahtar":"eposta","girdi":"info@denizteknik.com","ok":true,"deger":"info@denizteknik.com"},
-  {"id":"adres-cok-kisa","anahtar":"adres","girdi":"Bağcılar","ok":false,"hata":"Adres çok kısa. Müşterinin seni bulabilmesi için sokak/cadde ve kapı numarası yaz. Örnek: Atatürk Cad. No:24"},
-  {"id":"adres-eksik","anahtar":"adres","girdi":"Merkez İstanbul","ok":false,"hata":"Adres eksik görünüyor. Sokak/cadde adı veya kapı numarası ekle. Örnek: Atatürk Cad. No:24"},
-  {"id":"adres-gecerli","anahtar":"adres","girdi":"Atatürk Cad. No:24","ok":true,"deger":"Atatürk Cad. No:24"},
-  {"id":"kategori-id","anahtar":"kategori","girdi":"teknik_servis","ok":true,"deger":"Teknik Servis"},
-  {"id":"kategori-alias","anahtar":"kategori","girdi":"telefon servis","ok":true,"deger":"Teknik Servis"},
-  {"id":"kategori-gecersiz","anahtar":"kategori","girdi":"Mars Dükkanı","ok":false,"hata":"İşletme Kategorisi için geçersiz seçim."},
-  {"id":"logo-capa-yasak","anahtar":"logo","girdi":"#logo","ok":false,"hata":"Logo yalnız http veya https adresi olabilir."},
-  {"id":"aciklama-temizle","anahtar":"kisaTanitim","girdi":"","ok":true,"deger":null},
-  {"id":"hero-rozet-max","anahtar":"heroRozet","girdi":"1234567890123456789012345678901234567890123456789012345678901","ok":false,"hata":"Üst Tanıtım Rozeti en fazla 60 karakter olabilir."}
+  {
+    "id": "isim-zorunlu",
+    "anahtar": "isletmeAdi",
+    "girdi": "",
+    "ok": false,
+    "hata": "İşletme Adı boş bırakılamaz."
+  },
+  {
+    "id": "isim-cok-kisa",
+    "anahtar": "isletmeAdi",
+    "girdi": "A",
+    "ok": false,
+    "hata": "İşletme Adı en az 2 karakter olmalı."
+  },
+  {
+    "id": "isim-gecerli",
+    "anahtar": "isletmeAdi",
+    "girdi": "Deniz Teknik",
+    "ok": true,
+    "deger": "Deniz Teknik"
+  },
+  {
+    "id": "whatsapp-gecerli",
+    "anahtar": "whatsapp",
+    "girdi": "0532 555 44 33",
+    "ok": true,
+    "deger": "905325554433"
+  },
+  {
+    "id": "whatsapp-gecersiz",
+    "anahtar": "whatsapp",
+    "girdi": "0212 555 44 33",
+    "ok": false,
+    "hata": "Geçerli bir Türkiye cep telefonu numarası girin. Örn: 0555 123 45 67"
+  },
+  {
+    "id": "telefon-gecerli",
+    "anahtar": "telefon",
+    "girdi": "0212 555 44 33",
+    "ok": true,
+    "deger": "02125554433"
+  },
+  {
+    "id": "telefon-temizle",
+    "anahtar": "telefon",
+    "girdi": "",
+    "ok": true,
+    "deger": null
+  },
+  {
+    "id": "eposta-gecersiz",
+    "anahtar": "eposta",
+    "girdi": "deniz@",
+    "ok": false,
+    "hata": "E-posta geçerli bir e-posta olmalı."
+  },
+  {
+    "id": "eposta-gecerli",
+    "anahtar": "eposta",
+    "girdi": "info@denizteknik.com",
+    "ok": true,
+    "deger": "info@denizteknik.com"
+  },
+  {
+    "id": "adres-cok-kisa",
+    "anahtar": "adres",
+    "girdi": "Bağcılar",
+    "ok": false,
+    "hata": "Adres çok kısa. Müşterinin seni bulabilmesi için sokak/cadde ve kapı numarası yaz. Örnek: Atatürk Cad. No:24"
+  },
+  {
+    "id": "adres-eksik",
+    "anahtar": "adres",
+    "girdi": "Merkez İstanbul",
+    "ok": false,
+    "hata": "Adres eksik görünüyor. Sokak/cadde adı veya kapı numarası ekle. Örnek: Atatürk Cad. No:24"
+  },
+  {
+    "id": "adres-gecerli",
+    "anahtar": "adres",
+    "girdi": "Atatürk Cad. No:24",
+    "ok": true,
+    "deger": "Atatürk Cad. No:24"
+  },
+  {
+    "id": "kategori-id",
+    "anahtar": "kategori",
+    "girdi": "elektronik",
+    "ok": true,
+    "deger": "Elektronik"
+  },
+  {
+    "id": "kategori-alias",
+    "anahtar": "kategori",
+    "girdi": "giyim mağazası",
+    "ok": true,
+    "deger": "Giyim"
+  },
+  {
+    "id": "kategori-gecersiz",
+    "anahtar": "kategori",
+    "girdi": "Mars Dükkanı",
+    "ok": false,
+    "hata": "İşletme Kategorisi için geçersiz seçim."
+  },
+  {
+    "id": "logo-capa-yasak",
+    "anahtar": "logo",
+    "girdi": "#logo",
+    "ok": false,
+    "hata": "Logo yalnız http veya https adresi olabilir."
+  },
+  {
+    "id": "aciklama-temizle",
+    "anahtar": "kisaTanitim",
+    "girdi": "",
+    "ok": true,
+    "deger": null
+  },
+  {
+    "id": "hero-rozet-max",
+    "anahtar": "heroRozet",
+    "girdi": "1234567890123456789012345678901234567890123456789012345678901",
+    "ok": false,
+    "hata": "Üst Tanıtım Rozeti en fazla 60 karakter olabilir."
+  }
 ]

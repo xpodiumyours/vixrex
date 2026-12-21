@@ -153,8 +153,8 @@ export function FaturaDetayCekmecesi({
                     <Image
                       src={gorsel}
                       alt={katalog?.resmiAd || satir.ad}
-                      width={420}
-                      height={260}
+                      width={640}
+                      height={640}
                       unoptimized
                       className="fatura-cekmece-gorsel object-contain"
                     />
@@ -168,7 +168,7 @@ export function FaturaDetayCekmecesi({
                           onClick={() => setAktifIndeks(idx)}
                           aria-label={`${idx + 1}. fotoğrafı göster`}
                           aria-pressed={idx === gecerliIndeks}
-                          className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-[#0B1730] transition cursor-pointer ${
+                          className={`relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border bg-[#0B1730] p-1 transition cursor-pointer ${
                             idx === gecerliIndeks
                               ? "border-sky-400 ring-2 ring-sky-400/20"
                               : "border-white/10 opacity-70 hover:opacity-100"
@@ -177,10 +177,11 @@ export function FaturaDetayCekmecesi({
                           <Image
                             src={fotoUrl}
                             alt={`${katalog?.resmiAd || satir.ad} - ${idx + 1}. fotoğraf`}
-                            fill
-                            sizes="64px"
+                            width={120}
+                            height={120}
+                            sizes="56px"
                             unoptimized
-                            className="object-contain p-1"
+                            className="vixrex-oz-gorsel h-auto max-h-full w-auto max-w-full rounded-[6px] object-contain"
                           />
                         </button>
                       ))}

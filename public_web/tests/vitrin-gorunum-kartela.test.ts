@@ -49,7 +49,7 @@ describe("vitrin görünüm kartelası", () => {
     expect(detay).not.toContain("#E8A87C");
     expect(detay).not.toContain("font-vitrin-display");
     expect(detay).not.toContain("to-cyan-500");
-    expect(detay).toContain("vitrinGorunum.buton.whatsapp");
+    expect(detay).toContain("WhatsApp");
   });
 
   it("sipariş panelinde ve sepette tek buton dili kullanılır", () => {
@@ -95,11 +95,11 @@ describe("vitrin görünüm kartelası", () => {
     expect(kaynak("src/components/ProductCommercePanel.tsx")).not.toContain("text-red-");
   });
 
-  it("kart varyantlı üründe sepet doluyken bile seçenekler düğmesini korur, tekil üründe sepete ekle ve stok sınırı uygular", () => {
+  it("kart varyantlı üründe seçenekler düğmesini korur, tekil üründe tek Rafta Ayırt ve stok sınırı uygular", () => {
     const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
     expect(kart).toContain("Rafta Ayırt");
     expect(kart).toContain('aria-label="Seçenekleri gör"');
-    expect(kart).toContain('aria-label="Ayırtma sepetine ekle"');
+    expect(kart).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
     expect(kart).toContain("productVariantCount(product.variants, metadata.templateKey) > 1");
     expect(kart).toContain("const matchingCartItems = cartItems.filter((item) => item.productSlug === productSlug);");
     expect(kart).toContain("const totalProductCartQty = matchingCartItems.reduce((acc, item) => acc + item.quantity, 0);");
@@ -140,7 +140,7 @@ describe("vitrin görünüm kartelası", () => {
     expect(oranHtml).not.toContain("bg-[#08132D] p-2");
     expect(oranHtml).not.toContain("object-contain p-3");
     expect(oranHtml).not.toContain("aspect-[4/3]");
-    expect(oranHtml).not.toContain("aspect-[4/5]");
+    expect(oranHtml).toContain("aspect-[4/5]");
 
     expect(oranHtml).not.toContain("blur-xl");
     expect(oranHtml).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
@@ -149,13 +149,13 @@ describe("vitrin görünüm kartelası", () => {
     expect(kart).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
     expect(kart).not.toContain("from-[#0B1120]/45");
 
-    expect(pencere).toContain("rounded-[22px] bg-[#0B1730]");
-    expect(pencere).toContain("rounded-lg border bg-[#0B1730] transition");
+    expect(pencere).toContain("bg-[#071122]");
+    expect(pencere).toContain("bg-[#0B1730]");
     expect(pencere).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
     expect(pencere).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
 
-    expect(detay).toContain("rounded-2xl bg-[#0B1730]");
-    expect(detay).toContain("rounded-xl border bg-[#0B1730] transition");
+    expect(detay).toContain("bg-[#0B1730]");
+    expect(detay).toContain("border-[#294D88]");
     expect(detay).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
     expect(detay).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
   });
@@ -267,12 +267,12 @@ describe("vitrin görünüm kartelası", () => {
     expect(html).toContain("54,60 ₺");
     expect(html).toContain("Kuaför");
     expect(html).toContain("Rafta Ayırt");
-    expect(html).toContain('aria-label="Ayırtma sepetine ekle"');
+    expect(html).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
     expect(html).toContain("Hizmeti incele →");
     expect(html).toContain('aria-label="Seçenekleri gör"');
     expect(html).toContain("Tükendi");
-    expect(html).toContain('aria-label="WhatsApp&#x27;tan Sor"');
-    expect(html).toContain("https://wa.me/905551112233");
+    expect(html).not.toContain('aria-label="WhatsApp&#x27;tan Sor"');
+    expect(html).not.toContain("https://wa.me/905551112233");
     expect(html).toContain("flex-col gap-1.5");
     expect(html).toContain("Ürün görseli yok");
 
@@ -342,7 +342,7 @@ describe("vitrin görünüm kartelası", () => {
 
     expect(yalnizHizmetHtml).toContain("Hizmeti incele →");
     expect(yalnizHizmetHtml).not.toContain('aria-label="WhatsApp&#x27;tan Sor"');
-    expect(yalnizHizmetHtml).not.toContain('aria-label="Ayırtma sepetine ekle"');
+    expect(yalnizHizmetHtml).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
 
     const whatsappYokHtml = renderToStaticMarkup(
       createElement(ProductCatalog, {
@@ -394,7 +394,8 @@ describe("vitrin görünüm kartelası", () => {
     );
 
     expect(tekilHtml).toContain('<span class="truncate">Rafta Ayırt</span>');
-    expect(tekilHtml).toContain('aria-label="Ayırtma sepetine ekle"');
+    expect(tekilHtml).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
+    expect(tekilHtml).not.toContain('aria-label="WhatsApp&#x27;tan Sor"');
     expect(tekilHtml).toContain("flex items-center gap-1.5 overflow-hidden");
     expect(tekilHtml).toContain("flex h-full w-full flex-col items-center justify-center");
 

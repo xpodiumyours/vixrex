@@ -524,4 +524,42 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     expect(admin.kaydiOku()?.discovery_state.faturaAsama).toBeUndefined();
     expect(yakalananTools).toEqual([{ type: "google_search" }, { type: "url_context" }]);
   });
+
+  it("koleksiyon/marka yollu ürün haritalarını ve 6–10. alt site haritalarını kesmeden Gemini harita metnine taşır", async () => {
+    const altHaritalar = Array.from({ length: 10 }, (_, i) =>
+      i % 2 === 0
+        ? `<sitemap><loc>https://magaza.example/collections/koleksiyon-${i + 1}.xml</loc></sitemap>`
+        : `<sitemap><loc>https://magaza.example/brands/marka-${i + 1}.xml</loc></sitemap>`,
+    ).join("");
+    const fetcher = vi.fn(async (input: string) => {
+      if (input.endsWith("/robots.txt")) return new Response("", { status: 404 });
+      if (input === "https://magaza.example/sitemap.xml") {
+        return new Response(`<sitemapindex>${altHaritalar}</sitemapindex>`, {
+          status: 200,
+          headers: { "content-type": "application/xml" },
+        });
+      }
+      const eslesme = /koleksiyon-(\d+)|marka-(\d+)/.exec(input);
+      const sira = eslesme ? Number(eslesme[1] ?? eslesme[2]) : 0;
+      if (sira > 0) {
+        return new Response(
+          `<urlset><url><loc>https://magaza.example/collections/urun-${sira}</loc><image:loc>https://cdn.example/${sira}.webp</image:loc></url></urlset>`,
+          { status: 200, headers: { "content-type": "application/xml" } },
+        );
+      }
+      return new Response("<urlset></urlset>", { status: 200 });
+    });
+
+    const kayitlar = await ureticiSiteHaritalariniTopla({
+      alanAdlari: ["magaza.example"],
+      fetcher,
+      resolveHost: async () => ["93.184.216.34"],
+    });
+
+    expect(kayitlar).toHaveLength(10);
+    const metin = siteHaritasiEslestirmeMetni(kayitlar);
+    for (let i = 1; i <= 10; i += 1) {
+      expect(metin).toContain(`https://magaza.example/collections/urun-${i}`);
+    }
+  });
 });

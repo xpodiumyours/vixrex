@@ -31,6 +31,7 @@ import {
 import type { RichProductItem } from "@/lib/richProductItem";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
+import { normalizeDemoTemplateProductImages } from "@/lib/vitrinStorefrontBundle";
 import ProductDetailExperience from "@/components/ProductDetailExperience";
 import VitrinCartDock from "@/components/VitrinCartDock";
 
@@ -147,7 +148,15 @@ async function _getProductData(slug: string, productSlug: string) {
       oldPriceAmount: productRow.old_price_amount ?? null,
       badgeTag: productRow.badge_tag ?? null,
       fulfillmentRegion: productRow.fulfillment_region ?? null,
-      imageUrls: Array.isArray(productRow.image_urls) ? productRow.image_urls : [],
+      imageUrls: normalizeDemoTemplateProductImages(
+        Array.isArray(productRow.image_urls) ? productRow.image_urls : [],
+        productRow.name,
+        {
+          isDemo: store.is_demo,
+          storeSlug: store.slug,
+          sourceType: productRow.source_type,
+        },
+      ),
       category: categoryName || undefined,
       stockStatus: productRow.stock_status || undefined,
       stockQuantity: productRow.stock_quantity,
@@ -517,7 +526,7 @@ export default async function ProductDetailPage(props: PageProps) {
           {isService
             ? "Mağazada yerinde inceleme: hizmet mağazadan alınabilir."
             : stoktaMi
-              ? "Mağazada yerinde inceleme mümkün; rafta 2 saat ayırtma yapılabilir."
+              ? "Mağazada yerinde inceleme mümkün; rafta ayırtma yapılabilir."
               : "Mağazada yerinde inceleme mümkün; ürün stokta olmadığı için rafta ayırtma yapılamaz."}
         </p>
       </section>

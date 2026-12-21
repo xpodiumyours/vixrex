@@ -3,14 +3,26 @@ import 'package:vixrex/config/business_category_config.dart';
 
 void main() {
   group('supportsBookingPackage', () {
-    test('kuaför / güzellik açık', () {
-      expect(BusinessCategoryConfig.supportsBookingPackage('Kuaför'), isTrue);
-      expect(BusinessCategoryConfig.supportsBookingPackage('güzellik'), isTrue);
-    });
-
-    test('butik / giyim kapalı', () {
-      expect(BusinessCategoryConfig.supportsBookingPackage('Butik'), isFalse);
+    test('perakende sözleşmesinde tüm kategoriler kapalı', () {
       expect(BusinessCategoryConfig.supportsBookingPackage('Giyim'), isFalse);
+      expect(BusinessCategoryConfig.supportsBookingPackage('Butik'), isFalse);
+      expect(BusinessCategoryConfig.supportsBookingPackage('Gıda'), isFalse);
+      expect(
+        BusinessCategoryConfig.supportsBookingPackage('Kozmetik'),
+        isFalse,
+      );
+      expect(
+        BusinessCategoryConfig.supportsBookingPackage('Dekorasyon'),
+        isFalse,
+      );
+      expect(
+        BusinessCategoryConfig.supportsBookingPackage('Elektronik'),
+        isFalse,
+      );
+      expect(
+        BusinessCategoryConfig.supportsBookingPackage('Kırtasiye'),
+        isFalse,
+      );
     });
 
     test('boş veya yoksa kapalı', () {

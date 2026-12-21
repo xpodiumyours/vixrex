@@ -155,7 +155,7 @@ void main() {
 
     test('kategori secim', () {
       final alan = vixrexNiyetAlanByAnahtar['kategori']!;
-      expect(VixrexFieldValidator.validate(alan, 'Kuaför').ok, true);
+      expect(VixrexFieldValidator.validate(alan, 'Giyim').ok, true);
       expect(VixrexFieldValidator.validate(alan, 'Uzay').ok, false);
     });
 

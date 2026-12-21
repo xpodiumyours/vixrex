@@ -216,7 +216,7 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
   });
 
   it("OwnerAssistantPanel Faturadan Ürün Ekle bağlantısını /app/urunler?fatura=1 hedefine çizer", () => {
-    resetHarness("state-override", { 0: true, 1: true, 3: true, 5: true });
+    resetHarness("state-override", { 0: true, 1: true, 3: true, 5: true, 6: "alanlar", 7: true });
     const html = renderToStaticMarkup(
       createElement(OwnerAssistantPanel, {
         slug: "carsi-ic-giyim",

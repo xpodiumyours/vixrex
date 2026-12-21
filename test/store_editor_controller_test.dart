@@ -239,10 +239,14 @@ void main() {
         expect(controller.data.kategori, 'Giyim & Butik');
         expect(controller.bookingIsEnabled, isFalse);
 
-        controller.selectCategory('Kuaför');
-        expect(controller.bookingIsEnabled, isTrue);
+        controller.selectCategory('Gıda');
+        expect(controller.selectedKategori, 'Gıda');
+        expect(controller.data.kategori, 'Gıda');
+        expect(controller.bookingIsEnabled, isFalse);
 
         controller.selectCategory('Butik');
+        expect(controller.selectedKategori, 'Butik');
+        expect(controller.data.kategori, 'Butik');
         expect(controller.bookingIsEnabled, isFalse);
       },
     );
@@ -354,7 +358,7 @@ void main() {
       expect(controller.data.businessType, 'Kadın giyim / butik');
 
       // Kategori tekrar değişse bile artık üzerine yazılmaz.
-      controller.selectCategory('Kuaför');
+      controller.selectCategory('Kozmetik');
       expect(controller.data.businessType, 'Kadın giyim / butik');
     });
 

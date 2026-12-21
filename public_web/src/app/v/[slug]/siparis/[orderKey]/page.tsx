@@ -75,7 +75,7 @@ export default async function SiparisOzetPage(props: PageProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-extrabold tracking-widest text-[#147DFF] uppercase">
-                Rafta Ayırtma Özeti (2 Saat)
+                Rafta Ayırtma Özeti
               </p>
               <h1 className="mt-1 text-2xl font-black text-slate-900">
                 {order.store.name}

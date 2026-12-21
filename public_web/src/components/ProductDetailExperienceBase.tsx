@@ -9,7 +9,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { TrackedWhatsAppLink } from "@/components/TrackedWhatsAppLink";
+
 import ProductCommercePanel from "@/components/ProductCommercePanel";
 import {
   ProductInfoBody,
@@ -32,7 +32,6 @@ import {
 } from "@/lib/productCardPresentation";
 import { normalizeProductMetadata } from "@/lib/productRichData";
 import { buildSiteUrl } from "@/lib/siteUrl";
-import { vitrinGorunum } from "@/lib/vitrinGorunum";
 
 export { formatVariantPrice, stockTone } from "@/components/ProductSurfaceShared";
 
@@ -251,80 +250,123 @@ export default function ProductDetailExperience({
   const markaTemiz = String(product.brand || "").trim();
   const hakSahibiHref = `/telif-bildirimi?kapsam=single_image&hedef=${encodeURIComponent(urunTamAdresi)}${markaTemiz ? `&marka=${encodeURIComponent(markaTemiz)}` : ""}`;
 
+  const kategoriEtiketi = String(product.category || (isService ? "Hizmet" : "Ürün")).trim() || (isService ? "Hizmet" : "Ürün");
+
   return (
-    <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-4 py-6 text-[#F7FBFF] sm:px-6 sm:py-8">
+    <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-3 pb-16 pt-2.5 text-[#F7FBFF] sm:px-6 sm:pb-8 sm:pt-8">
       <section className="mx-auto w-full max-w-[1120px]">
-        <header className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#294D88]/55 bg-[#0B1730]/95 px-3.5 py-3 shadow-[0_14px_32px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:px-4">
-          <Link
-            href={storeUrl}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF]"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 text-sm font-extrabold text-[#57B7FF]">
-              {(storeName.trim().charAt(0) || "V").toLocaleUpperCase("tr-TR")}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-extrabold leading-tight text-[#F7FBFF] sm:text-[15px]">
-                {storeName}
+        <header className="mb-2.5 rounded-xl border border-[#294D88]/45 bg-[#0B1730]/95 px-3 py-2 shadow-[0_10px_24px_-18px_rgba(5,11,26,0.9)] backdrop-blur-md sm:mb-4 sm:rounded-2xl sm:px-4 sm:py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              href={storeUrl}
+              className="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#57B7FF]"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#147DFF]/35 bg-[#147DFF]/15 text-[11px] font-extrabold text-[#57B7FF] sm:h-9 sm:w-9 sm:text-sm">
+                {(storeName.trim().charAt(0) || "V").toLocaleUpperCase("tr-TR")}
               </span>
-              <span className="block truncate text-[11px] font-semibold text-[#A9BBDA]">
-                {storeLocationLabel || "Mağaza Vitrini"}
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-[15px]">
+                  {storeName}
+                </span>
+                <span className="block truncate text-[10px] font-semibold text-[#A9BBDA] sm:text-[11px]">
+                  {storeLocationLabel || "Mağaza Vitrini"}
+                </span>
               </span>
+            </Link>
+            <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold text-[#A9BBDA]">
+              {kategoriEtiketi}
             </span>
-          </Link>
-          <Link
-            href={storeUrl}
-            className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#147DFF] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(20,125,255,0.65)] transition hover:bg-[#0B5FD7]"
-          >
-            ← Vitrine Dön
-          </Link>
+          </div>
         </header>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)]">
-          <div className={`rounded-3xl ${vitrinGorunum.yuzey.panel} p-2.5`}>
-            <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#0B1730] lg:max-h-[560px]">
-              {currentImage ? (
-                <Image
-                  src={currentImage}
-                  alt={gorselAlt}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 55vw"
-                  className="object-contain object-center"
-                  priority
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-sm font-bold text-white/40">
-                  {isService ? "Hizmet görseli bekleniyor" : "Ürün görseli bekleniyor"}
+        <div className="grid gap-2.5 sm:gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(360px,0.78fr)] lg:gap-5">
+          <div className="sm:rounded-3xl sm:border sm:border-[#294D88]/40 sm:bg-[#0B1730]/60 sm:p-2.5">
+            <div
+              className={
+                gallery.length > 1
+                  ? "grid grid-cols-[52px_minmax(0,1fr)] items-start gap-2.5 sm:grid-cols-[64px_minmax(0,1fr)] sm:gap-3"
+                  : ""
+              }
+            >
+              {gallery.length > 1 ? (
+                <div className="flex max-h-[248px] flex-col gap-2 overflow-y-auto pr-0.5 sm:max-h-[360px] lg:max-h-[520px]">
+                  {gallery.map((imageUrl, index) => (
+                    <button
+                      key={`${imageUrl}-${index}`}
+                      type="button"
+                      onClick={() => setImageIndex(index)}
+                      className={`relative flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border bg-[#0B1730] p-1 transition sm:h-16 sm:w-14 ${
+                        index === imageIndex
+                          ? "border-[#147DFF] ring-2 ring-[#147DFF]/25"
+                          : "border-white/12 opacity-70 hover:opacity-100"
+                      }`}
+                      aria-label={`${index + 1}. görseli göster`}
+                    >
+                      <Image
+                        src={imageUrl}
+                        alt={`${gorselAlt} - ${index + 1}. fotoğraf`}
+                        width={120}
+                        height={120}
+                        sizes="56px"
+                        className="vixrex-oz-gorsel h-auto max-h-full w-auto max-w-full rounded-[6px] object-contain"
+                      />
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
-            {gallery.length > 1 ? (
-              <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
-                {gallery.map((imageUrl, index) => (
-                  <button
-                    key={`${imageUrl}-${index}`}
-                    type="button"
-                    onClick={() => setImageIndex(index)}
-                    className={`relative h-16 w-14 shrink-0 overflow-hidden rounded-xl border bg-[#0B1730] transition ${
-                      index === imageIndex
-                        ? "border-blue-400 ring-2 ring-blue-400/15"
-                        : "border-white/10 opacity-70 hover:opacity-100"
-                    }`}
-                    aria-label={`${index + 1}. görseli göster`}
-                  >
+              ) : null}
+
+              <div className="relative h-[248px] w-full overflow-hidden rounded-[16px] bg-[#0B1730] sm:h-[360px] lg:h-auto lg:aspect-[4/5] lg:max-h-[520px]">
+                {currentImage ? (
+                  <div className="absolute inset-2.5 flex items-center justify-center sm:inset-3">
                     <Image
-                      src={imageUrl}
-                      alt={`${gorselAlt} - ${index + 1}. fotoğraf`}
-                      fill
-                      sizes="56px"
-                      className="object-contain p-1"
+                      src={currentImage}
+                      alt={gorselAlt}
+                      width={1080}
+                      height={1080}
+                      sizes="(max-width: 1024px) 85vw, 50vw"
+                      className="vixrex-oz-gorsel h-auto max-h-full w-auto max-w-full rounded-[12px] object-contain object-center shadow-[0_12px_32px_rgba(2,6,23,0.55)] ring-1 ring-white/12 sm:rounded-[14px]"
+                      priority
                     />
-                  </button>
-                ))}
+                  </div>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm font-bold text-white/40">
+                    {isService ? "Hizmet görseli bekleniyor" : "Ürün görseli bekleniyor"}
+                  </div>
+                )}
+                {gallery.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setImageIndex((current) => Math.max(0, current - 1))}
+                      disabled={imageIndex === 0}
+                      className="absolute left-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-base font-bold text-white backdrop-blur disabled:opacity-30 sm:h-9 sm:w-9 sm:text-lg"
+                      aria-label="Önceki görsel"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setImageIndex((current) =>
+                          Math.min(gallery.length - 1, current + 1),
+                        )
+                      }
+                      disabled={imageIndex === gallery.length - 1}
+                      className="absolute right-2.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-base font-bold text-white backdrop-blur disabled:opacity-30 sm:h-9 sm:w-9 sm:text-lg"
+                      aria-label="Sonraki görsel"
+                    >
+                      ›
+                    </button>
+                    <span className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 rounded-full border border-white/15 bg-slate-950/80 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-200 backdrop-blur">
+                      {imageIndex + 1} / {gallery.length}
+                    </span>
+                  </>
+                ) : null}
               </div>
-            ) : null}
+            </div>
           </div>
 
-          <aside className={`rounded-3xl ${vitrinGorunum.yuzey.panel} p-5 sm:p-7`}>
+          <aside className="min-w-0 sm:rounded-3xl sm:border sm:border-[#294D88]/40 sm:bg-[#0B1730]/60 sm:p-5 lg:p-7">
             <ProductInfoBody
               isService={isService}
               category={product.category}
@@ -352,44 +394,9 @@ export default function ProductDetailExperience({
               storeAddress={storeAddress}
               storeMapUrl={storeMapUrl}
               description={product.description}
+              locationVariant="strip"
             >
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {selectedWhatsappUrl ? (
-                  <TrackedWhatsAppLink
-                    href={selectedWhatsappUrl}
-                    storeSlug={storeSlug}
-                    productSlug={productSlug}
-                    clickLocation="product_detail"
-                    onClick={(event) => {
-                      if (requiresVariantSelection) {
-                        event.preventDefault();
-                        triggerVariantSelectionWarning();
-                      }
-                    }}
-                    className={`flex min-h-12 items-center justify-center rounded-xl px-5 text-center text-sm font-extrabold ${vitrinGorunum.buton.whatsapp}`}
-                  >
-                    {isService ? "WhatsApp’tan hizmeti sor" : "WhatsApp’tan ürünü sor"}
-                  </TrackedWhatsAppLink>
-                ) : null}
-                {instagramUrl ? (
-                  <Link
-                    href={instagramUrl}
-                    className={`flex min-h-12 items-center justify-center rounded-xl px-5 text-center text-sm font-extrabold ${vitrinGorunum.buton.ikincil}`}
-                  >
-                    Instagram
-                  </Link>
-                ) : null}
-              </div>
-              {sourceUrl ? (
-                <Link
-                  href={sourceUrl}
-                  className="mt-2 flex min-h-11 items-center justify-center rounded-xl border border-white/10 px-5 text-center text-xs font-extrabold text-white/60"
-                >
-                  Kaynak paylaşımı
-                </Link>
-              ) : null}
-
-              <div className="mt-3 border-t border-white/10 pt-3">
+              <div className="mt-2.5 border-t border-white/10 pt-2.5">
                 <ProductCommercePanel
                   storeSlug={storeSlug}
                   storeName={storeName}
@@ -412,12 +419,29 @@ export default function ProductDetailExperience({
                         ? "Bu ürün şu anda tükendi."
                         : ""
                   }
+                  whatsappUrl={selectedWhatsappUrl}
+                  whatsappLabel={isService ? "Mağazaya WhatsApp ile sor" : "Mağazaya WhatsApp ile sor"}
+                  bare
                 />
               </div>
+              {instagramUrl || sourceUrl ? (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] font-semibold text-white/45">
+                  {instagramUrl ? (
+                    <Link href={instagramUrl} className="inline-flex min-h-8 items-center underline-offset-2 hover:text-white/75 hover:underline">
+                      Instagram
+                    </Link>
+                  ) : null}
+                  {sourceUrl ? (
+                    <Link href={sourceUrl} className="inline-flex min-h-8 items-center underline-offset-2 hover:text-white/75 hover:underline">
+                      Kaynak paylaşımı
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
             </ProductInfoBody>
           </aside>
         </div>
-        <div className="mb-36 mt-6 flex flex-col items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-center text-[11px] text-slate-400 sm:mb-12 sm:flex-row sm:text-left">
+        <div className="mb-4 mt-5 flex flex-col items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-center text-[11px] text-slate-400 sm:mb-8 sm:flex-row sm:text-left">
           <p>{`Ürün fiyat, stok ve satış bilgileri ${storeName} işletmesine aittir; markalar kendi hak sahiplerinindir.`}</p>
           <Link href={hakSahibiHref} className="shrink-0 font-extrabold text-blue-400 transition hover:text-blue-300">
             Marka / Görsel Hak Sahibi Bildirimi →

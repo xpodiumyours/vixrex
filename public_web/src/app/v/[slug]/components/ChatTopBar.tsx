@@ -146,6 +146,18 @@ export function ChatTopBar({
           transition: opacity 180ms ease, transform 180ms ease;
         }
 
+        @media (min-width: 1024px) {
+          .vixrex-owner-assistant-shell {
+            box-shadow: none !important;
+            border-top: 0 !important;
+            border-right: 0 !important;
+            border-bottom: 0 !important;
+            border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+          }
+        }
+
         @media (max-width: 639px) {
           .vixrex-owner-assistant-shell {
             left: 0.5rem !important;

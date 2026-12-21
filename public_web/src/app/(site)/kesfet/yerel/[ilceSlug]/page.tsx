@@ -120,7 +120,7 @@ export default async function YerelIlcePage({ params }: Props) {
             {konum} bölgesinde {ilce.magazaSayisi} fiziksel esnaf mağazasında{" "}
             {ilce.markaSayisi} markaya ait {ilce.urunSayisi} doğrulanmış ürün
             rafında sunulmaktadır. Ürünleri dükkânda yerinde inceleyip teslim
-            alabilir veya mağaza sayfasından 2 saatliğine rafta ayırtabilirsiniz.
+            alabilir veya mağaza sayfasından mağazada yerinde incelemek üzere rafta ayırtabilirsiniz.
           </p>
         </aside>
 

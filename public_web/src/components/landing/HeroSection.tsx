@@ -252,7 +252,7 @@ export function HeroSection({
             {
               simge: "📍",
               baslik: "Mahalleden Dükkâna Müşteri",
-              alt: "2 saat rafta ayırt & yol tarifi",
+              alt: "Rafta ayırt & yol tarifi",
             },
           ].map((ozellik) => (
             <div

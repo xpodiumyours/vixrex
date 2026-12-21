@@ -9,7 +9,7 @@ String gecerliHamDeger(String anahtar, String tip) {
   if (tip == 'telefon') return '0212 555 44 33';
   if (tip == 'eposta') return 'info@aymira.com';
   if (anahtar == 'adres') return 'Atatürk Cad. No:24';
-  if (anahtar == 'kategori') return 'Teknik Servis';
+  if (anahtar == 'kategori') return 'Giyim';
 
   if (anahtar == 'galeriAksiyonLinki') return '#galeri';
   if (tip == 'url' || tip == 'gorsel') return 'https://example.com/deger';

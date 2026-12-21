@@ -396,7 +396,7 @@ async function googleKartlariniDogrudanKaydet(args: {
       });
       const arkaPlanGerekli = ozet.eksikSayisi > 0 && (await faturaArkaPlanTaslakGerekliMi(admin, storeId, islemKimligi));
       if (!arkaPlanGerekli) return await faturaTaslakYanitiniHazirla(admin, storeId, slug, kayit);
-      const kira = await faturaArkaPlanTaslakKirasiAl(admin, storeId, islemKimligi, 210_000);
+      const kira = await faturaArkaPlanTaslakKirasiAl(admin, storeId, islemKimligi, 310_000);
       if (kira.alindi) {
         try {
           after(async () => {

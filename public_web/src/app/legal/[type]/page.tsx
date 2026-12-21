@@ -60,7 +60,7 @@ function yedekKullanimSartlariBelgesi() {
   sections: [
     {
       title: "Taraflar ve Hizmet",
-      body: `Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret — destek@vixrex.com (Furkan Aksakal, Ümraniye Vergi Dairesi · 0340472476, D-U-N-S: 751147069${etbisNotu}) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur. Vixrex bir pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Vitrinlerdeki 2 saatlik rafta ayırtma özelliği yalnızca mağazada yerinde inceleme amaçlı ön ziyaret kaydıdır; internetten mesafeli satış sözleşmesi veya online sipariş oluşturmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasında mağazada yüz yüze gerçekleşir.`,
+      body: `Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret — destek@vixrex.com (Furkan Aksakal, Ümraniye Vergi Dairesi · 0340472476, D-U-N-S: 751147069${etbisNotu}) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur. Vixrex bir pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Vitrinlerdeki rafta ayırtma özelliği yalnızca mağazada yerinde inceleme amaçlı ön ziyaret kaydıdır (ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir); internetten mesafeli satış sözleşmesi veya online sipariş oluşturmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasında mağazada yüz yüze gerçekleşir.`,
     },
     {
       title: "Hesap ve Kullanım",
@@ -207,8 +207,8 @@ export default async function LegalTypePage({ params }: Params) {
         {type === "terms" ? (
           <p>
             Vixrex yalnızca B2B dijital vitrin yazılım aboneliği sunar; pazaryeri,
-            aracı hizmet sağlayıcı veya perakende satıcı değildir. Vitrinlerdeki 2
-            Saatlik Rafta Ayırtma yalnızca mağazada yerinde inceleme amaçlı ön
+            aracı hizmet sağlayıcı veya perakende satıcı değildir. Vitrinlerdeki
+            Rafta Ayırtma yalnızca mağazada yerinde inceleme amaçlı ön
             ziyaret kaydıdır; mesafeli satış sözleşmesi veya online sipariş
             oluşturmaz. Ayrıntılı ön bilgilendirme için{" "}
             <Link href="/islem-rehberi">İşlem Rehberi</Link>.

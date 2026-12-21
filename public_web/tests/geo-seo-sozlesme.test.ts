@@ -472,7 +472,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(response.status).toBe(200);
       expect(body).toContain("Bosch Darbeli Matkap");
       expect(body).toContain("3499 TL");
-      expect(body).toContain("Stokta / 2 saat rafta ayırtılabilir");
+      expect(body).toContain("Stokta / rafta ayırtılabilir");
       expect(body).toContain("Kadıköy / İstanbul");
       expect(body).toContain("Bahariye Cad. No: 12");
       expect(body).toContain("https://vixrex.test/v/kadikoy-yapi-market/urun/bosch-matkap");
@@ -891,7 +891,7 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).toContain("2.450,00 ₺");
       expect(html).toContain("3.150,00 ₺");
       expect(html).not.toContain(" TL");
-      expect(html).toContain("2 saatliğine rafta ayırtabilirsiniz");
+      expect(html).toContain("mağazada yerinde incelemek üzere rafta ayırtabilirsiniz");
       expect(html).toContain("Mağaza");
       expect(meta.robots).toEqual({ index: true, follow: true });
       expect(html).toContain('"@type":"CollectionPage"');
@@ -1244,7 +1244,8 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
         );
 
         expect(html).toContain(expected);
-        expect(html).toContain("← Vitrine Dön");
+        expect(html).not.toContain("← Vitrine Dön");
+        expect(html).toContain("Mağaza Vitrini");
         expect(html).toContain("#050B1A");
         expect(html).toContain("#0B1730");
         expect(html).toContain("#147DFF");
@@ -1326,7 +1327,9 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).toContain("Rehber");
       expect(html).toContain("Duyuru");
       expect(html).toContain("Kampanya");
-      expect(html).toContain("← Vitrine Dön");
+      expect(html).not.toContain("← Vitrine Dön");
+      expect(html).toContain("Rehber ve Duyurular");
+      expect(html).toContain('href="/v/aksakal-ic-giyim"');
       expect(html).toContain("#050B1A");
       expect(html).toContain("#0B1730");
       expect(html).toContain("#147DFF");

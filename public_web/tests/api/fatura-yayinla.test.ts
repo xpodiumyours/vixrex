@@ -21,12 +21,20 @@ const mocks = vi.hoisted(() => ({
       id: "urun-1",
     }),
   ),
+  signOwner: vi.fn((_storeId: string, slug: string, token: string) => `owner:${slug}:${token}`),
+  signGuest: vi.fn((slug: string, token: string) => `guest:${slug}:${token}`),
+  slugYenile: vi.fn(async (): Promise<{ yeniSlug: string; editToken: string | null; userId: string | null } | null> => null),
 }));
 vi.mock("next/headers", () => ({ cookies: vi.fn(async () => ({ get: mocks.get })) }));
 vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: mocks.admin }));
 vi.mock("@/lib/ownerSession", () => ({
   OWNER_SESSION_COOKIE: "vixrex_owner_session",
+  OWNER_SESSION_MAX_AGE_SECONDS: 1800,
+  GUEST_DEVICE_COOKIE: "vixrex_guest_device",
+  GUEST_DEVICE_MAX_AGE_SECONDS: 1209600,
   verifyOwnerSession: mocks.verifyOwner,
+  signOwnerSession: mocks.signOwner,
+  signGuestDeviceBinding: mocks.signGuest,
 }));
 vi.mock("@/lib/ownerSessionValidity", () => ({
   ownerSessionStillActive: mocks.active,
@@ -44,7 +52,7 @@ vi.mock("@/lib/vitrinYayinDogrula", () => ({
   }),
 }));
 vi.mock("@/lib/taslakSlugYenile", () => ({
-  taslakSluginiYenileVeGorselEsitle: vi.fn(async () => null),
+  taslakSluginiYenileVeGorselEsitle: mocks.slugYenile,
 }));
 
 import { POST as faturaYayinla } from "@/app/api/fatura-yayinla/route";
@@ -241,6 +249,26 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
     expect(mocks.publish).toHaveBeenCalledOnce();
     expect(body.yayinda).toBe(0);
     expect(body.satirlar[0].sebep).toContain("reddetti");
+  });
+
+  it("ilk yayında taslak slug gerçek ada dönüşünce sahip ve cihaz çerezleri yeni slug ile güncellenir", async () => {
+    mocks.slugYenile.mockResolvedValueOnce({
+      yeniSlug: "casper-porselen-butik",
+      editToken: "b".repeat(64),
+      userId: null,
+    });
+
+    const cevap = await faturaYayinla(istek({ slug: "deneme-vitrin", productIds: ["urun-1"] }));
+    const govde = await cevap.json();
+
+    expect(cevap.status).toBe(200);
+    expect(govde).toMatchObject({ slug: "casper-porselen-butik", yayinda: 1, taslak: 0 });
+    expect(cevap.cookies.get("vixrex_owner_session")?.value).toBe(
+      `owner:casper-porselen-butik:${"a".repeat(64)}`,
+    );
+    expect(cevap.cookies.get("vixrex_guest_device")?.value).toBe(
+      `guest:casper-porselen-butik:${"b".repeat(64)}`,
+    );
   });
 
 });
