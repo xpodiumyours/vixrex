@@ -26,6 +26,8 @@ import { normalizeProductMetadata } from "@/lib/productRichData";
 import { vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { magazaJsonLdMarkaRafiniZenginlestir, storeDescriptionFallback } from "@/lib/kurumsalDeterministicSeoGeo";
+import { sektorelPaketUret } from "@/lib/sektorelSablonlar";
+import { AKTIF_BUSINESS_CATEGORIES } from "@/lib/businessCategories";
 import {
   PUBLIC_STORE_SELECT,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
@@ -194,11 +196,6 @@ export async function fetchPublicStoreRow(slug: string): Promise<PublicStoreRow 
 const GIYIM_DEMO_SABLON_KOK =
   "https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/giyim/";
 
-/**
- * Yalnızca hazır kiralık/demo şablon vitrinlerde (`is_demo` veya `kiralik-*`)
- * eski toplu şablon dağıtımının tek ürüne 3 farklı kıyafet bağlamasını düzeltir.
- * Gerçek esnaf ve fatura ürünlerine ASLA dokunmaz (#946).
- */
 export function normalizeDemoTemplateProductImages(
   imageUrls: string[],
   productName: string,
@@ -333,6 +330,12 @@ export const getCachedPublicStoreData = (slug: string) =>
     { tags: [`store-${slug}`, `products-${slug}`], revalidate: 300 },
   )();
 
+const SEKTOREL_SABLON_ACIKLAMALARI = new Set(
+  [...AKTIF_BUSINESS_CATEGORIES.map((kategori) => kategori.label), ""].map(
+    (etiket) => sektorelPaketUret(etiket).description.trim().replace(/\s+/g, " "),
+  ),
+);
+
 export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
   const ilceAdi = (store.district_name || "").trim();
   const uzmanlik = (store.business_type || store.kategori || "").trim();
@@ -349,9 +352,14 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
           .includes(uzmanlik.toLocaleLowerCase("tr-TR"))
       ? `${magazaAdi} | ${ilceAdi} ${uzmanlik} - Vixrex`
       : `${magazaAdi} | ${ilceAdi} Mağazası - Vixrex`;
+  const sektorelSablonAciklamasiMi =
+    typeof store.description === "string" &&
+    SEKTOREL_SABLON_ACIKLAMALARI.has(
+      store.description.trim().replace(/\s+/g, " "),
+    );
   const description =
     literalKacislariMetneDonustur(
-      store.description ||
+      (sektorelSablonAciklamasiMi ? null : store.description) ||
         storeDescriptionFallback(store, []) ||
         store.corporate_bio ||
         `${store.name} Dijital Vitrini`,

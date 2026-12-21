@@ -469,6 +469,9 @@ function checkSourceTextTestFreeze(errors) {
 const FORBIDDEN_INVOICE_CUSTOM_RE =
   /\b(?:googleFaturaHizliSatirOnizle|geminiFaturaOnizlemeModeli|googleFaturaEksikDevamHedefleriSec|googleFaturaEksikGorselDevamBaslat|faturaCanliArkaPlanIzleyiciPlanla|googleFaturaMetindenAraKartlariCikar|GoogleCanliOlayBiriktirici|ureticiKatalogBelgesiniFileSearchYukle|file_search)\b/;
 
+const FORBIDDEN_INVOICE_MANUAL_LOOP_RE =
+  /\b(?:yedekTur|gorselTurSayisi|bekleyenGorselAktarimlariniTamamla|googleFaturaEksikGorselDevamBaslat)\b/;
+
 const THINKING_LEVEL_OVERRIDE_RE = /["'`]?\bthinking_level\b["'`]?\s*:/i;
 
 const ALLOWED_FATURA_LIB_FILES = new Set([
@@ -617,8 +620,14 @@ function extractFunctionBody(code, fnName) {
 function checkInvoicePureOfficialSdkLock(errors) {
   for (const file of walkCodeFiles(path.join(SRC, "lib"))) {
     const relPath = toPosix(path.relative(ROOT, file));
-    if (/(?:fatura|invoice)/i.test(relPath) && !ALLOWED_FATURA_LIB_FILES.has(relPath)) {
+    if (!/(?:fatura|invoice)/i.test(relPath)) continue;
+    if (!ALLOWED_FATURA_LIB_FILES.has(relPath)) {
       errors.push(`Kural 38: Yeni fatura/invoice yan modulu acilamaz: ${relPath}`);
+      continue;
+    }
+    const manualLoopMatch = FORBIDDEN_INVOICE_MANUAL_LOOP_RE.exec(stripJsComments(fs.readFileSync(file, "utf8")));
+    if (manualLoopMatch) {
+      errors.push(`Kural 38: fatura hattinda el yapimi cok turlu dongu sembolu (${manualLoopMatch[0]}) yasaktir: ${relPath}`);
     }
   }
 
@@ -735,6 +744,10 @@ function checkInvoicePureOfficialSdkLock(errors) {
     }
     if (/\bfile_search\b/.test(code)) {
       errors.push(`${relLabel} icinde yasak file_search kullanilamaz.`);
+    }
+    const manualLoopMatch = FORBIDDEN_INVOICE_MANUAL_LOOP_RE.exec(code);
+    if (manualLoopMatch) {
+      errors.push(`${relLabel} icinde el yapimi cok turlu dongu sembolu (${manualLoopMatch[0]}) yasaktir.`);
     }
     const afterBlocks = extractCallBlocks(code, "after");
     if (!allowStage2DraftAfter && afterBlocks.length > 0) {

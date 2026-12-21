@@ -579,7 +579,7 @@ describe("Büyük fatura taslak kaydı ve atomik CAS koruması", () => {
     const kayit1 = await islemiYukle(admin, STORE_ID, ISLEM_ID);
     expect(kayit1).not.toBeNull();
 
-    const tur1 = await faturaTaslakYanitiniHazirla(admin, STORE_ID, SLUG, kayit1!, { sonTarihMs: 16_000 });
+    const tur1 = await faturaTaslakYanitiniHazirla(admin, STORE_ID, SLUG, kayit1!, { sonTarihMs: 5_500 });
     const rapor1 = tur1.otomatikTaslakRaporu as { bekleyen: number; atlandi: number; hatalar: string[] };
     expect(tur1.tamam).toBe(false);
     expect(tur1.hazirlaniyor).toBe(true);

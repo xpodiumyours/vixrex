@@ -140,9 +140,7 @@ export async function POST(request: Request) {
       ? "product_hold_batch"
       : body.kind === "product_hold"
         ? "product_hold"
-        : body.kind === "appointment" || body.kind === "service" || body.kind === undefined
-          ? "appointment"
-          : "appointment";
+        : "appointment";
 
   if (kind === "appointment") {
     return NextResponse.json(

@@ -28,6 +28,7 @@ import {
 } from "@/lib/vixrexAsistanPriz";
 import { notifyIndexNowUrls } from "@/lib/indexNow";
 import { urunSeoJenerikMi } from "@/lib/kurumsalDeterministicSeoGeo";
+import { sektorelPaketUret } from "@/lib/sektorelSablonlar";
 
 export interface VitrinSeoPrizSonucu {
   magazaAlanlari: string[];
@@ -41,6 +42,7 @@ export interface VitrinSeoPrizOpsiyonlari {
   fetcher?: typeof fetch;
   beklemeMs?: number;
   uygulamaModu?: "otomatik" | "taslak_yenile";
+  kotaKontrolu?: () => Promise<boolean>;
 }
 
 export interface VitrinYayinSonrasiSecenekleri {
@@ -125,6 +127,36 @@ const YEREL_MARKA_SAYFASI_RE =
   /^\/kesfet\/yerel\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
 const BASARISIZ_DURUMLAR = new Set(["failed", "cancelled", "canceled", "expired"]);
 const IZINLI_MAKALE_ETIKETLERI = ["p", "h2", "h3", "ul", "li", "strong", "a"];
+const SABLON_VITRIN_ALANLARI = [
+  "hero_badge",
+  "description",
+  "about_kicker",
+  "about_title",
+  "corporate_bio",
+] as const;
+type SablonVitrinAlani = (typeof SABLON_VITRIN_ALANLARI)[number];
+const SABLON_VITRIN_METINLERI = (() => {
+  const sonuc: Record<SablonVitrinAlani, Set<string>> = {
+    hero_badge: new Set<string>(),
+    description: new Set<string>(),
+    about_kicker: new Set<string>(),
+    about_title: new Set<string>(),
+    corporate_bio: new Set<string>(),
+  };
+  for (const etiket of [...AKTIF_KATEGORI_ETIKETLERI, ""]) {
+    const paket = sektorelPaketUret(etiket);
+    for (const alan of SABLON_VITRIN_ALANLARI) {
+      sonuc[alan].add(paket[alan].trim().replace(/\s+/g, " "));
+    }
+  }
+  return sonuc;
+})();
+
+function sektorelSablonMetniMi(alan: SablonVitrinAlani, deger: unknown): boolean {
+  if (typeof deger !== "string") return false;
+  const temiz = deger.trim().replace(/\s+/g, " ");
+  return temiz.length > 0 && SABLON_VITRIN_METINLERI[alan].has(temiz);
+}
 
 export const VITRIN_SEO_PRIZ_SEMASI = {
   type: "object",
@@ -180,6 +212,8 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
     },
     faq_items: {
       type: "array",
+      minItems: 4,
+      maxItems: 5,
       description:
         "4 veya 5 öğeli yerel müşteri soru-cevap dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine, mağazadan teslim almaya ve rafta ayırtmaya dair soracağı özgün sorular.",
       items: {
@@ -202,8 +236,10 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
     },
     articles: {
       type: "array",
+      minItems: 1,
+      maxItems: 1,
       description:
-        "1 veya 2 öğeli uzman mağaza ürün ve seçim rehberi makalesi dizisi.",
+        "1 öğeli uzman mağaza ürün ve seçim rehberi makalesi dizisi.",
       items: {
         type: "object",
         additionalProperties: false,
@@ -304,18 +340,16 @@ function cokParagrafTemizle(deger: unknown): string {
     .join("\n\n");
 }
 
-function kelimeSayisi(deger: string): number {
+function kelimeSinirindaKirp(deger: string, maks: number): string {
   const temiz = tekSatirTemizle(deger);
-  if (!temiz) return 0;
-  return temiz.split(/\s+/).filter(Boolean).length;
-}
-
-function ilkCumleNetMi(deger: string): boolean {
-  const temiz = tekSatirTemizle(deger);
-  if (temiz.length < 35) return false;
-  const eslesme = temiz.match(/[.!?](?:\s|$)/);
-  if (!eslesme || typeof eslesme.index !== "number") return temiz.length >= 35;
-  return eslesme.index + 1 >= 35;
+  if (temiz.length <= maks) return temiz;
+  const kesik = temiz.slice(0, maks + 1);
+  const sonBosluk = kesik.lastIndexOf(" ");
+  const taban =
+    sonBosluk >= Math.floor(maks * 0.55)
+      ? kesik.slice(0, sonBosluk)
+      : temiz.slice(0, maks);
+  return taban.replace(/[\s,;:.\-]+$/g, "").trim();
 }
 
 function jenerikUrunSeoMetniMi(deger: unknown, urunAdi?: string): boolean {
@@ -375,7 +409,7 @@ function gorunmezYapayZekaIhlaliVarMi(
       kontrol = kontrol.replaceAll(katli, " ");
     }
   }
-  return /\b(?:otomatik|bot|yapay\s*zeka|ai|gemini)\b/.test(kontrol);
+  return /\b(?:bot|yapay\s*zeka|ai|gemini|llm|chatgpt)\b/.test(kontrol);
 }
 
 function kategoriBosVeyaDigerMi(deger: unknown): boolean {
@@ -409,7 +443,10 @@ function mevcutSssYazilabilirMi(deger: unknown): boolean {
   return dizi.every((oge) => {
     if (!oge || typeof oge !== "object") return false;
     const id = (oge as { id?: unknown }).id;
-    return typeof id === "string" && id.startsWith("oto-sss-");
+    return (
+      typeof id === "string" &&
+      (id.startsWith("oto-sss-") || /^faq-\d{1,2}$/.test(id))
+    );
   });
 }
 
@@ -549,9 +586,11 @@ function makaleHtmlTemizle(
   storeSlug: string,
   gecerliUrunSluglari: ReadonlySet<string>,
 ): string | null {
-  const ham = literalKacislariMetneDonustur(hamHtml).trim();
+  const ham = literalKacislariMetneDonustur(hamHtml)
+    .replace(/<\s*h1\b[^>]*>/gi, "<h2>")
+    .replace(/<\s*\/\s*h1\s*>/gi, "</h2>")
+    .trim();
   if (!ham) return null;
-  if (/<h1[\s>]/i.test(ham)) return null;
   if (/(?:^|\n)\s*#{1,6}\s+\S/.test(ham)) return null;
 
   const vitrinKok = `/v/${storeSlug}`;
@@ -626,7 +665,7 @@ function sistemTalimatiniOlustur(storeSlug: string, ilce: string): string {
     "6) kategori_label: Mağazanın sattığı ürünler bu 7 kategoriden (Giyim, Butik, Gıda, Dekorasyon, Kafe / Lokanta, Kuaför, Teknik Servis) birine doğrudan ve gerçekten giriyorsa o etiketi seç; Hırdavat/Nalbur, Kırtasiye, Tuhafiye, Züccaciye, Küçük Ev Aletleri, Elektronik, Oto, Pet Shop gibi bu 7 kategoriye girmeyen bir esnaf sektörü ise zorla yanlış kategori seçme, \"\" (boş dizge) döndür.",
     "7) business_type: Mağazanın faturadaki gerçek ürünlerine dayalı, 2-4 kelimelik doğal Türkçe uzmanlık/meslek türü (en fazla 40 karakter; örn. Hırdavat ve El Aletleri, Tuhafiye ve Örgü Malzemeleri, Kırtasiye ve Ofis Gereçleri, Züccaciye ve Mutfak).",
     "8) faq_items: 4 veya 5 öğeli { question, answer } dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine, mağazadan teslim almaya ve rafta ayırtmaya dair soracağı özgün sorular. Her cevap ilk cümlede doğrudan net cevap versin ve 30-75 kelime aralığını hedeflesin.",
-    `9) articles: 1 veya 2 öğeli uzman mağaza rehber makalesi dizisi. Her makalede: title kesinlikle 32 ile 58 karakter arası Türkçe başlık (içinde target_topic ve '${ilce}' ilçesi doğal geçmeli); summary kesinlikle 85 ile 155 karakter arası Google arama özeti; target_topic 2-4 kelimelik ana ürün/marka konusu (title ve content_html içinde birebir geçmeli); target_city '${ilce}' (title ve content_html içinde birebir geçmeli); cover_product_slug raftaki ürünlerden birinin gerçek slug değeri; content_html kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="..."> temiz HTML etiketleriyle yazılmış özgün uzman rehberi (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK). Makale içinde hem mağazadaki ilgili ürün sayfalarına (/v/${storeSlug}/urun/<urunSlug>) hem de bağlamda verilen ilgili ilçe-marka sayfasına (/kesfet/yerel/<ilceSlug>/<markaSlug>) doğal Türkçe cümle içinde <a href="..."> bağlantısı ver.`,
+    `9) articles: 1 öğeli uzman mağaza rehber makalesi dizisi. Her makalede: title kesinlikle 32 ile 58 karakter arası Türkçe başlık (içinde target_topic ve '${ilce}' ilçesi doğal geçmeli); summary kesinlikle 85 ile 155 karakter arası Google arama özeti; target_topic 2-4 kelimelik ana ürün/marka konusu (title ve content_html içinde birebir geçmeli); target_city '${ilce}' (title ve content_html içinde birebir geçmeli); cover_product_slug raftaki ürünlerden birinin gerçek slug değeri; content_html kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="..."> temiz HTML etiketleriyle yazılmış özgün uzman rehberi (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK). Makale içinde hem mağazadaki ilgili ürün sayfalarına (/v/${storeSlug}/urun/<urunSlug>) hem de bağlamda verilen ilgili ilçe-marka sayfasına (/kesfet/yerel/<ilceSlug>/<markaSlug>) doğal Türkçe cümle içinde <a href="..."> bağlantısı ver.`,
     "10) product_seo: seo_eksik alanı true olan ürünler için { product_id, seo_title, seo_description }; seo_title kesinlikle 32 ile 58 karakter arası, seo_description kesinlikle 85 ile 155 karakter arası (ürün + marka + model/ölçü + ilçe mağaza stoğu + yerinde inceleme/WhatsApp teyidi).",
   ].join("\n");
 }
@@ -725,7 +764,7 @@ function duzeltmeGerekceleriniTopla(params: {
   } = params;
 
   if (Array.isArray(cozulen.articles)) {
-    const makaleler = cozulen.articles.slice(0, 2);
+    const makaleler = cozulen.articles.slice(0, 1);
     for (let idx = 0; idx < makaleler.length; idx += 1) {
       const hamMakale = makaleler[idx];
       if (!hamMakale || typeof hamMakale !== "object") continue;
@@ -819,6 +858,27 @@ function duzeltmeGerekceleriniTopla(params: {
   return duzeltmeGerekceleri;
 }
 
+function ikinciTurSonucunuBirlestir(
+  birinci: Record<string, unknown>,
+  ikinci: Record<string, unknown>,
+): Record<string, unknown> {
+  const birlesik: Record<string, unknown> = { ...birinci };
+  for (const [alan, deger] of Object.entries(ikinci)) {
+    const onceki = birlesik[alan];
+    const oncekiGecerli = Array.isArray(onceki) && onceki.length > 0;
+    const yeniGecerli = Array.isArray(deger) && deger.length > 0;
+    if (
+      (alan === "faq_items" || alan === "articles") &&
+      oncekiGecerli &&
+      !yeniGecerli
+    ) {
+      continue;
+    }
+    birlesik[alan] = deger;
+  }
+  return birlesik;
+}
+
 export async function vitrinGoogleSeoPriziniCalistir(
   admin: SupabaseClient,
   storeId: string,
@@ -904,6 +964,11 @@ export async function vitrinGoogleSeoPriziniCalistir(
   const urunler = birlesikUrunler.slice(0, 50);
   if (urunler.length === 0) {
     return null;
+  }
+
+  if (opsiyonlar?.kotaKontrolu) {
+    const kotaVar = await opsiyonlar.kotaKontrolu();
+    if (!kotaVar) return null;
   }
 
   const anahtar = geminiPrizAnahtari();
@@ -1152,7 +1217,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
         );
         const ikinciCozulen = jsonCiktisiniCoz(ikinciMetin);
         if (ikinciCozulen) {
-          cozulen = ikinciCozulen;
+          cozulen = ikinciTurSonucunuBirlestir(cozulen, ikinciCozulen);
         }
       }
     }
@@ -1201,7 +1266,11 @@ export async function vitrinGoogleSeoPriziniCalistir(
       taslakDegisiklikleri.heroRozet = gecerliHeroBadge;
       magazaAlanlari.push("hero_badge");
     }
-  } else if (bosMu(store.hero_badge) && gecerliHeroBadge) {
+  } else if (
+    (bosMu(store.hero_badge) ||
+      sektorelSablonMetniMi("hero_badge", store.hero_badge)) &&
+    gecerliHeroBadge
+  ) {
     storePatch.hero_badge = gecerliHeroBadge;
     magazaAlanlari.push("hero_badge");
   }
@@ -1218,7 +1287,11 @@ export async function vitrinGoogleSeoPriziniCalistir(
       taslakDegisiklikleri.kisaTanitim = gecerliDescription;
       magazaAlanlari.push("description");
     }
-  } else if (bosMu(store.description) && gecerliDescription) {
+  } else if (
+    (bosMu(store.description) ||
+      sektorelSablonMetniMi("description", store.description)) &&
+    gecerliDescription
+  ) {
     storePatch.description = gecerliDescription;
     magazaAlanlari.push("description");
   }
@@ -1235,7 +1308,11 @@ export async function vitrinGoogleSeoPriziniCalistir(
       taslakDegisiklikleri.hakkindaUstBaslik = gecerliAboutKicker;
       magazaAlanlari.push("about_kicker");
     }
-  } else if (bosMu(store.about_kicker) && gecerliAboutKicker) {
+  } else if (
+    (bosMu(store.about_kicker) ||
+      sektorelSablonMetniMi("about_kicker", store.about_kicker)) &&
+    gecerliAboutKicker
+  ) {
     storePatch.about_kicker = gecerliAboutKicker;
     magazaAlanlari.push("about_kicker");
   }
@@ -1256,6 +1333,13 @@ export async function vitrinGoogleSeoPriziniCalistir(
       ? adayCorporateBio
       : "";
 
+  const aboutTitleYazilabilir =
+    bosMu(store.about_title) ||
+    sektorelSablonMetniMi("about_title", store.about_title);
+  const corporateBioYazilabilir =
+    bosMu(store.corporate_bio) ||
+    sektorelSablonMetniMi("corporate_bio", store.corporate_bio);
+
   if (taslakModu) {
     if (gecerliAboutTitle) {
       taslakDegisiklikleri.hakkindaBaslik = gecerliAboutTitle;
@@ -1265,7 +1349,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
       taslakDegisiklikleri.hakkindaMetin = gecerliCorporateBio;
       magazaAlanlari.push("corporate_bio");
     }
-  } else if (bosMu(store.about_title) && bosMu(store.corporate_bio)) {
+  } else if (aboutTitleYazilabilir && corporateBioYazilabilir) {
     if (gecerliAboutTitle && gecerliCorporateBio) {
       storePatch.about_title = gecerliAboutTitle;
       storePatch.corporate_bio = gecerliCorporateBio;
@@ -1273,11 +1357,14 @@ export async function vitrinGoogleSeoPriziniCalistir(
     } else if (gecerliAboutTitle) {
       storePatch.about_title = gecerliAboutTitle;
       magazaAlanlari.push("about_title");
+    } else if (gecerliCorporateBio) {
+      storePatch.corporate_bio = gecerliCorporateBio;
+      magazaAlanlari.push("corporate_bio");
     }
-  } else if (bosMu(store.about_title) && gecerliAboutTitle) {
+  } else if (aboutTitleYazilabilir && gecerliAboutTitle) {
     storePatch.about_title = gecerliAboutTitle;
     magazaAlanlari.push("about_title");
-  } else if (bosMu(store.corporate_bio) && gecerliCorporateBio) {
+  } else if (corporateBioYazilabilir && gecerliCorporateBio) {
     storePatch.corporate_bio = gecerliCorporateBio;
     magazaAlanlari.push("corporate_bio");
   }
@@ -1314,15 +1401,12 @@ export async function vitrinGoogleSeoPriziniCalistir(
       const kayit = hamOge as Record<string, unknown>;
       const soru = tekSatirTemizle(kayit.question);
       const cevap = tekSatirTemizle(kayit.answer);
-      const cevapKelime = kelimeSayisi(cevap);
+      if (soru.length < 12 || cevap.length < 40 || cevap.length > 650) {
+        continue;
+      }
       if (
-        soru.length < 10 ||
-        soru.length > 200 ||
-        cevap.length < 80 ||
-        cevap.length > 520 ||
-        cevapKelime < 15 ||
-        cevapKelime > 90 ||
-        !ilkCumleNetMi(cevap)
+        asistanGirdisiniKural32Temizle(soru) !== soru ||
+        asistanGirdisiniKural32Temizle(cevap) !== cevap
       ) {
         continue;
       }
@@ -1357,7 +1441,12 @@ export async function vitrinGoogleSeoPriziniCalistir(
       .select("version")
       .maybeSingle();
 
-    if (!storeUpdateHatasi) {
+    if (storeUpdateHatasi) {
+      console.error(
+        "[vitrinSeoPriz] stores guncellemesi basarisiz:",
+        hataMesajiniAl(storeUpdateHatasi, "bilinmeyen hata"),
+      );
+    } else {
       const yeniVersiyon =
         typeof (guncelStore as { version?: unknown } | null)?.version === "number"
           ? (guncelStore as { version: number }).version
@@ -1400,7 +1489,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
           }
         }
 
-        await admin
+        const { error: taslakGuncellemeHatasi } = await admin
           .from("store_working_drafts")
           .update({
             draft_data: mevcutDraft,
@@ -1408,6 +1497,12 @@ export async function vitrinGoogleSeoPriziniCalistir(
             updated_at: nowIso,
           })
           .eq("store_id", temizStoreId);
+        if (taslakGuncellemeHatasi) {
+          console.error(
+            "[vitrinSeoPriz] store_working_drafts guncellemesi basarisiz:",
+            hataMesajiniAl(taslakGuncellemeHatasi, "bilinmeyen hata"),
+          );
+        }
       }
     }
   }
@@ -1431,11 +1526,11 @@ export async function vitrinGoogleSeoPriziniCalistir(
     );
     const islenenMakaleSluglari = new Set<string>();
 
-    for (const hamMakale of cozulen.articles.slice(0, 2)) {
+    for (const hamMakale of cozulen.articles.slice(0, 1)) {
       if (!hamMakale || typeof hamMakale !== "object") continue;
       const m = hamMakale as Record<string, unknown>;
-      const title = tekSatirTemizle(m.title);
-      const summary = tekSatirTemizle(m.summary);
+      const title = kelimeSinirindaKirp(tekSatirTemizle(m.title), 60);
+      const summary = kelimeSinirindaKirp(tekSatirTemizle(m.summary), 160);
       const targetTopic = tekSatirTemizle(m.target_topic);
       const targetCity = tekSatirTemizle(m.target_city) || ilceAdi;
       const coverSlug = tekSatirTemizle(m.cover_product_slug);
@@ -1520,7 +1615,12 @@ export async function vitrinGoogleSeoPriziniCalistir(
             })
             .eq("id", kayit.id)
             .eq("store_slug", storeSlug);
-          if (!yaziGuncelleHatasi) {
+          if (yaziGuncelleHatasi) {
+            console.error(
+              "[vitrinSeoPriz] store_articles guncellemesi basarisiz:",
+              hataMesajiniAl(yaziGuncelleHatasi, "bilinmeyen hata"),
+            );
+          } else {
             makaleSayisi += 1;
             if (!ilkMakaleSlug) ilkMakaleSlug = makaleSlug;
           }
@@ -1544,7 +1644,12 @@ export async function vitrinGoogleSeoPriziniCalistir(
             published_at: nowIso,
             updated_at: nowIso,
           });
-        if (!yaziEkleHatasi) {
+        if (yaziEkleHatasi) {
+          console.error(
+            "[vitrinSeoPriz] store_articles eklemesi basarisiz:",
+            hataMesajiniAl(yaziEkleHatasi, "bilinmeyen hata"),
+          );
+        } else {
           kalanKota -= 1;
           makaleSayisi += 1;
           if (!ilkMakaleSlug) ilkMakaleSlug = makaleSlug;
@@ -1605,7 +1710,12 @@ export async function vitrinGoogleSeoPriziniCalistir(
           .update({ ...urunPatch, updated_at: nowIso })
           .eq("id", hedefUrun.id)
           .eq("store_id", temizStoreId);
-        if (!urunSeoHatasi) {
+        if (urunSeoHatasi) {
+          console.error(
+            "[vitrinSeoPriz] products SEO guncellemesi basarisiz:",
+            hataMesajiniAl(urunSeoHatasi, "bilinmeyen hata"),
+          );
+        } else {
           urunSayisi += 1;
         }
       }
@@ -1641,7 +1751,9 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
 
   const { data: magaza, error: magazaHatasi } = await admin
     .from("stores")
-    .select("id, is_published, is_demo, premium_expires_at, faq_items")
+    .select(
+      "id, is_published, is_demo, premium_expires_at, faq_items, district_name",
+    )
     .eq("id", storeId)
     .maybeSingle();
 
@@ -1651,6 +1763,7 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
     is_demo?: unknown;
     premium_expires_at?: unknown;
     faq_items?: unknown;
+    district_name?: unknown;
   };
   if (magazaKaydi.is_published !== true || magazaKaydi.is_demo === true) {
     return null;
@@ -1679,7 +1792,13 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
       p_max_requests: maksimum,
       p_window_seconds: pencereSaniye,
     });
-    if (error) return false;
+    if (error) {
+      console.error(
+        "[vitrinSeoPriz] kota RPC hatasi:",
+        hataMesajiniAl(error, "bilinmeyen hata"),
+      );
+      return false;
+    }
     const sonuc = Array.isArray(data) ? data[0] : data;
     if (!sonuc || typeof sonuc !== "object") return false;
     const izinDegeri = (sonuc as { allowed?: unknown }).allowed;
@@ -1694,30 +1813,36 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
       return typeof id === "string" && id.startsWith("oto-sss-");
     });
     if (otoSssVar) return null;
-    const ilkYayinIzni = await izinVarMi(
-      `vitrin_seo_oto_ucretsiz_ilk:${storeId}`,
-      1,
-      86_400,
-    );
-    if (!ilkYayinIzni) return null;
-  } else {
-    const gunlukIzni = await izinVarMi(
-      `vitrin_seo_oto_gunluk:${storeId}`,
-      1,
-      86_400,
-    );
-    if (!gunlukIzni) return null;
   }
+
+  const kotaKontrolu = async (): Promise<boolean> =>
+    premiumAktif
+      ? izinVarMi(`vitrin_seo_oto_gunluk:${storeId}`, 1, 86_400)
+      : izinVarMi(`vitrin_seo_oto_ucretsiz_ilk:${storeId}`, 1, 86_400);
+
   const sonuc = await vitrinGoogleSeoPriziniCalistir(admin, storeId, {
     fetcher: secenekler.fetcher,
     beklemeMs: secenekler.beklemeMs,
+    kotaKontrolu,
   });
   if (!sonuc) return null;
+
+  const ilceSlug = turkceSeoSlug(
+    typeof magazaKaydi.district_name === "string"
+      ? magazaKaydi.district_name.trim()
+      : "",
+  );
 
   vitrinOnbelleginiYenile(slug);
   try {
     revalidatePath(`/v/${slug}`);
     revalidatePath(`/v/${slug}/yazilar`);
+    if (sonuc.makaleSlug) {
+      revalidatePath(`/v/${slug}/yazilar/${sonuc.makaleSlug}`);
+    }
+    if (ilceSlug) {
+      revalidatePath(`/kesfet/yerel/${ilceSlug}`);
+    }
     revalidatePath("/sitemap.xml");
     revalidatePath("/sitemap-yerel.xml");
     revalidatePath("/llms.txt");

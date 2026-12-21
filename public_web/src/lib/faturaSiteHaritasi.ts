@@ -7,8 +7,8 @@ import { telifEngelliKaynaklariOku } from "@/lib/telifKalkani";
 const ROBOTS_MAKS_BAYT = 64 * 1024;
 const SITEMAP_MAKS_BAYT = 5 * 1024 * 1024;
 const DOSYA_ZAMAN_ASIMI_MS = 6_000;
-const TOPLAM_ZAMAN_ASIMI_MS = 12_000;
-const MAKS_ALT_HARITA = 5;
+const TOPLAM_ZAMAN_ASIMI_MS = 20_000;
+const MAKS_ALT_HARITA = 10;
 export const TOPLAM_MAKS_HARITA_KAYDI = 2_000;
 
 export interface SiteHaritasiKaydi {
@@ -26,7 +26,7 @@ const IKI_PARCALI_UZANTILAR = new Set([
   "myshopify.com", "myikas.com", "ikas.shop", "myideasoft.com", "ticimax.cloud", "ticimax.net", "tsoft.biz",
 ]);
 
-const URUN_DISI_HARITA_RE = /(?:^|[_/.-])(blog|blogs|news|haber|haberler|page|pages|sayfa|sayfalar|post|posts|article|articles|makale|tag|tags|etiket|author|authors|yazar|collection|collections|category|categories|kategori|kategoriler|brand|brands|marka|markalar|forum|faq|sss|help|yardim|campaign|kampanya|video|media|medya|gallery|galeri|store|stores|magaza|magazalar)(?:[_/.-]|$)/i;
+const URUN_DISI_HARITA_RE = /(?:^|[_/.-])(blog|blogs|news|haber|haberler|post|posts|article|articles|makale|tag|tags|etiket|author|authors|yazar|forum|faq|sss|help|yardim)(?:[_/.-]|$)/i;
 
 export function kokAlanAdi(deger: unknown): string {
   const host = alanAdiCikar(deger);

@@ -34,7 +34,7 @@ export async function taslakSluginiYenileVeGorselEsitle(
     const admin = getSupabaseAdmin();
     const { data: magaza } = await admin
       .from("stores")
-      .select("id, slug, name, edit_token, user_id, is_demo")
+      .select("id, slug, name, edit_token, user_id, is_demo, shelf_image_url")
       .eq("id", storeId)
       .maybeSingle();
     if (!magaza || magaza.is_demo || magaza.slug !== eskiSlug) return null;
@@ -123,6 +123,40 @@ export async function taslakSluginiYenileVeGorselEsitle(
           guncelUrls.push(u);
         }
         await admin.from("products").update({ image_urls: guncelUrls }).eq("id", urun.id);
+      }
+    }
+
+    const kapakUrl =
+      typeof magaza.shelf_image_url === "string" ? magaza.shelf_image_url : "";
+    const eskiKapakOnek = `/shelf-images/${eskiSlug}/`;
+    if (kapakUrl.includes(eskiKapakOnek)) {
+      const kapakParca = kapakUrl.split(eskiKapakOnek)[1] ?? "";
+      if (kapakParca) {
+        const { error: kapakKopyaHatasi } = await admin.storage
+          .from("shelf-images")
+          .copy(`${eskiSlug}/${kapakParca}`, `${yeniSlug}/${kapakParca}`);
+        if (kapakKopyaHatasi) {
+          console.error(
+            "[taslakSlugYenile] kapak gorseli kopyalanamadi:",
+            kapakKopyaHatasi.message,
+          );
+        } else {
+          const { error: kapakGuncellemeHatasi } = await admin
+            .from("stores")
+            .update({
+              shelf_image_url: kapakUrl.replace(
+                eskiKapakOnek,
+                `/shelf-images/${yeniSlug}/`,
+              ),
+            })
+            .eq("id", storeId);
+          if (kapakGuncellemeHatasi) {
+            console.error(
+              "[taslakSlugYenile] kapak adresi guncellenemedi:",
+              kapakGuncellemeHatasi.message,
+            );
+          }
+        }
       }
     }
 

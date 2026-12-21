@@ -72,7 +72,7 @@ function client(kayit = invoice(), duplicate = false) {
     return { durum: "kaydedildi", id: line.urunId, created: true, kayit: "yeni" };
   });
   m.load.mockImplementation(async () => ({ ...structuredClone(kayit), aramaDurumu: structuredClone(discoveryState) as KayitliIslem["aramaDurumu"] }));
-  return { admin: { from } as unknown as SupabaseClient, kayit, products, ownerWrites, errorCode: () => errorCode };
+  return { admin: { from } as unknown as SupabaseClient, kayit, products, ownerWrites, errorCode: () => errorCode, discoveryState: () => discoveryState };
 }
 
 beforeEach(() => {
@@ -123,7 +123,7 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
     m.save.mockImplementation(async (...args) => {
       const sonuc = await asilKaydet(...args);
       kayitSayisi += 1;
-      if (kayitSayisi === 4) simdi.an += 231_000;
+      if (kayitSayisi === 4) simdi.an += 300_000;
       return sonuc;
     });
     const first = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
@@ -190,21 +190,41 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
     expect(reply.ozetSatiri).toContain("hata: yok");
   });
 
-  it("görsel aktarımı başarısız olsa da kalan satırları kaydeder ve iki tur sonunda uyarıyı korur", async () => {
+  it("görsel aktarımı başarısız olsa da kalan satırları kaydeder", async () => {
     const c = client(invoice(2));
-    m.media.mockResolvedValue({ urunGorselleri: [], gorselDurumu: "aktarim-bekliyor", gorselKaynaklari: [] });
+    m.media.mockResolvedValueOnce({ urunGorselleri: [], gorselDurumu: "aktarim-bekliyor", gorselKaynaklari: [] });
+
+    const reply = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
+
+    expect(m.save).toHaveBeenCalledTimes(2);
+    expect(reply).toMatchObject({ tamam: true, hazirlaniyor: false, otomatikTaslakRaporu: { kaydedildi: 2, bekleyen: 0 } });
+    expect(reply.taslakKayitUyarisi).toContain("fotoğraf");
+  });
+
+  it("geçici görsel/ağ gecikmesini kalıcı karalisteye yazmaz, sonraki çağrıda satırı tamamlar", async () => {
+    const c = client(invoice(2));
+    const asilKaydet = m.save.getMockImplementation()!;
+    let geciciHataVerildi = false;
+    m.save.mockImplementation(async (admin, args) => {
+      if (args.satirId === "line-1" && !geciciHataVerildi) {
+        geciciHataVerildi = true;
+        throw new Error("R2 depolama erisilemedi");
+      }
+      return asilKaydet(admin, args);
+    });
 
     const ilk = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", structuredClone(c.kayit));
 
-    expect(m.save).toHaveBeenCalledTimes(2);
-    expect(ilk).toMatchObject({ tamam: false, hazirlaniyor: true, otomatikTaslakRaporu: { kaydedildi: 2, bekleyen: 0 } });
-    expect(ilk.taslakKayitUyarisi).toContain("fotoğraf");
+    expect(ilk).toMatchObject({ hazirlaniyor: true, otomatikTaslakRaporu: { bekleyen: 1 } });
+    const araDurum = c.discoveryState() as { taslakAraDurum?: { atlananSatirlar?: Record<string, string> } };
+    expect(araDurum.taslakAraDurum).toBeDefined();
+    expect(araDurum.taslakAraDurum?.atlananSatirlar?.["line-1"]).toBeUndefined();
 
     const son = await faturaTaslakYanitiniHazirla(c.admin, "store", "demo", await m.load());
 
-    expect(m.save).toHaveBeenCalledTimes(2);
-    expect(son).toMatchObject({ tamam: true, hazirlaniyor: false, otomatikTaslakRaporu: { kaydedildi: 2, bekleyen: 0 } });
-    expect(son.taslakKayitUyarisi).toContain("fotoğraf");
+    expect(son).toMatchObject({ tamam: true, hazirlaniyor: false, otomatikTaslakRaporu: { bekleyen: 0 } });
+    expect(c.kayit.satirlar.every((satir) => Boolean(satir.urunId))).toBe(true);
+    expect((c.discoveryState() as { taslakAraDurum?: unknown }).taslakAraDurum).toBeUndefined();
   });
 
   it("aynı alışveriş olarak doğrulanmış belgeyi tekrar ürüne dönüştürmez", async () => {
@@ -384,7 +404,7 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
     m.save.mockImplementation(async (...args) => {
       const sonuc = await asilKaydet(...args);
       kayitSayisi += 1;
-      if (kayitSayisi === 4) simdi.an += 231_000;
+      if (kayitSayisi === 4) simdi.an += 300_000;
       return sonuc;
     });
 

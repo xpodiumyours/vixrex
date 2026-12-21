@@ -162,7 +162,12 @@ export async function POST(request: NextRequest) {
       if (!yenilenenSlug.userId && yenilenenSlug.editToken) {
         yeniMisafirCerez = signGuestDeviceBinding(finalSlug, yenilenenSlug.editToken);
       }
-    } catch {}
+    } catch (cerezHatasi) {
+      console.error(
+        "[owner-publish] yeni slug oturum cerezi imzalanamadi:",
+        cerezHatasi instanceof Error ? cerezHatasi.message : "bilinmeyen hata",
+      );
+    }
   }
 
   await triggerEsnafKurumsalYayinOtomasyonu({
