@@ -9,9 +9,9 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   paytrCreateLinkPayload,
   paytrEnv,
-  PAYTR_AYLIK_PREMIUM_KRUS,
   PAYTR_LINK_API_URL,
 } from "@/lib/paytr";
+import { odemePlaniniCoz } from "@/lib/fiyatlandirma";
 import { trafikIzKaydet } from "@/lib/trafikIzKaydet";
 
 // "Premium ile yayınla" → PayTR ödeme linki üretir (spec PR #4).
@@ -41,17 +41,42 @@ const HATA_METNI: Record<string, string> = {
 };
 
 export async function POST(request: NextRequest) {
-  let govde: { slug?: unknown };
+  let govde: { slug?: unknown; planCode?: unknown } = {};
   try {
-    govde = await request.json();
+    const hamGovde = await request.json();
+    if (hamGovde && typeof hamGovde === "object" && !Array.isArray(hamGovde)) {
+      govde = hamGovde as { slug?: unknown; planCode?: unknown };
+    }
   } catch {
-    return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 });
+    govde = {};
   }
 
   const slug = typeof govde.slug === "string" ? govde.slug.trim() : "";
 
   if (!slug) {
     return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
+  }
+
+  if (govde.planCode !== undefined) {
+    if (typeof govde.planCode !== "string" || govde.planCode.trim() === "") {
+      return NextResponse.json(
+        { hata: "Geçersiz paket kodu.", kod: "INVALID_PLAN_CODE" },
+        { status: 400 }
+      );
+    }
+  }
+
+  const planKodu =
+    typeof govde.planCode === "string"
+      ? govde.planCode.trim()
+      : "esnaf_vitrin_aylik";
+  const plan = odemePlaniniCoz(planKodu);
+
+  if (!plan) {
+    return NextResponse.json(
+      { hata: "Geçersiz paket kodu.", kod: "INVALID_PLAN_CODE" },
+      { status: 400 }
+    );
   }
 
   // Oturum YALNIZ çerezden okunur.
@@ -70,7 +95,7 @@ export async function POST(request: NextRequest) {
   const { data: magaza, error: magazaHatasi } = await admin
     .from("stores")
     .select(
-      "privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash"
+      "privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash, premium_expires_at, created_at"
     )
     .eq("id", ownerSession.storeId)
     .maybeSingle();
@@ -94,6 +119,8 @@ export async function POST(request: NextRequest) {
     terms_accepted: boolean | null;
     terms_version: string | null;
     terms_hash: string | null;
+    premium_expires_at: string | null;
+    created_at: string | null;
   };
 
   if (
@@ -169,6 +196,28 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (plan.tur === "ek_fatura") {
+    const simdi = Date.now();
+    const premiumBitis = magazaKaydi.premium_expires_at
+      ? Date.parse(magazaKaydi.premium_expires_at)
+      : Number.NaN;
+    const denemeBitis = magazaKaydi.created_at
+      ? Date.parse(magazaKaydi.created_at) + 14 * 24 * 60 * 60 * 1000
+      : Number.NaN;
+    const premiumAktif = Number.isFinite(premiumBitis) && premiumBitis > simdi;
+    const denemeAktif = Number.isFinite(denemeBitis) && denemeBitis > simdi;
+
+    if (!premiumAktif && !denemeAktif) {
+      return NextResponse.json(
+        {
+          hata: "Ek fatura paketi için aktif bir paket veya geçerli deneme süresi gerekir.",
+          kod: "ACTIVE_PLAN_REQUIRED",
+        },
+        { status: 422 }
+      );
+    }
+  }
+
   // PayTR kimlikleri henüz tanımlı değilse dürüstçe söyle — numara Vercel
   // env'ine girilince bu rota hiç değişmeden çalışır.
   const env = paytrEnv();
@@ -188,8 +237,9 @@ export async function POST(request: NextRequest) {
     {
       p_store_id: ownerSession.storeId,
       p_callback_id: callbackId,
-      p_amount_kurus: PAYTR_AYLIK_PREMIUM_KRUS,
+      p_amount_kurus: plan.tutarKurus,
       p_currency: "TRY",
+      p_plan_code: plan.planCode,
     }
   );
 
@@ -203,7 +253,8 @@ export async function POST(request: NextRequest) {
     merchantId: env.merchantId,
     merchantKey: env.merchantKey,
     merchantSalt: env.merchantSalt,
-    name: "Vixrex Premium — Aylık",
+    productName: plan.sepetBasligi,
+    amountKurus: plan.tutarKurus,
     callbackId,
     callbackLink: `${request.nextUrl.origin}/api/paytr/callback`,
   });
@@ -247,7 +298,8 @@ export async function POST(request: NextRequest) {
     ek: {
       slug,
       callbackId,
-      amountKurus: PAYTR_AYLIK_PREMIUM_KRUS,
+      planCode: plan.planCode,
+      amountKurus: plan.tutarKurus,
       termsVersion: magazaKaydi.terms_version,
       privacyNoticeVersion: magazaKaydi.privacy_notice_version,
     },

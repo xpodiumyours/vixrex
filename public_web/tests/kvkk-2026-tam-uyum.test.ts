@@ -172,7 +172,7 @@ describe("2026 KVKK ve ETK tam uyum davranis testleri", () => {
     expect(privacyHtml).toContain('href="/kvkk-basvuru-formu"');
     expect(privacyHtml).toContain('href="/cerez-politikasi"');
     expect(islemRehberiHtml).toContain("İşlem Rehberi ve Ön Bilgilendirme");
-    expect(islemRehberiHtml).toContain("1295 TL");
+    expect(islemRehberiHtml).toContain("1990 TL");
     expect(islemRehberiHtml).toContain("Rafta Ayırtma Sepeti");
     expect(islemRehberiHtml).not.toContain("Adıma Ayırtma Sepeti (2 Saat)");
 
