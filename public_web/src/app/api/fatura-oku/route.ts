@@ -277,9 +277,9 @@ export async function POST(request: NextRequest) {
     const aylikEngel = await kotaDenetle(
       admin,
       `fatura_oku_premium_30gun:${ownerSlug}`,
-      40,
+      10,
       2_592_000,
-      (sn) => `30 günlük fatura okuma sınırına ulaştın (40 fatura/30 gün). ${sn} saniye sonra tekrar deneyebilirsin.`,
+      (sn) => `30 günlük fatura okuma sınırına ulaştın (10 fatura/30 gün). ${sn} saniye sonra tekrar deneyebilirsin.`,
     );
     if (aylikEngel) return oturumCereziniEkle(aylikEngel, yeniOturumCerez);
   }

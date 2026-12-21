@@ -689,7 +689,7 @@ describe("fatura-oku kota vanasi", () => {
     expect(mocks.faturayiArkaPlanaGonder).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
       p_client_key: "fatura_oku_premium_30gun:ornek-vitrin",
-      p_max_requests: 40,
+      p_max_requests: 10,
       p_window_seconds: 2_592_000,
     }));
   });
@@ -704,7 +704,7 @@ describe("fatura-oku kota vanasi", () => {
       p_window_seconds: 86_400,
     }));
     expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
-      p_max_requests: 40,
+      p_max_requests: 10,
       p_window_seconds: 2_592_000,
     }));
   });
