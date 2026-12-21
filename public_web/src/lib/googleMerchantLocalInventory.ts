@@ -1,6 +1,7 @@
 import { createHash, createSign } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildSiteUrl } from "./siteUrl";
+import { cozMagazaPaketDurumu, type MagazaPaketGirdisi } from "./magazaPaketDurumu";
 import { normalizeProductMetadata, normalizeProductVariants } from "./productRichData";
 import { normalizeGoogleGtin, parseProductPriceAmount } from "./productStructuredData";
 
@@ -944,12 +945,22 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
     is_published?: boolean | null;
     is_demo?: boolean | null;
     google_store_code?: string | null;
+    created_at?: string | null;
+    premium_expires_at?: string | null;
+    plan_tier?: string | null;
   };
   products: ReadonlyArray<MerchantProductRowLike>;
   env?: NodeJS.ProcessEnv;
 }): Promise<{ attempted: number; synced: number }> {
   const env = args.env ?? process.env;
   if (args.store.is_published !== true || args.store.is_demo === true) {
+    return { attempted: 0, synced: 0 };
+  }
+  const paketTanimliMi =
+    args.store.plan_tier !== undefined ||
+    args.store.premium_expires_at !== undefined ||
+    args.store.created_at !== undefined;
+  if (paketTanimliMi && !cozMagazaPaketDurumu(args.store).kotalar.googleMerchant) {
     return { attempted: 0, synced: 0 };
   }
   if (!hasGoogleMerchantCredentialsFromEnv(env)) {
@@ -1012,7 +1023,9 @@ export async function syncStorePublishedCatalogToMerchant(
   const [{ data: store }, { data: products }] = await Promise.all([
     admin
       .from("stores")
-      .select("id, slug, is_published, is_demo, google_store_code")
+      .select(
+        "id, slug, is_published, is_demo, google_store_code, created_at, premium_expires_at, plan_tier",
+      )
       .eq("id", storeId)
       .maybeSingle(),
     admin
@@ -1029,14 +1042,24 @@ export async function syncStorePublishedCatalogToMerchant(
     return { attempted: 0, synced: 0 };
   }
 
+  const storeKaydi = store as {
+    id: string;
+    slug: string;
+    is_published?: boolean | null;
+    is_demo?: boolean | null;
+    google_store_code?: string | null;
+    created_at?: string | null;
+    premium_expires_at?: string | null;
+    plan_tier?: string | null;
+  };
+  const paketBelirliMi =
+    storeKaydi.premium_expires_at !== undefined || storeKaydi.plan_tier !== undefined;
+  if (paketBelirliMi && !cozMagazaPaketDurumu(storeKaydi).kotalar.googleMerchant) {
+    return { attempted: 0, synced: 0 };
+  }
+
   return syncPublishedProductsToMerchantFromEnv({
-    store: store as {
-      id: string;
-      slug: string;
-      is_published?: boolean | null;
-      is_demo?: boolean | null;
-      google_store_code?: string | null;
-    },
+    store: storeKaydi,
     products: products as MerchantProductRowLike[],
     env,
   });
@@ -1403,6 +1426,52 @@ export async function ensureMerchantGbpAndOmnichannelV1(args: {
   return { gbpLinked, omnichannelConfigured };
 }
 
+function paketAlanlariTanimliMi(magaza: MagazaPaketGirdisi): boolean {
+  return (
+    magaza.created_at !== undefined ||
+    magaza.premium_expires_at !== undefined ||
+    magaza.plan_tier !== undefined
+  );
+}
+
+function paketAlanlariniEsle(satir: Record<string, unknown>): MagazaPaketGirdisi {
+  const paket: MagazaPaketGirdisi = {};
+  if (satir.created_at !== undefined) {
+    paket.created_at = typeof satir.created_at === "string" ? satir.created_at : null;
+  }
+  if (satir.premium_expires_at !== undefined) {
+    paket.premium_expires_at =
+      typeof satir.premium_expires_at === "string" ? satir.premium_expires_at : null;
+  }
+  if (satir.plan_tier !== undefined) {
+    paket.plan_tier = typeof satir.plan_tier === "string" ? satir.plan_tier : null;
+  }
+  return paket;
+}
+
+async function magazaPaketAlanlariniOku(
+  admin: SupabaseClient | null | undefined,
+  storeId: string,
+): Promise<MagazaPaketGirdisi | null> {
+  if (!admin || !storeId) return null;
+  const sorgula = async (kolonlar: string): Promise<MagazaPaketGirdisi | null> => {
+    try {
+      const { data, error } = await admin
+        .from("stores")
+        .select(kolonlar)
+        .eq("id", storeId)
+        .maybeSingle();
+      if (error || !data || typeof data !== "object") return null;
+      return paketAlanlariniEsle(data as Record<string, unknown>);
+    } catch {
+      return null;
+    }
+  };
+  const tamPaket = await sorgula("created_at, premium_expires_at, plan_tier");
+  if (tamPaket && paketAlanlariTanimliMi(tamPaket)) return tamPaket;
+  return sorgula("created_at, premium_expires_at");
+}
+
 export async function onboardAndSyncMerchantOnGoogleConnect(args: {
   admin?: SupabaseClient | null;
   store: {
@@ -1412,6 +1481,9 @@ export async function onboardAndSyncMerchantOnGoogleConnect(args: {
     is_published?: boolean | null;
     is_demo?: boolean | null;
     google_store_code?: string | null;
+    created_at?: string | null;
+    premium_expires_at?: string | null;
+    plan_tier?: string | null;
   };
   providerToken?: string | null;
   userEmail?: string | null;
@@ -1548,7 +1620,14 @@ export async function onboardAndSyncMerchantOnGoogleConnect(args: {
 
   let attempted = 0;
   let synced = 0;
-  if (args.store.is_published === true && dataSourceName) {
+  const paketGirdisi = paketAlanlariTanimliMi(args.store)
+    ? args.store
+    : await magazaPaketAlanlariniOku(args.admin, args.store.id);
+  const merchantSenkronuAcik =
+    paketGirdisi === null ||
+    !paketAlanlariTanimliMi(paketGirdisi) ||
+    cozMagazaPaketDurumu(paketGirdisi).kotalar.googleMerchant;
+  if (merchantSenkronuAcik && args.store.is_published === true && dataSourceName) {
     let catalogRows: ReadonlyArray<MerchantProductRowLike> = args.products ?? [];
     if (!args.products && args.admin) {
       const { data: rows } = await args.admin

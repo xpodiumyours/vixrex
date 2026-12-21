@@ -9,18 +9,36 @@ import {
   tazelemeGerektirenler,
   type VitrinOzeti,
 } from "@/lib/blogAsistan";
+import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 
 export const dynamic = "force-dynamic";
 
 const VITRIN_ALANLARI =
-  "id,slug,name,kategori,business_type,province_name,district_name,address,working_hours,whatsapp,premium_expires_at";
+  "id,slug,name,kategori,business_type,province_name,district_name,address,working_hours,whatsapp,created_at,premium_expires_at,plan_tier";
 
-type VitrinOzetiPremium = VitrinOzeti & { premiumExpiresAt: string | null };
+type VitrinOzetiPremium = VitrinOzeti & {
+  premiumExpiresAt: string | null;
+  createdAt: string | null | undefined;
+  planTier: string | null | undefined;
+};
+
+type VitrinSonucu =
+  | { durum: "tamam"; vitrin: VitrinOzetiPremium }
+  | { durum: "yok" }
+  | { durum: "hata" };
+
+function paketDurumu(vitrin: VitrinOzetiPremium) {
+  return cozMagazaPaketDurumu({
+    created_at: vitrin.createdAt,
+    premium_expires_at: vitrin.premiumExpiresAt,
+    plan_tier: vitrin.planTier,
+  });
+}
 
 async function vitrinOzeti(
   admin: ReturnType<typeof getSupabaseAdmin>,
   slug: string
-): Promise<VitrinOzetiPremium | null> {
+): Promise<VitrinSonucu> {
   const { data, error } = await admin
     .from("stores")
     .select(VITRIN_ALANLARI)
@@ -29,9 +47,9 @@ async function vitrinOzeti(
 
   if (error) {
     console.error("[articles-assistant] store read failed:", error.message);
-    return null;
+    return { durum: "hata" };
   }
-  if (!data) return null;
+  if (!data) return { durum: "yok" };
 
   const { data: urunler, error: urunHatasi } = await admin
     .from("products")
@@ -54,40 +72,41 @@ async function vitrinOzeti(
   const premiumExpiresAt = typeof (data as { premium_expires_at?: unknown }).premium_expires_at === "string"
     ? ((data as { premium_expires_at: string }).premium_expires_at)
     : null;
+  const createdAt = (data as { created_at?: string | null }).created_at;
+  const planTier = (data as { plan_tier?: string | null }).plan_tier;
 
   return {
-    slug: data.slug ?? slug,
-    ad: data.name ?? "",
-    kategori: data.kategori ?? data.business_type ?? "",
-    il: data.province_name ?? "",
-    ilce: data.district_name ?? "",
-    adres: data.address ?? "",
-    calismaSaatleri: data.working_hours ?? "",
-    whatsapp: data.whatsapp ?? "",
-    premiumExpiresAt,
-    urunler: urunSatirlari
-      .map((urun) => urun.name ?? "")
-      .filter((ad) => ad.trim().length > 0),
-    urunBaglantilari: urunSatirlari
-      .filter(
-        (urun) =>
-          typeof urun.name === "string" &&
-          urun.name.trim().length > 0 &&
-          typeof urun.slug === "string" &&
-          urun.slug.trim().length > 0,
-      )
-      .map((urun) => ({
-        ad: urun.name!.trim(),
-        slug: urun.slug!.trim(),
-        marka: typeof urun.brand === "string" ? urun.brand.trim() : null,
-      })),
+    durum: "tamam",
+    vitrin: {
+      slug: data.slug ?? slug,
+      ad: data.name ?? "",
+      kategori: data.kategori ?? data.business_type ?? "",
+      il: data.province_name ?? "",
+      ilce: data.district_name ?? "",
+      adres: data.address ?? "",
+      calismaSaatleri: data.working_hours ?? "",
+      whatsapp: data.whatsapp ?? "",
+      premiumExpiresAt,
+      createdAt,
+      planTier,
+      urunler: urunSatirlari
+        .map((urun) => urun.name ?? "")
+        .filter((ad) => ad.trim().length > 0),
+      urunBaglantilari: urunSatirlari
+        .filter(
+          (urun) =>
+            typeof urun.name === "string" &&
+            urun.name.trim().length > 0 &&
+            typeof urun.slug === "string" &&
+            urun.slug.trim().length > 0,
+        )
+        .map((urun) => ({
+          ad: urun.name!.trim(),
+          slug: urun.slug!.trim(),
+          marka: typeof urun.brand === "string" ? urun.brand.trim() : null,
+        })),
+    },
   };
-}
-
-function premiumAktifMi(premiumExpiresAt: string | null): boolean {
-  if (!premiumExpiresAt) return false;
-  const ms = Date.parse(premiumExpiresAt);
-  return Number.isFinite(ms) && ms > Date.now();
 }
 
 async function kotaTuket(
@@ -131,20 +150,42 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ hata: auth.error }, { status: 401 });
   }
 
-  const admin = getSupabaseAdmin();
-  const vitrin = await vitrinOzeti(admin, slug);
-  if (!vitrin) {
-    return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
+  let admin: ReturnType<typeof getSupabaseAdmin>;
+  try {
+    admin = getSupabaseAdmin();
+  } catch {
+    return NextResponse.json(
+      { hata: "Servis şu an kullanılamıyor." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
   }
 
-  if (!premiumAktifMi(vitrin.premiumExpiresAt)) {
+  const vitrinSonucu = await vitrinOzeti(admin, slug);
+  if (vitrinSonucu.durum === "hata") {
+    return NextResponse.json(
+      { hata: "Servis şu an kullanılamıyor." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+  if (vitrinSonucu.durum === "yok") {
+    return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
+  }
+  const vitrin = vitrinSonucu.vitrin;
+  const paket = paketDurumu(vitrin);
+
+  if (!paket.ucretliAktif || paket.kotalar.blogYazisi <= 0) {
     return NextResponse.json(
       { hata: "Yazı asistanı yalnızca aktif üyelikte kullanılabilir. Devam etmek için üyeliğini aktifleştirebilirsin." },
       { status: 403 },
     );
   }
 
-  const konuKotasi = await kotaTuket(admin, `articles_assistant_get:1d:${slug}`, 3, 86_400);
+  const konuKotasi = await kotaTuket(
+    admin,
+    `articles_assistant_get:1d:${slug}`,
+    paket.kotalar.blogOneriGunluk,
+    86_400,
+  );
   if (konuKotasi.hata) {
     return NextResponse.json(
       { hata: "Yoğunluk nedeniyle şu an konu önerisi üretilemiyor. Lütfen biraz sonra tekrar dene." },
@@ -153,7 +194,7 @@ export async function GET(request: NextRequest) {
   }
   if (!konuKotasi.izin) {
     return NextResponse.json(
-      { hata: "Günlük konu önerisi sınırına ulaştın (3/gün). Yarın tekrar deneyebilirsin." },
+      { hata: `Günlük konu önerisi sınırına ulaştın (${paket.kotalar.blogOneriGunluk}/gün). Yarın tekrar deneyebilirsin.` },
       { status: 429, headers: { "Retry-After": "60" } },
     );
   }
@@ -219,12 +260,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const vitrin = await vitrinOzeti(admin, slug);
-  if (!vitrin) {
+  const vitrinSonucu = await vitrinOzeti(admin, slug);
+  if (vitrinSonucu.durum === "hata") {
+    return NextResponse.json(
+      { hata: "Servis şu an kullanılamıyor." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+  if (vitrinSonucu.durum === "yok") {
     return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
   }
+  const vitrin = vitrinSonucu.vitrin;
+  const paket = paketDurumu(vitrin);
 
-  if (!premiumAktifMi(vitrin.premiumExpiresAt)) {
+  if (!paket.ucretliAktif || paket.kotalar.blogYazisi <= 0) {
     return NextResponse.json(
       { hata: "Yazı asistanı yalnızca aktif üyelikte kullanılabilir. Devam etmek için üyeliğini aktifleştirebilirsin." },
       { status: 403 },
@@ -245,7 +294,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const aylikKota = await kotaTuket(admin, `articles_assistant_post:30d:${slug}`, 8, 2_592_000);
+  const aylikKota = await kotaTuket(
+    admin,
+    `articles_assistant_post:30d:${slug}`,
+    paket.kotalar.blogYazisi,
+    2_592_000,
+  );
   if (aylikKota.hata) {
     return NextResponse.json(
       { hata: "Yoğunluk nedeniyle şu an taslak üretilemiyor." },
@@ -254,7 +308,7 @@ export async function POST(request: NextRequest) {
   }
   if (!aylikKota.izin) {
     return NextResponse.json(
-      { hata: "30 günlük yazı üretim sınırına ulaştın (8/30 gün). Daha sonra tekrar deneyebilirsin." },
+      { hata: `30 günlük yazı üretim sınırına ulaştın (${paket.kotalar.blogYazisi}/30 gün). Daha sonra tekrar deneyebilirsin.` },
       { status: 429, headers: { "Retry-After": "60" } },
     );
   }

@@ -8,6 +8,7 @@ import {
   syncStorePublishedCatalogToMerchant,
 } from "@/lib/googleMerchantLocalInventory";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import { AKTIF_BUSINESS_CATEGORIES } from "@/lib/businessCategories";
 import {
@@ -1752,7 +1753,7 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
   const { data: magaza, error: magazaHatasi } = await admin
     .from("stores")
     .select(
-      "id, is_published, is_demo, premium_expires_at, faq_items, district_name",
+      "id, is_published, is_demo, created_at, premium_expires_at, plan_tier, faq_items, district_name",
     )
     .eq("id", storeId)
     .maybeSingle();
@@ -1761,13 +1762,25 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
   const magazaKaydi = magaza as {
     is_published?: unknown;
     is_demo?: unknown;
+    created_at?: string | null;
     premium_expires_at?: unknown;
+    plan_tier?: string | null;
     faq_items?: unknown;
     district_name?: unknown;
   };
   if (magazaKaydi.is_published !== true || magazaKaydi.is_demo === true) {
     return null;
   }
+
+  const paket = cozMagazaPaketDurumu({
+    created_at: magazaKaydi.created_at,
+    premium_expires_at:
+      typeof magazaKaydi.premium_expires_at === "string"
+        ? magazaKaydi.premium_expires_at
+        : null,
+    plan_tier: magazaKaydi.plan_tier,
+  });
+  if (paket.pasifKartvizit) return null;
 
   if (
     secenekler.syncFullMerchantCatalog === true &&
@@ -1778,9 +1791,7 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
     } catch {}
   }
 
-  const premiumBitisHam = magazaKaydi.premium_expires_at;
-  const premiumBitisMs = typeof premiumBitisHam === "string" ? Date.parse(premiumBitisHam) : NaN;
-  const premiumAktif = Number.isFinite(premiumBitisMs) && premiumBitisMs > Date.now();
+  const premiumAktif = paket.ucretliAktif;
 
   const izinVarMi = async (
     istemciAnahtari: string,
@@ -1815,10 +1826,22 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
     if (otoSssVar) return null;
   }
 
-  const kotaKontrolu = async (): Promise<boolean> =>
-    premiumAktif
-      ? izinVarMi(`vitrin_seo_oto_gunluk:${storeId}`, 1, 86_400)
-      : izinVarMi(`vitrin_seo_oto_ucretsiz_ilk:${storeId}`, 1, 86_400);
+  const kotaKontrolu = async (): Promise<boolean> => {
+    if (!premiumAktif) {
+      return izinVarMi(`vitrin_seo_oto_ucretsiz_ilk:${storeId}`, 1, 86_400);
+    }
+    const gunlukIzin = await izinVarMi(
+      `vitrin_seo_oto_gunluk:${storeId}`,
+      1,
+      86_400,
+    );
+    if (!gunlukIzin) return false;
+    return izinVarMi(
+      `vitrin_seo_oto_30gun:${storeId}`,
+      paket.kotalar.seoYenileme,
+      2_592_000,
+    );
+  };
 
   const sonuc = await vitrinGoogleSeoPriziniCalistir(admin, storeId, {
     fetcher: secenekler.fetcher,
