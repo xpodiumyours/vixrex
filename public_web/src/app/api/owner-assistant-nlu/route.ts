@@ -13,6 +13,7 @@ import {
   vixrexYasalVeyaYayinEngeliMi,
 } from "@/lib/vixrexAsistanKalkan";
 import { cozVixrexAsistanMesaji } from "@/lib/vixrexAsistanPriz";
+import { okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 
 export const dynamic = "force-dynamic";
 
@@ -222,6 +223,64 @@ export async function POST(request: NextRequest) {
         },
       ),
     );
+  }
+
+  let paketDurumu: Awaited<ReturnType<typeof okuMagazaPaketDurumu>> | null = null;
+  if (typeof (admin as { from?: unknown }).from === "function") {
+    try {
+      paketDurumu = await okuMagazaPaketDurumu(admin, { storeId: yetki.storeId });
+    } catch {
+      return yanitSarmala(
+        NextResponse.json(
+          {
+            tamam: false,
+            kod: "ASISTAN_PAKET_DOGRULANAMADI",
+            hata: "Mağaza paketi şu an doğrulanamıyor, lütfen biraz sonra tekrar deneyin.",
+          },
+          { status: 503, headers: { "Retry-After": "60" } },
+        ),
+      );
+    }
+  }
+
+  if (paketDurumu) {
+    if (paketDurumu.pasifKartvizit || paketDurumu.kotalar.asistanMesaj <= 0) {
+      return yanitSarmala(
+        NextResponse.json(
+          {
+            tamam: false,
+            kod: "ASISTAN_PAKET_GEREKLI",
+            hata: "Mağaza Asistanı ile düzenleme hakkınız doldu. Devam etmek için mağaza paketinizi seçin.",
+          },
+          { status: 429 },
+        ),
+      );
+    }
+
+    const aylikKota = await tuketAsistanKotasi(
+      admin,
+      `owner_nlu:30d:${yetki.storeId}`,
+      paketDurumu.kotalar.asistanMesaj,
+      2_592_000,
+    );
+    if (!aylikKota.allowed) {
+      return yanitSarmala(
+        NextResponse.json(
+          {
+            tamam: false,
+            kod: "ASISTAN_AYLIK_KOTA_DOLDU",
+            hata:
+              aylikKota.status === 429
+                ? "30 günlük asistan mesaj hakkınız doldu. Devam etmek için mağaza paketinizi yükseltin."
+                : "Yoğunluk nedeniyle şu an yanıt verilemiyor. Lütfen biraz sonra tekrar dene.",
+          },
+          {
+            status: aylikKota.status,
+            headers: { "Retry-After": String(aylikKota.retryAfter) },
+          },
+        ),
+      );
+    }
   }
 
   const sonuc = await cozVixrexAsistanMesaji({

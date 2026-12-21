@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { fingerprintClient, getClientIp } from "@/lib/rentDemoSecurity";
 import { verifyRecaptchaToken } from "@/lib/recaptchaServer";
+import { okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 
 // V-21 (attack-vectors.md, 2026-08-18): BookingWizardClient.tsx reCAPTCHA
 // fişini alıp yalnız console.log ediyordu, create_appointment_request
@@ -93,6 +94,44 @@ async function checkProductHoldRateLimit(
   }
 }
 
+type RaftaAyirtDurumu = "acik" | "kapali" | "olculemedi";
+
+async function raftaAyirtPaketiDurumu(
+  admin: AdminClient,
+  storeSlug: string,
+): Promise<RaftaAyirtDurumu> {
+  if (typeof (admin as { from?: unknown }).from !== "function" || !storeSlug) return "acik";
+  try {
+    const durum = await okuMagazaPaketDurumu(admin, { slug: storeSlug });
+    return durum.kotalar.raftaAyirt ? "acik" : "kapali";
+  } catch {
+    return "olculemedi";
+  }
+}
+
+const RAFTA_AYIRT_KAPALI_YANITI = () =>
+  NextResponse.json(
+    {
+      error: {
+        code: "HOLD_STORE_INACTIVE",
+        message:
+          "Bu mağazada ürün ayırtma şu an kapalı. Mağaza paketinizi seçtikten sonra tekrar deneyebilirsiniz.",
+      },
+    },
+    { status: 403 },
+  );
+
+const RAFTA_AYIRT_DOGRULANAMADI_YANITI = () =>
+  NextResponse.json(
+    {
+      error: {
+        code: "HOLD_STORE_LOOKUP_FAILED",
+        message: "Mağaza durumu şu an doğrulanamıyor. Lütfen biraz sonra tekrar deneyin.",
+      },
+    },
+    { status: 503, headers: { "Retry-After": "60" } },
+  );
+
 function normalizeBatchItems(
   raw: unknown,
 ): Array<{ productSlug: string; variantKey: string | null; quantity: number }> | null {
@@ -179,6 +218,10 @@ export async function POST(request: Request) {
 
     const gate = await checkProductHoldRateLimit(request);
     if ("response" in gate) return gate.response;
+
+    const raftaDurumu = await raftaAyirtPaketiDurumu(gate.admin, storeSlug);
+    if (raftaDurumu === "olculemedi") return RAFTA_AYIRT_DOGRULANAMADI_YANITI();
+    if (raftaDurumu === "kapali") return RAFTA_AYIRT_KAPALI_YANITI();
 
     const holds: Array<{
       productSlug: string;
@@ -269,6 +312,10 @@ export async function POST(request: Request) {
 
     const gate = await checkProductHoldRateLimit(request);
     if ("response" in gate) return gate.response;
+
+    const raftaDurumu = await raftaAyirtPaketiDurumu(gate.admin, storeSlug);
+    if (raftaDurumu === "olculemedi") return RAFTA_AYIRT_DOGRULANAMADI_YANITI();
+    if (raftaDurumu === "kapali") return RAFTA_AYIRT_KAPALI_YANITI();
 
     const { data, error } = await gate.admin.rpc("create_product_hold", {
       p_store_slug: storeSlug,

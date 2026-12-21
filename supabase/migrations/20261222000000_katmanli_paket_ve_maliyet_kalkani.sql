@@ -24,6 +24,14 @@ alter table public.stores
   add constraint stores_extra_invoice_line_credits_check
   check (extra_invoice_line_credits >= 0);
 
+alter table public.invoice_jobs
+  add column if not exists extra_lines_charged integer not null default 0;
+
+alter table public.invoice_jobs drop constraint if exists invoice_jobs_extra_lines_charged_check;
+alter table public.invoice_jobs
+  add constraint invoice_jobs_extra_lines_charged_check
+  check (extra_lines_charged >= 0);
+
 update public.stores
 set plan_tier = 'buyuyen_magaza'
 where premium_expires_at is not null
@@ -297,5 +305,28 @@ $$;
 
 revoke all on function public.record_premium_payment(text, text, integer, text) from public, anon, authenticated;
 grant execute on function public.record_premium_payment(text, text, integer, text) to service_role;
+
+create or replace function public.consume_store_extra_invoice_credit(
+  p_store_id uuid,
+  p_adet integer default 0,
+  p_satir integer default 0
+)
+returns table(extra_invoice_credits integer, extra_invoice_line_credits integer)
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  return query
+  update public.stores s
+  set extra_invoice_credits = pg_catalog.greatest(0, s.extra_invoice_credits - pg_catalog.greatest(0, coalesce(p_adet, 0))),
+      extra_invoice_line_credits = pg_catalog.greatest(0, s.extra_invoice_line_credits - pg_catalog.greatest(0, coalesce(p_satir, 0)))
+  where s.id = p_store_id
+  returning s.extra_invoice_credits, s.extra_invoice_line_credits;
+end;
+$$;
+
+revoke all on function public.consume_store_extra_invoice_credit(uuid, integer, integer) from public, anon, authenticated;
+grant execute on function public.consume_store_extra_invoice_credit(uuid, integer, integer) to service_role;
 
 notify pgrst, 'reload schema';
