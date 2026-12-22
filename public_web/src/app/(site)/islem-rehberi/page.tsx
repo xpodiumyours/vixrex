@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AYLIK_PREMIUM_FIYAT } from "@/lib/fiyatlandirma";
+import { AYLIK_PREMIUM_FIYAT, EK_FATURA_PAKET_LISTESI, KATMAN_SOZLESMELERI, LANSMAN_INDIRIM_YUZDESI, UCRETLI_PAKET_LISTESI, kurusTLMetni } from "@/lib/fiyatlandirma";
 import { kunyeSatirlari } from "@/lib/resmiKunye";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ const SOZLESME_ADIMLARI = [
   },
   {
     adim: "3. Plan Özeti ve Sözleşme Şartlarının Onayı",
-    detay: `Aylık abonelik bedeli (${AYLIK_PREMIUM_FIYAT}, tüm vergiler dâhil, %0 satış komisyonu), abonelik kapsamı ve Kullanım Şartları açıkça ekranda gösterilir. İşletme sahibi onayı vermeden ödeme ekranı başlatılmaz.`,
+    detay: `Seçilen paketin adı, aylık veya yıllık bedeli (${AYLIK_PREMIUM_FIYAT}'den başlayan %50 Kurucu Lansman fiyatları, tüm vergiler dâhil, %0 satış komisyonu), abonelik kapsamı ve Kullanım Şartları açıkça ekranda gösterilir. İşletme sahibi onayı vermeden ödeme ekranı başlatılmaz.`,
   },
   {
     adim: "4. Lisanslı Ödeme Kuruluşu Üzerinden Güvenli Tahsilat",
@@ -161,7 +161,50 @@ export default function IslemRehberiPage() {
           </p>
 
           <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">
-            6. Gizlilik, İptal/Fesih ve Uyuşmazlık Çözümü
+            6. Abonelik Paketleri, 14 Gün Deneme ve Sezonluk Ek Fatura Paketleri
+          </h2>
+          <p className="mt-3 text-[14px] leading-relaxed text-lp-muted">
+            Yeni mağaza {KATMAN_SOZLESMELERI.tanisma.denemeGun ?? 14} gün kartsız
+            denemeyle başlar. Süre sonunda veriler silinmez; mağaza{" "}
+            {KATMAN_SOZLESMELERI.pasif_kartvizit.kotalar.aktifUrun} ürünlük Temel
+            Dijital Kartvizit ile yayında kalır. Aşağıdaki üç abonelik paketi %
+            {LANSMAN_INDIRIM_YUZDESI} Kurucu Lansman indirimiyle sunulur ve tüm
+            paketlerde satış komisyonu %0&apos;dır.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {UCRETLI_PAKET_LISTESI.map((katman) => (
+              <div key={katman.kod} className="rounded-2xl border border-lp-border bg-lp-surface px-5 py-4">
+                <p className="text-[15px] font-black text-lp-text">{katman.ad}</p>
+                {katman.aciklama ? (
+                  <p className="mt-1 text-[13px] leading-relaxed text-lp-muted">{katman.aciklama}</p>
+                ) : null}
+                <p className="mt-3 text-[12px] font-bold text-lp-muted line-through">
+                  Liste: {kurusTLMetni(katman.listeAylikKurus)} / ay · {kurusTLMetni(katman.listeYillikKurus)} / yıl
+                </p>
+                <p className="mt-1 text-[15px] font-black text-lp-primary">
+                  Lansman: {kurusTLMetni(katman.lansmanAylikKurus)} / ay · {kurusTLMetni(katman.lansmanYillikKurus)} / yıl
+                </p>
+                <p className="mt-2 text-[13px] leading-relaxed text-lp-muted">
+                  {katman.kotalar.faturaAdet} fatura okuma · {katman.kotalar.faturaSatir} ürün satırı ·{" "}
+                  {katman.kotalar.aktifUrun} yayındaki ürün · {katman.kotalar.blogYazisi} mağaza rehber
+                  yazısı · {katman.kotalar.asistanMesaj} mağaza asistanı düzenlemesi
+                </p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-[14px] font-black text-lp-text">Sezonluk Ek Fatura Paketleri</p>
+          <ul className="mt-2 space-y-2 text-[14px] leading-relaxed text-lp-muted">
+            {EK_FATURA_PAKET_LISTESI.map((ekPaket) => (
+              <li key={ekPaket.kod} className="rounded-2xl border border-lp-border bg-lp-surface px-5 py-3">
+                <strong className="text-lp-text">{ekPaket.ad}:</strong>{" "}
+                <span className="line-through">{kurusTLMetni(ekPaket.listeKurus)}</span>{" "}
+                <strong className="text-lp-primary">{kurusTLMetni(ekPaket.lansmanKurus)}</strong>
+              </li>
+            ))}
+          </ul>
+
+          <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">
+            7. Gizlilik, İptal/Fesih ve Uyuşmazlık Çözümü
           </h2>
           <p className="mt-3 text-[14px] leading-relaxed text-lp-muted">
             Kişisel verilerin işlenmesine ve çerez tercihlerine ilişkin kurallar{" "}

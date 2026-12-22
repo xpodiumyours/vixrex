@@ -53,7 +53,12 @@ export async function POST(request: NextRequest) {
 
   const slug = typeof govde.slug === "string" ? govde.slug.trim() : "";
 
-  if (!slug) {
+  const authHeader = request.headers.get("authorization") ?? "";
+  const bearerToken = authHeader.startsWith("Bearer ")
+    ? authHeader.slice("Bearer ".length).trim()
+    : "";
+
+  if (!slug && !bearerToken) {
     return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
   }
 
@@ -82,23 +87,48 @@ export async function POST(request: NextRequest) {
   // Oturum YALNIZ çerezden okunur.
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
-  const ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
-
-  if (!ownerSession) {
-    return NextResponse.json(
-      { hata: HATA_METNI.INVALID_SESSION_TOKEN },
-      { status: 401 }
-    );
-  }
+  const ownerSession = slug ? verifyOwnerSession(ownerSessionCookie, slug) : null;
 
   const admin = getSupabaseAdmin();
-  const { data: magaza, error: magazaHatasi } = await admin
+
+  let storeId = ownerSession?.storeId ?? "";
+  let cozulenSlug = ownerSession?.slug ?? slug;
+  let sahipKullaniciId = "";
+
+  if (!ownerSession) {
+    if (!bearerToken) {
+      return NextResponse.json(
+        { hata: HATA_METNI.INVALID_SESSION_TOKEN },
+        { status: 401 }
+      );
+    }
+    const { data: kullaniciYaniti, error: kullaniciHatasi } =
+      await admin.auth.getUser(bearerToken);
+    const kullanici = kullaniciYaniti?.user;
+    if (kullaniciHatasi || !kullanici || kullanici.is_anonymous) {
+      return NextResponse.json(
+        { hata: HATA_METNI.INVALID_SESSION_TOKEN },
+        { status: 401 }
+      );
+    }
+    sahipKullaniciId = kullanici.id;
+  }
+
+  const magazaSorgusu = admin
     .from("stores")
     .select(
-      "privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash, premium_expires_at, created_at"
-    )
-    .eq("id", ownerSession.storeId)
-    .maybeSingle();
+      "id, slug, privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash, premium_expires_at, created_at, trial_started_at"
+    );
+
+  const { data: magaza, error: magazaHatasi } = ownerSession
+    ? await magazaSorgusu.eq("id", ownerSession.storeId).maybeSingle()
+    : await (slug
+        ? magazaSorgusu.eq("user_id", sahipKullaniciId).eq("slug", slug)
+        : magazaSorgusu
+            .eq("user_id", sahipKullaniciId)
+            .order("created_at", { ascending: true })
+            .limit(1)
+      ).maybeSingle();
 
   if (magazaHatasi) {
     console.error("[paytr/create-link] stores lookup failed:", magazaHatasi.message);
@@ -109,7 +139,25 @@ export async function POST(request: NextRequest) {
   }
 
   if (!magaza) {
-    return NextResponse.json({ hata: HATA_METNI.STORE_NOT_FOUND }, { status: 400 });
+    if (ownerSession) {
+      return NextResponse.json({ hata: HATA_METNI.STORE_NOT_FOUND }, { status: 400 });
+    }
+    return NextResponse.json(
+      { hata: "Bu mağaza bu hesaba bağlı değil.", kod: "STORE_FORBIDDEN" },
+      { status: 403 }
+    );
+  }
+
+  if (!ownerSession) {
+    const magazaKimligi = magaza as { id?: string | null; slug?: string | null };
+    if (!magazaKimligi.id || !magazaKimligi.slug) {
+      return NextResponse.json(
+        { hata: "Bu mağaza bu hesaba bağlı değil.", kod: "STORE_FORBIDDEN" },
+        { status: 403 }
+      );
+    }
+    storeId = magazaKimligi.id;
+    cozulenSlug = magazaKimligi.slug;
   }
 
   const magazaKaydi = magaza as {
@@ -121,6 +169,7 @@ export async function POST(request: NextRequest) {
     terms_hash: string | null;
     premium_expires_at: string | null;
     created_at: string | null;
+    trial_started_at: string | null;
   };
 
   if (
@@ -201,8 +250,10 @@ export async function POST(request: NextRequest) {
     const premiumBitis = magazaKaydi.premium_expires_at
       ? Date.parse(magazaKaydi.premium_expires_at)
       : Number.NaN;
-    const denemeBitis = magazaKaydi.created_at
-      ? Date.parse(magazaKaydi.created_at) + 14 * 24 * 60 * 60 * 1000
+    const denemeBaslangici =
+      magazaKaydi.trial_started_at ?? magazaKaydi.created_at;
+    const denemeBitis = denemeBaslangici
+      ? Date.parse(denemeBaslangici) + 14 * 24 * 60 * 60 * 1000
       : Number.NaN;
     const premiumAktif = Number.isFinite(premiumBitis) && premiumBitis > simdi;
     const denemeAktif = Number.isFinite(denemeBitis) && denemeBitis > simdi;
@@ -235,7 +286,7 @@ export async function POST(request: NextRequest) {
   const { error: siparisHatasi } = await admin.rpc(
     "create_premium_order",
     {
-      p_store_id: ownerSession.storeId,
+      p_store_id: storeId,
       p_callback_id: callbackId,
       p_amount_kurus: plan.tutarKurus,
       p_currency: "TRY",
@@ -294,9 +345,9 @@ export async function POST(request: NextRequest) {
 
   await trafikIzKaydet(request, {
     action: "paytr.order.created",
-    storeId: ownerSession.storeId,
+    storeId,
     ek: {
-      slug,
+      slug: cozulenSlug,
       callbackId,
       planCode: plan.planCode,
       amountKurus: plan.tutarKurus,

@@ -17,11 +17,12 @@ const UCRETLI_KATMANLAR: ReadonlySet<string> = new Set([
 ]);
 
 const TAM_KOLONLAR =
-  "id, slug, created_at, premium_expires_at, plan_tier, billing_cycle, extra_invoice_credits, extra_invoice_line_credits";
+  "id, slug, created_at, trial_started_at, premium_expires_at, plan_tier, billing_cycle, extra_invoice_credits, extra_invoice_line_credits";
 const YEDEK_KOLONLAR = "id, slug, created_at, premium_expires_at";
 
 export interface MagazaPaketGirdisi {
   created_at?: string | null;
+  trial_started_at?: string | null;
   premium_expires_at?: string | null;
   plan_tier?: string | null;
   billing_cycle?: string | null;
@@ -71,7 +72,9 @@ export function cozMagazaPaketDurumu(
   simdiMs = Date.now(),
 ): MagazaPaketDurumu {
   const bitisMs = tarihMs(magaza?.premium_expires_at);
-  const olusmaMs = magaza?.created_at === undefined ? undefined : tarihMs(magaza?.created_at);
+  const denemeBaslangicHam = magaza?.trial_started_at ?? magaza?.created_at;
+  const denemeBaslangicMs =
+    denemeBaslangicHam === undefined ? undefined : tarihMs(denemeBaslangicHam);
 
   let katman: PaketKatmanKodu;
   let ucretliAktif = false;
@@ -87,10 +90,14 @@ export function cozMagazaPaketDurumu(
       simdiMs - bitisMs <= EK_BEKLEME_GUN * GUN_MS
         ? ucretliKatmanKodu(magaza?.plan_tier)
         : "pasif_kartvizit";
-  } else if (magaza?.created_at === undefined) {
+  } else if (denemeBaslangicHam === undefined) {
     katman = "tanisma";
     denemeAktif = true;
-  } else if (olusmaMs === null || olusmaMs === undefined || simdiMs - olusmaMs > DENEME_GUN * GUN_MS) {
+  } else if (
+    denemeBaslangicMs === null ||
+    denemeBaslangicMs === undefined ||
+    simdiMs - denemeBaslangicMs > DENEME_GUN * GUN_MS
+  ) {
     katman = "pasif_kartvizit";
   } else {
     katman = "tanisma";

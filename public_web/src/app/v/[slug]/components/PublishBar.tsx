@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { PREMIUM_ILE_YAYINLA } from "@/lib/fiyatlandirma";
 
 interface Props {
@@ -104,6 +105,15 @@ export function PublishBar({
               Değişiklikleri bırak
             </button>
           )
+        ) : null}
+
+        {premiumGerekli ? (
+          <Link
+            href="/app/hesap"
+            className="whitespace-nowrap rounded-lg border border-[#294D88] bg-[#112448] px-2 py-1 text-[10px] font-bold text-[#D9E7FF] transition hover:border-[#147DFF] hover:text-[#F7FBFF]"
+          >
+            Paketleri İncele
+          </Link>
         ) : null}
 
         {showPublishButton ? (

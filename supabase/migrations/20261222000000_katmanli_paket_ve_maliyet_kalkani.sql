@@ -2,7 +2,8 @@ alter table public.stores
   add column if not exists plan_tier text not null default 'tanisma',
   add column if not exists billing_cycle text not null default 'aylik',
   add column if not exists extra_invoice_credits integer not null default 0,
-  add column if not exists extra_invoice_line_credits integer not null default 0;
+  add column if not exists extra_invoice_line_credits integer not null default 0,
+  add column if not exists trial_started_at timestamptz not null default now();
 
 alter table public.stores drop constraint if exists stores_plan_tier_check;
 alter table public.stores
@@ -41,6 +42,8 @@ where premium_expires_at is not null
 revoke select (plan_tier, billing_cycle, extra_invoice_credits, extra_invoice_line_credits)
   on table public.stores from anon, authenticated;
 
+revoke update (trial_started_at) on public.stores from anon, authenticated;
+
 create or replace function public.owner_forbidden_draft_keys()
 returns text[]
 language sql
@@ -51,7 +54,7 @@ as $$
     'id', 'slug', 'edit_token', 'user_id',
     'is_published', 'status', 'published_at',
     'is_demo', 'is_premium', 'premium_plan', 'premium_expires_at',
-    'version', 'created_at', 'updated_at',
+    'version', 'created_at', 'updated_at', 'trial_started_at',
     'rating_score', 'review_count',
     'is_blog_trusted',
     'location_source', 'location_accuracy_meters', 'location_consent_at',
@@ -92,6 +95,7 @@ begin
        or new.google_store_code is distinct from old.google_store_code
        or new.google_place_id is distinct from old.google_place_id
        or new.plan_tier is distinct from old.plan_tier
+       or new.trial_started_at is distinct from old.trial_started_at
        or new.billing_cycle is distinct from old.billing_cycle
        or new.extra_invoice_credits is distinct from old.extra_invoice_credits
        or new.extra_invoice_line_credits is distinct from old.extra_invoice_line_credits then
