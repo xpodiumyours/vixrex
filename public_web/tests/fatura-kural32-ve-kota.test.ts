@@ -655,7 +655,7 @@ describe("fatura-oku kota vanasi", () => {
     expect(String(govde.hata)).toContain("Günlük");
     expect(mocks.faturayiArkaPlanaGonder).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
-      p_client_key: "fatura_oku_premium_gunluk:ornek-vitrin",
+      p_client_key: "fatura_oku_premium_gunluk:store-1",
       p_max_requests: 5,
       p_window_seconds: 86_400,
     }));
@@ -688,7 +688,7 @@ describe("fatura-oku kota vanasi", () => {
     expect(String(govde.hata)).toContain("30 günlük");
     expect(mocks.faturayiArkaPlanaGonder).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
-      p_client_key: "fatura_oku_premium_30gun:ornek-vitrin",
+      p_client_key: "fatura_oku_premium_30gun:store-1",
       p_max_requests: 10,
       p_window_seconds: 2_592_000,
     }));

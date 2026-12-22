@@ -169,7 +169,7 @@ describe("articles assistant kota vanasi", () => {
     }));
   });
 
-  it("premium vitrinde POST 30 gunluk 8 kota dolunca 429 doner", async () => {
+  it("premium vitrinde POST 30 gunluk 6 kota dolunca 429 doner", async () => {
     const { rpc } = adminKur({ premium_expires_at: "2099-01-01T00:00:00.000Z", rpcIzinleri: [true, false] });
     const cevap = await POST(new NextRequest("http://localhost/api/articles/assistant", {
       method: "POST",
@@ -178,10 +178,10 @@ describe("articles assistant kota vanasi", () => {
     }));
     expect(cevap.status).toBe(429);
     const govde = await cevap.json();
-    expect(String(govde.hata)).toContain("8/30 gün");
+    expect(String(govde.hata)).toContain("6/30 gün");
     expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
       p_client_key: "articles_assistant_post:30d:dukkan",
-      p_max_requests: 8,
+      p_max_requests: 6,
       p_window_seconds: 2_592_000,
     }));
   });
@@ -201,7 +201,7 @@ describe("articles assistant kota vanasi", () => {
       p_window_seconds: 86_400,
     }));
     expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
-      p_max_requests: 8,
+      p_max_requests: 6,
       p_window_seconds: 2_592_000,
     }));
   });

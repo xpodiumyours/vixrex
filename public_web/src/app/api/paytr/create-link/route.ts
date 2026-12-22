@@ -9,9 +9,9 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   paytrCreateLinkPayload,
   paytrEnv,
-  PAYTR_AYLIK_PREMIUM_KRUS,
   PAYTR_LINK_API_URL,
 } from "@/lib/paytr";
+import { odemePlaniniCoz } from "@/lib/fiyatlandirma";
 import { trafikIzKaydet } from "@/lib/trafikIzKaydet";
 
 // "Premium ile yayınla" → PayTR ödeme linki üretir (spec PR #4).
@@ -41,39 +41,94 @@ const HATA_METNI: Record<string, string> = {
 };
 
 export async function POST(request: NextRequest) {
-  let govde: { slug?: unknown };
+  let govde: { slug?: unknown; planCode?: unknown } = {};
   try {
-    govde = await request.json();
+    const hamGovde = await request.json();
+    if (hamGovde && typeof hamGovde === "object" && !Array.isArray(hamGovde)) {
+      govde = hamGovde as { slug?: unknown; planCode?: unknown };
+    }
   } catch {
-    return NextResponse.json({ hata: "Geçersiz istek." }, { status: 400 });
+    govde = {};
   }
 
   const slug = typeof govde.slug === "string" ? govde.slug.trim() : "";
 
-  if (!slug) {
+  const authHeader = request.headers.get("authorization") ?? "";
+  const bearerToken = authHeader.startsWith("Bearer ")
+    ? authHeader.slice("Bearer ".length).trim()
+    : "";
+
+  if (!slug && !bearerToken) {
     return NextResponse.json({ hata: "Vitrin belirtilmedi." }, { status: 400 });
+  }
+
+  if (govde.planCode !== undefined) {
+    if (typeof govde.planCode !== "string" || govde.planCode.trim() === "") {
+      return NextResponse.json(
+        { hata: "Geçersiz paket kodu.", kod: "INVALID_PLAN_CODE" },
+        { status: 400 }
+      );
+    }
+  }
+
+  const planKodu =
+    typeof govde.planCode === "string"
+      ? govde.planCode.trim()
+      : "esnaf_vitrin_aylik";
+  const plan = odemePlaniniCoz(planKodu);
+
+  if (!plan) {
+    return NextResponse.json(
+      { hata: "Geçersiz paket kodu.", kod: "INVALID_PLAN_CODE" },
+      { status: 400 }
+    );
   }
 
   // Oturum YALNIZ çerezden okunur.
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
-  const ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
-
-  if (!ownerSession) {
-    return NextResponse.json(
-      { hata: HATA_METNI.INVALID_SESSION_TOKEN },
-      { status: 401 }
-    );
-  }
+  const ownerSession = slug ? verifyOwnerSession(ownerSessionCookie, slug) : null;
 
   const admin = getSupabaseAdmin();
-  const { data: magaza, error: magazaHatasi } = await admin
+
+  let storeId = ownerSession?.storeId ?? "";
+  let cozulenSlug = ownerSession?.slug ?? slug;
+  let sahipKullaniciId = "";
+
+  if (!ownerSession) {
+    if (!bearerToken) {
+      return NextResponse.json(
+        { hata: HATA_METNI.INVALID_SESSION_TOKEN },
+        { status: 401 }
+      );
+    }
+    const { data: kullaniciYaniti, error: kullaniciHatasi } =
+      await admin.auth.getUser(bearerToken);
+    const kullanici = kullaniciYaniti?.user;
+    if (kullaniciHatasi || !kullanici || kullanici.is_anonymous) {
+      return NextResponse.json(
+        { hata: HATA_METNI.INVALID_SESSION_TOKEN },
+        { status: 401 }
+      );
+    }
+    sahipKullaniciId = kullanici.id;
+  }
+
+  const magazaSorgusu = admin
     .from("stores")
     .select(
-      "privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash"
-    )
-    .eq("id", ownerSession.storeId)
-    .maybeSingle();
+      "id, slug, privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash, premium_expires_at, created_at, trial_started_at"
+    );
+
+  const { data: magaza, error: magazaHatasi } = ownerSession
+    ? await magazaSorgusu.eq("id", ownerSession.storeId).maybeSingle()
+    : await (slug
+        ? magazaSorgusu.eq("user_id", sahipKullaniciId).eq("slug", slug)
+        : magazaSorgusu
+            .eq("user_id", sahipKullaniciId)
+            .order("created_at", { ascending: true })
+            .limit(1)
+      ).maybeSingle();
 
   if (magazaHatasi) {
     console.error("[paytr/create-link] stores lookup failed:", magazaHatasi.message);
@@ -84,7 +139,25 @@ export async function POST(request: NextRequest) {
   }
 
   if (!magaza) {
-    return NextResponse.json({ hata: HATA_METNI.STORE_NOT_FOUND }, { status: 400 });
+    if (ownerSession) {
+      return NextResponse.json({ hata: HATA_METNI.STORE_NOT_FOUND }, { status: 400 });
+    }
+    return NextResponse.json(
+      { hata: "Bu mağaza bu hesaba bağlı değil.", kod: "STORE_FORBIDDEN" },
+      { status: 403 }
+    );
+  }
+
+  if (!ownerSession) {
+    const magazaKimligi = magaza as { id?: string | null; slug?: string | null };
+    if (!magazaKimligi.id || !magazaKimligi.slug) {
+      return NextResponse.json(
+        { hata: "Bu mağaza bu hesaba bağlı değil.", kod: "STORE_FORBIDDEN" },
+        { status: 403 }
+      );
+    }
+    storeId = magazaKimligi.id;
+    cozulenSlug = magazaKimligi.slug;
   }
 
   const magazaKaydi = magaza as {
@@ -94,6 +167,9 @@ export async function POST(request: NextRequest) {
     terms_accepted: boolean | null;
     terms_version: string | null;
     terms_hash: string | null;
+    premium_expires_at: string | null;
+    created_at: string | null;
+    trial_started_at: string | null;
   };
 
   if (
@@ -169,6 +245,30 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (plan.tur === "ek_fatura") {
+    const simdi = Date.now();
+    const premiumBitis = magazaKaydi.premium_expires_at
+      ? Date.parse(magazaKaydi.premium_expires_at)
+      : Number.NaN;
+    const denemeBaslangici =
+      magazaKaydi.trial_started_at ?? magazaKaydi.created_at;
+    const denemeBitis = denemeBaslangici
+      ? Date.parse(denemeBaslangici) + 14 * 24 * 60 * 60 * 1000
+      : Number.NaN;
+    const premiumAktif = Number.isFinite(premiumBitis) && premiumBitis > simdi;
+    const denemeAktif = Number.isFinite(denemeBitis) && denemeBitis > simdi;
+
+    if (!premiumAktif && !denemeAktif) {
+      return NextResponse.json(
+        {
+          hata: "Ek fatura paketi için aktif bir paket veya geçerli deneme süresi gerekir.",
+          kod: "ACTIVE_PLAN_REQUIRED",
+        },
+        { status: 422 }
+      );
+    }
+  }
+
   // PayTR kimlikleri henüz tanımlı değilse dürüstçe söyle — numara Vercel
   // env'ine girilince bu rota hiç değişmeden çalışır.
   const env = paytrEnv();
@@ -186,10 +286,11 @@ export async function POST(request: NextRequest) {
   const { error: siparisHatasi } = await admin.rpc(
     "create_premium_order",
     {
-      p_store_id: ownerSession.storeId,
+      p_store_id: storeId,
       p_callback_id: callbackId,
-      p_amount_kurus: PAYTR_AYLIK_PREMIUM_KRUS,
+      p_amount_kurus: plan.tutarKurus,
       p_currency: "TRY",
+      p_plan_code: plan.planCode,
     }
   );
 
@@ -203,7 +304,8 @@ export async function POST(request: NextRequest) {
     merchantId: env.merchantId,
     merchantKey: env.merchantKey,
     merchantSalt: env.merchantSalt,
-    name: "Vixrex Premium — Aylık",
+    productName: plan.sepetBasligi,
+    amountKurus: plan.tutarKurus,
     callbackId,
     callbackLink: `${request.nextUrl.origin}/api/paytr/callback`,
   });
@@ -243,11 +345,12 @@ export async function POST(request: NextRequest) {
 
   await trafikIzKaydet(request, {
     action: "paytr.order.created",
-    storeId: ownerSession.storeId,
+    storeId,
     ek: {
-      slug,
+      slug: cozulenSlug,
       callbackId,
-      amountKurus: PAYTR_AYLIK_PREMIUM_KRUS,
+      planCode: plan.planCode,
+      amountKurus: plan.tutarKurus,
       termsVersion: magazaKaydi.terms_version,
       privacyNoticeVersion: magazaKaydi.privacy_notice_version,
     },

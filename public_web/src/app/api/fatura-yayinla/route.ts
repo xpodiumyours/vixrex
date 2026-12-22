@@ -19,6 +19,7 @@ import { publishInvoiceProduct } from "@/lib/productCoreServer";
 import { tuketicideGorunenler } from "@/lib/vitrinYayinDogrula";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
+import { gorunurUrunKapasitesi, okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -77,7 +78,9 @@ export async function POST(request: NextRequest) {
     storeId = cerezliOturum.storeId;
     const { data: store } = await admin
       .from("stores")
-      .select("id, edit_token")
+      .select(
+        "id, edit_token, created_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
+      )
       .eq("id", cerezliOturum.storeId)
       .single();
     if (!store?.edit_token) {
@@ -97,6 +100,52 @@ export async function POST(request: NextRequest) {
     }
   } else {
     return NextResponse.json({ hata: "Oturumun geçersiz veya süresi dolmuş." }, { status: 401 });
+  }
+
+  const paketDurumu = await okuMagazaPaketDurumu(admin, { storeId }).catch(() => null);
+  if (!paketDurumu) {
+    return NextResponse.json(
+      {
+        hata: "Mağaza paket durumu şu an doğrulanamıyor, lütfen tekrar deneyin.",
+        kod: "PAKET_DOGRULANAMADI",
+      },
+      { status: 503 },
+    );
+  }
+  let yeniYayinSayisi = productIds.length;
+  try {
+    const { data: zatenGorunur } = await admin
+      .from("products")
+      .select("id")
+      .eq("store_id", storeId)
+      .in("id", productIds)
+      .eq("is_visible", true);
+    if (Array.isArray(zatenGorunur)) {
+      yeniYayinSayisi = Math.max(0, productIds.length - zatenGorunur.length);
+    }
+  } catch {
+    yeniYayinSayisi = productIds.length;
+  }
+  const urunKapasitesi = await gorunurUrunKapasitesi(
+    admin,
+    storeId,
+    yeniYayinSayisi,
+    paketDurumu.kotalar.aktifUrun,
+  );
+  if (urunKapasitesi === "dolu") {
+    return NextResponse.json(
+      {
+        hata: `Görünür ürün sınırınıza ulaştınız (${paketDurumu.kotalar.aktifUrun} ürün). Yeni ürün yayınlamak için paketinizi yükseltin.`,
+        kod: "URUN_KAPASITESI_DOLDU",
+      },
+      { status: 422 },
+    );
+  }
+  if (urunKapasitesi === "olculemedi") {
+    return NextResponse.json(
+      { hata: "Ürün kapasitesi denetlenemedi. Lütfen tekrar dene." },
+      { status: 503 },
+    );
   }
 
   const sonuclar: YayinSonucu[] = [];

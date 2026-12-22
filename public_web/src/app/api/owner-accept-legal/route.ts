@@ -2,7 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
-import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
+import {
+  renewOwnerSessionFromBearer,
+  renewOwnerSessionFromGuestDevice,
+  setOwnerSessionCookie,
+} from "@/lib/guestDeviceSession";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { trafikIzKaydet } from "@/lib/trafikIzKaydet";
 
 // Sahip oturumundan yasal onay verir (Vixrex Asistan içinden, üyelik
@@ -81,6 +86,55 @@ export async function POST(request: NextRequest) {
   if (!ownerSession) {
     const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
     if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+    }
+  }
+
+  if (!ownerSession) {
+    const authHeader = request.headers.get("authorization") ?? "";
+    const bearerToken = authHeader.startsWith("Bearer ")
+      ? authHeader.slice("Bearer ".length).trim()
+      : "";
+    if (bearerToken) {
+      const admin = getSupabaseAdmin();
+      const { data: kullaniciYaniti, error: kullaniciHatasi } =
+        await admin.auth.getUser(bearerToken);
+      const kullanici = kullaniciYaniti?.user;
+      if (kullaniciHatasi || !kullanici || kullanici.is_anonymous) {
+        return NextResponse.json(
+          { hata: HATA_METNI.INVALID_SESSION_TOKEN },
+          { status: 401 }
+        );
+      }
+      const { data: magaza, error: magazaHatasi } = await admin
+        .from("stores")
+        .select("id, user_id")
+        .eq("slug", slug)
+        .maybeSingle();
+      if (magazaHatasi) {
+        console.error("[owner-accept-legal] stores lookup failed:", magazaHatasi.message);
+        return NextResponse.json(
+          { hata: "Vitrin doğrulanamadı. Lütfen tekrar dene." },
+          { status: 500 }
+        );
+      }
+      if (!magaza) {
+        return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
+      }
+      if (magaza.user_id !== kullanici.id) {
+        return NextResponse.json(
+          { hata: "Bu vitrin bu hesaba bağlı değil." },
+          { status: 403 }
+        );
+      }
+      const yenilenen = await renewOwnerSessionFromBearer(authHeader, slug);
+      if (!yenilenen) {
+        return NextResponse.json(
+          { hata: HATA_METNI.INVALID_SESSION_TOKEN },
+          { status: 401 }
+        );
+      }
       ownerSession = yenilenen.session;
       yeniOturumCerez = yenilenen.yeniCerez;
     }

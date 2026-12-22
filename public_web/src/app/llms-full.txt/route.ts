@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { buildSiteUrl } from "@/lib/siteUrl";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
@@ -10,6 +11,7 @@ import { asistanGirdisiniKural32Temizle } from "@/lib/vixrexAsistanPriz";
 import { getProductImages, isLikelyUiScreenshotUrl } from "@/lib/products";
 import { yayindakiYazilar } from "@/data/blogYazilari";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 
 export const revalidate = 3600;
 
@@ -32,6 +34,10 @@ interface StoreRow {
   address: string | null;
   is_demo: boolean | null;
   updated_at: string | null;
+  created_at?: string | null;
+  premium_expires_at?: string | null;
+  plan_tier?: string | null;
+  trial_started_at?: string | null;
 }
 
 interface ProductRow {
@@ -65,6 +71,19 @@ interface YerelStokKaydi {
   markaAdi: string;
   storeIds: Set<string>;
   urunSayisi: number;
+}
+
+function magazaPaketiBelirliMi(store: StoreRow): boolean {
+  return store.premium_expires_at !== undefined || store.plan_tier !== undefined;
+}
+
+function magazaPasifKartvizitMi(store: StoreRow): boolean {
+  return magazaPaketiBelirliMi(store) && cozMagazaPaketDurumu(store).pasifKartvizit;
+}
+
+function magazaTamGeoDizineUygunMu(store: StoreRow): boolean {
+  if (!magazaPaketiBelirliMi(store)) return true;
+  return cozMagazaPaketDurumu(store).kotalar.tamGeoDizin;
 }
 
 function temizKonum(deger: string | null | undefined): string {
@@ -200,12 +219,13 @@ async function _getLlmsFullData(): Promise<{
   products: ProductRow[];
   categories: CategoryRow[];
 }> {
+  const supabaseAdmin = getSupabaseAdmin();
   const storeRows = await sayfaliOku<StoreRow>(
     (from, to) =>
-      supabase
+      supabaseAdmin
         .from("stores")
         .select(
-          "id, slug, name, description, kategori, business_type, province_name, district_name, neighborhood_name, address, is_demo, updated_at",
+          "id, slug, name, description, kategori, business_type, province_name, district_name, neighborhood_name, address, is_demo, updated_at, created_at, premium_expires_at, plan_tier, trial_started_at",
         )
         .eq("is_published", true)
         .eq("is_demo", false)
@@ -214,20 +234,26 @@ async function _getLlmsFullData(): Promise<{
   );
 
   const gecerliMagazalar = storeRows.filter(
-    (s) => s.is_demo !== true && !isTestOrDenemeStore(s) && Boolean((s.slug || "").trim()),
+    (s) =>
+      s.is_demo !== true &&
+      !isTestOrDenemeStore(s) &&
+      !magazaPasifKartvizitMi(s) &&
+      Boolean((s.slug || "").trim()),
   );
   if (gecerliMagazalar.length === 0) {
     return { stores: [], products: [], categories: [] };
   }
 
-  const magazaIdleri = gecerliMagazalar.map((s) => s.id);
+  const magazaIdleri = gecerliMagazalar
+    .filter(magazaTamGeoDizineUygunMu)
+    .map((s) => s.id);
   const allProducts: ProductRow[] = [];
 
   for (let i = 0; i < magazaIdleri.length; i += MAGAZA_PARCA_BOYUTU) {
     const magazaIdleriParca = magazaIdleri.slice(i, i + MAGAZA_PARCA_BOYUTU);
     const satirlar = await sayfaliOku<ProductRow>(
       (from, to) =>
-        supabase
+        supabaseAdmin
           .from("products")
           .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, updated_at, is_active, is_visible")
           .in("store_id", magazaIdleriParca)
@@ -249,7 +275,7 @@ async function _getLlmsFullData(): Promise<{
   if (kategoriIdleri.length > 0) {
     for (let i = 0; i < kategoriIdleri.length; i += MAGAZA_PARCA_BOYUTU) {
       const parca = kategoriIdleri.slice(i, i + MAGAZA_PARCA_BOYUTU);
-      const { data: kategoriSatirlari, error: kategoriError } = await supabase
+      const { data: kategoriSatirlari, error: kategoriError } = await supabaseAdmin
         .from("product_categories")
         .select("id, name")
         .in("id", parca);
@@ -275,8 +301,17 @@ const getLlmsFullData = () =>
 
 function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], categories: CategoryRow[]): string {
   const gecerliMagazalar = stores.filter(
-    (s) => s.is_demo !== true && !isTestOrDenemeStore(s) && Boolean((s.slug || "").trim()),
+    (s) =>
+      s.is_demo !== true &&
+      !isTestOrDenemeStore(s) &&
+      !magazaPasifKartvizitMi(s) &&
+      Boolean((s.slug || "").trim()),
   );
+
+  const tamGeoIzni = new Map<string, boolean>();
+  for (const store of gecerliMagazalar) {
+    tamGeoIzni.set(store.id, magazaTamGeoDizineUygunMu(store));
+  }
 
   const kategoriAdlari = new Map<string, string>();
   for (const kategori of categories) {
@@ -289,6 +324,7 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
   for (const product of products) {
     const storeId = String(product.store_id || "").trim();
     if (!storeId) continue;
+    if (tamGeoIzni.get(storeId) === false) continue;
     if (product.is_active === false || product.is_visible === false) continue;
     const liste = urunlerByStore.get(storeId) || [];
     liste.push(product);
@@ -364,7 +400,9 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
     if (konumMetni) detaylar.push(`Konum: ${konumMetni}`);
     if (acikAdres) detaylar.push(`Adres: ${acikAdres}`);
     if (kategori) detaylar.push(`Kategori: ${kategori}`);
-    detaylar.push(`Aktif ürün: ${storeProducts.length}`);
+    if (tamGeoIzni.get(store.id) !== false) {
+      detaylar.push(`Aktif ürün: ${storeProducts.length}`);
+    }
     if (baslicaMarkalar.length > 0) {
       detaylar.push(`Başlıca markalar: ${baslicaMarkalar.join(", ")}`);
     }

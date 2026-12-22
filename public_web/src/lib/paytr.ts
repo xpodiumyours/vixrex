@@ -41,7 +41,7 @@
 
 import { createHmac } from "node:crypto";
 
-import { AYLIK_PREMIUM_KURUS } from "./fiyatlandirma";
+import { AYLIK_PREMIUM_KURUS, ODEME_SEPET_BASLIGI } from "./fiyatlandirma";
 
 export const PAYTR_AYLIK_PREMIUM_KRUS = AYLIK_PREMIUM_KURUS;
 export const PAYTR_LINK_API_URL = "https://www.paytr.com/odeme/api/link/create";
@@ -55,15 +55,29 @@ export interface PaytrCreateLinkInput {
   merchantId: string;
   merchantKey: string;
   merchantSalt: string;
-  name: string;
+  name?: string;
+  productName?: string;
+  amountKurus?: number;
   callbackId: string;
   callbackLink: string;
 }
 
+function paytrUrunAdi(input: PaytrCreateLinkInput): string {
+  return input.productName ?? input.name ?? ODEME_SEPET_BASLIGI;
+}
+
+function paytrTutarKurus(input: PaytrCreateLinkInput): number {
+  if (input.amountKurus === undefined) return PAYTR_AYLIK_PREMIUM_KRUS;
+  if (!Number.isInteger(input.amountKurus) || input.amountKurus <= 0) {
+    throw new Error("INVALID_PAYTR_AMOUNT");
+  }
+  return input.amountKurus;
+}
+
 export function paytrCreateToken(input: PaytrCreateLinkInput): string {
   const raw = [
-    input.name,
-    String(PAYTR_AYLIK_PREMIUM_KRUS),
+    paytrUrunAdi(input),
+    String(paytrTutarKurus(input)),
     PAYTR_CURRENCY,
     PAYTR_MAX_INSTALLMENT,
     PAYTR_LINK_TYPE,
@@ -78,8 +92,8 @@ export function paytrCreateToken(input: PaytrCreateLinkInput): string {
 export function paytrCreateLinkPayload(input: PaytrCreateLinkInput): URLSearchParams {
   const params = new URLSearchParams();
   params.set("merchant_id", input.merchantId);
-  params.set("name", input.name);
-  params.set("price", String(PAYTR_AYLIK_PREMIUM_KRUS));
+  params.set("name", paytrUrunAdi(input));
+  params.set("price", String(paytrTutarKurus(input)));
   params.set("currency", PAYTR_CURRENCY);
   params.set("max_installment", PAYTR_MAX_INSTALLMENT);
   params.set("link_type", PAYTR_LINK_TYPE);

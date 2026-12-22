@@ -30,6 +30,7 @@ import {
 } from "@/lib/faturaKokModel";
 import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
+import { cozMagazaPaketDurumu, gorunurUrunSayisi } from "@/lib/magazaPaketDurumu";
 
 /**
  * Toplu ürün oluşturma API'si.
@@ -229,7 +230,9 @@ export async function POST(request: NextRequest) {
 
   const { data: store } = await admin
     .from("stores")
-    .select("id, edit_token, name")
+    .select(
+      "id, edit_token, name, created_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
+    )
     .eq("id", ownerSession.storeId)
     .single();
 
@@ -237,6 +240,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
   }
   const aktifStore = store;
+  const paketDurumu = cozMagazaPaketDurumu(aktifStore);
+  const mevcutGorunurSayisi = await gorunurUrunSayisi(admin, aktifStore.id);
+  let kalanGorunurSlot = Math.max(
+    0,
+    paketDurumu.kotalar.aktifUrun - (mevcutGorunurSayisi ?? paketDurumu.kotalar.aktifUrun),
+  );
+  const kapasiteSebebi =
+    "Görünür ürün sınırı doldu. Yeni ürün yayınlamak için mağaza paketinizi yükseltin.";
+
+  function gorunurSlotAl(): boolean {
+    if (kalanGorunurSlot > 0) {
+      kalanGorunurSlot -= 1;
+      return true;
+    }
+    return false;
+  }
 
   const sablonOnbellegi = new Map<string, string | null>();
   const lunaKategoriOnbellegi = new Map<string, { id: string; templateKey: string }>();
@@ -403,7 +422,12 @@ export async function POST(request: NextRequest) {
     // veritabanı tetiğiyle (fatura_yayin_kilidi) birebir aynıdır.
     const normalGorunur =
       hazirlik.durum === "hazir" && ham.isVisible !== false;
-    const gorunur = faturaKaynakli ? false : normalGorunur;
+    let gorunur = faturaKaynakli ? false : normalGorunur;
+    let gorunurlukSebebi = "";
+    if (gorunur && !gorunurSlotAl()) {
+      gorunur = false;
+      gorunurlukSebebi = kapasiteSebebi;
+    }
 
     try {
       if (faturaKaynakli && dogrulanmis) {
@@ -454,11 +478,16 @@ export async function POST(request: NextRequest) {
         let sonuc: SatirSonucu = { sira: index, ad: hazirlik.girdi.name, durum: kayitli?.gorunur ? "yayinda" : "taslak", id: olusan.id, kayit: olusan.kayit,
           sebep: kayitli?.gorunur ? undefined : faturaKapisiSebebi({ hazirlik, faturaKaynakli, faturaEksikleri, yayinIstegi }) };
         if (faturaKapisi) {
-          const yayin = await publishInvoiceProduct({ admin, productId: olusan.id, editToken: aktifStore.edit_token });
-          if (yayin.success) {
-            sonuc = { ...sonuc, durum: "yayinda", sebep: undefined };
+          const zatenGorunur = Boolean(kayitli?.gorunur);
+          if (!zatenGorunur && !gorunurSlotAl()) {
+            sonuc = { ...sonuc, sebep: kapasiteSebebi };
           } else {
-            sonuc.sebep = yayin.hata ?? (sonuc.durum === "yayinda" ? "Yayın onayı yenilenemedi." : "Ürün yayınlanamadı; taslak kaydedildi.");
+            const yayin = await publishInvoiceProduct({ admin, productId: olusan.id, editToken: aktifStore.edit_token });
+            if (yayin.success) {
+              sonuc = { ...sonuc, durum: "yayinda", sebep: undefined };
+            } else {
+              sonuc.sebep = yayin.hata ?? (sonuc.durum === "yayinda" ? "Yayın onayı yenilenemedi." : "Ürün yayınlanamadı; taslak kaydedildi.");
+            }
           }
         }
         return sonuc;
@@ -583,32 +612,38 @@ export async function POST(request: NextRequest) {
             ad,
             durum: "taslak",
             id: olusan.id,
-            sebep: faturaKapisiSebebi({
-              hazirlik,
-              faturaKaynakli,
-              faturaEksikleri,
-              yayinIstegi,
-            }),
+            sebep:
+              gorunurlukSebebi ||
+              faturaKapisiSebebi({
+                hazirlik,
+                faturaKaynakli,
+                faturaEksikleri,
+                yayinIstegi,
+              }),
           };
         }
       } else if (faturaKapisi) {
         // Esnaf ayrıca Yayınla dedi ve bilgi kapıları tam: publish RPC'si
         // güncel satırı sunucuda tekrar okuyup görünür yapar.
-        const yayin = await publishInvoiceProduct({
-          admin,
-          productId: olusan.id,
-          editToken: aktifStore.edit_token,
-        });
-        if (yayin.success) {
-          sonuc = { sira: index, ad, durum: "yayinda", id: olusan.id };
+        if (!gorunurSlotAl()) {
+          sonuc = { sira: index, ad, durum: "taslak", id: olusan.id, sebep: kapasiteSebebi };
         } else {
-          sonuc = {
-            sira: index,
-            ad,
-            durum: "taslak",
-            id: olusan.id,
-            sebep: yayin.hata ?? "Ürün yayınlanamadı.",
-          };
+          const yayin = await publishInvoiceProduct({
+            admin,
+            productId: olusan.id,
+            editToken: aktifStore.edit_token,
+          });
+          if (yayin.success) {
+            sonuc = { sira: index, ad, durum: "yayinda", id: olusan.id };
+          } else {
+            sonuc = {
+              sira: index,
+              ad,
+              durum: "taslak",
+              id: olusan.id,
+              sebep: yayin.hata ?? "Ürün yayınlanamadı.",
+            };
+          }
         }
       } else {
         sonuc = {

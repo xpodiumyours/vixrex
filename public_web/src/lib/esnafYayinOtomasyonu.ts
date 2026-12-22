@@ -9,6 +9,7 @@ import {
   type MerchantProductRowLike,
 } from "@/lib/googleMerchantLocalInventory";
 import { notifyIndexNowUrls } from "@/lib/indexNow";
+import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
@@ -33,6 +34,28 @@ interface StoreRow {
   is_demo?: boolean | null;
   district_name?: string | null;
   google_store_code?: string | null;
+  created_at?: string | null;
+  premium_expires_at?: string | null;
+  plan_tier?: string | null;
+}
+
+interface PaketAlanlari {
+  created_at?: string | null;
+  premium_expires_at?: string | null;
+  plan_tier?: string | null;
+}
+
+function paketAlanlariTanimliMi(magaza: PaketAlanlari): boolean {
+  return (
+    magaza.created_at !== undefined ||
+    magaza.premium_expires_at !== undefined ||
+    magaza.plan_tier !== undefined
+  );
+}
+
+function paketAlani(deger: unknown): string | null | undefined {
+  if (deger === undefined) return undefined;
+  return typeof deger === "string" ? deger : null;
 }
 
 interface ProductRow extends MerchantProductRowLike {
@@ -100,17 +123,31 @@ export function etkilenenYerelSayfaYollariniCikar(
   return raflar.map((raf) => `/kesfet/yerel/${ilceSlug}/${raf.markaSlug}`);
 }
 
+const MAGAZA_TAM_KOLONLAR =
+  "id, slug, is_published, is_demo, district_name, google_store_code, created_at, premium_expires_at, plan_tier";
+const MAGAZA_TEMEL_KOLONLAR =
+  "id, slug, is_published, is_demo, district_name, google_store_code";
+
 async function magazayiOku(
   admin: AdminClient,
   storeId: string,
 ): Promise<StoreRow | null> {
-  const { data } = await admin
-    .from("stores")
-    .select("id, slug, is_published, is_demo, district_name, google_store_code")
-    .eq("id", storeId)
-    .maybeSingle();
-  if (!data || typeof data !== "object") return null;
-  const satir = data as Record<string, unknown>;
+  const sorgula = async (
+    kolonlar: string,
+  ): Promise<{ data: unknown; error: { message?: string } | null }> => {
+    const { data, error } = await admin
+      .from("stores")
+      .select(kolonlar)
+      .eq("id", storeId)
+      .maybeSingle();
+    return { data, error };
+  };
+  let sonuc = await sorgula(MAGAZA_TAM_KOLONLAR);
+  if (sonuc.error) {
+    sonuc = await sorgula(MAGAZA_TEMEL_KOLONLAR);
+  }
+  if (sonuc.error || !sonuc.data || typeof sonuc.data !== "object") return null;
+  const satir = sonuc.data as Record<string, unknown>;
   const id = temizMetin(satir.id);
   const slug = temizMetin(satir.slug);
   if (!id || !slug) return null;
@@ -121,6 +158,9 @@ async function magazayiOku(
     is_demo: satir.is_demo === true,
     district_name: temizMetin(satir.district_name) || null,
     google_store_code: temizMetin(satir.google_store_code) || null,
+    created_at: paketAlani(satir.created_at),
+    premium_expires_at: paketAlani(satir.premium_expires_at),
+    plan_tier: paketAlani(satir.plan_tier),
   };
 }
 
@@ -249,8 +289,12 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
 
   if (!yayindaMi || demoMu) return sonuc;
 
+  const paketTanimliMi = paketAlanlariTanimliMi(magaza);
+  const merchantSenkronuAcik =
+    !paketTanimliMi || cozMagazaPaketDurumu(magaza).kotalar.googleMerchant;
+
   arkaPlanaBirak(async () => {
-    if (hasGoogleMerchantCredentialsFromEnv()) {
+    if (merchantSenkronuAcik && hasGoogleMerchantCredentialsFromEnv()) {
       try {
         if (syncFullMerchantCatalog) {
           await syncStorePublishedCatalogToMerchant(admin, storeId);

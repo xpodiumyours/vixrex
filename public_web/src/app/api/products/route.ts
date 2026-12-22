@@ -22,6 +22,7 @@ import {
 } from "@/lib/productImagePolicy";
 import { productTemplateByKey } from "@/lib/productAttributeSchema";
 import { faturaSahipGuncellemesi } from "@/lib/faturaYayinKilidi";
+import { cozMagazaPaketDurumu, gorunurUrunKapasitesi } from "@/lib/magazaPaketDurumu";
 import { parseProductPriceNumber } from "@/lib/productPrice";
 import { eksikZorunluAlanlar, eksikZorunluAlanMesaji } from "@/lib/productRequiredFields";
 import {
@@ -70,7 +71,9 @@ async function ownerContext(slug: string, request?: NextRequest) {
   if (!admin) admin = getSupabaseAdmin();
   const { data: store } = await admin
     .from("stores")
-    .select("id, slug, edit_token, name, is_published, is_demo, google_store_code")
+    .select(
+      "id, slug, edit_token, name, is_published, is_demo, google_store_code, created_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
+    )
     .eq("id", ownerSession.storeId)
     .single();
   if (!store?.id || !store.edit_token) return null;
@@ -202,6 +205,31 @@ export async function POST(request: NextRequest) {
     MIN_PRODUCT_IMAGES - hazirlik.girdi.imageUrls.length,
   );
   const gorunur = hazirlik.durum === "hazir";
+
+  if (gorunur) {
+    const paketDurumu = cozMagazaPaketDurumu(owned.store);
+    const kapasite = await gorunurUrunKapasitesi(
+      owned.admin,
+      owned.store.id,
+      1,
+      paketDurumu.kotalar.aktifUrun,
+    );
+    if (kapasite === "olculemedi") {
+      return NextResponse.json(
+        { hata: "Ürün kapasitesi denetlenemedi. Lütfen tekrar dene." },
+        { status: 503 },
+      );
+    }
+    if (kapasite === "dolu") {
+      return NextResponse.json(
+        {
+          hata: `Görünür ürün sınırınıza ulaştınız (${paketDurumu.kotalar.aktifUrun} ürün). Yeni ürün yayınlamak için paketinizi yükseltin.`,
+          kod: "URUN_KAPASITESI_DOLDU",
+        },
+        { status: 422 },
+      );
+    }
+  }
 
   try {
     const result = await createRichCoreProduct({
@@ -374,6 +402,36 @@ export async function PATCH(request: NextRequest) {
     eksikZorunluAlanlar({ templateKey, brand, metadata, variants }),
   );
   if (eksikMesaji) return NextResponse.json({ hata: eksikMesaji }, { status: 422 });
+
+  const gorunurHaleGelecek =
+    (current as { is_visible?: boolean }).is_visible !== true &&
+    !faturaTaslak &&
+    gorunurlukYenidenHesaplanacak &&
+    eksikFotografSayisi === 0;
+  if (gorunurHaleGelecek) {
+    const paketDurumu = cozMagazaPaketDurumu(owned.store);
+    const kapasite = await gorunurUrunKapasitesi(
+      owned.admin,
+      owned.store.id,
+      1,
+      paketDurumu.kotalar.aktifUrun,
+    );
+    if (kapasite === "olculemedi") {
+      return NextResponse.json(
+        { hata: "Ürün kapasitesi denetlenemedi. Lütfen tekrar dene." },
+        { status: 503 },
+      );
+    }
+    if (kapasite === "dolu") {
+      return NextResponse.json(
+        {
+          hata: `Görünür ürün sınırınıza ulaştınız (${paketDurumu.kotalar.aktifUrun} ürün). Yeni ürün yayınlamak için paketinizi yükseltin.`,
+          kod: "URUN_KAPASITESI_DOLDU",
+        },
+        { status: 422 },
+      );
+    }
+  }
 
   try {
     await updateRichCoreProduct({

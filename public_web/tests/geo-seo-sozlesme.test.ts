@@ -143,7 +143,7 @@ function createSelectTracker() {
       (cols: string, range?: { from: number; to: number }) => QueryResult
     >,
   ) {
-    mocks.from.mockImplementation((table: string) => ({
+    const makeBuilder = (table: string) => ({
       select: (columns: string) => {
         selects.push({ table, columns });
         let rangeArg: { from: number; to: number } | undefined;
@@ -169,7 +169,10 @@ function createSelectTracker() {
         };
         return builder;
       },
-    }));
+    });
+
+    mocks.from.mockImplementation((table: string) => makeBuilder(table));
+    mocks.adminFrom.mockImplementation((table: string) => makeBuilder(table));
   }
 
   return { selects, register };

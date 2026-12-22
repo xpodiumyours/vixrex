@@ -1,14 +1,157 @@
 {
   "_not": "Premium üyelik bedelinin tek kaynağı. Flutter tarafı tool/fiyatlandirma_uret.dart ile lib/config/fiyatlandirma.g.dart'a üretir; Next.js tarafı public_web/src/lib/fiyatlandirma.ts içinden doğrudan okur. Fiyat değişince yalnız bu dosya düzenlenir.",
-  "aylikPremiumKurus": 129500,
+  "aylikPremiumKurus": 199000,
   "paraBirimi": "TRY",
   "paraBirimiSimgesi": "TL",
+  "lansmanIndirimYuzdesi": 50,
   "metinKaliplari": {
     "aylikBedel": "Aylık {fiyat}",
     "premiumDegilRozet": "Premium değil · {aylikBedel} ile yayınla",
-    "premiumIleYayinla": "Premium ile yayınla — aylık {fiyat}",
-    "yayinKapisiUyarisi": "Bu hazır vitrin yalnız premium üyelikle yayınlanır. {aylikBedel} ile devam et.",
+    "premiumIleYayinla": "Paket seçerek yayınla — aylık {fiyat}'den başlayan",
+    "yayinKapisiUyarisi": "Bu vitrin aktif paketle yayınlanır. {aylikBedel}'den başlayan paketlerle devam et.",
     "odemeAciklamasi": "{aylikBedel} · Kiralık vitrininizi yayınlamak için premium üyelik.",
     "odemeSepetBasligi": "Vixrex Premium — Aylık"
+  },
+  "katmanlar": {
+    "tanisma": {
+      "kod": "tanisma",
+      "ad": "14 Gün Tanışma Denemesi",
+      "denemeGun": 14,
+      "listeAylikKurus": 0,
+      "lansmanAylikKurus": 0,
+      "listeYillikKurus": 0,
+      "lansmanYillikKurus": 0,
+      "kotalar": {
+        "faturaAdet": 2,
+        "faturaGunlukTavan": 2,
+        "faturaSatir": 25,
+        "aktifUrun": 25,
+        "asistanMesaj": 30,
+        "blogYazisi": 0,
+        "blogOneriGunluk": 0,
+        "seoYenileme": 1,
+        "raftaAyirt": true,
+        "googleMerchant": false,
+        "tamGeoDizin": false,
+        "markaRafi": false,
+        "googleIsletmeSenkron": false
+      }
+    },
+    "pasif_kartvizit": {
+      "kod": "pasif_kartvizit",
+      "ad": "Temel Dijital Kartvizit",
+      "listeAylikKurus": 0,
+      "lansmanAylikKurus": 0,
+      "listeYillikKurus": 0,
+      "lansmanYillikKurus": 0,
+      "kotalar": {
+        "faturaAdet": 0,
+        "faturaGunlukTavan": 0,
+        "faturaSatir": 0,
+        "aktifUrun": 10,
+        "asistanMesaj": 0,
+        "blogYazisi": 0,
+        "blogOneriGunluk": 0,
+        "seoYenileme": 0,
+        "raftaAyirt": false,
+        "googleMerchant": false,
+        "tamGeoDizin": false,
+        "markaRafi": false,
+        "googleIsletmeSenkron": false
+      }
+    },
+    "esnaf_vitrin": {
+      "kod": "esnaf_vitrin",
+      "ad": "Esnaf Vitrin",
+      "aciklama": "Mahalle müşterisine ürünlerini, bedenini ve adresini tek bağlantıyla açan düzenli dükkânlar için.",
+      "listeAylikKurus": 398000,
+      "lansmanAylikKurus": 199000,
+      "listeYillikKurus": 4776000,
+      "lansmanYillikKurus": 1990000,
+      "oneCikan": false,
+      "kotalar": {
+        "faturaAdet": 4,
+        "faturaGunlukTavan": 4,
+        "faturaSatir": 120,
+        "aktifUrun": 150,
+        "asistanMesaj": 150,
+        "blogYazisi": 2,
+        "blogOneriGunluk": 2,
+        "seoYenileme": 2,
+        "raftaAyirt": true,
+        "googleMerchant": false,
+        "tamGeoDizin": false,
+        "markaRafi": false,
+        "googleIsletmeSenkron": false
+      }
+    },
+    "buyuyen_magaza": {
+      "kod": "buyuyen_magaza",
+      "ad": "Büyüyen Mağaza",
+      "aciklama": "Google aramalarından ve yerel ürün raflarından dükkânına düzenli yeni müşteri çekmek isteyen mağazalar için.",
+      "listeAylikKurus": 658000,
+      "lansmanAylikKurus": 329000,
+      "listeYillikKurus": 7896000,
+      "lansmanYillikKurus": 3290000,
+      "oneCikan": true,
+      "kotalar": {
+        "faturaAdet": 10,
+        "faturaGunlukTavan": 5,
+        "faturaSatir": 350,
+        "aktifUrun": 750,
+        "asistanMesaj": 400,
+        "blogYazisi": 6,
+        "blogOneriGunluk": 3,
+        "seoYenileme": 6,
+        "raftaAyirt": true,
+        "googleMerchant": true,
+        "tamGeoDizin": true,
+        "markaRafi": true,
+        "googleIsletmeSenkron": false
+      }
+    },
+    "pro_magaza": {
+      "kod": "pro_magaza",
+      "ad": "Pro Mağaza",
+      "aciklama": "Çok markalı, yoğun fatura girişi olan ve her hafta düzenli yerel rehber yayınlayan büyük mağazalar için.",
+      "listeAylikKurus": 1098000,
+      "lansmanAylikKurus": 549000,
+      "listeYillikKurus": 13176000,
+      "lansmanYillikKurus": 5490000,
+      "oneCikan": false,
+      "kotalar": {
+        "faturaAdet": 25,
+        "faturaGunlukTavan": 10,
+        "faturaSatir": 900,
+        "aktifUrun": 3000,
+        "asistanMesaj": 1000,
+        "blogYazisi": 12,
+        "blogOneriGunluk": 5,
+        "seoYenileme": 12,
+        "raftaAyirt": true,
+        "googleMerchant": true,
+        "tamGeoDizin": true,
+        "markaRafi": true,
+        "googleIsletmeSenkron": true
+      }
+    }
+  },
+  "ekPaketler": {
+    "ek_fatura_5": {
+      "kod": "ek_fatura_5",
+      "ad": "Sezonluk Ek Fatura Paketi (+5 Fatura · 175 Satır)",
+      "listeKurus": 118000,
+      "lansmanKurus": 59000,
+      "ekFaturaAdet": 5,
+      "ekFaturaSatir": 175
+    },
+    "ek_fatura_15": {
+      "kod": "ek_fatura_15",
+      "ad": "Büyük Sezon Paketi (+15 Fatura · 500 Satır)",
+      "listeKurus": 298000,
+      "lansmanKurus": 149000,
+      "ekFaturaAdet": 15,
+      "ekFaturaSatir": 500
+    }
   }
 }

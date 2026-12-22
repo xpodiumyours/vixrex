@@ -12,6 +12,7 @@ import {
   syncStorePublishedCatalogToMerchant,
 } from "@/lib/googleMerchantLocalInventory";
 import { vitrinGoogleSeoPriziniCalistir } from "@/lib/vitrinSeoPriz";
+import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 
@@ -80,12 +81,18 @@ export async function POST(request: NextRequest) {
   const { data: magaza, error: magazaHatasi } = await admin
     .from("stores")
     .select(
-      "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, address, is_demo, premium_expires_at",
+      "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, address, is_demo, created_at, premium_expires_at, plan_tier",
     )
     .eq("id", ownerSession.storeId)
     .maybeSingle();
 
-  if (magazaHatasi || !magaza) {
+  if (magazaHatasi) {
+    return NextResponse.json(
+      { hata: "Yenileme servisi şu anda kullanılamıyor. Lütfen tekrar dene." },
+      { status: 503 },
+    );
+  }
+  if (!magaza) {
     return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
   }
 
@@ -132,10 +139,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const premiumBitisHam = (magaza as { premium_expires_at?: unknown }).premium_expires_at;
-  const premiumBitisMs = typeof premiumBitisHam === "string" ? Date.parse(premiumBitisHam) : NaN;
-  const premiumAktif = Number.isFinite(premiumBitisMs) && premiumBitisMs > Date.now();
-  if (!premiumAktif) {
+  const paket = cozMagazaPaketDurumu({
+    created_at: magazaKaydi.created_at as string | null | undefined,
+    premium_expires_at: magazaKaydi.premium_expires_at as string | null | undefined,
+    plan_tier: magazaKaydi.plan_tier as string | null | undefined,
+  });
+  if (!paket.ucretliAktif) {
     return NextResponse.json(
       { hata: "Vitrin yenileme yalnızca aktif üyelikte kullanılabilir. Devam etmek için üyeliğini aktifleştirebilirsin." },
       { status: 403 },
@@ -169,7 +178,7 @@ export async function POST(request: NextRequest) {
 
   const aylikKotaVerisi = await admin.rpc("consume_assistant_request", {
     p_client_key: `vitrin_seo_manuel_30gun:${ownerSession.storeId}`,
-    p_max_requests: 6,
+    p_max_requests: paket.kotalar.seoYenileme,
     p_window_seconds: 2592000,
   });
   if (aylikKotaVerisi.error) {
@@ -187,7 +196,7 @@ export async function POST(request: NextRequest) {
   }
   if (aylikKotaSonucu.allowed === false) {
     return NextResponse.json(
-      { hata: "30 günlük vitrin yenileme sınırına ulaştın (6/30 gün). Daha sonra tekrar deneyebilirsin." },
+      { hata: `30 günlük vitrin yenileme sınırına ulaştın (${paket.kotalar.seoYenileme}/30 gün). Daha sonra tekrar deneyebilirsin.` },
       { status: 429 },
     );
   }
