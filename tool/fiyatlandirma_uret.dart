@@ -19,6 +19,64 @@ String fiyatMetni(int kurus, String simge) {
 String kalipDoldur(String kalip, String fiyat, String aylikBedel) =>
     kalip.replaceAll('{aylikBedel}', aylikBedel).replaceAll('{fiyat}', fiyat);
 
+const List<String> katmanKodlari = [
+  'tanisma',
+  'pasif_kartvizit',
+  'esnaf_vitrin',
+  'buyuyen_magaza',
+  'pro_magaza',
+];
+
+const Map<String, String> katmanDegiskenAdlari = {
+  'tanisma': 'tanisma',
+  'pasif_kartvizit': 'pasifKartvizit',
+  'esnaf_vitrin': 'esnafVitrin',
+  'buyuyen_magaza': 'buyuyenMagaza',
+  'pro_magaza': 'proMagaza',
+};
+
+int sayiDegeri(Map<String, dynamic> kaynak, String anahtar, String baglam) {
+  final deger = kaynak[anahtar] ?? 0;
+  if (deger is! int || deger < 0) {
+    throw StateError('$baglam.$anahtar geçersiz: $deger');
+  }
+  return deger;
+}
+
+String katmanSabiti(String kod, Map<String, dynamic> katman) {
+  final degisken = katmanDegiskenAdlari[kod];
+  if (degisken == null) {
+    throw StateError('Bilinmeyen katman: $kod');
+  }
+  final ad = (katman['ad'] ?? '').toString().trim();
+  if (ad.isEmpty) {
+    throw StateError('$kod katmanının adı boş olamaz.');
+  }
+  final kotalarHam = katman['kotalar'];
+  if (kotalarHam is! Map) {
+    throw StateError('$kod katmanının kotaları yok.');
+  }
+  final kotalar = Map<String, dynamic>.from(kotalarHam);
+
+  return '''
+  static const FiyatlandirmaKatmani $degisken = FiyatlandirmaKatmani(
+    kod: ${quote(kod)},
+    ad: ${quote(ad)},
+    denemeGun: ${sayiDegeri(katman, 'denemeGun', kod)},
+    listeAylikKurus: ${sayiDegeri(katman, 'listeAylikKurus', kod)},
+    lansmanAylikKurus: ${sayiDegeri(katman, 'lansmanAylikKurus', kod)},
+    listeYillikKurus: ${sayiDegeri(katman, 'listeYillikKurus', kod)},
+    lansmanYillikKurus: ${sayiDegeri(katman, 'lansmanYillikKurus', kod)},
+    faturaAdet: ${sayiDegeri(kotalar, 'faturaAdet', kod)},
+    faturaSatir: ${sayiDegeri(kotalar, 'faturaSatir', kod)},
+    gorunurUrun: ${sayiDegeri(kotalar, 'aktifUrun', kod)},
+    blogYazisi: ${sayiDegeri(kotalar, 'blogYazisi', kod)},
+    asistanMesaj: ${sayiDegeri(kotalar, 'asistanMesaj', kod)},
+    raftaAyirt: ${kotalar['raftaAyirt'] == true},
+  );
+''';
+}
+
 void main() {
   final root = Directory.current.path;
   final source = File('$root/shared/fiyatlandirma.json');
@@ -38,6 +96,12 @@ void main() {
 
   String metin(String anahtar) =>
       kalipDoldur(kaliplar[anahtar] as String, fiyat, aylikBedel);
+
+  final katmanlarHam = decoded['katmanlar'];
+  if (katmanlarHam is! Map) {
+    throw StateError('shared/fiyatlandirma.json içinde katmanlar yok.');
+  }
+  final katmanlar = Map<String, dynamic>.from(katmanlarHam);
 
   final buffer =
       StringBuffer()
@@ -69,7 +133,72 @@ void main() {
         ..writeln('/// Yayın kapısı uyarısı.')
         ..writeln(
           'const String yayinKapisiUyarisi = ${quote(metin('yayinKapisiUyarisi'))};',
-        );
+        )
+        ..writeln()
+        ..writeln('class Fiyatlandirma {')
+        ..writeln('  const Fiyatlandirma._();')
+        ..writeln();
+
+  for (final kod in katmanKodlari) {
+    final ham = katmanlar[kod];
+    if (ham is! Map) {
+      throw StateError('shared/fiyatlandirma.json içinde $kod katmanı yok.');
+    }
+    buffer.write(katmanSabiti(kod, Map<String, dynamic>.from(ham)));
+    buffer.writeln();
+  }
+
+  buffer
+    ..writeln('  static const List<FiyatlandirmaKatmani> ucretliPaketler = [')
+    ..writeln('    esnafVitrin,')
+    ..writeln('    buyuyenMagaza,')
+    ..writeln('    proMagaza,')
+    ..writeln('  ];')
+    ..writeln()
+    ..writeln(
+      '  static const Map<String, FiyatlandirmaKatmani> tumKatmanlar = {',
+    );
+
+  for (final kod in katmanKodlari) {
+    final anahtar = quote(kod);
+    buffer.writeln('    $anahtar: ${katmanDegiskenAdlari[kod]},');
+  }
+
+  buffer
+    ..writeln('  };')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('class FiyatlandirmaKatmani {')
+    ..writeln('  const FiyatlandirmaKatmani({')
+    ..writeln('    required this.kod,')
+    ..writeln('    required this.ad,')
+    ..writeln('    required this.denemeGun,')
+    ..writeln('    required this.listeAylikKurus,')
+    ..writeln('    required this.lansmanAylikKurus,')
+    ..writeln('    required this.listeYillikKurus,')
+    ..writeln('    required this.lansmanYillikKurus,')
+    ..writeln('    required this.faturaAdet,')
+    ..writeln('    required this.faturaSatir,')
+    ..writeln('    required this.gorunurUrun,')
+    ..writeln('    required this.blogYazisi,')
+    ..writeln('    required this.asistanMesaj,')
+    ..writeln('    required this.raftaAyirt,')
+    ..writeln('  });')
+    ..writeln()
+    ..writeln('  final String kod;')
+    ..writeln('  final String ad;')
+    ..writeln('  final int denemeGun;')
+    ..writeln('  final int listeAylikKurus;')
+    ..writeln('  final int lansmanAylikKurus;')
+    ..writeln('  final int listeYillikKurus;')
+    ..writeln('  final int lansmanYillikKurus;')
+    ..writeln('  final int faturaAdet;')
+    ..writeln('  final int faturaSatir;')
+    ..writeln('  final int gorunurUrun;')
+    ..writeln('  final int blogYazisi;')
+    ..writeln('  final int asistanMesaj;')
+    ..writeln('  final bool raftaAyirt;')
+    ..writeln('}');
 
   File(
     '$root/lib/config/fiyatlandirma.g.dart',
