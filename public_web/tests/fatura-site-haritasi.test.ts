@@ -303,6 +303,7 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
   it("çok markalı faturada official_domain null satırı başka markanın haritasına bağlamaz, çift sekme yarışında tek harita indirir, gzip saklar ve yedek aramada alış fiyatını sızdırmaz", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-sitemap-e2e");
     vi.stubEnv("GEMINI_FATURA_SITEMAP_AKTIF", "1");
+    vi.stubEnv("GEMINI_FATURA_YEDEK_ARAMA_AKTIF", "1");
     const admin = bellekliAdmin();
     const interactionIstekleri: Array<Record<string, unknown>> = [];
     let haritaIndirmeSayisi = 0;
@@ -498,9 +499,9 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     expect(kaydedilen.satirlar[1].siteGorseller).toEqual(["https://cdn.myikas.com/erdem/atlet.webp"]);
   });
 
-  it("GEMINI_FATURA_SITEMAP_AKTIF tanımlı değilken (varsayılan kapalı) tek adımlı mevcut akışı başlatır", async () => {
+  it("GEMINI_FATURA_SITEMAP_AKTIF=0 verildiğinde (açıkça kapatılınca) tek adımlı mevcut akışı başlatır", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-single");
-    delete process.env.GEMINI_FATURA_SITEMAP_AKTIF;
+    vi.stubEnv("GEMINI_FATURA_SITEMAP_AKTIF", "0");
     expect(faturaSiteHaritasiAktifMi()).toBe(false);
 
     const admin = bellekliAdmin();

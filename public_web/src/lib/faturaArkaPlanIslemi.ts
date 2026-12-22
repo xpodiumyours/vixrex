@@ -2,7 +2,7 @@ import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 import {
-  faturaSiteHaritasiAktifMi, geminiPrizAnahtari, googleFaturaAdim1InteractionBaslat, googleFaturaAdim1YanitiniAyristir,
+  faturaSiteHaritasiAktifMi, faturaYedekAramaAktifMi, geminiPrizAnahtari, googleFaturaAdim1InteractionBaslat, googleFaturaAdim1YanitiniAyristir,
   googleFaturaContinuationDevamBaslat, googleFaturaHaritaEslestirmeAyristir, googleFaturaHaritaEslestirmeBaslat,
   googleFaturaInteractionBaslat, googleFaturaInteractionDurumOku, googleFaturaInteractionSil,
   googleFaturaKullanimBirlestir, googleFaturaYanitiniAyristir, googleFaturaYedekAramaBaslat,
@@ -750,10 +750,10 @@ export async function arkaPlanFaturaSonucunuAl(
           { ...tutarlar, faturaAsama: "harita_eslestir", araSatirlar: adim1.satirlar, siteHaritasiGz: haritaKayitlariniPaketle(haritaKayitlari), engelliAlanlar: [...engelliAlanSeti] }, onizleme,
         );
       }
-      const alanliYedekSatirlari = adim1.satirlar.filter((s) => {
+      const alanliYedekSatirlari = faturaYedekAramaAktifMi() ? adim1.satirlar.filter((s) => {
         const kok = kokAlanAdi(s.official_domain);
         return Boolean(kok) && !engelliAlanSeti.has(kok);
-      });
+      }) : [];
       if (!alanliYedekSatirlari.length) {
         return googleKartlariniDogrudanKaydet({
           admin, storeId, slug, islemKimligi, parmakIzi, discoveryState: { ...discoveryState, ...tutarlar, engelliAlanlar: [...engelliAlanSeti] },
@@ -774,10 +774,10 @@ export async function arkaPlanFaturaSonucunuAl(
     const hazirMap = new Map(hazirKartlar.map((k) => [k.row_id, k]));
     const tumOnizleme = araSatirlar.map((s) => hazirMap.get(s.row_id) ?? bosUrunKarti(s));
     const engelliAlanSeti = new Set(Array.isArray(discoveryState.engelliAlanlar) ? (discoveryState.engelliAlanlar as string[]) : []);
-    const alanliEksikler = eksikSatirlar.filter((s) => {
+    const alanliEksikler = faturaYedekAramaAktifMi() ? eksikSatirlar.filter((s) => {
       const kok = kokAlanAdi(s.official_domain);
       return Boolean(kok) && !engelliAlanSeti.has(kok);
-    });
+    }) : [];
     if (alanliEksikler.length === 0) {
       return googleKartlariniDogrudanKaydet({
         admin, storeId, slug, islemKimligi, parmakIzi,
