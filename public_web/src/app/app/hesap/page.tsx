@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
   EK_FATURA_PAKET_LISTESI,
-  LANSMAN_INDIRIM_YUZDESI,
   UCRETLI_PAKET_LISTESI,
   kurusTLMetni,
   type KatmanKotalari,
@@ -467,7 +466,7 @@ export default function HesapPage() {
               onClick={() => setOdemeDonemi("aylik")}
               className={`min-w-0 rounded-xl px-3 py-2 text-xs font-extrabold transition ${odemeDonemi === "aylik" ? "bg-[#147DFF] text-[#06152F]" : "text-[#D9E7FF] hover:bg-[#112448]"}`}
             >
-              Aylık Ödeme (%{LANSMAN_INDIRIM_YUZDESI} Kurucu Lansman)
+              Aylık Ödeme (Kurucu Esnaf Tarifesi)
             </button>
             <button
               type="button"
@@ -475,14 +474,13 @@ export default function HesapPage() {
               onClick={() => setOdemeDonemi("yillik")}
               className={`min-w-0 rounded-xl px-3 py-2 text-xs font-extrabold transition ${odemeDonemi === "yillik" ? "bg-[#147DFF] text-[#06152F]" : "text-[#D9E7FF] hover:bg-[#112448]"}`}
             >
-              Yıllık Peşin (+2 Ay Bizden)
+              Yıllık Peşin (2 Ay Bizden)
             </button>
           </div>
 
           <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
             {UCRETLI_PAKET_LISTESI.map((katman) => {
               const aylik = odemeDonemi === "aylik";
-              const listeTutar = aylik ? katman.listeAylikKurus : katman.listeYillikKurus;
               const lansmanTutar = aylik ? katman.lansmanAylikKurus : katman.lansmanYillikKurus;
               const planKodu = `${katman.kod}_${odemeDonemi}`;
               return (
@@ -497,11 +495,13 @@ export default function HesapPage() {
                     ) : null}
                   </div>
                   {katman.aciklama ? <p className="mt-2 text-xs leading-5 text-[#A9BBDA]">{katman.aciklama}</p> : null}
-                  <p className="mt-3 text-xs font-bold text-[#A9BBDA] line-through">Liste Fiyatı: {kurusTLMetni(listeTutar)} / {aylik ? "ay" : "yıl"}</p>
-                  <p className="mt-1 break-words text-2xl font-black text-[#57B7FF]">
+                  <p className="mt-3 break-words text-2xl font-black text-[#57B7FF]">
                     {kurusTLMetni(lansmanTutar)}
                     <span className="text-sm font-bold text-[#D9E7FF]"> / {aylik ? "ay" : "yıl"}</span>
                   </p>
+                  {!aylik ? (
+                    <p className="mt-1 text-xs font-bold text-[#A9BBDA]">Aylık ödemeye göre 2 ay bizden</p>
+                  ) : null}
                   <p className="mt-1 text-xs font-extrabold text-[#57B7FF]">%0 satış komisyonu</p>
                   <ul className="mt-3 min-w-0 flex-1 space-y-1.5 text-xs leading-5 text-[#D9E7FF]">
                     <li>{katman.kotalar.faturaAdet} fatura okuma · {katman.kotalar.faturaSatir} ürün satırı</li>
@@ -531,8 +531,7 @@ export default function HesapPage() {
               {EK_FATURA_PAKET_LISTESI.map((ekPaket) => (
                 <div key={ekPaket.kod} className="min-w-0 overflow-hidden rounded-2xl border border-[#112448] bg-[#0B1730] p-4">
                   <p className="break-words text-sm font-extrabold text-[#F7FBFF]">{ekPaket.ad}</p>
-                  <p className="mt-2 text-xs font-bold text-[#A9BBDA] line-through">{kurusTLMetni(ekPaket.listeKurus)}</p>
-                  <p className="mt-1 text-xl font-black text-[#57B7FF]">{kurusTLMetni(ekPaket.lansmanKurus)}</p>
+                  <p className="mt-2 text-xl font-black text-[#57B7FF]">{kurusTLMetni(ekPaket.lansmanKurus)}</p>
                   <button
                     type="button"
                     disabled={odemeSuruyor}
