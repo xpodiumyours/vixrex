@@ -16,7 +16,7 @@ vi.mock("@/lib/supabaseAdmin", () => ({
   getSupabaseAdmin: () => ({ from: mocks.adminFrom, rpc: mocks.adminRpc }),
 }));
 
-import { OWNER_SESSION_COOKIE, signOwnerSession } from "@/lib/ownerSession";
+import { signOwnerSession } from "@/lib/ownerSession";
 import { POST as paytrCreateLinkPost } from "@/app/api/paytr/create-link/route";
 import {
   AYLIK_PREMIUM_KURUS,
