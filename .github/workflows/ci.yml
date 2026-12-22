@@ -426,7 +426,7 @@ jobs:
         env:
           # Varsayılan: https://vixrex-public.vercel.app (production).
           # Preview'a karşı koşmak için E2E_PUBLIC_BASE_URL ayarlanabilir.
-          E2E_PUBLIC_BASE_URL: ${{ vars.E2E_PUBLIC_BASE_URL || 'https://vixrex-public.vercel.app' }}
+          E2E_PUBLIC_BASE_URL: ${{ vars.E2E_PUBLIC_BASE_URL || 'https://vixrex-public-git-main-xpodiumyours-projects.vercel.app' }}
 
   public_web_e2e_onizleme:
     name: Next.js — E2E (PR kodu, gerçek tarayıcı)
