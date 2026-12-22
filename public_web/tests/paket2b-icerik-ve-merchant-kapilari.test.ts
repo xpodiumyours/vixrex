@@ -665,29 +665,31 @@ describe("llms-full.txt paket kapisi", () => {
         is_active: true,
         is_visible: true,
       }));
-    mocks.supabaseFrom.mockImplementation((tablo: string) => ({
-      select: (kolonlar: string) => {
-        secilenler.push({ tablo, kolonlar });
-        const z: Record<string, unknown> = {};
-        z.eq = () => z;
-        z.in = () => z;
-        z.order = () => z;
-        z.limit = () => z;
-        z.range = () => z;
-        z.maybeSingle = async () => ({ data: null, error: null });
-        z.then = (basari: never, hata: never) =>
-          Promise.resolve({
-            data:
-              tablo === "stores"
-                ? stores
-                : tablo === "products"
-                  ? products
-                  : [],
-            error: null,
-          }).then(basari, hata);
-        return z;
-      },
-    }));
+    mocks.getSupabaseAdmin.mockReturnValue({
+      from: (tablo: string) => ({
+        select: (kolonlar: string) => {
+          secilenler.push({ tablo, kolonlar });
+          const z: Record<string, unknown> = {};
+          z.eq = () => z;
+          z.in = () => z;
+          z.order = () => z;
+          z.limit = () => z;
+          z.range = () => z;
+          z.maybeSingle = async () => ({ data: null, error: null });
+          z.then = (basari: never, hata: never) =>
+            Promise.resolve({
+              data:
+                tablo === "stores"
+                  ? stores
+                  : tablo === "products"
+                    ? products
+                    : [],
+              error: null,
+            }).then(basari, hata);
+          return z;
+        },
+      }),
+    });
     return { secilenler, products };
   }
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { buildSiteUrl } from "@/lib/siteUrl";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
@@ -36,6 +37,7 @@ interface StoreRow {
   created_at?: string | null;
   premium_expires_at?: string | null;
   plan_tier?: string | null;
+  trial_started_at?: string | null;
 }
 
 interface ProductRow {
@@ -217,12 +219,13 @@ async function _getLlmsFullData(): Promise<{
   products: ProductRow[];
   categories: CategoryRow[];
 }> {
+  const supabaseAdmin = getSupabaseAdmin();
   const storeRows = await sayfaliOku<StoreRow>(
     (from, to) =>
-      supabase
+      supabaseAdmin
         .from("stores")
         .select(
-          "id, slug, name, description, kategori, business_type, province_name, district_name, neighborhood_name, address, is_demo, updated_at, created_at, premium_expires_at, plan_tier",
+          "id, slug, name, description, kategori, business_type, province_name, district_name, neighborhood_name, address, is_demo, updated_at, created_at, premium_expires_at, plan_tier, trial_started_at",
         )
         .eq("is_published", true)
         .eq("is_demo", false)
@@ -250,7 +253,7 @@ async function _getLlmsFullData(): Promise<{
     const magazaIdleriParca = magazaIdleri.slice(i, i + MAGAZA_PARCA_BOYUTU);
     const satirlar = await sayfaliOku<ProductRow>(
       (from, to) =>
-        supabase
+        supabaseAdmin
           .from("products")
           .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, updated_at, is_active, is_visible")
           .in("store_id", magazaIdleriParca)
@@ -272,7 +275,7 @@ async function _getLlmsFullData(): Promise<{
   if (kategoriIdleri.length > 0) {
     for (let i = 0; i < kategoriIdleri.length; i += MAGAZA_PARCA_BOYUTU) {
       const parca = kategoriIdleri.slice(i, i + MAGAZA_PARCA_BOYUTU);
-      const { data: kategoriSatirlari, error: kategoriError } = await supabase
+      const { data: kategoriSatirlari, error: kategoriError } = await supabaseAdmin
         .from("product_categories")
         .select("id, name")
         .in("id", parca);
