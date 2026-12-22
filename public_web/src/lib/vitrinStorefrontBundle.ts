@@ -534,6 +534,8 @@ export async function buildVitrinRenderModel(args: {
       name: p.name,
       brand: p.brand ?? null,
       source_type: p.source ?? null,
+      isVisible: p.isVisible,
+      imageUrls: p.imageUrls,
     })),
   );
   const displayDescription = literalKacislariMetneDonustur(
