@@ -48,6 +48,16 @@ import { POST } from "@/app/api/fatura-oku/route";
 
 const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13])], "fatura.png", { type: "image/png" });
 
+const DENEME_MAGAZASI = () => ({
+  id: "store-1",
+  created_at: new Date().toISOString(),
+  trial_started_at: new Date().toISOString(),
+  premium_expires_at: null,
+  plan_tier: null,
+  extra_invoice_credits: 0,
+  extra_invoice_line_credits: 0,
+});
+
 function request(files: File[] = [png()], extra: Record<string, string> = {}) {
   const form = new FormData();
   form.set("slug", "deneme");
@@ -120,7 +130,7 @@ beforeEach(() => {
   m.from.mockImplementation((tablo: string) => {
     if (tablo === "stores") {
       return {
-        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }),
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: DENEME_MAGAZASI() }) }) }),
       };
     }
     return varsayilanInvoiceJobsTablosu();
@@ -279,7 +289,7 @@ describe("/api/fatura-oku otomatik iş", () => {
     m.from.mockImplementation((tablo: string) => {
       if (tablo === "stores") {
         return {
-          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }),
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: DENEME_MAGAZASI() }) }) }),
         };
       }
       return varsayilanInvoiceJobsTablosu({ data: null, error: { code: "MISSING" } });
@@ -332,7 +342,7 @@ describe("/api/fatura-oku otomatik iş", () => {
     const silinenTablolar: Array<{ tablo: string; filtreler: Array<[string, unknown, unknown]> }> = [];
     m.from.mockImplementation((tablo: string) => {
       if (tablo === "stores") {
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: DENEME_MAGAZASI() }) }) }) };
       }
       return {
         ...varsayilanInvoiceJobsTablosu(),
@@ -412,7 +422,7 @@ describe("/api/fatura-oku otomatik iş", () => {
     const deleteSpy = vi.fn();
     m.from.mockImplementation((tablo: string) => {
       if (tablo === "stores") {
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: DENEME_MAGAZASI() }) }) }) };
       }
       return { ...varsayilanInvoiceJobsTablosu(), delete: deleteSpy };
     });
@@ -461,7 +471,7 @@ describe("/api/fatura-oku otomatik iş", () => {
     const silmeFiltreleri: Array<{ tablo: string; filtreler: Array<[string, unknown, unknown]> }> = [];
     m.from.mockImplementation((tablo: string) => {
       if (tablo === "stores") {
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: DENEME_MAGAZASI() }) }) }) };
       }
       return {
         ...varsayilanInvoiceJobsTablosu(),
@@ -541,7 +551,7 @@ describe("/api/fatura-oku otomatik iş", () => {
     const deleteSpy = vi.fn();
     m.from.mockImplementation((tablo: string) => {
       if (tablo === "stores") {
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: DENEME_MAGAZASI() }) }) }) };
       }
       return {
         ...varsayilanInvoiceJobsTablosu(),
@@ -594,7 +604,7 @@ describe("/api/fatura-oku otomatik iş", () => {
     const deleteSpy = vi.fn();
     m.from.mockImplementation((tablo: string) => {
       if (tablo === "stores") {
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: DENEME_MAGAZASI() }) }) }) };
       }
       return {
         select: () => {
@@ -657,7 +667,7 @@ describe("/api/fatura-oku otomatik iş", () => {
     const deleteSpy = vi.fn();
     m.from.mockImplementation((tablo: string) => {
       if (tablo === "stores") {
-        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "store-1" } }) }) }) };
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: DENEME_MAGAZASI() }) }) }) };
       }
       return {
         select: () => {
@@ -714,7 +724,7 @@ describe("/api/fatura-oku otomatik iş", () => {
           select: () => ({
             eq: () => ({
               maybeSingle: async () => ({
-                data: { id: "store-guest-1", is_published: false, user_id: null },
+                data: { id: "store-guest-1", is_published: false, user_id: null, created_at: new Date().toISOString(), trial_started_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
               }),
             }),
           }),
@@ -821,7 +831,7 @@ describe("/api/fatura-oku otomatik iş", () => {
           select: () => ({
             eq: () => ({
               maybeSingle: async () => ({
-                data: { id: "store-1", is_published: false, user_id: null },
+                data: { id: "store-1", is_published: false, user_id: null, created_at: new Date().toISOString(), trial_started_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
               }),
             }),
           }),

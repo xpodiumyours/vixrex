@@ -40,6 +40,8 @@ interface BellekMagaza {
   is_published: boolean;
   is_demo: boolean;
   version: number;
+  created_at?: string;
+  trial_started_at?: string;
   premium_expires_at?: string | null;
   updated_at?: string;
 }
@@ -592,6 +594,8 @@ function tamMagazaOlustur(ek?: Partial<BellekMagaza>): BellekMagaza {
     is_published: true,
     is_demo: false,
     version: 3,
+    created_at: "2026-12-01T00:00:00.000Z",
+    trial_started_at: new Date().toISOString(),
     premium_expires_at: null,
     ...ek,
   };

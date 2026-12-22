@@ -12,6 +12,7 @@ import {
   PAYTR_LINK_API_URL,
 } from "@/lib/paytr";
 import { odemePlaniniCoz } from "@/lib/fiyatlandirma";
+import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import { trafikIzKaydet } from "@/lib/trafikIzKaydet";
 
 // "Premium ile yayınla" → PayTR ödeme linki üretir (spec PR #4).
@@ -117,7 +118,7 @@ export async function POST(request: NextRequest) {
   const magazaSorgusu = admin
     .from("stores")
     .select(
-      "id, slug, privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash, premium_expires_at, created_at, trial_started_at"
+      "id, slug, privacy_notice_acknowledged, privacy_notice_version, privacy_notice_hash, terms_accepted, terms_version, terms_hash, premium_expires_at, created_at, trial_started_at, plan_tier"
     );
 
   const { data: magaza, error: magazaHatasi } = ownerSession
@@ -170,6 +171,7 @@ export async function POST(request: NextRequest) {
     premium_expires_at: string | null;
     created_at: string | null;
     trial_started_at: string | null;
+    plan_tier: string | null;
   };
 
   if (
@@ -245,20 +247,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (plan.tur === "ek_fatura") {
-    const simdi = Date.now();
-    const premiumBitis = magazaKaydi.premium_expires_at
-      ? Date.parse(magazaKaydi.premium_expires_at)
-      : Number.NaN;
-    const denemeBaslangici =
-      magazaKaydi.trial_started_at ?? magazaKaydi.created_at;
-    const denemeBitis = denemeBaslangici
-      ? Date.parse(denemeBaslangici) + 14 * 24 * 60 * 60 * 1000
-      : Number.NaN;
-    const premiumAktif = Number.isFinite(premiumBitis) && premiumBitis > simdi;
-    const denemeAktif = Number.isFinite(denemeBitis) && denemeBitis > simdi;
+  const simdi = Date.now();
+  const premiumBitis = magazaKaydi.premium_expires_at
+    ? Date.parse(magazaKaydi.premium_expires_at)
+    : Number.NaN;
+  const paketDurumu = cozMagazaPaketDurumu(magazaKaydi);
+  const aktifMi = !paketDurumu.pasifKartvizit;
 
-    if (!premiumAktif && !denemeAktif) {
+  if (plan.tur === "ek_fatura") {
+    if (!aktifMi) {
       return NextResponse.json(
         {
           hata: "Ek fatura paketi için aktif bir paket veya geçerli deneme süresi gerekir.",
@@ -267,6 +264,30 @@ export async function POST(request: NextRequest) {
         { status: 422 }
       );
     }
+  }
+
+  const katmanSirasi: Record<string, number> = {
+    esnaf_vitrin: 1,
+    buyuyen_magaza: 2,
+    pro_magaza: 3,
+  };
+  const mevcutKatman =
+    typeof magazaKaydi.plan_tier === "string" ? magazaKaydi.plan_tier : "";
+  const yeniKatman = plan.katmanKodu ?? "";
+  if (
+    plan.tur === "abonelik" &&
+    yeniKatman &&
+    Number.isFinite(premiumBitis) &&
+    premiumBitis > simdi + 7 * 24 * 60 * 60 * 1000 &&
+    (katmanSirasi[mevcutKatman] ?? 0) > (katmanSirasi[yeniKatman] ?? 0)
+  ) {
+    return NextResponse.json(
+      {
+        kod: "HIGHER_PLAN_ACTIVE",
+        hata: "Mevcut üst paket süreniz devam ederken alt pakete geçiş yapılamaz; dönem sonunda geçebilirsiniz.",
+      },
+      { status: 422 }
+    );
   }
 
   // PayTR kimlikleri henüz tanımlı değilse dürüstçe söyle — numara Vercel

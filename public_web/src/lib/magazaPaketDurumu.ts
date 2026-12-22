@@ -72,9 +72,7 @@ export function cozMagazaPaketDurumu(
   simdiMs = Date.now(),
 ): MagazaPaketDurumu {
   const bitisMs = tarihMs(magaza?.premium_expires_at);
-  const denemeBaslangicHam = magaza?.trial_started_at ?? magaza?.created_at;
-  const denemeBaslangicMs =
-    denemeBaslangicHam === undefined ? undefined : tarihMs(denemeBaslangicHam);
+  const denemeBaslangicMs = tarihMs(magaza?.trial_started_at ?? magaza?.created_at);
 
   let katman: PaketKatmanKodu;
   let ucretliAktif = false;
@@ -90,12 +88,8 @@ export function cozMagazaPaketDurumu(
       simdiMs - bitisMs <= EK_BEKLEME_GUN * GUN_MS
         ? ucretliKatmanKodu(magaza?.plan_tier)
         : "pasif_kartvizit";
-  } else if (denemeBaslangicHam === undefined) {
-    katman = "tanisma";
-    denemeAktif = true;
   } else if (
     denemeBaslangicMs === null ||
-    denemeBaslangicMs === undefined ||
     simdiMs - denemeBaslangicMs > DENEME_GUN * GUN_MS
   ) {
     katman = "pasif_kartvizit";

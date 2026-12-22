@@ -47,6 +47,20 @@ function sameStringList(left: string[], right: string[]) {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+function kapasiteHatasiMi(hata: unknown): boolean {
+  return hata instanceof Error && hata.message.includes("PRODUCT_CAPACITY_EXCEEDED");
+}
+
+function kapasiteAsildiYaniti(): NextResponse {
+  return NextResponse.json(
+    {
+      hata: "Görünür ürün sınırınıza ulaştınız. Yeni ürün yayınlamak için paketinizi yükseltin.",
+      kod: "PRODUCT_CAPACITY_EXCEEDED",
+    },
+    { status: 429 },
+  );
+}
+
 async function ownerContext(slug: string, request?: NextRequest) {
   const cookieStore = await cookies();
   let admin: ReturnType<typeof getSupabaseAdmin> | null = null;
@@ -72,7 +86,7 @@ async function ownerContext(slug: string, request?: NextRequest) {
   const { data: store } = await admin
     .from("stores")
     .select(
-      "id, slug, edit_token, name, is_published, is_demo, google_store_code, created_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
+      "id, slug, edit_token, name, is_published, is_demo, google_store_code, created_at, trial_started_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
     )
     .eq("id", ownerSession.storeId)
     .single();
@@ -279,6 +293,7 @@ export async function POST(request: NextRequest) {
     );
   } catch (err) {
     console.error("[products] create failed:", err);
+    if (kapasiteHatasiMi(err)) return kapasiteAsildiYaniti();
     return NextResponse.json({ hata: "Ürün oluşturulamadı." }, { status: 500 });
   }
 }
@@ -522,6 +537,7 @@ export async function PATCH(request: NextRequest) {
     );
   } catch (err) {
     console.error("[products] update failed:", err);
+    if (kapasiteHatasiMi(err)) return kapasiteAsildiYaniti();
     return NextResponse.json({ hata: "Ürün güncellenemedi." }, { status: 500 });
   }
 }

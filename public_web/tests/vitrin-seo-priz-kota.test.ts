@@ -61,6 +61,8 @@ function adminKur(opts: { premium_expires_at?: string | null; faq_items?: unknow
               address: "Caferağa Mah. Mühürdar Cad. No:1",
               is_published: true,
               is_demo: false,
+              created_at: new Date().toISOString(),
+              trial_started_at: new Date().toISOString(),
               premium_expires_at: Object.prototype.hasOwnProperty.call(opts, "premium_expires_at") ? opts.premium_expires_at : null,
               faq_items: Object.prototype.hasOwnProperty.call(opts, "faq_items") ? opts.faq_items : [],
             },

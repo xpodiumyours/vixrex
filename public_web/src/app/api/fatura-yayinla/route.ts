@@ -182,12 +182,29 @@ export async function POST(request: NextRequest) {
       if (yayin.success) {
         yayinda += 1;
         sonuclar.push({ id, durum: "yayinda" });
+      } else if (String(yayin.hata ?? "").includes("PRODUCT_CAPACITY_EXCEEDED")) {
+        return NextResponse.json(
+          {
+            hata: "Görünür ürün sınırınıza ulaştınız. Yeni ürün yayınlamak için paketinizi yükseltin.",
+            kod: "PRODUCT_CAPACITY_EXCEEDED",
+          },
+          { status: 429 },
+        );
       } else {
         taslak += 1;
         sonuclar.push({ id, durum: "taslak", sebep: yayin.hata ?? "Ürün yayınlanamadı." });
       }
     } catch (err) {
       console.error("[fatura-yayinla] publish failed:", err);
+      if (err instanceof Error && err.message.includes("PRODUCT_CAPACITY_EXCEEDED")) {
+        return NextResponse.json(
+          {
+            hata: "Görünür ürün sınırınıza ulaştınız. Yeni ürün yayınlamak için paketinizi yükseltin.",
+            kod: "PRODUCT_CAPACITY_EXCEEDED",
+          },
+          { status: 429 },
+        );
+      }
       taslak += 1;
       sonuclar.push({ id, durum: "taslak", sebep: "Ürün yayınlanamadı." });
     }

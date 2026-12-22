@@ -231,7 +231,7 @@ export async function POST(request: NextRequest) {
   const { data: store } = await admin
     .from("stores")
     .select(
-      "id, edit_token, name, created_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
+      "id, edit_token, name, created_at, trial_started_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
     )
     .eq("id", ownerSession.storeId)
     .single();
@@ -259,6 +259,7 @@ export async function POST(request: NextRequest) {
 
   const sablonOnbellegi = new Map<string, string | null>();
   const lunaKategoriOnbellegi = new Map<string, { id: string; templateKey: string }>();
+  let kapasiteAsildi = false;
 
   async function tekSatiriIsle(index: number, ham: ProductBatchItem): Promise<SatirSonucu> {
     const ad = (ham.name || "").trim();
@@ -666,6 +667,10 @@ export async function POST(request: NextRequest) {
       return sonuc;
     } catch (err) {
       console.error("[products/batch] create failed:", err);
+      if (err instanceof Error && err.message.includes("PRODUCT_CAPACITY_EXCEEDED")) {
+        kapasiteAsildi = true;
+        return { sira: index, ad, durum: "atlandi", sebep: kapasiteSebebi };
+      }
       return { sira: index, ad, durum: "atlandi", sebep: "Ürün oluşturulamadı." };
     }
   }
@@ -738,6 +743,17 @@ export async function POST(request: NextRequest) {
     sonuclar.filter((satir) => (satir.durum === "taslak" || satir.durum === "yayinda" || satir.durum === "hazir") && satir.id)
       .map((satir) => satir.id as string),
   )];
+  if (kapasiteAsildi && kayitliUrunIdleri.length === 0) {
+    const kapasiteYaniti = NextResponse.json(
+      {
+        hata: "Görünür ürün sınırınıza ulaştınız. Yeni ürün yayınlamak için paketinizi yükseltin.",
+        kod: "PRODUCT_CAPACITY_EXCEEDED",
+      },
+      { status: 429 },
+    );
+    if (yeniOturumCerez) setOwnerSessionCookie(kapasiteYaniti, yeniOturumCerez);
+    return kapasiteYaniti;
+  }
   const response = NextResponse.json({
     tamam: true,
     kayitBasarili: kayitliUrunIdleri.length > 0,

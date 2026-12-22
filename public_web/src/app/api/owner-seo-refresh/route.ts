@@ -32,6 +32,20 @@ function bosMu(deger: unknown): boolean {
   return typeof deger !== "string" || deger.trim().length === 0;
 }
 
+async function kotaIade(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  anahtar: string,
+  pencereSaniye: number,
+): Promise<void> {
+  try {
+    await admin.rpc("refund_assistant_request", {
+      p_scope: anahtar,
+      p_key: "",
+      p_window_seconds: pencereSaniye,
+    });
+  } catch {}
+}
+
 const ZORUNLU_ALANLAR: Array<{ kolon: string; etiket: string }> = [
   { kolon: "name", etiket: "İşletme adı" },
   { kolon: "shelf_image_url", etiket: "Kapak görseli" },
@@ -81,7 +95,7 @@ export async function POST(request: NextRequest) {
   const { data: magaza, error: magazaHatasi } = await admin
     .from("stores")
     .select(
-      "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, address, is_demo, created_at, premium_expires_at, plan_tier",
+      "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, address, is_demo, created_at, trial_started_at, premium_expires_at, plan_tier",
     )
     .eq("id", ownerSession.storeId)
     .maybeSingle();
@@ -141,6 +155,7 @@ export async function POST(request: NextRequest) {
 
   const paket = cozMagazaPaketDurumu({
     created_at: magazaKaydi.created_at as string | null | undefined,
+    trial_started_at: magazaKaydi.trial_started_at as string | null | undefined,
     premium_expires_at: magazaKaydi.premium_expires_at as string | null | undefined,
     plan_tier: magazaKaydi.plan_tier as string | null | undefined,
   });
@@ -182,6 +197,7 @@ export async function POST(request: NextRequest) {
     p_window_seconds: 2592000,
   });
   if (aylikKotaVerisi.error) {
+    await kotaIade(admin, `vitrin_seo_manuel_gunluk:${ownerSession.storeId}`, 86_400);
     return NextResponse.json(
       { hata: "Yenileme servisi şu anda kullanılamıyor. Lütfen tekrar dene." },
       { status: 503 },
@@ -189,24 +205,33 @@ export async function POST(request: NextRequest) {
   }
   const aylikKotaSonucu = Array.isArray(aylikKotaVerisi.data) ? aylikKotaVerisi.data[0] : aylikKotaVerisi.data;
   if (!aylikKotaSonucu || typeof aylikKotaSonucu !== "object" || typeof aylikKotaSonucu.allowed !== "boolean") {
+    await kotaIade(admin, `vitrin_seo_manuel_gunluk:${ownerSession.storeId}`, 86_400);
     return NextResponse.json(
       { hata: "Yenileme servisi şu anda kullanılamıyor. Lütfen tekrar dene." },
       { status: 503 },
     );
   }
   if (aylikKotaSonucu.allowed === false) {
+    await kotaIade(admin, `vitrin_seo_manuel_gunluk:${ownerSession.storeId}`, 86_400);
     return NextResponse.json(
       { hata: `30 günlük vitrin yenileme sınırına ulaştın (${paket.kotalar.seoYenileme}/30 gün). Daha sonra tekrar deneyebilirsin.` },
       { status: 429 },
     );
   }
 
-  const sonuc = await vitrinGoogleSeoPriziniCalistir(
-    admin,
-    ownerSession.storeId,
-    { uygulamaModu: "taslak_yenile" },
-  );
+  let sonuc: Awaited<ReturnType<typeof vitrinGoogleSeoPriziniCalistir>> = null;
+  try {
+    sonuc = await vitrinGoogleSeoPriziniCalistir(
+      admin,
+      ownerSession.storeId,
+      { uygulamaModu: "taslak_yenile" },
+    );
+  } catch {
+    sonuc = null;
+  }
   if (!sonuc) {
+    await kotaIade(admin, `vitrin_seo_manuel_gunluk:${ownerSession.storeId}`, 86_400);
+    await kotaIade(admin, `vitrin_seo_manuel_30gun:${ownerSession.storeId}`, 2_592_000);
     return NextResponse.json(
       { hata: "Vitrin yenilenemedi. Lütfen tekrar dene." },
       { status: 502 },
