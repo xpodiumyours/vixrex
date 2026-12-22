@@ -185,7 +185,7 @@ describe("sunucuda kalıcı görünmez fatura taslağı", () => {
       hazirlaniyor: false,
       otomatikTaslakRaporu: { kaydedildi: 1, gorselsiz: 1 },
     });
-    expect(reply.taslakKayitUyarisi).toContain("1 kart görselsiz kaydedildi.");
+    expect(reply.taslakKayitUyarisi).toContain("1 fatura satırı taslağa aktarıldı; ürün aldığınız üretici firmanın web sitesi güncel dijital katalog (Site Haritası) teknolojisiyle uyumlu olmadığı için resmî ürün görseli otomatik çekilemedi. Telefonunuzdan fotoğraf ekleyerek yayınlayabilirsiniz.");
     expect(c.errorCode()).toBeNull();
     expect(reply.ozetSatiri).toContain("hata: yok");
   });

@@ -13,6 +13,7 @@ import {
   faturaPrizAnahtari,
   faturaPrizZamanSiniri,
   faturaSiteHaritasiAktifMi,
+  faturaYedekAramaAktifMi,
   geminiFaturaModeli,
   geminiInteractionsAdresi,
   geminiKararModeli,
@@ -20,7 +21,7 @@ import {
   geminiPrizAnahtari,
 } from "@/lib/faturaPrizAyarlari";
 
-export { GEMINI_INTERACTIONS_REVIZYON, faturaPrizAnahtari, faturaPrizZamanSiniri, faturaSiteHaritasiAktifMi, geminiFaturaModeli, geminiInteractionsAdresi, geminiKararModeli, geminiPrizAktifMi, geminiPrizAnahtari };
+export { GEMINI_INTERACTIONS_REVIZYON, faturaPrizAnahtari, faturaPrizZamanSiniri, faturaSiteHaritasiAktifMi, faturaYedekAramaAktifMi, geminiFaturaModeli, geminiInteractionsAdresi, geminiKararModeli, geminiPrizAktifMi, geminiPrizAnahtari };
 
 export const GOOGLE_ARAMA_SORGU_BIRIM_USD = 0.014;
 export const GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA = 5_000;

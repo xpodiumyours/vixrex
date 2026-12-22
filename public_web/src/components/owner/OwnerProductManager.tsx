@@ -498,11 +498,11 @@ export const EsnafUrunSatiri = memo(function EsnafUrunSatiri(props: EsnafUrunSat
                               <circle cx="9" cy="10" r="1.6" />
                               <path d="M4 17l4.5-4.5 3.5 3.5 3-3L20 17" />
                             </svg>
-                            <span>Fotoğraf yok</span>
+                            <span>Fotoğraf bekliyor (Taslak)</span>
                           </div>
                           {!isService ? (
                             <p className="mt-1.5 text-[11px] leading-5 text-amber-300/90">
-                              Görseli eksik olduğu için Google ve yapay zekâ listelerine girmiyor.
+                              Üretici firmanın dijital kataloğu bulunamadığı için otomatik fotoğraf eklenmedi (müşterilere gizli). Düzenle düğmesinden telefonunuzla fotoğraf ekleyerek yayına alabilirsiniz.
                             </p>
                           ) : null}
                         </div>

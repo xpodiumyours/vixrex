@@ -97,16 +97,20 @@ export async function GET(request: NextRequest) {
     if (kullaniciHatasi || !kullanici || kullanici.is_anonymous) {
       return hataYaniti("Oturum geçersiz.", 401);
     }
-    const { data, error } = await admin
+    const magazaSorgusu = admin
       .from("stores")
       .select(MAGAZA_KOLONLARI)
-      .eq("user_id", kullanici.id)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .eq("user_id", kullanici.id);
+    const { data, error } = await (slugParam
+      ? magazaSorgusu.eq("slug", slugParam)
+      : magazaSorgusu.order("created_at", { ascending: true }).limit(1)
+    ).maybeSingle();
     if (error) {
       console.error("[owner-plan-usage] stores lookup failed:", error.message);
       return hataYaniti("Paket bilgileri şu an okunamıyor.", 503);
+    }
+    if (slugParam && !data) {
+      return hataYaniti("Vitrin bulunamadı.", 404);
     }
     magaza = (data ?? null) as MagazaSatiri | null;
   } else if (slugParam) {

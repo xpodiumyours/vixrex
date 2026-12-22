@@ -1753,7 +1753,7 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
   const { data: magaza, error: magazaHatasi } = await admin
     .from("stores")
     .select(
-      "id, is_published, is_demo, created_at, premium_expires_at, plan_tier, faq_items, district_name",
+      "id, is_published, is_demo, created_at, trial_started_at, premium_expires_at, plan_tier, faq_items, district_name",
     )
     .eq("id", storeId)
     .maybeSingle();
@@ -1763,6 +1763,7 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
     is_published?: unknown;
     is_demo?: unknown;
     created_at?: string | null;
+    trial_started_at?: string | null;
     premium_expires_at?: unknown;
     plan_tier?: string | null;
     faq_items?: unknown;
@@ -1774,6 +1775,7 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
 
   const paket = cozMagazaPaketDurumu({
     created_at: magazaKaydi.created_at,
+    trial_started_at: magazaKaydi.trial_started_at,
     premium_expires_at:
       typeof magazaKaydi.premium_expires_at === "string"
         ? magazaKaydi.premium_expires_at

@@ -88,12 +88,25 @@ function gercekTur(bayt: Uint8Array): string | null {
   return null;
 }
 
+interface KotaTuketimi {
+  anahtar: string;
+  pencereSaniye: number;
+}
+
+interface IadeDurumu {
+  kotalar: KotaTuketimi[];
+  ekAdet: number;
+  ekSatir: number;
+  satirIsi: { id: string; onceki: number } | null;
+}
+
 async function kotaDenetle(
   admin: ReturnType<typeof getSupabaseAdmin>,
   anahtar: string,
   maks: number,
   pencereSaniye: number,
   hataMesaji: (saniye: number) => string,
+  tuketimler?: KotaTuketimi[],
 ): Promise<NextResponse | null> {
   const limitSonucu = await admin.rpc("consume_assistant_request", {
     p_client_key: anahtar,
@@ -113,6 +126,7 @@ async function kotaDenetle(
   if (!limit.allowed) {
     return NextResponse.json({ hata: hataMesaji(Number(limit.retry_after_seconds ?? 60)) }, { status: 429 });
   }
+  tuketimler?.push({ anahtar, pencereSaniye });
   return null;
 }
 
@@ -121,6 +135,16 @@ function satirKotasiDolduYaniti(): NextResponse {
     {
       hata: "Fatura satır hakkınız doldu. Yeni fatura okutmak için mağaza paketinizi yükseltin veya ek fatura paketi alın.",
       kod: "FATURA_SATIR_KOTASI_DOLDU",
+    },
+    { status: 429 },
+  );
+}
+
+function ekKrediYetersizYaniti(): NextResponse {
+  return NextResponse.json(
+    {
+      hata: "Ek fatura hakkınız doldu. Yeni fatura okutmak için mağaza paketinizi yükseltin veya ek fatura paketi alın.",
+      kod: "INSUFFICIENT_EXTRA_CREDITS",
     },
     { status: 429 },
   );
@@ -194,7 +218,7 @@ async function ekFaturaAdetKredisiniDus(
   admin: ReturnType<typeof getSupabaseAdmin>,
   storeId: string,
   adet: number,
-): Promise<boolean> {
+): Promise<"tamam" | "yetersiz" | "hata"> {
   try {
     const { error } = await admin.rpc("consume_store_extra_invoice_credit", {
       p_store_id: storeId,
@@ -202,21 +226,61 @@ async function ekFaturaAdetKredisiniDus(
       p_satir: 0,
     });
     if (error) {
+      const kod = String(error.message ?? "");
+      if (kod.includes("INSUFFICIENT_EXTRA_CREDITS")) return "yetersiz";
       console.error("[fatura-oku] ek fatura kredisi düşülemedi", {
         code: error.code ?? "EXTRA_CREDIT_CONSUME_FAILED",
       });
-      return false;
+      return "hata";
     }
-    return true;
+    return "tamam";
   } catch {
-    return false;
+    return "hata";
   }
+}
+
+async function tuketilenleriIadeEt(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  storeId: string,
+  iade: IadeDurumu,
+): Promise<void> {
+  for (const tuketim of iade.kotalar) {
+    try {
+      await admin.rpc("refund_assistant_request", {
+        p_scope: tuketim.anahtar,
+        p_key: "",
+        p_window_seconds: tuketim.pencereSaniye,
+      });
+    } catch {}
+  }
+  if (iade.ekAdet > 0 || iade.ekSatir > 0) {
+    try {
+      await admin.rpc("refund_store_extra_invoice_credit", {
+        p_store_id: storeId,
+        p_adet: iade.ekAdet,
+        p_satir: iade.ekSatir,
+      });
+    } catch {}
+  }
+  if (iade.satirIsi) {
+    try {
+      await admin
+        .from("invoice_jobs")
+        .update({ extra_lines_charged: iade.satirIsi.onceki })
+        .eq("id", iade.satirIsi.id);
+    } catch {}
+  }
+  iade.kotalar.length = 0;
+  iade.ekAdet = 0;
+  iade.ekSatir = 0;
+  iade.satirIsi = null;
 }
 
 async function satirKotasiEngeliniCoz(
   admin: ReturnType<typeof getSupabaseAdmin>,
   storeId: string,
   paketDurumu: MagazaPaketDurumu,
+  iade: IadeDurumu,
   baslangicMs?: number,
 ): Promise<NextResponse | null> {
   let satirDurumu: DonemSatirDurumu;
@@ -237,11 +301,15 @@ async function satirKotasiEngeliniCoz(
         p_satir: dusulecek,
       });
       if (krediHatasi) {
+        if (String(krediHatasi.message ?? "").includes("INSUFFICIENT_EXTRA_CREDITS")) {
+          return ekKrediYetersizYaniti();
+        }
         console.error("[fatura-oku] ek satır kredisi düşülemedi", {
           code: krediHatasi.code ?? "EXTRA_LINE_CREDIT_CONSUME_FAILED",
         });
         return kotaSayaciDogrulanamadiYaniti();
       }
+      iade.ekSatir += dusulecek;
       if (satirDurumu.sonIsKimligi) {
         const { error: guncellemeHatasi } = await admin
           .from("invoice_jobs")
@@ -251,8 +319,10 @@ async function satirKotasiEngeliniCoz(
           console.error("[fatura-oku] ek satır mahsubu işe yazılamadı", {
             code: guncellemeHatasi.code ?? "EXTRA_LINE_CHARGE_UPDATE_FAILED",
           });
+          await tuketilenleriIadeEt(admin, storeId, iade);
           return kotaSayaciDogrulanamadiYaniti();
         }
+        iade.satirIsi = { id: satirDurumu.sonIsKimligi, onceki: satirDurumu.sonIsMahsubu };
       }
     }
     kalanEkSatir = paketDurumu.ekFaturaSatir - dusulecek;
@@ -303,12 +373,14 @@ export async function POST(request: NextRequest) {
   const magaza = await admin
     .from("stores")
     .select(
-      "id, is_published, user_id, created_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
+      "id, is_published, user_id, created_at, trial_started_at, premium_expires_at, plan_tier, extra_invoice_credits, extra_invoice_line_credits",
     )
     .eq("slug", ownerSlug)
     .maybeSingle();
   const storeId = magaza.data?.id;
   if (!storeId) return NextResponse.json({ hata: "Vitrin bulunamadı." }, { status: 404 });
+
+  const iade: IadeDurumu = { kotalar: [], ekAdet: 0, ekSatir: 0, satirIsi: null };
 
   if (secilen.reduce((sum, f) => sum + f.size, 0) > MAKS_BAYT) {
     return oturumCereziniEkle(
@@ -368,6 +440,7 @@ export async function POST(request: NextRequest) {
     magaza.data as
       | {
           created_at?: string | null;
+          trial_started_at?: string | null;
           premium_expires_at?: string | null;
           plan_tier?: string | null;
           billing_cycle?: string | null;
@@ -391,7 +464,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (paketDurumu.katman === "tanisma") {
-    const satirEngel = await satirKotasiEngeliniCoz(admin, storeId, paketDurumu);
+    const satirEngel = await satirKotasiEngeliniCoz(admin, storeId, paketDurumu, iade);
     if (satirEngel) return oturumCereziniEkle(satirEngel, yeniOturumCerez);
 
     const faturaSayisiSorgusu = admin
@@ -403,6 +476,7 @@ export async function POST(request: NextRequest) {
         ? await faturaSayisiSorgusu.neq("id", haricTutulacakId)
         : await faturaSayisiSorgusu;
     if (faturaSayisiHatasi) {
+      await tuketilenleriIadeEt(admin, storeId, iade);
       return oturumCereziniEkle(kotaSayaciDogrulanamadiYaniti(), yeniOturumCerez);
     }
     const mevcutFaturaSayisi =
@@ -412,17 +486,26 @@ export async function POST(request: NextRequest) {
     if (mevcutFaturaSayisi >= paketDurumu.bazFaturaAdetTavani) {
       const toplamTavan = paketDurumu.toplamFaturaAdetTavani;
       if (paketDurumu.ekFaturaAdet < 1) {
+        await tuketilenleriIadeEt(admin, storeId, iade);
         return oturumCereziniEkle(tanismaFaturaKotasiYaniti(toplamTavan), yeniOturumCerez);
       }
-      if (!(await ekFaturaAdetKredisiniDus(admin, storeId, 1))) {
+      const ekAdetSonucu = await ekFaturaAdetKredisiniDus(admin, storeId, 1);
+      if (ekAdetSonucu === "yetersiz") {
+        await tuketilenleriIadeEt(admin, storeId, iade);
+        return oturumCereziniEkle(ekKrediYetersizYaniti(), yeniOturumCerez);
+      }
+      if (ekAdetSonucu !== "tamam") {
+        await tuketilenleriIadeEt(admin, storeId, iade);
         return oturumCereziniEkle(tanismaFaturaKotasiYaniti(toplamTavan), yeniOturumCerez);
       }
+      iade.ekAdet += 1;
     }
 
     let ipAnahtari = "";
     try {
       ipAnahtari = fingerprintClient(getClientIp(request));
     } catch {
+      await tuketilenleriIadeEt(admin, storeId, iade);
       return oturumCereziniEkle(
         NextResponse.json(
           { hata: "Fatura okuma geçici olarak kullanılamıyor. Bir dakika sonra tekrar dene." },
@@ -437,8 +520,12 @@ export async function POST(request: NextRequest) {
       TASLAK_IP_LIMIT_SAAT,
       PENCERE_SANIYE,
       (sn) => `Çok fazla deneme yapıldı. ${sn} sn sonra tekrar dene.`,
+      iade.kotalar,
     );
-    if (ipEngel) return oturumCereziniEkle(ipEngel, yeniOturumCerez);
+    if (ipEngel) {
+      await tuketilenleriIadeEt(admin, storeId, iade);
+      return oturumCereziniEkle(ipEngel, yeniOturumCerez);
+    }
 
     const genelEngel = await kotaDenetle(
       admin,
@@ -446,13 +533,18 @@ export async function POST(request: NextRequest) {
       TASLAK_GENEL_LIMIT_SAAT,
       PENCERE_SANIYE,
       (sn) => `Fatura okuyucu şu an yoğun. ${sn} sn sonra tekrar dene.`,
+      iade.kotalar,
     );
-    if (genelEngel) return oturumCereziniEkle(genelEngel, yeniOturumCerez);
+    if (genelEngel) {
+      await tuketilenleriIadeEt(admin, storeId, iade);
+      return oturumCereziniEkle(genelEngel, yeniOturumCerez);
+    }
   } else {
     const satirEngel = await satirKotasiEngeliniCoz(
       admin,
       storeId,
       paketDurumu,
+      iade,
       Date.now() - 30 * 24 * 60 * 60 * 1000,
     );
     if (satirEngel) return oturumCereziniEkle(satirEngel, yeniOturumCerez);
@@ -465,8 +557,12 @@ export async function POST(request: NextRequest) {
       gunlukTavan,
       86_400,
       (sn) => `Günlük fatura okuma sınırına ulaştın (${gunlukTavan} fatura/gün). ${sn} saniye sonra tekrar deneyebilirsin.`,
+      iade.kotalar,
     );
-    if (gunlukEngel) return oturumCereziniEkle(gunlukEngel, yeniOturumCerez);
+    if (gunlukEngel) {
+      await tuketilenleriIadeEt(admin, storeId, iade);
+      return oturumCereziniEkle(gunlukEngel, yeniOturumCerez);
+    }
 
     const bazAdetTavani = paketDurumu.bazFaturaAdetTavani;
     const aylikEngel = await kotaDenetle(
@@ -475,17 +571,32 @@ export async function POST(request: NextRequest) {
       bazAdetTavani,
       2_592_000,
       (sn) => `30 günlük fatura okuma sınırına ulaştın (${bazAdetTavani} fatura/30 gün). ${sn} saniye sonra tekrar deneyebilirsin.`,
+      iade.kotalar,
     );
     if (aylikEngel) {
-      if (aylikEngel.status !== 429) return oturumCereziniEkle(aylikEngel, yeniOturumCerez);
-      if (paketDurumu.ekFaturaAdet < 1) return oturumCereziniEkle(aylikEngel, yeniOturumCerez);
-      if (!(await ekFaturaAdetKredisiniDus(admin, storeId, 1))) {
+      if (aylikEngel.status !== 429) {
+        await tuketilenleriIadeEt(admin, storeId, iade);
         return oturumCereziniEkle(aylikEngel, yeniOturumCerez);
       }
+      if (paketDurumu.ekFaturaAdet < 1) {
+        await tuketilenleriIadeEt(admin, storeId, iade);
+        return oturumCereziniEkle(aylikEngel, yeniOturumCerez);
+      }
+      const ekAdetSonucu = await ekFaturaAdetKredisiniDus(admin, storeId, 1);
+      if (ekAdetSonucu === "yetersiz") {
+        await tuketilenleriIadeEt(admin, storeId, iade);
+        return oturumCereziniEkle(ekKrediYetersizYaniti(), yeniOturumCerez);
+      }
+      if (ekAdetSonucu !== "tamam") {
+        await tuketilenleriIadeEt(admin, storeId, iade);
+        return oturumCereziniEkle(aylikEngel, yeniOturumCerez);
+      }
+      iade.ekAdet += 1;
     }
   }
 
   if (!faturaPrizAnahtari()) {
+    await tuketilenleriIadeEt(admin, storeId, iade);
     return oturumCereziniEkle(
       NextResponse.json({ hata: "Fatura okuyucu hazır değil." }, { status: 503 }),
       yeniOturumCerez,
@@ -499,6 +610,7 @@ export async function POST(request: NextRequest) {
         jobId: sifirlanacakOnceki.islemKimligi,
         hata: err instanceof Error ? err.message : String(err),
       });
+      await tuketilenleriIadeEt(admin, storeId, iade);
       return oturumCereziniEkle(
         NextResponse.json({ hata: "Önceki eksik fatura sıfırlanamadı. Tekrar dene." }, { status: 503 }),
         yeniOturumCerez,
@@ -512,6 +624,7 @@ export async function POST(request: NextRequest) {
       .eq("store_id", storeId)
       .eq("ingest_complete", false);
     if (yarimSilmeHatasi) {
+      await tuketilenleriIadeEt(admin, storeId, iade);
       return oturumCereziniEkle(
         NextResponse.json({ hata: "Önceki eksik fatura sıfırlanamadı. Tekrar dene." }, { status: 503 }),
         yeniOturumCerez,
@@ -529,6 +642,7 @@ export async function POST(request: NextRequest) {
       yeniOturumCerez,
     );
   } catch (err) {
+    await tuketilenleriIadeEt(admin, storeId, iade);
     const kod = err instanceof Error ? err.message : "OKUYUCU_CEVAP_VERMEDI";
     return oturumCereziniEkle(
       NextResponse.json({ hata: arkaPlanFaturaHatasi(kod) }, { status: 503 }),

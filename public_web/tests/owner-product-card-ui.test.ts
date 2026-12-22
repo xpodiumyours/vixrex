@@ -309,7 +309,7 @@ describe("OwnerProductManager kart ve fatura esitleme sozlesmesi", () => {
     expect(html).toContain("85,00 ₺");
     expect(html).toContain("+%53");
     expect((html.match(/fatura-alis-kutu/g) ?? []).length).toBe(1);
-    expect(html).toContain("Fotoğraf yok");
+    expect(html).toContain("Fotoğraf bekliyor (Taslak)");
     expect(html).toContain("Satış fiyatı");
     expect(html).toContain("Stok");
     expect(html).toContain("Yayınla");
@@ -349,18 +349,18 @@ describe("OwnerProductManager kart ve fatura esitleme sozlesmesi", () => {
 
     expect(html).not.toContain("aspect-[16/11]");
     expect(html).toContain("min-h-[72px]");
-    expect(html).toContain("Fotoğraf yok");
+    expect(html).toContain("Fotoğraf bekliyor (Taslak)");
     expect(html).toContain("Düzenle");
-    expect(html).not.toContain("Görseli eksik olduğu için Google ve yapay zekâ listelerine girmiyor.");
+    expect(html).not.toContain("Üretici firmanın dijital kataloğu bulunamadığı için otomatik fotoğraf eklenmedi (müşterilere gizli). Düzenle düğmesinden telefonunuzla fotoğraf ekleyerek yayına alabilirsiniz.");
   });
 
   it("fotografsiz fiziksel urun kartinda eksik gorsel uyarisi ve Duzenle butonu gosterir", () => {
     const html = renderKartYonetimi([{ ...FATURA_URUNU, image_urls: null }]);
 
     expect(html).toContain("min-h-[72px]");
-    expect(html).toContain("Fotoğraf yok");
+    expect(html).toContain("Fotoğraf bekliyor (Taslak)");
     expect(html).toContain("Düzenle");
-    expect(html).toContain("Görseli eksik olduğu için Google ve yapay zekâ listelerine girmiyor.");
+    expect(html).toContain("Üretici firmanın dijital kataloğu bulunamadığı için otomatik fotoğraf eklenmedi (müşterilere gizli). Düzenle düğmesinden telefonunuzla fotoğraf ekleyerek yayına alabilirsiniz.");
   });
 
   it("hizmet urununde stok butonlari ve alis kutusu gizlenir, fiyat birimi ve yayinda rozeti gosterilir", () => {

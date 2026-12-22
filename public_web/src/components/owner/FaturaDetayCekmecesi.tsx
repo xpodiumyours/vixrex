@@ -189,7 +189,7 @@ export function FaturaDetayCekmecesi({
                   )}
                 </div>
               ) : (
-                <div className="fatura-cekmece-gorselsiz">Görsel bulunamadı</div>
+                <div className="fatura-cekmece-gorselsiz">Üretici kataloğu yok (Taslak)</div>
               )}
 
               <div className="fatura-cekmece-kutu">
@@ -201,10 +201,15 @@ export function FaturaDetayCekmecesi({
                         {katalog.kaynakFirma || "Resmî Kaynak"} ↗
                       </a>
                     ) : (
-                      "Bulunamadı (taslakta korunur)"
+                      "Üretici kataloğu yok (Taslak)"
                     )}
                   </strong>
                 </div>
+                {!katalog ? (
+                  <p className="fatura-aciklama">
+                    Üretici firmanın güncel dijital ürün kataloğu (resmî site haritası) bulunamadığı ve telif güvenliği gereği pazaryerlerinden izinsiz görsel çekilmediği için ürün taslağa ayrıldı. Ürünlerim ekranından telefonunuzla fotoğraf ekleyip yayınlayabilirsiniz.
+                  </p>
+                ) : null}
                 {katalog && (
                   <>
                     <div className="fatura-cekmece-satir">

@@ -14,11 +14,12 @@ import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 export const dynamic = "force-dynamic";
 
 const VITRIN_ALANLARI =
-  "id,slug,name,kategori,business_type,province_name,district_name,address,working_hours,whatsapp,created_at,premium_expires_at,plan_tier";
+  "id,slug,name,kategori,business_type,province_name,district_name,address,working_hours,whatsapp,created_at,trial_started_at,premium_expires_at,plan_tier";
 
 type VitrinOzetiPremium = VitrinOzeti & {
   premiumExpiresAt: string | null;
   createdAt: string | null | undefined;
+  trialStartedAt: string | null | undefined;
   planTier: string | null | undefined;
 };
 
@@ -30,6 +31,7 @@ type VitrinSonucu =
 function paketDurumu(vitrin: VitrinOzetiPremium) {
   return cozMagazaPaketDurumu({
     created_at: vitrin.createdAt,
+    trial_started_at: vitrin.trialStartedAt,
     premium_expires_at: vitrin.premiumExpiresAt,
     plan_tier: vitrin.planTier,
   });
@@ -73,6 +75,7 @@ async function vitrinOzeti(
     ? ((data as { premium_expires_at: string }).premium_expires_at)
     : null;
   const createdAt = (data as { created_at?: string | null }).created_at;
+  const trialStartedAt = (data as { trial_started_at?: string | null }).trial_started_at;
   const planTier = (data as { plan_tier?: string | null }).plan_tier;
 
   return {
@@ -88,6 +91,7 @@ async function vitrinOzeti(
       whatsapp: data.whatsapp ?? "",
       premiumExpiresAt,
       createdAt,
+      trialStartedAt,
       planTier,
       urunler: urunSatirlari
         .map((urun) => urun.name ?? "")
@@ -137,6 +141,20 @@ async function kotaTuket(
   } catch {
     return { izin: null, hata: true };
   }
+}
+
+async function kotaIade(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  anahtar: string,
+  pencereSaniye: number,
+): Promise<void> {
+  try {
+    await admin.rpc("refund_assistant_request", {
+      p_scope: anahtar,
+      p_key: "",
+      p_window_seconds: pencereSaniye,
+    });
+  } catch {}
 }
 
 export async function GET(request: NextRequest) {
@@ -199,6 +217,27 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const konuAylikKotasi = await kotaTuket(
+    admin,
+    `articles_assistant_get:30d:${slug}`,
+    paket.kotalar.blogYazisi * 5,
+    2_592_000,
+  );
+  if (konuAylikKotasi.hata) {
+    await kotaIade(admin, `articles_assistant_get:1d:${slug}`, 86_400);
+    return NextResponse.json(
+      { hata: "Yoğunluk nedeniyle şu an konu önerisi üretilemiyor. Lütfen biraz sonra tekrar dene." },
+      { status: 503, headers: { "Retry-After": "60" } },
+    );
+  }
+  if (!konuAylikKotasi.izin) {
+    await kotaIade(admin, `articles_assistant_get:1d:${slug}`, 86_400);
+    return NextResponse.json(
+      { hata: `30 günlük konu önerisi sınırına ulaştın (${paket.kotalar.blogYazisi * 5}/30 gün). Daha sonra tekrar deneyebilirsin.` },
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
+  }
+
   const { data: yazilar, error } = await admin
     .from("store_articles")
     .select("slug,title,status,updated_at")
@@ -206,10 +245,21 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     console.error("[articles-assistant] article list failed:", error.message);
+    await kotaIade(admin, `articles_assistant_get:1d:${slug}`, 86_400);
+    await kotaIade(admin, `articles_assistant_get:30d:${slug}`, 2_592_000);
     return NextResponse.json({ hata: "Yazılar okunamadı." }, { status: 500 });
   }
 
-  const konular = await blogKonulariUret(vitrin);
+  let konular: Awaited<ReturnType<typeof blogKonulariUret>> = [];
+  try {
+    konular = await blogKonulariUret(vitrin);
+  } catch {
+    konular = [];
+  }
+  if (konular.length === 0) {
+    await kotaIade(admin, `articles_assistant_get:1d:${slug}`, 86_400);
+    await kotaIade(admin, `articles_assistant_get:30d:${slug}`, 2_592_000);
+  }
 
   return NextResponse.json({
     tamam: true,
@@ -301,20 +351,29 @@ export async function POST(request: NextRequest) {
     2_592_000,
   );
   if (aylikKota.hata) {
+    await kotaIade(admin, `articles_assistant_post:1d:${slug}`, 86_400);
     return NextResponse.json(
       { hata: "Yoğunluk nedeniyle şu an taslak üretilemiyor." },
       { status: 503, headers: { "Retry-After": "60" } },
     );
   }
   if (!aylikKota.izin) {
+    await kotaIade(admin, `articles_assistant_post:1d:${slug}`, 86_400);
     return NextResponse.json(
       { hata: `30 günlük yazı üretim sınırına ulaştın (${paket.kotalar.blogYazisi}/30 gün). Daha sonra tekrar deneyebilirsin.` },
       { status: 429, headers: { "Retry-After": "60" } },
     );
   }
   const konu = typeof govde.konu === "string" ? govde.konu.trim() : "";
-  const taslak = await blogTaslagiUret(vitrin, konu);
+  let taslak: Awaited<ReturnType<typeof blogTaslagiUret>> = null;
+  try {
+    taslak = await blogTaslagiUret(vitrin, konu);
+  } catch {
+    taslak = null;
+  }
   if (!taslak) {
+    await kotaIade(admin, `articles_assistant_post:1d:${slug}`, 86_400);
+    await kotaIade(admin, `articles_assistant_post:30d:${slug}`, 2_592_000);
     return NextResponse.json(
       { hata: "Blog taslağı şu anda hazırlanamadı. Lütfen biraz sonra tekrar deneyin." },
       { status: 503 },

@@ -39,12 +39,16 @@ export function vitrinMarkaRafiniCikar(
     brand?: string | null;
     source_type?: string | null;
     fatura_kanit?: unknown;
+    isVisible?: boolean;
+    imageUrls?: string[] | null;
   }>,
 ): MarkaRafiOgesi[] {
   const harita = new Map<string, MarkaRafiOgesi>();
   for (const p of products) {
     const marka = String(p.brand || "").trim();
     if (!marka || !p.slug) continue;
+    if (p.isVisible === false) continue;
+    if (p.imageUrls !== undefined && (!Array.isArray(p.imageUrls) || p.imageUrls.length === 0)) continue;
     if (!dogrulanmisMarkaMi(p) && products.some((x) => dogrulanmisMarkaMi(x))) {
       continue;
     }

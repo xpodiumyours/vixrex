@@ -35,6 +35,12 @@ export function SiteHeader() {
         <div className="flex items-center gap-2.5">
           {blogYayindaMi() ? <Link href="/blog" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary">Blog</Link> : null}
           <Link
+            href="/fiyatlandirma"
+            className="hidden min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-bold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary sm:inline-flex"
+          >
+            Fiyatlandırma
+          </Link>
+          <Link
             href="/#nasil-calisir"
             className="hidden min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-bold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary sm:inline-flex"
           >

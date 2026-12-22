@@ -253,8 +253,8 @@ describe("cozMagazaPaketDurumu katman geçişleri", () => {
     expect(durum.toplamFaturaSatirTavani).toBe(0);
   });
 
-  it("created_at alanı olmayan eski kayıt geriye uyumlu tanışma sayılır, null ise pasiftir", () => {
-    expect(cozMagazaPaketDurumu({ premium_expires_at: null }, simdi).katman).toBe("tanisma");
+  it("tarih alanı olmayan kayıt süresiz tanışma değil güvenli pasif kartvizittir, null ise de pasiftir", () => {
+    expect(cozMagazaPaketDurumu({ premium_expires_at: null }, simdi).katman).toBe("pasif_kartvizit");
     expect(
       cozMagazaPaketDurumu({ created_at: null, premium_expires_at: null }, simdi).katman,
     ).toBe("pasif_kartvizit");

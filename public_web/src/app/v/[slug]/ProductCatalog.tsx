@@ -1093,6 +1093,7 @@ export default function ProductCatalog({
     setKapaliBoy(boy && boy > 0 ? boy : null);
   }, []);
 
+
   useEffect(() => {
     const refresh = () => setCartItems(readVitrinCart(storeSlug).items);
     refresh();
@@ -1107,6 +1108,7 @@ export default function ProductCatalog({
       window.removeEventListener("storage", refresh);
     };
   }, [storeSlug]);
+
 
   useEffect(() => {
     const grid = gridRef.current;
@@ -1136,32 +1138,42 @@ export default function ProductCatalog({
   const currentQuery = searchParams.get("q") || "";
   const currentBrand = searchParams.get("marka") || "";
 
+  const gorselsizTaslakMi = useCallback(
+    (product: CatalogProduct) =>
+      product.isVisible === false &&
+      (!Array.isArray(product.imageUrls) || product.imageUrls.length === 0),
+    [],
+  );
+
   const birlesikCipler = useMemo(() => {
+    const izgaraUrunleri = isOwnerSession
+      ? products.filter((p) => !gorselsizTaslakMi(p))
+      : products.filter(isPublicCatalogProduct);
     const gruplar = new Map<string, CategoryItem>();
-    for (const cat of categoryMap) {
+    for (const cat of categoryMap || []) {
       const birlesik = kategoriBirlestir(cat.name);
       if (!birlesik.anahtar || gruplar.has(birlesik.anahtar)) continue;
+      const urunVar = izgaraUrunleri.some((p) => kategoriEslesir(p, birlesik.anahtar));
+      if (!urunVar) continue;
       gruplar.set(birlesik.anahtar, { id: birlesik.anahtar, name: birlesik.ad });
     }
     return Array.from(gruplar.values());
-  }, [categoryMap]);
+  }, [categoryMap, products, isOwnerSession, gorselsizTaslakMi]);
+
+  const gorselsizTaslaklar = useMemo(() => {
+    if (!isOwnerSession) return [];
+    return products.filter(gorselsizTaslakMi);
+  }, [products, isOwnerSession, gorselsizTaslakMi]);
 
   const temelUrunler = useMemo(() => {
     return products.filter((product) => {
       if (!isOwnerSession && !isPublicCatalogProduct(product)) return false;
       if (isOwnerSession && !String(product.name || "").trim()) return false;
+      if (isOwnerSession && gorselsizTaslakMi(product)) return false;
       if (!markaEslesir(product, currentBrand)) return false;
       return true;
     });
-  }, [products, currentBrand, isOwnerSession]);
-
-  const filteredProducts = useMemo(() => {
-    return temelUrunler.filter(
-      (product) =>
-        kategoriEslesir(product, currentCategory) &&
-        sorguEslesir(product, currentQuery),
-    );
-  }, [temelUrunler, currentCategory, currentQuery]);
+  }, [products, currentBrand, isOwnerSession, gorselsizTaslakMi]);
 
   const kategoriSayilari = useMemo(() => {
     const sayilar = new Map<string, number>();
@@ -1174,7 +1186,16 @@ export default function ProductCatalog({
     return sayilar;
   }, [birlesikCipler, temelUrunler]);
 
+  const filteredProducts = useMemo(() => {
+    return temelUrunler.filter(
+      (product) =>
+        kategoriEslesir(product, currentCategory) &&
+        sorguEslesir(product, currentQuery),
+    );
+  }, [temelUrunler, currentCategory, currentQuery]);
+
   const totalCount = filteredProducts.length;
+
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
     window.dispatchEvent(
@@ -1318,6 +1339,35 @@ export default function ProductCatalog({
           );
         })}
       </div>
+
+      {isOwnerSession && gorselsizTaslaklar.length > 0 ? (
+        <div className="mt-4 rounded-2xl border border-[#147DFF]/30 bg-[#0B1730] p-4">
+          <h2 className="text-sm font-extrabold text-[#F7FBFF]">
+            Fotoğraf Bekleyen {gorselsizTaslaklar.length} Taslak Ürün (Müşterilere Gizli)
+          </h2>
+          <p className="mt-1.5 text-[11px] leading-5 text-slate-300 sm:text-xs">
+            Bu ürünlerin üretici firmasına ait güncel dijital ürün kataloğu (resmî site haritası) bulunamadığı ve telif güvenliği gereği pazaryerlerinden izinsiz görsel çekilmediği için otomatik fotoğraf eklenmedi. Telefonunuzdan fotoğraf ekleyerek yayına alabilirsiniz.
+          </p>
+          <ul className="mt-3 divide-y divide-white/5">
+            {gorselsizTaslaklar.map((product, index) => (
+              <li
+                key={product.id || `${product.slug || product.name}-${index}`}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <span className="min-w-0 truncate text-xs font-semibold text-slate-200">
+                  {[product.brand, product.name].filter(Boolean).join(" · ")}
+                </span>
+                <a
+                  href="/app/urunler"
+                  className="shrink-0 rounded-full border border-[#147DFF]/40 bg-[#147DFF]/10 px-3 py-1 text-[11px] font-bold text-[#57B7FF] transition hover:bg-[#147DFF]/20"
+                >
+                  Fotoğraf Ekle
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {(safePage > 1 || hasNext) && (
         <div className="mt-4 flex items-center justify-between gap-3">

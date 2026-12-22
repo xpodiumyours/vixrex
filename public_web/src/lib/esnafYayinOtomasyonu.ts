@@ -35,12 +35,14 @@ interface StoreRow {
   district_name?: string | null;
   google_store_code?: string | null;
   created_at?: string | null;
+  trial_started_at?: string | null;
   premium_expires_at?: string | null;
   plan_tier?: string | null;
 }
 
 interface PaketAlanlari {
   created_at?: string | null;
+  trial_started_at?: string | null;
   premium_expires_at?: string | null;
   plan_tier?: string | null;
 }
@@ -48,6 +50,7 @@ interface PaketAlanlari {
 function paketAlanlariTanimliMi(magaza: PaketAlanlari): boolean {
   return (
     magaza.created_at !== undefined ||
+    magaza.trial_started_at !== undefined ||
     magaza.premium_expires_at !== undefined ||
     magaza.plan_tier !== undefined
   );
@@ -124,7 +127,7 @@ export function etkilenenYerelSayfaYollariniCikar(
 }
 
 const MAGAZA_TAM_KOLONLAR =
-  "id, slug, is_published, is_demo, district_name, google_store_code, created_at, premium_expires_at, plan_tier";
+  "id, slug, is_published, is_demo, district_name, google_store_code, created_at, trial_started_at, premium_expires_at, plan_tier";
 const MAGAZA_TEMEL_KOLONLAR =
   "id, slug, is_published, is_demo, district_name, google_store_code";
 
@@ -159,6 +162,7 @@ async function magazayiOku(
     district_name: temizMetin(satir.district_name) || null,
     google_store_code: temizMetin(satir.google_store_code) || null,
     created_at: paketAlani(satir.created_at),
+    trial_started_at: paketAlani(satir.trial_started_at),
     premium_expires_at: paketAlani(satir.premium_expires_at),
     plan_tier: paketAlani(satir.plan_tier),
   };

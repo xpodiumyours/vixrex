@@ -40,12 +40,11 @@ import { POST as ownerAcceptLegalPost } from "@/app/api/owner-accept-legal/route
 import { POST as paytrCreateLinkPost } from "@/app/api/paytr/create-link/route";
 import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import IslemRehberiPage from "@/app/(site)/islem-rehberi/page";
+import FiyatlandirmaPage from "@/app/(site)/fiyatlandirma/page";
 import {
   AYLIK_PREMIUM_FIYAT,
   EK_FATURA_PAKET_LISTESI,
-  LANSMAN_INDIRIM_YUZDESI,
   UCRETLI_PAKET_LISTESI,
-  kurusTLMetni,
 } from "@/lib/fiyatlandirma";
 
 const GUN_MS = 24 * 60 * 60 * 1000;
@@ -456,34 +455,92 @@ describe("POST /api/paytr/create-link — Bearer sahiplik köprüsü", () => {
   });
 });
 
-describe("İşlem Rehberi — 3 katmanlı paket tablosu", () => {
-  it("liste ve %50 lansman fiyatlarını, %0 komisyonu ve ek fatura paketlerini gösterir", () => {
+const KURUCU_ESNAF_FIYATLARI = [
+  "1.990 TL",
+  "3.290 TL",
+  "5.490 TL",
+  "19.900 TL",
+  "32.900 TL",
+  "54.900 TL",
+  "590 TL",
+  "1.490 TL",
+];
+
+const ESKI_USTU_CIZILI_FIYATLAR = [
+  "3.980",
+  "6.580",
+  "10.980",
+  "47.760",
+  "78.960",
+  "131.760",
+  "1.180",
+  "2.980",
+];
+
+function gorunenMetin(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+function reklamKuruluUyumunuDogrula(html: string) {
+  const metin = gorunenMetin(html);
+  const kucuk = metin.toLowerCase();
+
+  expect(metin).toContain("Kurucu Esnaf Tarifesi");
+  for (const fiyat of KURUCU_ESNAF_FIYATLARI) {
+    expect(metin).toContain(fiyat);
+  }
+  for (const eskiFiyat of ESKI_USTU_CIZILI_FIYATLAR) {
+    expect(metin).not.toContain(eskiFiyat);
+  }
+  expect(metin).not.toContain("%50");
+  expect(kucuk).not.toContain("yapay zeka");
+  expect(kucuk).not.toContain("chatbot");
+  expect(kucuk).not.toContain("gemini");
+  expect(kucuk).not.toMatch(/\bbot\b/);
+  expect(metin).not.toMatch(/\bAI\b/);
+  expect(metin).not.toMatch(/\bGEO\b/);
+  expect(metin).not.toMatch(/\bAEO\b/);
+  expect(metin).not.toContain("$");
+}
+
+describe("Kurucu Esnaf Tarifesi ve RG 33297 Reklam Kurulu uyumu", () => {
+  it("İşlem Rehberi net tarifeyi gösterir; üstü çizili eski liste fiyatı ve %50 iddiası taşımaz", () => {
     const html = renderToStaticMarkup(createElement(IslemRehberiPage));
 
+    reklamKuruluUyumunuDogrula(html);
+    expect(html).not.toContain("line-through");
     expect(html).toContain(AYLIK_PREMIUM_FIYAT);
+    expect(html).toContain("14 gün");
+  });
+
+  it("Fiyatlandırma sayfası üç paketi, 14 gün kartsız başlangıcı ve sezonluk ek fatura paketlerini gösterir", () => {
+    const html = renderToStaticMarkup(createElement(FiyatlandirmaPage));
+
+    reklamKuruluUyumunuDogrula(html);
+    expect(html).not.toContain("line-through");
+    const metin = gorunenMetin(html);
+    expect(metin).toContain("Aylık Ödeme");
+    expect(metin).toContain("Yıllık Peşin (2 Ay Bizden)");
+    expect(metin).toContain(
+      "Kredi kartı gerekmeden 14 gün boyunca 2 fatura (25 satır), 25 ürün ve 2 Saat Rafta Ayırt ile mağazanı kur. Abone olmazsan hiçbir verin silinmez; mağazan 10 ürünlük Temel Dijital Kartvizit olarak yayında kalır.",
+    );
     for (const katman of UCRETLI_PAKET_LISTESI) {
       expect(html).toContain(katman.ad);
-      expect(html).toContain(kurusTLMetni(katman.listeAylikKurus));
-      expect(html).toContain(kurusTLMetni(katman.listeYillikKurus));
-      expect(html).toContain(kurusTLMetni(katman.lansmanAylikKurus));
-      expect(html).toContain(kurusTLMetni(katman.lansmanYillikKurus));
     }
     for (const ekPaket of EK_FATURA_PAKET_LISTESI) {
       expect(html).toContain(ekPaket.ad);
-      expect(html).toContain(kurusTLMetni(ekPaket.listeKurus));
-      expect(html).toContain(kurusTLMetni(ekPaket.lansmanKurus));
     }
-    expect(html).toContain(`%${LANSMAN_INDIRIM_YUZDESI}`);
-    expect(html).toContain("%0");
-    expect(html).toContain("14 gün");
-
-    const metin = html.replace(/<[^>]*>/g, " ");
-    const kucuk = metin.toLowerCase();
-    expect(kucuk).not.toContain("yapay zeka");
-    expect(kucuk).not.toContain("gemini");
-    expect(kucuk).not.toContain("chatbot");
-    expect(metin).not.toMatch(/\bAI\b/);
-    expect(kucuk).not.toMatch(/\bbot\b/);
+    expect(html).toContain("2 Saat Rafta Ayırt");
+    expect(html).toContain("14 Gün Kartsız");
+    expect(html).toContain("Aylık sıfırlanmaz, kullanıldıkça düşer.");
+    expect(html).toContain('href="/app"');
+    expect(html).toContain('href="/app/hesap"');
+    expect(html).toContain('href="/islem-rehberi"');
   });
 });
 

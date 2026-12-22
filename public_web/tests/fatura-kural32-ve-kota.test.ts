@@ -605,6 +605,8 @@ describe("fatura-oku kota vanasi", () => {
                 id: "store-1",
                 is_published: opts.is_published ?? true,
                 user_id: opts.user_id ?? "u1",
+                created_at: new Date().toISOString(),
+                trial_started_at: new Date().toISOString(),
                 premium_expires_at: Object.prototype.hasOwnProperty.call(opts, "premium_expires_at") ? opts.premium_expires_at : null,
               },
               error: null,

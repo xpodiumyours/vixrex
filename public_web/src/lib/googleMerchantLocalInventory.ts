@@ -946,6 +946,7 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
     is_demo?: boolean | null;
     google_store_code?: string | null;
     created_at?: string | null;
+    trial_started_at?: string | null;
     premium_expires_at?: string | null;
     plan_tier?: string | null;
   };
@@ -959,6 +960,7 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
   const paketTanimliMi =
     args.store.plan_tier !== undefined ||
     args.store.premium_expires_at !== undefined ||
+    args.store.trial_started_at !== undefined ||
     args.store.created_at !== undefined;
   if (paketTanimliMi && !cozMagazaPaketDurumu(args.store).kotalar.googleMerchant) {
     return { attempted: 0, synced: 0 };
@@ -1024,7 +1026,7 @@ export async function syncStorePublishedCatalogToMerchant(
     admin
       .from("stores")
       .select(
-        "id, slug, is_published, is_demo, google_store_code, created_at, premium_expires_at, plan_tier",
+        "id, slug, is_published, is_demo, google_store_code, created_at, trial_started_at, premium_expires_at, plan_tier",
       )
       .eq("id", storeId)
       .maybeSingle(),
@@ -1049,11 +1051,14 @@ export async function syncStorePublishedCatalogToMerchant(
     is_demo?: boolean | null;
     google_store_code?: string | null;
     created_at?: string | null;
+    trial_started_at?: string | null;
     premium_expires_at?: string | null;
     plan_tier?: string | null;
   };
   const paketBelirliMi =
-    storeKaydi.premium_expires_at !== undefined || storeKaydi.plan_tier !== undefined;
+    storeKaydi.premium_expires_at !== undefined ||
+    storeKaydi.trial_started_at !== undefined ||
+    storeKaydi.plan_tier !== undefined;
   if (paketBelirliMi && !cozMagazaPaketDurumu(storeKaydi).kotalar.googleMerchant) {
     return { attempted: 0, synced: 0 };
   }
@@ -1429,6 +1434,7 @@ export async function ensureMerchantGbpAndOmnichannelV1(args: {
 function paketAlanlariTanimliMi(magaza: MagazaPaketGirdisi): boolean {
   return (
     magaza.created_at !== undefined ||
+    magaza.trial_started_at !== undefined ||
     magaza.premium_expires_at !== undefined ||
     magaza.plan_tier !== undefined
   );
@@ -1438,6 +1444,10 @@ function paketAlanlariniEsle(satir: Record<string, unknown>): MagazaPaketGirdisi
   const paket: MagazaPaketGirdisi = {};
   if (satir.created_at !== undefined) {
     paket.created_at = typeof satir.created_at === "string" ? satir.created_at : null;
+  }
+  if (satir.trial_started_at !== undefined) {
+    paket.trial_started_at =
+      typeof satir.trial_started_at === "string" ? satir.trial_started_at : null;
   }
   if (satir.premium_expires_at !== undefined) {
     paket.premium_expires_at =
@@ -1467,7 +1477,7 @@ async function magazaPaketAlanlariniOku(
       return null;
     }
   };
-  const tamPaket = await sorgula("created_at, premium_expires_at, plan_tier");
+  const tamPaket = await sorgula("created_at, trial_started_at, premium_expires_at, plan_tier");
   if (tamPaket && paketAlanlariTanimliMi(tamPaket)) return tamPaket;
   return sorgula("created_at, premium_expires_at");
 }
@@ -1482,6 +1492,7 @@ export async function onboardAndSyncMerchantOnGoogleConnect(args: {
     is_demo?: boolean | null;
     google_store_code?: string | null;
     created_at?: string | null;
+    trial_started_at?: string | null;
     premium_expires_at?: string | null;
     plan_tier?: string | null;
   };

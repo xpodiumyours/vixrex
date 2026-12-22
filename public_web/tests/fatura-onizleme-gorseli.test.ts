@@ -73,5 +73,5 @@ it("ürün kartı listesinde işlem sürerken hazırlanıyor, bitince bulunamad�
     path.join(__dirname, "..", "src", "components", "owner", "InvoiceToProducts.tsx"),
     "utf8",
   );
-  expect(kaynak).toContain('yukleniyor || belge?.aramaSuruyor ? "Görsel hazırlanıyor" : "Görsel bulunamadı"');
+  expect(kaynak).toContain('yukleniyor || belge?.aramaSuruyor ? "Görsel hazırlanıyor" : "Üretici kataloğu yok (Taslak)"');
 });

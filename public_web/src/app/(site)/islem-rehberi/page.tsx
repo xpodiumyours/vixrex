@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AYLIK_PREMIUM_FIYAT, EK_FATURA_PAKET_LISTESI, KATMAN_SOZLESMELERI, LANSMAN_INDIRIM_YUZDESI, UCRETLI_PAKET_LISTESI, kurusTLMetni } from "@/lib/fiyatlandirma";
+import { AYLIK_PREMIUM_FIYAT, EK_FATURA_PAKET_LISTESI, KATMAN_SOZLESMELERI, UCRETLI_PAKET_LISTESI, kurusTLMetni } from "@/lib/fiyatlandirma";
 import { kunyeSatirlari } from "@/lib/resmiKunye";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ const SOZLESME_ADIMLARI = [
   },
   {
     adim: "3. Plan Özeti ve Sözleşme Şartlarının Onayı",
-    detay: `Seçilen paketin adı, aylık veya yıllık bedeli (${AYLIK_PREMIUM_FIYAT}'den başlayan %50 Kurucu Lansman fiyatları, tüm vergiler dâhil, %0 satış komisyonu), abonelik kapsamı ve Kullanım Şartları açıkça ekranda gösterilir. İşletme sahibi onayı vermeden ödeme ekranı başlatılmaz.`,
+    detay: `Seçilen paketin adı, aylık veya yıllık bedeli (${AYLIK_PREMIUM_FIYAT}'den başlayan Kurucu Esnaf Tarifesi fiyatları, tüm vergiler dâhil, %0 satış komisyonu), abonelik kapsamı ve Kullanım Şartları açıkça ekranda gösterilir. İşletme sahibi onayı vermeden ödeme ekranı başlatılmaz.`,
   },
   {
     adim: "4. Lisanslı Ödeme Kuruluşu Üzerinden Güvenli Tahsilat",
@@ -167,9 +167,10 @@ export default function IslemRehberiPage() {
             Yeni mağaza {KATMAN_SOZLESMELERI.tanisma.denemeGun ?? 14} gün kartsız
             denemeyle başlar. Süre sonunda veriler silinmez; mağaza{" "}
             {KATMAN_SOZLESMELERI.pasif_kartvizit.kotalar.aktifUrun} ürünlük Temel
-            Dijital Kartvizit ile yayında kalır. Aşağıdaki üç abonelik paketi %
-            {LANSMAN_INDIRIM_YUZDESI} Kurucu Lansman indirimiyle sunulur ve tüm
-            paketlerde satış komisyonu %0&apos;dır.
+            Dijital Kartvizit ile yayında kalır. Aşağıdaki üç abonelik paketi{" "}
+            <strong className="text-lp-text">Kurucu Esnaf Tarifesi</strong> ile
+            sunulur; yıllık peşin ödemede 2 ay bizden. Tüm paketlerde satış
+            komisyonu %0&apos;dır.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {UCRETLI_PAKET_LISTESI.map((katman) => (
@@ -178,11 +179,8 @@ export default function IslemRehberiPage() {
                 {katman.aciklama ? (
                   <p className="mt-1 text-[13px] leading-relaxed text-lp-muted">{katman.aciklama}</p>
                 ) : null}
-                <p className="mt-3 text-[12px] font-bold text-lp-muted line-through">
-                  Liste: {kurusTLMetni(katman.listeAylikKurus)} / ay · {kurusTLMetni(katman.listeYillikKurus)} / yıl
-                </p>
-                <p className="mt-1 text-[15px] font-black text-lp-primary">
-                  Lansman: {kurusTLMetni(katman.lansmanAylikKurus)} / ay · {kurusTLMetni(katman.lansmanYillikKurus)} / yıl
+                <p className="mt-3 text-[15px] font-black text-lp-primary">
+                  {kurusTLMetni(katman.lansmanAylikKurus)} / ay · {kurusTLMetni(katman.lansmanYillikKurus)} / yıl
                 </p>
                 <p className="mt-2 text-[13px] leading-relaxed text-lp-muted">
                   {katman.kotalar.faturaAdet} fatura okuma · {katman.kotalar.faturaSatir} ürün satırı ·{" "}
@@ -197,7 +195,6 @@ export default function IslemRehberiPage() {
             {EK_FATURA_PAKET_LISTESI.map((ekPaket) => (
               <li key={ekPaket.kod} className="rounded-2xl border border-lp-border bg-lp-surface px-5 py-3">
                 <strong className="text-lp-text">{ekPaket.ad}:</strong>{" "}
-                <span className="line-through">{kurusTLMetni(ekPaket.listeKurus)}</span>{" "}
                 <strong className="text-lp-primary">{kurusTLMetni(ekPaket.lansmanKurus)}</strong>
               </li>
             ))}

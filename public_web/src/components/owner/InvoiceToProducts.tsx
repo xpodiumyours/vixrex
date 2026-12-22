@@ -1719,7 +1719,7 @@ export default function InvoiceToProducts({
                     />
                   ) : (
                     <div className="fatura-kart-gorselsiz w-full h-full flex items-center justify-center text-xs text-[var(--owner-muted)] bg-[var(--owner-bg-soft)]">
-                      {yukleniyor || belge?.aramaSuruyor ? "Görsel hazırlanıyor" : "Görsel bulunamadı"}
+                      {yukleniyor || belge?.aramaSuruyor ? "Görsel hazırlanıyor" : "Üretici kataloğu yok (Taslak)"}
                     </div>
                   )}
 
@@ -1876,7 +1876,10 @@ export default function InvoiceToProducts({
                       </div>
                     ) : (
                       <div className="fatura-eslesme fatura-eslesme-yok">
-                        Resmî ürün kaynağı bulunamadı. Kart faturadaki bilgilerle taslak olarak korunur.
+                        Üretici kataloğu yok (Taslak)
+                        <p className="fatura-aciklama" style={{ marginTop: "0.3rem" }}>
+                          Üretici firmanın güncel dijital ürün kataloğu (resmî site haritası) bulunamadığı ve telif güvenliği gereği pazaryerlerinden izinsiz görsel çekilmediği için ürün taslağa ayrıldı. Ürünlerim ekranından telefonunuzla fotoğraf ekleyip yayınlayabilirsiniz.
+                        </p>
                       </div>
                     )}
 

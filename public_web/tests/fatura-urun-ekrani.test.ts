@@ -197,7 +197,7 @@ it("hazırlama ekranı canlı akışta yakalanan satır sayacını gösterir ve 
 
 it("resmî kaynak gelmeyen kartın taslakta korunduğunu açıklar", () => {
   const html = akisEkrani("urunler", [{ ...ornekKart(), katalog: null }]);
-  expect(html).toContain("Kart faturadaki bilgilerle taslak olarak korunur.");
+  expect(html).toContain("Üretici kataloğu yok (Taslak)");
   expect(html).not.toContain("kart üretilmez");
 });
 

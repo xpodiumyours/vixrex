@@ -601,7 +601,7 @@ export async function faturaTaslakYanitiniHazirla(
           (urun) => Array.isArray(urun.image_urls) && urun.image_urls.length > 0,
         ).length;
         if (rapor.gorselsiz > 0) {
-          gorselUyarilari.push(`${rapor.gorselsiz} kart görselsiz kaydedildi.`);
+          gorselUyarilari.push(`${rapor.gorselsiz} fatura satırı taslağa aktarıldı; ürün aldığınız üretici firmanın web sitesi güncel dijital katalog (Site Haritası) teknolojisiyle uyumlu olmadığı için resmî ürün görseli otomatik çekilemedi. Telefonunuzdan fotoğraf ekleyerek yayınlayabilirsiniz.`);
         }
         if (urunler.data.some((urun) => urun.fatura_kanit?.gorselDurumu === "aktarim-bekliyor")) {
           gorselUyarilari.push("Bazı ürün fotoğrafları henüz aktarılamadı. Kartları düzenleyip yeniden kaydedebilirsin.");
