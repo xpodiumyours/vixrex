@@ -4,7 +4,7 @@
 > tek yerde cevaplamak ve ezbere konuşmayı ölçülebilir bir yasak yapmak. Kural kitabı
 > [AGENTS.md](../AGENTS.md)'de; bu belge **harita**dır.
 >
-> Son doğrulama: 2026-12-17 · Temel SHA: `0e1bf1ae` (`21` vitrin alanı, `#968` Long Decode + Kural 38, `#969` ISR + 12'li kuyruk, `#971` `/uretici-pilot` sökümü, tek tık konum vekili, Vercel `fra1` ve Google Play `1.0.1` / `10025` canlı yayın)
+> Son doğrulama: 2026-12-23 · Temel SHA: `dde4c471` (`#1000`; `21` vitrin alanı, `#977` 2 adımlı üretici site haritası, `#979`/`#983`/`#1000` 48 saatlik üretici telif uyar-kaldır kalkanı, `#985` 2 Saat Rafta Ayırt + `/islem-rehberi`, `#993`/`#995` Kurucu Esnaf Tarifesi + 4 AI maliyet kalkanı, `#997`/`#998`/`#999` mobil asistan anlık vitrin senkronu ve fatura hazır/taslak ayrımı, `#968` Long Decode + Kural 38, `#969` ISR + 12'li kuyruk, tek tık konum vekili, Vercel `fra1` ve Google Play `1.0.1` / `10025` canlı yayın)
 
 ## 0. Oturum açılışı — 4 adım
 
@@ -48,7 +48,7 @@ Kapı ölçüm kaydı: `.olcum/ajan/acilis.log` — yerel makinede tutulur, depo
 | Veritabanı satırı | Supabase (proje `chfulefxczbgurtgavtp`) | Supabase MCP (okuma) veya SQL editör çıktısı | gerçek satırı | kodu |
 | Fatura / ürün kartı akışı | kod + DB | `public_web/src/lib/fatura*` · `invoice_jobs` / `invoice_job_lines` | kuralın kodda ne yaptığını | canlı davranışı (ekran/DB ölçümü ayrı) |
 | Tek tık konum vekili | kod + canlı API | `public_web/src/app/api/location/reverse-geocode/route.ts` · `lib/services/location_service.dart` | web ve mobilde ortak OSM Nominatim vekilini | cihaz GPS izin durumunu |
-| Yapay zekâ keşif dizini | `public_web` rotaları | `public_web/public/llms.txt` · `public_web/src/app/llms-full.txt/route.ts` (3600 sn önbellek) | yayınlı ve demo olmayan mağaza/ürün dizinini | taslak veya demo mağazaları |
+| Yapay zekâ keşif dizini | `public_web` rotaları | `public_web/src/app/llms.txt/route.ts` · `public_web/src/app/llms-full.txt/route.ts` (3600 sn önbellek) | yayınlı ve demo olmayan mağaza/ürün dizinini | taslak veya demo mağazaları; Google Arama `llms.txt`'yi kullanmaz (diğer AI botları için tamamlayıcıdır) |
 | Kod ilişkisi / etki | Graphify (yerel CLI ya da MCP) | `graphify affected "X"` · `graphify query "..."` · MCP: `graphify_impact` | kod bağımlılıklarını | canlıyı ve DB'yi |
 
 Not: her satır tek başına yeterli değildir. "Canlıda" cümlesi için canlı satırı,
@@ -86,27 +86,29 @@ MCP uçları `https://api.graphify.com/mcp`, `https://mcp.vercel.com`,
 `https://mcp.supabase.com/mcp?project_ref=chfulefxczbgurtgavtp` ve `.mcp.json`'da tanımlıdır.
 Her ölçüm yalnız o servisin kendi oturumunu kullanır; bir servisin jetonu başka servise gönderilmez.
 
-## 2.6 Platformlar arası bağlantı navigasyonu (2026-12-17)
+## 2.6 Platformlar arası bağlantı navigasyonu (2026-12-23)
 
-Google Gemini (`@google/genai` Interactions API), yayın sonrası sıfır-şablon otomatik vitrin SEO, SSS ve rehber prizi (`vitrinSeoPriz.ts`, `blogAsistan.ts`), ilçe-marka yerel ağı (`/kesfet/yerel/:ilce/:marka` + `/sitemap-yerel.xml`), Vercel (`fra1`), Supabase, Cloudflare R2 (`cdn.vixrex.com`), Google Merchant API v1, Google Business Profile API v1, Google Play Console (`1.0.1` / `10025`), tek tık konum vekili (`/api/location/reverse-geocode`), API anahtarlarının **adları** ve atomik yayın kapısı için [Platform Bağlantı Haritası](PLATFORM-BAGLANTI-HARITASI.md) ile [makinece okunabilir ilişki grafiği](platform-baglanti-haritasi.json) birlikte okunur.
+Google Gemini (`@google/genai` Interactions API), yayın sonrası sıfır-şablon otomatik vitrin SEO, SSS ve rehber prizi (`vitrinSeoPriz.ts`, `blogAsistan.ts`), ilçe-marka yerel ağı (`/kesfet/yerel/:ilce/:marka` + `/sitemap-yerel.xml`), Vercel (`fra1`), Supabase, Cloudflare R2 (`cdn.vixrex.com`), Google Merchant API v1, Google Business Profile API v1, Google Play Console (`1.0.1` / `10025`), tek tık konum vekili (`/api/location/reverse-geocode`), üretici telif uyar-kaldır kalkanı (`/telif-bildirimi` + `/api/copyright-takedown`, 48 saat yasal süre), `2 Saat Rafta Ayırt` (`create_product_hold`, `/islem-rehberi`) ve 5 katmanlı **SEO · AEO · GEO · AIO · SXO** esnaf + üretici dijital iz mimarisi için [Platform Bağlantı Haritası](PLATFORM-BAGLANTI-HARITASI.md) ile [makinece okunabilir ilişki grafiği](platform-baglanti-haritasi.json) birlikte okunur.
+
+Kurucu Esnaf Tarifesi tek kaynak: `shared/fiyatlandirma.json` — `tanisma` (14 gün deneme), `pasif_kartvizit` (0 TL · 10 ürün), `esnaf_vitrin`, `buyuyen_magaza`, `pro_magaza` katmanları ve `ek_fatura_5` / `ek_fatura_15` paketleri (`#993`, `#995`). Dört AI maliyet kalkanı: fatura okuma adet/satır, asistan mesajı, blog yazısı, SEO yenileme kotaları.
 
 Bu iki kayıt canlı anahtar içermez. `main`, PR ve canlı bağımsız doğrulanır; sunucu sırları asla GitHub'a çıkarılmaz.
 
-## 3. Hangi belge tarihsel — hangisi güncel (2026-12-17)
+## 3. Hangi belge tarihsel — hangisi güncel (2026-12-23)
 
 | Belge | Sınıf | Not |
 |---|---|---|
 | [AGENTS.md](../AGENTS.md) | kural (tek adres) | çalışma tarzı; kurucunun aktif sohbet talimatı en üsttedir |
 | [DESIGN.md](../DESIGN.md) | kural (görsel anayasa, kilitli 22 Kasım 2026) | 6 çekirdek tasarım kararı, renk tokenları, tek logo kaynağı, kesin yasaklar; `node tool/baslangic-kontrol.mjs` denetler |
 | [README.md](../README.md) | tanıtım | depo mimarisi, URL/asistan/SEO hatları ve Google Play / Vercel yayın özeti |
-| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-17 bağlantı envanteri (`0e1bf1ae`) | 9 adımlı saf `@google/genai` zinciri (`21` vitrin alanı, `#968` Long Decode + Kural 38, `#969` ISR + 12'li kuyruk, `#971` `/uretici-pilot` sökümü), Kural 32 sınırları, resmî görsel/KVKK ilkeleri, Vercel `fra1`, Google Play `1.0.1` (`10025`), anahtar ADLARI |
+| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-23 bağlantı envanteri (`dde4c471`) | 9 adımlı saf `@google/genai` zinciri (`21` vitrin alanı, `#977` site haritası, `#979`/`#983`/`#1000` telif kalkanı, `#985` rafta ayırt, `#993`/`#995` tarife, `#997`/`#998`/`#999` asistan ve fatura ayrımı, `#968` Long Decode + Kural 38, `#969` ISR), Kural 32 sınırları, resmî görsel/KVKK ilkeleri, 5 katmanlı SEO/AEO/GEO/AIO/SXO dijital iz, Vercel `fra1`, Google Play `1.0.1` (`10025`), anahtar ADLARI |
 | [play-store-hazirlik.md](play-store-hazirlik.md) | canlı yayın rehberi | `com.vixrex.app` `1.0.1` (`10025`) üretim yayını, Data Safety, çalışan `assetlinks.json` ve otomatik AAB dağıtımı |
 | `docs/ANA-DENETIM-KAYDI.md` | yerel kayıt | yerel ortamda varsa okunur, depoda **değil**; yoksa yok say |
 | `docs/FATURA-KART-HATTI-KARARLARI.md`, `docs/PRESET-TEMIZLIK-PLANI.md`, `docs/P0-01-GORSEL-HAKLARI-KESINTISIZ-GECIS.md` | **kaldırıldı** | eski el yapımı kümeleme, adres süzgeci, el yapımı izin/barkod havuzu ve eski yedek servis kalıntıları söküldü; geri getirilmez |
 | `FATURADAN-VITRINE-MASTER-PLAN.md`, `FATURA-URUN-KARTI-PLAN.md`, `URUN-EKLE-FATURA-DURUM.md`, `vixrex_faturadan_vitrin_HEDEF-ve-tasarim-plani.md` | **kaldırıldı** | tarihi geçmiş/çelişkili eski ajan plan ve ölçüm kalıntıları temizlendi |
 | `docs/vitrin-gorunum-referans.md` | aktüel referans | — |
 | `docs/vitrin-kart-standardi.md` | aktüel standart | — |
-| `docs/esnaf-yolculugu-kurumsal-kalite-tespit.md` | tarihsel ölçüm (2026-12-08) | T1–T4, K1–K6, F1 (46 alan `#970` ile 21 alana indirildiği için güncel sayı sayılmaz) |
+| `docs/esnaf-yolculugu-kurumsal-kalite-tespit.md` | tarihsel ölçüm + 2026-12-23 eşitlemesi | En üstte güncel durum (`dde4c471` / `#1000`: 21 alan, 6 zorunlu adım, sahte puan sökümü, `0ms` asistan senkronu, `#999` hazır/taslak ayrımı); gövde 2026-10-27 ölçümüdür |
 | `TAKIP.md`, `VIXREX_RULES.md` ve Eylül 2026'da donmuş eski kontrol haritası klasörü | **kaldırıldı** | Eski/bölünmüş kural ve takip kalıntıları tamamen silindi; tek kural adresi [AGENTS.md](../AGENTS.md), harita burasıdır; geri getirilmez |
 
 Kural: tarihsel belge okunabilir; **güncel iş listesi yerine geçmez** ve kurucunun aktif sohbet talimatının önüne geçemez.
