@@ -327,6 +327,56 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(body).toContain("1005 aktif ürün");
     });
 
+    it("stok durumu ve adedi bilinmeyen üründe abartılı vaat yerine dürüst WhatsApp teyidi yazar", async () => {
+      const tracker = createSelectTracker();
+      tracker.register({
+        stores: () => ({
+          data: [
+            {
+              id: "store-x",
+              slug: "kadikoy-yapi-market",
+              name: "Kadıköy Yapı Market",
+              description: "Hırdavat",
+              kategori: "Yapı Market",
+              business_type: "hardware",
+              province_name: "İstanbul",
+              district_name: "Kadıköy",
+              neighborhood_name: "Moda",
+              address: "Bahariye Cad. No: 12",
+              is_demo: false,
+              updated_at: "2026-12-10T10:00:00.000Z",
+            },
+          ],
+          error: null,
+        }),
+        products: () => ({
+          data: [
+            {
+              id: "p-bilinmez",
+              store_id: "store-x",
+              slug: "bilinmez-stok",
+              name: "Bilinmez Stok",
+              brand: "Bosch",
+              price_amount: 100,
+              currency: "TRY",
+              stock_status: null,
+              stock_quantity: null,
+              image_urls: ["https://cdn.vixrex.test/urunler/bilinmez.jpg"],
+              variants: [],
+              category_id: null,
+              updated_at: "2026-12-10T10:00:00.000Z",
+            },
+          ],
+          error: null,
+        }),
+      });
+
+      const body = await (await llmsFullGet()).text();
+
+      expect(body).toContain("Mağaza stoğu için WhatsApp teyidi");
+      expect(body).not.toContain("Stokta / rafta ayırtılabilir");
+    });
+
     it("veritabanı hatasında önbelleği zehirlemeden 503 ve Retry-After: 300 döner", async () => {
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       const tracker = createSelectTracker();
@@ -399,6 +449,8 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
               variants: [{ options: { size: "18V" } }],
               category_id: "cat-1",
               updated_at: "2026-12-10T10:00:00.000Z",
+              source_type: "invoice",
+              fatura_kanit: { var: true },
             },
             {
               id: "p-gorselsiz",
@@ -464,6 +516,23 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
               is_visible: false,
               is_active: true,
             },
+            {
+              id: "p-kanitsiz",
+              store_id: "store-katalog",
+              slug: "kanitsiz-urun",
+              name: "Kanıtsız Ürün",
+              brand: "KanitsizMarka",
+              price_amount: 99,
+              currency: "TRY",
+              stock_status: "in_stock",
+              stock_quantity: 1,
+              image_urls: ["https://cdn.vixrex.test/urunler/kanitsiz.jpg"],
+              variants: [],
+              category_id: "cat-1",
+              updated_at: "2026-12-10T05:00:00.000Z",
+              source_type: "manual",
+              fatura_kanit: null,
+            },
           ],
           error: null,
         }),
@@ -476,6 +545,8 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(body).toContain("Bosch Darbeli Matkap");
       expect(body).toContain("3499 TL");
       expect(body).toContain("Stokta / rafta ayırtılabilir");
+      expect(body).toContain("https://vixrex.test/kesfet/yerel/kadikoy/bosch");
+      expect(body).not.toContain("https://vixrex.test/kesfet/yerel/kadikoy/kanitsizmarka");
       expect(body).toContain("Kadıköy / İstanbul");
       expect(body).toContain("Bahariye Cad. No: 12");
       expect(body).toContain("https://vixrex.test/v/kadikoy-yapi-market/urun/bosch-matkap");
@@ -537,7 +608,8 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
         expect(text).toContain(`User-agent: ${bot}\nAllow: /`);
       }
       expect(text).toContain("Disallow: /v/*/blog-yonetim");
-      expect(text).toContain("Disallow: /v/*/randevu-yonetim");
+      expect(text).toContain("Disallow: /sahip-vitrin");
+      expect(text).not.toContain("Disallow: /v/*/randevu-yonetim");
       expect(text).toContain("Disallow: /app");
       expect(text).toContain("Sitemap: https://vixrex.test/sitemap.xml");
       expect(text).toContain("Sitemap: https://vixrex.test/sitemap-yerel.xml");
@@ -896,13 +968,25 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).not.toContain(" TL");
       expect(html).toContain("mağazada yerinde incelemek üzere rafta ayırtabilirsiniz");
       expect(html).toContain("Mağaza");
-      expect(meta.robots).toEqual({ index: true, follow: true });
+      expect(meta.robots).toEqual({
+        index: true,
+        follow: true,
+        googleBot: {
+          index: true,
+          follow: true,
+          "max-snippet": -1,
+          "max-image-preview": "large",
+          "max-video-preview": -1,
+        },
+      });
       expect(html).toContain('"@type":"CollectionPage"');
-      expect(html).toContain('"availability":"https://schema.org/InStock"');
+      expect(html).toContain('"availability":"https://schema.org/InStoreOnly"');
       expect(html).toContain(
         '"availability":"https://schema.org/OutOfStock"',
       );
-      expect(html).not.toContain("https://schema.org/InStoreOnly");
+      expect(html).toContain('"seller":{"@type":"LocalBusiness"');
+      expect(html).toContain('"name":"Kadıköy Nalbur"');
+      expect(html).not.toContain("https://schema.org/InStock");
       expect(html).toContain('"@type":"PostalAddress"');
       expect(html).toContain("Mühürdar Cad. No: 42");
       expect(html).not.toContain("1234567890");
@@ -1034,7 +1118,17 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       const dolgunMeta = await yerelMarkaMetadata({
         params: Promise.resolve({ ilceSlug: "kadikoy", markaSlug: "bosch" }),
       });
-      expect(dolgunMeta.robots).toEqual({ index: true, follow: true });
+      expect(dolgunMeta.robots).toEqual({
+        index: true,
+        follow: true,
+        googleBot: {
+          index: true,
+          follow: true,
+          "max-snippet": -1,
+          "max-image-preview": "large",
+          "max-video-preview": -1,
+        },
+      });
     });
 
     it("eşleşen ilçe/marka yoksa veya mağazada fatura kanıtlı başka marka varken yalnız kanıtsız ürün varsa notFound fırlatır", async () => {

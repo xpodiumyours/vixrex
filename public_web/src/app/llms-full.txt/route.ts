@@ -56,6 +56,8 @@ interface ProductRow {
   updated_at: string | null;
   is_active: boolean | null;
   is_visible: boolean | null;
+  source_type?: string | null;
+  fatura_kanit?: unknown;
 }
 
 interface CategoryRow {
@@ -170,10 +172,15 @@ function stokDurumuMetni(stockStatus: string | null | undefined, stockQuantity: 
     return "Stokta yok";
   }
   const durum = String(stockStatus || "").trim().toLocaleLowerCase("tr-TR");
-  if (!durum) return "Stokta / rafta ayırtılabilir";
+  if (!durum) {
+    if (typeof stockQuantity === "number" && Number.isFinite(stockQuantity) && stockQuantity > 0) {
+      return "Stokta / rafta ayırtılabilir (2 saat)";
+    }
+    return "Mağaza stoğu için WhatsApp teyidi";
+  }
   const yok = ["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out of stock", "unavailable", "siparişle", "siparisle", "ön sipariş", "on siparis"];
   if (yok.some((token) => durum.includes(token))) return "Stokta yok";
-  return "Stokta / rafta ayırtılabilir";
+  return "Stokta / rafta ayırtılabilir (2 saat)";
 }
 
 function varyantMetni(variants: unknown): string {
@@ -255,7 +262,7 @@ async function _getLlmsFullData(): Promise<{
       (from, to) =>
         supabaseAdmin
           .from("products")
-          .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, updated_at, is_active, is_visible")
+          .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, updated_at, is_active, is_visible, source_type, fatura_kanit")
           .in("store_id", magazaIdleriParca)
           .eq("is_active", true)
           .eq("is_visible", true)
@@ -355,8 +362,8 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
         slug: String(p.slug || "").trim(),
         name: temizMetin(p.name) || "Ürün",
         brand: temizMetin(p.brand),
-        source_type: null,
-        fatura_kanit: null,
+        source_type: p.source_type ?? null,
+        fatura_kanit: p.fatura_kanit ?? null,
       }));
 
     const markaRafi = vitrinMarkaRafiniCikar(normalizedForShelf);

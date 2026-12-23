@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
+import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
 
 export type YerelMarkaBaglantisi = {
   ilceAdi: string;
@@ -52,18 +53,38 @@ type YerelDizinVerisi = {
   ilceler: YerelIlceOzeti[];
 };
 
-async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
-  const { data: storeRows, error: storeError } = await supabase
-    .from("stores")
-    .select("id, slug, name, district_name, province_name, is_demo")
-    .eq("is_published", true)
-    .eq("is_demo", false);
+const MAGAZA_ID_DILIMI = 200;
 
-  if (storeError) {
+async function okunanSatirlar<T>(
+  hataEtiketi: string,
+  sorgu: (from: number, to: number) => PromiseLike<{
+    data: T[] | null;
+    error: { message: string } | null;
+  }>,
+): Promise<T[] | null> {
+  try {
+    return await sayfaliOku(sorgu, { hataEtiketi });
+  } catch {
+    return null;
+  }
+}
+
+async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
+  const storeRows = await okunanSatirlar<StoreRow>(
+    "yerel-marka-dizini stores",
+    (from, to) =>
+      supabase
+        .from("stores")
+        .select("id, slug, name, district_name, province_name, is_demo")
+        .eq("is_published", true)
+        .eq("is_demo", false)
+        .range(from, to),
+  );
+  if (storeRows === null) {
     return { baglantilar: [], ilceler: [] };
   }
 
-  const gecerliVitrinler = ((storeRows || []) as StoreRow[]).filter(
+  const gecerliVitrinler = storeRows.filter(
     (s) =>
       s.is_demo !== true &&
       !isTestOrDenemeStore(s) &&
@@ -75,19 +96,28 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
   }
 
   const storeIds = gecerliVitrinler.map((s) => s.id);
-  const { data: productRows, error: productError } = await supabase
-    .from("products")
-    .select("id, store_id, slug, name, brand, source_type, fatura_kanit")
-    .in("store_id", storeIds)
-    .eq("is_active", true)
-    .eq("is_visible", true);
-
-  if (productError) {
-    return { baglantilar: [], ilceler: [] };
+  const productRows: ProductRow[] = [];
+  for (let i = 0; i < storeIds.length; i += MAGAZA_ID_DILIMI) {
+    const dilim = storeIds.slice(i, i + MAGAZA_ID_DILIMI);
+    const satirlar = await okunanSatirlar<ProductRow>(
+      "yerel-marka-dizini products",
+      (from, to) =>
+        supabase
+          .from("products")
+          .select("id, store_id, slug, name, brand, source_type, fatura_kanit")
+          .in("store_id", dilim)
+          .eq("is_active", true)
+          .eq("is_visible", true)
+          .range(from, to),
+    );
+    if (satirlar === null) {
+      return { baglantilar: [], ilceler: [] };
+    }
+    productRows.push(...satirlar);
   }
 
   const urunlerByStore = new Map<string, ProductRow[]>();
-  for (const urun of (productRows || []) as ProductRow[]) {
+  for (const urun of productRows) {
     const liste = urunlerByStore.get(urun.store_id) || [];
     liste.push(urun);
     urunlerByStore.set(urun.store_id, liste);

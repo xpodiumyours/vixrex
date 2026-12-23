@@ -6,6 +6,7 @@ import type {
   ProductVariantOptionGroup,
 } from "@/lib/productCardPresentation";
 import type { ProductManufacturerSource } from "@/lib/productRichData";
+import ManufacturerProductSource from "@/components/ManufacturerProductSource";
 import { MapPinIcon } from "@/lib/vitrinBrandIcons";
 import {
   buildOfficialGoogleMapsDirectionsUrl,
@@ -240,6 +241,7 @@ export function ProductInfoBody({
   stockStatus,
   stockQuantity,
   facts,
+  manufacturerSource,
   fulfillmentRegion,
   storeLocationLabel,
   storeAddress,
@@ -409,6 +411,8 @@ export function ProductInfoBody({
           ) : null}
         </div>
       ) : null}
+
+      <ManufacturerProductSource source={manufacturerSource} />
 
       {locationVariant === "strip" ? (
         (() => {

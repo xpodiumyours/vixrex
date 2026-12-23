@@ -31,6 +31,8 @@ describe("robots.txt 2026 arama ve alıntı botları", () => {
 
     expect(text).toContain("Disallow: /api/*");
     expect(text).toContain("Disallow: /app");
+    expect(text).toContain("Disallow: /sahip-vitrin");
+    expect(text).not.toContain("Disallow: /v/*/randevu-yonetim");
     expect(text).toContain("Sitemap: https://vixrex.test/sitemap.xml");
     expect(text).toContain("Sitemap: https://vixrex.test/sitemap-yerel.xml");
   });

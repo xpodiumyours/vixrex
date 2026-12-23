@@ -24,6 +24,7 @@ interface FeedStoreRow {
   neighborhood_name: string | null;
   address: string | null;
   is_demo: boolean | null;
+  google_place_id?: string | null;
 }
 
 interface FeedProductRow {
@@ -74,6 +75,7 @@ export interface PublicFeedItem {
   storeCity: string | null;
   storeDistrict: string | null;
   storeAddress: string | null;
+  storeGooglePlaceId: string | null;
 }
 
 function temizMetin(deger: string | null | undefined): string {
@@ -221,6 +223,10 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
     const storeCity = temizKonum(store.province_name);
     const storeDistrict = temizKonum(store.district_name);
     const storeAddress = acikAdresSatiri(store);
+    const storeGooglePlaceId =
+      typeof store.google_place_id === "string" && store.google_place_id.trim()
+        ? store.google_place_id.trim()
+        : null;
     const storeUrl = buildSiteUrl(`/v/${encodeURIComponent(storeSlug)}`);
     const baseUrl = buildSiteUrl(`/v/${encodeURIComponent(storeSlug)}/urun/${encodeURIComponent(productSlug)}`);
     const productCode = storeCodeFor(store.id);
@@ -267,6 +273,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
           storeCity,
           storeDistrict,
           storeAddress,
+          storeGooglePlaceId,
         });
       }
       continue;
@@ -303,6 +310,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
       storeCity,
       storeDistrict,
       storeAddress,
+      storeGooglePlaceId,
     });
   }
 
@@ -322,7 +330,7 @@ async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; p
     (from, to) =>
       supabase
         .from("stores")
-        .select("id, slug, name, province_name, district_name, neighborhood_name, address, is_demo")
+        .select("id, slug, name, province_name, district_name, neighborhood_name, address, is_demo, google_place_id")
         .eq("is_published", true)
         .eq("is_demo", false)
         .range(from, to),
@@ -541,6 +549,7 @@ export function renderAiProductCatalogJson(
       store_city: item.storeCity,
       store_district: item.storeDistrict,
       store_address: item.storeAddress,
+      store_google_place_id: item.storeGooglePlaceId,
     })),
   };
 }

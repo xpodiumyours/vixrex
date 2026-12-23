@@ -25,6 +25,7 @@ type QueryBuilder = {
   select: ReturnType<typeof vi.fn>;
   eq: ReturnType<typeof vi.fn>;
   in: ReturnType<typeof vi.fn>;
+  range: ReturnType<typeof vi.fn>;
   then: PromiseLike<QueryResult>["then"];
 };
 
@@ -33,6 +34,7 @@ function createQueryBuilder(result: QueryResult): QueryBuilder {
   builder.select = vi.fn(() => builder);
   builder.eq = vi.fn(() => builder);
   builder.in = vi.fn(() => builder);
+  builder.range = vi.fn(() => builder);
   builder.then = (onFulfilled, onRejected) =>
     Promise.resolve(result).then(onFulfilled, onRejected);
   return builder;
@@ -163,8 +165,10 @@ describe("yerel marka dizini", () => {
     expect(mocks.from).toHaveBeenCalledWith("products");
     expect(queries.stores.eq).toHaveBeenCalledWith("is_published", true);
     expect(queries.stores.eq).toHaveBeenCalledWith("is_demo", false);
+    expect(queries.stores.range).toHaveBeenCalledWith(0, 999);
     expect(queries.products.eq).toHaveBeenCalledWith("is_active", true);
     expect(queries.products.eq).toHaveBeenCalledWith("is_visible", true);
+    expect(queries.products.range).toHaveBeenCalledWith(0, 999);
 
     expect(sonuc).toEqual([
       {

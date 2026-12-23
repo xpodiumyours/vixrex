@@ -101,53 +101,49 @@ function tabloMocku(tablo: string) {
   return builder;
 }
 
-describe("ürün detayı JavaScript çalıştıramayan botlar için SSR metin özeti", () => {
+async function ozetHtmlCikar(): Promise<string> {
+  const html = renderToStaticMarkup(
+    await ProductDetailPage({
+      params: Promise.resolve({
+        slug: "ornek-magaza",
+        productSlug: "keten-ceket",
+      }),
+    }),
+  );
+  const eslesme = html.match(
+    /<section aria-label="Mağaza raf ve teslim özeti"[\s\S]*?<\/section>/,
+  );
+  expect(eslesme).not.toBeNull();
+  return eslesme?.[0] ?? "";
+}
+
+describe("ürün detayı görünür mağaza raf ve teslim özeti", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.from.mockImplementation((tablo: string) => tabloMocku(tablo));
   });
 
-  it("ürün adı, marka, fiyat, stok, mağaza, konum, çalışma saatleri ve ayırtma bilgisini düz HTML olarak basar", async () => {
-    const html = renderToStaticMarkup(
-      await ProductDetailPage({
-        params: Promise.resolve({
-          slug: "ornek-magaza",
-          productSlug: "keten-ceket",
-        }),
-      }),
-    );
+  it("ürün adı, marka, raf fiyatı, stok, açık adres, konum, Türkçe çalışma saatleri ve 2 saat ayırtma bilgisini görünür HTML olarak basar", async () => {
+    const ozet = await ozetHtmlCikar();
 
-    const eslesme = html.match(
-      /<section class="sr-only" aria-label="Ürün bilgi özeti">[\s\S]*?<\/section>/,
-    );
-    expect(eslesme).not.toBeNull();
-    const ozet = eslesme?.[0] ?? "";
-
-    expect(ozet).toContain("<h2>Keten Ceket</h2>");
+    expect(ozet).not.toContain("sr-only");
+    expect(ozet).toContain("Mağaza Raf ve Teslim Özeti");
+    expect(ozet).toContain(">Keten Ceket</h2>");
     expect(ozet).toContain("Marka: VixMarka");
-    expect(ozet).toContain("Fiyat: 950 TRY");
-    expect(ozet).toContain("Stok durumu: Stokta");
-    expect(ozet).toContain("Mağaza: Örnek Mağaza");
-    expect(ozet).toContain("Konum: Caferağa, Kadıköy, İstanbul");
-    expect(ozet).toContain("Çalışma saatleri: Mo 09:00-20:00");
-    expect(ozet).toContain("rafta ayırtma yapılabilir");
-    expect(ozet).not.toContain("2 saat ayırtma");
+    expect(ozet).toContain("950,00 ₺");
+    expect(ozet).toContain("Rafta mevcut");
+    expect(ozet).toContain("Örnek Mağaza");
+    expect(ozet).toContain("Moda Mah. No:1");
+    expect(ozet).toContain("Caferağa, Kadıköy, İstanbul");
+    expect(ozet).toContain("Pzt 09:00–20:00");
+    expect(ozet).toContain("Google Haritalar");
+    expect(ozet).toContain("2 saat boyunca rafta ayırtılabilir");
+    expect(ozet).not.toContain("Mo 09:00-20:00");
   });
 
   it("özet metninde telefon ve e-posta gibi kişisel verileri sızdırmaz", async () => {
-    const html = renderToStaticMarkup(
-      await ProductDetailPage({
-        params: Promise.resolve({
-          slug: "ornek-magaza",
-          productSlug: "keten-ceket",
-        }),
-      }),
-    );
+    const ozet = await ozetHtmlCikar();
 
-    const eslesme = html.match(
-      /<section class="sr-only" aria-label="Ürün bilgi özeti">[\s\S]*?<\/section>/,
-    );
-    const ozet = eslesme?.[0] ?? "";
     expect(ozet).not.toContain("05551112233");
     expect(ozet).not.toContain("gizli@ornek.com");
   });
@@ -163,19 +159,8 @@ describe("ürün detayı JavaScript çalıştıramayan botlar için SSR metin ö
       return builder;
     });
 
-    const html = renderToStaticMarkup(
-      await ProductDetailPage({
-        params: Promise.resolve({
-          slug: "ornek-magaza",
-          productSlug: "keten-ceket",
-        }),
-      }),
-    );
-
-    const ozet = html.match(
-      /<section class="sr-only" aria-label="Ürün bilgi özeti">[\s\S]*?<\/section>/,
-    )?.[0] ?? "";
-    expect(ozet).toContain("Stok durumu: Stokta yok");
+    const ozet = await ozetHtmlCikar();
+    expect(ozet).toContain("Stokta yok");
     expect(ozet).toContain("rafta ayırtma yapılamaz");
   });
 });

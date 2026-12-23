@@ -118,23 +118,16 @@ export const LEGACY_STORE_SLUGS: Record<string, string> = {
 
 export async function fetchStoreMetaAndContent(slug: string, storeId: string) {
   void storeId;
-  const [bookingResult, articlesResult] = await Promise.all([
-    supabase
-      .from("booking_settings")
-      .select("is_enabled, capacity, working_hours, lunch_break")
-      .eq("store_slug", slug)
-      .maybeSingle(),
-    supabase
-      .from("store_articles")
-      .select("id, slug, title, summary, content")
-      .eq("store_slug", slug)
-      .eq("status", "published")
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .limit(3),
-  ]);
+  const articlesResult = await supabase
+    .from("store_articles")
+    .select("id, slug, title, summary, content")
+    .eq("store_slug", slug)
+    .eq("status", "published")
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(3);
   return {
-    bookingSettings: bookingResult.data,
+    bookingSettings: null,
     articles: articlesResult.data || [],
   };
 }
@@ -337,6 +330,23 @@ const SEKTOREL_SABLON_ACIKLAMALARI = new Set(
   ),
 );
 
+export function googleBotRobots(index: boolean) {
+  if (!index) {
+    return { index: false, follow: true };
+  }
+  return {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-snippet": -1,
+      "max-image-preview": "large",
+      "max-video-preview": -1,
+    },
+  } as const;
+}
+
 export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
   const ilceAdi = (store.district_name || "").trim();
   const uzmanlik = (store.business_type || store.kategori || "").trim();
@@ -377,7 +387,7 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
   return {
     title,
     description,
-    ...(store.is_demo ? { robots: { index: false, follow: true } } : { robots: { index: true, follow: true } }),
+    robots: googleBotRobots(!store.is_demo),
     alternates: {
       canonical: canonicalPath,
     },

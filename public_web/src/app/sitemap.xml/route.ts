@@ -14,65 +14,24 @@ import {
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 import { getProductImages } from "@/lib/products";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 
 export const revalidate = 3600;
 
 const SITEMAP_SAYFA_BOYUTU = 50000;
 
-const SITEMAP_DISI_SLUGLAR = new Set([
-  "moda-sofra-ve-ev-gerecleri-mxipfmvb",
-  "aasd-mwj3ln80",
-  "sssss-mwpepeiq",
-  "dename-mwjm5i7b",
-  "drbrme-mwjho6k1",
-  "deneri-m-mvlf57cg",
-  "mwehba-mx0tkky1",
-  "afasf-mx1m9ic2",
-  "sanane-mx20loru",
-  "sananr-mx26rxyy",
-  "sananr-mx26suq0",
-  "banane-mx27m1t4",
-  "denersm-mx28ehwv",
-]);
-
-function isTestOrDenemeStore(store: {
-  slug?: string | null;
-  name?: string | null;
-}): boolean {
-  const slug = (store.slug || "").trim().toLowerCase();
-  const name = (store.name || "").trim().toLowerCase();
-
-  if (SITEMAP_DISI_SLUGLAR.has(slug)) {
-    return true;
+function enGuncelLastModIso(
+  satirlar: Array<{ updated_at?: string | null }>,
+): string {
+  let enBuyuk = 0;
+  for (const satir of satirlar) {
+    const zaman = satir.updated_at
+      ? new Date(satir.updated_at).getTime()
+      : Number.NaN;
+    if (Number.isFinite(zaman) && zaman > enBuyuk) enBuyuk = zaman;
   }
-
-  if (slug.startsWith("taslak-")) {
-    return true;
-  }
-
-  const baseSlug = slug.replace(/-(mw[a-z0-9]+|[a-z0-9]{6,10})$/, "");
-
-  const yasakliKelimeler = ["test", "deneme", "debug", "demo", "dename"];
-  const hedefler = [slug, baseSlug, name];
-  for (const hedef of hedefler) {
-    for (const kelime of yasakliKelimeler) {
-      if (hedef.includes(kelime)) {
-        return true;
-      }
-    }
-  }
-
-  const junkSluglar = ["asdf", "asdfg", "qwerty", "qwert", "zxcv", "1234", "12345", "aasd", "sssss", "mwehba", "afasf", "sanane", "sananr", "banane", "denersm", "denerşm"];
-  for (const hedef of hedefler) {
-    if (/^(.)\1{2,}$/.test(hedef)) {
-      return true;
-    }
-    if (junkSluglar.some((j) => hedef === j || hedef.startsWith(`${j}-`))) {
-      return true;
-    }
-  }
-
-  return false;
+  const tarih = new Date(enBuyuk > 0 ? enBuyuk : Date.now());
+  return `${tarih.toISOString().slice(0, 10)}T00:00:00.000Z`;
 }
 
 async function _getSitemapData() {
@@ -150,8 +109,8 @@ export async function GET(request: Request) {
     const { stores, products, articles } = await getSitemapData();
     const filteredStores = (stores || []).filter((s) => !isTestOrDenemeStore(s));
     const baseUrl = getSiteUrl();
-    const statikSayfaLastMod = "2026-09-15";
-    const statikSayfaLastModIso = `${statikSayfaLastMod}T00:00:00.000Z`;
+    const statikSayfaLastModIso = enGuncelLastModIso([...stores, ...products]);
+    const statikSayfaLastMod = statikSayfaLastModIso.slice(0, 10);
     const articleLastModByStore = new Map<string, string>();
     const productsByStoreId = new Map<
       string,
