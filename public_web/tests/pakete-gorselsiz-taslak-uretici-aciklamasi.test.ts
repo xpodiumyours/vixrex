@@ -327,7 +327,8 @@ describe("sahip vitrin önizlemesinde görselsiz taslak ürün bilgilendirmesi",
     expect(html).toContain(URETICI_KATALOG_ACIKLAMASI);
     expect(html).toContain("Opal · Opal Şal");
     expect(html).toContain("Tunç · Tunç Bere");
-    expect(html).toContain('href="/app/urunler"');
+    expect(html).toContain('href="/app/urunler?urunId=p-opal"');
+    expect(html).toContain('href="/app/urunler?urunId=p-tunc"');
     expect(html).toContain("Fotoğraf Ekle");
     expect(html).not.toContain("Ürün görseli yok");
   });

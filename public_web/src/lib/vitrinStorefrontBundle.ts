@@ -42,6 +42,7 @@ export interface StorefrontProductItem extends ProductItem {
   brand?: string | null;
   barcode?: string | null;
   variants?: unknown;
+  taslakSebebi?: string | null;
 }
 
 export interface GalleryItem {

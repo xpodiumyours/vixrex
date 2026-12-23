@@ -1354,11 +1354,16 @@ export default function ProductCatalog({
                 key={product.id || `${product.slug || product.name}-${index}`}
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
-                <span className="min-w-0 truncate text-xs font-semibold text-slate-200">
-                  {[product.brand, product.name].filter(Boolean).join(" · ")}
-                </span>
+                <div className="min-w-0">
+                  <span className="block truncate text-xs font-semibold text-slate-200">
+                    {[product.brand, product.name].filter(Boolean).join(" · ")}
+                  </span>
+                  {product.taslakSebebi ? (
+                    <p className="mt-0.5 text-[11px] leading-4 text-slate-300">{product.taslakSebebi}</p>
+                  ) : null}
+                </div>
                 <a
-                  href="/app/urunler"
+                  href={product.id ? "/app/urunler?urunId=" + encodeURIComponent(product.id) : "/app/urunler"}
                   className="shrink-0 rounded-full border border-[#147DFF]/40 bg-[#147DFF]/10 px-3 py-1 text-[11px] font-bold text-[#57B7FF] transition hover:bg-[#147DFF]/20"
                 >
                   Fotoğraf Ekle

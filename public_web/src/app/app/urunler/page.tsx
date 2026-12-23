@@ -50,6 +50,11 @@ export default function UrunlerPage() {
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState("");
   const [faturaModu, setFaturaModu] = useState(false);
+  const [initialEditProductId] = useState<string | null>(() =>
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("urunId")
+      : null,
+  );
 
   useEffect(() => {
     const sync = () => {
@@ -88,7 +93,7 @@ export default function UrunlerPage() {
           if (!slug) throw new Error("Vitrin bilgileri okunamadı. Lütfen tekrar dene.");
           const { data, error } = await supabase
             .from("stores")
-            .select("id, slug, name, kategori, business_type, is_published, address, district_name, province_name, google_business_link, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
+            .select("id, slug, name, kategori, business_type, is_published, address, district_name, province_name, google_business_link, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, fatura_kanit, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
             .eq("slug", slug)
             .maybeSingle();
           if (error || !data) throw new Error("Ürünler yüklenemedi. Lütfen tekrar dene.");
@@ -251,7 +256,7 @@ export default function UrunlerPage() {
             <span className="font-semibold text-sky-300">İsteğe bağlı Google bağlantısı:</span> Google İşletme Profili ve Google hesabı bağlamak zorunlu değildir; bağlamak isteyen esnaf için ek güç sağlar.
           </p>
         </div>
-        <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} storeAddress={store.address ?? null} storeDistrictName={store.district_name ?? null} storeProvinceName={store.province_name ?? null} storeGoogleBusinessLink={store.google_business_link ?? null} onRefresh={yukle} />
+        <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} storeAddress={store.address ?? null} storeDistrictName={store.district_name ?? null} storeProvinceName={store.province_name ?? null} storeGoogleBusinessLink={store.google_business_link ?? null} initialEditProductId={initialEditProductId} onRefresh={yukle} />
       </div>
     </div>
   );

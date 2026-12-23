@@ -202,6 +202,7 @@ async function tekSatirTaslakIsle(
       sablonTam: true, ureticiGorsel: false,
       gorselDurumu: medya.gorselDurumu, gorselKaynaklari: medya.gorselKaynaklari,
       gorselRedleri: medya.gorselRedleri,
+      taslakSebebi: medya.taslakSebebi || dogrulanmis.uyari || null,
     },
     alisFiyati: dogrulanmis.alisBirimFiyati,
   });

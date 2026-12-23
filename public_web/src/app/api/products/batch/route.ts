@@ -17,6 +17,7 @@ import {
   urunuGeriAl,
 } from "@/lib/faturaUrunBaglantisi";
 import { urunGirdisiniHazirla } from "@/lib/productIntake";
+import { faturaKanitYazisiHazirla } from "@/lib/faturaYayinKilidi";
 import { durumGecerliMi, yayinEksikleri } from "@/lib/faturaKartDurumu";
 import { FATURA_MIN_PRODUCT_IMAGES, yonetilenUrunGorseliMi } from "@/lib/productImagePolicy";
 import { kayitliFaturaKatalogunuUygula, faturaUrunGorselleriniAktar } from "@/lib/faturaUrunHazirlama";
@@ -363,6 +364,7 @@ export async function POST(request: NextRequest) {
     let urunGorselleri: string[];
     let gorselDurumu: string;
     let gorselKaynaklari: Array<Record<string, unknown>>;
+    let taslakSebebi: string | null = null;
 
     if (dogrulanmis && depoGorselleriYenidenKullan && mevcutGorselKaydi) {
       urunGorselleri = mevcutGorselKaydi.imageUrls;
@@ -390,6 +392,7 @@ export async function POST(request: NextRequest) {
       urunGorselleri = aktarilan.urunGorselleri;
       gorselDurumu = aktarilan.gorselDurumu;
       gorselKaynaklari = aktarilan.gorselKaynaklari;
+      taslakSebebi = aktarilan.taslakSebebi;
     } else {
       urunGorselleri = hazirlik.girdi.imageUrls;
       gorselDurumu = "";
@@ -461,7 +464,7 @@ export async function POST(request: NextRequest) {
             imageUrls: urunGorselleri,
             sortOrder: ham.sortOrder ?? ham.sort_order ?? index,
           },
-          kanit: { kartDurumu, stokOnaylandi, esnafOnayladi, sablonTam, ureticiGorsel: ureticiGorselVar, gorselDurumu, gorselKaynaklari },
+          kanit: { kartDurumu, stokOnaylandi, esnafOnayladi, sablonTam, ureticiGorsel: ureticiGorselVar, gorselDurumu, gorselKaynaklari, taslakSebebi: taslakSebebi || dogrulanmis.uyari || null },
           alisFiyati: dogrulanmis.alisBirimFiyati,
         });
         if (olusan.durum === "onay-bekliyor") {
@@ -573,16 +576,31 @@ export async function POST(request: NextRequest) {
           kayit === "yeni" || (kayit === "guncellendi" && mevcutBagli !== null && !mevcutBagli.gorunur);
 
         if (kanitYazilsin) {
+          const { data: mevcutUrunKaniti } = await admin
+            .from("products")
+            .select("fatura_kanit")
+            .eq("id", olusan.id)
+            .eq("store_id", aktifStore.id)
+            .maybeSingle();
+          const mevcutKanit =
+            mevcutUrunKaniti?.fatura_kanit &&
+            typeof mevcutUrunKaniti.fatura_kanit === "object" &&
+            !Array.isArray(mevcutUrunKaniti.fatura_kanit)
+              ? (mevcutUrunKaniti.fatura_kanit as Record<string, unknown>)
+              : null;
           const { error: kanitHatasi } = await admin
             .from("products")
             .update({
-              fatura_kanit: {
+              fatura_kanit: faturaKanitYazisiHazirla({
+                mevcutKanit,
                 kartDurumu,
                 stokOnaylandi,
                 ureticiGorsel: ureticiGorselVar,
                 gorselDurumu,
                 gorselKaynaklari,
-              },
+                taslakSebebi,
+                uyari: dogrulanmis?.uyari,
+              }),
             })
             .eq("id", olusan.id);
           if (kanitHatasi) {

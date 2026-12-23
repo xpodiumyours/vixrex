@@ -5,7 +5,11 @@ import Image from "next/image";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { onizlemeKartGorselleri } from "@/lib/faturaOnizlemeGorseli";
+import { gecerliHttpsKaynakUrlMi } from "@/lib/faturaYayinKilidi";
 import type { FaturaSatiri } from "./InvoiceToProducts";
+
+const TASLAK_KATALOG_ACIKLAMASI =
+  "Üretici firmanın güncel dijital ürün kataloğu (resmî site haritası) bulunamadığı ve telif güvenliği gereği pazaryerlerinden izinsiz görsel çekilmediği için ürün taslağa ayrıldı. Ürünlerim ekranından telefonunuzla fotoğraf ekleyip yayınlayabilirsiniz.";
 
 interface FaturaDetayCekmecesiProps {
   acik: boolean;
@@ -47,6 +51,9 @@ export function FaturaDetayCekmecesi({
   farkOzeti,
 }: FaturaDetayCekmecesiProps) {
   const katalog = satir?.katalog ?? null;
+  const kaynakAdresi = gecerliHttpsKaynakUrlMi(katalog?.kaynak)
+    ? (katalog?.kaynak ?? "").trim()
+    : "";
   const gorseller = acik && satir ? onizlemeKartGorselleri(satir) : [];
   const gorselAnahtari = gorseller.join("\n");
   const [aktifIndeks, setAktifIndeks] = useState(0);
@@ -196,18 +203,22 @@ export function FaturaDetayCekmecesi({
                 <div className="fatura-cekmece-satir">
                   <span>Kaynak</span>
                   <strong>
-                    {katalog ? (
-                      <a href={katalog.kaynak} target="_blank" rel="noreferrer" className="fatura-cekmece-link">
-                        {katalog.kaynakFirma || "Resmî Kaynak"} ↗
+                    {kaynakAdresi ? (
+                      <a href={kaynakAdresi} target="_blank" rel="noreferrer" className="fatura-cekmece-link">
+                        {katalog?.kaynakFirma || "Resmî Kaynak"} ↗
                       </a>
                     ) : (
-                      "Üretici kataloğu yok (Taslak)"
+                      satir.uyari?.trim() || "Üretici kataloğu yok (Taslak)"
                     )}
                   </strong>
                 </div>
                 {!katalog ? (
                   <p className="fatura-aciklama">
-                    Üretici firmanın güncel dijital ürün kataloğu (resmî site haritası) bulunamadığı ve telif güvenliği gereği pazaryerlerinden izinsiz görsel çekilmediği için ürün taslağa ayrıldı. Ürünlerim ekranından telefonunuzla fotoğraf ekleyip yayınlayabilirsiniz.
+                    {TASLAK_KATALOG_ACIKLAMASI}
+                  </p>
+                ) : !kaynakAdresi && !satir.uyari?.trim() ? (
+                  <p className="fatura-aciklama">
+                    {TASLAK_KATALOG_ACIKLAMASI}
                   </p>
                 ) : null}
                 {katalog && (
@@ -248,14 +259,14 @@ export function FaturaDetayCekmecesi({
                   <ul className="fatura-adaylar">
                     {satir.celiski?.adaylar.map((aday) => (
                       <li key={aday.kaynak || aday.ad}>
-                        {aday.kaynak ? (
+                        {gecerliHttpsKaynakUrlMi(aday.kaynak) ? (
                           <a href={aday.kaynak} target="_blank" rel="noreferrer">
                             {aday.ad}
                           </a>
                         ) : (
                           aday.ad
                         )}
-                        {aday.kaynak && Array.isArray(aday.gorseller) && onAdaySec && (
+                        {gecerliHttpsKaynakUrlMi(aday.kaynak) && Array.isArray(aday.gorseller) && onAdaySec && (
                           <button
                             type="button"
                             className="fatura-ikincil"

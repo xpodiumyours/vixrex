@@ -3,6 +3,8 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { faturaKanitTaslakSebebi } from "@/lib/richProductItem";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import { renewOwnerSessionFromGuestDevice } from "@/lib/guestDeviceSession";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
@@ -244,8 +246,49 @@ export default async function OwnerStorePage(props: PageProps) {
       ? await loadOwnerFlowStateForStore(params.slug, ownerSession?.storeId ?? null)
       : null;
 
-  const { store, bookingSettings, visibleProducts, categories } = data;
+  const { store, bookingSettings, categories } = data;
   const isOwner = Boolean(ownerSession && draft?.store_id === ownerSession.storeId);
+  let visibleProducts = data.visibleProducts;
+
+  if (isOwner && ownerSession) {
+    const taslakUrunIdleri = visibleProducts
+      .filter(
+        (urun) =>
+          urun.isVisible === false &&
+          (!Array.isArray(urun.imageUrls) || urun.imageUrls.length === 0),
+      )
+      .map((urun) => String(urun.id || "").trim())
+      .filter(Boolean);
+
+    if (taslakUrunIdleri.length > 0) {
+      try {
+        const { data: kanitSatirlari } = await getSupabaseAdmin()
+          .from("products")
+          .select("id, fatura_kanit")
+          .eq("store_id", ownerSession.storeId)
+          .in("id", taslakUrunIdleri);
+        const sebepHaritasi = new Map<string, string>();
+        for (const kayit of kanitSatirlari ?? []) {
+          const kayitNesnesi = kayit as { id?: unknown; fatura_kanit?: unknown };
+          const kayitId = typeof kayitNesnesi.id === "string" ? kayitNesnesi.id : "";
+          const sebep = faturaKanitTaslakSebebi(kayitNesnesi.fatura_kanit);
+          if (kayitId && sebep) sebepHaritasi.set(kayitId, sebep);
+        }
+        if (sebepHaritasi.size > 0) {
+          visibleProducts = visibleProducts.map((urun) => {
+            const sebep = sebepHaritasi.get(String(urun.id || ""));
+            return sebep ? { ...urun, taslakSebebi: sebep } : urun;
+          });
+        }
+      } catch (kanitHatasi) {
+        console.error(
+          "[sahip-vitrin] Taslak nedeni okunamadı:",
+          kanitHatasi instanceof Error ? kanitHatasi.message : "bilinmeyen hata",
+        );
+      }
+    }
+  }
+
   const storeIsPublished = store.is_published === true;
   const taslakUrunSayisi = visibleProducts.filter((p) => p.isVisible === false).length;
   const faturaKurulumModu = sp.fatura === "1" && !storeIsPublished && visibleProducts.length > 0;
