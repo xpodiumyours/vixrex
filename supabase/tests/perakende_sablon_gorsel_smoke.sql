@@ -7,7 +7,8 @@ DECLARE
 BEGIN
   SELECT count(*) INTO v_sayi
   FROM public.category_image_templates
-  WHERE category_key = ANY (v_perakende)
+  WHERE is_active = true
+    AND category_key = ANY (v_perakende)
     AND (
       image_url ILIKE '%unsplash%'
       OR thumbnail_url ILIKE '%unsplash%'

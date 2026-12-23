@@ -123,24 +123,25 @@ BEGIN
       RAISE EXCEPTION 'PERAKENDE_SABLON_DUSTU: % icin R2 havuzu bos', v_kategori;
     END IF;
 
-    SELECT array_agg(DISTINCT c.image_url)
-    INTO v_kullanilan
-    FROM public.category_image_templates c
-    WHERE c.category_key = v_kategori
-      AND c.image_url IS NOT NULL
-      AND NOT (c.image_url ILIKE '%unsplash%' OR c.thumbnail_url ILIKE '%unsplash%' OR c.source_url ILIKE '%unsplash%');
-
-    IF v_kullanilan IS NULL THEN
-      v_kullanilan := ARRAY[]::text[];
-    END IF;
-
     FOR v_satir IN
-      SELECT c.id, c.image_url
+      SELECT c.id, c.category_key, c.image_type, c.image_url
       FROM public.category_image_templates c
       WHERE c.category_key = v_kategori
         AND (c.image_url ILIKE '%unsplash%' OR c.thumbnail_url ILIKE '%unsplash%' OR c.source_url ILIKE '%unsplash%')
       ORDER BY c.image_type, c.display_order, c.id
     LOOP
+      SELECT array_agg(DISTINCT c.image_url)
+      INTO v_kullanilan
+      FROM public.category_image_templates c
+      WHERE c.category_key = v_satir.category_key
+        AND c.image_type = v_satir.image_type
+        AND c.image_url IS NOT NULL
+        AND c.id <> v_satir.id;
+
+      IF v_kullanilan IS NULL THEN
+        v_kullanilan := ARRAY[]::text[];
+      END IF;
+
       v_hedef := NULL;
       IF v_satir.image_url LIKE 'https://cdn.vixrex.com/category-templates/' || v_kategori || '/%' THEN
         v_hedef := v_satir.image_url;
@@ -161,18 +162,26 @@ BEGIN
         LIMIT 1;
       END IF;
 
-      IF v_hedef IS NULL THEN
-        RAISE EXCEPTION 'PERAKENDE_SABLON_DUSTU: % icin tekil R2 gorseli kalmadi (id=%)', v_kategori, v_satir.id;
+      IF v_hedef IS NOT NULL AND NOT EXISTS (
+        SELECT 1
+        FROM public.category_image_templates dup
+        WHERE dup.category_key = v_satir.category_key
+          AND dup.image_type = v_satir.image_type
+          AND dup.image_url = v_hedef
+          AND dup.id <> v_satir.id
+      ) THEN
+        UPDATE public.category_image_templates
+        SET image_url = v_hedef,
+            thumbnail_url = NULL,
+            source_url = NULL,
+            updated_at = now()
+        WHERE id = v_satir.id;
+      ELSE
+        UPDATE public.category_image_templates
+        SET is_active = false,
+            updated_at = now()
+        WHERE id = v_satir.id;
       END IF;
-
-      UPDATE public.category_image_templates
-      SET image_url = v_hedef,
-          thumbnail_url = NULL,
-          source_url = NULL,
-          updated_at = now()
-      WHERE id = v_satir.id;
-
-      v_kullanilan := v_kullanilan || v_hedef;
     END LOOP;
   END LOOP;
 END;
