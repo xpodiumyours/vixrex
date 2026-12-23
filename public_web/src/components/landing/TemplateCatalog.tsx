@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AKTIF_BUSINESS_CATEGORIES, kategoriUrlParcasi } from "@/lib/businessCategories";
 import { kategoriSablonHaritasi } from "@/lib/categoryTemplates";
+import { ORNEK_BASLIK_DESENI } from "./mockupProfilleri";
 import { TiltCard } from "./TiltCard";
 
 /**
@@ -40,6 +41,11 @@ export async function TemplateCatalog() {
           {AKTIF_BUSINESS_CATEGORIES.map((kategori) => {
             const sablon = sablonlar.get(kategori.id);
             const kapak = sablon?.kapaklar[0]?.url ?? null;
+            const kapakBaslik = sablon?.kapaklar[0]?.baslik?.trim() ?? "";
+            const kapakAlt =
+              kapakBaslik && !ORNEK_BASLIK_DESENI.test(kapakBaslik)
+                ? kapakBaslik
+                : kategori.label;
             return (
               <li key={kategori.id}>
                 <TiltCard className="lp-glass-panel h-full rounded-[26px]">
@@ -52,7 +58,7 @@ export async function TemplateCatalog() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={kapak}
-                          alt=""
+                          alt={kapakAlt}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                           loading="lazy"
                         />
@@ -70,7 +76,7 @@ export async function TemplateCatalog() {
                           {kategori.label}
                         </span>
                         <span className="mt-0.5 block text-[12px] font-bold text-sky-400">
-                          Hazır görseller →
+                          Perakende şablonu →
                         </span>
                       </span>
                     </span>

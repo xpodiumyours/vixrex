@@ -168,6 +168,37 @@ const TANIMLAR = [
   },
 ] as const;
 
+export const ORNEK_BASLIK_DESENI =
+  /(?:^|[^\p{L}\p{N}])(?:örnek|ornek|sample|placeholder)(?![\p{L}\p{N}])/iu;
+
+function tekilKartBasligi(
+  aday: string | null | undefined,
+  yedek: string,
+  sira: number,
+  kullanilan: Set<string>,
+): string {
+  const temizAday = aday?.trim() ?? "";
+  const secenekler = [
+    temizAday && !ORNEK_BASLIK_DESENI.test(temizAday) ? temizAday : "",
+    yedek,
+    `${yedek} ${sira + 1}`,
+  ];
+  for (const secenek of secenekler) {
+    if (secenek && !kullanilan.has(secenek)) {
+      kullanilan.add(secenek);
+      return secenek;
+    }
+  }
+  let sayac = sira + 1;
+  let uretilen = `${yedek} ${sayac}`;
+  while (kullanilan.has(uretilen)) {
+    sayac += 1;
+    uretilen = `${yedek} ${sayac}`;
+  }
+  kullanilan.add(uretilen);
+  return uretilen;
+}
+
 export async function mockupProfilleriniGetir(): Promise<MockupProfili[]> {
   const sablonlar = await kategoriSablonHaritasi();
 
@@ -175,14 +206,15 @@ export async function mockupProfilleriniGetir(): Promise<MockupProfili[]> {
     const sablon = sablonlar.get(tanim.kimlik);
     const kapakUrl = sablon?.kapaklar[0]?.url ?? null;
     const galeriUrlleri = (sablon?.galeri ?? []).slice(0, 3).map((g) => g.url);
-    const kartHavuzu = Array.from(
-      new Set([
-        ...(sablon?.urunler ?? []).map((u) => u.url),
-        ...(sablon?.galeri ?? []).map((g) => g.url),
-        ...(sablon?.kapaklar ?? []).slice(1).map((k) => k.url),
-        ...(kapakUrl ? [kapakUrl] : []),
-      ]),
-    );
+    const kartHavuzu: { baslik: string | null; url: string }[] = [];
+    const havuzaEkle = (oge: { baslik: string | null; url: string }) => {
+      if (!kartHavuzu.some((mevcut) => mevcut.url === oge.url)) kartHavuzu.push(oge);
+    };
+    for (const urun of sablon?.urunler ?? []) havuzaEkle(urun);
+    for (const gorsel of sablon?.galeri ?? []) havuzaEkle(gorsel);
+    for (const kapak of (sablon?.kapaklar ?? []).slice(1)) havuzaEkle(kapak);
+    if (kapakUrl) havuzaEkle({ baslik: sablon?.kapaklar[0]?.baslik ?? null, url: kapakUrl });
+    const kullanilanBasliklar = new Set<string>();
 
     return {
       ad: tanim.ad,
@@ -202,11 +234,19 @@ export async function mockupProfilleriniGetir(): Promise<MockupProfili[]> {
       eylemler: tanim.eylemler,
       eylemSatirlari: tanim.eylemSatirlari,
       aksiyonHaplari: tanim.aksiyonHaplari,
-      vitrinKartlari: tanim.vitrinBolumleri.map((bolum, index) => ({
-        baslik: bolum.baslik,
-        altBilgi: bolum.altBilgi,
-        gorselUrl: kartHavuzu[index] ?? null,
-      })),
+      vitrinKartlari: tanim.vitrinBolumleri.map((bolum, index) => {
+        const oge = kartHavuzu[index];
+        return {
+          baslik: tekilKartBasligi(
+            oge?.baslik,
+            bolum.baslik,
+            index,
+            kullanilanBasliklar,
+          ),
+          altBilgi: bolum.altBilgi,
+          gorselUrl: oge?.url ?? null,
+        };
+      }),
     };
   });
 }

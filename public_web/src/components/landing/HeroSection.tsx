@@ -7,9 +7,9 @@ import type { MockupProfili } from "./mockupProfilleri";
 
 /** Hero — envanter §2.2. Flutter referans: landing_hero_section.dart:613-616 (4 rozet) */
 const GUVEN_ROZETLERI = [
-  "SSL Güvenli Koruma",
-  "Kredi kartı gerekmez",
-  "Komisyon yok",
+  "14 gün kartsız tanışma",
+  "Kapanmayan 10 ürünlük kartvizit",
+  "%0 satış komisyonu",
   "Link ve QR hazır",
 ] as const;
 
@@ -76,6 +76,16 @@ export function HeroSection({
               className="text-[14px] font-bold text-white/75 transition-colors hover:text-white"
             >
               Nasıl Çalışır?
+            </Link>
+            <Link
+              href="#uretici-markalar"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("uretici-markalar")?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="text-[14px] font-bold text-white/75 transition-colors hover:text-white"
+            >
+              Üretici Markalar
             </Link>
           </div>
           <div className="flex items-center gap-2.5">

@@ -5,7 +5,7 @@ import { kunyeSatirlari } from "@/lib/resmiKunye";
 export const metadata: Metadata = {
   title: "Hakkımızda | Vixrex",
   description:
-    "Vixrex, küçük işletmelerin dakikalar içinde kendi dijital vitrinini kurup WhatsApp üzerinden müşteriyle buluşmasını sağlayan Türkiye merkezli bir dijital vitrin yazılım platformudur.",
+    "Vixrex, Türkiye'deki fiziksel perakende mağazaları ile onlara ürün sağlayan üretici/toptancı markaları ve mahalle müşterisini buluşturan dijital vitrin yazılım platformudur.",
   alternates: { canonical: "/hakkimizda" },
 };
 
@@ -13,7 +13,7 @@ const YAPTIKLARIMIZ = [
   {
     baslik: "İşletme kendi vitrinini kurar",
     metin:
-      "Kuaför, teknik servis, butik, züccaciye, kuruyemişçi — herhangi bir esnaf kod bilmeden kendi vitrinini oluşturur. Ürünler, fiyatlar, çalışma saatleri ve konum işletmenin kendi bilgisidir.",
+      "Perakende mağazaları ve onlara ürün sağlayan üretici/toptancı markalar kod bilmeden kendi vitrinini oluşturur. Ürünler, fiyatlar, çalışma saatleri ve konum işletmenin kendi bilgisidir.",
   },
   {
     baslik: "Müşteri doğrudan işletmeye ulaşır",
@@ -52,6 +52,12 @@ export default function HakkimizdaPage() {
             dolduruyor: dakikalar içinde kurulan, telefonda düzgün görünen,
             tek bağlantıyla paylaşılan bir dijital vitrin yazılımı.
           </p>
+          <p className="mt-3 text-[15px] leading-relaxed text-lp-muted">
+            Vixrex bugün Türkiye&apos;deki fiziksel perakende mağazaları
+            (Giyim, Butik, Gıda, Kozmetik, Dekorasyon, Elektronik, Kırtasiye),
+            onlara ürün sağlayan üretici/toptancı markaları ve mahalle
+            müşterisini aynı dijital vitrinde buluşturur.
+          </p>
 
           <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">
             Ne yapıyoruz
@@ -70,6 +76,42 @@ export default function HakkimizdaPage() {
                 </p>
               </div>
             ))}
+          </div>
+
+          <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">
+            Üretici ve Toptancı Markalar İçin Yerel Görünürlük ve Hak Koruması
+          </h2>
+          <div className="mt-4 rounded-2xl border border-lp-border bg-lp-surface px-5 py-4">
+            <p className="text-[14px] leading-relaxed text-lp-muted">
+              Üretici ve toptancı markalar bayi listesi paylaşmadan, faturadan
+              gelen açık katalog (sitemap.xml) üzerinden vitrine taşınır: her
+              ürün için 1–3 orijinal ürün fotoğrafı kullanılır; vitrinde
+              Resmî Marka Rafı ve{" "}
+              <Link href="/kesfet/yerel" className="font-black text-lp-primary hover:underline">
+                ilçe-marka satış noktası ağı
+              </Link>{" "}
+              oluşur.
+            </p>
+            <ul className="mt-3 space-y-2 text-[14px] leading-relaxed text-lp-muted">
+              <li className="flex gap-2.5">
+                <span aria-hidden="true" className="text-lp-primary">•</span>
+                Dört sütunlu ticari sır koruması: toptancı unvanı, VKN, IBAN,
+                fatura numarası ve iskonto gizli kalır.
+              </li>
+              <li className="flex gap-2.5">
+                <span aria-hidden="true" className="text-lp-primary">•</span>
+                Birim alış fiyatı yalnız esnafın kendi ürün yönetimi ekranında
+                kâr hesabı için görünür; müşteri vitrininde yayınlanmaz.
+              </li>
+              <li className="flex gap-2.5">
+                <span aria-hidden="true" className="text-lp-primary">•</span>
+                Katalog görseli talepleri{" "}
+                <Link href="/telif-bildirimi" className="font-black text-lp-primary hover:underline">
+                  telif bildirimi
+                </Link>{" "}
+                üzerinden iletilir ve en geç 48 saatte sonuçlanır.
+              </li>
+            </ul>
           </div>
 
           <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">
@@ -131,6 +173,14 @@ export default function HakkimizdaPage() {
             ve{" "}
             <Link href="/kvkk-basvuru-formu" className="font-black text-lp-primary hover:underline">
               KVKK Başvuru Formu
+            </Link>
+            ,{" "}
+            <Link href="/fiyatlandirma" className="font-black text-lp-primary hover:underline">
+              Fiyatlandırma
+            </Link>{" "}
+            ve{" "}
+            <Link href="/telif-bildirimi" className="font-black text-lp-primary hover:underline">
+              Telif Bildirimi
             </Link>{" "}
             sayfalarını inceleyebilirsiniz.
           </p>

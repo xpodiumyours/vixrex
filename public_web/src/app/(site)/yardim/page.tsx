@@ -34,7 +34,7 @@ const SORULAR: readonly YardimSorusu[] = [
   {
     soru: "Ürünleri nasıl eklerim?",
     cevap:
-      "Vitrinim içindeki Ürün Yönetimi bölümünden toptancı fişi veya faturası yükleyerek ürün kodlarından resmî fotoğraflı ürün kartları oluşturabilir, alış fiyatı, VKN ve iskontoyu gizli tutarak tek tek veya CSV/Excel dosyasıyla toplu ürün ekleyebilirsin.",
+      "Vitrinim içindeki Ürün Yönetimi bölümünden toptancı fişi veya faturası yükleyerek ürün kodlarından resmî fotoğraflı ürün kartları oluşturabilir, tek tek veya CSV/Excel dosyasıyla toplu ürün ekleyebilirsin. Toptancı unvanı, VKN, IBAN, fatura numarası ve iskonto vitrine çıkmaz; birim alış fiyatı yalnız senin yönetim ekranında kâr marjı hesabı için görünür, müşteri vitrininde gizlidir.",
   },
   {
     soru: "Müşteriler vitrinimi nasıl görür?",
@@ -53,6 +53,29 @@ const SORULAR: readonly YardimSorusu[] = [
     ekBaglanti: {
       etiket: "KVKK Başvuru Formunu Aç →",
       href: "/kvkk-basvuru-formu",
+    },
+  },
+  {
+    soru: "Faturada resmî fotoğrafı bulunamayan ürünlere ne olur?",
+    cevap:
+      "Hazır fotoğraflı ürünlerden ayrı olarak alttaki Fotoğraf Bekleyen Taslak Ürün bölümünde sebep açıklamasıyla korunur, vitrine bozuk görselle çıkmaz; mağaza sahibi telefonundan ürün fotoğrafı yükleyip tek dokunuşla yayına alabilir.",
+  },
+  {
+    soru: "14 günlük tanışma süresi bitince vitrinim kapanır mı ve alış fiyatım görünür mü?",
+    cevap:
+      "14 günlük kartsız tanışma sonunda paket seçilmezse vitrin silinmez, 10 ürünlük Temel Dijital Kartvizit olarak yayında kalır. Toptancı unvanı, VKN, IBAN, fatura numarası ve iskonto vitrine çıkmaz; birim alış fiyatı yalnız esnafın kendi ürün yönetimi ekranında kâr marjı hesabı için görünür, müşteri vitrininde gizlidir.",
+    ekBaglanti: {
+      etiket: "Fiyatlandırma →",
+      href: "/fiyatlandirma",
+    },
+  },
+  {
+    soru: "Üretici firmalar ve markalar Vixrex'te nasıl yer alır, görsel hakları nasıl korunur?",
+    cevap:
+      "Açık web sitesinde ürünlerini gösteren üreticilerin kestiği faturalar, bayilerinin vitrininde Resmî Marka Rafı ve ilçe-marka satış noktası sayfası oluşturur; bayi listesi veya entegrasyon gerekmez. Marka sahipleri /telif-bildirimi üzerinden katalog görseli taleplerini iletebilir; başvurular en geç 48 saat içinde sonuçlandırılır.",
+    ekBaglanti: {
+      etiket: "Telif Bildirimini Aç →",
+      href: "/telif-bildirimi",
     },
   },
 ];

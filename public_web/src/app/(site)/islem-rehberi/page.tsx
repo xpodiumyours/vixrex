@@ -14,7 +14,7 @@ const SOZLESME_ADIMLARI = [
   {
     adim: "1. Google ile Giriş ve Ücretsiz Deneme Vitrini",
     detay:
-      "İşletme sahibi vixrex.com üzerinden parola oluşturmadan Google hesabı ile giriş yapar veya ücretsiz deneme vitrinini başlatarak işletme bilgilerini ve ürün/hizmet kartlarını hazırlar.",
+      "İşletme sahibi vixrex.com üzerinden parola oluşturmadan Google hesabı ile giriş yapar veya ücretsiz deneme vitrinini başlatarak işletme bilgilerini ve perakende ürün kartlarını hazırlar.",
   },
   {
     adim: "2. Ön İzleme ve Veri Giriş Kontrolü",
@@ -165,9 +165,10 @@ export default function IslemRehberiPage() {
           </h2>
           <p className="mt-3 text-[14px] leading-relaxed text-lp-muted">
             Yeni mağaza {KATMAN_SOZLESMELERI.tanisma.denemeGun ?? 14} gün kartsız
-            denemeyle başlar. Süre sonunda veriler silinmez; mağaza{" "}
+            denemeyle başlar. Süre sonunda vitrin kapanmaz ve veriler silinmez;
+            paket seçilmemişse mağaza{" "}
             {KATMAN_SOZLESMELERI.pasif_kartvizit.kotalar.aktifUrun} ürünlük Temel
-            Dijital Kartvizit ile yayında kalır. Aşağıdaki üç abonelik paketi{" "}
+            Dijital Kartvizit katmanında yayında kalır. Aşağıdaki üç abonelik paketi{" "}
             <strong className="text-lp-text">Kurucu Esnaf Tarifesi</strong> ile
             sunulur; yıllık peşin ödemede 2 ay bizden. Tüm paketlerde satış
             komisyonu %0&apos;dır.

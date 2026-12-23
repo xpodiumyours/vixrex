@@ -6,31 +6,34 @@ const ADIMLAR = [
     hap: "Alış Fiyatın Gizli Kalır",
     baslik: "Fişini yükle, ürün kartların hazırlansın",
     aciklama:
-      "Toptancı fişini veya faturanı yükle. Fişte marka yazmasa bile ürün kodlarından üreticisi çözülür, resmî ürün fotoğrafları ve tam Türkçe ürün adları çekilir.",
+      "Toptancı fişini veya faturanı yükle. Fişte marka yazmasa bile ürün kodlarından üreticisi çözülür, 1–3 orijinal üretici fotoğrafı ve tam Türkçe ürün adları çekilir; bedenler tek ürün kartında birleşir. Toptancı VKN'si, IBAN'ı, fatura numarası ve iskonto gizli kalır; alış fiyatın yalnız kendi ürün yönetim ekranında kâr hesabın için açıktır. Açık katalogda fotoğrafı bulunmayan satırlar ayrı taslak bölümünde korunur ve esnaf fotoğrafınla yayına alınır.",
     maddeler: [
       "Markasız fiş kodundan üretici çözümü",
-      "1–3 orijinal resmî üretici fotoğrafı",
-      "Alış fiyatı, VKN ve iskonto vitrine yansımaz",
+      "1–3 orijinal resmî üretici fotoğrafı ve beden birleştirme",
+      "VKN, IBAN, fatura no ve iskonto gizli",
+      "Alış fiyatı yalnız senin kâr hesabında açık",
+      "Fotoğrafsız satırlar taslakta, esnaf fotoğrafıyla yayında",
     ],
   },
   {
     hap: "Tek Satır Yazı Yazmadan",
     baslik: "6 temel bilgiyi gir, tüm vitrinin kurulsun",
     aciklama:
-      "İşletme adı, kapak, WhatsApp ve açık adresini tamamlayıp Yayınla'ya bas. Kalıcı mağaza adresin açılır; tanıtım yazın, ürün rehberin ve Google ürün rafın arka planda yerleşir.",
+      "İşletme adı, kapak, WhatsApp, açık adres, çalışma saati ve kategori olmak üzere 6 zorunlu alanı tamamlayıp Yayınla'ya bas. Kalıcı mağaza adresin açılır; Resmî Marka Rafın, İlçe × Marka satış noktası sayfan ve tanıtım yazın arka planda yerleşir.",
     maddeler: [
+      "6 zorunlu alanla yayına çıkış",
       "Kalıcı mağaza linki ve paylaşılabilir QR kod",
-      "Hakkımızda, sık sorulan sorular ve uzman rehber yazısı",
-      "Google ürün rafı ve ilçe-marka satış noktası sayfası",
+      "Resmî Marka Rafı ve İlçe × Marka satış noktası sayfası",
+      "Hakkımızda, 4 yerel SSS ve Google ürün rafı",
     ],
   },
   {
     hap: "%0 Komisyon · Yerinde Teslim",
     baslik: "Mahalle müşterin rafta ayırtsın, dükkâna gelsin",
     aciklama:
-      "Mahallendeki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; doğrudan fiziksel dükkânına ulaşır.",
+      "Mahallendeki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; 2 Saat Rafta Ayırt listesinden bedenini seçip doğrudan fiziksel dükkânına gelir.",
     maddeler: [
-      "Rafta Ayırt ile hazır mağaza müşterisi",
+      "2 Saat Rafta Ayırt ile hazır mağaza müşterisi",
       "WhatsApp tek tık beden ve stok teyidi",
       "Açık sokak adresi ve yol tarifi (%0 komisyon)",
     ],
