@@ -938,6 +938,118 @@ async function syncMerchantCatalogRows(args: {
   return { attempted, synced };
 }
 
+async function resolveMerchantCredentialsFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<MerchantMcaCredentials | null> {
+  if (!hasGoogleMerchantCredentialsFromEnv(env)) {
+    return null;
+  }
+
+  const resolvedAuth = await resolveGoogleMerchantAccessTokenFromEnv(env);
+  if (!resolvedAuth?.accessToken) {
+    return null;
+  }
+  const accessToken = resolvedAuth.accessToken;
+
+  let merchantAccountId = (env.GOOGLE_MERCHANT_ACCOUNT_ID ?? "").trim().replace(/^accounts\//, "");
+  if (!merchantAccountId) {
+    const discovered = await listGoogleMerchantAccountsV1(accessToken);
+    if (!discovered.ok || discovered.accounts.length === 0) {
+      return null;
+    }
+    merchantAccountId = discovered.accounts[0]!.accountId;
+  }
+  if (!/^\d+$/.test(merchantAccountId)) {
+    return null;
+  }
+
+  if (resolvedAuth.developerEmail) {
+    await registerMerchantGcpDeveloperV1({
+      accessToken,
+      merchantAccountId,
+      developerEmail: resolvedAuth.developerEmail,
+    });
+  }
+
+  const dataSourceName =
+    (env.GOOGLE_MERCHANT_DATA_SOURCE ?? "").trim() ||
+    (await ensureMerchantPrimaryDataSourceV1({ accessToken, merchantAccountId })) ||
+    "";
+  if (!dataSourceName) {
+    return null;
+  }
+
+  return {
+    merchantAccountId,
+    dataSourceName,
+    accessToken,
+  };
+}
+
+export async function deleteProductsFromGoogleMerchantFromEnv(args: {
+  store: {
+    id: string;
+    google_store_code?: string | null;
+  };
+  products: ReadonlyArray<{
+    id: string;
+    variants?: unknown;
+    metadata?: unknown;
+  }>;
+  env?: NodeJS.ProcessEnv;
+}): Promise<{ skipped: boolean; attempted: number; deleted: number }> {
+  const env = args.env ?? process.env;
+  if (!args.store.id || args.products.length === 0) {
+    return { skipped: true, attempted: 0, deleted: 0 };
+  }
+  const credentials = await resolveMerchantCredentialsFromEnv(env);
+  if (!credentials?.merchantAccountId) {
+    return { skipped: true, attempted: 0, deleted: 0 };
+  }
+  const storeCode = resolveCanonicalMerchantStoreCode(
+    args.store.id,
+    args.store.google_store_code,
+  );
+  const offerIds = new Set<string>();
+  for (const row of args.products) {
+    if (!row.id) continue;
+    const metadata = normalizeProductMetadata(row.metadata);
+    const variants = normalizeProductVariants(row.variants, metadata.lunaInvoice);
+    if (variants.length > 1) {
+      for (const variant of variants) {
+        offerIds.add(buildMerchantOfferId(storeCode, row.id, variant.id, variant.id));
+      }
+    } else {
+      offerIds.add(buildMerchantOfferId(storeCode, row.id));
+    }
+  }
+  let attempted = 0;
+  let deleted = 0;
+  const accountId = credentials.merchantAccountId;
+  const dataSourceParam = encodeURIComponent(credentials.dataSourceName);
+  for (const offerId of offerIds) {
+    attempted += 1;
+    const encoded = encodeMerchantProductIdBase64Url(`tr~TR~${offerId}`);
+    try {
+      const res = await fetch(
+        `https://merchantapi.googleapis.com/products/v1/accounts/${accountId}/productInputs/${encoded}?dataSource=${dataSourceParam}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${credentials.accessToken}`,
+          },
+          signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
+        },
+      );
+      if (res.ok || res.status === 404) {
+        deleted += 1;
+      }
+    } catch {
+    }
+  }
+  return { skipped: false, attempted, deleted };
+}
+
 export async function syncPublishedProductsToMerchantFromEnv(args: {
   store: {
     id: string;
@@ -965,50 +1077,13 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
   if (paketTanimliMi && !cozMagazaPaketDurumu(args.store).kotalar.googleMerchant) {
     return { attempted: 0, synced: 0 };
   }
-  if (!hasGoogleMerchantCredentialsFromEnv(env)) {
-    return { attempted: 0, synced: 0 };
-  }
-
-  const resolvedAuth = await resolveGoogleMerchantAccessTokenFromEnv(env);
-  if (!resolvedAuth?.accessToken) {
-    return { attempted: 0, synced: 0 };
-  }
-  const accessToken = resolvedAuth.accessToken;
-
-  let merchantAccountId = (env.GOOGLE_MERCHANT_ACCOUNT_ID ?? "").trim().replace(/^accounts\//, "");
-  if (!merchantAccountId) {
-    const discovered = await listGoogleMerchantAccountsV1(accessToken);
-    if (!discovered.ok || discovered.accounts.length === 0) {
-      return { attempted: 0, synced: 0 };
-    }
-    merchantAccountId = discovered.accounts[0]!.accountId;
-  }
-  if (!/^\d+$/.test(merchantAccountId)) {
-    return { attempted: 0, synced: 0 };
-  }
-
-  if (resolvedAuth.developerEmail) {
-    await registerMerchantGcpDeveloperV1({
-      accessToken,
-      merchantAccountId,
-      developerEmail: resolvedAuth.developerEmail,
-    });
-  }
-
-  const dataSourceName =
-    (env.GOOGLE_MERCHANT_DATA_SOURCE ?? "").trim() ||
-    (await ensureMerchantPrimaryDataSourceV1({ accessToken, merchantAccountId })) ||
-    "";
-  if (!dataSourceName) {
+  const credentials = await resolveMerchantCredentialsFromEnv(env);
+  if (!credentials) {
     return { attempted: 0, synced: 0 };
   }
 
   return syncMerchantCatalogRows({
-    credentials: {
-      merchantAccountId,
-      dataSourceName,
-      accessToken,
-    },
+    credentials,
     store: args.store,
     products: args.products,
   });
