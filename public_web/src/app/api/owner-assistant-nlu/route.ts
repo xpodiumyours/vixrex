@@ -12,10 +12,30 @@ import {
   VIXREX_YASAL_YAYIN_KILIT_MESAJI,
   vixrexYasalVeyaYayinEngeliMi,
 } from "@/lib/vixrexAsistanKalkan";
+import {
+  dijitalIzTalebiMi,
+  uretOnayBekleyenDijitalIzOnerisi,
+  type AsistanMagazaGirdisi,
+} from "@/lib/vixrexAsistanDijitalIz";
 import { cozVixrexAsistanMesaji } from "@/lib/vixrexAsistanPriz";
-import { okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
+import { gorunurUrunSayisi, okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 
 export const dynamic = "force-dynamic";
+
+interface AsistanMagazaSatiri {
+  name?: string | null;
+  address?: string | null;
+  district_name?: string | null;
+  province_name?: string | null;
+  whatsapp?: string | null;
+  working_hours?: string | null;
+  description?: string | null;
+  corporate_bio?: string | null;
+  faq_items?: unknown;
+}
+
+const ASISTAN_MAGAZA_KOLONLARI =
+  "name, address, district_name, province_name, whatsapp, working_hours, description, corporate_bio, faq_items";
 
 type KotaSonucu =
   | { allowed: true }
@@ -288,9 +308,35 @@ export async function POST(request: NextRequest) {
     mevcutIl,
   });
 
+  let dijitalIzEksikleri: Record<string, unknown> | undefined;
+  if (dijitalIzTalebiMi(metin) && typeof (admin as { from?: unknown }).from === "function") {
+    try {
+      const { data: magazaSatiri } = await admin
+        .from("stores")
+        .select(ASISTAN_MAGAZA_KOLONLARI)
+        .eq("id", yetki.storeId)
+        .maybeSingle<AsistanMagazaSatiri>();
+      if (magazaSatiri) {
+        const urunSayisi = await gorunurUrunSayisi(admin, yetki.storeId);
+        const girdi: AsistanMagazaGirdisi = { ...magazaSatiri, urunSayisi };
+        const paket = uretOnayBekleyenDijitalIzOnerisi({ metin, magaza: girdi });
+        dijitalIzEksikleri = {
+          eksikler: paket.oneriler,
+          esnafMesaji: paket.mesaj,
+          onayGerekli: paket.onayGerekli,
+        };
+      }
+    } catch {
+      dijitalIzEksikleri = undefined;
+    }
+  }
+
   return yanitSarmala(
     NextResponse.json(
-      { tamam: true, sonuc },
+      {
+        tamam: true,
+        sonuc: dijitalIzEksikleri ? { ...sonuc, dijitalIzEksikleri } : sonuc,
+      },
       { headers: { "Cache-Control": "private, no-store" } },
     ),
   );
