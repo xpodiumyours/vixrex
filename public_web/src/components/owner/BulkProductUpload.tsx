@@ -506,41 +506,7 @@ export default function BulkProductUpload({
             </button>
           </div>
 
-          <div className="mt-3 max-h-80 overflow-y-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-[var(--owner-border)]">
-                  <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">#</th>
-                  <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">Ürün Adı</th>
-                  <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">Fiyat</th>
-                  <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">Kategori</th>
-                  <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">Stok</th>
-                  <th className="px-2 py-1.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {parsedProducts.map((p, i) => (
-                  <tr key={i} className="border-b border-[var(--owner-border)]/50">
-                    <td className="px-2 py-1.5 text-[var(--owner-muted)]">{p._rowIndex}</td>
-                    <td className="max-w-[200px] truncate px-2 py-1.5 font-medium text-[var(--owner-text)]">{p.name}</td>
-                    <td className="px-2 py-1.5 text-[var(--owner-text)]">{p.price_text || "—"}</td>
-                    <td className="px-2 py-1.5 text-[var(--owner-text)]">{p.category || "—"}</td>
-                    <td className="px-2 py-1.5 text-[var(--owner-text)]">{p.stockStatus}</td>
-                    <td className="px-2 py-1.5">
-                      <button
-                        type="button"
-                        className="text-red-500 hover:text-red-700"
-                        onClick={() => removeProduct(i)}
-                        title="Kaldır"
-                      >
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <BulkProductReviewList urunler={parsedProducts} onRemove={removeProduct} />
 
           <div className="mt-4 flex gap-3">
             <button type="button" className="owner-button-secondary" onClick={reset} disabled={busy}>
@@ -594,5 +560,80 @@ export default function BulkProductUpload({
         </div>
       )}
     </section>
+  );
+}
+
+export function BulkProductReviewList({
+  urunler,
+  onRemove,
+}: {
+  urunler: ParsedProduct[];
+  onRemove: (index: number) => void;
+}) {
+  return (
+    <>
+      <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1 sm:hidden">
+        {urunler.map((p, i) => (
+          <div key={i} className="rounded-xl border border-[var(--owner-border)] bg-[var(--owner-surface-soft,#0B1730)] p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                <span className="shrink-0 text-[11px] font-bold text-[var(--owner-muted)]">#{p._rowIndex}</span>
+                <p className="min-w-0 flex-1 truncate text-sm font-bold text-[var(--owner-text)]">{p.name}</p>
+              </div>
+              <button
+                type="button"
+                className="shrink-0 rounded-lg px-1.5 text-red-500 hover:text-red-700"
+                onClick={() => onRemove(i)}
+                title="Kaldır"
+                aria-label={`${p.name} ürününü kaldır`}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="rounded-full border border-[var(--owner-border)] px-2 py-0.5 font-semibold text-[var(--owner-text)]">{p.category || "Kategori yok"}</span>
+              <span className="rounded-full bg-[var(--owner-surface)] px-2 py-0.5 font-bold text-[var(--owner-text)]">{p.price_text || "Fiyat yok"}</span>
+              <span className="rounded-full border border-[var(--owner-success)] px-2 py-0.5 font-semibold text-[var(--owner-success)]">{p.stockStatus}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 hidden max-h-80 overflow-x-auto overflow-y-auto rounded-xl border border-[var(--owner-border)] sm:block">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-[var(--owner-border)]">
+              <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">#</th>
+              <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">Ürün Adı</th>
+              <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">Fiyat</th>
+              <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">Kategori</th>
+              <th className="px-2 py-1.5 text-left font-bold text-[var(--owner-text)]">Stok</th>
+              <th className="px-2 py-1.5" />
+            </tr>
+          </thead>
+          <tbody>
+            {urunler.map((p, i) => (
+              <tr key={i} className="border-b border-[var(--owner-border)]/50">
+                <td className="px-2 py-1.5 text-[var(--owner-muted)]">{p._rowIndex}</td>
+                <td className="max-w-[200px] truncate px-2 py-1.5 font-medium text-[var(--owner-text)]">{p.name}</td>
+                <td className="px-2 py-1.5 text-[var(--owner-text)]">{p.price_text || "—"}</td>
+                <td className="px-2 py-1.5 text-[var(--owner-text)]">{p.category || "—"}</td>
+                <td className="px-2 py-1.5 text-[var(--owner-text)]">{p.stockStatus}</td>
+                <td className="px-2 py-1.5">
+                  <button
+                    type="button"
+                    className="text-red-500 hover:text-red-700"
+                    onClick={() => onRemove(i)}
+                    title="Kaldır"
+                  >
+                    ✕
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 /**
@@ -37,6 +38,54 @@ interface Props {
   inline?: boolean;
 }
 
+export interface HakkimizdaGorselYaniti {
+  ok: boolean;
+  json: () => Promise<unknown>;
+}
+
+export type HakkimizdaGorselYukleme =
+  | { tamam: true; url: string }
+  | { tamam: false; hata: string };
+
+export async function hakkimizdaGorseliYukle(
+  slug: string,
+  dosya: File,
+  fetcher: (
+    girdi: string,
+    secenekler?: RequestInit,
+  ) => Promise<HakkimizdaGorselYaniti> = fetch,
+): Promise<HakkimizdaGorselYukleme> {
+  try {
+    const form = new FormData();
+    form.append("slug", slug);
+    form.append("anahtar", "hakkindaGorsel");
+    form.append("dosya", dosya);
+    const yanit = await fetcher("/api/owner-upload", {
+      method: "POST",
+      body: form,
+    });
+    const govde = (await yanit.json().catch(() => null)) as {
+      hata?: unknown;
+      url?: unknown;
+    } | null;
+    if (!yanit.ok) {
+      return {
+        tamam: false,
+        hata:
+          typeof govde?.hata === "string" && govde.hata
+            ? govde.hata
+            : "Görsel yüklenemedi.",
+      };
+    }
+    if (typeof govde?.url !== "string" || !govde.url) {
+      return { tamam: false, hata: "Görsel yüklenemedi." };
+    }
+    return { tamam: true, url: govde.url };
+  } catch {
+    return { tamam: false, hata: "Bağlantı kurulamadı." };
+  }
+}
+
 export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: Props) {
   const router = useRouter();
   const [kicker, setKicker] = useState(mevcut.kicker);
@@ -54,10 +103,23 @@ export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: 
   );
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [mesaj, setMesaj] = useState<string | null>(null);
+  const [yukleniyor, setYukleniyor] = useState(false);
 
   const valueGuncelle = useCallback((index: number, alan: "title" | "description", deger: string) => {
     setValues((prev) => prev.map((v, i) => (i === index ? { ...v, [alan]: deger } : v)));
   }, []);
+
+  const dosyaYukle = useCallback(async (file: File) => {
+    setYukleniyor(true);
+    setMesaj(null);
+    const sonuc = await hakkimizdaGorseliYukle(slug, file);
+    if (sonuc.tamam) {
+      setImageUrl(sonuc.url);
+    } else {
+      setMesaj(sonuc.hata);
+    }
+    setYukleniyor(false);
+  }, [slug]);
 
   const kaydet = useCallback(async () => {
     setKaydediliyor(true);
@@ -137,7 +199,51 @@ export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: 
           <Field label="Üst etiket" value={kicker} onChange={setKicker} placeholder="Örn: Atmosfer'in hikâyesi" />
           <Field label="Başlık" value={title} onChange={setTitle} placeholder="Kısa, güçlü bir cümle" />
           <Field label="Hikâye" value={body} onChange={setBody} placeholder="İşletmeni anlatan metin" multiline rows={5} />
-          <Field label="Görsel bağlantısı" value={imageUrl} onChange={setImageUrl} placeholder="https://..." />
+          <div>
+            <label className="mb-1 block text-xs font-bold text-white/60">Görsel</label>
+            {imageUrl.trim() ? (
+              <div className="mb-2 overflow-hidden rounded-xl border border-white/10">
+                <div className="relative aspect-[16/10] w-full bg-white/5">
+                  <Image
+                    src={imageUrl}
+                    alt="Hakkımızda görseli"
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setImageUrl("")}
+                  className="mt-2 w-full rounded-lg border border-white/20 py-1.5 text-[11px] font-bold text-white/70 transition hover:bg-white/5"
+                >
+                  Görseli Kaldır
+                </button>
+              </div>
+            ) : null}
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://..."
+                className="min-w-0 flex-1 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-blue-500/50"
+              />
+              <label className={`flex cursor-pointer items-center justify-center rounded-lg border border-dashed border-white/20 bg-white/5 px-3 text-xs font-semibold text-white/60 transition hover:bg-white/10 ${yukleniyor ? "pointer-events-none opacity-50" : ""}`}>
+                {yukleniyor ? "Fotoğraf yükleniyor…" : "📷 Cihazdan Fotoğraf Yükle"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) void dosyaYukle(f);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
 
           <div>
             <p className="mb-2 text-xs font-bold text-white/60">Değer kartları (en fazla 3)</p>
@@ -163,25 +269,26 @@ export function AboutEditor({ slug, mevcut, onClose, onSaved, inline = false }: 
           </div>
         </div>
 
-        <div className={`sticky bottom-0 border-t px-5 py-3 flex gap-3 ${inline ? "border-lp-border bg-lp-surface" : "border-white/10 bg-[#0B1120]"}`}>
-          <button
-            onClick={onClose}
-            className={`flex-1 rounded-xl border py-2.5 text-xs font-bold transition ${inline ? "border-lp-border text-lp-muted hover:bg-lp-surface-soft" : "border-white/20 text-white/60 hover:bg-white/5"}`}
-          >
-            İptal
-          </button>
-          <button
-            onClick={kaydet}
-            disabled={kaydediliyor}
-            className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-500 transition disabled:opacity-50"
-          >
-            {kaydediliyor ? "Kaydediliyor…" : "Kaydet"}
-          </button>
+        <div className={`sticky bottom-0 border-t px-5 py-3 ${inline ? "border-lp-border bg-lp-surface" : "border-white/10 bg-[#0B1120]"}`}>
+          {mesaj && (
+            <p role="alert" className="mb-2 text-[11px] font-semibold text-red-400">{mesaj}</p>
+          )}
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className={`flex-1 rounded-xl border py-2.5 text-xs font-bold transition ${inline ? "border-lp-border text-lp-muted hover:bg-lp-surface-soft" : "border-white/20 text-white/60 hover:bg-white/5"}`}
+            >
+              İptal
+            </button>
+            <button
+              onClick={kaydet}
+              disabled={kaydediliyor}
+              className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-500 transition disabled:opacity-50"
+            >
+              {kaydediliyor ? "Kaydediliyor…" : "Kaydet"}
+            </button>
+          </div>
         </div>
-
-        {mesaj && (
-          <p className="px-5 pb-3 text-[11px] font-semibold text-red-400">{mesaj}</p>
-        )}
       </>
   );
 

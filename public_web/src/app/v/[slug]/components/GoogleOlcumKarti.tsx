@@ -81,7 +81,7 @@ export function GoogleOlcumKarti() {
       </button>
 
       {acik ? (
-        <div className="absolute right-0 top-9 z-40 w-64 space-y-2.5 rounded-xl border border-emerald-400/25 bg-[#0b162a] p-3 text-[10px] text-slate-300 shadow-2xl">
+        <div className="absolute left-0 top-9 z-40 w-64 max-w-[calc(100vw-2.5rem)] space-y-2.5 rounded-xl border border-emerald-400/25 bg-[#0b162a] p-3 text-[10px] text-slate-300 shadow-2xl">
           <div>
             <p className="text-[11px] font-bold text-white">Google İşletme Performansı</p>
             <p className="text-slate-500">Son {olcum.gun} gün · Resmi Google Haritalar & Arama</p>

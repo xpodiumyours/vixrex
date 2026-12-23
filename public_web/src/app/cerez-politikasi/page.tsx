@@ -134,8 +134,33 @@ export default function CerezPolitikasiPage() {
           <h2 className="mt-8 text-lg font-black text-lp-text">
             Kullanılan Çerezler ve Tarayıcı Kayıtları Tablosu
           </h2>
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-lp-border bg-lp-surface">
-            <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+          <div className="mt-4 space-y-3 sm:hidden">
+            {CEREZ_TABLOSU.map((cerez) => (
+              <article key={cerez.ad} className="rounded-2xl border border-lp-border bg-lp-surface p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="break-all font-mono text-xs font-semibold text-lp-text">{cerez.ad}</h3>
+                  <span className="rounded-full border border-lp-primary/35 bg-lp-primary/10 px-2.5 py-1 text-[10px] font-black text-lp-secondary">
+                    {cerez.kategori}
+                  </span>
+                </div>
+                <p className="text-[11px] font-bold text-lp-muted">{cerez.saglayici}</p>
+                <p className="text-xs leading-relaxed text-lp-muted">{cerez.amac}</p>
+                <dl className="space-y-1.5 text-[11px] leading-relaxed">
+                  <div>
+                    <dt className="font-black text-lp-text">Hukuki Sebep</dt>
+                    <dd className="text-lp-muted">{cerez.hukukiSebep}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-black text-lp-text">Saklama Süresi</dt>
+                    <dd className="text-lp-muted">{cerez.sure}</dd>
+                  </div>
+                </dl>
+              </article>
+            ))}
+          </div>
+
+          <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-lp-border bg-lp-surface sm:block">
+            <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-lp-border bg-lp-surface-soft text-lp-text">
                   <th className="px-3.5 py-3 font-black">Çerez / Kayıt Adı</th>
@@ -148,7 +173,7 @@ export default function CerezPolitikasiPage() {
               </thead>
               <tbody className="divide-y divide-lp-border text-lp-muted">
                 {CEREZ_TABLOSU.map((cerez) => (
-                  <tr key={cerez.ad} className="align-top">
+                  <tr key={cerez.ad} className="align-top transition-colors hover:bg-lp-surface-soft/50">
                     <td className="px-3.5 py-3 font-mono font-bold text-lp-text">{cerez.ad}</td>
                     <td className="px-3.5 py-3">{cerez.saglayici}</td>
                     <td className="px-3.5 py-3 font-bold text-lp-text">{cerez.kategori}</td>

@@ -26,6 +26,38 @@ const GORSEL_TURU: Record<string, "cover" | "logo_placeholder" | "gallery" | "pr
 /** globals.css'teki kısa "değişti" parıltısı. */
 const PARLAMA_SINIFI = "vixrex-degisti";
 
+const ANLIK_METIN_ALANLARI = new Set([
+  "isletmeAdi",
+  "heroRozet",
+  "ustTanitimRozeti",
+  "kisaTanitim",
+  "adres",
+  "calismaSaatleri",
+  "telefon",
+  "eposta",
+  "hakkindaUstBaslik",
+  "hakkindaBaslik",
+  "hakkindaMetin",
+  "hakkindaYazisi",
+]);
+
+export function vitrindeAnlikMetinYansit(anahtar: string, metin: string): boolean {
+  if (typeof document === "undefined" || typeof window === "undefined") return false;
+  if (!ANLIK_METIN_ALANLARI.has(anahtar)) return false;
+  const oge = document.querySelector(`[data-vixrex-editable="${anahtar}"]`);
+  if (!oge) return false;
+  if (oge.querySelector("button, a, input, select, textarea")) return false;
+  const yalnizMetin = Array.from(oge.childNodes).every((dugum) => dugum.nodeType === 3);
+  if (!yalnizMetin) return false;
+  oge.textContent = metin;
+  const kutu = oge.getBoundingClientRect();
+  window.scrollTo({
+    top: Math.max(0, window.scrollY + kutu.top - 116),
+    behavior: "smooth",
+  });
+  return true;
+}
+
 export interface HazirGorsel {
   image_url: string;
   title?: string | null;
@@ -184,6 +216,10 @@ interface Deps {
   /** "Boş geç" kalıcı işaretlendiğinde yerel state'e yansıtır
    * (`useOwnerDraft.alanAtlandi`). */
   alanAtlandi: (anahtar: string) => void;
+  girisRef?: React.RefObject<
+    HTMLTextAreaElement | HTMLInputElement | HTMLSelectElement | null
+  >;
+  kayitOnayiniGoster?: (anahtar: string) => void;
   taslakUrunSayisi?: number;
   urunler?: ReadonlyArray<{ category?: string | null; kategori?: string | null; name?: string | null }>;
 }
@@ -462,6 +498,8 @@ export function useOwnerActions({
   alanaGecVeyaBitir,
   alanAtlandi,
   alanSec,
+  girisRef,
+  kayitOnayiniGoster,
   taslakUrunSayisi = 0,
   urunler = [],
 }: Deps): OwnerActionsHook {
@@ -483,6 +521,17 @@ export function useOwnerActions({
   });
   const hazirGorseller = cozAktifAlanHazirGorselleri(hazirGorselPaketi, seciliAlan?.anahtar);
   const hazirYukleniyor = Boolean(seciliAlan?.anahtar && hazirYuklenenAlan === seciliAlan.anahtar);
+
+  const kayitSonrasiOnay = useCallback(
+    (anahtar: string, deger?: unknown): boolean => {
+      girisRef?.current?.blur();
+      const anlikYansidi =
+        typeof deger === "string" && vitrindeAnlikMetinYansit(anahtar, deger);
+      kayitOnayiniGoster?.(anahtar);
+      return anlikYansidi;
+    },
+    [girisRef, kayitOnayiniGoster],
+  );
 
   // Görsel alanları: URL yazdırmak yerine dosya yükletiyoruz. Esnafın
   // elinde adres yok, telefonunda fotoğraf var.
@@ -532,6 +581,7 @@ export function useOwnerActions({
 
         mesajEkle("asistan", `${alan.etiket} güncellendi.`);
         setAlan(alan.kolon, yuklemeGovde.url as unknown);
+        kayitSonrasiOnay(alan.anahtar);
         // Sirali gecise TAZE taslak verilir: setAlan bu tepki turunda
         // henuz yansimadigi icin kaydedilen alan "bos" gorunurdu.
         const tazeTaslak = { ...yerelTaslak, [alan.kolon]: yuklemeGovde.url };
@@ -547,7 +597,7 @@ export function useOwnerActions({
         setKaydediliyor(false);
       }
     },
-    [seciliAlan, slug, mesajEkle, setAlan, alanaGecVeyaBitir, router, yerelTaslak]
+    [seciliAlan, slug, mesajEkle, setAlan, alanaGecVeyaBitir, router, yerelTaslak, kayitSonrasiOnay]
   );
 
   const hazirGorselleriKapat = useCallback(() => {
@@ -604,6 +654,7 @@ export function useOwnerActions({
         mesajEkle("asistan", `${alan.etiket} güncellendi.`);
         hazirGorselleriKapat();
         setAlan(alan.kolon, url);
+        kayitSonrasiOnay(alan.anahtar);
         const tazeTaslak = { ...yerelTaslak, [alan.kolon]: url };
         // Sayfa sunucuda çizildiği için yeni değer ancak yeniden
         // okununca vitrine yansır — yoksa esnaf kaydeder, sayfada
@@ -617,7 +668,7 @@ export function useOwnerActions({
         setKaydediliyor(false);
       }
     },
-    [seciliAlan, slug, mesajEkle, hazirGorselleriKapat, setAlan, alanaGecVeyaBitir, router, yerelTaslak]
+    [seciliAlan, slug, mesajEkle, hazirGorselleriKapat, setAlan, alanaGecVeyaBitir, router, yerelTaslak, kayitSonrasiOnay]
   );
 
   // Alan kayıt yolu — döngü kırıcı da buraya düşer. Hata mesajları SOHBETE
@@ -708,7 +759,9 @@ export function useOwnerActions({
       };
       const metinUzun = !dogrudanSecim && typeof gonderilecek === "string" && metin.length >= 15;
 
-      if (!metinUzun) {
+      const anlikYansidi = kayitSonrasiOnay(alan.anahtar, gonderilecek);
+
+      if (!metinUzun || anlikYansidi) {
         router.refresh();
       }
       alaniParlat(alan.anahtar);
@@ -734,7 +787,7 @@ export function useOwnerActions({
     } finally {
       setKaydediliyor(false);
     }
-  }, [seciliAlan, slug, mesajEkle, setAlan, setGiris, alanaGecVeyaBitir, router, yerelTaslak]);
+  }, [seciliAlan, slug, mesajEkle, setAlan, setGiris, alanaGecVeyaBitir, router, yerelTaslak, kayitSonrasiOnay]);
 
   const gonder = useCallback(async () => {
     const metin =
@@ -923,6 +976,9 @@ export function useOwnerActions({
           kaydedilen.push(item.anahtar);
           kaydedilenSatirlar.push(`Kaydettim: ${etiket} → ${String(item.deger)}`);
           alaniParlat(item.anahtar);
+          if (typeof item.deger === "string") {
+            vitrindeAnlikMetinYansit(item.anahtar, item.deger);
+          }
         }
 
         if (kaydedilen.length !== cozulen.length) {
@@ -953,6 +1009,8 @@ export function useOwnerActions({
           ],
           "✅"
         );
+        girisRef?.current?.blur();
+        kayitOnayiniGoster?.(kaydedilen[kaydedilen.length - 1]);
         router.refresh();
         alanaGecVeyaBitir(kaydedilen[kaydedilen.length - 1], tazeTaslak);
       } catch {
@@ -964,7 +1022,7 @@ export function useOwnerActions({
     }
 
     await kaydetSeciliAlana(metin);
-  }, [giris, seciliAlan, slug, mesajEkle, setAlan, setGiris, alanaGecVeyaBitir, router, yerelTaslak, alanSec, sonReddedilenRef, kaydetSeciliAlana]);
+  }, [giris, seciliAlan, slug, mesajEkle, setAlan, setGiris, alanaGecVeyaBitir, router, yerelTaslak, alanSec, sonReddedilenRef, kaydetSeciliAlana, girisRef, kayitOnayiniGoster]);
 
 
   // Yalnız isteğe bağlı alanlarda gösterilen "Boş geç" (ADR 0002, 3. alt-faz).

@@ -164,13 +164,15 @@ export function MarketplaceEditor({ slug, links, onClose, onSaved, inline = fals
           </button>
         </div>
 
-        <div className={`sticky bottom-0 border-t px-5 py-3 flex gap-3 ${inline ? "border-lp-border bg-lp-surface" : "border-white/10 bg-[#0B1120]"}`}>
-          <button onClick={onClose} className={`flex-1 rounded-xl border py-2.5 text-xs font-bold transition ${inline ? "border-lp-border text-lp-muted hover:bg-lp-surface-soft" : "border-white/20 text-white/60 hover:bg-white/5"}`}>İptal</button>
-          <button onClick={kaydet} disabled={kaydediliyor} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-500 transition disabled:opacity-50">
-            {kaydediliyor ? "Kaydediliyor…" : "Kaydet"}
-          </button>
+        <div className={`sticky bottom-0 border-t px-5 py-3 ${inline ? "border-lp-border bg-lp-surface" : "border-white/10 bg-[#0B1120]"}`}>
+          {mesaj && <p role="alert" className="mb-2 text-[11px] font-semibold text-red-400">{mesaj}</p>}
+          <div className="flex gap-3">
+            <button onClick={onClose} className={`flex-1 rounded-xl border py-2.5 text-xs font-bold transition ${inline ? "border-lp-border text-lp-muted hover:bg-lp-surface-soft" : "border-white/20 text-white/60 hover:bg-white/5"}`}>İptal</button>
+            <button onClick={kaydet} disabled={kaydediliyor} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-500 transition disabled:opacity-50">
+              {kaydediliyor ? "Kaydediliyor…" : "Kaydet"}
+            </button>
+          </div>
         </div>
-        {mesaj && <p className="px-5 pb-3 text-[11px] font-semibold text-red-400">{mesaj}</p>}
       </>
   );
 
