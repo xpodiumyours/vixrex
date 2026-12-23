@@ -125,9 +125,9 @@ const GIDA_VE_FIRIN_PAKETI: SektorelVitrinPaketi = {
   faq_items: [
     {
       id: "faq-1",
-      question: "Paket servisiniz var mı?",
+      question: "Ürünleri mağazada 2 saat ayırtabilir miyim?",
       answer:
-        "Evet, civar mahallelere belirli saatler arasında hızlı paket servisimiz bulunmaktadır.",
+        "Evet, 2 Saat Rafta Ayırt ile ürünü mağazaya gelmeden kısa süreliğine ayırtabilir, tezgâhta hazır tutulan ürününüzü belirtilen süre içinde gelip teslim alabilirsiniz.",
     },
     {
       id: "faq-2",
@@ -264,7 +264,7 @@ const EVRENSEL_VARSAYILAN_PAKET: SektorelVitrinPaketi = {
   hero_badge: "Güvenilir Hizmet",
   description:
     "Müşteri memnuniyetini merkezine alan, kaliteli ve özenli hizmet anlayışı.",
-  category_section_title: "Hizmet ve Ürün Gruplarımız",
+  category_section_title: "Ürün Reyonlarımız",
   product_section_title: "Öne Çıkanlar",
   featured_banner_label: "Öne Çıkan",
   featured_banner_title: "Kaliteli Hizmet ve Avantajlı Seçenekler",
@@ -282,7 +282,7 @@ const EVRENSEL_VARSAYILAN_PAKET: SektorelVitrinPaketi = {
     },
     {
       id: "val-2",
-      title: "Kaliteli Hizmet",
+      title: "Orijinal Ürün ve Mağaza Güvencesi",
       description: "Her aşamada titiz ve özenli çalışma.",
     },
     {

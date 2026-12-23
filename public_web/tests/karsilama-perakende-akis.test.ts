@@ -123,7 +123,7 @@ describe("karşılama sayfası fiziksel perakende akışı", () => {
     expect(kapali).toContain('href="#neden-vixrex"');
     expect(kapali).toContain('href="#nasil-calisir"');
     expect(kapali).toContain('name="isletme"');
-    expect(kapali).toContain("Ücretsiz Vitrinimi Hazırla");
+    expect(kapali).toContain("14 Gün Kartsız Vitrin Kur");
     expect(kapali).not.toContain('href="/blog"');
 
     expect(heroHtml(true)).toContain('href="/blog"');

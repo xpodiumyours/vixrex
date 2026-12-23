@@ -447,12 +447,12 @@ class StoreData {
           'Aymira Giyim; günlük kombinler, elbise seçenekleri, triko ürünleri ve sezon parçalarını aynı vitrinde sunan yerel bir butik mağazadır. Mağazaya gelmeden önce rafları, reyonları ve öne çıkan ürünleri bu vitrinden inceleyebilirsiniz.',
       referencesLink: 'https://maps.google.com/?q=Aymira+Giyim',
       shelfImageUrl:
-          'https://images.unsplash.com/photo-1777628530456-bb93d3a03faf?auto=format&fit=crop&w=1400&q=80',
+          'https://cdn.vixrex.com/category-templates/giyim/cover-1-2b2b0a.jpg',
       galleryItems: [
         StoreGalleryItem(
           id: 'demo-storefront',
           imageUrl:
-              'https://images.unsplash.com/photo-1777628530456-bb93d3a03faf?auto=format&fit=crop&w=1400&q=80',
+              'https://cdn.vixrex.com/category-templates/giyim/cover-1-2b2b0a.jpg',
           title: 'Mağaza vitrini',
           description:
               'Sezon ürünleri ve öne çıkan kombinler giriş reyonunda sergilenir.',
@@ -460,7 +460,7 @@ class StoreData {
         StoreGalleryItem(
           id: 'demo-shelf',
           imageUrl:
-              'https://images.unsplash.com/photo-1761090617068-f1b3257d27ad?auto=format&fit=crop&w=1200&q=80',
+              'https://cdn.vixrex.com/category-templates/giyim/product-1-68eaa9.jpg',
           title: 'Yeni sezon reyonu',
           description:
               'Günlük giyim, triko ve rahat kombin seçenekleri tek rafta toplanır.',
@@ -468,7 +468,7 @@ class StoreData {
         StoreGalleryItem(
           id: 'demo-dresses',
           imageUrl:
-              'https://images.unsplash.com/photo-1767968037382-8eb9c564339f?auto=format&fit=crop&w=1200&q=80',
+              'https://cdn.vixrex.com/category-templates/giyim/product-2-030a80.jpg',
           title: 'Elbise ve tekstil rafı',
           description:
               'Farklı beden ve renk seçenekleriyle elbise, bluz ve etek ürünleri.',
@@ -476,7 +476,7 @@ class StoreData {
         StoreGalleryItem(
           id: 'demo-accessories',
           imageUrl:
-              'https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?auto=format&fit=crop&w=1200&q=80',
+              'https://cdn.vixrex.com/category-templates/giyim/product-3-40b9e3.jpg',
           title: 'Kombin tamamlayıcıları',
           description:
               'Günlük stile eşlik eden tamamlayıcı parçalar ve mağaza düzeni.',

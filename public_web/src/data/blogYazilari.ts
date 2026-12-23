@@ -682,7 +682,7 @@ Bu rehber, Google'da belirli bir sıralama veya belirli sürede indekslenme vaad
 
 Müşteri vitrini açtığında önce şunu anlamalı: bu işletme ne yapıyor, nerede ve nasıl ulaşılır? İşletme adını tabelanızdaki adla aynı yazın. Açık adres, ilçe, telefon ve çalışma saatlerini güncel tutun.
 
-Kısa bir tanıtım cümlesi yeterlidir. "Kadıköy'de erkek saç kesimi ve sakal bakımı hizmeti sunar" gibi somut bir cümle, genel reklam cümlelerinden daha açıklayıcıdır.
+Kısa bir tanıtım cümlesi yeterlidir. "Kadıköy'de kadın giyim ve aksesuar satan bir butik" gibi somut bir cümle, genel reklam cümlelerinden daha açıklayıcıdır.
 
 ## Ürün ve hizmetleri ayrı kartlar halinde gösterin
 
@@ -806,11 +806,11 @@ Yanlış stok bilgisi kısa vadede tıklama getirse bile uzun vadede güven kayb
   },
   {
     slug: "rafta-2-saat-ayirtma-nasil-calisir",
-    baslik: "rafta ayırtma nasıl çalışır? Yerel alışveriş için pratik rehber",
-    ozet: "Müşterinin ürünü mağazaya gelmeden önce kısa süreli ayırtmasını sağlayan rafta ayırtma akışını adım adım açıklar.",
-    govde: `Yerel alışverişte en sık yaşanan sorun, müşterinin mağazaya gelene kadar ürünün başkasına satılmasıdır. rafta ayırtma, bu boşluğu kapatmak için tasarlanmış kısa süreli bir ayırma akışıdır.
+    baslik: "2 Saat Rafta Ayırt Nasıl Çalışır? Yerel Alışveriş İçin Pratik Rehber",
+    ozet: "Müşterinin ürünü mağazaya gelmeden önce kısa süreli ayırtmasını sağlayan 2 Saat Rafta Ayırt akışını adım adım açıklar.",
+    govde: `Yerel alışverişte en sık yaşanan sorun, müşterinin mağazaya gelene kadar ürünün başkasına satılmasıdır. 2 Saat Rafta Ayırt, bu boşluğu kapatmak için tasarlanmış kısa süreli bir ayırma akışıdır.
 
-## rafta ayırtma nedir?
+## 2 Saat Rafta Ayırt nedir?
 
 Müşteri vitrinde gördüğü ürünü mağazaya gitmeden önce kısa süreli olarak ayırtır. İşletme bu süre içinde ürünü rafta müşteriye hazır tutar. Amaç, müşteriye gelmeden önce güven vermek; işletmeye ise boşuna bekleme yükü oluşturmamaktır.
 
@@ -842,7 +842,7 @@ Bu akış özellikle son adet ürünlerde, yoğun saatlerde ve müşteri mağaza
 - Mağaza çalışma saati ayırtma süresiyle uyumlu mu?
 - Müşterinin iletişim bilgisi doğrulanabilir mi?
 - Süre dolduğunda ürünün yeniden açılacağı açık mı?`,
-    cozduguSoru: "rafta ayırtma nasıl çalışır ve müşteri ile esnaf bu akışta nelere dikkat etmelidir?",
+    cozduguSoru: "2 Saat Rafta Ayırt nasıl çalışır ve müşteri ile esnaf bu akışta nelere dikkat etmelidir?",
     kategori: "Müşteri İletişimi",
     icerikTuru: "rehber",
     sektorler: ["perakende"],

@@ -418,15 +418,6 @@ class VixRexGuidanceService {
       );
     }
 
-    // ── Randevu sistemi ──
-    items.add(
-      _katalogdanOneri(
-        id: 'improve_booking',
-        phase: VixRexJourneyPhase.improve,
-        action: VixRexAction.scrollToCategory,
-      ),
-    );
-
     // ── Blog / duyuru ──
     items.add(
       _katalogdanOneri(

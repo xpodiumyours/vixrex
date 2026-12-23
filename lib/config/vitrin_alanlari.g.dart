@@ -62,7 +62,7 @@ const List<VitrinAlani> vitrinAlanlari = [
     bolum: 'hero',
     kalite: true,
     maxUzunluk: 60,
-    ipucu: 'Örn: Profesyonel Teknik Servis / Kadıköy',
+    ipucu: 'Örn: Aymira Giyim & Tuhafiye / Çekmeköy',
   ),
   VitrinAlani(
     anahtar: 'kisaTanitim',

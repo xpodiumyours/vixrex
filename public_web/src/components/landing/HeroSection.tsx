@@ -87,6 +87,12 @@ export function HeroSection({
             >
               Üretici Markalar
             </Link>
+            <Link
+              href="/fiyatlandirma"
+              className="text-[14px] font-bold text-white/75 transition-colors hover:text-white"
+            >
+              Fiyatlandırma
+            </Link>
           </div>
           <div className="flex items-center gap-2.5">
             {blogErisimi ? (
@@ -190,7 +196,7 @@ export function HeroSection({
                   type="submit"
                   className="flex h-[52px] shrink-0 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#147DFF] to-[#2563EB] px-6 text-[15px] font-black text-white shadow-xl shadow-[#147DFF]/35 transition-all hover:-translate-y-0.5 hover:from-[#2589FF] hover:to-[#1D4ED8] active:scale-[0.98]"
                 >
-                  Ücretsiz Vitrinimi Hazırla
+                  14 Gün Kartsız Vitrin Kur
                   <IleriOkIkonu boyut={16} />
                 </button>
               </form>

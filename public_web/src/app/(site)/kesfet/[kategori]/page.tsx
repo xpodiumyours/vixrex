@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { KategoriSeridi } from "@/components/kesfet/KategoriSeridi";
 import { VitrinKarti } from "@/components/kesfet/VitrinKarti";
 import {
-  BUSINESS_CATEGORIES,
+  AKTIF_BUSINESS_CATEGORIES,
   kategoriUrlParcasi,
   kategoriUrlParcasindanCoz,
 } from "@/lib/businessCategories";
@@ -24,7 +24,7 @@ import { kategoriVitrinleriniGetir } from "@/lib/explore";
 export const revalidate = 300;
 
 export function generateStaticParams() {
-  return BUSINESS_CATEGORIES.map((kategori) => ({
+  return AKTIF_BUSINESS_CATEGORIES.map((kategori) => ({
     kategori: kategoriUrlParcasi(kategori.id),
   }));
 }
@@ -34,7 +34,7 @@ type Props = { params: Promise<{ kategori: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { kategori: parca } = await params;
   const kategori = kategoriUrlParcasindanCoz(parca);
-  if (!kategori) return { title: "Kategori bulunamadı" };
+  if (!kategori || kategori.aktif !== true) notFound();
 
   const baslik = `${kategori.label} vitrinleri ve hazır şablonlar`;
   const aciklama = `${kategori.label} işletmeleri için yayındaki Vixrex vitrinleri ve kategoriye özel hazır şablon görselleri.`;
@@ -57,7 +57,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function KategoriPage({ params }: Props) {
   const { kategori: parca } = await params;
   const kategori = kategoriUrlParcasindanCoz(parca);
-  if (!kategori) notFound();
+  if (!kategori || kategori.aktif !== true) notFound();
 
   const [vitrinler, sablon] = await Promise.all([
     kategoriVitrinleriniGetir(kategori.id),

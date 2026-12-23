@@ -51,7 +51,7 @@ const COPY: Record<string, CategoryCopy> = {
     whatsappButton: "Sipariş sor",
   },
   kozmetik: {
-    connectTitle: "Bilgi & randevu",
+    connectTitle: "Ürün & mağaza bilgisi",
     atmosphereTitle: "Mağaza",
     storyTitle: "Hikâyemiz",
     emptyFeed: "Henüz ürün eklenmedi.",
@@ -60,13 +60,13 @@ const COPY: Record<string, CategoryCopy> = {
     whatsappButton: "Bilgi al",
   },
   dekorasyon: {
-    connectTitle: "Teklif & konum",
+    connectTitle: "Mağaza & konum",
     atmosphereTitle: "Showroom",
     storyTitle: "Hikâyemiz",
     emptyFeed: "Henüz ürün eklenmedi.",
-    feedIntro: "Koleksiyon ve teklif.",
-    defaultBio: (name) => `${name} — koleksiyon ve teklif.`,
-    whatsappButton: "Teklif iste",
+    feedIntro: "Ev dekorasyonu ve koleksiyon.",
+    defaultBio: (name) => `${name} — ev dekorasyonu ve koleksiyon.`,
+    whatsappButton: "Stok ve fiyat sor",
   },
   elektronik: {
     connectTitle: "Ürün sor & konum",

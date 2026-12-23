@@ -1,11 +1,4 @@
-import 'dart:convert';
-import 'package:flutter/foundation.dart';
-
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:vixrex/models/store_data.dart';
-import 'package:vixrex/services/category_image_service.dart';
-import 'package:vixrex/services/store_local_storage_service.dart';
-import 'package:vixrex/services/store_safe_select.dart';
 
 // ─── Otomatik Doldurma Secenekleri ───────────────────────────────────────────
 
@@ -85,12 +78,12 @@ class AutoFillService {
     required String storeId,
     required String categoryKey,
     AutoFillOptions options = const AutoFillOptions(),
-    String? selectedCoverUrl,
     String? editToken,
+    SupabaseClient? client,
   }) async {
+    final supabase = client ?? _client;
     try {
-      // RPC fonksiyonunu cagir
-      final result = await _client.rpc(
+      final result = await supabase.rpc(
         'apply_category_template',
         params: {
           'p_store_id': storeId,
@@ -123,174 +116,50 @@ class AutoFillService {
         imageCount: resultMap['image_count'] as int? ?? 0,
       );
     } catch (e) {
-      // RPC calismazsa manuel doldur
-      return _applyManual(
-        storeId: storeId,
-        categoryKey: categoryKey,
-        options: options,
-        selectedCoverUrl: selectedCoverUrl,
-      );
+      return AutoFillResult.error('Kategori şablonu uygulanamadı: $e');
     }
   }
 
-  /// Manuel doldurma (fallback - RPC calismazsa)
-  static Future<AutoFillResult> _applyManual({
-    required String storeId,
-    required String categoryKey,
-    required AutoFillOptions options,
-    String? selectedCoverUrl,
-  }) async {
-    try {
-      // 1. Gorselleri cek
-      final imageSet = await CategoryImageService.getImagesForCategory(
-        categoryKey,
-      );
-
-      // 2. Mevcut store verisini cek
-      final storeResponse =
-          await _client
-              .from('stores')
-              .select('shelf_image_url, logo_url, gallery_items, products')
-              .eq('id', storeId)
-              .single();
-
-      final updates = <String, dynamic>{};
-      final appliedFields = <String>[];
-
-      // 3. Kapak gorseli
-      if (options.fillGallery && imageSet.galleryImages.isNotEmpty) {
-        final currentGallery = storeResponse['gallery_items'];
-        final galleryEmpty =
-            currentGallery == null ||
-            (currentGallery is List && currentGallery.isEmpty);
-
-        if (galleryEmpty) {
-          final galleryItems =
-              imageSet.galleryImages
-                  .map(
-                    (img) => {
-                      'imageUrl': img.imageUrl,
-                      'title': img.title ?? 'Gorsel',
-                    },
-                  )
-                  .toList();
-          updates['gallery_items'] = galleryItems;
-          appliedFields.add('galeri');
-        }
-      }
-
-      // 4. Kapak (shelf_image_url)
-      if (options.fillCover && imageSet.coverImages.isNotEmpty) {
-        final currentCover = storeResponse['shelf_image_url'] as String? ?? '';
-        if (currentCover.isEmpty) {
-          updates['shelf_image_url'] =
-              selectedCoverUrl ?? imageSet.coverImages.first.imageUrl;
-          appliedFields.add('kapak');
-        }
-      }
-
-      // 5. Logo
-      if (options.fillLogo && imageSet.logoImages.isNotEmpty) {
-        final currentLogo = storeResponse['logo_url'] as String?;
-        if (currentLogo == null || currentLogo.isEmpty) {
-          updates['logo_url'] = imageSet.logoImages.first.imageUrl;
-          appliedFields.add('logo');
-        }
-      }
-
-      // 6. Urunler
-      if (options.fillProducts && imageSet.productImages.isNotEmpty) {
-        final currentProducts = storeResponse['products'];
-        final productsEmpty =
-            currentProducts == null ||
-            (currentProducts is List && currentProducts.isEmpty);
-
-        if (productsEmpty) {
-          final templateProducts = _buildTemplateProducts(
-            imageSet.productImages,
-            categoryKey,
-          );
-          updates['products'] = templateProducts;
-          appliedFields.add('urunler');
-        }
-      }
-
-      // 7. Guncelle
-      if (updates.isNotEmpty) {
-        await _client.from('stores').update(updates).eq('id', storeId);
-        // Update local storage so initialize() sees fresh data
-        await _refreshLocalStoreData(storeId);
-      }
-
-      return AutoFillResult(
-        success: true,
-        appliedFields: appliedFields,
-        imageCount: imageSet.totalCount,
-      );
-    } catch (e) {
-      return AutoFillResult.error('Doldurma hatasi: $e');
-    }
-  }
-
-  /// Kategori key'ine gore urun isimleri
-  static List<Map<String, dynamic>> _buildTemplateProducts(
-    List<CategoryTemplateImage> productImages,
-    String categoryKey,
-  ) {
-    final names = _getTemplateProductNames(categoryKey);
-
-    return productImages.asMap().entries.map((entry) {
-      final index = entry.key;
-      final image = entry.value;
-      final name = index < names.length ? names[index] : 'Urun ${index + 1}';
-
-      return {
-        'id': 'template_${DateTime.now().millisecondsSinceEpoch}_$index',
-        'name': name,
-        'description': '',
-        'price': '',
-        'imageUrls': [image.imageUrl],
-        'isVisible': true,
-        'source': 'category_template',
-      };
-    }).toList();
-  }
-
-  static List<String> _getTemplateProductNames(String categoryKey) {
+  static List<String> templateProductNames(String categoryKey) {
     switch (categoryKey) {
-      case 'butik_giyim':
-        return ['Elbise', 'Gomlek', 'Pantolon', 'Aksesuar'];
-      case 'kuafor_guzellik':
-        return ['Sac Kesimi', 'Sac Boyama', 'Bakim Paketi', 'Makyaj'];
-      case 'kafe_restoran':
-        return ['Kahve', 'Tatli', 'Ana Yemek', 'Icecek'];
-      case 'teknik_servis':
+      case 'giyim':
         return [
-          'Ekran Degisimi',
-          'Batarya Degisimi',
-          'Yazilim Guncelleme',
-          'Koruyucu Kilif',
+          'Keten Gömlek',
+          'Midi Elbise',
+          'Slim Fit Pantolon',
+          'Triko Hırka',
         ];
-      case 'berber':
-        return ['Sakal Tiras', 'Sac Kesimi', 'Cilt Bakimi', 'Bakim Paketi'];
-      case 'oto_kuafor':
-        return ['Ic Temizlik', 'Dis Yikama', 'Cila', 'Seramik Kaplama'];
-      case 'market_bakkal':
-        return ['Meyve Sebze', 'Icecek', 'Atistirmalik', 'Temel Gida'];
-      case 'pastane_tatlici':
-        return ['Pasta', 'Kurabiye', 'Baklava', 'Ekmek'];
-      case 'mobilya_dekorasyon':
-        return ['Koltuk', 'Masa', 'Aksesuar', 'Aydinlatma'];
-      case 'spor_salonu':
-        return ['Gunluk Uyelik', 'Aylik Paket', 'Ozel Ders', 'PT Seansi'];
-      case 'dis_klinigi':
-        return ['Dis Beyazlatma', 'Dolgu', 'Kanal Tedavisi', 'Muayene'];
-      case 'eczane':
+      case 'butik':
+        return ['Özel Tasarım Elbise', 'İpek Fular', 'Deri Çanta', 'Takı Seti'];
+      case 'gida':
         return [
-          'Vitamin',
-          'Bebek Urunleri',
-          'Kisisel Bakim',
-          'Saglik Urunleri',
+          'Organik Sebze Sepeti',
+          'Yöresel Peynir',
+          'Ev Yapımı Reçel',
+          'Kuru Meyve Karışımı',
+        ];
+      case 'kozmetik':
+        return ['Cilt Bakım Serumu', 'Nemlendirici Krem', 'Mat Ruj', 'Parfüm'];
+      case 'dekorasyon':
+        return [
+          'Seramik Vazo',
+          'Dekoratif Mumluk',
+          'Keten Kırlent',
+          'Duvar Tablosu',
+        ];
+      case 'elektronik':
+        return [
+          'Kablosuz Kulaklık',
+          'Powerbank',
+          'Akıllı Saat',
+          'Telefon Kılıfı',
+        ];
+      case 'kirtasiye':
+        return [
+          'Okul Başlangıç Seti',
+          'Akrilik Boya Seti',
+          'Haftalık Ajanda',
+          'Ofis Klasörü',
         ];
       default:
         return ['Urun 1', 'Urun 2', 'Urun 3', 'Urun 4'];
@@ -306,25 +175,5 @@ class AutoFillService {
         .limit(1);
 
     return (response as List).isNotEmpty;
-  }
-
-  /// Supabase'den taze veri çekip yerel depolamaya kaydeder.
-  static Future<void> _refreshLocalStoreData(String storeId) async {
-    try {
-      final response =
-          await _client
-              .from('stores')
-              .select(StoreSafeSelect.columns)
-              .eq('id', storeId)
-              .single();
-      final rawJson = jsonEncode(response);
-      final decoded = jsonDecode(rawJson);
-      if (decoded is Map<String, dynamic>) {
-        final data = StoreData.fromJson(decoded);
-        await const StoreLocalStorageService().saveVitrinData(data);
-      }
-    } catch (e) {
-      if (kDebugMode) debugPrint('AutoFill parse error: $e');
-    }
   }
 }

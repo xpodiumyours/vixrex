@@ -17,9 +17,10 @@ const KONULAR = [
     baglanti: { yazi: "Yardım ve Destek", yol: "/yardim" },
   },
   {
-    baslik: "İş birliği ve tedarikçilik",
+    baslik: "Üretici ve toptancı marka işbirliği",
     metin:
-      "Ürünlerinizin Vixrex vitrinlerinde yer almasını istiyorsanız, iş ortaklığı veya katalog pilot başvurularınız için yazın.",
+      "Üretici veya toptancı markanız, bayi listenizi paylaşmadan ve entegrasyon kurmadan Vixrex'e katılabilir: açık sitemap.xml ürün kataloğunuz taranır, bayilerinizin vitrinlerinde Resmî Marka Rafı ve İlçe × Marka satış noktası sayfaları kazanırsınız. Toptan fiyat, iskonto, tedarikçi kimliği, VKN, IBAN ve fatura bilgileriniz 4 sütunlu ticari sır kalkanında kalır. Kurumsal iletişim: destek@vixrex.com",
+    baglanti: { yazi: "Telif ve marka bildirimi (en geç 48 saat)", yol: "/telif-bildirimi" },
   },
   {
     baslik: "KVKK başvuruları ve veri talepleri",

@@ -42,7 +42,7 @@ class LandingFeaturesSection extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               const Text(
-                'Müşterinin ihtiyaç duyduğu bilgileri tek vitrinde topla, panelden yönet, istediğin yerde paylaş.',
+                'Faturadan ürün kartına, yerel rehberden raf ayırtmaya kadar mağazanın tüm akışı tek vitrinde toplansın.',
                 style: TextStyle(
                   fontSize: 18,
                   color: AppColors.darkTextAlt,
@@ -67,48 +67,43 @@ class LandingFeaturesSection extends StatelessWidget {
                     alignment: WrapAlignment.center,
                     children:
                         [
-                              LandingValueCard(
-                                icon: Icons.bolt_rounded,
-                                color: brandBlue,
-                                title: 'Dakikalar içinde yayına alın',
-                                desc:
-                                    'Temel bilgilerini ekle, vitrinini oluştur.',
-                                isHorizontal: !isTablet,
-                                enableHover: isDesktop,
-                              ),
-                              LandingValueCard(
-                                icon: Icons.contact_phone_rounded,
-                                color: mint,
-                                title: 'Müşteriler size doğrudan ulaşsın',
-                                desc:
-                                    'WhatsApp, adres ve yol tarifi seçeneklerini tek yerde sunun.',
-                                isHorizontal: !isTablet,
-                                enableHover: isDesktop,
-                              ),
-                              LandingValueCard(
-                                icon: Icons.share_rounded,
-                                color: pinkAccent,
-                                title: 'Her kanalda aynı vitrini paylaşın',
-                                desc:
-                                    'Linkinizi sosyal medyada, QR kodunuzu işletmenizde kullanın.',
-                                isHorizontal: !isTablet,
-                                enableHover: isDesktop,
-                              ),
-                              LandingValueCard(
-                                icon: Icons.edit_note_rounded,
-                                color: blueAccent,
-                                title: 'Bilgilerini panelden güncelle',
-                                desc:
-                                    'Fotoğraf, ürün, hizmet ve iletişim bilgilerini istediğin zaman düzenle.',
-                                isHorizontal: !isTablet,
-                                enableHover: isDesktop,
-                              ),
-                            ]
-                            .map(
-                              (widget) =>
-                                  SizedBox(width: cardWidth, child: widget),
-                            )
-                            .toList(),
+                          LandingValueCard(
+                            icon: Icons.bolt_rounded,
+                            color: brandBlue,
+                            title: 'Fiş ve faturadan hazır ürün kartı',
+                            desc:
+                                'Toptancı faturanı yükle; 1–3 orijinal üretici fotoğrafıyla hazır ürünler üstte, fotoğraf bekleyen taslaklar altta ayrı bölümde kurulsun.',
+                            isHorizontal: !isTablet,
+                            enableHover: isDesktop,
+                          ),
+                          LandingValueCard(
+                            icon: Icons.contact_phone_rounded,
+                            color: mint,
+                            title: 'Vitrinin üstünde dokunarak yönet',
+                            desc:
+                                'Vixrex Asistan ile mağaza alanlarını, kapağını, çalışma saatini ve tek tık açık adresini bölünmüş ekranda anında görerek güncelle.',
+                            isHorizontal: !isTablet,
+                            enableHover: isDesktop,
+                          ),
+                          LandingValueCard(
+                            icon: Icons.share_rounded,
+                            color: pinkAccent,
+                            title: 'Google ürün rafı ve yerel rehber',
+                            desc:
+                                'Yayınladığın anda Hakkımızda yazın, yerel SSS yanıtların ve ilçe-marka satış noktası görünürlüğün tek satır yazmadan yerleşsin.',
+                            isHorizontal: !isTablet,
+                            enableHover: isDesktop,
+                          ),
+                          LandingValueCard(
+                            icon: Icons.edit_note_rounded,
+                            color: blueAccent,
+                            title: '2 Saat Rafta Ayırt ile dükkâna müşteri',
+                            desc:
+                                '%0 satış komisyonu, kargo ve iade yükü yok. Müşteri stoktaki bedeni seçip 2 saatliğine adına ayırtsın veya WhatsApp’tan sorup doğrudan mağazana gelsin.',
+                            isHorizontal: !isTablet,
+                            enableHover: isDesktop,
+                          ),
+                        ].map((widget) => SizedBox(width: cardWidth, child: widget)).toList(),
                   );
                 },
               ),

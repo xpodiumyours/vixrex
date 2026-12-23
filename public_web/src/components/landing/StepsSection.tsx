@@ -19,7 +19,7 @@ const ADIMLAR = [
     hap: "Tek Satır Yazı Yazmadan",
     baslik: "6 temel bilgiyi gir, tüm vitrinin kurulsun",
     aciklama:
-      "İşletme adı, kapak, WhatsApp, açık adres, çalışma saati ve kategori olmak üzere 6 zorunlu alanı tamamlayıp Yayınla'ya bas. Kalıcı mağaza adresin açılır; Resmî Marka Rafın, İlçe × Marka satış noktası sayfan ve tanıtım yazın arka planda yerleşir.",
+      "İşletme adı, kapak görseli, WhatsApp, açık adres, il ve ilçe olmak üzere 6 zorunlu alanı tamamlayıp Yayınla'ya bas. Kalıcı mağaza adresin açılır; Resmî Marka Rafın, İlçe × Marka satış noktası sayfan ve tanıtım yazın arka planda yerleşir.",
     maddeler: [
       "6 zorunlu alanla yayına çıkış",
       "Kalıcı mağaza linki ve paylaşılabilir QR kod",

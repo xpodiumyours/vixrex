@@ -10,6 +10,7 @@ import {
   fetchPublicCatalogRows,
   fetchPublicStoreRow,
   fetchStoreMetaAndContent,
+  normalizeDemoTemplateProductImages,
   type PublicStoreRow,
   type StorefrontProductItem,
 } from "@/lib/vitrinStorefrontBundle";
@@ -66,9 +67,15 @@ async function _buildStoreDataBundle(store: PublicStoreRow) {
         oldPriceAmount: (p.old_price_amount as number | null) ?? null,
         badgeTag: (p.badge_tag as string | null) ?? null,
         fulfillmentRegion: (p.fulfillment_region as string | null) ?? null,
-        imageUrls: Array.isArray(p.image_urls)
-          ? (p.image_urls as string[])
-          : [],
+        imageUrls: normalizeDemoTemplateProductImages(
+          Array.isArray(p.image_urls) ? (p.image_urls as string[]) : [],
+          String(p.name || ""),
+          {
+            isDemo: store.is_demo,
+            storeSlug: store.slug,
+            sourceType: p.source_type as string | null,
+          },
+        ),
         categoryId: (p.category_id as string) || undefined,
         category:
           (p.category_id ? categoryMap.get(p.category_id as string) : undefined) ||

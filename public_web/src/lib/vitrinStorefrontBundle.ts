@@ -27,7 +27,7 @@ import { vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { magazaJsonLdMarkaRafiniZenginlestir, storeDescriptionFallback } from "@/lib/kurumsalDeterministicSeoGeo";
 import { sektorelPaketUret } from "@/lib/sektorelSablonlar";
-import { AKTIF_BUSINESS_CATEGORIES } from "@/lib/businessCategories";
+import { AKTIF_BUSINESS_CATEGORIES, resolveBusinessCategory } from "@/lib/businessCategories";
 import {
   PUBLIC_STORE_SELECT,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
@@ -196,6 +196,7 @@ export async function fetchPublicStoreRow(slug: string): Promise<PublicStoreRow 
 
 const GIYIM_DEMO_SABLON_KOK =
   "https://chfulefxczbgurtgavtp.supabase.co/storage/v1/object/public/category-templates/giyim/";
+const R2_SABLON_KOK = "https://cdn.vixrex.com/category-templates/";
 
 export function normalizeDemoTemplateProductImages(
   imageUrls: string[],
@@ -210,7 +211,10 @@ export function normalizeDemoTemplateProductImages(
   const usesTemplateBucket = imageUrls.every((u) => typeof u === "string" && u.includes("/category-templates/"));
   if (!usesTemplateBucket) return imageUrls;
 
-  const usesGiyimBucket = imageUrls.some((u) => u.startsWith(GIYIM_DEMO_SABLON_KOK));
+  const tekille = Array.from(
+    new Set(imageUrls.filter((u) => typeof u === "string" && u.trim().length > 0)),
+  );
+  const usesGiyimBucket = tekille.some((u) => u.startsWith(GIYIM_DEMO_SABLON_KOK));
   if (usesGiyimBucket) {
     const ad = String(productName || "").toLocaleLowerCase("tr-TR");
     if (ad.includes("elbise") || ad.includes("abiye")) {
@@ -223,7 +227,10 @@ export function normalizeDemoTemplateProductImages(
       return [`${GIYIM_DEMO_SABLON_KOK}product-1-68eaa9.jpg`];
     }
   }
-  return imageUrls.slice(0, 1);
+  if (tekille.every((u) => u.startsWith(R2_SABLON_KOK))) {
+    return tekille.slice(0, 3);
+  }
+  return tekille.slice(0, 1);
 }
 
 export function mapStoreProducts(
@@ -550,8 +557,19 @@ export async function buildVitrinRenderModel(args: {
   const displayAddress = normalizeAddressDisplay(store.address);
 
   const categoryLower = (store.kategori || "").toLowerCase();
+  const kategoriId = resolveBusinessCategory(store.kategori || "")?.id ?? "";
   let businessType = "LocalBusiness";
-  if (categoryLower.includes("kuaför") || categoryLower.includes("hair")) {
+  if (kategoriId === "giyim" || kategoriId === "butik") {
+    businessType = "ClothingStore";
+  } else if (kategoriId === "gida") {
+    businessType = "GroceryStore";
+  } else if (kategoriId === "dekorasyon") {
+    businessType = "HomeGoodsStore";
+  } else if (kategoriId === "elektronik") {
+    businessType = "ElectronicsStore";
+  } else if (kategoriId === "kozmetik" || kategoriId === "kirtasiye") {
+    businessType = "Store";
+  } else if (categoryLower.includes("kuaför") || categoryLower.includes("hair")) {
     businessType = "HairSalon";
   } else if (
     categoryLower.includes("güzellik") ||

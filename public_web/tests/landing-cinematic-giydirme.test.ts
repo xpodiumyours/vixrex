@@ -223,7 +223,7 @@ describe("landing sinematik giydirme — gerçek girdi/çıktı doğrulaması", 
       expect(htmlBlogKapali).toContain('href="#nasil-calisir"');
       expect(htmlBlogKapali).not.toContain('href="/blog"');
       expect(htmlBlogKapali).toContain('name="isletme"');
-      expect(htmlBlogKapali).toContain("Ücretsiz Vitrinimi Hazırla");
+      expect(htmlBlogKapali).toContain("14 Gün Kartsız Vitrin Kur");
 
       const htmlBlogAcik = renderToStaticMarkup(
         createElement(HeroSection, {

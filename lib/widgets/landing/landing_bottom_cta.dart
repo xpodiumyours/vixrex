@@ -77,7 +77,7 @@ class LandingBottomCta extends StatelessWidget {
                   elevation: 10,
                 ),
                 child: const Text(
-                  'Vixrex Oluştur',
+                  '14 Gün Kartsız Vitrin Kur',
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                 ),
               ),

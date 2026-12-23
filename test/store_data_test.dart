@@ -82,7 +82,10 @@ void main() {
       expect(store.instagram, isNotEmpty);
       expect(store.address, isNotEmpty);
       expect(store.displayGalleryItems, hasLength(4));
-      expect(store.coverImageUrl, startsWith('https://images.unsplash.com/'));
+      expect(
+        store.coverImageUrl,
+        startsWith('https://cdn.vixrex.com/category-templates/giyim/'),
+      );
     });
   });
 

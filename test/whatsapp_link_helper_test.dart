@@ -55,6 +55,30 @@ void main() {
         uri.queryParameters['text'],
         'Merhaba, Aymira Butik. Ürünleriniz hakkında bilgi almak istiyorum.',
       );
+
+      final dekorasyon = Uri.parse(
+        WhatsAppLinkHelper.buildCategoryGeneralUrl(
+          number: '0555 123 45 67',
+          storeName: 'Mira Dekor',
+          categoryId: 'dekorasyon',
+        )!,
+      );
+      expect(
+        dekorasyon.queryParameters['text'],
+        'Merhaba, Mira Dekor. Ev dekorasyonu ürünleriniz için stok ve fiyat bilgisi almak istiyorum.',
+      );
+
+      final kozmetik = Uri.parse(
+        WhatsAppLinkHelper.buildCategoryGeneralUrl(
+          number: '0555 123 45 67',
+          storeName: 'Duru Kozmetik',
+          categoryId: 'kozmetik',
+        )!,
+      );
+      expect(
+        kozmetik.queryParameters['text'],
+        'Merhaba, Duru Kozmetik. Kozmetik ve kişisel bakım ürünleriniz hakkında bilgi almak istiyorum.',
+      );
     });
 
     test('buildCategoryOfferingUrl doğru eylemi ekler', () {
@@ -70,7 +94,6 @@ void main() {
         "Merhaba, Lezzet Durağı. 'Sıcak Ekmek' siparişi vermek istiyorum.",
       );
 
-      // Teklif eylemi test edelim (dekorasyon)
       final urlDekorasyon = WhatsAppLinkHelper.buildCategoryOfferingUrl(
         number: '0555 123 45 67',
         storeName: 'Mira Dekor',
@@ -79,7 +102,7 @@ void main() {
       );
       expect(
         Uri.parse(urlDekorasyon!).queryParameters['text'],
-        "Merhaba, Mira Dekor. 'Çiçek Aranjmanı' teklifi almak istiyorum.",
+        "Merhaba, Mira Dekor. 'Çiçek Aranjmanı' hakkında bilgi almak istiyorum.",
       );
     });
 
