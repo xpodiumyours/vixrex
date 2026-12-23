@@ -56,6 +56,7 @@ export interface GoogleFaturaUrunKarti {
   selected_image_url: string | null;
   image_urls: string[];
   grounding_sources: string[];
+  reason?: string | null;
 }
 
 export interface GoogleFaturaKullanim {
@@ -101,7 +102,7 @@ export const GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI = {
         required: [
           "row_id", "title", "brand", "model", "barcode", "variant", "size",
           "quantity", "unit", "unit_price", "category", "short_description",
-          "official_domain", "official_product_url", "selected_image_url", "image_urls",
+          "official_domain", "official_product_url", "selected_image_url", "image_urls", "reason",
         ],
         properties: {
           row_id: { type: "string" },
@@ -120,6 +121,7 @@ export const GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI = {
           official_product_url: { type: ["string", "null"], description: "Doğrulanan resmî tekil ürün detay sayfasının veya ürünün/rengin yer aldığı resmî seri/katalog alt sayfasının tam https:// adresi. Kök ana sayfa (https://firma.com/), blog, çok markalı rakip dükkân veya pazaryeri adresi yazılmaz; doğrulanamazsa null döndür." },
           selected_image_url: { type: ["string", "null"], description: "Doğrulanan resmî üretici/marka sayfasındaki birincil orijinal ürün fotoğrafının tam https:// URL'si (resmî sayfadaki URL'ye hiç müdahale edilmez, // ile başlayanlar https:// olarak tamamlanır; logo, favicon, banner, ikon, SVG/ICO ve başka ürün fotoğrafları yasak); gerçek ürün fotoğrafı yoksa null." },
           image_urls: { type: "array", description: "Doğrulanan aynı resmî ürün sayfasındaki gerçek ürün fotoğraflarının tam https:// URL dizisi: sayfada 1 gerçek ürün fotoğrafı varsa o 1 fotoğrafı, 2 fotoğraf varsa 2 fotoğrafı, 3 veya daha fazla fotoğraf varsa en fazla 3 farklı ürün açısı fotoğrafını URL'sine hiç müdahale etmeden orijinal haliyle yaz. Logo, ikon ve başka ürün fotoğrafları hariç; gerçek ürün fotoğrafı hiç yoksa [].", items: { type: "string" } },
+          reason: { type: ["string", "null"], description: "Resmî ürün sayfası veya fotoğraf bulunamadıysa esnafa gösterilecek tek cümlelik sade Türkçe neden (XML/URL/yapay zeka gibi teknik terim ve ticari sır yok); doğrulandıysa null." },
         },
       },
     },
@@ -155,11 +157,11 @@ export interface UrunGorseliKararIstegi {
       body: {
         model: string;
         input: Array<{ type: "image"; data: string; mime_type: string } | { type: "text"; text: string }>;
-        questions: { gercek_urun_gorseli: { type: "noul"; instructions: string } };
+        questions: { gercek_urun_gorseli: { type: "noul"; instructions: string }; gorsel_turu: { type: "choice"; instructions: string; criteria: Record<string, string> } };
         api_version?: string;
       },
       options?: { timeout_ms?: number; fetch_options?: { signal?: AbortSignal } },
-    ) => Promise<{ answers?: { gercek_urun_gorseli?: { type?: unknown; noul?: unknown } } }>;
+    ) => Promise<{ answers?: { gercek_urun_gorseli?: { type?: unknown; noul?: unknown }; gorsel_turu?: { type?: unknown; choice?: unknown; secim?: unknown; value?: unknown } } }>;
   };
 }
 
@@ -176,6 +178,7 @@ export interface UrunGorseliKararSonucu {
   gecerli: boolean;
   olasilik?: number;
   neden?: string;
+  aciklama?: string;
   atlandi?: boolean;
 }
 
@@ -219,6 +222,10 @@ export async function gercekUrunGorseliMiDogrula(girdi: UrunGorseliDogrulamaGird
             instructions:
               "Bu görsel fiziksel ürünün kendisini (giysi, iplik yumağı, eşya, ambalajlı ürün vb. herhangi bir renk veya açıda) gösteren gerçek bir ürün fotoğrafı mıdır? Eğer görsel yalnızca bir marka/şirket/fabrika logosu, yazılı logo (wordmark), site başlık banner'ı, ikon, rozet veya yer tutucu grafik ise HAYIR; gerçek ürün fotoğrafıysa EVET.",
           },
+          gorsel_turu: {
+            type: "choice", instructions: "Bu görselin sınıfı nedir?",
+            criteria: { urun_fotografi: "Gerçek ürün fotoğrafı.", marka_logosu: "Yalnızca marka veya şirket logosu.", site_ikonu: "Küçük site ikonu veya rozet.", tanitim_afisi: "Kampanya veya başlık afişi.", yer_tutucu: "Boş yer tutucu grafik." },
+          },
         },
         api_version: "v1beta",
       },
@@ -226,7 +233,11 @@ export async function gercekUrunGorseliMiDogrula(girdi: UrunGorseliDogrulamaGird
     );
     const cevap = yanit?.answers?.gercek_urun_gorseli;
     if (cevap?.type === "noul" && typeof cevap.noul === "number" && Number.isFinite(cevap.noul)) {
-      return cevap.noul < 0.5 ? { gecerli: false, olasilik: cevap.noul, neden: "logo_veya_ikon" } : { gecerli: true, olasilik: cevap.noul };
+      if (cevap.noul >= 0.5) return { gecerli: true, olasilik: cevap.noul };
+      const tur = yanit?.answers?.gorsel_turu;
+      const secim = [tur?.choice, tur?.secim, tur?.value].find((deger): deger is string => typeof deger === "string") ?? "";
+      const aciklama = secim === "marka_logosu" ? "Üretici bağlantısındaki görsel gerçek ürün fotoğrafı yerine yalnızca marka logosu içerdiği için eklenmedi." : secim === "tanitim_afisi" ? "Üretici bağlantısındaki görsel ürün fotoğrafı yerine tanıtım afişi içerdiği için eklenmedi." : "Üretici sayfasında gerçek ürün fotoğrafı yerine logo veya yer tutucu grafik bulunduğu için eklenmedi.";
+      return { gecerli: false, olasilik: cevap.noul, neden: "logo_veya_ikon", ...(secim ? { aciklama } : {}) };
     }
     console.warn("[faturaPriz] Ürün görseli kararı atlandı: Decisions cevabı okunamadı");
     return { gecerli: true, atlandi: true };
@@ -301,6 +312,7 @@ function temelSatirAyristir(temiz: Record<string, unknown>, sira: number) {
     unit_price: typeof temiz.unit_price === "number" && Number.isFinite(temiz.unit_price) && temiz.unit_price >= 0 ? temiz.unit_price : null,
     category: temizMetinVeyaNull(temiz.category),
     short_description: temizMetinVeyaNull(temiz.short_description),
+    reason: temizMetinVeyaNull(temiz.reason)?.slice(0, 280) ?? null,
   };
 }
 
@@ -754,7 +766,7 @@ export async function googleFaturaInteractionSil(interactionId: string, fetcher?
     return;
   }
 }
-const ADIM1_ALANLARI = ["row_id", "title", "brand", "model", "barcode", "variant", "size", "quantity", "unit", "unit_price", "category", "short_description", "official_domain"] as const;
+const ADIM1_ALANLARI = ["row_id", "title", "brand", "model", "barcode", "variant", "size", "quantity", "unit", "unit_price", "category", "short_description", "official_domain", "reason"] as const;
 const TAM_URUN_SEMASI = GOOGLE_FATURA_URUN_KARTI_JSON_SEMASI.properties.items.items.properties;
 
 export const GOOGLE_FATURA_ADIM1_JSON_SEMASI = {
@@ -792,7 +804,7 @@ export const GOOGLE_FATURA_ADIM1_JSON_SEMASI = {
 export interface GoogleFaturaAdim1Satir {
   row_id: string; title: string; brand: string | null; model: string | null; barcode: string | null;
   variant: string | null; size: string | null; quantity: number | null; unit: string | null;
-  unit_price: number | null; category: string | null; short_description: string | null; official_domain: string | null;
+  unit_price: number | null; category: string | null; short_description: string | null; official_domain: string | null; reason?: string | null;
 }
 
 export interface GoogleFaturaAdim1Sonuc {
@@ -872,7 +884,7 @@ export function googleFaturaAdim1YanitiniAyristir(hamMetin: string): GoogleFatur
 }
 
 export const GOOGLE_FATURA_HARITA_ESLESTIRME_SEMASI = {
-  type: "object", additionalProperties: false, required: ["matches"],
+  type: "object", additionalProperties: false, required: ["matches", "unmatched"],
   properties: {
     matches: {
       type: "array",
@@ -881,13 +893,20 @@ export const GOOGLE_FATURA_HARITA_ESLESTIRME_SEMASI = {
         properties: { row_id: { type: "string" }, sira_no: { type: "number" } },
       },
     },
+    unmatched: {
+      type: "array",
+      items: {
+        type: "object", additionalProperties: false, required: ["row_id", "reason"],
+        properties: { row_id: { type: "string" }, reason: { type: "string" } },
+      },
+    },
   },
 } as const;
 
 const GOOGLE_FATURA_HARITA_ISTEMI = [
   "Verilen fatura satırlarını üreticinin resmî site haritasından çekilen 'sira_no | urun_adresi | fotograf_adresi' listesiyle eşleştir.",
   "Her fatura satırı için yalnızca aynı markaya/alan adına ait doğru ürünün sira_no numarasını yaz; aynı ürünün farklı beden/ölçü satırları aynı sira_no değerini alabilir.",
-  "Listede kesin karşılığı olmayan satırları matches dizisine ekleme.",
+  "Listede kesin karşılığı olmayan satırları matches dizisine ekleme; her birini unmatched dizisine row_id ve sade esnaf Türkçesiyle gerçek eşleşmeme nedenini (reason) yazarak ekle (ör. üreticinin site haritasında bu model kodu yer almıyor, haritada ürün kaydı var ancak fotoğraf bağlantısı yayınlanmamış). Teknik terim ve ticari sır yazma.",
 ].join("\n");
 
 function satirKimlikOzeti(s: GoogleFaturaAdim1Satir) {
@@ -910,6 +929,17 @@ export function googleFaturaHaritaEslestirmeAyristir(hamMetin: string): Array<{ 
     if (rowId && Number.isFinite(siraNo) && siraNo > 0) sonuc.push({ row_id: rowId, sira_no: siraNo });
   }
   return sonuc;
+}
+
+export function googleFaturaHaritaEslestirmeDetayliAyristir(hamMetin: string): { matches: Array<{ row_id: string; sira_no: number }>; unmatched: Array<{ row_id: string; reason: string }> } {
+  const hamUnmatched = jsonNesnesiniCoz(hamMetin)?.unmatched;
+  const unmatched = (Array.isArray(hamUnmatched) ? hamUnmatched : []).flatMap((kayit) => {
+    const nesne = kayit && typeof kayit === "object" && !Array.isArray(kayit) ? (kayit as Record<string, unknown>) : {};
+    const rowId = metinVeyaNull(nesne.row_id);
+    const reason = temizMetinVeyaNull(nesne.reason)?.slice(0, 280) ?? "";
+    return rowId && reason ? [{ row_id: rowId, reason }] : [];
+  });
+  return { matches: googleFaturaHaritaEslestirmeAyristir(hamMetin), unmatched };
 }
 
 export async function googleFaturaYedekAramaBaslat(eksikSatirlar: ReadonlyArray<GoogleFaturaAdim1Satir>, fetcher?: typeof fetch) {

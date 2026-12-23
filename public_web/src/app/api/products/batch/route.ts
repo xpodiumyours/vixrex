@@ -363,6 +363,7 @@ export async function POST(request: NextRequest) {
     let urunGorselleri: string[];
     let gorselDurumu: string;
     let gorselKaynaklari: Array<Record<string, unknown>>;
+    let taslakSebebi: string | null = null;
 
     if (dogrulanmis && depoGorselleriYenidenKullan && mevcutGorselKaydi) {
       urunGorselleri = mevcutGorselKaydi.imageUrls;
@@ -390,6 +391,7 @@ export async function POST(request: NextRequest) {
       urunGorselleri = aktarilan.urunGorselleri;
       gorselDurumu = aktarilan.gorselDurumu;
       gorselKaynaklari = aktarilan.gorselKaynaklari;
+      taslakSebebi = aktarilan.taslakSebebi;
     } else {
       urunGorselleri = hazirlik.girdi.imageUrls;
       gorselDurumu = "";
@@ -461,7 +463,7 @@ export async function POST(request: NextRequest) {
             imageUrls: urunGorselleri,
             sortOrder: ham.sortOrder ?? ham.sort_order ?? index,
           },
-          kanit: { kartDurumu, stokOnaylandi, esnafOnayladi, sablonTam, ureticiGorsel: ureticiGorselVar, gorselDurumu, gorselKaynaklari },
+          kanit: { kartDurumu, stokOnaylandi, esnafOnayladi, sablonTam, ureticiGorsel: ureticiGorselVar, gorselDurumu, gorselKaynaklari, taslakSebebi: taslakSebebi || dogrulanmis.uyari || null },
           alisFiyati: dogrulanmis.alisBirimFiyati,
         });
         if (olusan.durum === "onay-bekliyor") {
@@ -582,6 +584,7 @@ export async function POST(request: NextRequest) {
                 ureticiGorsel: ureticiGorselVar,
                 gorselDurumu,
                 gorselKaynaklari,
+                ...(taslakSebebi || dogrulanmis?.uyari ? { taslakSebebi: taslakSebebi || dogrulanmis?.uyari } : {}),
               },
             })
             .eq("id", olusan.id);

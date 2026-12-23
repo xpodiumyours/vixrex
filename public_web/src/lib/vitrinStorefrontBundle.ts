@@ -42,6 +42,7 @@ export interface StorefrontProductItem extends ProductItem {
   brand?: string | null;
   barcode?: string | null;
   variants?: unknown;
+  taslakSebebi?: string | null;
 }
 
 export interface GalleryItem {
@@ -275,6 +276,10 @@ export function mapStoreProducts(
         isVisible: p.is_visible as boolean,
         source: p.source_type as string,
         metadata: p.metadata,
+        taslakSebebi:
+          typeof p.taslakSebebi === "string" && p.taslakSebebi.trim()
+            ? p.taslakSebebi.trim()
+            : null,
       };
     })
     .filter((p: StorefrontProductItem) =>

@@ -7,6 +7,9 @@ import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { onizlemeKartGorselleri } from "@/lib/faturaOnizlemeGorseli";
 import type { FaturaSatiri } from "./InvoiceToProducts";
 
+const TASLAK_KATALOG_ACIKLAMASI =
+  "Üretici firmanın güncel dijital ürün kataloğu (resmî site haritası) bulunamadığı ve telif güvenliği gereği pazaryerlerinden izinsiz görsel çekilmediği için ürün taslağa ayrıldı. Ürünlerim ekranından telefonunuzla fotoğraf ekleyip yayınlayabilirsiniz.";
+
 interface FaturaDetayCekmecesiProps {
   acik: boolean;
   mod: "kart" | "fark";
@@ -47,6 +50,7 @@ export function FaturaDetayCekmecesi({
   farkOzeti,
 }: FaturaDetayCekmecesiProps) {
   const katalog = satir?.katalog ?? null;
+  const kaynakAdresi = (katalog?.kaynak ?? "").trim();
   const gorseller = acik && satir ? onizlemeKartGorselleri(satir) : [];
   const gorselAnahtari = gorseller.join("\n");
   const [aktifIndeks, setAktifIndeks] = useState(0);
@@ -196,18 +200,22 @@ export function FaturaDetayCekmecesi({
                 <div className="fatura-cekmece-satir">
                   <span>Kaynak</span>
                   <strong>
-                    {katalog ? (
-                      <a href={katalog.kaynak} target="_blank" rel="noreferrer" className="fatura-cekmece-link">
-                        {katalog.kaynakFirma || "Resmî Kaynak"} ↗
+                    {kaynakAdresi ? (
+                      <a href={kaynakAdresi} target="_blank" rel="noreferrer" className="fatura-cekmece-link">
+                        {katalog?.kaynakFirma || "Resmî Kaynak"} ↗
                       </a>
                     ) : (
-                      "Üretici kataloğu yok (Taslak)"
+                      satir.uyari?.trim() || "Üretici kataloğu yok (Taslak)"
                     )}
                   </strong>
                 </div>
                 {!katalog ? (
                   <p className="fatura-aciklama">
-                    Üretici firmanın güncel dijital ürün kataloğu (resmî site haritası) bulunamadığı ve telif güvenliği gereği pazaryerlerinden izinsiz görsel çekilmediği için ürün taslağa ayrıldı. Ürünlerim ekranından telefonunuzla fotoğraf ekleyip yayınlayabilirsiniz.
+                    {TASLAK_KATALOG_ACIKLAMASI}
+                  </p>
+                ) : !kaynakAdresi && !satir.uyari?.trim() ? (
+                  <p className="fatura-aciklama">
+                    {TASLAK_KATALOG_ACIKLAMASI}
                   </p>
                 ) : null}
                 {katalog && (

@@ -40,6 +40,7 @@ import { fiyatUygula } from "@/lib/topluAlanGuncelle";
 import { eksikZorunluAlanlar, eksikZorunluAlanMesaji } from "@/lib/productRequiredFields";
 import { buildProductCardFacts } from "@/lib/productCardPresentation";
 import { normalizeProductVariants } from "@/lib/productRichData";
+import { faturaKanitTaslakSebebi } from "@/lib/richProductItem";
 
 export interface OwnerProductCategory {
   id: string;
@@ -70,6 +71,7 @@ export interface OwnerProduct {
   is_active?: boolean | null;
   is_visible?: boolean | null;
   source_type?: string | null;
+  fatura_kanit?: unknown;
 }
 
 interface OwnerProductManagerProps {
@@ -394,6 +396,7 @@ export const EsnafUrunSatiri = memo(function EsnafUrunSatiri(props: EsnafUrunSat
   } = props;
   const gecerliGorseller = useMemo(() => normalizeProductImageUrls(product.image_urls), [product.image_urls]);
   const image = gecerliGorseller[0] ?? null;
+  const taslakSebebi = faturaKanitTaslakSebebi(product.fatura_kanit);
   const cardFacts = useMemo(
     () =>
       !isService
@@ -502,7 +505,7 @@ export const EsnafUrunSatiri = memo(function EsnafUrunSatiri(props: EsnafUrunSat
                           </div>
                           {!isService ? (
                             <p className="mt-1.5 text-[11px] leading-5 text-amber-300/90">
-                              Üretici firmanın dijital kataloğu bulunamadığı için otomatik fotoğraf eklenmedi (müşterilere gizli). Düzenle düğmesinden telefonunuzla fotoğraf ekleyerek yayına alabilirsiniz.
+                              {taslakSebebi || "Üretici firmanın dijital kataloğu bulunamadığı için otomatik fotoğraf eklenmedi (müşterilere gizli). Düzenle düğmesinden telefonunuzla fotoğraf ekleyerek yayına alabilirsiniz."}
                             </p>
                           ) : null}
                         </div>
@@ -1088,6 +1091,32 @@ export function OwnerProductManager({
       );
     });
   }, [products, filterText, durumFiltresi, urunKontrolGerekliMi]);
+
+  const gorselsizTaslakMi = useCallback(
+    (urun: OwnerProduct) =>
+      urun.is_visible === false &&
+      urun.product_categories?.product_template_key !== "service" &&
+      normalizeProductImageUrls(urun.image_urls).length === 0,
+    [],
+  );
+
+  const taslakBolumuUrunleri = useMemo(
+    () => (durumFiltresi === "tumu" ? filteredProducts.filter(gorselsizTaslakMi) : []),
+    [filteredProducts, durumFiltresi, gorselsizTaslakMi],
+  );
+
+  const anaIzgaraUrunleri = useMemo(
+    () =>
+      taslakBolumuUrunleri.length > 0
+        ? filteredProducts.filter((urun) => !gorselsizTaslakMi(urun))
+        : filteredProducts,
+    [filteredProducts, taslakBolumuUrunleri, gorselsizTaslakMi],
+  );
+
+  const urunBolumleri = [
+    ...(anaIzgaraUrunleri.length > 0 ? [{ taslak: false, urunler: anaIzgaraUrunleri }] : []),
+    ...(taslakBolumuUrunleri.length > 0 ? [{ taslak: true, urunler: taslakBolumuUrunleri }] : []),
+  ];
 
   const faturayaDon = useCallback(async (product: OwnerProduct) => {
     setError("");
@@ -1870,8 +1899,8 @@ export function OwnerProductManager({
       ) : filteredProducts.length === 0 ? (
         <p className="mt-6 text-center text-sm text-[var(--owner-muted)]">Aramana uygun ürün bulunamadı.</p>
       ) : (
-        <div className="fatura-izgara grid items-stretch gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
-          {filteredProducts.map((product) => {
+        urunBolumleri.map((bolum) => {
+          const kartlar = bolum.urunler.map((product) => {
             const isService = product.product_categories?.product_template_key === "service";
             const faturaFizikselMi = product.source_type === "invoice" && !isService;
             const secili = seciliIdler.has(product.id);
@@ -1954,8 +1983,32 @@ export function OwnerProductManager({
                 urunTasiById={urunTasiById}
               />
             );
-          })}
-        </div>
+          });
+          if (bolum.taslak) {
+            return (
+              <section
+                key="taslak"
+                aria-label="Fotoğraf Bekleyen Taslak Ürünler"
+                className="mt-6 rounded-2xl border border-[#147DFF]/30 bg-[#0B1730] p-4"
+              >
+                <h2 className="text-sm font-extrabold text-white">
+                  Fotoğraf Bekleyen {bolum.urunler.length} Taslak Ürün (Müşterilere Gizli)
+                </h2>
+                <p className="mt-1.5 text-[11px] leading-5 text-slate-300 sm:text-xs">
+                  İsim, beden, stok ve alış fiyatları eksiksiz kaydedildi; hazır vitrin akışınızı bozmamak için ayrı bölüme alındı.
+                </p>
+                <div className="mt-3 fatura-izgara grid items-stretch gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
+                  {kartlar}
+                </div>
+              </section>
+            );
+          }
+          return (
+            <div key="ana" className="fatura-izgara grid items-stretch gap-4 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
+              {kartlar}
+            </div>
+          );
+        })
       )}
 
       {!editing ? (

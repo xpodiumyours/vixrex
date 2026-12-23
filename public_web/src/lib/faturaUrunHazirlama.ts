@@ -332,6 +332,7 @@ export async function faturaUrunGorselleriniAktar(args: {
   let gorselDurumu = "";
   let gorselKaynaklari: Array<Record<string, unknown>> = [];
   let gorselRedleri: Array<{ kaynakGorsel: string; sebep: string }> = [];
+  let taslakSebebi: string | null = null;
   const aktarilacakGorseller = [
     ...new Set([
       ...disGorseller,
@@ -373,6 +374,7 @@ export async function faturaUrunGorselleriniAktar(args: {
       const kopya = depodaki.get(adres);
       return kopya ? [kopya.url] : [];
     });
+    if (urunGorselleri.length === 0) taslakSebebi = hazir.reddedilenler.find((red) => red.aciklama)?.aciklama ?? null;
     gorselKaynaklari = hazir.gorseller.map((gorsel) => ({
       depoUrl: gorsel.url,
       kaynakGorsel: gorsel.kaynakGorsel,
@@ -397,5 +399,5 @@ export async function faturaUrunGorselleriniAktar(args: {
       .filter(Boolean),
   }));
   if (!gorselDurumu) gorselDurumu = urunGorselleri.length === 0 ? "gorsel-yok" : "depoda";
-  return { urunGorselleri, gorselDurumu, gorselKaynaklari, gorselRedleri };
+  return { urunGorselleri, gorselDurumu, gorselKaynaklari, gorselRedleri, taslakSebebi };
 }

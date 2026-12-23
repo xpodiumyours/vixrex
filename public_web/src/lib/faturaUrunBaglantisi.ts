@@ -13,6 +13,7 @@ import {
   kanonikUrunSayfasiUrl,
   kural32NesneTemizle,
 } from "@/lib/faturaUrunHazirlama";
+import { kural32MetinTemizle } from "@/lib/kural32Metin";
 
 const KIMLIK = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,6 +33,12 @@ export interface DogrulanmisSatir {
   tedarikci?: string;
   tedarikciSite?: string;
   resmiAlanAdi?: string | null;
+  uyari?: string;
+}
+
+export interface FaturaKanitOzeti {
+  taslakSebebi?: string | null;
+  [anahtar: string]: unknown;
 }
 
 export async function satiriDogrula(
@@ -57,7 +64,7 @@ export async function satiriDogrula(
 
   const satir = await admin
     .from("invoice_job_lines")
-    .select("id,outcome,product_id,catalog_snapshot,unit_price,variant_name,size_text,product_name,brand,model,barcode")
+    .select("id,outcome,product_id,catalog_snapshot,unit_price,variant_name,size_text,product_name,brand,model,barcode,warning")
     .eq("job_id", islemKimligi)
     .eq("line_index", sira)
     .maybeSingle();
@@ -115,6 +122,7 @@ export async function satiriDogrula(
     tedarikci,
     tedarikciSite,
     resmiAlanAdi,
+    uyari: typeof satirVerisi.warning === "string" ? satirVerisi.warning.trim() : "",
   };
 }
 
@@ -640,9 +648,16 @@ async function faturaKanitiniSenkronla(args: {
     (typeof yeniKanit.kaynak === "string" && yeniKanit.kaynak) ||
     (typeof katalogNesnesi?.kaynak === "string" ? katalogNesnesi.kaynak : "");
 
+  const hamTaslakSebebi =
+    typeof yeniKanit.taslakSebebi === "string" && yeniKanit.taslakSebebi.trim()
+      ? yeniKanit.taslakSebebi
+      : typeof mevcutKanit?.taslakSebebi === "string"
+        ? mevcutKanit.taslakSebebi
+        : "";
   const guncelKanit: Record<string, unknown> = {
     ...(mevcutKanit ?? {}),
     ...yeniKanit,
+    ...(hamTaslakSebebi ? { taslakSebebi: kural32MetinTemizle(hamTaslakSebebi) || null } : {}),
     satirId,
     satirIdler,
     ...(kaynak ? { kaynak } : {}),
@@ -807,10 +822,15 @@ async function mevcudaBaglaVeyaMevcutDon(
 
 export async function faturaUrununuKaydet(
   admin: SupabaseClient,
-  args: { storeId: string; editToken: string; satirId: string; girdi: Record<string, unknown>; kanit: Record<string, unknown>; alisFiyati: number | null },
+  args: { storeId: string; editToken: string; satirId: string; girdi: Record<string, unknown>; kanit: FaturaKanitOzeti; alisFiyati: number | null },
 ): Promise<FaturaKayitSonucu> {
   const guvenliGirdi = kural32NesneTemizle(args.girdi);
   const guvenliKanit = kural32NesneTemizle(args.kanit);
+  if (guvenliKanit && typeof guvenliKanit === "object" && typeof guvenliKanit.taslakSebebi === "string") {
+    const temizTaslakSebebi = kural32MetinTemizle(guvenliKanit.taslakSebebi).slice(0, 280);
+    if (temizTaslakSebebi) guvenliKanit.taslakSebebi = temizTaslakSebebi;
+    else delete guvenliKanit.taslakSebebi;
+  }
   const guvenliArgs = { ...args, girdi: guvenliGirdi, kanit: guvenliKanit };
   let satirDurumu = await admin
     .from("invoice_job_lines")

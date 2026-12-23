@@ -64,6 +64,7 @@ export interface HazirlananGorsel {
 export interface ReddedilenGorsel {
   kaynakGorsel: string;
   sebep: GorselRedSebebi | "depoya-yazilamadi";
+  aciklama?: string;
 }
 
 export interface GorselHazirlamaSonucu {
@@ -353,7 +354,7 @@ export async function kaynakGorselleriniHazirla(args: {
     if (!karar.gecerli) {
       return {
         durum: "red",
-        red: { kaynakGorsel: aday, sebep: "logo-veya-yer-tutucu" },
+        red: { kaynakGorsel: aday, sebep: "logo-veya-yer-tutucu", ...(karar.aciklama ? { aciklama: karar.aciklama } : {}) },
         altyapi: false,
       };
     }
