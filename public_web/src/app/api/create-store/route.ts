@@ -5,7 +5,10 @@ import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { slugifyTR } from "@/lib/products";
 import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
-import { sektorelPaketUret, type SektorelVitrinPaketi } from "@/lib/sektorelSablonlar";
+import {
+  uretMagazaBaslangicProfili,
+  type MagazaBaslangicProfili,
+} from "@/lib/farklilastirmaMotoru";
 import {
   GUEST_DEVICE_COOKIE,
   GUEST_DEVICE_MAX_AGE_SECONDS,
@@ -89,7 +92,7 @@ function aktifYasalBelgeleriHaritala(
   };
 }
 
-const GERCEK_SEKTOREL_ALANLAR = [
+const GERCEK_PROFIL_ALANLARI = [
   "hero_badge",
   "description",
   "about_kicker",
@@ -97,16 +100,16 @@ const GERCEK_SEKTOREL_ALANLAR = [
   "corporate_bio",
   "about_values",
   "faq_items",
-] as const satisfies readonly (keyof SektorelVitrinPaketi)[];
+] as const satisfies readonly (keyof MagazaBaslangicProfili)[];
 
-function gercekSektorelAlanlar(
-  paket?: SektorelVitrinPaketi,
+function gercekProfilAlanlari(
+  profil?: MagazaBaslangicProfili | null,
 ): Record<string, unknown> {
-  if (!paket) return {};
+  if (!profil) return {};
   const sonuc: Record<string, unknown> = {};
-  for (const alan of GERCEK_SEKTOREL_ALANLAR) {
-    if (paket[alan] !== undefined) {
-      sonuc[alan] = paket[alan];
+  for (const alan of GERCEK_PROFIL_ALANLARI) {
+    if (profil[alan] !== undefined) {
+      sonuc[alan] = profil[alan];
     }
   }
   return sonuc;
@@ -114,7 +117,7 @@ function gercekSektorelAlanlar(
 
 async function taslakYasalOnayiEsitle(
   slug: string,
-  sektorelPaket?: SektorelVitrinPaketi,
+  profil?: MagazaBaslangicProfili | null,
   acikRizaVerildi = false,
 ): Promise<void> {
   const admin = getSupabaseAdmin();
@@ -136,7 +139,7 @@ async function taslakYasalOnayiEsitle(
     .from("store_working_drafts")
     .update({
       draft_data: {
-        ...gercekSektorelAlanlar(sektorelPaket),
+        ...gercekProfilAlanlari(profil),
         ...veri,
         privacy_notice_acknowledged: true,
         terms_accepted: true,
@@ -252,25 +255,35 @@ export async function POST(request: NextRequest) {
   // Store data hazırla
   const kategoriGirdi = typeof govde.kategori === "string" ? govde.kategori.trim() : "";
   const aciklamaGirdi = typeof govde.description === "string" ? govde.description.trim() : "";
-  const sektorelPaket = sektorelPaketUret(kategoriGirdi, aciklamaGirdi);
+  const whatsappGirdi = typeof govde.whatsapp === "string" ? govde.whatsapp.trim() : "";
+  const addressGirdi = typeof govde.address === "string" ? govde.address.trim() : "";
+  const provinceGirdi =
+    typeof govde.province_name === "string" ? govde.province_name.trim() : "";
+  const districtGirdi =
+    typeof govde.district_name === "string" ? govde.district_name.trim() : "";
+  const businessTypeGirdi =
+    typeof govde.business_type === "string" ? govde.business_type.trim() : "";
+  const baslangicProfili = uretMagazaBaslangicProfili({
+    name,
+    kategori: kategoriGirdi,
+    businessType: businessTypeGirdi,
+    address: addressGirdi,
+    districtName: districtGirdi,
+    provinceName: provinceGirdi,
+    customDescription: aciklamaGirdi,
+  });
 
   const storeData: Record<string, unknown> = {
     name,
     kategori: kategoriGirdi,
-    whatsapp:
-      typeof govde.whatsapp === "string" ? govde.whatsapp.trim() : "",
-    address: typeof govde.address === "string" ? govde.address.trim() : "",
-    province_name:
-      typeof govde.province_name === "string" ? govde.province_name.trim() : "",
-    district_name:
-      typeof govde.district_name === "string" ? govde.district_name.trim() : "",
-    business_type:
-      typeof govde.business_type === "string"
-        ? govde.business_type.trim()
-        : "",
+    whatsapp: whatsappGirdi,
+    address: addressGirdi,
+    province_name: provinceGirdi,
+    district_name: districtGirdi,
+    business_type: businessTypeGirdi,
     status: "Açık",
     is_published: true,
-    ...gercekSektorelAlanlar(sektorelPaket),
+    ...gercekProfilAlanlari(baslangicProfili),
   };
   const taslakOlarakKur = govde.is_published === false;
   if (taslakOlarakKur) {
@@ -712,7 +725,7 @@ export async function POST(request: NextRequest) {
 
   if (yasalOnay) {
     try {
-      await taslakYasalOnayiEsitle(slug, sektorelPaket, acikRizaVerildi);
+      await taslakYasalOnayiEsitle(slug, baslangicProfili, acikRizaVerildi);
     } catch (esitlemeHatasi) {
       console.error("[create-store] taslak onay eşitlenemedi:", esitlemeHatasi);
     }

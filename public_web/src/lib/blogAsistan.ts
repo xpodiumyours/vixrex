@@ -170,6 +170,10 @@ function turkceKatla(deger: string): string {
 
 const SABIT_FIYAT_YASAGI =
   "FİYAT KURALI: Blog gövdesine bayatlayacak sabit TL rakamı yazma; bunun yerine ürün bağlantısı ve mevcut beden/kumaş bilgisini kullan.";
+const AEO_SORU_BASLIK_TALIMATI =
+  "AEO SORU-BAŞLIK STANDARDI: Her SSS ve rehber alt başlığı doğrudan müşterinin Google'a veya sesli asistana sorduğu doğal Türkçe soru cümlesi olsun (## ...?); cevabın ilk 2 cümlesi (40-55 kelime) açık adres, ilçe, ürün ve fiyat/stok kanıtıyla soruyu doğrudan yanıtlasın.";
+const SABLON_KLISE_YASAGI =
+  "ŞABLON KLİŞE YASAĞI: 'Sezonun en trend parçalarını', 'Modayı kalıplardan çıkarıp', 'kahveye bekleriz', '30 yıllık tecrübe' gibi kalıp butik/kafe edebiyatını kesinlikle kullanma; yalnızca bu mağazanın gerçek adresi, ilçesi, rafındaki ürün ve markalarından türeyen özgün cümleler yaz.";
 
 function ilceTekrarYasagiCumlesi(basliklar: readonly string[]): string | null {
   if (basliklar.length === 0) return null;
@@ -403,6 +407,8 @@ export async function blogKonulariUret(
     "MUTLAK GÖRÜNMEZ YAPAY ZEKA KURALI: Ürettiğin hiçbir metinde kesinlikle 'yapay zeka', 'AI', 'bot', 'Gemini', 'otomatik', 'LLM' veya 'dil modeli' ifadeleri geçemez.",
     "MUTLAK GERÇEKLİK KURALI: Yalnızca verilen gerçek mağaza kategorisi, ilçe/il ve vitrindeki gerçek ürün/marka verisini kullan; olmayan ürün, kuruluş yılı, sahte aile hikayesi, uydurma fiyat/istatistik, kargo veya online ödeme iddiası kesinlikle uydurma.",
     SABIT_FIYAT_YASAGI,
+    AEO_SORU_BASLIK_TALIMATI,
+    SABLON_KLISE_YASAGI,
     ...(ilceTekrarYasagi ? [ilceTekrarYasagi] : []),
     "3 veya 4 adet yerel arama niyeti yüksek, mağazada yerinde inceleme ve ürün seçimi odaklı blog konusu öner; her baslik kesinlikle 32 ile 58 karakter arasında olmalıdır.",
   ].join("\n");
@@ -493,6 +499,8 @@ export async function blogTaslagiUret(
     `4) hedef_sehir: '${baglam.konum}' (doluysa baslik ve icerik_html içinde birebir geçmelidir).`,
     `5) icerik_html: Kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="/v/${baglam.slug}/urun/<gercekUrunSlug>">, <a href="/v/${baglam.slug}"> veya bağlamda verilmişse <a href="/kesfet/yerel/<ilceSlug>/<markaSlug>"> temiz HTML etiketleriyle yazılmış özgün rehber (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK).`,
     `6) ${SABIT_FIYAT_YASAGI}`,
+    AEO_SORU_BASLIK_TALIMATI,
+    SABLON_KLISE_YASAGI,
     ...(ilceTekrarYasagi ? [ilceTekrarYasagi] : []),
   ].join("\n");
 

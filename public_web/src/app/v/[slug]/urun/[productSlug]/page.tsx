@@ -34,6 +34,7 @@ import type { RichProductItem } from "@/lib/richProductItem";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { normalizeDemoTemplateProductImages, googleBotRobots } from "@/lib/vitrinStorefrontBundle";
+import { urunSayfasiIndekslenebilirMi } from "@/lib/yerelKanit";
 import ProductDetailExperience from "@/components/ProductDetailExperience";
 import VitrinCartDock from "@/components/VitrinCartDock";
 
@@ -277,7 +278,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
   return {
     ...sharedMeta,
-    robots: googleBotRobots(true),
+    robots: googleBotRobots(urunSayfasiIndekslenebilirMi({ store, urun: product })),
   };
 }
 

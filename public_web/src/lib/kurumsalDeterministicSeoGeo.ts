@@ -1,5 +1,9 @@
 import { normalizeProductVariants } from "@/lib/productRichData";
 import { asistanGirdisiniKural32Temizle } from "@/lib/vixrexAsistanPriz";
+import {
+  magazaYerelSeoAciklamasi,
+  yerelAciKisaCumlesi,
+} from "@/lib/farklilastirmaMotoru";
 
 export interface DeterministikUrunSeoGirdi {
   urunAdi: string;
@@ -222,6 +226,14 @@ export function deterministikUrunSeoAciklamasi(input: {
     const ek = temizle(`${sonuc} Ürünü mağazada yakından görebilirsiniz.`);
     sonuc = ek.length <= 160 ? ek : sonuc;
   }
+  const aciCumlesi = yerelAciKisaCumlesi({
+    kimlik: `${magaza}|${urunAdi}`,
+    ilce: input.ilceAdi,
+    mahalle: input.mahalleAdi,
+  });
+  if (aciCumlesi && sonuc.length + aciCumlesi.length + 1 <= 160) {
+    sonuc = temizle(`${sonuc} ${aciCumlesi}`);
+  }
   return sonuc;
 }
 
@@ -296,6 +308,18 @@ export function storeDescriptionFallback(
   },
   markaRaflari: Array<{ marka: string; urunSayisi?: number }>,
 ): string {
+  const yerelAciklama = magazaYerelSeoAciklamasi({
+    name: store.name,
+    businessType: store.business_type,
+    kategori: store.kategori,
+    address: store.address,
+    neighborhoodName: store.neighborhood_name,
+    districtName: store.district_name,
+    provinceName: store.province_name,
+    workingHours: store.working_hours,
+    markalar: markaRaflari,
+  });
+  if (yerelAciklama) return yerelAciklama;
   const magaza = temizle(store.name);
   const yer = yerelEtiket(store.district_name, store.neighborhood_name) || temizle(store.province_name);
   const turHam = temizle(store.business_type) || temizle(store.kategori);

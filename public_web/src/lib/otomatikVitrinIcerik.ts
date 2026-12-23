@@ -18,6 +18,7 @@
 //      sayıyor (bosDegerler), otomatik doldurma da uygulanmaz.
 
 import { resolveBusinessCategory } from "./businessCategories";
+import { kategoriKisaTanitimi } from "./farklilastirmaMotoru";
 import type { VitrinField } from "./vitrinFieldSchema";
 
 type KategoriyeOzelAlan =
@@ -130,6 +131,15 @@ export function otomatikDeger(
 
   const kategoriyeOzel = KATEGORIYE_OZEL_METIN[kategori.id];
   if (!kategoriyeOzel) return null; // "Diğer" dahil — kasıtlı
+
+  if (alan.anahtar === "kisaTanitim") {
+    const zengin = kategoriKisaTanitimi(kategoriEtiketi);
+    if (zengin) {
+      const taban = kategoriyeOzel.kisaTanitim;
+      const birlesik = `${taban} ${zengin}`;
+      return birlesik.length <= 300 ? birlesik : taban;
+    }
+  }
 
   if (alan.anahtar in kategoriyeOzel) {
     return kategoriyeOzel[alan.anahtar as KategoriyeOzelAlan];

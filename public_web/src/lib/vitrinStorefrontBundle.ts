@@ -26,6 +26,7 @@ import { normalizeProductMetadata } from "@/lib/productRichData";
 import { vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { magazaJsonLdMarkaRafiniZenginlestir, storeDescriptionFallback } from "@/lib/kurumsalDeterministicSeoGeo";
+import { vitrinSayfasiIndekslenebilirMi } from "@/lib/yerelKanit";
 import { sektorelPaketUret } from "@/lib/sektorelSablonlar";
 import { AKTIF_BUSINESS_CATEGORIES, resolveBusinessCategory } from "@/lib/businessCategories";
 import {
@@ -394,7 +395,7 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
   return {
     title,
     description,
-    robots: googleBotRobots(!store.is_demo),
+    robots: googleBotRobots(vitrinSayfasiIndekslenebilirMi(store)),
     alternates: {
       canonical: canonicalPath,
     },

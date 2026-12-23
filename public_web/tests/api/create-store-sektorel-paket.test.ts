@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hesaplaMetinKopyaSkoru } from "@/lib/farklilastirmaMotoru";
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -8,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   adminTaslakSatiri: null as null | Record<string, unknown>,
   adminGuncelleme: null as null | Record<string, unknown>,
   sonStoreKaydi: null as null | Record<string, unknown>,
+  olusanStoreKayitlari: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.createClient }));
@@ -98,12 +100,28 @@ function istekKur(govde: Record<string, unknown>): NextRequest {
   });
 }
 
-describe("create-store sektörel hazır paket entegrasyonu (Faz 1)", () => {
+function butikGovdesi(ek: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    name: "Kuzey Butik",
+    kategori: "Butik",
+    whatsapp: "0555 123 45 67",
+    address: "Çekmeköy Merkez Caddesi No 12",
+    province_name: "İstanbul",
+    district_name: "Çekmeköy",
+    privacy_notice_acknowledged: true,
+    terms_accepted: true,
+    publication_consent_accepted: true,
+    ...ek,
+  };
+}
+
+describe("create-store gerçek yerel başlangıç profili", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.adminTaslakSatiri = { draft_data: {} };
     mocks.adminGuncelleme = null;
     mocks.sonStoreKaydi = null;
+    mocks.olusanStoreKayitlari = [];
 
     mocks.getUser.mockResolvedValue({
       data: {
@@ -120,6 +138,7 @@ describe("create-store sektörel hazır paket entegrasyonu (Faz 1)", () => {
     mocks.rpc.mockImplementation(async (ad: string, params: Record<string, unknown>) => {
       if (ad === "create_store_with_token") {
         mocks.sonStoreKaydi = params.p_store as Record<string, unknown>;
+        mocks.olusanStoreKayitlari.push(params.p_store as Record<string, unknown>);
         return { data: null, error: null };
       }
       if (ad === "claim_store_for_user") {
@@ -149,48 +168,36 @@ describe("create-store sektörel hazır paket entegrasyonu (Faz 1)", () => {
     });
   });
 
-  it("Butik kategorisinde açılan vitrin %85 dolu sektörel paketle doğar", async () => {
-    const res = await POST(
-      istekKur({
-        name: "Kuzey Butik",
-        kategori: "Butik",
-        whatsapp: "0555 123 45 67",
-        address: "Çekmeköy, İstanbul",
-        province_name: "İstanbul",
-        district_name: "Çekmeköy",
-        privacy_notice_acknowledged: true,
-        terms_accepted: true,
-        publication_consent_accepted: true,
-      })
-    );
+  it("butik vitrini esnafın gerçek adı, adresi ve ilçesine dayanan profille doğar; eski kopya edebiyatı basılmaz", async () => {
+    const res = await POST(istekKur(butikGovdesi()));
 
     expect(res.status).toBe(200);
 
-    // 1. Canlı store kaydına yazılan zengin alanlar
     expect(mocks.sonStoreKaydi).not.toBeNull();
     const store = mocks.sonStoreKaydi!;
-    expect(store.hero_badge).toBe("Özenle Seçilmiş Parçalar");
-    expect(store.description).toBe(
-      "Sezonun en trend parçalarını ve zamansız şıklığı samimi butik anlayışıyla sizlerle buluşturuyoruz. Tarzınıza değer katan özenli seçki."
-    );
-    expect(store.about_kicker).toBe("Hikayemiz");
-    expect(store.about_title).toBe("Butik Modasında Samimi Dokunuş");
-    expect(store.corporate_bio).toBe(
-      "Modayı kalıplardan çıkarıp mahallemizin sıcaklığıyla harmanlıyoruz. Her bir parçayı kumaş kalitesinden dikişine kadar bizzat seçiyor, kendimiz giymeyeceğimiz hiçbir ürünü askımıza asmıyoruz. Tarzınızı yansıtan kombinler için dükkânımıza her zaman bir kahveye bekleriz."
-    );
+    expect(store.description).toContain("Kuzey Butik");
+    expect(store.description).toContain("Çekmeköy");
+    expect(store.description).toContain("Çekmeköy Merkez Caddesi No 12");
+    expect(store.description).not.toContain("Sezonun en trend");
+    expect(store.description).not.toContain("Modayı kalıplardan");
+    expect(store.about_title).not.toBe("Butik Modasında Samimi Dokunuş");
+    expect(String(store.corporate_bio)).toContain("Kuzey Butik");
+    expect(String(store.corporate_bio)).toContain("Çekmeköy");
     expect(Array.isArray(store.faq_items)).toBe(true);
-    expect((store.faq_items as unknown[]).length).toBe(4);
+    const sss = store.faq_items as Array<{ question: string; answer: string }>;
+    expect(sss).toHaveLength(4);
+    for (const oge of sss) {
+      expect(oge.question.trim().endsWith("?")).toBe(true);
+      expect(oge.answer).toContain("Çekmeköy");
+    }
     expect(Array.isArray(store.about_values)).toBe(true);
     expect((store.about_values as unknown[]).length).toBe(3);
     kaldirilanAlanlariDogrula(store);
 
-    // 2. store_working_drafts.draft_data içine eşitlenen alanlar
     expect(mocks.adminGuncelleme).not.toBeNull();
     const draftData = (mocks.adminGuncelleme as { draft_data: Record<string, unknown> }).draft_data;
-    expect(draftData.hero_badge).toBe("Özenle Seçilmiş Parçalar");
     expect(draftData.description).toBe(store.description);
-    expect(draftData.about_kicker).toBe("Hikayemiz");
-    expect(draftData.about_title).toBe("Butik Modasında Samimi Dokunuş");
+    expect(draftData.about_title).toBe(store.about_title);
     expect(draftData.corporate_bio).toBe(store.corporate_bio);
     expect(draftData.about_values).toEqual(store.about_values);
     expect(draftData.faq_items).toEqual(store.faq_items);
@@ -198,64 +205,64 @@ describe("create-store sektörel hazır paket entegrasyonu (Faz 1)", () => {
     kaldirilanAlanlariDogrula(draftData);
   });
 
-  it("Esnaf onboarding'de kendi açıklamasını yazdıysa sektörel açıklama onu ezmez", async () => {
-    const ozelAciklama = "Biz 30 yıllık aile butiğiyiz, sadece pamuklu kumaş satarız.";
-    const res = await POST(
-      istekKur({
-        name: "Özel Butik",
-        kategori: "Butik",
-        description: ozelAciklama,
-        whatsapp: "0555 123 45 67",
-        address: "Kadıköy, İstanbul",
-        province_name: "İstanbul",
-        district_name: "Kadıköy",
-        privacy_notice_acknowledged: true,
-        terms_accepted: true,
-        publication_consent_accepted: true,
-      })
-    );
+  it("esnaf kendi açıklamasını yazdıysa profil onu ezmez", async () => {
+    const ozelAciklama = "Biz 30 yıldır pamuklu kumaş satan aile butiğiyiz.";
+    const res = await POST(istekKur(butikGovdesi({ description: ozelAciklama })));
 
     expect(res.status).toBe(200);
     const store = mocks.sonStoreKaydi!;
     expect(store.description).toBe(ozelAciklama);
-    // Diğer zengin alanlar yine sektörel paketle doludur
-    expect(store.hero_badge).toBe("Özenle Seçilmiş Parçalar");
-    expect(store.about_kicker).toBe("Hikayemiz");
-    expect(store.about_title).toBe("Butik Modasında Samimi Dokunuş");
-    expect(typeof store.corporate_bio).toBe("string");
-    expect(Array.isArray(store.about_values)).toBe(true);
+    expect(String(store.corporate_bio)).toContain("Kuzey Butik");
     expect(Array.isArray(store.faq_items)).toBe(true);
     kaldirilanAlanlariDogrula(store);
   });
 
-  it("Kafe & Restoran kategorisi kendi lezzet ve menü paketini alır", async () => {
+  it("kafe vitrini kendi gerçek mağaza adı ve ilçesiyle üretilir, sektör edebiyatı kopyalanmaz", async () => {
     const res = await POST(
       istekKur({
         name: "Moda Kahvecisi",
         kategori: "Kafe & Restoran",
         whatsapp: "0555 123 45 67",
-        address: "Moda, İstanbul",
+        address: "Moda Caddesi No 7",
         province_name: "İstanbul",
         district_name: "Kadıköy",
         privacy_notice_acknowledged: true,
         terms_accepted: true,
         publication_consent_accepted: true,
-      })
+      }),
     );
 
     expect(res.status).toBe(200);
     const store = mocks.sonStoreKaydi!;
-    expect(store.hero_badge).toBe("Keyifli Bir Mola");
-    expect(store.description).toBe(
-      "Günün her saatinde taze kahveler, lezzetli atıştırmalıklar ve samimi bir ortam sizi bekliyor."
-    );
-    expect(store.about_kicker).toBe("Biz Kimiz?");
-    expect(store.about_title).toBe("Lezzetin ve Sohbetin Buluşma Noktası");
-    expect(store.corporate_bio).toBe(
-      "İyi kahvenin, taze yemeğin ve güzel sohbetin paylaşıldıkça çoğaldığına inanıyoruz. Rahatınız için özenle tasarladığımız mekanımızda sizleri ağırlamaktan mutluluk duyuyoruz."
-    );
-    expect(Array.isArray(store.about_values)).toBe(true);
+    expect(store.description).toContain("Moda Kahvecisi");
+    expect(store.description).toContain("Kadıköy");
+    expect(store.description).not.toContain("Günün her saatinde taze kahveler");
+    expect(store.about_title).not.toBe("Lezzetin ve Sohbetin Buluşma Noktası");
     expect(Array.isArray(store.faq_items)).toBe(true);
     kaldirilanAlanlariDogrula(store);
+  });
+
+  it("aynı ilçedeki iki farklı butik birbirinin kopyası olmayan profiller alır", async () => {
+    await POST(istekKur(butikGovdesi()));
+    await POST(
+      istekKur(
+        butikGovdesi({
+          name: "Bahariye Moda",
+          address: "Bahariye Caddesi No 52",
+        }),
+      ),
+    );
+
+    expect(mocks.olusanStoreKayitlari).toHaveLength(2);
+    const metin = (kayit: Record<string, unknown>) =>
+      `${String(kayit.description)} ${String(kayit.corporate_bio)} ${JSON.stringify(kayit.faq_items)}`;
+    const skor = hesaplaMetinKopyaSkoru(
+      metin(mocks.olusanStoreKayitlari[0]),
+      metin(mocks.olusanStoreKayitlari[1]),
+    );
+    expect(skor).toBeLessThan(0.45);
+    expect(mocks.olusanStoreKayitlari[0].description).not.toBe(
+      mocks.olusanStoreKayitlari[1].description,
+    );
   });
 });
