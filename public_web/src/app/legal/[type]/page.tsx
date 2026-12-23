@@ -12,6 +12,8 @@ import { etbisKayitliMi, kunyeSatirlari } from "@/lib/resmiKunye";
 // mantık Flutter tarafında lib/screens/legal_screen.dart'ta da var, ikisi de
 // aynı tabloyu okur.
 
+export const dynamic = "force-dynamic";
+
 const GECERLI_TURLER = ["privacy", "terms", "consent", "data-deletion"] as const;
 type GecerliTur = (typeof GECERLI_TURLER)[number];
 
@@ -55,56 +57,52 @@ function yedekKullanimSartlariBelgesi() {
   const etbisNotu = etbisKayitliMi() ? ", ETBİS kayıtlı" : "";
   return {
   title: BASLIK.terms,
-  subtitle: "Vixrex platformunu kullanarak bu şartları kabul etmiş olursunuz.",
-  version: "terms-2026-08-28",
+  subtitle: "Son güncelleme: 23 Aralık 2026 · Furkan Aksakal — Aksakal Ticaret",
+  version: "terms-2026-12-23",
   sections: [
     {
-      title: "Taraflar ve Hizmet",
-      body: `Vixrex, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Aksakal Ticaret — destek@vixrex.com (Furkan Aksakal, Ümraniye Vergi Dairesi · 0340472476, D-U-N-S: 751147069${etbisNotu}) tarafından işletilen; kullanıcıların kendi işletme, ürün, hizmet ve iletişim bilgilerini dijital vitrin olarak yayınlayabildiği bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur. Vixrex bir pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir; satış, tahsilat, kargo ve iade süreçlerine taraf olmaz. Vitrinlerdeki rafta ayırtma özelliği yalnızca mağazada yerinde inceleme amaçlı ön ziyaret kaydıdır (ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir); internetten mesafeli satış sözleşmesi veya online sipariş oluşturmaz. Müşteriyle kurulan her ticari ilişki işletme sahibi ile müşteri arasında mağazada yüz yüze gerçekleşir.`,
+      title: "1. Taraflar ve Hizmetin Niteliği",
+      body: `Bu Kullanım Şartları, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Furkan Aksakal — Aksakal Ticaret (Vergi Dairesi: Ümraniye · Vergi No: 0340472476 · D-U-N-S: 751147069${etbisNotu} · E-posta: destek@vixrex.com · Telefon: 0542 180 25 73) ile Vixrex platformunu kullanan işletme veya bireysel kullanıcı arasında akdedilmiştir. Vixrex bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur; elektronik ticaret pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir. Kullanıcıların kendi müşterileriyle gerçekleştirdiği satış, tahsilat, kargo, iade veya garanti süreçlerine Vixrex taraf olmaz.`,
     },
     {
-      title: "Hesap ve Kullanım",
-      body: "Hesap açan kullanıcı, verdiği bilgilerin doğru ve güncel olduğunu kabul eder. Hesap güvenliğinden ve hesabı üzerinden yapılan işlemlerden kullanıcı sorumludur. Bir hesap ile bir vitrin açılabilir.",
+      title: "2. Hesap, Vitrin Yayınlama ve Sözleşmesel İfa",
+      body: "Kullanıcı hesap oluştururken doğru ve güncel bilgi vermekle yükümlüdür. Her hesap tek bir vitrin için kullanılır. Kullanıcının vitrinine eklediği işletme adı, adres, iletişim/WhatsApp numarası, çalışma saatleri ile ürün ve fiyat kataloglarının seçilen vitrin bağlantısında herkese açık yayınlanması ve arama motorlarında listelenmesi bu sözleşmenin asli konusudur (KVKK m. 5/2-c ve 5/2-d); ayrıca pazarlama veya isteğe bağlı açık rıza şartına bağlanmaz.",
     },
     {
-      title: "İçerik Sorumluluğu",
-      body: "Vitrine eklenen işletme bilgileri, fiyatlar, ürün ve hizmet açıklamaları, görseller, bağlantılar ve tüm içerikten yalnızca kullanıcı sorumludur. Kullanıcı, yüklediği içerik üzerinde gerekli haklara sahip olduğunu; içeriğin üçüncü kişilerin fikri mülkiyet, kişilik veya ticari haklarını ihlal etmediğini beyan eder. Yanıltıcı fiyat, taklit ürün, yasa dışı mal ve hizmet tanıtımı yasaktır. Vixrex içeriği önceden denetlemekle yükümlü değildir; ihlal bildirimi üzerine içeriği kaldırma hakkını saklı tutar.",
+      title: "3. Ücretlendirme, Zam Oranları ve Fiyat Güncelleme Hakkı",
+      body: "Vixrex tarafından sunulan ücretli paketlerde sabit fiyat, ömür boyu fiyat kilidi veya tavan zam oranı taahhüdü yoktur. Aksakal Ticaret; TÜFE/ÜFE oranları, döviz kuru hareketleri, bulut/sunucu/depolama giderleri, yapay zekâ işlem maliyetleri, vergi/KDV/stopaj artışları ve paket kapsamı değişikliklerine göre abonelik ücretlerini güncelleme hakkına sahiptir. Fiyat güncellemeleri en az 30 gün önceden bildirilir; ödenmiş mevcut dönem korunur, yeni döneme geçen kullanıcı güncel fiyatı kabul etmiş sayılır.",
     },
     {
-      title: "Ücretlendirme ve Fiyat Değişikliği",
-      body: "Hizmetin ücretli paketleri, yayımlanan güncel fiyat listesi üzerinden sunulur. Vixrex, hizmet bedellerinde değişiklik yapma hakkını saklı tutar. Fiyat değişiklikleri, yürürlüğe girmeden en az 30 gün önce kullanıcıya e-posta veya uygulama içi bildirim ile duyurulur. Bildirimi takiben abonelik dönemini sürdüren kullanıcı yeni fiyatı kabul etmiş sayılır. Yeni fiyatı kabul etmeyen kullanıcı, bildirim tarihinden itibaren ücretsiz ve cezai şart ödemeksizin aboneliğini feshedebilir. Devam eden ödenmiş dönem için fiyat değişikliği uygulanmaz.",
+      title: "4. Platform Komisyonları ve Kanal Bazlı Fiyatlandırma",
+      body: "Aksakal Ticaret, Web/PayTR ile Google Play satış kanalları arasında farklı fiyatlandırma uygulama hakkına sahiptir. Uygulama mağazası hizmet komisyonları, ödeme kuruluşu kesintileri ve vergi/harç artışları ilgili satış kanalının fiyatına yansıtılabilir. Kampanya ve lansman indirimleri tek seferliktir.",
     },
     {
-      title: "Abonelik Süresi ve Fesih",
-      body: "Abonelikler belirsiz sürelidir. Kullanıcı, aboneliğini herhangi bir gerekçe göstermeden, cezai şart ödemeksizin dilediği zaman feshedebilir; fesih, hesap ayarlarından ya da destek@vixrex.com adresine bildirim ile yapılır. Fesih, içinde bulunulan ödenmiş dönemin sonunda yürürlüğe girer ve o döneme ait ücret iade edilmez. Ücretsiz deneme vitrinleri, hesaba bağlanmamışsa 14 gün sonra otomatik silinir.",
+      title: "5. Adil Kullanım, Yapay Zekâ ve Altyapı Kota Koruması",
+      body: "Fatura okuma, yapay zekâ destekli vitrin düzenleme, görsel depolama, veri trafiği ve bildirim özellikleri paket bazlı adil kullanım kotalarına tabidir. Kota aşımı, bot/otomasyon kullanımı veya sisteme olağan dışı yüklenme tespitinde Aksakal Ticaret geçici hız sınırlama veya aşımı durdurma hakkını saklı tutar.",
     },
     {
-      title: "Hizmetin Askıya Alınması ve Sona Erdirilmesi",
-      body: "Vixrex; bu şartların ihlali, yasa dışı veya yanıltıcı içerik, ödeme yükümlülüğünün yerine getirilmemesi, sistemin güvenliğini tehdit eden kullanım veya üçüncü kişilerin haklarını ihlal eden davranış hâllerinde hesabı askıya alma veya sona erdirme hakkına sahiptir. Ağır ihlal ve hukuka aykırılık hâlleri dışında, askıya alma öncesinde kullanıcıya durumu düzeltmesi için makul süre tanınır.",
+      title: "6. Abonelik Süresi, İptal ve 14 Günlük Deneme Vitrinleri",
+      body: "Web/PayTR aboneliklerinde iptal talebi dönem sonunda hüküm ifade eder ve kullanılmış dönemler için ücret iadesi yapılmaz. Google Play aboneliklerinin yönetim, yenileme, iptal ve iade süreçleri Google Play kurallarına tabidir. Herhangi bir kalıcı hesaba bağlanmamış ücretsiz deneme vitrinleri 14 gün sonunda otomatik olarak silinir.",
     },
     {
-      title: "Hizmet Sürekliliği ve Değişiklikler",
-      body: "Vixrex, hizmetin kesintisiz ve hatasız sunulacağını taahhüt etmez. Bakım, güncelleme, altyapı sağlayıcı kaynaklı arıza veya mücbir sebep hâllerinde geçici kesintiler yaşanabilir. Vixrex, hizmetin kapsamında ve özelliklerinde değişiklik yapma hakkını saklı tutar; kullanıcı aleyhine esaslı değişiklikler önceden duyurulur.",
+      title: "7. Fikri Mülkiyet ve İçerik Sorumluluğu",
+      body: "Vixrex adı, logosu, alan adları, yazılım kaynak kodları ve arayüzü münhasıran Aksakal Ticaret'e aittir. Vitrinlerde yayımlanan fiyat, ürün, görsel, marka, telif ve yasal uygunluktan münhasıran kullanıcı sorumludur; yanıltıcı fiyatlandırma, taklit veya yasa dışı ürün paylaşımı yasaktır.",
     },
     {
-      title: "Sorumluluğun Sınırı",
-      body: "Vixrex, kullanıcının vitrininde yer verdiği bilgilerden, müşterileriyle kurduğu ticari ilişkiden, üçüncü kişilerin eylemlerinden ve dolaylı zararlardan (kâr kaybı, iş kaybı, veri kaybı, itibar zararı) sorumlu değildir. Vixrex'in her hâlükârda sorumluluğu, zararın doğduğu tarihten önceki son 12 ayda kullanıcının ödediği toplam hizmet bedeliyle sınırlıdır. Bu sınırlama, kanunen sınırlandırılamayan sorumluluk hâlleri bakımından uygulanmaz.",
+      title: "8. KVKK Rol Ayrımı ve Rücu Hakkı",
+      body: "İşletmenin kendi vitrini, randevu formu, ürün ayırtma formu veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verilerinde veri sorumlusu ilgili işletmedir. Kullanıcının yüklediği içerik, ticari faaliyeti, telif/marka veya KVKK ihlali nedeniyle Aksakal Ticaret aleyhine doğabilecek idari para cezası, tazminat ve yargılama giderleri ilgili kullanıcıya rücu edilir.",
     },
     {
-      title: "Fikri Mülkiyet",
-      body: "Vixrex adı, markası, arayüzü, yazılımı ve tasarımı üzerindeki haklar Aksakal Ticaret'e aittir. Kullanıcı, hizmeti kullanma hakkı dışında herhangi bir hak elde etmez. Kullanıcının yüklediği içerikler kendisine aittir; kullanıcı, hizmetin sunulabilmesi için bu içeriklerin barındırılması ve görüntülenmesi amacıyla Vixrex'e sınırlı ve ücretsiz kullanım izni verir.",
+      title: "9. Hizmet Sürekliliği ve Sorumluluğun Sınırı",
+      body: "Hizmetlerin kesintisiz çalışacağına dair garanti verilmez; Google, Supabase, Vercel, Cloudflare, PayTR, OneSignal ve Instagram kaynaklı kesintiler ile mücbir sebep hâllerinde Aksakal Ticaret sorumlu tutulamaz. Aksakal Ticaret'in toplam mali sorumluluğu, zararın doğduğu tarihten önceki son 12 ayda kullanıcının ödediği net hizmet bedeliyle sınırlıdır; kanunen sınırlandırılamayan sorumluluk hâlleri saklıdır.",
     },
     {
-      title: "Şartlardaki Değişiklikler",
-      body: "Bu şartlar güncellenebilir. Esaslı değişiklikler yürürlüğe girmeden önce kullanıcıya bildirilir. Bildirimden sonra hizmeti kullanmaya devam eden kullanıcı, güncellenmiş şartları kabul etmiş sayılır.",
+      title: "10. Uyuşmazlık ve Uygulanacak Hukuk",
+      body: "Bu sözleşme Türkiye Cumhuriyeti hukukuna tabidir. HMK Madde 193 kapsamında Vixrex sistem ve ödeme kayıtları kesin delil niteliğindedir. Tacir ve işletme kullanıcılar bakımından İstanbul Anadolu Mahkemeleri ve İcra Daireleri yetkilidir; tüketici sıfatına sahip kullanıcıların yasal hakları saklıdır. İletişim: destek@vixrex.com · 0542 180 25 73.",
     },
     {
-      title: "Uyuşmazlık ve Uygulanacak Hukuk",
-      body: "Bu şartlara Türkiye Cumhuriyeti hukuku uygulanır. Uyuşmazlıklarda İstanbul Anadolu Mahkemeleri ve İcra Daireleri yetkilidir. Tüketici sıfatını haiz kullanıcılar bakımından, ilgili parasal sınırlar dâhilinde Tüketici Hakem Heyetleri ve tüketicinin yerleşim yerindeki tüketici mahkemeleri yetkilidir.",
-    },
-    {
-      title: "İletişim",
-      body: "Şartlar, içerik şikayeti, fesih ve hesap talepleri için destek@vixrex.com adresine veya 0542 180 25 73 numarasına ulaşabilirsiniz.",
+      title: "11. Telif ve Katalog Görseli Uyar-Kaldır Bildirimi",
+      body: "Vixrex, 5846 sayılı Fikir ve Sanat Eserleri Kanunu Ek Madde 4 ve 6563 sayılı Elektronik Ticaretin Düzenlenmesi Hakkında Kanun m. 9 kapsamında telif ve katalog görseli uyar-kaldır başvurularını /telif-bildirimi sayfası üzerinden takip numarası vererek kabul eder; başvuruyu kayıt altına alır, yasal süresi içinde (en geç 48 saat) değerlendirir ve sonuçlandırır. 6769 sayılı Sınai Mülkiyet Kanunu m. 152 uyarınca faturalı orijinal ürün satış hakkı korunurken, hak sahibine ait katalog görselleri talep ve doğrulama üzerine yayından kaldırılır; aynı kaynaktan yeni görsel çekimi engellenir. Ürün adı, fiyat, stok ve barkod kayıtları silinmez; hak sahibinin görseli kaldırılan ürün esnafın kendi fotoğrafı yüklenene kadar taslağa alınır.",
     },
   ] satisfies LegalSection[],
   };

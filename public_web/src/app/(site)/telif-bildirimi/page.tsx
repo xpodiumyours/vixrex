@@ -21,7 +21,7 @@ export default function TelifBildirimiPage() {
             Telif ve Görsel Kaldırma Bildirimi (Uyar-Kaldır)
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-lp-muted">
-            Bu sayfa; marka sahibi veya yetkili temsilcilerin, hak sahibi oldukları katalog görsellerinin Vixrex üzerindeki ürün kartlarından kaldırılması için başvuru göndermesi içindir. Başvurular kayıt numarası ile alınır ve yasal süresi içinde (en geç 48 saat / 3 gün) değerlendirilip sonuçlandırılır.
+            Bu sayfa; marka sahibi veya yetkili temsilcilerin, hak sahibi oldukları katalog görsellerinin Vixrex üzerindeki ürün kartlarından kaldırılması için başvuru göndermesi içindir. Başvurular kayıt numarası ile alınır ve yasal süresi içinde (en geç 48 saat) değerlendirilip sonuçlandırılır. Faturadan eşleşen katalog fotoğraflarında görselin alındığı açık üretici sayfası, alan adı ve kayıt zamanı sistemde tutulduğu için, bildiriminiz doğrudan ilgili kaynak kayıtlarıyla eşleştirilerek sonuçlandırılır.
           </p>
 
           <div className="mt-5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-xs leading-relaxed text-lp-muted">

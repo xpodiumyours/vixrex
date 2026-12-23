@@ -1,8 +1,12 @@
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { paylasimliR2GorselSil } from "@/lib/gorselDepo";
-import { syncStorePublishedCatalogToMerchant } from "@/lib/googleMerchantLocalInventory";
+import {
+  deleteProductsFromGoogleMerchantFromEnv,
+  syncStorePublishedCatalogToMerchant,
+} from "@/lib/googleMerchantLocalInventory";
+import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 
 const IKI_PARCALI_UZANTILAR = new Set([
   "com.tr", "gen.tr", "net.tr", "org.tr", "biz.tr", "web.tr", "av.tr", "dr.tr", "bel.tr", "gov.tr", "edu.tr", "k12.tr",
@@ -61,6 +65,7 @@ export interface TelifUrunKaydi {
   store_id: string;
   slug: string;
   image_urls: unknown;
+  variants?: unknown;
   is_visible: boolean;
   fatura_kanit: unknown;
 }
@@ -107,6 +112,8 @@ export interface TelifUrunSatiri {
   store_id: string;
   slug: string;
   image_urls: unknown;
+  variants?: unknown;
+  metadata?: unknown;
   is_visible: boolean;
   fatura_kanit: unknown;
 }
@@ -322,6 +329,101 @@ function yonetilenPaylasimliGorselMi(url: unknown): boolean {
   return paylasimliR2AnahtariCikar(url) !== null;
 }
 
+function varyantlardanGorselUrlleri(variants: unknown): string[] {
+  if (!Array.isArray(variants)) return [];
+  const sonuc: string[] = [];
+  for (const varyant of variants) {
+    if (!varyant || typeof varyant !== "object") continue;
+    const urls = (varyant as { imageUrls?: unknown }).imageUrls;
+    if (!Array.isArray(urls)) continue;
+    for (const url of urls) {
+      const temiz = temizMetin(url);
+      if (temiz && !sonuc.includes(temiz)) sonuc.push(temiz);
+    }
+  }
+  return sonuc;
+}
+
+function kaldirilacakEslesiyorMu(
+  url: unknown,
+  kaldirilacaklar: Set<string>,
+  kaldirilacakHashler: Set<string>,
+): boolean {
+  const temiz = temizMetin(url);
+  if (!temiz) return false;
+  if (kaldirilacaklar.has(temiz)) return true;
+  const bilgi = paylasimliR2AnahtariCikar(temiz);
+  if (bilgi && kaldirilacakHashler.has(bilgi.imageHash)) return true;
+  for (const aday of kaldirilacaklar) {
+    if (ayniUrlMi(temiz, aday)) return true;
+  }
+  return false;
+}
+
+function varyantGorselleriniTemizle(
+  variants: unknown,
+  kaldirilacaklar: Set<string>,
+  kaldirilacakHashler: Set<string>,
+): { degisti: boolean; variants: unknown } {
+  if (!Array.isArray(variants)) return { degisti: false, variants };
+  let degisti = false;
+  const guncel = variants.map((varyant) => {
+    if (!varyant || typeof varyant !== "object") return varyant;
+    const kayit = varyant as Record<string, unknown>;
+    if (!Array.isArray(kayit.imageUrls)) return varyant;
+    const kalan = kayit.imageUrls.filter(
+      (url) => !kaldirilacakEslesiyorMu(url, kaldirilacaklar, kaldirilacakHashler),
+    );
+    if (kalan.length === kayit.imageUrls.length) return varyant;
+    degisti = true;
+    return { ...kayit, imageUrls: kalan };
+  });
+  return { degisti, variants: guncel };
+}
+
+function faturaKanitGorselKaynaklariniTemizle(
+  kanit: unknown,
+  args: {
+    kaldirilacaklar: Set<string>;
+    kaldirilacakHashler: Set<string>;
+    hedefAlan: string;
+    scope: "single_image" | "entire_domain";
+    hedefNormalizeUrl: string | null;
+  },
+): Record<string, unknown> {
+  const guncelKanit = kanitObjesi(kanit);
+  if (!Array.isArray(guncelKanit.gorselKaynaklari)) return guncelKanit;
+  guncelKanit.gorselKaynaklari = guncelKanit.gorselKaynaklari.filter((kaynak) => {
+    if (!kaynak || typeof kaynak !== "object") return true;
+    const satir = kaynak as Record<string, unknown>;
+    if (kaldirilacakEslesiyorMu(satir.depoUrl, args.kaldirilacaklar, args.kaldirilacakHashler)) {
+      return false;
+    }
+    if (kaldirilacakEslesiyorMu(satir.kaynakGorsel, args.kaldirilacaklar, args.kaldirilacakHashler)) {
+      return false;
+    }
+    if (args.scope === "single_image" && args.hedefNormalizeUrl) {
+      if (
+        ayniUrlMi(satir.kaynakGorsel, args.hedefNormalizeUrl) ||
+        ayniUrlMi(satir.kaynakSayfa, args.hedefNormalizeUrl)
+      ) {
+        return false;
+      }
+    }
+    if (args.scope === "entire_domain" && args.hedefAlan) {
+      if (
+        alanAdiNormalizeEt(satir.kaynakAlanAdi) === args.hedefAlan ||
+        alanAdiNormalizeEt(satir.kaynakSayfa) === args.hedefAlan ||
+        alanAdiNormalizeEt(satir.kaynakGorsel) === args.hedefAlan
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+  return guncelKanit;
+}
+
 function kanitObjesi(kanit: unknown): Record<string, unknown> {
   if (!kanit || typeof kanit !== "object" || Array.isArray(kanit)) return {};
   return { ...(kanit as Record<string, unknown>) };
@@ -344,7 +446,7 @@ async function tekUrunuBul(admin: SupabaseClient, storeSlug: string, productSlug
   if (!magaza.data?.id) return null;
   const urun = await admin
     .from("products")
-    .select("id, store_id, slug, image_urls, is_visible, fatura_kanit")
+    .select("id, store_id, slug, image_urls, variants, is_visible, fatura_kanit")
     .eq("store_id", magaza.data.id)
     .eq("slug", productSlug)
     .maybeSingle();
@@ -481,7 +583,10 @@ export async function telifBasvurusuOlustur(
   if (hedefUrun) {
     const urun = await tekUrunuBul(admin, hedefUrun.storeSlug, hedefUrun.productSlug);
     if (urun) {
-      const urunGorselleri = Array.isArray(urun.image_urls) ? urun.image_urls : [];
+      const urunGorselleri = [
+        ...(Array.isArray(urun.image_urls) ? urun.image_urls : []),
+        ...varyantlardanGorselUrlleri(urun.variants),
+      ];
       for (const gorsel of urunGorselleri) {
         const bilgi = paylasimliR2AnahtariCikar(gorsel);
         if (bilgi) {
@@ -648,7 +753,7 @@ async function urunleriOku(admin: SupabaseClient): Promise<TelifUrunSatiri[]> {
     const offset = sayfa * sayfaBoyutu;
     const temel = admin
       .from("products")
-      .select("id, store_id, slug, image_urls, is_visible, fatura_kanit") as unknown as Record<string, unknown>;
+      .select("id, store_id, slug, image_urls, variants, metadata, is_visible, fatura_kanit") as unknown as Record<string, unknown>;
     const orderFn = (temel as { order?: unknown }).order;
     const sirali =
       typeof orderFn === "function"
@@ -675,13 +780,13 @@ async function urunleriOku(admin: SupabaseClient): Promise<TelifUrunSatiri[]> {
 async function magazalariOku(
   admin: SupabaseClient,
   storeIds: string[],
-): Promise<Map<string, { id: string; slug: string; is_published: boolean; user_id: string | null }>> {
-  const sonucHarita = new Map<string, { id: string; slug: string; is_published: boolean; user_id: string | null }>();
+): Promise<Map<string, { id: string; slug: string; is_published: boolean; user_id: string | null; google_store_code: string | null }>> {
+  const sonucHarita = new Map<string, { id: string; slug: string; is_published: boolean; user_id: string | null; google_store_code: string | null }>();
   const ids = [...new Set(storeIds.filter(Boolean))];
   if (ids.length === 0) return sonucHarita;
   const sonuc = await admin
     .from("stores")
-    .select("id, slug, is_published, user_id")
+    .select("id, slug, is_published, user_id, google_store_code")
     .in("id", ids);
   if (sonuc.error) throw sonuc.error;
   for (const satir of Array.isArray(sonuc.data) ? sonuc.data : []) {
@@ -690,7 +795,8 @@ async function magazalariOku(
     const slug = temizMetin(satirKayit.slug);
     if (!id || !slug) continue;
     const userId = temizMetin(satirKayit.user_id) || null;
-    sonucHarita.set(id, { id, slug, is_published: satirKayit.is_published === true, user_id: userId });
+    const googleStoreCode = temizMetin(satirKayit.google_store_code) || null;
+    sonucHarita.set(id, { id, slug, is_published: satirKayit.is_published === true, user_id: userId, google_store_code: googleStoreCode });
   }
   return sonucHarita;
 }
@@ -699,9 +805,29 @@ async function revalidateVeMerchantSenkronla(
   admin: SupabaseClient,
   storeIds: string[],
   etkilenenUrunler: Array<{ storeId: string; productSlug: string }> = [],
+  gizlenenUrunler: Array<{ id: string; storeId: string; variants?: unknown; metadata?: unknown }> = [],
 ): Promise<void> {
   const magazalar = await magazalariOku(admin, storeIds);
+  if (magazalar.size > 0) {
+    try {
+      revalidateTag("public-product-feed", { expire: 0 });
+    } catch {
+    }
+    for (const yol of [
+      "/sitemap.xml",
+      "/sitemap-yerel.xml",
+      "/llms-full.txt",
+      "/feeds/merchant.xml",
+      "/feeds/products.json",
+    ]) {
+      try {
+        revalidatePath(yol);
+      } catch {
+      }
+    }
+  }
   for (const magaza of magazalar.values()) {
+    vitrinOnbelleginiYenile(magaza.slug);
     try {
       revalidatePath(`/v/${magaza.slug}`);
     } catch {
@@ -712,6 +838,20 @@ async function revalidateVeMerchantSenkronla(
       if (!productSlug) continue;
       try {
         revalidatePath(`/v/${magaza.slug}/urun/${productSlug}`);
+      } catch {
+      }
+      try {
+        revalidateTag(`product-${magaza.slug}-${productSlug}`, { expire: 0 });
+      } catch {
+      }
+    }
+    const magazaGizlenenler = gizlenenUrunler.filter((u) => u.storeId === magaza.id);
+    if (magazaGizlenenler.length > 0) {
+      try {
+        await deleteProductsFromGoogleMerchantFromEnv({
+          store: { id: magaza.id, google_store_code: magaza.google_store_code },
+          products: magazaGizlenenler,
+        });
       } catch {
       }
     }
@@ -829,12 +969,19 @@ export async function telifBasvurusuSonuclandir(
   const silinecekR2Anahtarlari = new Set<string>();
   const etkilenenStoreIdleri = new Set<string>();
   const etkilenenUrunler: Array<{ storeId: string; productSlug: string }> = [];
+  const gizlenenUrunler: Array<{ id: string; storeId: string; variants?: unknown; metadata?: unknown }> = [];
   const hedefCikarilanHashler = new Set<string>();
   const ekEngelKayitlari: Array<{ block_type: string; block_value: string; brand_name: string; request_id: string }> = [];
   let affectedProductCount = 0;
 
   if (mevcut.scope === "single_image" && hedefUrunKaydi) {
-    for (const url of normalizeImageUrlList(hedefUrunKaydi.image_urls)) {
+    const hedefTumGorseller = [
+      ...new Set([
+        ...normalizeImageUrlList(hedefUrunKaydi.image_urls),
+        ...varyantlardanGorselUrlleri(hedefUrunKaydi.variants),
+      ]),
+    ];
+    for (const url of hedefTumGorseller) {
       const bilgi = paylasimliR2AnahtariCikar(url);
       if (!bilgi) continue;
       hedefCikarilanHashler.add(bilgi.imageHash);
@@ -867,7 +1014,9 @@ export async function telifBasvurusuSonuclandir(
     const urunId = urunTekilId(urun);
     if (!urunId) continue;
     const imageUrls = normalizeImageUrlList(urun.image_urls);
-    if (imageUrls.length === 0 && mevcut.scope !== "single_image") {
+    const variantImageUrls = varyantlardanGorselUrlleri(urun.variants);
+    const tumUrunUrlleri = [...new Set([...imageUrls, ...variantImageUrls])];
+    if (tumUrunUrlleri.length === 0 && mevcut.scope !== "single_image") {
       continue;
     }
     const kaldirilacaklar = new Set<string>();
@@ -875,13 +1024,13 @@ export async function telifBasvurusuSonuclandir(
     if (mevcut.scope === "single_image") {
       const buHedefUrun = hedefUrunId && urunId === hedefUrunId;
       const ayniHashliUrun = hedefHashBilgisi
-        ? urunGorsellerindenHashler(imageUrls).includes(hedefHashBilgisi.imageHash) || urunKanitindaHashVarMi(urun.fatura_kanit, hedefHashBilgisi.imageHash)
+        ? urunGorsellerindenHashler(tumUrunUrlleri).includes(hedefHashBilgisi.imageHash) || urunKanitindaHashVarMi(urun.fatura_kanit, hedefHashBilgisi.imageHash)
         : false;
       const dogrudanUrlEslesmesi = hedefNormalizeUrl
-        ? imageUrls.some((url) => ayniUrlMi(url, hedefNormalizeUrl)) || urunKanitindaUrlVarMi(urun.fatura_kanit, hedefNormalizeUrl)
+        ? tumUrunUrlleri.some((url) => ayniUrlMi(url, hedefNormalizeUrl)) || urunKanitindaUrlVarMi(urun.fatura_kanit, hedefNormalizeUrl)
         : false;
       const hedefCikarilanHashEslesmesi = hedefCikarilanHashler.size > 0
-        ? imageUrls.some((url) => {
+        ? tumUrunUrlleri.some((url) => {
             const bilgi = paylasimliR2AnahtariCikar(url);
             return Boolean(bilgi && hedefCikarilanHashler.has(bilgi.imageHash));
           }) || [...hedefCikarilanHashler].some((hash) => urunKanitindaHashVarMi(urun.fatura_kanit, hash))
@@ -895,7 +1044,7 @@ export async function telifBasvurusuSonuclandir(
       if (!hedefliUrun) continue;
 
       if (buHedefUrun && hedefUrunKaydi) {
-        for (const url of imageUrls) {
+        for (const url of tumUrunUrlleri) {
           if (yonetilenPaylasimliGorselMi(url)) {
             kaldirilacaklar.add(url);
           }
@@ -917,7 +1066,7 @@ export async function telifBasvurusuSonuclandir(
         }
       } else if (!hedefUrun && hedefNormalizeUrl && !hedefHashBilgisi && dogrudanUrlEslesmesi) {
         const spesifikGorseller = new Set<string>();
-        for (const url of imageUrls) {
+        for (const url of tumUrunUrlleri) {
           if (ayniUrlMi(url, hedefNormalizeUrl) && yonetilenPaylasimliGorselMi(url)) {
             spesifikGorseller.add(url);
           }
@@ -932,7 +1081,7 @@ export async function telifBasvurusuSonuclandir(
               if (!kaynakEslesmesi) continue;
               const depoUrl = temizMetin(satir.depoUrl);
               if (!depoUrl) continue;
-              const eslesenDepo = imageUrls.find((url) => ayniUrlMi(url, depoUrl) || url === depoUrl);
+              const eslesenDepo = tumUrunUrlleri.find((url) => ayniUrlMi(url, depoUrl) || url === depoUrl);
               if (eslesenDepo && yonetilenPaylasimliGorselMi(eslesenDepo)) {
                 spesifikGorseller.add(eslesenDepo);
               }
@@ -944,14 +1093,14 @@ export async function telifBasvurusuSonuclandir(
             kaldirilacaklar.add(url);
           }
         } else {
-          for (const url of imageUrls) {
+          for (const url of tumUrunUrlleri) {
             if (yonetilenPaylasimliGorselMi(url)) {
               kaldirilacaklar.add(url);
             }
           }
         }
       } else {
-        for (const url of imageUrls) {
+        for (const url of tumUrunUrlleri) {
           const bilgi = paylasimliR2AnahtariCikar(url);
           if (hedefHashBilgisi && bilgi && bilgi.imageHash === hedefHashBilgisi.imageHash) {
             kaldirilacaklar.add(url);
@@ -966,7 +1115,7 @@ export async function telifBasvurusuSonuclandir(
           }
         }
         if (kaldirilacaklar.size === 0 && hedefHashBilgisi) {
-          for (const url of imageUrls) {
+          for (const url of tumUrunUrlleri) {
             const bilgi = paylasimliR2AnahtariCikar(url);
             if (bilgi && bilgi.imageHash === hedefHashBilgisi.imageHash) {
               kaldirilacaklar.add(url);
@@ -1007,7 +1156,7 @@ export async function telifBasvurusuSonuclandir(
     } else {
       const alanEslesmesi = urunHedefAlanlaEslesiyorMu(urun.fatura_kanit, hedefAlan);
       if (!alanEslesmesi) continue;
-      for (const url of imageUrls) {
+      for (const url of tumUrunUrlleri) {
         if (yonetilenPaylasimliGorselMi(url)) {
           kaldirilacaklar.add(url);
         }
@@ -1017,26 +1166,54 @@ export async function telifBasvurusuSonuclandir(
 
     if (kaldirilacaklar.size === 0) continue;
 
-    const kalanGorseller = imageUrls.filter((url) => !kaldirilacaklar.has(url));
+    const kaldirilacakHashler = new Set<string>();
     for (const url of kaldirilacaklar) {
       const bilgi = paylasimliR2AnahtariCikar(url);
-      if (bilgi) silinecekR2Anahtarlari.add(bilgi.r2Key);
+      if (bilgi) {
+        silinecekR2Anahtarlari.add(bilgi.r2Key);
+        kaldirilacakHashler.add(bilgi.imageHash);
+      }
     }
+
+    const kalanGorseller = imageUrls.filter(
+      (url) => !kaldirilacakEslesiyorMu(url, kaldirilacaklar, kaldirilacakHashler),
+    );
+    const varyantTemizleme = varyantGorselleriniTemizle(
+      urun.variants,
+      kaldirilacaklar,
+      kaldirilacakHashler,
+    );
 
     const guncelleme: Record<string, unknown> = {
       image_urls: kalanGorseller,
     };
+    if (varyantTemizleme.degisti) {
+      guncelleme.variants = varyantTemizleme.variants;
+    }
+    const guncelKanit = faturaKanitGorselKaynaklariniTemizle(urun.fatura_kanit, {
+      kaldirilacaklar,
+      kaldirilacakHashler,
+      hedefAlan,
+      scope: mevcut.scope,
+      hedefNormalizeUrl,
+    });
     if (kalanGorseller.length === 0) {
-      const guncelKanit = kanitObjesi(urun.fatura_kanit);
       guncelKanit.gorselDurumu = "gorsel-yok";
       guncelKanit.telifKaldirma = {
         takipKodu: mevcut.tracking_code,
         tarih: resolvedAt,
         mesaj: "Üretici telif bildirimiyle katalog görseli kaldırıldı. Kendi çektiğiniz ürün fotoğrafını yükleyerek tekrar yayınlayabilirsiniz.",
       };
-      guncelleme.fatura_kanit = guncelKanit;
       guncelleme.is_visible = false;
+    } else {
+      guncelKanit.telifKaldirma = {
+        takipKodu: mevcut.tracking_code,
+        tarih: resolvedAt,
+        kaldirilanSayi: kaldirilacaklar.size,
+        mesaj: "Üretici telif bildirimiyle ilgili katalog görseli kaldırıldı; diğer görselleriniz korundu.",
+      };
     }
+    guncelleme.fatura_kanit = guncelKanit;
 
     const guncelle = await admin
       .from("products")
@@ -1049,6 +1226,14 @@ export async function telifBasvurusuSonuclandir(
     if (storeId) {
       etkilenenStoreIdleri.add(storeId);
       etkilenenUrunler.push({ storeId, productSlug: temizMetin(urun.slug) });
+      if (kalanGorseller.length === 0) {
+        gizlenenUrunler.push({
+          id: urunId,
+          storeId,
+          variants: guncelleme.variants ?? urun.variants,
+          metadata: urun.metadata,
+        });
+      }
     }
   }
 
@@ -1063,7 +1248,12 @@ export async function telifBasvurusuSonuclandir(
     await paylasimliR2GorselSil(anahtar, args.fetcher);
   }
 
-  await revalidateVeMerchantSenkronla(admin, [...etkilenenStoreIdleri], etkilenenUrunler);
+  await revalidateVeMerchantSenkronla(
+    admin,
+    [...etkilenenStoreIdleri],
+    etkilenenUrunler,
+    gizlenenUrunler,
+  );
 
   const etkilenenMagazalar = await magazalariOku(admin, [...etkilenenStoreIdleri]);
   for (const magaza of etkilenenMagazalar.values()) {

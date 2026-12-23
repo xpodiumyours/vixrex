@@ -325,9 +325,11 @@ describe("telif kalkani", () => {
     }));
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
     vi.doMock("next/cache", () => ({
       revalidatePath: vi.fn(),
+      revalidateTag: vi.fn(),
     }));
 
     const { POST } = await import("@/app/api/copyright-takedown/route");
@@ -362,8 +364,8 @@ describe("telif kalkani", () => {
     const mock = createAdminMock();
     vi.doMock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => mock.admin }));
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
-    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn(), deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })) }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     const { POST } = await import("@/app/api/copyright-takedown/route");
     const eksik = await POST(
@@ -405,8 +407,8 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => mock.admin }));
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
-    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn(), deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })) }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     const { POST } = await import("@/app/api/copyright-takedown/route");
     const response = await POST(
@@ -444,8 +446,8 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => mock.admin }));
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
-    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn(), deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })) }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     const { GET } = await import("@/app/api/copyright-takedown/route");
     const response = await GET(
@@ -500,8 +502,8 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => mock.admin }));
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
-    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn(), deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })) }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     const getUser = vi.fn(async () => ({ data: { user: { id: "admin-1", email: "xpodiumyours@gmail.com", email_confirmed_at: "2026-12-18T10:00:00.000Z", app_metadata: { provider: "google" } } }, error: null }));
     vi.doMock("@supabase/supabase-js", () => ({
@@ -545,8 +547,8 @@ describe("telif kalkani", () => {
     const mock = createAdminMock();
     vi.doMock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => mock.admin }));
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
-    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn(), deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })) }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     const getUser = vi.fn(async () => ({ data: { user: { id: "u-1", email: "normal@ornek.com", email_confirmed_at: "2026-12-18T10:00:00.000Z", app_metadata: { provider: "google" } } }, error: null }));
     vi.doMock("@supabase/supabase-js", () => ({
@@ -630,8 +632,9 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.R2_ACCOUNT_ID = "hesap1";
     process.env.R2_ACCESS_KEY_ID = "ak";
@@ -721,9 +724,10 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
     const revalidatePathMock = vi.fn();
-    vi.doMock("next/cache", () => ({ revalidatePath: revalidatePathMock }));
+    vi.doMock("next/cache", () => ({ revalidatePath: revalidatePathMock, revalidateTag: vi.fn() }));
 
     process.env.R2_ACCOUNT_ID = "hesap1";
     process.env.R2_ACCESS_KEY_ID = "ak";
@@ -808,8 +812,9 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.R2_ACCOUNT_ID = "hesap1";
     process.env.R2_ACCESS_KEY_ID = "ak";
@@ -875,8 +880,9 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.R2_ACCOUNT_ID = "hesap1";
     process.env.R2_ACCESS_KEY_ID = "ak";
@@ -918,8 +924,9 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     delete process.env.R2_ACCOUNT_ID;
     delete process.env.R2_ACCESS_KEY_ID;
@@ -987,8 +994,9 @@ describe("telif kalkani", () => {
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.TELIF_ALARM_NTFY_KANAL = "test-telif-alarm";
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
@@ -1053,8 +1061,9 @@ describe("telif kalkani", () => {
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -1122,8 +1131,9 @@ describe("telif kalkani", () => {
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.TELIF_ALARM_NTFY_KANAL = "test-telif-alarm";
     const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
@@ -1227,8 +1237,9 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.R2_ACCOUNT_ID = "hesap1";
     process.env.R2_ACCESS_KEY_ID = "ak";
@@ -1333,8 +1344,9 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.R2_ACCOUNT_ID = "hesap1";
     process.env.R2_ACCESS_KEY_ID = "ak";
@@ -1400,8 +1412,9 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.R2_ACCOUNT_ID = "hesap1";
     process.env.R2_ACCESS_KEY_ID = "ak";
@@ -1439,8 +1452,9 @@ describe("telif kalkani", () => {
     });
     vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
       syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
     }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     process.env.R2_ACCOUNT_ID = "hesap1";
     process.env.R2_ACCESS_KEY_ID = "ak";
@@ -1480,8 +1494,8 @@ describe("telif kalkani", () => {
     const mock = createAdminMock();
     vi.doMock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => mock.admin }));
     vi.doMock("@/lib/rentDemoSecurity", () => ({ fingerprintClient: () => "fp-1", getClientIp: () => "1.2.3.4" }));
-    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn() }));
-    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({ syncStorePublishedCatalogToMerchant: vi.fn(), deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })) }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 
     let kullanici: Record<string, unknown> = {
       id: "u-google-yok",
@@ -1751,6 +1765,608 @@ describe("telif kalkani", () => {
     expect(urunHtml).toContain("/telif-bildirimi?kapsam=single_image&amp;hedef=");
     expect(urunHtml).toContain("marka=Acme%20Marka");
     expect(urunHtml).toContain("Marka / Görsel Hak Sahibi Bildirimi");
+  });
+
+  it("varyantli ve esnaf fotografli urunde kismi telif kaldirmasinda variants.imageUrls ve gorselKaynaklari temizlenir, esnaf fotografi korunur", async () => {
+    const hash = "555555555555555555555555";
+    const r2Key = `_shared/products/fatura/u-${hash}.jpg`;
+    const sharedUrl = `https://cdn.vixrex.com/${r2Key}`;
+    const esnafFoto = "https://cdn.vixrex.com/magaza/urunler/esnaf-cekim.jpg";
+    const mock = createAdminMock({
+      stores: [{ id: "s1", slug: "magaza", is_published: true, user_id: "u1" }],
+      products: [
+        {
+          id: "p-var-1",
+          store_id: "s1",
+          slug: "varyantli-urun",
+          image_urls: [sharedUrl, esnafFoto],
+          variants: [
+            { id: "v1", options: { color: "Kırmızı" }, imageUrls: [sharedUrl, esnafFoto] },
+            { id: "v2", options: { color: "Mavi" }, imageUrls: [sharedUrl] },
+          ],
+          is_visible: true,
+          fatura_kanit: {
+            kaynakSayfa: "https://uretici.com/urun-var",
+            gorselKaynaklari: [
+              {
+                depoUrl: sharedUrl,
+                kaynakGorsel: "https://uretici.com/kirmizi.jpg",
+                kaynakSayfa: "https://uretici.com/urun-var",
+                kaynakAlanAdi: "uretici.com",
+                kayitTarihi: "2026-12-20T10:00:00.000Z",
+              },
+            ],
+          },
+        },
+      ],
+      listResult: [
+        {
+          id: "req-var-1",
+          tracking_code: "VXR-TLF-20261223-VAR001",
+          requester_name: "Marka Sahibi",
+          requester_role: "brand_owner",
+          requester_email: "hak@uretici.com",
+          requester_phone: "5551112233",
+          brand_name: "Uretici Marka",
+          ownership_proof: "Tescil no 777",
+          scope: "single_image",
+          target_url: sharedUrl,
+          target_domain: "uretici.com",
+          target_r2_key: r2Key,
+          good_faith_declared: true,
+          reporter_ip_hash: null,
+          status: "pending",
+          decision_note: null,
+          resolved_by_email: null,
+          affected_product_count: 0,
+          created_at: "2026-12-23T10:00:00.000Z",
+          resolved_at: null,
+        },
+      ],
+    });
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
+      syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
+    }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+
+    process.env.R2_ACCOUNT_ID = "hesap1";
+    process.env.R2_ACCESS_KEY_ID = "ak";
+    process.env.R2_SECRET_ACCESS_KEY = "sk";
+    process.env.R2_BUCKET_NAME = "kova";
+    process.env.R2_PUBLIC_URL = "https://cdn.vixrex.com";
+    delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+
+    const fetcher = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    const { telifBasvurusuSonuclandir } = await import("@/lib/telifKalkani");
+    const sonuc = await telifBasvurusuSonuclandir(
+      mock.admin as unknown as import("@supabase/supabase-js").SupabaseClient,
+      {
+        requestId: "req-var-1",
+        karar: "approved",
+        yoneticiEposta: "xpodiumyours@gmail.com",
+        fetcher,
+      },
+    );
+
+    expect(sonuc.durum).toBe("approved");
+    expect(sonuc.affectedProductCount).toBe(1);
+    expect(mock.products[0].image_urls).toEqual([esnafFoto]);
+    expect(mock.products[0].is_visible).toBe(true);
+    expect(mock.products[0].variants).toEqual([
+      { id: "v1", options: { color: "Kırmızı" }, imageUrls: [esnafFoto] },
+      { id: "v2", options: { color: "Mavi" }, imageUrls: [] },
+    ]);
+    const guncelKanit = mock.products[0].fatura_kanit as Record<string, unknown>;
+    expect(guncelKanit.gorselKaynaklari).toEqual([]);
+    expect((guncelKanit.telifKaldirma as Record<string, unknown>).takipKodu).toBe(
+      "VXR-TLF-20261223-VAR001",
+    );
+  });
+
+  it("tam kaldirmada sitemap, besleme onbellek etiketleri ve Merchant silme yardimcisi tetiklenir", async () => {
+    const hash = "666666666666666666666666";
+    const r2Key = `_shared/products/fatura/u-${hash}.jpg`;
+    const sharedUrl = `https://cdn.vixrex.com/${r2Key}`;
+    const mock = createAdminMock({
+      stores: [{ id: "s1", slug: "magaza", is_published: true, user_id: "u1", google_store_code: "VIXREX-00000001" }],
+      products: [
+        {
+          id: "p-del-1",
+          store_id: "s1",
+          slug: "silinen-urun",
+          image_urls: [sharedUrl],
+          variants: [
+            { id: "v1", options: { size: "S" }, imageUrls: [sharedUrl] },
+            { id: "v2", options: { size: "M" }, imageUrls: [sharedUrl] },
+          ],
+          metadata: { lunaInvoice: true },
+          is_visible: true,
+          fatura_kanit: { kaynakSayfa: "https://uretici.com/silinen" },
+        },
+      ],
+      listResult: [
+        {
+          id: "req-del-1",
+          tracking_code: "VXR-TLF-20261223-DEL001",
+          requester_name: "Marka Sahibi",
+          requester_role: "brand_owner",
+          requester_email: "hak@uretici.com",
+          requester_phone: "5551112233",
+          brand_name: "Uretici Marka",
+          ownership_proof: "Tescil no 888",
+          scope: "single_image",
+          target_url: sharedUrl,
+          target_domain: "uretici.com",
+          target_r2_key: r2Key,
+          good_faith_declared: true,
+          reporter_ip_hash: null,
+          status: "pending",
+          decision_note: null,
+          resolved_by_email: null,
+          affected_product_count: 0,
+          created_at: "2026-12-23T10:00:00.000Z",
+          resolved_at: null,
+        },
+      ],
+    });
+    const deleteMerchantMock = vi.fn(async () => ({ skipped: false, attempted: 2, deleted: 2 }));
+    const syncMerchantMock = vi.fn(async () => ({ attempted: 0, synced: 0 }));
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
+      syncStorePublishedCatalogToMerchant: syncMerchantMock,
+      deleteProductsFromGoogleMerchantFromEnv: deleteMerchantMock,
+    }));
+    const revalidatePathMock = vi.fn();
+    const revalidateTagMock = vi.fn();
+    vi.doMock("next/cache", () => ({
+      revalidatePath: revalidatePathMock,
+      revalidateTag: revalidateTagMock,
+    }));
+
+    process.env.R2_ACCOUNT_ID = "hesap1";
+    process.env.R2_ACCESS_KEY_ID = "ak";
+    process.env.R2_SECRET_ACCESS_KEY = "sk";
+    process.env.R2_BUCKET_NAME = "kova";
+    process.env.R2_PUBLIC_URL = "https://cdn.vixrex.com";
+    delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+
+    const fetcher = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    const { telifBasvurusuSonuclandir } = await import("@/lib/telifKalkani");
+    const sonuc = await telifBasvurusuSonuclandir(
+      mock.admin as unknown as import("@supabase/supabase-js").SupabaseClient,
+      {
+        requestId: "req-del-1",
+        karar: "approved",
+        yoneticiEposta: "xpodiumyours@gmail.com",
+        fetcher,
+      },
+    );
+
+    expect(sonuc.durum).toBe("approved");
+    expect(mock.products[0].is_visible).toBe(false);
+    expect(revalidatePathMock).toHaveBeenCalledWith("/v/magaza");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/v/magaza/urun/silinen-urun");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/sitemap.xml");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/sitemap-yerel.xml");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/llms-full.txt");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/feeds/merchant.xml");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/feeds/products.json");
+    expect(revalidateTagMock).toHaveBeenCalledWith("public-product-feed", { expire: 0 });
+    expect(revalidateTagMock).toHaveBeenCalledWith("store-magaza", { expire: 0 });
+    expect(revalidateTagMock).toHaveBeenCalledWith("products-magaza", { expire: 0 });
+    expect(revalidateTagMock).toHaveBeenCalledWith("product-magaza-silinen-urun", { expire: 0 });
+    expect(deleteMerchantMock).toHaveBeenCalledTimes(1);
+    expect(deleteMerchantMock).toHaveBeenCalledWith({
+      store: { id: "s1", google_store_code: "VIXREX-00000001" },
+      products: [
+        {
+          id: "p-del-1",
+          storeId: "s1",
+          variants: [
+            { id: "v1", options: { size: "S" }, imageUrls: [] },
+            { id: "v2", options: { size: "M" }, imageUrls: [] },
+          ],
+          metadata: { lunaInvoice: true },
+        },
+      ],
+    });
+  });
+
+  it("deleteProductsFromGoogleMerchantFromEnv env yoksa sessizce skipped doner, aktifse 404 dahil DELETE yapar", async () => {
+    vi.doUnmock("@/lib/googleMerchantLocalInventory");
+    vi.resetModules();
+    const {
+      deleteProductsFromGoogleMerchantFromEnv,
+      encodeMerchantProductIdBase64Url,
+    } = await import("@/lib/googleMerchantLocalInventory");
+
+    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const bosSonuc = await deleteProductsFromGoogleMerchantFromEnv({
+      store: { id: "aabbccdd-1111-4222-8333-444455556666" },
+      products: [{ id: "prod-1" }],
+      env: {} as NodeJS.ProcessEnv,
+    });
+    expect(bosSonuc).toEqual({ skipped: true, attempted: 0, deleted: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const silmeSonuc = await deleteProductsFromGoogleMerchantFromEnv({
+      store: { id: "aabbccdd-1111-4222-8333-444455556666", google_store_code: "VIXREX-AABBCCDD" },
+      products: [
+        {
+          id: "prod-1",
+          variants: [
+            { id: "v1", options: { size: "S" } },
+            { id: "v2", options: { size: "M" } },
+          ],
+        },
+      ],
+      env: {
+        GOOGLE_MERCHANT_ACCESS_TOKEN: "test-token",
+        GOOGLE_MERCHANT_ACCOUNT_ID: "123456",
+        GOOGLE_MERCHANT_DATA_SOURCE: "accounts/123456/dataSources/999",
+      } as unknown as NodeJS.ProcessEnv,
+    });
+
+    expect(silmeSonuc).toEqual({ skipped: false, attempted: 2, deleted: 2 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [ilkUrl, ilkInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(ilkInit.method).toBe("DELETE");
+    expect(ilkInit.signal).toBeDefined();
+    expect(ilkUrl).toContain(
+      `https://merchantapi.googleapis.com/products/v1/accounts/123456/productInputs/${encodeMerchantProductIdBase64Url("tr~TR~VIXREX-AABBCCDD-prod-1-v1")}`,
+    );
+  });
+
+  it("telif-bildirimi, legal/terms yedegi ve privacy sayfasi guncel sure ve kaynak kaydi metnini render eder", async () => {
+    const React = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    vi.doMock("next/navigation", () => ({
+      notFound: vi.fn(),
+    }));
+    vi.doMock("@/components/legal/TelifBildirimiClient", () => ({
+      TelifBildirimiClient: () => React.createElement("div", { "data-testid": "telif-form" }),
+    }));
+    vi.doMock("@/lib/supabase", () => ({
+      supabase: {
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+            in: () => ({
+              eq: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      },
+    }));
+
+    const { default: TelifBildirimiPage } = await import("@/app/(site)/telif-bildirimi/page");
+    const { default: LegalTypePage } = await import("@/app/legal/[type]/page");
+    const { default: PrivacyPage } = await import("@/app/privacy/page");
+
+    const telifHtml = renderToStaticMarkup(React.createElement(TelifBildirimiPage));
+    expect(telifHtml).toContain("en geç 48 saat");
+    expect(telifHtml).not.toContain("48 saat / 3 gün");
+    expect(telifHtml).toContain("kaynak kayıtlarıyla eşleştirilerek sonuçlandırılır");
+
+    const termsHtml = renderToStaticMarkup(
+      await LegalTypePage({ params: Promise.resolve({ type: "terms" }) }),
+    );
+    expect(termsHtml).toContain("11. Telif ve Katalog Görseli Uyar-Kaldır Bildirimi");
+    expect(termsHtml).toContain("en geç 48 saat");
+    expect(termsHtml).toContain("Sürüm: terms-2026-12-23");
+    expect(termsHtml).not.toContain("17. Telif");
+    expect(termsHtml).not.toContain("48 saat / 3 gün");
+
+    const privacyHtml = renderToStaticMarkup(React.createElement(PrivacyPage));
+    expect(privacyHtml).toContain(
+      "yalnızca görselin alındığı açık kaynak sayfa adresi, alan adı ve kayıt zamanı sistem kaydı olarak tutulur",
+    );
+  });
+
+  it("variants null, skaler ve bozuk elemanli oldugunda ve fatura_kanit null iken kaldirma cokmeden calisir", async () => {
+    const hash = "777777777777777777777777";
+    const r2Key = `_shared/products/fatura/u-${hash}.jpg`;
+    const sharedUrl = `https://cdn.vixrex.com/${r2Key}`;
+    const mock = createAdminMock({
+      stores: [{ id: "s1", slug: "magaza", is_published: true, user_id: "u1" }],
+      products: [
+        {
+          id: "p-null-var",
+          store_id: "s1",
+          slug: "null-var",
+          image_urls: [sharedUrl],
+          variants: null,
+          is_visible: true,
+          fatura_kanit: null,
+        },
+        {
+          id: "p-scalar-var",
+          store_id: "s1",
+          slug: "scalar-var",
+          image_urls: [sharedUrl],
+          variants: "bozuk",
+          is_visible: true,
+          fatura_kanit: { kaynakSayfa: "https://uretici.com/scalar" },
+        },
+        {
+          id: "p-malformed-var",
+          store_id: "s1",
+          slug: "malformed-var",
+          image_urls: [sharedUrl],
+          variants: [null, { imageUrls: 123 }],
+          is_visible: true,
+          fatura_kanit: { kaynakSayfa: "https://uretici.com/malformed" },
+        },
+      ],
+      listResult: [
+        {
+          id: "req-neg-var",
+          tracking_code: "VXR-TLF-20261223-NEG001",
+          requester_name: "Marka Sahibi",
+          requester_role: "brand_owner",
+          requester_email: "hak@uretici.com",
+          requester_phone: "5551112233",
+          brand_name: "Uretici Marka",
+          ownership_proof: "Tescil no 555",
+          scope: "single_image",
+          target_url: sharedUrl,
+          target_domain: "uretici.com",
+          target_r2_key: r2Key,
+          good_faith_declared: true,
+          reporter_ip_hash: null,
+          status: "pending",
+          decision_note: null,
+          resolved_by_email: null,
+          affected_product_count: 0,
+          created_at: "2026-12-23T10:00:00.000Z",
+          resolved_at: null,
+        },
+      ],
+    });
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
+      syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
+    }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+
+    process.env.R2_ACCOUNT_ID = "hesap1";
+    process.env.R2_ACCESS_KEY_ID = "ak";
+    process.env.R2_SECRET_ACCESS_KEY = "sk";
+    process.env.R2_BUCKET_NAME = "kova";
+    process.env.R2_PUBLIC_URL = "https://cdn.vixrex.com";
+    delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+
+    const fetcher = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    const { telifBasvurusuSonuclandir } = await import("@/lib/telifKalkani");
+    const sonuc = await telifBasvurusuSonuclandir(
+      mock.admin as unknown as import("@supabase/supabase-js").SupabaseClient,
+      {
+        requestId: "req-neg-var",
+        karar: "approved",
+        yoneticiEposta: "xpodiumyours@gmail.com",
+        fetcher,
+      },
+    );
+
+    expect(sonuc.durum).toBe("approved");
+    expect(sonuc.affectedProductCount).toBe(3);
+    for (const urun of mock.products) {
+      expect(urun.image_urls).toEqual([]);
+      expect(urun.is_visible).toBe(false);
+    }
+    expect(mock.products[0].variants).toBeNull();
+    expect(mock.products[1].variants).toBe("bozuk");
+    expect(mock.products[2].variants).toEqual([null, { imageUrls: 123 }]);
+    const nullKanit = mock.products[0].fatura_kanit as Record<string, unknown>;
+    expect(nullKanit.gorselDurumu).toBe("gorsel-yok");
+    expect((nullKanit.telifKaldirma as Record<string, unknown>).takipKodu).toBe("VXR-TLF-20261223-NEG001");
+  });
+
+  it("R2 gorseli yalniz variants[0].imageUrls icindeyken basvuru target_r2_key bulur ve sonuclandirma varyanttan temizler", async () => {
+    const hash = "888888888888888888888888";
+    const r2Key = `_shared/products/fatura/u-${hash}.jpg`;
+    const sharedUrl = `https://cdn.vixrex.com/${r2Key}`;
+    const esnafFoto = "https://cdn.vixrex.com/magaza/urunler/esnaf-ana.jpg";
+    const mock = createAdminMock({
+      stores: [{ id: "s1", slug: "magaza", is_published: true, user_id: "u1" }],
+      products: [
+        {
+          id: "p-only-var",
+          store_id: "s1",
+          slug: "urun-varyant-tek",
+          image_urls: [esnafFoto],
+          variants: [
+            { id: "v1", options: { color: "Siyah" }, imageUrls: [sharedUrl] },
+          ],
+          is_visible: true,
+          fatura_kanit: {
+            kaynakSayfa: "https://uretici.com/urun-varyant-tek",
+            gorselKaynaklari: [
+              {
+                depoUrl: sharedUrl,
+                kaynakGorsel: "https://uretici.com/siyah.jpg",
+                kaynakSayfa: "https://uretici.com/urun-varyant-tek",
+              },
+            ],
+          },
+        },
+      ],
+    });
+    vi.doMock("@/lib/googleMerchantLocalInventory", () => ({
+      syncStorePublishedCatalogToMerchant: vi.fn(async () => ({ attempted: 0, synced: 0 })),
+      deleteProductsFromGoogleMerchantFromEnv: vi.fn(async () => ({ skipped: true, attempted: 0, deleted: 0 })),
+    }));
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+
+    process.env.R2_ACCOUNT_ID = "hesap1";
+    process.env.R2_ACCESS_KEY_ID = "ak";
+    process.env.R2_SECRET_ACCESS_KEY = "sk";
+    process.env.R2_BUCKET_NAME = "kova";
+    process.env.R2_PUBLIC_URL = "https://cdn.vixrex.com";
+    delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+
+    const { telifBasvurusuOlustur, telifBasvurusuSonuclandir } = await import("@/lib/telifKalkani");
+    const olusan = await telifBasvurusuOlustur(
+      mock.admin as unknown as import("@supabase/supabase-js").SupabaseClient,
+      {
+        requesterName: "Marka Sahibi",
+        requesterRole: "brand_owner",
+        requesterEmail: "hak@uretici.com",
+        requesterPhone: "5551112233",
+        brandName: "Uretici Marka",
+        ownershipProof: "Tescil no 321",
+        scope: "single_image",
+        targetUrl: "https://vixrex.com/v/magaza/urun/urun-varyant-tek",
+        goodFaithDeclared: true,
+      },
+    );
+
+    expect(mock.inserts.length).toBe(1);
+    expect(mock.inserts[0].payload.target_r2_key).toBe(r2Key);
+    expect(olusan.target_r2_key).toBe(r2Key);
+
+    const bekleyenMock = createAdminMock({
+      stores: mock.stores,
+      products: mock.products,
+      listResult: [
+        {
+          ...(mock.inserts[0].payload as Record<string, unknown>),
+          id: "req-only-var",
+        },
+      ],
+    });
+    const fetcher = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    const sonuc = await telifBasvurusuSonuclandir(
+      bekleyenMock.admin as unknown as import("@supabase/supabase-js").SupabaseClient,
+      {
+        requestId: "req-only-var",
+        karar: "approved",
+        yoneticiEposta: "xpodiumyours@gmail.com",
+        fetcher,
+      },
+    );
+
+    expect(sonuc.durum).toBe("approved");
+    expect(sonuc.affectedProductCount).toBe(1);
+    expect(bekleyenMock.products[0].image_urls).toEqual([esnafFoto]);
+    expect(bekleyenMock.products[0].is_visible).toBe(true);
+    expect(bekleyenMock.products[0].variants).toEqual([
+      { id: "v1", options: { color: "Siyah" }, imageUrls: [] },
+    ]);
+    expect((bekleyenMock.products[0].fatura_kanit as Record<string, unknown>).gorselKaynaklari).toEqual([]);
+  });
+
+  it("Google Merchant DELETE HTTP 500 ve ag hatasi firlattiginda fail-soft calisir ve telif kaldirma akisini cokertmez", async () => {
+    vi.doUnmock("@/lib/googleMerchantLocalInventory");
+    vi.resetModules();
+
+    const fetch500 = vi.fn(async () => new Response("server error", { status: 500 }));
+    vi.stubGlobal("fetch", fetch500);
+    const { deleteProductsFromGoogleMerchantFromEnv } = await import("@/lib/googleMerchantLocalInventory");
+
+    const env = {
+      GOOGLE_MERCHANT_ACCESS_TOKEN: "test-token",
+      GOOGLE_MERCHANT_ACCOUNT_ID: "123456",
+      GOOGLE_MERCHANT_DATA_SOURCE: "accounts/123456/dataSources/999",
+    } as unknown as NodeJS.ProcessEnv;
+
+    const sonuc500 = await deleteProductsFromGoogleMerchantFromEnv({
+      store: { id: "aabbccdd-1111-4222-8333-444455556666" },
+      products: [{ id: "prod-500" }],
+      env,
+    });
+    expect(sonuc500).toEqual({ skipped: false, attempted: 1, deleted: 0 });
+
+    const fetchAgHatasi = vi.fn(() => Promise.reject(new Error("network")));
+    vi.stubGlobal("fetch", fetchAgHatasi);
+
+    const sonucAg = await deleteProductsFromGoogleMerchantFromEnv({
+      store: { id: "aabbccdd-1111-4222-8333-444455556666" },
+      products: [{ id: "prod-net" }],
+      env,
+    });
+    expect(sonucAg).toEqual({ skipped: false, attempted: 1, deleted: 0 });
+
+    const hash = "999999999999999999999999";
+    const r2Key = `_shared/products/fatura/u-${hash}.jpg`;
+    const sharedUrl = `https://cdn.vixrex.com/${r2Key}`;
+    const mock = createAdminMock({
+      stores: [{ id: "s1", slug: "magaza", is_published: true, user_id: "u1" }],
+      products: [
+        {
+          id: "p-fail-soft",
+          store_id: "s1",
+          slug: "fail-soft-urun",
+          image_urls: [sharedUrl],
+          variants: [],
+          metadata: {},
+          is_visible: true,
+          fatura_kanit: { kaynakSayfa: "https://uretici.com/fail-soft" },
+        },
+      ],
+      listResult: [
+        {
+          id: "req-fail-soft",
+          tracking_code: "VXR-TLF-20261223-FS001",
+          requester_name: "Marka Sahibi",
+          requester_role: "brand_owner",
+          requester_email: "hak@uretici.com",
+          requester_phone: "5551112233",
+          brand_name: "Uretici Marka",
+          ownership_proof: "Tescil no 111",
+          scope: "single_image",
+          target_url: sharedUrl,
+          target_domain: "uretici.com",
+          target_r2_key: r2Key,
+          good_faith_declared: true,
+          reporter_ip_hash: null,
+          status: "pending",
+          decision_note: null,
+          resolved_by_email: null,
+          affected_product_count: 0,
+          created_at: "2026-12-23T10:00:00.000Z",
+          resolved_at: null,
+        },
+      ],
+    });
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+    process.env.GOOGLE_MERCHANT_ACCESS_TOKEN = "test-token";
+    process.env.GOOGLE_MERCHANT_ACCOUNT_ID = "123456";
+    process.env.GOOGLE_MERCHANT_DATA_SOURCE = "accounts/123456/dataSources/999";
+    process.env.R2_ACCOUNT_ID = "hesap1";
+    process.env.R2_ACCESS_KEY_ID = "ak";
+    process.env.R2_SECRET_ACCESS_KEY = "sk";
+    process.env.R2_BUCKET_NAME = "kova";
+    process.env.R2_PUBLIC_URL = "https://cdn.vixrex.com";
+    delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+
+    const r2Fetcher = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    const { telifBasvurusuSonuclandir } = await import("@/lib/telifKalkani");
+    const akisSonucu = await telifBasvurusuSonuclandir(
+      mock.admin as unknown as import("@supabase/supabase-js").SupabaseClient,
+      {
+        requestId: "req-fail-soft",
+        karar: "approved",
+        yoneticiEposta: "xpodiumyours@gmail.com",
+        fetcher: r2Fetcher,
+      },
+    );
+
+    expect(akisSonucu.durum).toBe("approved");
+    expect(akisSonucu.affectedProductCount).toBe(1);
+    expect(mock.products[0].is_visible).toBe(false);
   });
 
 });
