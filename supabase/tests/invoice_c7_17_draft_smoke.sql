@@ -64,15 +64,13 @@ BEGIN
  IF v_result->>'success' <> 'true' THEN RAISE EXCEPTION 'JOB_FAILED %',v_result; END IF;
  v_job := (v_result->>'id')::uuid;
  SELECT id INTO v_line FROM public.invoice_job_lines WHERE job_id=v_job AND line_index=0;
+ PERFORM public.save_invoice_owner_state(v_store,v_job,jsonb_build_array(jsonb_build_object('satirSirasi',0,'sahipDurumu',jsonb_build_object('satisFiyati','149.90','stok','3','stokOnaylandi',true,'onayli',true,'esnafGorselleri',jsonb_build_array(v_dizin)))));
  v_result := public.save_invoice_product(v_store,'c7-foto-token',v_line,
   jsonb_build_object('name','Fatura TEST foto ürün','priceText','149,90 TL','priceAmount',149.90,'stockQuantity',3,'stockStatus','Mevcut',
    'imageUrls','[]'::jsonb,'metadata','{}'::jsonb,'variants','[]'::jsonb),
-  '{}'::jsonb,42.00);
+  jsonb_build_object('esnafOnayladi',true,'stokOnaylandi',true),42.00);
  IF v_result->>'success' <> 'true' THEN RAISE EXCEPTION 'DRAFT_FAILED %',v_result; END IF;
  v_product := (v_result->>'id')::uuid;
- UPDATE public.invoice_job_lines
-    SET owner_state = jsonb_build_object('satisFiyati','149.90','stok','3','onayli',true,'esnafGorselleri',jsonb_build_array(v_dizin))
-  WHERE id = v_line;
  UPDATE public.products
     SET fatura_kanit = fatura_kanit || jsonb_build_object('esnafOnayladi',true,'oncekiStokToplami',0),
         stock_quantity = 3
