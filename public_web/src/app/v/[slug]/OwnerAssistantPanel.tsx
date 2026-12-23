@@ -100,6 +100,45 @@ export function useZamanliSayfaYenile(router: { refresh: () => void }) {
   }, [router]);
 }
 
+export function hesaplaMobilAsistanPeekDurumu(girdi: {
+  masaustu: boolean;
+  genisEkran: boolean;
+  mobilTamAcik: boolean;
+  haritaAcik: boolean;
+  disOnayAcik: boolean;
+  seciliAlanTipi?: string | null;
+  hazirYukleniyor: boolean;
+  hazirGorselSayisi: number;
+}): { gorselGaleriAcik: boolean; mobilKompaktOdak: boolean; mobilPeekModu: boolean } {
+  const gorselGaleriAcik =
+    girdi.seciliAlanTipi === "gorsel" && (girdi.hazirYukleniyor || girdi.hazirGorselSayisi > 0);
+  const mobilKompaktOdak =
+    !girdi.masaustu &&
+    !girdi.genisEkran &&
+    !girdi.mobilTamAcik &&
+    !girdi.haritaAcik &&
+    !girdi.disOnayAcik;
+  const mobilPeekModu = mobilKompaktOdak && !gorselGaleriAcik;
+  return { gorselGaleriAcik, mobilKompaktOdak, mobilPeekModu };
+}
+
+export function cozMobilAsistanKapatEylemi(girdi: {
+  masaustu: boolean;
+  gorselGaleriAcik: boolean;
+  mobilTamAcik: boolean;
+  haritaAcik: boolean;
+  disOnayAcik: boolean;
+}): "yok" | "yalniz_galeri_kapat" | "tam_gorunumu_daralt" | "paneli_kapat" {
+  if (girdi.masaustu) return "yok";
+  if (girdi.gorselGaleriAcik && !girdi.mobilTamAcik && !girdi.haritaAcik && !girdi.disOnayAcik) {
+    return "yalniz_galeri_kapat";
+  }
+  if (girdi.mobilTamAcik || girdi.haritaAcik || girdi.disOnayAcik) {
+    return "tam_gorunumu_daralt";
+  }
+  return "paneli_kapat";
+}
+
 interface Props {
   slug: string;
   /** Vitrin bir hesaba bağlı değil — cihaz belleğinde duruyor. Uyarı şeridi
@@ -219,8 +258,6 @@ export default function OwnerAssistantPanel({
     mobilGecmisAcik,
   });
   const mobilPanelAcik = !masaustu && (mobilGecmisAcik || haritaAcik);
-  const mobilPeekModu =
-    !masaustu && !genisEkran && !mobilTamAcik && !haritaAcik && !disOnayAcik;
   const peekMesajSiniri =
     yayinBilgiAcilsin && !(initialDbMessages && initialDbMessages.length > 0) ? 2 : 1;
 
@@ -394,6 +431,17 @@ export default function OwnerAssistantPanel({
     alanSec,
     taslakUrunSayisi,
     urunler,
+  });
+
+  const { gorselGaleriAcik, mobilKompaktOdak, mobilPeekModu } = hesaplaMobilAsistanPeekDurumu({
+    masaustu,
+    genisEkran,
+    mobilTamAcik,
+    haritaAcik,
+    disOnayAcik,
+    seciliAlanTipi: seciliAlan?.tip ?? null,
+    hazirYukleniyor: actions.hazirYukleniyor,
+    hazirGorselSayisi: actions.hazirGorseller.length,
   });
 
   const fieldRestore = useFieldRestore({
@@ -1016,7 +1064,7 @@ export default function OwnerAssistantPanel({
   }, [handleGoogleIsletmePush]);
 
   const gosterilenMesajlar =
-    mobilPeekModu && mesajlar.length > peekMesajSiniri ? mesajlar.slice(-1) : mesajlar;
+    mobilKompaktOdak && mesajlar.length > peekMesajSiniri ? mesajlar.slice(-1) : mesajlar;
   const gizliMesajSayisi = mesajlar.length - gosterilenMesajlar.length;
 
   return (
@@ -1123,6 +1171,7 @@ export default function OwnerAssistantPanel({
         <div
           data-vixrex-mobile-details={haritaAcik ? "true" : "false"}
           data-vixrex-mobile-peek={mobilPeekModu ? "true" : "false"}
+          data-vixrex-mobile-image-picker={gorselGaleriAcik ? "true" : "false"}
           className="vixrex-owner-assistant-shell fixed inset-x-3 bottom-24 z-[75] flex max-h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0B1120] shadow-2xl lg:bg-[#0E1729] sm:inset-x-auto sm:inset-y-auto sm:top-9 sm:bottom-5 sm:right-5 sm:max-h-none sm:w-[460px] lg:bottom-0 lg:right-0 lg:top-[var(--owner-bar-h)] lg:w-[var(--owner-rail-w)] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:shadow-none"
         >
           {/* 2026-09-03 (Casper'ın onayladığı "C" tasarımına sadakat, ikinci
@@ -1169,16 +1218,27 @@ export default function OwnerAssistantPanel({
                   : "Vitrinin yayındaki hâliyle aynı.",
             }}
             onKapat={() => {
-              if (masaustu) {
+              const eylem = cozMobilAsistanKapatEylemi({
+                masaustu,
+                gorselGaleriAcik,
+                mobilTamAcik,
+                haritaAcik,
+                disOnayAcik,
+              });
+              if (eylem === "yok") return;
+              if (eylem === "yalniz_galeri_kapat") {
+                actions.hazirGorselleriKapat();
                 return;
-              } else if (mobilTamAcik || haritaAcik || disOnayAcik) {
+              }
+              if (eylem === "tam_gorunumu_daralt") {
                 setMobilTamAcik(false);
                 setHaritaAcik(false);
                 setDisOnayAcik(false);
-              } else {
-                setHaritaAcik(false);
-                setMobilGecmisAcik(false);
+                actions.hazirGorselleriKapat();
+                return;
               }
+              setHaritaAcik(false);
+              setMobilGecmisAcik(false);
             }}
           />
 
@@ -1220,7 +1280,7 @@ export default function OwnerAssistantPanel({
               </p>
             ) : null}
 
-            {!mobilPeekModu && !masaustu ? (
+            {!mobilKompaktOdak && !masaustu ? (
               <button
                 type="button"
                 onClick={() => setHaritaAcik((onceki) => !onceki)}
@@ -1234,7 +1294,7 @@ export default function OwnerAssistantPanel({
               </button>
             ) : null}
 
-            {!mobilPeekModu && (!masaustu || masaustuSekme === "alanlar") ? (
+            {!mobilKompaktOdak && (!masaustu || masaustuSekme === "alanlar") ? (
               <Link
                 href="/app/urunler?fatura=1"
                 className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#147DFF]/35 bg-[#10233D] px-3 py-2 text-left text-[11px] font-bold text-slate-100 transition hover:border-[#147DFF]/65 hover:bg-[#142C4C]"
@@ -1246,7 +1306,7 @@ export default function OwnerAssistantPanel({
               </Link>
             ) : null}
 
-            {!mobilPeekModu && (!masaustu || masaustuSekme === "alanlar") ? (
+            {!mobilKompaktOdak && (!masaustu || masaustuSekme === "alanlar") ? (
               <button
                 type="button"
                 onClick={() => void handleGoogleIsletmePush()}
@@ -1445,7 +1505,7 @@ export default function OwnerAssistantPanel({
 
             {(!masaustu || masaustuSekme === "sohbet") ? (
               <>
-                {mobilPeekModu && gizliMesajSayisi > 0 ? (
+                {mobilKompaktOdak && gizliMesajSayisi > 0 ? (
                   <button
                     type="button"
                     onClick={() => setMobilTamAcik(true)}
@@ -1462,7 +1522,13 @@ export default function OwnerAssistantPanel({
           </div>
 
           {yuzey.panelKutusu ? (
-            <div className="shrink-0 border-t border-white/10 px-3 py-2 sm:py-2.5">
+            <div
+              className={
+                gorselGaleriAcik
+                  ? "shrink-0 max-h-[min(64dvh,460px)] overflow-y-auto border-t border-white/10 px-3 py-2 sm:max-h-none sm:overflow-visible sm:py-2.5"
+                  : "shrink-0 border-t border-white/10 px-3 py-2 sm:py-2.5"
+              }
+            >
               <FieldInputArea
                 compact
                 isPublished={isPublished}
@@ -1482,6 +1548,7 @@ export default function OwnerAssistantPanel({
                 gorselYukle={actions.gorselYukle}
                 hazirGorselleriAc={actions.hazirGorselleriAc}
                 hazirGorselSec={actions.hazirGorselSec}
+                hazirGorselleriKapat={actions.hazirGorselleriKapat}
                 gonder={async () => {
                   await actions.gonder();
                   setMobilTamAcik(false);

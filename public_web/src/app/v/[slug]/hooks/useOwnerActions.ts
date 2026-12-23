@@ -31,6 +31,114 @@ export interface HazirGorsel {
   title?: string | null;
 }
 
+export function cozAktifAlanHazirGorselleri<T>(
+  paket: { alanAnahtari: string; liste: T[] } | null,
+  aktifAlanAnahtari: string | null | undefined,
+): T[] {
+  return paket && aktifAlanAnahtari && paket.alanAnahtari === aktifAlanAnahtari ? paket.liste : [];
+}
+
+export interface HazirGorselKontrolDurumu {
+  istekNo: number;
+  abortController: AbortController | null;
+}
+
+export function hazirGorselleriIptalEt(
+  durum: HazirGorselKontrolDurumu,
+  setHazirGorselPaketi: (paket: { alanAnahtari: string; liste: HazirGorsel[] } | null) => void,
+  setHazirYuklenenAlan: (alan: string | null) => void,
+) {
+  durum.istekNo += 1;
+  durum.abortController?.abort();
+  durum.abortController = null;
+  setHazirGorselPaketi(null);
+  setHazirYuklenenAlan(null);
+}
+
+export async function hazirGorselleriYukle(girdi: {
+  durum: HazirGorselKontrolDurumu;
+  seciliAlan: VitrinField | null;
+  mevcutHazirGorseller: HazirGorsel[];
+  yerelTaslak: Record<string, unknown>;
+  urunler?: ReadonlyArray<{ category?: string | null; kategori?: string | null; name?: string | null }>;
+  mesajEkle: Deps["mesajEkle"];
+  setHazirGorselPaketi: (paket: { alanAnahtari: string; liste: HazirGorsel[] } | null) => void;
+  setHazirYuklenenAlan: (alan: string | null) => void;
+  fetcher?: typeof fetch;
+}) {
+  const {
+    durum,
+    seciliAlan,
+    mevcutHazirGorseller,
+    yerelTaslak,
+    urunler,
+    mesajEkle,
+    setHazirGorselPaketi,
+    setHazirYuklenenAlan,
+    fetcher = fetch,
+  } = girdi;
+
+  if (!seciliAlan || seciliAlan.tip !== "gorsel") return;
+
+  if (mevcutHazirGorseller.length > 0) {
+    setHazirGorselPaketi(null); // ikinci tıklamada kapanır
+    return;
+  }
+
+  durum.istekNo += 1;
+  const istekNo = durum.istekNo;
+  durum.abortController?.abort();
+  const controller = new AbortController();
+  durum.abortController = controller;
+
+  const hedefAnahtar = seciliAlan.anahtar;
+  setHazirYuklenenAlan(hedefAnahtar);
+  try {
+    const profil = resolveVitrinProfile(
+      (yerelTaslak.kategori as string) ?? null,
+      (yerelTaslak.business_type as string) ?? null
+    );
+    const profilId = hazirKapakProfilId(yerelTaslak, urunler);
+    const secilenProfil = profilId === profil.id ? profil : resolveVitrinProfile(profilId, profilId);
+    const yanit = await fetcher(
+      `/api/category-images?category=${encodeURIComponent(secilenProfil.id)}`,
+      { signal: controller.signal }
+    );
+    if (!yanit.ok) throw new Error("category_images_http_error");
+    const govde = await yanit.json();
+
+    if (istekNo !== durum.istekNo || controller.signal.aborted) return;
+
+    const tur = GORSEL_TURU[hedefAnahtar] ?? "gallery";
+    const liste: HazirGorsel[] = govde?.images?.[tur] ?? [];
+
+    if (liste.length === 0) {
+      mesajEkle(
+        "asistan",
+        `${secilenProfil.label} kategorisi için hazır görsel bulunamadı. Kendi fotoğrafını yükleyebilirsin.`
+      );
+      return;
+    }
+    setHazirGorselPaketi({ alanAnahtari: hedefAnahtar, liste });
+  } catch (err) {
+    if (
+      istekNo !== durum.istekNo ||
+      controller.signal.aborted ||
+      (err instanceof Error && err.name === "AbortError")
+    ) {
+      return;
+    }
+    mesajEkle("asistan", "Hazır görseller getirilemedi. Tekrar dene.");
+  } finally {
+    if (durum.abortController === controller) {
+      durum.abortController = null;
+    }
+    if (istekNo === durum.istekNo) {
+      setHazirYuklenenAlan(null);
+    }
+  }
+}
+
 export interface OwnerActionsHook {
   kaydediliyor: boolean;
   yayinlaniyor: boolean;
@@ -40,6 +148,7 @@ export interface OwnerActionsHook {
   gorselYukle: (dosya: File) => Promise<void>;
   hazirGorselleriAc: () => Promise<void>;
   hazirGorselSec: (url: string) => Promise<void>;
+  hazirGorselleriKapat: () => void;
   gonder: () => Promise<void>;
   alanAtla: () => Promise<void>;
   yayinla: () => Promise<void>;
@@ -363,15 +472,17 @@ export function useOwnerActions({
   const [yayinlaniyor, setYayinlaniyor] = useState(false);
   const [silmeOnayi, setSilmeOnayi] = useState(false);
   const [onayVeriliyor, setOnayVeriliyor] = useState(false);
-  const [hazirGorseller, setHazirGorseller] = useState<HazirGorsel[]>([]);
-  const [hazirYukleniyor, setHazirYukleniyor] = useState(false);
-
-  const _setHazirGorseller = useCallback(
-    (g: HazirGorsel[]) => {
-      setHazirGorseller(g);
-    },
-    []
-  );
+  const [hazirGorselPaketi, setHazirGorselPaketi] = useState<{
+    alanAnahtari: string;
+    liste: HazirGorsel[];
+  } | null>(null);
+  const [hazirYuklenenAlan, setHazirYuklenenAlan] = useState<string | null>(null);
+  const hazirGorselIstekRef = useRef<HazirGorselKontrolDurumu>({
+    istekNo: 0,
+    abortController: null,
+  });
+  const hazirGorseller = cozAktifAlanHazirGorselleri(hazirGorselPaketi, seciliAlan?.anahtar);
+  const hazirYukleniyor = Boolean(seciliAlan?.anahtar && hazirYuklenenAlan === seciliAlan.anahtar);
 
   // Görsel alanları: URL yazdırmak yerine dosya yükletiyoruz. Esnafın
   // elinde adres yok, telefonunda fotoğraf var.
@@ -439,47 +550,29 @@ export function useOwnerActions({
     [seciliAlan, slug, mesajEkle, setAlan, alanaGecVeyaBitir, router, yerelTaslak]
   );
 
+  const hazirGorselleriKapat = useCallback(() => {
+    hazirGorselleriIptalEt(
+      hazirGorselIstekRef.current,
+      setHazirGorselPaketi,
+      setHazirYuklenenAlan,
+    );
+  }, []);
+
   // Kategorinin hazır görsellerini getirir. Kategori anahtarı
   // vitrinProfile'dan çözülür — veritabanındaki category_key ile birebir
   // aynı (butik, kuafor, kafe_lokanta ...). 19 kategori × 10 görsel.
   const hazirGorselleriAc = useCallback(async () => {
-    if (!seciliAlan || seciliAlan.tip !== "gorsel") return;
-
-    if (hazirGorseller.length > 0) {
-      _setHazirGorseller([]); // ikinci tıklamada kapanır
-      return;
-    }
-
-    setHazirYukleniyor(true);
-    try {
-      const profil = resolveVitrinProfile(
-        (yerelTaslak.kategori as string) ?? null,
-        (yerelTaslak.business_type as string) ?? null
-      );
-      const profilId = hazirKapakProfilId(yerelTaslak, urunler);
-      const secilenProfil = profilId === profil.id ? profil : resolveVitrinProfile(profilId, profilId);
-      const yanit = await fetch(
-        `/api/category-images?category=${encodeURIComponent(secilenProfil.id)}`
-      );
-      const govde = await yanit.json();
-
-      const tur = GORSEL_TURU[seciliAlan.anahtar] ?? "gallery";
-      const liste: HazirGorsel[] = govde?.images?.[tur] ?? [];
-
-      if (liste.length === 0) {
-        mesajEkle(
-          "asistan",
-          `${secilenProfil.label} kategorisi için hazır görsel bulunamadı. Kendi fotoğrafını yükleyebilirsin.`
-        );
-        return;
-      }
-      _setHazirGorseller(liste);
-    } catch {
-      mesajEkle("asistan", "Hazır görseller getirilemedi. Tekrar dene.");
-    } finally {
-      setHazirYukleniyor(false);
-    }
-  }, [seciliAlan, hazirGorseller.length, yerelTaslak, urunler, mesajEkle, _setHazirGorseller]);
+    await hazirGorselleriYukle({
+      durum: hazirGorselIstekRef.current,
+      seciliAlan,
+      mevcutHazirGorseller: hazirGorseller,
+      yerelTaslak,
+      urunler,
+      mesajEkle,
+      setHazirGorselPaketi,
+      setHazirYuklenenAlan,
+    });
+  }, [seciliAlan, hazirGorseller, yerelTaslak, urunler, mesajEkle]);
 
   // Seçilen hazır görsel NORMAL alan kayıt yolundan geçer — yükleme
   // yolundan değil. Doğrulama ve yetki tek yerde kalır.
@@ -509,7 +602,7 @@ export function useOwnerActions({
         }
 
         mesajEkle("asistan", `${alan.etiket} güncellendi.`);
-        _setHazirGorseller([]);
+        hazirGorselleriKapat();
         setAlan(alan.kolon, url);
         const tazeTaslak = { ...yerelTaslak, [alan.kolon]: url };
         // Sayfa sunucuda çizildiği için yeni değer ancak yeniden
@@ -524,7 +617,7 @@ export function useOwnerActions({
         setKaydediliyor(false);
       }
     },
-    [seciliAlan, slug, mesajEkle, setAlan, alanaGecVeyaBitir, _setHazirGorseller, router, yerelTaslak]
+    [seciliAlan, slug, mesajEkle, hazirGorselleriKapat, setAlan, alanaGecVeyaBitir, router, yerelTaslak]
   );
 
   // Alan kayıt yolu — döngü kırıcı da buraya düşer. Hata mesajları SOHBETE
@@ -1053,6 +1146,7 @@ export function useOwnerActions({
     gorselYukle,
     hazirGorselleriAc,
     hazirGorselSec,
+    hazirGorselleriKapat,
     gonder,
     alanAtla,
     yayinla,

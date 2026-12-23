@@ -33,6 +33,7 @@ interface Props {
   gorselYukle: (dosya: File) => Promise<void>;
   hazirGorselleriAc: () => Promise<void>;
   hazirGorselSec: (url: string) => Promise<void>;
+  hazirGorselleriKapat?: () => void;
   gonder: () => Promise<void>;
   alanAtla: () => Promise<void>;
   canliyaDondur: () => Promise<void>;
@@ -62,6 +63,7 @@ export function FieldInputArea({
   gorselYukle,
   hazirGorselleriAc,
   hazirGorselSec,
+  hazirGorselleriKapat,
   gonder,
   alanAtla,
   canliyaDondur,
@@ -215,6 +217,8 @@ export function FieldInputArea({
             kaydediliyor={kaydediliyor}
             hazirGorselleriAc={hazirGorselleriAc}
             hazirGorselSec={hazirGorselSec}
+            alanAnahtari={seciliAlan?.anahtar}
+            hazirGorselleriKapat={hazirGorselleriKapat}
           />
         </div>
       ) : (
