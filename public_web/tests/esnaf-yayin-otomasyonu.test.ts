@@ -272,6 +272,56 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
     expect(mocks.vitrinYayinSonrasiSeoVeMerchantTetikle).not.toHaveBeenCalled();
   });
 
+  it("merchant senkronu hata verse de indexnow ve seo prizi durmaz, hata yapilandirilmis gunluge yazilir", async () => {
+    const hataGunlugu = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.syncStorePublishedCatalogToMerchant.mockRejectedValueOnce(
+      new Error("merchant down"),
+    );
+    const admin = adminKur({
+      store: {
+        id: "store-5",
+        slug: "magaza-5",
+        is_published: true,
+        is_demo: false,
+        district_name: "Ümraniye",
+        google_store_code: "VIXREX-5",
+      },
+      products: [
+        {
+          id: "p1",
+          slug: "corap",
+          name: "Çorap",
+          brand: "Penti",
+          source_type: "invoice",
+          fatura_kanit: { ok: true },
+          price_amount: 100,
+          price_text: "100",
+          currency: "TRY",
+          image_urls: ["x"],
+          stock_quantity: 1,
+          stock_status: "in_stock",
+        },
+      ],
+    });
+
+    await triggerEsnafKurumsalYayinOtomasyonu({
+      storeId: "store-5",
+      slug: "magaza-5",
+      triggerAiSeoPriz: true,
+      syncFullMerchantCatalog: true,
+      admin: admin as never,
+    });
+    await bekle();
+
+    expect(mocks.notifyIndexNowUrls).toHaveBeenCalledTimes(1);
+    expect(mocks.vitrinYayinSonrasiSeoVeMerchantTetikle).toHaveBeenCalledTimes(1);
+    expect(hataGunlugu).toHaveBeenCalledWith(
+      "[esnafYayinOtomasyonu] merchant senkron hatasi",
+      "merchant down",
+    );
+    hataGunlugu.mockRestore();
+  });
+
   it("ai seo priz kapaliysa kota koruyan tetikleyiciyi cagirmadan cache ve pingleri tamamlar", async () => {
     const admin = adminKur({
       store: {

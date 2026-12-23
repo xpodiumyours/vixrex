@@ -1,6 +1,6 @@
 # Vixrex platform ve bağlantı navigasyonu (Tek Adres Canlı Harita)
 
-> **Güncel bağlantı envanteri (`2026-12-17`), salt okunur tespit.** Temel kod tabanı: `0e1bf1ae`. Bu belge canlı fatura işleminin veya canlı Gemini kotalarının çalışma kanıtı değildir; yalnız kodda doğrulanan bağlantıları ve kuralları gösterir. Kurucunun aktif sohbet talimatı bu belgedeki tüm sınırlardan üstündür ([AGENTS.md](../AGENTS.md)). Makinece okunabilir eşlikçi: [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json).
+> **Güncel bağlantı envanteri (`2026-12-23`), salt okunur tespit.** Temel kod tabanı: `dde4c471` (`#1000`). Bu belge canlı fatura işleminin veya canlı Gemini kotalarının çalışma kanıtı değildir; yalnız kodda doğrulanan bağlantıları ve kuralları gösterir. Kurucunun aktif sohbet talimatı bu belgedeki tüm sınırlardan üstündür ([AGENTS.md](../AGENTS.md)). Makinece okunabilir eşlikçi: [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json).
 
 ---
 
@@ -26,6 +26,7 @@
 [3] TEK RESMÎ HAT: Google Gemini (@google/genai Interactions API)
      │  interactions.create (background: true) + yerleşik attempt-count-backoff retry
      │  system_instruction + google_search + url_context + max_output_tokens: 262144 Long Decode + continuation_token (en fazla 8 tur) + gemini-decision-1 logo kalkanı (Kural 38)
+     │  2 adımlı üretici site haritası (#977): ocr_marka -> robots.txt/sitemap.xml -> harita_eslestir -> yalnız engelsiz satırlara yedek_arama
      ▼
 [4] Kural 32 Ticari Sır Temizliği (4 Sütunlu Maskeleme)
      │  VKN/TCKN/IBAN/adres/fatura no/özel iskonto kazınır; alış fiyatı esnaf ekranında korunur
@@ -60,11 +61,60 @@
 | **8. Yayın Kapısı, Doğrudan Vitrin Düzenle ve Google Merchant Eşitlemesi** | `/api/fatura-yayinla` ve SQL `publish_invoice_product` RPC'si sahiplik, satış fiyatı ve esnaf onayını doğrular; yayınlanan ürünler vitrinde görünür, esnafı doğrudan `/v/[slug]?editor=1&fatura=1` (proxy ile `/sahip-vitrin/[slug]`) Vitrin Düzenle ekranına geçirir ve resmi Google Merchant API v1 yerel envanterine iletilir. | `public_web/src/app/api/fatura-yayinla/route.ts` · `public_web/src/lib/googleMerchantLocalInventory.ts` |
 | **9. Yayın Sonrası Sıfır-Şablon Otomatik Vitrin SEO, SSS, Rehber Yazısı ve İlçe-Marka Ağı** | 6 zorunlu sahiplik alanı (`isletmeAdi`, `kapakGorseli`, `whatsapp`, `adres`, `il`, `ilce`) tamamlanıp yayınlanan gerçek vitrinlerde `after()` arka plan görevinde `@google/genai` Interactions (`$0` web araması, ilçe tekrar-yasağı ve `previous_interaction_id` düzeltme turuyla) üzerinden mağaza rozeti, Google özeti, Hakkımızda, 4 yerel SSS (`FAQPage` JSON-LD), yerel rehber yazısı (`store_articles`) ve ürün SEO başlıkları üretilir; faturasız `"Vitrinimi Ürünlerime Göre Yenile"` (`/api/owner-seo-refresh`, `3/24s`, `store_working_drafts`) desteklenir, ilçe-marka yerel stok ağı yayınlanır ve `v/[slug]` saf ISR (`300 sn`) ile `/sahip-vitrin/[slug]` ayrılır (`#969`). | `public_web/src/lib/vitrinSeoPriz.ts` · `public_web/src/lib/blogAsistan.ts` · `public_web/src/app/api/owner-seo-refresh/route.ts` · `public_web/src/app/(site)/kesfet/yerel/[ilceSlug]/[markaSlug]/page.tsx` · `public_web/src/app/sitemap-yerel.xml/route.ts` |
 
+## Tamamlanan Kilometre Taşları (`#977`–`#1000`, temel `dde4c471`)
+
+| İş | Ne yaptı | Kod / kanıt |
+|---|---|---|
+| **`#977`** | 2 adımlı üretici site haritası hattı: marka OCR → `robots.txt`/`sitemap.xml` → harita eşleştirme; yalnız haritada çıkmayan engelsiz satırlara yedek arama. | `public_web/src/lib/faturaSiteHaritasi.ts` |
+| **`#979` / `#983` / `#1000`** | Üretici telif uyar-kaldır kalkanı: `/telif-bildirimi` + `/api/copyright-takedown`; **48 saatlik yasal süre**; kurucu onayında yalnız paylaşımlı fatura R2 görseli silinip kaynak engellenir; esnafın ürünü, fiyatı, stoğu ve kendi fotoğrafları korunur. `#1000` kullanım şartları 1–11 madde sırasını ve 48 saat tutarlılığını sabitledi. | `public_web/src/lib/telifKalkani.ts` |
+| **`#985`** | Çoklu sepet `2 Saat Rafta Ayırt` ile birleşti (`create_product_hold`, `v_expires_at := now() + interval '2 hours'`); işlem koşulları `/islem-rehberi` sayfasında. | `supabase/migrations/20261214140000_tek_kart_beden_birlestirme.sql` · `public_web/src/app/(site)/islem-rehberi/page.tsx` |
+| **`#993` / `#995`** | Kurucu Esnaf Tarifesi: `shared/fiyatlandirma.json` tek kaynak, 4 katman (`tanisma` → `pasif_kartvizit` 10 ürün, `esnaf_vitrin`, `buyuyen_magaza`, `pro_magaza`), ek fatura paketleri ve **4 AI maliyet kalkanı** (fatura adet/satır, asistan mesajı, blog yazısı, SEO yenileme); atomik kota iadesi ve kilitlenmezlik zirhı. | `shared/fiyatlandirma.json` · `public_web/src/lib/fiyatlandirma.ts` |
+| **`#997` / `#998`** | Mobil VixRex Asistan: kapak/görsel seçici modüler yerleşim; alan değişikliği canlı vitrine **`0ms` anlık senkron** (`vitrindeAnlikMetinYansit`) ile yansır. | `public_web/src/app/v/[slug]/hooks/useOwnerActions.ts` |
+| **`#999`** | Fatura ürün listesinde fotoğraflı hazır kartlar üstte, fotoğraf bekleyen taslaklar altta; resmî `@google/genai` sebebi gösterilir ve esnaf raf fotoğrafıyla yayın kapısı açılır. | `public_web/src/app/v/[slug]/ProductCatalog.tsx` |
+| **`#970`** | `46` vitrin alanı `21` kanonik alana indirildi. | `shared/vitrin_alanlari.json` |
+| **`#969`** | Herkese açık `/v/[slug]` saf ISR (`300 sn`); sahip düzenleme yüzeyi `/sahip-vitrin/[slug]`. | `public_web/src/app/v/[slug]/page.tsx` |
+
+---
+
+## 2026 Dijital İz Mimarisi (SEO · AEO · GEO · AIO · SXO)
+
+Hedef: her esnaf vitrinini işletmeye özel ürünleriyle tam teşekküllü kurumsal bir web sitesine dönüştürmek; üretici firmanın dijital izini de aynı altyapılarla güçlendirmek. Kargo ve online kasa/ödeme bilinçli ticari kararla kapsam dışıdır; hedef **sıcak fiziksel mağaza satışıdır** (`Açık Adres + Resmî Google Haritalar Yol Tarifi`, `2 Saat Rafta Ayırt`, `WhatsApp Stok/Beden Teyidi`).
+
+### Resmî Google kuralları (Aralık 2026, doğrulanmış)
+
+1. **AI Overviews / AI Mode** çekirdek arama sıralama ve kalite sistemleri üzerinedir; temel SEO geçerlidir. Google, AEO ve GEO etiketlerini ayrı mekanizma saymaz: "optimizing for generative AI search is optimizing for the search experience, and thus still SEO" (<https://developers.google.com/search/docs/appearance/ai-features>).
+2. **"How to be heard within the AI search conversation"** (1 Aralık 2026): benzersiz uzmanlık içeriği, çok kipli (görsel/video) arama, sosyal/video platformlarda bulunma, sohbetlere gerçekten katılma ve doğrudan bağlantılar (Favorites, Search profili, bağlı uygulamalar) (<https://developers.google.com/search/blog/2026/12/the-ai-search-conversation>).
+3. **`llms.txt`:** Google Arama resmî metni: "Google Search itself doesn't use them". Dosya zararsızdır ama sıralamaya etki etmez; Google için taranabilir HTML + `max-snippet:-1` + `max-image-preview:large` + Merchant Center + Google İşletme Profili esastır. `llms-full.txt` diğer AI botları için tamamlayıcı katmandır.
+4. **Merchant listing:** `Product` + `Offer`; `availability` değerlerinde `InStoreOnly` resmen desteklenir; `mpn` üretici parça numarasıdır; `brand`, `gtin*`, `sku` ürün kimliğini kurar (<https://developers.google.com/search/docs/appearance/structured-data/merchant-listing>).
+5. **Product variants:** `ProductGroup` + `hasVariant` + `variesBy` + `productGroupID`; her varyantın benzersiz kimliği (`sku`/`gtin`) zorunludur; marka grup düzeyinde verilebilir (<https://developers.google.com/search/docs/appearance/structured-data/product-variants>).
+6. **Yinelenen içerik / URL yapısı:** açıklayıcı, az parametreli URL; kopya içerik taranma kaynağını israf eder (<https://developers.google.com/search/docs/crawling-indexing/url-structure>).
+7. **FAQPage:** Haziran 2026'da FAQ zengin sonucu belgeleri kaldırıldı; yıldızlı FAQ zengin sonucu artık gösterilmiyor. Görünür `h2/h3` soru başlığı + ilk 2 satırda net yanıt kullanıcı ve AI özellikleri için değerlidir.
+8. **Görsel site haritası:** `image:image` / `image:loc` (<https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps>).
+9. **Merchant Center ücretsiz yerel ürün listelemeleri:** online checkout/ödeme seçeneği ve kargo bilgisi **zorunlu değildir**; fiziksel mağaza ve mağazada satın alma/teslim şarttır (<https://support.google.com/merchants/answer/3271956>).
+
+### Beş katman ve VixRex karşılığı
+
+Bu beş etiket VixRex'in planlama adlarıdır; Google'ın resmî taksonomisi değildir (Google Arama için AEO/GEO da SEO'dur).
+
+| Katman | Anlamı | VixRex'teki karşılığı |
+|---|---|---|
+| **SEO** | Klasik arama görünürlüğü | Taranabilir HTML, `Product`/`Offer`/`ProductGroup`, görsel site haritası, ISR `300 sn`, ilçe-marka yerel ağı |
+| **AEO** | Cevap motoru için netleşme | `h2/h3` soru başlığı + ilk 2 satırda yanıt; SSS; kartta "hangi ürün, hangi mağaza, hangi adres" tek bakışta |
+| **GEO** | Üretken motorlarda anılma | Özgün esnaf bağlamı (mahalle, raf, gerçek stok); kopya körlüğünü önleyen sayfa başına gerçek veri |
+| **AIO** | AI sistemlerine hazırlık | `llms.txt` gerçeği + `llms-full.txt` (diğer botlar), yapısal veri, `manufacturer`/`GTIN` varlık bağı, `max-snippet:-1`, `max-image-preview:large` |
+| **SXO** | Arama deneyimi optimizasyonu | `390/768/1280 px`, WCAG 2.2 `4.5:1`, `#147DFF`/`#050B1A`, hızlı yol tarifi, raf durumu, tek ana eylem |
+
+### Esnaf + üretici dijital izi
+
+- **Esnaf:** kendi mağazası, rafı, fiyatı ve açık adresiyle özgünleşir; üretici metnini kopyalamaz.
+- **Üretici:** doğrulanmış `manufacturer` + `GTIN`/`MPN` + `brand` varlık bağıyla güçlenir; Kural 32 ticari sırları esnaf vitrinine veya dış beslemeye sızmaz.
+- **Kanıt cümlesi:** üretici firmalara dijital izlerini bu altyapılarla, kopya körlüğüne düşmeden ve ticari sırları sızdırmadan güçlendirdiğimiz gösterilir.
+
 ---
 
 ## Güvenlik ve Hukuk Sınırları
 
-> **Not (`2026-12-17`):** Eski el yapımı kümeleme, yedek servis, el yapımı izin/barkod tabloları ve `/uretici-pilot` (`#971`) kurucu kararıyla tamamen sökülmüştür; fatura hattında `file_search` karışımı `Kural 38` ile yasaktır. Kurucunun aktif sohbet talimatı en üst kuraldır. Kod değişikliklerinde korunması gereken dar hukuki/güvenlik omurgaları şunlardır:
+> **Not (`2026-12-23`):** Eski el yapımı kümeleme, yedek servis, el yapımı izin/barkod tabloları ve `/uretici-pilot` (`#971`) kurucu kararıyla tamamen sökülmüştür; fatura hattında `file_search` karışımı `Kural 38` ile yasaktır. Kurucunun aktif sohbet talimatı en üst kuraldır. Kod değişikliklerinde korunması gereken dar hukuki/güvenlik omurgaları şunlardır:
 
 | Korunan Hukuki / Güvenlik Omurgası | Kapsam | Kural |
 |---|---|---|
@@ -105,6 +155,8 @@
 - `/api/articles/assistant` (`public_web/src/app/api/articles/assistant/route.ts`) — Mağaza yerel rehber/yazı konusu ve taslağı üretim ucu (`blogAsistan.ts`)
 - `/api/account/google-business-sync` (`public_web/src/app/api/account/google-business-sync/route.ts`) — Tek tık Google Business Profile API v1 ve Google Merchant API v1 yerel envanter eşitleme ucu
 - `/api/location/reverse-geocode` (`public_web/src/app/api/location/reverse-geocode/route.ts`) — Web ve Flutter için tek tık GPS ters coğrafi kodlama (OSM Nominatim sunucu vekili)
+- `/api/copyright-takedown` (`public_web/src/app/api/copyright-takedown/route.ts`) — Üretici telif uyar-kaldır başvurusu; 48 saatlik yasal süre, takip numarası ve kurucu onayıyla yalnız paylaşımlı R2 görselinin kaldırılması (`#979`, `#983`, `#1000`)
+- `/telif-bildirimi` (`public_web/src/app/(site)/telif-bildirimi/page.tsx`) — Hak sahibinin takip numaralı başvuru sayfası
 
 ---
 

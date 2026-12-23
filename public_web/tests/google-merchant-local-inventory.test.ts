@@ -9,6 +9,7 @@ import {
   listGoogleMerchantAccountsV1,
   resetMerchantAuthCacheForTests,
   resolveCanonicalMerchantStoreCode,
+  setMerchantRetryDelaysForTests,
   onboardAndSyncMerchantOnGoogleConnect,
   sanitizeMerchantAccountName,
   syncLocalProductToGoogleMerchantV1,
@@ -113,6 +114,53 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
       ok: false,
       reason: "KURAL32_SECRET_DETECTED",
     });
+  });
+
+  it("429 ve 503 yanitlarinda sinirli geri cekilme uygular, ikiden fazla tekrar yapmaz", async () => {
+    setMerchantRetryDelaysForTests(0);
+    const durumlar = [429, 503, 200];
+    let sira = 0;
+    const fetchMock = vi.fn(async () => {
+      const status = durumlar[Math.min(sira, durumlar.length - 1)]!;
+      sira += 1;
+      return new Response(JSON.stringify({ accounts: [] }), {
+        status,
+        headers: status === 429 ? { "retry-after": "0" } : {},
+      });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    expect(await listGoogleMerchantAccountsV1("test-token")).toEqual({
+      ok: true,
+      accounts: [],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    sira = 0;
+    const tukenenFetch = vi.fn(async () =>
+      new Response("busy", { status: 503, headers: { "retry-after": "0" } }),
+    );
+    globalThis.fetch = tukenenFetch as unknown as typeof fetch;
+    expect(await listGoogleMerchantAccountsV1("test-token")).toEqual({
+      ok: false,
+      status: 503,
+    });
+    expect(tukenenFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("zaman asimi ve ag hatasinda sessizce yutmez, yapilandirilmis hata durumu doner", async () => {
+    setMerchantRetryDelaysForTests(0);
+    const hataMock = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    globalThis.fetch = vi.fn(async () => {
+      throw new DOMException("zaman asimi", "TimeoutError");
+    }) as unknown as typeof fetch;
+
+    expect(await listGoogleMerchantAccountsV1("test-token")).toEqual({
+      ok: false,
+      status: 0,
+    });
+    expect(hataMock).toHaveBeenCalled();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 
   it("accounts/v1 kesfini, products/v1 ve base64url kodlu inventories/v1 uclarini sirasiyla cagirir", async () => {

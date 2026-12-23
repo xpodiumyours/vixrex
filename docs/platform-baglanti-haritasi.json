@@ -1,14 +1,14 @@
 {
   "schema_version": 3,
   "document_type": "vixrex_platform_connection_navigation",
-  "observed_on": "2026-12-17",
+  "observed_on": "2026-12-23",
   "founder_instruction_supremacy": true,
   "evidence_base": {
     "repository": "xpodiumyours/vixrex",
     "branch": "main",
-    "commit": "0e1bf1ae",
-    "short_commit": "0e1bf1ae",
-    "live_deployment_commit": "0e1bf1ae"
+    "commit": "dde4c471",
+    "short_commit": "dde4c471",
+    "live_deployment_commit": "dde4c471"
   },
   "safety": {
     "repository_is_public": true,
@@ -153,6 +153,52 @@
       "code": "supabase/migrations/20261214140000_tek_kart_beden_birlestirme.sql"
     },
     {
+      "id": "invoice_site_map",
+      "type": "code",
+      "name": "2 adımlı üretici site haritası (#977): robots.txt/sitemap.xml -> harita eşleştir -> yalnız engelsiz satırlara yedek arama",
+      "code": "public_web/src/lib/faturaSiteHaritasi.ts"
+    },
+    {
+      "id": "copyright_shield",
+      "type": "legal_and_code",
+      "name": "Üretici telif uyar-kaldır kalkanı (48 saat yasal süre, #979/#983/#1000)",
+      "code": "public_web/src/lib/telifKalkani.ts"
+    },
+    {
+      "id": "copyright_takedown_api",
+      "type": "api",
+      "name": "Telif uyar-kaldır başvurusu (/api/copyright-takedown, /telif-bildirimi)",
+      "code": "public_web/src/app/api/copyright-takedown/route.ts"
+    },
+    {
+      "id": "shelf_hold",
+      "type": "experience",
+      "name": "2 Saat Rafta Ayırt (#985) ve işlem rehberi (/islem-rehberi)",
+      "code": "public_web/src/components/VitrinCartDock.tsx"
+    },
+    {
+      "id": "pricing_source",
+      "type": "shared_contract",
+      "name": "Kurucu Esnaf Tarifesi tek kaynak (#993/#995)",
+      "code": "shared/fiyatlandirma.json",
+      "tiers": ["tanisma", "pasif_kartvizit", "esnaf_vitrin", "buyuyen_magaza", "pro_magaza"],
+      "ai_cost_shields": ["faturaAdet", "asistanMesaj", "blogYazisi", "seoYenileme"]
+    },
+    {
+      "id": "digital_footprint",
+      "type": "seo_architecture",
+      "name": "5 katmanlı esnaf + üretici dijital iz mimarisi (SEO · AEO · GEO · AIO · SXO)",
+      "layers": ["SEO", "AEO", "GEO", "AIO", "SXO"],
+      "official_google_note": "Google Search treats AEO/GEO as part of SEO; llms.txt is ignored by Google Search.",
+      "evidence": [
+        "public_web/src/lib/vitrinSeoPriz.ts",
+        "public_web/src/lib/blogAsistan.ts",
+        "public_web/src/lib/productStructuredData.ts",
+        "public_web/src/app/llms.txt/route.ts",
+        "public_web/src/app/llms-full.txt/route.ts"
+      ]
+    },
+    {
       "id": "consumer_vitrin",
       "type": "experience",
       "name": "Vixrex dijital vitrin (/v/[slug] ISR 300s) ve sahip çalışma yüzeyi (/sahip-vitrin/[slug])",
@@ -269,6 +315,36 @@
       "to": "consumer_vitrin",
       "relation": "serves_public_storefront_and_owner_editor",
       "evidence": "public_web/src/app/v/[slug]/ProductCatalog.tsx"
+    },
+    {
+      "from": "invoice_orchestrator",
+      "to": "invoice_site_map",
+      "relation": "two_step_manufacturer_site_map",
+      "evidence": "public_web/src/lib/faturaSiteHaritasi.ts"
+    },
+    {
+      "from": "copyright_takedown_api",
+      "to": "copyright_shield",
+      "relation": "48_hour_legal_takedown",
+      "evidence": "public_web/src/lib/telifKalkani.ts"
+    },
+    {
+      "from": "consumer_vitrin",
+      "to": "shelf_hold",
+      "relation": "two_hour_in_store_reservation",
+      "evidence": "supabase/migrations/20261214140000_tek_kart_beden_birlestirme.sql"
+    },
+    {
+      "from": "digital_footprint",
+      "to": "consumer_vitrin",
+      "relation": "seo_aeo_geo_aio_sxo_on_storefront",
+      "evidence": "public_web/src/lib/vitrinSeoPriz.ts"
+    },
+    {
+      "from": "pricing_source",
+      "to": "vercel_public",
+      "relation": "single_source_pricing_contract",
+      "evidence": "public_web/src/lib/fiyatlandirma.ts"
     }
   ],
   "credentials": [
