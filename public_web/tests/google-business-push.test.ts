@@ -141,6 +141,7 @@ import {
 } from "@/lib/googleMapsUrls";
 import OwnerAssistantPanel from "@/app/v/[slug]/OwnerAssistantPanel";
 import HesapBaglaPage from "@/app/hesap-bagla/page";
+import { GoogleOlcumKarti } from "@/app/v/[slug]/components/GoogleOlcumKarti";
 
 function resetReactHarness(
   mode: "passthrough" | "state-override",
@@ -1049,6 +1050,47 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
       shouldStartGbpOAuthRedirect({ gbpParam: null, hasProviderToken: false }),
     ).toBe(true);
   });
+  it("429 Retry-After yanitinda sinirli geri cekilmeyle tekrar dener, 503 tukenince durumu doner", async () => {
+    let deneme = 0;
+    globalThis.fetch = vi.fn(async () => {
+      deneme += 1;
+      if (deneme === 1) {
+        return new Response("rate", { status: 429, headers: { "retry-after": "0" } });
+      }
+      return new Response(JSON.stringify({ accounts: [{ name: "accounts/a1" }] }), {
+        status: 200,
+      });
+    }) as unknown as typeof fetch;
+
+    expect(await fetchPaginatedGbpAccounts("ya29.tok")).toEqual({
+      ok: true,
+      accounts: ["accounts/a1"],
+      partialErrorStatus: null,
+    });
+    expect(deneme).toBe(2);
+
+    let tukenen = 0;
+    globalThis.fetch = vi.fn(async () => {
+      tukenen += 1;
+      return new Response("busy", { status: 503, headers: { "retry-after": "0" } });
+    }) as unknown as typeof fetch;
+    expect(await fetchPaginatedGbpAccounts("ya29.tok")).toEqual({
+      ok: false,
+      status: 503,
+    });
+    expect(tukenen).toBe(3);
+  });
+
+  it("Google olcum karti veri yokken uydurma sayi basmaz, durust bos durum gosterir", () => {
+    resetReactHarness("state-override", { 1: true });
+    const html = renderToStaticMarkup(createElement(GoogleOlcumKarti));
+    expect(html).toContain(
+      "absolute left-0 top-9 z-40 w-64 max-w-[calc(100vw-2.5rem)]",
+    );
+    expect(html).toContain("Google ölçümü yok.");
+    expect(html).not.toContain("görüntüleme");
+  });
+
   it("nextPageToken ile 3'ten fazla hesabı ve çok sayfalı konumları tarar, ortak konumu tekilleştirir", async () => {
     const calledUrls: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -295,6 +295,28 @@ describe("maliyet-egress-bekcisi", { timeout: 120_000 }, () => {
     expect(result.stderr).toContain("AbortSignal.timeout");
   });
 
+  it("searchconsole.googleapis.com cagrisinda AbortSignal.timeout yoksa reddeder, varsa kabul eder", () => {
+    const eksikRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(eksikRoot, "src", "lib", "searchConsoleNoTimeout.ts"),
+      'export async function sorgula() { return fetch("https://searchconsole.googleapis.com/webmasters/v3/sites/x/searchAnalytics/query"); }\n',
+      "utf8",
+    );
+    const eksikSonuc = runGuard(eksikRoot);
+    expect(eksikSonuc.status).not.toBe(0);
+    expect(eksikSonuc.stderr).toContain("AbortSignal.timeout");
+
+    const tamRoot = createTempPublicWebCopy();
+    fs.writeFileSync(
+      path.join(tamRoot, "src", "lib", "searchConsoleTimeout.ts"),
+      'export async function sorgula() { return fetch("https://searchconsole.googleapis.com/webmasters/v3/sites/x/searchAnalytics/query", { signal: AbortSignal.timeout(8000) }); }\n',
+      "utf8",
+    );
+    const tamSonuc = runGuard(tamRoot);
+    expect(tamSonuc.status).toBe(0);
+    expect(tamSonuc.stdout).toContain("OK:");
+  });
+
   it("src/lib/invoiceScraper.ts icinde cheerio veya og:image kullanildiginda reddeder", () => {
     const tempRoot = createTempPublicWebCopy();
     fs.writeFileSync(

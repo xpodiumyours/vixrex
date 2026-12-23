@@ -20,6 +20,7 @@ const EXTERNAL_GOOGLE_BUSINESS_API_HOSTS = [
   "businessprofileperformance.googleapis.com",
   "mybusinessplaceactions.googleapis.com",
   "merchantapi.googleapis.com",
+  "searchconsole.googleapis.com",
 ];
 const ZOMBIE_RE = /\b(?:openrouter|OPENROUTER_[A-Z0-9_]*|invoice_provider_ready|faturaKumeleri|kumelereBol|faturaAlisveris|siteAdayiniKoru|useResmiGorselZemini|urunGorselZemini|kosePiksellerindenZeminRengiCoz|gorselZeminRenginiOku|kucultmeParametresizTamBoyUrl|mevcutUrunCorsFallbackZemini|image_surface_color|imageSurfaceColor|gorselZeminRengi|siteGorselZeminRengi)\b/i;
 const IMAGE_PIXEL_OR_CORS_PATCH_RE = /\bgetImageData\s*\(|\bcrossorigin\s*[:=]\s*["'`]anonymous["'`]|\bsetAttribute\s*\(\s*["'`]crossorigin["'`]\s*,\s*["'`]anonymous["'`]\s*\)/i;

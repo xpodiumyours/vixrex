@@ -31,9 +31,9 @@
         "blogOneriGunluk": 0,
         "seoYenileme": 1,
         "raftaAyirt": true,
-        "googleMerchant": false,
-        "tamGeoDizin": false,
-        "markaRafi": false,
+        "googleMerchant": true,
+        "tamGeoDizin": true,
+        "markaRafi": true,
         "googleIsletmeSenkron": false
       }
     },
@@ -79,9 +79,9 @@
         "blogOneriGunluk": 2,
         "seoYenileme": 2,
         "raftaAyirt": true,
-        "googleMerchant": false,
-        "tamGeoDizin": false,
-        "markaRafi": false,
+        "googleMerchant": true,
+        "tamGeoDizin": true,
+        "markaRafi": true,
         "googleIsletmeSenkron": false
       }
     },

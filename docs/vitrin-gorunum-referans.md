@@ -59,8 +59,6 @@ veya WhatsApp'tan stok/beden teyidi alır, gelir mağazada satın alır.
 - **Kargo ve online kasa/ödeme yok:** kart bir satın alma düğmesi değil, **rafa
   ayırtma** ve **iletişim** aracıdır; bu iki konu kapsam dışıdır ve vitrinde yer
   işgal etmez.
-- **Online kasa/ödeme yok:** kart bir satın alma düğmesi değil, **rafa ayırtma**
-  ve **iletişim** aracıdır.
 - **Yerel niyet en güçlü sinyal:** müşteri "yakınımda var mı" diye arar. Bu
   yüzden mağaza konumu, açık adres, çalışma saati ve raf durumu kartın
   ayrılmaz parçasıdır (Merchant Center yerel listelemeleri de saat, yol tarifi,

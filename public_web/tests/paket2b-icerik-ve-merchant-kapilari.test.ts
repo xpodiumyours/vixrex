@@ -591,11 +591,7 @@ describe("Google Merchant yerel envanter paket kapisi", () => {
     expect(secilenKolonlar.every((k) => !/\*/.test(k))).toBe(true);
   });
 
-  it.each([
-    ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
-    ["tanisma", { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null }],
-    ["pasif_kartvizit", { premium_expires_at: null, plan_tier: "pasif_kartvizit" }],
-  ])("%s magazasi senkron disinda birakilir", async (_ad, paket) => {
+  it.each(PAKET_ORNEKLERI)("%s magazasi senkron disinda birakilir", async (_ad, paket) => {
     const { admin } = merchantAdminKur({ paket });
     const fetchMock = vi.fn(async () =>
       new Response(JSON.stringify({ name: "ok" }), { status: 200 }),
@@ -606,10 +602,7 @@ describe("Google Merchant yerel envanter paket kapisi", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["buyuyen_magaza", { premium_expires_at: GELECEK, plan_tier: "buyuyen_magaza" }],
-    ["pro_magaza", { premium_expires_at: GELECEK, plan_tier: "pro_magaza" }],
-  ])("%s magazasi tam olarak senkron edilir", async (_ad, paket) => {
+  it.each(ACIK_PAKET_ORNEKLERI)("%s magazasi tam olarak senkron edilir", async (_ad, paket) => {
     const { admin } = merchantAdminKur({ paket });
     const fetchMock = vi.fn(async () =>
       new Response(JSON.stringify({ name: "ok" }), { status: 200 }),
@@ -693,7 +686,7 @@ describe("llms-full.txt paket kapisi", () => {
     return { secilenler, products };
   }
 
-  it("pasif kartviziti gizler, tamGeoDizin olmayan magazada yalniz basligi tutar, tamGeoDizin olanlarda urun katalog satirini yazar", async () => {
+  it("pasif kartviziti gizler, aktif tum paketlerde basligi ve urun katalog satirini yazar", async () => {
     const stores = [
       {
         ...magazaTemel,
@@ -756,17 +749,16 @@ describe("llms-full.txt paket kapisi", () => {
     expect(govde).not.toContain("pasif-kartvizit");
     expect(govde).not.toContain("Pasif Kartvizit");
 
-    expect(govde).toContain("Esnaf Vitrin");
-    expect(govde).not.toContain("Urun Esnaf Vitrin");
-    expect(govde).not.toContain("urun-esnaf-vitrin");
-
-    expect(govde).toContain("Tanisma Vitrin");
-    expect(govde).not.toContain("Urun Tanisma Vitrin");
-
-    expect(govde).toContain("Buyuyen Vitrin");
-    expect(govde).toContain("Urun Buyuyen Vitrin");
-    expect(govde).toContain("Pro Vitrin");
-    expect(govde).toContain("Urun Pro Vitrin");
+    for (const [ad, slug] of [
+      ["Esnaf Vitrin", "esnaf-vitrin"],
+      ["Tanisma Vitrin", "tanisma-vitrin"],
+      ["Buyuyen Vitrin", "buyuyen-vitrin"],
+      ["Pro Vitrin", "pro-vitrin"],
+    ] as const) {
+      expect(govde).toContain(ad);
+      expect(govde).toContain(`Urun ${ad}`);
+      expect(govde).toContain(`urun-${slug}`);
+    }
   });
 });
 
@@ -804,15 +796,15 @@ async function bekle() {
 }
 
 const PAKET_ORNEKLERI: Array<[string, PaketSatiri]> = [
-  ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
-  [
-    "tanisma",
-    { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
-  ],
   ["pasif_kartvizit", { premium_expires_at: null, plan_tier: "pasif_kartvizit" }],
 ];
 
 const ACIK_PAKET_ORNEKLERI: Array<[string, PaketSatiri]> = [
+  [
+    "tanisma",
+    { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
+  ],
+  ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
   ["buyuyen_magaza", { premium_expires_at: GELECEK, plan_tier: "buyuyen_magaza" }],
   ["pro_magaza", { premium_expires_at: GELECEK, plan_tier: "pro_magaza" }],
 ];
