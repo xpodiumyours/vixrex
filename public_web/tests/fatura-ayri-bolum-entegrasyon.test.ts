@@ -679,6 +679,9 @@ it("harita eşleştirmesinden yedek aramaya geçerken eşleşmeme nedenini kaybe
   await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
 
   expect(interactionIstekleri).toHaveLength(3);
+  const adim1Istegi = JSON.stringify(interactionIstekleri[0]);
+  expect(adim1Istegi).not.toContain("site haritasında");
+  expect(adim1Istegi).toContain("reason alanını boş metin bırak");
   const kaydedilen = faturaIslemMocks.islemKaydet.mock.calls[0]?.[0] as {
     satirlar: Array<{ uyari?: string }>;
   };
