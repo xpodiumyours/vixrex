@@ -391,7 +391,7 @@ export default function VitrinProfileView({
     whatsappNumarasi: whatsappUrl?.match(/wa\.me\/([0-9]+)/)?.[1] ?? null,
     mapsUrl: mapsUrl ?? null,
     bookingUrl: null,
-  });
+  }).filter((buton) => buton.anahtar !== "randevu");
 
   const handleCopyUrl = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -698,11 +698,7 @@ export default function VitrinProfileView({
                         ? { target: "_blank", rel: "noopener noreferrer" }
                         : {})}
                       {...editableProps(EYLEM_ALANI[buton.anahtar] ?? "", ownerMode)}
-                      className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition sm:w-auto ${
-                        buton.anahtar === "randevu"
-                          ? "vitrin-btn-primary border border-transparent text-white"
-                          : "border border-white/15 bg-black/20 text-slate-100 backdrop-blur-md hover:border-white/25 hover:bg-white/10"
-                      }`}
+                      className="inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-black/20 px-3 py-1.5 text-[13px] font-semibold text-slate-100 backdrop-blur-md transition sm:w-auto hover:border-white/25 hover:bg-white/10"
                     >
                       {buton.anahtar === "telefon" && (
                         <svg className="h-4 w-4 shrink-0 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -711,12 +707,6 @@ export default function VitrinProfileView({
                       )}
                       {buton.anahtar === "whatsapp" && (
                         <WhatsAppIcon size={16} className="shrink-0 text-[#25D366]" />
-                      )}
-                      {buton.anahtar === "randevu" && (
-                        <svg className="h-4 w-4 shrink-0 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                          <rect x="3" y="4.5" width="18" height="16" rx="2.5" />
-                          <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
-                        </svg>
                       )}
                       {buton.anahtar === "maps" && <MapPinIcon size={16} />}
                       <span className="min-w-0 truncate">{buton.etiket}</span>
@@ -1278,7 +1268,7 @@ export default function VitrinProfileView({
             {/* Fiyat modeli: Pilot dönemde ücretsiz kullanım, tek kaynaktan gelen abonelik bilgisi. */}
             <div className="vitrin-card mt-8 inline-flex flex-col items-center rounded-2xl px-8 py-6">
               <span className="text-3xl font-extrabold tracking-tight text-white">
-                Ücretsiz dene
+                14 gün kartsız dene
               </span>
               <span className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Hazır vitrin şablonu

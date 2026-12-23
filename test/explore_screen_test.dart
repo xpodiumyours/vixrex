@@ -74,14 +74,23 @@ void main() {
     // diğer ekranlardaki ipuçlarıyla aynı biçime getirildi.
     expect(find.text('Vitrin, ürün veya il/ilçe ara'), findsOneWidget);
     expect(find.text('Tümü'), findsAtLeastNWidgets(1));
-    expect(find.text('Giyim'), findsAtLeastNWidgets(1));
-    expect(find.text('Dekorasyon'), findsAtLeastNWidgets(1));
+    for (final perakendeKategori in [
+      'Giyim',
+      'Butik',
+      'Gıda',
+      'Kozmetik',
+      'Dekorasyon',
+      'Elektronik',
+      'Kırtasiye',
+    ]) {
+      expect(find.text(perakendeKategori), findsAtLeastNWidgets(1));
+    }
     expect(find.text('Perakende'), findsNothing);
     for (final legacyKategori in [
       'Fırın',
-      'Kozmetik',
-      'Elektronik',
-      'Kırtasiye',
+      'Kafe / Lokanta',
+      'Kuaför',
+      'Teknik Servis',
     ]) {
       expect(find.text(legacyKategori), findsNothing);
     }

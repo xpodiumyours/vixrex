@@ -34,9 +34,9 @@ const DEMO_SLUGS = [
 
 const KIRALIK_SLUGLARI = [
   "kiralik-aymira-giyim",
-  "kiralik-lezzet-duragi",
-  "kiralik-nova-kuafor",
-  "kiralik-teknofix",
+  "kiralik-butik",
+  "kiralik-dekorasyon",
+  "kiralik-kozmetik",
 ];
 
 describe("landing demo vitrin sözleşmesi", () => {

@@ -47,6 +47,12 @@ export function SiteHeader() {
             Nasıl Çalışır?
           </Link>
           <Link
+            href="/#uretici-markalar"
+            className="hidden min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-bold text-lp-text outline-none hover:text-lp-secondary focus-visible:ring-2 focus-visible:ring-lp-secondary sm:inline-flex"
+          >
+            Üretici Markalar
+          </Link>
+          <Link
             href="/kesfet"
             className="hidden items-center gap-2 rounded-full border border-lp-primary/45 bg-lp-surface-soft px-4 py-3 text-[12px] font-black text-lp-primary transition-colors hover:bg-lp-surface md:flex"
             aria-label="Vitrinleri Keşfet"

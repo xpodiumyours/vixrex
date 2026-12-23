@@ -151,7 +151,6 @@ class CategoryImageService {
     }
   }
 
-  /// 12 Kategori icin %100 dogrulanmis yüksek kaliteli telifsiz varsayilan gorsel seti
   static CategoryImageSet getFallbackImageSet(String categoryKey) {
     final normalized = categoryKey.toLowerCase().trim();
     final fallbackImage =
@@ -175,46 +174,19 @@ class CategoryImageService {
   }
 
   static const Map<String, String> _fallbackUrlMap = {
+    'giyim':
+        'https://cdn.vixrex.com/category-templates/giyim/cover-1-2b2b0a.jpg',
     'butik':
-        'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80',
-    'butik_giyim':
-        'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=80',
-    'kuafor':
-        'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=80',
-    'kuafor_guzellik':
-        'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=80',
-    'kafe_lokanta':
-        'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80',
-    'kafe_restoran':
-        'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1200&q=80',
-    'berber':
-        'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=80',
-    'oto_arac':
-        'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=1200&q=80',
-    'oto_kuafor':
-        'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?auto=format&fit=crop&w=1200&q=80',
-    'market_bakkal':
-        'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
-    'gida':
-        'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
-    'pastane_tatlici':
-        'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=1200&q=80',
-    'firin':
-        'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=1200&q=80',
-    'mobilya_dekorasyon':
-        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80',
+        'https://cdn.vixrex.com/category-templates/butik/cover-1-69582d.jpg',
+    'gida': 'https://cdn.vixrex.com/category-templates/gida/cover-1-cc7904.jpg',
+    'kozmetik':
+        'https://cdn.vixrex.com/category-templates/kozmetik/cover-2-fbb6b3.jpg',
     'dekorasyon':
-        'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=1200&q=80',
-    'spor_salonu':
-        'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80',
-    'spor_fitness':
-        'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80',
-    'dis_klinigi':
-        'https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1200&q=80',
-    'eczane':
-        'https://images.unsplash.com/photo-1586015555751-63bb77f4322a?auto=format&fit=crop&w=1200&q=80',
-    'teknik_servis':
-        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80',
+        'https://cdn.vixrex.com/category-templates/dekorasyon/cover-1-6d5475.jpg',
+    'elektronik':
+        'https://cdn.vixrex.com/category-templates/elektronik/cover-3-3837b6.jpg',
+    'kirtasiye':
+        'https://cdn.vixrex.com/category-templates/kirtasiye/cover-1-91edf5.jpg',
   };
 
   /// Tumu aktif kategorileri listele (distinct)

@@ -218,6 +218,9 @@ export async function GET(request: Request) {
       // kurulur", "QR menü" gibi sorulara cevap veriyor. Yasal metinlerden
       // yüksek öncelikli, Keşfet'ten düşük.
       { yol: "/yardim", oncelik: "0.6", siklik: "monthly", lastmod: statikSayfaLastMod },
+      { yol: "/fiyatlandirma", oncelik: "0.7", siklik: "weekly", lastmod: statikSayfaLastMod },
+      { yol: "/islem-rehberi", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },
+      { yol: "/telif-bildirimi", oncelik: "0.3", siklik: "yearly", lastmod: statikSayfaLastMod },
       // Kimlik sayfalari: hem ziyaretcinin "bu kim" sorusu hem de
       // affiliate programlarinin publisher dogrulamasi buradan geciyor.
       { yol: "/hakkimizda", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },

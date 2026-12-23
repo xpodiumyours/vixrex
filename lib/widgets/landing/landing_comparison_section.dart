@@ -14,18 +14,37 @@ class LandingComparisonSection extends StatelessWidget {
             ? AppColors.landingGutterWide
             : AppColors.landingGutter;
     const separateSetupItems = [
-      (Icons.language_rounded, 'Domain ve hosting'),
-      (Icons.tune_rounded, 'Teknik ayarlar'),
-      (Icons.chat_bubble_outline_rounded, 'WhatsApp bağlantısı'),
-      (Icons.qr_code_2_rounded, 'QR ve paylaşım süreci'),
-      (Icons.support_agent_rounded, 'İçerik güncelleme desteği'),
+      (
+        Icons.photo_camera_back_rounded,
+        'Tek tek ürün fotoğrafı çekme ve beden girme yükü',
+      ),
+      (
+        Icons.percent_rounded,
+        'Yüksek pazaryeri komisyonları ve kargo/iade operasyonu',
+      ),
+      (
+        Icons.visibility_off_rounded,
+        'Mahalle müşterisinin dükkândaki güncel stoğu görememesi',
+      ),
+      (
+        Icons.support_agent_rounded,
+        'Tanıtım ve Google görünürlüğü için ayrı teknik uğraş',
+      ),
     ];
     const vixrexSetupItems = [
-      (Icons.storefront_rounded, 'İşletme bilgileri ve fotoğraflar'),
-      (Icons.inventory_2_rounded, 'Ürünler ve hizmetler'),
-      (Icons.hub_rounded, 'WhatsApp, adres, link ve QR'),
-      (Icons.edit_note_rounded, 'Panelden kolay güncelleme'),
-      (Icons.forum_rounded, 'Müşteriyle doğrudan iletişim'),
+      (
+        Icons.receipt_long_rounded,
+        'Faturadan resmî katalog fotoğraflı ürün kartı',
+      ),
+      (
+        Icons.storefront_rounded,
+        'Vitrinde Resmî Marka Rafı ve ilçe-marka satış noktası',
+      ),
+      (
+        Icons.dashboard_customize_rounded,
+        'Bölünmüş ekranda canlı vitrin yönetimi',
+      ),
+      (Icons.shopping_bag_rounded, '%0 satış komisyonu ve 2 Saat Rafta Ayırt'),
     ];
 
     return Container(

@@ -5,7 +5,6 @@ import 'package:vixrex/theme/app_colors.dart';
 import 'package:vixrex/widgets/landing/landing_template_category.dart';
 import 'package:vixrex/widgets/landing/landing_template_card.dart';
 
-/// Landing ekranında 6 kategoriyi gösteren şablon kataloğu.
 /// Kullanıcı kategoriye tıklayıp "Bu şablonla başla" dediğinde
 /// auth -> vitrin formu akışına yönlendirir.
 class LandingTemplateCatalog extends StatefulWidget {
@@ -29,18 +28,13 @@ class _LandingTemplateCatalogState extends State<LandingTemplateCatalog> {
 
   String _dbKey(String uiKey) {
     const keyMap = {
-      'butik_giyim': 'butik_giyim',
-      'kuafor_guzellik': 'kuafor_guzellik',
-      'kafe_restoran': 'kafe_restoran',
-      'berber': 'berber',
-      'oto_kuafor': 'oto_kuafor',
-      'market_bakkal': 'market_bakkal',
-      'pastane_tatlici': 'pastane_tatlici',
-      'mobilya_dekorasyon': 'mobilya_dekorasyon',
-      'spor_salonu': 'spor_salonu',
-      'dis_klinigi': 'dis_klinigi',
-      'eczane': 'eczane',
-      'teknik_servis': 'teknik_servis',
+      'giyim': 'giyim',
+      'butik': 'butik',
+      'gida': 'gida',
+      'kozmetik': 'kozmetik',
+      'dekorasyon': 'dekorasyon',
+      'elektronik': 'elektronik',
+      'kirtasiye': 'kirtasiye',
     };
     return keyMap[uiKey] ?? uiKey;
   }

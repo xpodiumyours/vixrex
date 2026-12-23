@@ -29,27 +29,27 @@ const List<TemplateCategory> templateCategories = [
     Color(0xFF059669),
   ),
   TemplateCategory(
+    'kozmetik',
+    'Kozmetik',
+    Icons.face_retouching_natural_rounded,
+    Color(0xFFDB2777),
+  ),
+  TemplateCategory(
     'dekorasyon',
     'Dekorasyon',
     Icons.weekend_rounded,
     Color(0xFF0D9488),
   ),
   TemplateCategory(
-    'kafe_lokanta',
-    'Kafe / Lokanta',
-    Icons.restaurant_menu_rounded,
-    Color(0xFFEA580C),
-  ),
-  TemplateCategory(
-    'kuafor',
-    'Kuaför',
-    Icons.content_cut_rounded,
-    Color(0xFFDB2777),
-  ),
-  TemplateCategory(
-    'teknik_servis',
-    'Teknik Servis',
-    Icons.build_circle_rounded,
+    'elektronik',
+    'Elektronik',
+    Icons.devices_rounded,
     Color(0xFF4F46E5),
+  ),
+  TemplateCategory(
+    'kirtasiye',
+    'Kırtasiye',
+    Icons.menu_book_rounded,
+    Color(0xFFEA580C),
   ),
 ];

@@ -126,10 +126,10 @@ class BusinessCategoryConfig {
     BusinessCategoryConfig(
       id: 'kozmetik',
       label: 'Kozmetik',
-      sectionTitle: 'Hizmetler',
+      sectionTitle: 'Ürünler',
       ctaLabel: 'Bilgi Al',
       whatsappTemplate:
-          'Merhaba, {storeName}. Kişisel bakım hizmetleriniz hakkında bilgi almak istiyorum.',
+          'Merhaba, {storeName}. Kozmetik ve kişisel bakım ürünleriniz hakkında bilgi almak istiyorum.',
       emoji: '💄',
       icon: Icons.face_retouching_natural_rounded,
       suggestedOfferings: [
@@ -156,10 +156,10 @@ class BusinessCategoryConfig {
     BusinessCategoryConfig(
       id: 'dekorasyon',
       label: 'Dekorasyon',
-      sectionTitle: 'Hizmetler',
-      ctaLabel: 'Teklif İste',
+      sectionTitle: 'Ürünler',
+      ctaLabel: 'Stok & Fiyat Sor',
       whatsappTemplate:
-          'Merhaba, {storeName}. Ev dekorasyonu / çiçek tasarımı için teklif almak istiyorum.',
+          'Merhaba, {storeName}. Ev dekorasyonu ürünleriniz için stok ve fiyat bilgisi almak istiyorum.',
       emoji: '🪴',
       icon: Icons.local_florist_rounded,
       suggestedOfferings: [
@@ -185,7 +185,7 @@ class BusinessCategoryConfig {
     BusinessCategoryConfig(
       id: 'elektronik',
       label: 'Elektronik',
-      sectionTitle: 'Hizmetler',
+      sectionTitle: 'Ürünler',
       ctaLabel: 'Ürün Sor',
       whatsappTemplate:
           'Merhaba, {storeName}. Elektronik ürünleriniz hakkında bilgi almak istiyorum.',
@@ -214,7 +214,7 @@ class BusinessCategoryConfig {
     BusinessCategoryConfig(
       id: 'kirtasiye',
       label: 'Kırtasiye',
-      sectionTitle: 'Hizmetler',
+      sectionTitle: 'Ürünler',
       ctaLabel: 'Sipariş Talebi',
       whatsappTemplate:
           'Merhaba, {storeName}. Kırtasiye malzemeleri için sipariş talebi oluşturmak istiyorum.',

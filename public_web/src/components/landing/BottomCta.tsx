@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 /**
  * Alt çağrı — envanter §2.10.
  *
@@ -18,6 +20,7 @@
  * eziyor. Sınıf yazmak yanıltıcı olurdu — başlık her hâlükârda
  * `--text-dark` (#F8FAFC) çiziliyor ve bu zeminde doğru olan da o.
  */
+
 export function BottomCta({
   onStartAssistant,
 }: {
@@ -47,8 +50,22 @@ export function BottomCta({
               onClick={onStartAssistant}
               className="mt-12 inline-flex items-center justify-center rounded-3xl bg-lp-primary px-10 py-6 text-[18px] font-black text-white shadow-lp-panel transition-transform hover:-translate-y-0.5"
             >
-              Vixrex Oluştur
+              14 Gün Kartsız Vitrin Kur
             </button>
+            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Link
+                href="/iletisim"
+                className="inline-flex w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] px-6 py-4 text-[14px] font-extrabold text-lp-text-alt transition-colors hover:border-sky-400/40 hover:text-white sm:w-auto"
+              >
+                Üretici &amp; Bayi İşbirliği
+              </Link>
+              <Link
+                href="/fiyatlandirma"
+                className="inline-flex w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] px-6 py-4 text-[14px] font-extrabold text-lp-text-alt transition-colors hover:border-sky-400/40 hover:text-white sm:w-auto"
+              >
+                Paketleri İncele
+              </Link>
+            </div>
           </div>
         </div>
       </div>

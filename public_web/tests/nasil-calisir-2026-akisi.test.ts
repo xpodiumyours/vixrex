@@ -92,7 +92,7 @@ describe("2026 Nasıl Çalışır akışı — gerçek bileşen render doğrulam
 
     expect(html).toContain("birkaç dakikada hazır");
     expect(html).toContain('name="isletme"');
-    expect(html).toContain("Ücretsiz Vitrinimi Hazırla");
+    expect(html).toContain("14 Gün Kartsız Vitrin Kur");
     expect(html).toContain('href="#neden-vixrex"');
     expect(html).toContain('href="#nasil-calisir"');
     expect(html).toContain("/images/vixrex_v_crystal_mascot.webp");

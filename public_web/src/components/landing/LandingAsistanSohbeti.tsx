@@ -1126,7 +1126,6 @@ const KATEGORI_SIMGELERI: Record<string, string> = {
   "Elektronik": "📱",
   "Kırtasiye": "📚",
   "Kafe / Lokanta": "☕",
-  "Kuaför": "✂️",
   "Teknik Servis": "🔧",
   "Hizmet & Danışmanlık": "💼",
   "Eğitim & Ders": "🎓",

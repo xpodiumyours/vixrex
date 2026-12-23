@@ -110,7 +110,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(LandingScreen), findsOneWidget);
-    expect(find.text('Vixrex Oluştur'), findsAtLeastNWidgets(1));
+    expect(find.text('14 Gün Kartsız Vitrin Kur'), findsAtLeastNWidgets(1));
   });
 
   testWidgets('HomeShell Vitrinim hızlı yayın ekranını gösterir', (

@@ -4,6 +4,7 @@ import { BlogRehberleri } from "@/components/landing/BlogRehberleri";
 import { ComparisonSection } from "@/components/landing/ComparisonSection";
 import { FeaturesSection } from "@/components/landing/FeaturesSection";
 import { LandingChatWrapper } from "@/components/landing/LandingChatWrapper";
+import { ManufacturerSection } from "@/components/landing/ManufacturerSection";
 import { StepsSection } from "@/components/landing/StepsSection";
 import { TemplateCatalog } from "@/components/landing/TemplateCatalog";
 import { TrustBand } from "@/components/landing/TrustBand";
@@ -26,7 +27,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "Vixrex — İşletmenin dijital vitrini, dakikalar içinde",
   description:
-    "İşletme bilgilerini, fotoğraflarını, ürün ve hizmetlerini, adresini ve WhatsApp iletişimini tek vitrin linkinde topla. Kredi kartı gerekmez, komisyon yok.",
+    "Mahalle esnafının fiziksel mağaza vitrini: üretici faturasından resmî katalog fotoğraflı ürün reyonu, ilçe satış noktası ve 2 Saat Rafta Ayırt. 14 gün kartsız tanışma, %0 perakende satış komisyonu.",
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
     locale: "tr_TR",
     title: "Vixrex — İşletmenin dijital vitrini",
     description:
-      "Tek linkte işletme bilgilerin, ürünlerin, adresin ve WhatsApp iletişimin.",
+      "Faturadan resmî katalog fotoğraflı reyon, ilçe satış noktası ve 2 Saat Rafta Ayırt. 14 gün kartsız tanışma, %0 komisyon.",
     url: "/",
     images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Vixrex" }],
   },
@@ -58,6 +59,7 @@ export default async function HomePage() {
         <ComparisonSection />
         <TrustBand />
         <StepsSection />
+        <ManufacturerSection />
         <TemplateCatalog />
         <BlogRehberleri />
       </LandingChatWrapper>

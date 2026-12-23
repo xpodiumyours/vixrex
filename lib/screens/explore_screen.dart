@@ -54,10 +54,10 @@ class ExploreScreenState extends State<ExploreScreen> {
     'giyim',
     'butik',
     'gida',
+    'kozmetik',
     'dekorasyon',
-    'kafe_lokanta',
-    'kuafor',
-    'teknik_servis',
+    'elektronik',
+    'kirtasiye',
   };
 
   final TextEditingController _searchController = TextEditingController();

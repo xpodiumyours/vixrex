@@ -29,14 +29,6 @@ function MesajIkonu() {
   );
 }
 
-function QrIkonu() {
-  return (
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M4 4h6v6H4V4Zm2 2v2h2V6H6Zm8-2h6v6h-6V4Zm2 2v2h2V6h-2ZM4 14h6v6H4v-6Zm2 2v2h2v-2H6Zm8-2h2v2h-2v-2Zm4 0h2v4h-2v-4Zm-4 4h4v2h-4v-2Zm6 2h-2v-2h2v2Z" />
-    </svg>
-  );
-}
-
 function DestekIkonu() {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -48,19 +40,17 @@ function DestekIkonu() {
 
 /** Flutter landing_comparison_section.dart ile aynı içerik ve yerleşim. */
 const AYRI_KURULUM = [
-  { metin: "Domain ve hosting", ikon: <DunyaIkonu /> },
-  { metin: "Teknik ayarlar", ikon: <AyarIkonu /> },
-  { metin: "WhatsApp bağlantısı", ikon: <MesajIkonu /> },
-  { metin: "QR ve paylaşım süreci", ikon: <QrIkonu /> },
-  { metin: "İçerik güncelleme desteği", ikon: <DestekIkonu /> },
+  { metin: "Tek tek ürün fotoğrafı çekme ve beden girme yükü", ikon: <AyarIkonu /> },
+  { metin: "Yüksek pazaryeri komisyonları ve kargo/iade operasyonu", ikon: <DunyaIkonu /> },
+  { metin: "Mahalle müşterisinin dükkândaki güncel stoğu görememesi", ikon: <MesajIkonu /> },
+  { metin: "Tanıtım ve Google görünürlüğü için ayrı teknik uğraş", ikon: <DestekIkonu /> },
 ] as const;
 
 const VIXREX_ILE = [
-  "İşletme bilgileri ve fotoğraflar",
-  "Ürünler ve hizmetler",
-  "WhatsApp, adres, link ve QR",
-  "Panelden kolay güncelleme",
-  "Müşteriyle doğrudan iletişim",
+  "Faturadan 1–3 resmî üretici fotoğrafıyla hazır ürün kartı ve beden birleştirme",
+  "Vitrinde Resmî Marka Rafı ve ilçe-marka satış noktası sayfası",
+  "21 alanlı bölünmüş ekranda canlı vitrin yönetimi",
+  "%0 komisyonla 2 Saat Rafta Ayırt ve doğrudan mağazadan teslim",
 ] as const;
 
 export function ComparisonSection() {
@@ -77,7 +67,7 @@ export function ComparisonSection() {
         <div className="mt-12 flex flex-col items-stretch md:flex-row md:items-center">
           <div className="lp-glass-panel flex-1 rounded-[28px] p-[26px]">
             <p className="text-[13px] font-black tracking-[0.2px] text-lp-muted">
-              Ayrı ayrı kurulum
+              Klasik yöntemlerle
             </p>
             <ul className="mt-[22px]">
               {AYRI_KURULUM.map((satir) => (

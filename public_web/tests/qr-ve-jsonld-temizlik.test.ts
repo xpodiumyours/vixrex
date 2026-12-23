@@ -296,7 +296,7 @@ describe("Vitrin JSON-LD ve yerel QR sunucu akışı", () => {
 
     const schemas = jsonLdScriptleriniCoz(html);
     const graph = (schemas[0].valueOf() as { "@graph": Array<Record<string, unknown>> })["@graph"];
-    const storeSchema = graph.find((item) => item["@type"] === "LocalBusiness");
+    const storeSchema = graph.find((item) => String(item["@id"]).endsWith("#store"));
     const webPageSchema = graph.find((item) => item["@type"] === "WebPage");
 
     expect(storeSchema).toBeDefined();
@@ -391,7 +391,7 @@ describe("Vitrin JSON-LD ve yerel QR sunucu akışı", () => {
 
     const schemas = jsonLdScriptleriniCoz(html);
     const graph = (schemas[0].valueOf() as { "@graph": Array<Record<string, unknown>> })["@graph"];
-    const storeSchema = graph.find((item) => item["@type"] === "LocalBusiness");
+    const storeSchema = graph.find((item) => String(item["@id"]).endsWith("#store"));
     const webPageSchema = graph.find((item) => item["@type"] === "WebPage");
 
     expect(storeSchema?.logo).toBe("https://cdn.vixrex.com/logo.png");
