@@ -8,6 +8,7 @@ import { literalKacislariMetneDonustur, sanitizeHtml } from "@/lib/sanitize";
 import { duzMetinCikar } from "@/lib/blogSeo";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
+import { googleBotRobots } from "@/lib/vitrinStorefrontBundle";
 import { VitrinSubpageHeader, yaziTuruEtiketi } from "@/components/VitrinSubpageHeader";
 
 export const revalidate = 900; // Enable 5-minute ISR
@@ -105,9 +106,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   return {
     title,
     description,
-    robots: article.store.isDemo
-      ? { index: false, follow: true }
-      : { index: true, follow: true },
+    robots: googleBotRobots(!article.store.isDemo),
     alternates: {
       canonical: `/v/${article.store.slug}/yazilar/${article.slug}`,
     },

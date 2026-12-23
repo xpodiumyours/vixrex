@@ -98,6 +98,9 @@ describe("GET /sitemap.xml product URLs", () => {
       "<loc>https://vixrex.test/v/ornek-magaza/urun/gorselli-urun</loc>",
     );
     expect(xml).toContain("<lastmod>2026-08-20T11:30:00.000Z</lastmod>");
+    expect(xml).toContain(
+      "<loc>https://vixrex.test/</loc>\n    <lastmod>2026-08-20T00:00:00.000Z</lastmod>",
+    );
     expect(xml).not.toContain("gorselsiz-urun");
     expect(xml).not.toContain("gizli-urun");
   });
@@ -248,11 +251,12 @@ describe("GET /sitemap.xml product URLs", () => {
     expect(xml1).toContain("<loc>https://vixrex.test/blog/yerel-magaza-stogu-nasil-bulunur</loc>");
     expect(xml1).toContain("<loc>https://vixrex.test/blog/rafta-2-saat-ayirtma-nasil-calisir</loc>");
     expect(xml1).toContain("<loc>https://vixrex.test/blog/marka-urunlerinde-resmi-gorsel-guvencesi</loc>");
-    expect(xml1).toContain("<lastmod>2026-09-15T00:00:00.000Z</lastmod>");
+    const bugunIso = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+    expect(xml1).toContain(`<lastmod>${bugunIso}</lastmod>`);
     expect(xml1).not.toContain("<loc>https://vixrex.test/blog/dijital-vitrin-hazirlik-listesi</loc>");
 
     const homeBlock = xml1.split("<loc>https://vixrex.test/</loc>")[1].split("</url>")[0];
-    expect(homeBlock).toContain("<lastmod>2026-09-15T00:00:00.000Z</lastmod>");
+    expect(homeBlock).toContain(`<lastmod>${bugunIso}</lastmod>`);
     const blogBlock = xml1.split("<loc>https://vixrex.test/blog/esnaf-dijital-vitrin-rehberi</loc>")[1].split("</url>")[0];
     expect(blogBlock).toContain("<lastmod>2026-09-15T00:00:00.000Z</lastmod>");
 

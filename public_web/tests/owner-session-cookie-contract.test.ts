@@ -363,7 +363,17 @@ describe("sahip oturumu sayfa meta — müşteri SEO davranışı korunur", () =
     const musteriMeta = await publicGenerateMetadata({
       params: Promise.resolve({ slug: SLUG }),
     });
-    expect(musteriMeta.robots).toEqual({ index: true, follow: true });
+    expect(musteriMeta.robots).toEqual({
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-snippet": -1,
+        "max-image-preview": "large",
+        "max-video-preview": -1,
+      },
+    });
 
     metaMocks.storeRow.is_demo = true;
     const demoMeta = await publicGenerateMetadata({

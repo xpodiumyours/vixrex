@@ -608,7 +608,17 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
     expect(articleSelect).toContain("updated_at");
 
     expect(meta.title).toContain("Keten Bakım Rehberi");
-    expect(meta.robots).toEqual({ index: true, follow: true });
+    expect(meta.robots).toEqual({
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-snippet": -1,
+        "max-image-preview": "large",
+        "max-video-preview": -1,
+      },
+    });
     expect(meta.alternates?.canonical).toBe(
       `/v/${SAMPLE_STORE.slug}/yazilar/keten-bakim-rehberi`,
     );
@@ -657,7 +667,7 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
     expect(demoMeta.robots).toEqual({ index: false, follow: true });
   });
 
-  it("v/[slug]/page.tsx booking_settings ve store_articles sorgularında select('*') kullanmaz ve cache süresini 300sn tutar", async () => {
+  it("v/[slug]/page.tsx booking_settings sorgusu yapmaz, store_articles sorgusunda select('*') kullanmaz ve cache süresini 300sn tutar", async () => {
     const selects = createTableRouter((table, cols) => {
       if (table === "stores") {
         return { singleData: SAMPLE_STORE };
@@ -713,18 +723,10 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
       },
     );
 
-    const bookingCols = (
-      selects.find((s) => s.table === "booking_settings")?.columns ?? ""
-    )
-      .split(",")
-      .map((col) => col.trim());
-    expect(bookingCols).not.toContain("*");
-    expect(bookingCols).toEqual([
-      "is_enabled",
-      "capacity",
-      "working_hours",
-      "lunch_break",
-    ]);
+    const bookingCols = selects
+      .filter((s) => s.table === "booking_settings")
+      .map((s) => s.columns);
+    expect(bookingCols).toEqual([]);
 
     const articleCols = (
       selects.find((s) => s.table === "store_articles")?.columns ?? ""

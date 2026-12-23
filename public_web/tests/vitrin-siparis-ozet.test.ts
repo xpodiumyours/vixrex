@@ -54,7 +54,7 @@ describe("WhatsApp sipariş özeti ve görsel önizleme linkleri", () => {
       "utf8",
     );
     expect(productPage).toContain("store.is_demo");
-    expect(productPage).toContain("{ index: false, follow: true }");
+    expect(productPage).toContain("robots: googleBotRobots(false)");
     expect(productPage).toContain("/opengraph-image");
   });
 

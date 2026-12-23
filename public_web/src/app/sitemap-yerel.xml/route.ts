@@ -5,10 +5,13 @@ import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { buildSiteUrl } from "@/lib/siteUrl";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { getProductImages } from "@/lib/products";
+import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 
 export const revalidate = 3600;
 
 const SITEMAP_NS = "http:" + "//www.sitemaps.org/schemas/sitemap/0.9";
+const IMAGE_NS = "http://www.google.com/schemas/sitemap-image/1.1";
 
 type StoreRow = {
   id: string;
@@ -27,8 +30,29 @@ type ProductRow = {
   brand: string | null;
   source_type: string | null;
   fatura_kanit: unknown;
+  image_urls: unknown;
   updated_at: string | null;
 };
+
+function guvenliUrunGorselleri(urun: ProductRow): string[] {
+  const adaylar = getProductImages({
+    name: String(urun.name || ""),
+    imageUrls: Array.isArray(urun.image_urls)
+      ? urun.image_urls.filter((url): url is string => typeof url === "string")
+      : [],
+    source: urun.source_type || undefined,
+  });
+  return adaylar
+    .filter((url) => {
+      if (!url.startsWith("https://")) return false;
+      try {
+        return new URL(url).protocol === "https:";
+      } catch {
+        return false;
+      }
+    })
+    .slice(0, MAX_PRODUCT_IMAGES);
+}
 
 function escapeXml(value: string): string {
   return value
@@ -85,7 +109,7 @@ async function _getSitemapYerelData(): Promise<{
     (from, to) =>
       supabase
         .from("products")
-        .select("id, store_id, slug, name, brand, source_type, fatura_kanit, updated_at")
+        .select("id, store_id, slug, name, brand, source_type, fatura_kanit, image_urls, updated_at")
         .in("store_id", storeIds)
         .eq("is_active", true)
         .eq("is_visible", true)
@@ -109,6 +133,7 @@ export async function GET() {
   try {
     const entries = new Map<string, string | undefined>();
     const ilceEntries = new Map<string, string | undefined>();
+    const entryImages = new Map<string, string[]>();
 
     const { gecerliVitrinler, productRows } = await getSitemapYerelData();
 
@@ -148,6 +173,15 @@ export async function GET() {
         );
         entries.set(loc, guncelLastmod);
         ilceLastmod = dahaYeniTarih(ilceLastmod, urun.updated_at);
+
+        const gorseller = guvenliUrunGorselleri(urun);
+        if (gorseller.length > 0) {
+          const mevcutGorseller = entryImages.get(loc) || [];
+          for (const gorsel of gorseller) {
+            if (!mevcutGorseller.includes(gorsel)) mevcutGorseller.push(gorsel);
+          }
+          entryImages.set(loc, mevcutGorseller);
+        }
       }
 
       ilceEntries.set(ilceLoc, dahaYeniTarih(ilceEntries.get(ilceLoc), ilceLastmod));
@@ -165,12 +199,20 @@ export async function GET() {
     const urlBlocks: string[] = [];
     for (const [loc, lastmod] of entries.entries()) {
       const lastmodTag = lastmod ? "\n    <lastmod>" + escapeXml(lastmod) + "</lastmod>" : "";
-      urlBlocks.push("  <url>\n    <loc>" + escapeXml(loc) + "</loc>" + lastmodTag + "\n  </url>");
+      const gorselTaglari = (entryImages.get(loc) || [])
+        .map(
+          (gorsel) =>
+            "\n    <image:image>\n      <image:loc>" +
+            escapeXml(gorsel) +
+            "</image:loc>\n    </image:image>",
+        )
+        .join("");
+      urlBlocks.push("  <url>\n    <loc>" + escapeXml(loc) + "</loc>" + lastmodTag + gorselTaglari + "\n  </url>");
     }
 
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<urlset xmlns="' + SITEMAP_NS + '">',
+      '<urlset xmlns="' + SITEMAP_NS + '" xmlns:image="' + IMAGE_NS + '">',
       ...urlBlocks,
       "</urlset>",
     ].join("\n");

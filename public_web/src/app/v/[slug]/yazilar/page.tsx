@@ -8,6 +8,7 @@ import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { duzMetinCikar } from "@/lib/blogSeo";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
+import { googleBotRobots } from "@/lib/vitrinStorefrontBundle";
 import { VitrinSubpageHeader, yaziTuruEtiketi } from "@/components/VitrinSubpageHeader";
 
 export const revalidate = 900;
@@ -54,7 +55,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
   // #345: demo vitrinin yazı listesi de indekslenmez.
   if ((data.store as { is_demo?: boolean | null }).is_demo) {
-    return { robots: { index: false, follow: true } };
+    return { robots: googleBotRobots(false) };
   }
 
   const title = `${data.store.name} İçerik ve Duyurular - Vixrex`;
@@ -63,6 +64,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   return {
     title,
     description,
+    robots: googleBotRobots(true),
     alternates: {
       canonical: `/v/${data.store.slug}/yazilar`,
     },

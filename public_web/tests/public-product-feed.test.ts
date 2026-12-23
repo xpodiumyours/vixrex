@@ -14,6 +14,7 @@ const store = {
   neighborhood_name: "Merkez",
   address: "Cumhuriyet Caddesi No: 12",
   is_demo: false,
+  google_place_id: "ChIJVixrexMerzifon01",
 };
 
 describe("publicProductFeed", () => {
@@ -69,6 +70,7 @@ describe("publicProductFeed", () => {
     expect(items[0].size).toBe("42");
     expect(items[0].formattedPrice).toBe("120 TRY");
     expect(items[0].availability).toBe("in_stock");
+    expect(items[0].storeGooglePlaceId).toBe("ChIJVixrexMerzifon01");
     expect(items[1].id).toBe("prod-1:v2");
     expect(items[1].gtin).toBeNull();
     expect(items[1].identifierExists).toBe(false);
@@ -244,6 +246,9 @@ describe("publicProductFeed", () => {
     expect(xml).toContain("<g:pickup_method>reserve</g:pickup_method>");
     expect(xml).toContain("<g:pickup_sla>same day</g:pickup_sla>");
     expect(xml).toContain(`<g:store_code>${items[0].storeCode}</g:store_code>`);
+    expect(JSON.stringify(renderAiProductCatalogJson(items))).toContain(
+      '"store_google_place_id":"ChIJVixrexMerzifon01"',
+    );
   });
 
   it("Kural 32 ticari sir alanlarini XML ve JSON beslemesine sizdirmaz", () => {

@@ -10,6 +10,8 @@ import {
 import {
   buildConsumerDetailFacts,
   kural32GuvenliMetin,
+  kural32TemizKonumMetni,
+  tutarYazisi,
 } from "@/lib/productCardPresentation";
 import { normalizeProductMetadata } from "@/lib/productRichData";
 import {
@@ -21,7 +23,7 @@ import {
   resolveProductYouTubeUrl,
   type SellerLocation,
 } from "@/lib/productStructuredData";
-import { resolveWeekMap, toOpeningHoursLines } from "@/lib/workingHours";
+import { resolveWeekMap, toOpeningHoursLines, formatWeekLines } from "@/lib/workingHours";
 import {
   deterministikUrunSeoAciklamasi,
   deterministikUrunSeoBasligi,
@@ -31,7 +33,7 @@ import {
 import type { RichProductItem } from "@/lib/richProductItem";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
-import { normalizeDemoTemplateProductImages } from "@/lib/vitrinStorefrontBundle";
+import { normalizeDemoTemplateProductImages, googleBotRobots } from "@/lib/vitrinStorefrontBundle";
 import ProductDetailExperience from "@/components/ProductDetailExperience";
 import VitrinCartDock from "@/components/VitrinCartDock";
 
@@ -270,12 +272,12 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   };
 
   if (store.is_demo) {
-    return { ...sharedMeta, robots: { index: false, follow: true } };
+    return { ...sharedMeta, robots: googleBotRobots(false) };
   }
 
   return {
     ...sharedMeta,
-    robots: { index: true, follow: true },
+    robots: googleBotRobots(true),
   };
 }
 
@@ -473,20 +475,29 @@ export default async function ProductDetailPage(props: PageProps) {
   };
 
   const stoktaMi = productStoktaMi(product.stockStatus, product.stockQuantity);
-  const ssrOzet = {
-    urunAdi: kural32GuvenliMetin(product.name) || "Ürün",
-    marka: kural32GuvenliMetin(product.brand),
-    fiyat: structuredPrice
-      ? `${structuredPrice} ${String(product.currency || "TR").trim() || "TRY"}`
-      : "",
-    stok: stoktaMi ? "Stokta" : "Stokta yok",
-    magazaAdi: kural32GuvenliMetin(store.name),
-    konum: [store.neighborhood_name, store.district_name, store.province_name]
-      .map((deger) => kural32GuvenliMetin(deger))
-      .filter(Boolean)
-      .join(", "),
-    calismaSaatleri: storeOpeningHours,
-  };
+  const urunAdi = kural32GuvenliMetin(product.name) || "Ürün";
+  const marka = kural32GuvenliMetin(product.brand);
+  const rafFiyati =
+    structuredPrice && Number.isFinite(Number(structuredPrice))
+      ? tutarYazisi(Number(structuredPrice))
+      : "";
+  const stokEtiketi = stoktaMi ? "Rafta mevcut" : "Stokta yok";
+  const magazaAdi = kural32GuvenliMetin(store.name) || "Mağaza";
+  const acikAdres = kural32TemizKonumMetni(store.address) || "";
+  const konumParcalari = [
+    kural32TemizKonumMetni(store.neighborhood_name),
+    kural32TemizKonumMetni(store.district_name),
+    kural32TemizKonumMetni(store.province_name),
+  ].filter((parca): parca is string => Boolean(parca));
+  const konum = konumParcalari
+    .filter((parca, index) => index === 0 || parca !== konumParcalari[index - 1])
+    .join(", ");
+  const haftaHaritasi = resolveWeekMap(null, store.working_hours);
+  const turkceCalismaSaatleri = haftaHaritasi
+    ? formatWeekLines(haftaHaritasi)
+        .map((gun) => `${gun.day} ${gun.hours}`)
+        .join(" · ")
+    : "";
 
   return (
     <>
@@ -512,24 +523,6 @@ export default async function ProductDetailPage(props: PageProps) {
           dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(videoJsonLd) }}
         />
       ) : null}
-      <section className="sr-only" aria-label="Ürün bilgi özeti">
-        <h2>{ssrOzet.urunAdi}</h2>
-        {ssrOzet.marka ? <p>Marka: {ssrOzet.marka}</p> : null}
-        {ssrOzet.fiyat ? <p>Fiyat: {ssrOzet.fiyat}</p> : null}
-        <p>Stok durumu: {ssrOzet.stok}</p>
-        {ssrOzet.magazaAdi ? <p>Mağaza: {ssrOzet.magazaAdi}</p> : null}
-        {ssrOzet.konum ? <p>Konum: {ssrOzet.konum}</p> : null}
-        {ssrOzet.calismaSaatleri.length > 0 ? (
-          <p>Çalışma saatleri: {ssrOzet.calismaSaatleri.join(", ")}</p>
-        ) : null}
-        <p>
-          {isService
-            ? "Mağazada yerinde inceleme: hizmet mağazadan alınabilir."
-            : stoktaMi
-              ? "Mağazada yerinde inceleme mümkün; rafta ayırtma yapılabilir."
-              : "Mağazada yerinde inceleme mümkün; ürün stokta olmadığı için rafta ayırtma yapılamaz."}
-        </p>
-      </section>
 
       <ProductDetailExperience
         product={product}
@@ -548,6 +541,105 @@ export default async function ProductDetailPage(props: PageProps) {
         storeProvinceName={store.province_name || null}
         storeMapsUrl={resolvedStoreMapsUrl}
       />
+
+      <section
+        aria-label="Mağaza raf ve teslim özeti"
+        className="mx-auto mt-3 w-full max-w-[1120px] px-3 sm:mt-4 sm:px-6"
+      >
+        <div className="rounded-2xl border border-[#294D88]/55 bg-[#0B1730] p-4 text-[#F7FBFF] shadow-[0_10px_24px_-18px_rgba(5,11,26,0.9)] sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-[#57B7FF]">
+                Mağaza Raf ve Teslim Özeti
+              </p>
+              <h2 className="mt-1 break-words text-base font-extrabold leading-snug text-white sm:text-lg">
+                {urunAdi}
+              </h2>
+              {marka ? (
+                <p className="mt-0.5 text-xs font-semibold text-[#A9BBDA]">
+                  Marka: {marka}
+                </p>
+              ) : null}
+            </div>
+            <div className="min-w-0">
+              {rafFiyati ? (
+                <p className="text-lg font-black text-white sm:text-xl">{rafFiyati}</p>
+              ) : null}
+              <p
+                className={`mt-0.5 inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  stoktaMi
+                    ? "border-emerald-400/35 bg-emerald-500/10 text-emerald-300"
+                    : "border-red-400/35 bg-red-500/10 text-red-300"
+                }`}
+              >
+                {stokEtiketi}
+              </p>
+            </div>
+          </div>
+
+          <dl className="mt-4 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="font-extrabold uppercase tracking-wide text-[#A9BBDA]">
+                Mağaza
+              </dt>
+              <dd className="mt-0.5 break-words font-bold text-[#F7FBFF]">{magazaAdi}</dd>
+            </div>
+            {acikAdres ? (
+              <div className="min-w-0">
+                <dt className="font-extrabold uppercase tracking-wide text-[#A9BBDA]">
+                  Açık adres
+                </dt>
+                <dd className="mt-0.5 break-words font-semibold text-[#D9E7FF]">
+                  {acikAdres}
+                </dd>
+              </div>
+            ) : null}
+            {konum ? (
+              <div className="min-w-0">
+                <dt className="font-extrabold uppercase tracking-wide text-[#A9BBDA]">
+                  Mahalle / İlçe / İl
+                </dt>
+                <dd className="mt-0.5 break-words font-semibold text-[#D9E7FF]">{konum}</dd>
+              </div>
+            ) : null}
+            {resolvedStoreMapsUrl ? (
+              <div className="min-w-0">
+                <dt className="font-extrabold uppercase tracking-wide text-[#A9BBDA]">
+                  Yol tarifi
+                </dt>
+                <dd className="mt-0.5">
+                  <a
+                    href={resolvedStoreMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-8 items-center break-words font-extrabold text-[#57B7FF] hover:text-[#147DFF]"
+                  >
+                    Google Haritalar&apos;da aç →
+                  </a>
+                </dd>
+              </div>
+            ) : null}
+            {turkceCalismaSaatleri ? (
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="font-extrabold uppercase tracking-wide text-[#A9BBDA]">
+                  Çalışma saatleri
+                </dt>
+                <dd className="mt-0.5 break-words font-semibold text-[#D9E7FF]">
+                  {turkceCalismaSaatleri}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+
+          <p className="mt-4 rounded-xl border border-[#147DFF]/30 bg-[#112448]/80 px-3 py-2 text-[11px] font-semibold leading-5 text-[#D9E7FF] sm:text-xs">
+            {isService
+              ? "Teslim: Kargo ve online ödeme yoktur; hizmet mağazada yerinde alınır."
+              : stoktaMi
+                ? "Teslim ve ayırtma: Kargo ve online ödeme yoktur; ürün mağazada yerinde incelenip teslim alınır. Ürün stokta olduğu için 2 saat boyunca rafta ayırtılabilir."
+                : "Teslim ve ayırtma: Kargo ve online ödeme yoktur; ürün mağazada yerinde incelenip teslim alınır. Ürün stokta olmadığı için rafta ayırtma yapılamaz."}
+          </p>
+        </div>
+      </section>
 
       {videoJsonLd ? (
         <section className="mx-auto max-w-5xl px-4 pb-8">

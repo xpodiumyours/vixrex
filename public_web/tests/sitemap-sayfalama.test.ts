@@ -180,6 +180,7 @@ describe("sitemap-yerel.xml yerel rehber merkezleri", () => {
           brand: "Bosch",
           source_type: "invoice",
           fatura_kanit: { ok: true },
+          image_urls: ["https://cdn.vixrex.test/bosch-matkap.jpg"],
           updated_at: "2026-12-02T10:00:00.000Z",
         },
       ]),
@@ -188,6 +189,8 @@ describe("sitemap-yerel.xml yerel rehber merkezleri", () => {
 
     const xml = await (await sitemapYerelGet()).text();
 
+    expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
+    expect(xml).toContain("<image:loc>https://cdn.vixrex.test/bosch-matkap.jpg</image:loc>");
     expect(xml).toContain("<loc>https://vixrex.test/kesfet/yerel</loc>");
     expect(xml).toContain("<loc>https://vixrex.test/kesfet/yerel/kadikoy</loc>");
     expect(xml).toContain(

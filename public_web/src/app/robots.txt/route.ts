@@ -25,7 +25,7 @@ const ORTAK_ERISIM_KURALLARI = [
   "Disallow: /hesap-bagla",
   "Disallow: /v/*/randevu/*",
   "Disallow: /v/*/blog-yonetim",
-  "Disallow: /v/*/randevu-yonetim",
+  "Disallow: /sahip-vitrin",
   "Disallow: /api/*",
   "Disallow: /rent-demo",
 ].join("\n");

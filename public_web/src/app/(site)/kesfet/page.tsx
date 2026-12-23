@@ -3,6 +3,7 @@ import Link from "next/link";
 import { KesfetIcerik } from "@/components/kesfet/KesfetIcerik";
 import { kesfetVitrinleriniGetir } from "@/lib/explore";
 import { getAktifYerelMarkaBaglantilari } from "@/lib/yerelMarkaDizini";
+import { googleBotRobots } from "@/lib/vitrinStorefrontBundle";
 
 /**
  * Keşfet dizini (#344).
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
   description:
     "Yayındaki işletme vitrinlerini ve hazır şablonları incele. Sektörünüze uygun hazır şablonla kendi işletme vitrininizi dakikalar içinde kurun.",
   alternates: { canonical: "/kesfet" },
+  robots: googleBotRobots(true),
   openGraph: {
     type: "website",
     siteName: "Vixrex",
