@@ -1363,7 +1363,7 @@ export default function ProductCatalog({
                   ) : null}
                 </div>
                 <a
-                  href="/app/urunler"
+                  href={product.id ? "/app/urunler?urunId=" + encodeURIComponent(product.id) : "/app/urunler"}
                   className="shrink-0 rounded-full border border-[#147DFF]/40 bg-[#147DFF]/10 px-3 py-1 text-[11px] font-bold text-[#57B7FF] transition hover:bg-[#147DFF]/20"
                 >
                   Fotoğraf Ekle

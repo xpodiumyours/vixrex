@@ -21,7 +21,7 @@ import {
   validateProductImageUrlsAllowingFewerImages,
 } from "@/lib/productImagePolicy";
 import { productTemplateByKey } from "@/lib/productAttributeSchema";
-import { faturaSahipGuncellemesi } from "@/lib/faturaYayinKilidi";
+import { faturaGrupOwnerSenkronu, faturaSahipGuncellemesi, magazaEsnafGorselleriniSuz } from "@/lib/faturaYayinKilidi";
 import { cozMagazaPaketDurumu, gorunurUrunKapasitesi } from "@/lib/magazaPaketDurumu";
 import { parseProductPriceNumber } from "@/lib/productPrice";
 import { eksikZorunluAlanlar, eksikZorunluAlanMesaji } from "@/lib/productRequiredFields";
@@ -471,37 +471,100 @@ export async function PATCH(request: NextRequest) {
       isVisible: gorunurlukYenidenHesaplanacak ? eksikFotografSayisi === 0 : undefined,
     });
 
-    if (faturaSatiri && (hasOwn(govde, "priceText") || hasOwn(govde, "stockQuantity"))) {
+    if (faturaSatiri && (hasOwn(govde, "priceText") || hasOwn(govde, "stockQuantity") || hasOwn(govde, "imageUrls"))) {
       const faturaKanitGirdi = (current as { fatura_kanit?: Record<string, unknown> | null }).fatura_kanit ?? null;
       const satirId = typeof faturaKanitGirdi?.satirId === "string" ? faturaKanitGirdi.satirId : "";
       if (satirId) {
-        const { data: satir, error: satirHata } = await owned.admin
+        const grupSatirIdleri = Array.isArray(faturaKanitGirdi?.satirIdler)
+          ? faturaKanitGirdi.satirIdler.filter((id): id is string => typeof id === "string" && id.trim() !== "")
+          : [];
+        const tumSatirIdleri = Array.from(new Set([satirId, ...grupSatirIdleri]));
+        const { data: satirlar, error: satirHata } = await owned.admin
           .from("invoice_job_lines")
           .select("id,line_index,job_id,owner_state,product_id")
-          .eq("id", satirId)
-          .maybeSingle();
-        if (satirHata || !satir) {
+          .in("id", tumSatirIdleri);
+        if (satirHata || !Array.isArray(satirlar) || satirlar.length === 0) {
           console.error("[products] invoice line read failed:", satirHata);
           return NextResponse.json({ hata: "Ürün güncellenemedi." }, { status: 500 });
         }
-        const sahipGuncellemesi = faturaSahipGuncellemesi({
+        const esnafGorselleri = magazaEsnafGorselleriniSuz(
+          [...imageUrls, ...currentImageUrls],
+          owned.store.slug,
+        );
+        let faturaKanitGuncellemesi: Record<string, unknown> | null = null;
+        const anaSatir = satirlar.find(
+          (satir) => (satir as { id?: string }).id === satirId,
+        ) as { id: string; owner_state?: Record<string, unknown> | null } | undefined;
+        const anaMevcutSahip = anaSatir?.owner_state
+          ? {
+              ...anaSatir.owner_state,
+              esnafGorselleri: magazaEsnafGorselleriniSuz(
+                anaSatir.owner_state.esnafGorselleri,
+                owned.store.slug,
+              ),
+            }
+          : null;
+        const anaGuncelleme = faturaSahipGuncellemesi({
           priceAmount,
           stockQuantity,
-          mevcutOwnerState: (satir as { owner_state?: Record<string, unknown> | null }).owner_state ?? null,
+          mevcutOwnerState: anaMevcutSahip,
           mevcutFaturaKanit: faturaKanitGirdi ?? {},
+          esnafGorselleri,
         });
-        if (sahipGuncellemesi) {
+        for (const satir of satirlar) {
+          const satirKayit = satir as { id: string; owner_state?: Record<string, unknown> | null };
+          const mevcutSahip = satirKayit.owner_state
+            ? {
+                ...satirKayit.owner_state,
+                esnafGorselleri: magazaEsnafGorselleriniSuz(
+                  satirKayit.owner_state.esnafGorselleri,
+                  owned.store.slug,
+                ),
+              }
+            : null;
+          let ownerState: Record<string, unknown> | null;
+          if (anaGuncelleme) {
+            ownerState =
+              satirKayit.id === satirId
+                ? anaGuncelleme.ownerState
+                : faturaGrupOwnerSenkronu(mevcutSahip, esnafGorselleri);
+          } else if (mevcutSahip) {
+            const mevcutGorseller = Array.isArray(mevcutSahip.esnafGorselleri)
+              ? mevcutSahip.esnafGorselleri.filter(
+                  (gorsel): gorsel is string => typeof gorsel === "string",
+                )
+              : [];
+            ownerState = {
+              ...mevcutSahip,
+              esnafGorselleri: Array.from(new Set([...mevcutGorseller, ...esnafGorselleri])),
+            };
+          } else {
+            ownerState = null;
+          }
+          if (!ownerState) continue;
           const { error: satirGuncellemeHata } = await owned.admin
             .from("invoice_job_lines")
-            .update({ owner_state: sahipGuncellemesi.ownerState })
-            .eq("id", satirId);
+            .update({ owner_state: ownerState })
+            .eq("id", satirKayit.id);
+          if (satirGuncellemeHata) {
+            console.error("[products] invoice line sync failed:", satirGuncellemeHata);
+            return NextResponse.json({ hata: "Ürün güncellenemedi." }, { status: 500 });
+          }
+          if (satirKayit.id === satirId && anaGuncelleme) {
+            faturaKanitGuncellemesi = {
+              ...(faturaKanitGirdi ?? {}),
+              esnafOnayladi: true,
+            };
+          }
+        }
+        if (faturaKanitGuncellemesi) {
           const { error: kanitGuncellemeHata } = await owned.admin
             .from("products")
-            .update({ fatura_kanit: sahipGuncellemesi.faturaKanitGuncellemesi })
+            .update({ fatura_kanit: faturaKanitGuncellemesi })
             .eq("id", productId)
             .eq("store_id", owned.store.id);
-          if (satirGuncellemeHata || kanitGuncellemeHata) {
-            console.error("[products] invoice sync failed:", satirGuncellemeHata, kanitGuncellemeHata);
+          if (kanitGuncellemeHata) {
+            console.error("[products] invoice sync failed:", kanitGuncellemeHata);
             return NextResponse.json({ hata: "Ürün güncellenemedi." }, { status: 500 });
           }
         }

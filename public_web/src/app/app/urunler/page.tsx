@@ -50,6 +50,11 @@ export default function UrunlerPage() {
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState("");
   const [faturaModu, setFaturaModu] = useState(false);
+  const [initialEditProductId] = useState<string | null>(() =>
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("urunId")
+      : null,
+  );
 
   useEffect(() => {
     const sync = () => {
@@ -251,7 +256,7 @@ export default function UrunlerPage() {
             <span className="font-semibold text-sky-300">İsteğe bağlı Google bağlantısı:</span> Google İşletme Profili ve Google hesabı bağlamak zorunlu değildir; bağlamak isteyen esnaf için ek güç sağlar.
           </p>
         </div>
-        <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} storeAddress={store.address ?? null} storeDistrictName={store.district_name ?? null} storeProvinceName={store.province_name ?? null} storeGoogleBusinessLink={store.google_business_link ?? null} onRefresh={yukle} />
+        <OwnerProductManager storeSlug={store.slug} storePublished={store.is_published !== false} products={store.products ?? []} categories={store.product_categories ?? []} varsayilanUrunTipi={isletmeUrunSablonu(store.kategori, store.business_type)} storeName={store.name} storeAddress={store.address ?? null} storeDistrictName={store.district_name ?? null} storeProvinceName={store.province_name ?? null} storeGoogleBusinessLink={store.google_business_link ?? null} initialEditProductId={initialEditProductId} onRefresh={yukle} />
       </div>
     </div>
   );

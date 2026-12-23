@@ -5,6 +5,7 @@ import Image from "next/image";
 import { buildProductDetailFacts } from "@/lib/productCardPresentation";
 import { faturaKatalogMetadatasi } from "@/lib/faturaUrunIcerigi";
 import { onizlemeKartGorselleri } from "@/lib/faturaOnizlemeGorseli";
+import { gecerliHttpsKaynakUrlMi } from "@/lib/faturaYayinKilidi";
 import type { FaturaSatiri } from "./InvoiceToProducts";
 
 const TASLAK_KATALOG_ACIKLAMASI =
@@ -50,7 +51,9 @@ export function FaturaDetayCekmecesi({
   farkOzeti,
 }: FaturaDetayCekmecesiProps) {
   const katalog = satir?.katalog ?? null;
-  const kaynakAdresi = (katalog?.kaynak ?? "").trim();
+  const kaynakAdresi = gecerliHttpsKaynakUrlMi(katalog?.kaynak)
+    ? (katalog?.kaynak ?? "").trim()
+    : "";
   const gorseller = acik && satir ? onizlemeKartGorselleri(satir) : [];
   const gorselAnahtari = gorseller.join("\n");
   const [aktifIndeks, setAktifIndeks] = useState(0);
@@ -256,14 +259,14 @@ export function FaturaDetayCekmecesi({
                   <ul className="fatura-adaylar">
                     {satir.celiski?.adaylar.map((aday) => (
                       <li key={aday.kaynak || aday.ad}>
-                        {aday.kaynak ? (
+                        {gecerliHttpsKaynakUrlMi(aday.kaynak) ? (
                           <a href={aday.kaynak} target="_blank" rel="noreferrer">
                             {aday.ad}
                           </a>
                         ) : (
                           aday.ad
                         )}
-                        {aday.kaynak && Array.isArray(aday.gorseller) && onAdaySec && (
+                        {gecerliHttpsKaynakUrlMi(aday.kaynak) && Array.isArray(aday.gorseller) && onAdaySec && (
                           <button
                             type="button"
                             className="fatura-ikincil"

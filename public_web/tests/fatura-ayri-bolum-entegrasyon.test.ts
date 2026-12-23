@@ -40,6 +40,43 @@ vi.mock("@/lib/faturaOtomatikTaslakKaydi", async (importOriginal) => {
 
 const gorselKancasi = vi.hoisted(() => ({ kararIstemcisi: null as unknown }));
 
+const urunRouteMocks = vi.hoisted(() => ({
+  cookieGet: vi.fn(() => "owner-cookie"),
+  verifyOwner: vi.fn(() => ({ storeId: "store-1" })),
+  ownerAktif: vi.fn(async () => true),
+  admin: vi.fn(),
+  updateCore: vi.fn(async () => {}),
+  createCore: vi.fn(async () => ({ id: "urun-1", slug: "urun-1" })),
+  publishCore: vi.fn(async () => ({ success: true, id: "urun-1" })),
+  yayinOtomasyonu: vi.fn(async () => {}),
+  gorunurSayisi: vi.fn(async () => 0),
+}));
+
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: urunRouteMocks.cookieGet }) }));
+
+vi.mock("@/lib/ownerSession", () => ({
+  OWNER_SESSION_COOKIE: "vixrex_owner_session",
+  verifyOwnerSession: urunRouteMocks.verifyOwner,
+}));
+
+vi.mock("@/lib/ownerSessionValidity", () => ({
+  ownerSessionStillActive: urunRouteMocks.ownerAktif,
+}));
+
+vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: urunRouteMocks.admin }));
+
+vi.mock("@/lib/productCoreServer", () => ({
+  createRichCoreProduct: urunRouteMocks.createCore,
+  updateRichCoreProduct: urunRouteMocks.updateCore,
+  publishInvoiceProduct: urunRouteMocks.publishCore,
+}));
+
+vi.mock("@/lib/esnafYayinOtomasyonu", () => ({
+  triggerEsnafKurumsalYayinOtomasyonu: urunRouteMocks.yayinOtomasyonu,
+}));
+
+
+
 vi.mock("@/lib/faturaGorsel", async (importOriginal) => {
   const gercek = await importOriginal<typeof import("@/lib/faturaGorsel")>();
   return {
@@ -95,6 +132,9 @@ import {
 } from "@/components/owner/faturaTezgahYardimcilari";
 import { faturaUrununuKaydet, type DogrulanmisSatir } from "@/lib/faturaUrunBaglantisi";
 import type { HazirUrunGirdisi } from "@/lib/productIntake";
+import { faturaKanitYazisiHazirla, magazaUrunYuklemeGorseliMi } from "@/lib/faturaYayinKilidi";
+import { NextRequest } from "next/server";
+import { PATCH as urunGuncelle } from "@/app/api/products/route";
 
 const ISLEM_ID = "88888888-4444-4888-8888-111111111111";
 
@@ -849,4 +889,404 @@ it("yeni ürün kaydında kanıt taslak sebebi Kural 32 temizliğinden geçer, b
   });
   const bosKanit = rpcCagrilari[0].parametreler.p_evidence as Record<string, unknown>;
   expect("taslakSebebi" in bosKanit).toBe(false);
+});
+
+function urunRouteAdmin(
+  satirlar: Map<string, Record<string, unknown>>,
+  mevcutUrun: Record<string, unknown>,
+) {
+  const satirYazilari: Array<{ id: string; owner_state: Record<string, unknown> }> = [];
+  const urunKanitYazilari: Array<Record<string, unknown>> = [];
+  const admin = {
+    from: (tablo: string) => {
+      if (tablo === "stores") {
+        const q: Record<string, unknown> = {};
+        q.select = () => q;
+        q.eq = () => q;
+        q.single = async () => ({
+          data: {
+            id: "store-1",
+            slug: "test-vitrin",
+            name: "Test Vitrin",
+            edit_token: "token-1",
+            is_published: true,
+            is_demo: false,
+            google_store_code: null,
+            created_at: null,
+            trial_started_at: null,
+            premium_expires_at: null,
+            plan_tier: null,
+            extra_invoice_credits: 0,
+            extra_invoice_line_credits: 0,
+          },
+          error: null,
+        });
+        return q;
+      }
+      if (tablo === "product_categories") {
+        const q: Record<string, unknown> = {};
+        q.select = () => q;
+        q.eq = () => q;
+        q.maybeSingle = async () => ({
+          data: { id: "cat-1", product_template_key: "generic" },
+          error: null,
+        });
+        return q;
+      }
+      if (tablo === "invoice_job_lines") {
+        let mod: "select" | "update" = "select";
+        let bekleyen: Record<string, unknown> | null = null;
+        const q: Record<string, unknown> = {};
+        q.select = () => {
+          mod = "select";
+          return q;
+        };
+        q.in = async (_kolon: string, idler: string[]) => ({
+          data: idler.map((id) => satirlar.get(id)).filter(Boolean),
+          error: null,
+        });
+        q.update = (veri: { owner_state: Record<string, unknown> }) => {
+          mod = "update";
+          bekleyen = veri.owner_state;
+          return q;
+        };
+        q.eq = async (_kolon: string, id: string) => {
+          if (mod === "update" && bekleyen) {
+            satirYazilari.push({ id, owner_state: bekleyen });
+          }
+          return { error: null };
+        };
+        return q;
+      }
+      if (tablo === "products") {
+        let mod: "select" | "update" = "select";
+        let bekleyen: Record<string, unknown> | null = null;
+        const q: Record<string, unknown> = {};
+        q.select = () => {
+          mod = "select";
+          return q;
+        };
+        q.eq = () => q;
+        q.maybeSingle = async () => ({ data: mevcutUrun, error: null });
+        q.update = (veri: { fatura_kanit: Record<string, unknown> }) => {
+          mod = "update";
+          bekleyen = veri.fatura_kanit;
+          return q;
+        };
+        q.then = (ok: (v: { error: null }) => unknown) => {
+          if (mod === "update" && bekleyen) urunKanitYazilari.push(bekleyen);
+          return Promise.resolve({ error: null }).then(ok);
+        };
+        return q;
+      }
+      throw new Error(`beklenmeyen tablo: ${tablo}`);
+    },
+  };
+  return { admin, satirYazilari, urunKanitYazilari };
+}
+
+it("R2 mağaza fotoğrafı PATCH /api/products ile owner_state.esnafGorselleri ve onay alanlarına senkronlanır, yabancı URL alınmaz", async () => {
+  vi.stubEnv("R2_PUBLIC_URL", "https://cdn.vixrex.com");
+  const satirlar = new Map<string, Record<string, unknown>>([
+    ["line-1", { id: "line-1", owner_state: { satisFiyati: "0", stok: "0", onayli: false } }],
+    [
+      "line-2",
+      {
+        id: "line-2",
+        owner_state: {
+          satisFiyati: "499",
+          stok: "2",
+          onayli: false,
+          esnafGorselleri: [
+            "https://yabanci.example/test-vitrin/products/eski.jpg",
+            "https://cdn.vixrex.com/baska-vitrin/products/eski.jpg",
+          ],
+        },
+      },
+    ],
+  ]);
+  const kurgu = urunRouteAdmin(satirlar, {
+    slug: "urun-1",
+    name: "Örnek Ürün",
+    description: "",
+    price_text: "499 TL",
+    price_amount: 499,
+    category_id: "cat-1",
+    metadata: {},
+    variants: [],
+    brand: null,
+    barcode: null,
+    external_product_id: "invoice:1",
+    stock_quantity: 5,
+    stock_status: "Mevcut",
+    image_urls: [],
+    old_price_amount: null,
+    badge_tag: null,
+    fulfillment_region: null,
+    source_type: "invoice",
+    is_visible: false,
+    fatura_kanit: { satirId: "line-1", satirIdler: ["line-1", "line-2"], kaynak: null },
+  });
+  urunRouteMocks.admin.mockReturnValue(kurgu.admin);
+  const r2Url = "https://cdn.vixrex.com/test-vitrin/products/p-1/foto.webp";
+  const cevap = await urunGuncelle(
+    new NextRequest("http://localhost/api/products", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: "test-vitrin",
+        productId: "p-1",
+        priceText: "499 TL",
+        priceAmount: 499,
+        stockQuantity: 5,
+        imageUrls: [r2Url, "https://cdn.vixrex.com/baska-vitrin/products/x.jpg"],
+      }),
+    }),
+  );
+  expect(cevap.status, await cevap.clone().text()).toBe(200);
+  const line1 = kurgu.satirYazilari.find((y) => y.id === "line-1");
+  const line2 = kurgu.satirYazilari.find((y) => y.id === "line-2");
+  expect(line1?.owner_state).toMatchObject({
+    onayli: true,
+    satisFiyati: "499",
+    stok: 5,
+    esnafGorselleri: [r2Url],
+  });
+  expect(line2?.owner_state).toMatchObject({
+    onayli: true,
+    satisFiyati: "499",
+    stok: "2",
+    esnafGorselleri: [r2Url],
+  });
+  expect(JSON.stringify(kurgu.satirYazilari)).not.toContain("baska-vitrin");
+  expect(JSON.stringify(kurgu.satirYazilari)).not.toContain("yabanci.example");
+  expect(line2?.owner_state.esnafGorselleri).toEqual([r2Url]);
+  expect(kurgu.urunKanitYazilari[0]).toMatchObject({ satirId: "line-1", esnafOnayladi: true });
+});
+
+it("toplu fatura kanıt yazısı VKN/IBAN/iskonto/vade sızıntısını Kural 32 temizliğiyle yazar ve mevcut kanıtı ezmez (A-1)", () => {
+  const mevcutKanit = { satirId: "line-1", kaynak: null, esnafOnayladi: true };
+  const kirli =
+    "Üreticinin resmî sitesinde ürün fotoğrafı yayınlanmamış. Toptancı Gizli Toptan Ltd VKN: 1234567890 IBAN: TR33 0006 1005 1978 6457 8413 26 %15 iskonto 90 gün vadeli";
+  const kanit = faturaKanitYazisiHazirla({
+    mevcutKanit,
+    kartDurumu: "eksik",
+    stokOnaylandi: false,
+    ureticiGorsel: false,
+    gorselDurumu: "depoda",
+    gorselKaynaklari: [],
+    taslakSebebi: kirli,
+    uyari: null,
+  });
+  const sebep = String(kanit.taslakSebebi ?? "");
+  expect(sebep).toContain("Üreticinin resmî sitesinde ürün fotoğrafı yayınlanmamış.");
+  expect(sebep).not.toContain("1234567890");
+  expect(sebep).not.toContain("TR33");
+  expect(sebep).not.toMatch(/iskonto/i);
+  expect(sebep).not.toMatch(/vade/i);
+  expect(sebep.length).toBeLessThanOrEqual(280);
+  expect(kanit.satirId).toBe("line-1");
+  expect(kanit.esnafOnayladi).toBe(true);
+  expect(kanit.kartDurumu).toBe("eksik");
+
+  const uyariKaniti = faturaKanitYazisiHazirla({
+    mevcutKanit: null,
+    kartDurumu: "iz-yok",
+    stokOnaylandi: true,
+    ureticiGorsel: false,
+    gorselDurumu: "",
+    gorselKaynaklari: [],
+    taslakSebebi: null,
+    uyari: "Toptancı Gizli Toptan Ltd VKN: 9876543210 %20 iskonto",
+  });
+  expect(String(uyariKaniti.taslakSebebi ?? "")).not.toContain("9876543210");
+
+  const bosKanit = faturaKanitYazisiHazirla({
+    mevcutKanit: null,
+    kartDurumu: "eksik",
+    stokOnaylandi: false,
+    ureticiGorsel: false,
+    gorselDurumu: "",
+    gorselKaynaklari: [],
+    taslakSebebi: "1234567890 %15 iskonto",
+    uyari: null,
+  });
+  expect("taslakSebebi" in bosKanit).toBe(false);
+});
+
+it("sahip taslak kutusu doğrudan ürün düzenleme bağlantısı üretir ve javascript: şemalı kaynak bağlantı olarak çizilmez (B-4)", () => {
+  const sahipHtml = vitrinEkrani(true);
+  expect(sahipHtml).toContain('href="/app/urunler?urunId=p-vitrin-taslak"');
+
+  const html = kartListesi([
+    faturaSatiri({ katalog: { ...ORNEK_KATALOG, kaynak: "javascript:alert(1)" } }),
+  ]);
+  expect(html).not.toContain("javascript:");
+  expect(html).not.toContain("Resmî Katalog");
+
+  const cekmeceHtml = renderToStaticMarkup(
+    createElement(FaturaDetayCekmecesi, {
+      acik: true,
+      mod: "kart",
+      onKapat: () => {},
+      satir: faturaSatiri({ katalog: { ...ORNEK_KATALOG, kaynak: "javascript:alert(1)" } }),
+    }),
+  );
+  expect(cekmeceHtml).not.toContain("javascript:");
+});
+
+it("mağaza görsel kapısı .. traversal, @ userinfo ve ?query içeren R2 adreslerini reddeder", () => {
+  vi.stubEnv("R2_PUBLIC_URL", "https://cdn.vixrex.com");
+  const gecerli = "https://cdn.vixrex.com/test-vitrin/products/p-1/foto.webp";
+  expect(magazaUrunYuklemeGorseliMi(gecerli, "test-vitrin")).toBe(true);
+  expect(
+    magazaUrunYuklemeGorseliMi(
+      "https://cdn.vixrex.com/test-vitrin/products/../../baska/products/x.webp",
+      "test-vitrin",
+    ),
+  ).toBe(false);
+  expect(
+    magazaUrunYuklemeGorseliMi(
+      "https://esnaf@cdn.vixrex.com/test-vitrin/products/p-1/foto.webp",
+      "test-vitrin",
+    ),
+  ).toBe(false);
+  expect(
+    magazaUrunYuklemeGorseliMi(
+      "https://cdn.vixrex.com/test-vitrin/products/p-1/foto.webp?surum=2",
+      "test-vitrin",
+    ),
+  ).toBe(false);
+});
+
+it("PATCH /api/products .. traversal, @ userinfo ve ?query adreslerini esnafGorselleri'ne yazmaz", async () => {
+  vi.stubEnv("R2_PUBLIC_URL", "https://cdn.vixrex.com");
+  const satirlar = new Map<string, Record<string, unknown>>([
+    ["line-1", { id: "line-1", owner_state: { satisFiyati: "499", stok: "2", onayli: false } }],
+  ]);
+  const kurgu = urunRouteAdmin(satirlar, {
+    slug: "urun-1",
+    name: "Örnek Ürün",
+    description: "",
+    price_text: "499 TL",
+    price_amount: 499,
+    category_id: "cat-1",
+    metadata: {},
+    variants: [],
+    brand: null,
+    barcode: null,
+    external_product_id: "invoice:1",
+    stock_quantity: 2,
+    stock_status: "Mevcut",
+    image_urls: [],
+    old_price_amount: null,
+    badge_tag: null,
+    fulfillment_region: null,
+    source_type: "invoice",
+    is_visible: false,
+    fatura_kanit: { satirId: "line-1", satirIdler: ["line-1"], kaynak: null },
+  });
+  urunRouteMocks.admin.mockReturnValue(kurgu.admin);
+  const gecerli = "https://cdn.vixrex.com/test-vitrin/products/p-1/foto.webp";
+  const cevap = await urunGuncelle(
+    new NextRequest("http://localhost/api/products", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: "test-vitrin",
+        productId: "p-1",
+        priceText: "499 TL",
+        priceAmount: 499,
+        stockQuantity: 2,
+        imageUrls: [
+          gecerli,
+          "https://cdn.vixrex.com/test-vitrin/products/../../baska/products/x.webp",
+          "https://esnaf@cdn.vixrex.com/test-vitrin/products/p-1/foto.webp",
+          "https://cdn.vixrex.com/test-vitrin/products/p-1/foto.webp?surum=2",
+        ],
+      }),
+    }),
+  );
+  expect(cevap.status, await cevap.clone().text()).toBe(200);
+  const line1 = kurgu.satirYazilari.find((y) => y.id === "line-1");
+  expect(line1?.owner_state.esnafGorselleri).toEqual([gecerli]);
+});
+
+it("PATCH /api/products fiyatı geçersizken grup satırlarına onayli: true sızdırmaz, esnaf fotoğrafını korur", async () => {
+  vi.stubEnv("R2_PUBLIC_URL", "https://cdn.vixrex.com");
+  const satirlar = new Map<string, Record<string, unknown>>([
+    ["line-1", { id: "line-1", owner_state: { satisFiyati: "0", stok: "0", onayli: false } }],
+    ["line-2", { id: "line-2", owner_state: { satisFiyati: "499", stok: "2", onayli: false } }],
+  ]);
+  const kurgu = urunRouteAdmin(satirlar, {
+    slug: "urun-1",
+    name: "Örnek Ürün",
+    description: "",
+    price_text: "0 TL",
+    price_amount: 0,
+    category_id: "cat-1",
+    metadata: {},
+    variants: [],
+    brand: null,
+    barcode: null,
+    external_product_id: "invoice:1",
+    stock_quantity: 0,
+    stock_status: "Mevcut",
+    image_urls: [],
+    old_price_amount: null,
+    badge_tag: null,
+    fulfillment_region: null,
+    source_type: "invoice",
+    is_visible: false,
+    fatura_kanit: { satirId: "line-1", satirIdler: ["line-1", "line-2"], kaynak: null },
+  });
+  urunRouteMocks.admin.mockReturnValue(kurgu.admin);
+  const r2Url = "https://cdn.vixrex.com/test-vitrin/products/p-1/foto.webp";
+  const cevap = await urunGuncelle(
+    new NextRequest("http://localhost/api/products", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: "test-vitrin",
+        productId: "p-1",
+        priceText: "0 TL",
+        priceAmount: 0,
+        stockQuantity: 0,
+        imageUrls: [r2Url],
+      }),
+    }),
+  );
+  expect(cevap.status, await cevap.clone().text()).toBe(200);
+  expect(kurgu.satirYazilari).toHaveLength(2);
+  for (const yazi of kurgu.satirYazilari) {
+    expect(yazi.owner_state.onayli).toBe(false);
+    expect(yazi.owner_state.esnafGorselleri).toEqual([r2Url]);
+  }
+  expect(kurgu.urunKanitYazilari).toHaveLength(0);
+});
+
+it("OwnerProductManager ?urunId= ile eşleşen ürünün düzenleme formunu açar, eşleşmeyen kimlikte çökmez", () => {
+  const eslesen = renderToStaticMarkup(
+    createElement(OwnerProductManager, {
+      storeSlug: "test-vitrin",
+      products: [TASLAK_URUN],
+      categories: [],
+      onRefresh: async () => {},
+      initialEditProductId: TASLAK_URUN.id,
+    }),
+  );
+  expect(eslesen).toContain("Ürünü Düzenle");
+  expect(eslesen).toContain(TASLAK_URUN.name);
+
+  const eslesmeyen = renderToStaticMarkup(
+    createElement(OwnerProductManager, {
+      storeSlug: "test-vitrin",
+      products: [TASLAK_URUN],
+      categories: [],
+      onRefresh: async () => {},
+      initialEditProductId: "olmayan-urun",
+    }),
+  );
+  expect(eslesmeyen).not.toContain("Ürünü Düzenle");
+  expect(eslesmeyen).toContain(TASLAK_URUN.name);
 });

@@ -820,6 +820,7 @@ const GOOGLE_FATURA_ADIM1_ISTEMI = [
   "Faturadaki her marka için yalnız 1 google_search ile resmî üretici web sitesini veya markanın kendi resmî tek-marka online mağaza alan adını (official_domain, www. olmadan) bul; çok markalı pazaryerlerini yazma, doğrulanamazsa null bırak.",
   "Faturadaki sektörel kısaltmaları, renk/beden/ölçü kodlarını ve stok kodlarını çözümleyerek tüketici dostu tam Türkçe ürün adını (title), varyantını (variant), ölçüsünü (size), kategorisini (category) ve açıklamasını (short_description) üretici reklam sloganlarını birebir kopyalamadan yalnızca ürünün nesnel özelliklerini (materyal, ölçü, kullanım tipi) sade Türkçeyle oluştur.",
   "Kural 32 (Ticari Sır Kalkanı): Yalnızca ürün adı, ürün kodu, barkod, miktar (quantity) ve birim alış fiyatı (unit_price) çıkarılır; tedarikçi/toptancı unvanı, VKN/TCKN, IBAN, adres, cari kodu, ETTN, fatura numarası, seri, tarih/saat, irsaliye, özel iskonto ve vade/dipnot gibi ticari sırlar asla çıkarılmaz ve hiçbir metin alanına yazılmaz. KDV hariç ara toplamı subtotal_amount, KDV tutarını vat_amount ve genel toplamı total_amount alanına yaz (yazmıyorsa null); alış fiyatını title veya short_description içine yazma.",
+  "Resmî ürün fotoğrafı doğrulanamayan satırlarda reason alanına esnafa gösterilecek sade Türkçe sebebi yaz (ör. üreticinin site haritasında bu ürünün fotoğrafı yayınlanmamış); fiyat, iskonto, toptancı unvanı, VKN veya teknik terim asla yazma, fotoğraf doğrulandıysa null bırak.",
 ].join("\n");
 
 type InteractionGirdi = Parameters<typeof interactionOlusturVeIdAl>[0];
@@ -906,7 +907,7 @@ export const GOOGLE_FATURA_HARITA_ESLESTIRME_SEMASI = {
 const GOOGLE_FATURA_HARITA_ISTEMI = [
   "Verilen fatura satırlarını üreticinin resmî site haritasından çekilen 'sira_no | urun_adresi | fotograf_adresi' listesiyle eşleştir.",
   "Her fatura satırı için yalnızca aynı markaya/alan adına ait doğru ürünün sira_no numarasını yaz; aynı ürünün farklı beden/ölçü satırları aynı sira_no değerini alabilir.",
-  "Listede kesin karşılığı olmayan satırları matches dizisine ekleme; her birini unmatched dizisine row_id ve sade esnaf Türkçesiyle gerçek eşleşmeme nedenini (reason) yazarak ekle (ör. üreticinin site haritasında bu model kodu yer almıyor, haritada ürün kaydı var ancak fotoğraf bağlantısı yayınlanmamış). Teknik terim ve ticari sır yazma.",
+  "Listede kesin karşılığı olmayan satırları matches dizisine ekleme; her birini unmatched dizisine row_id ve sade esnaf Türkçesiyle gerçek eşleşmeme nedenini (reason) yazarak ekle (ör. üretici site haritasındaki fotoğraflı ürünler arasında bu model kodu veya ürün adı yer almıyor). Teknik terim ve ticari sır yazma.",
 ].join("\n");
 
 function satirKimlikOzeti(s: GoogleFaturaAdim1Satir) {

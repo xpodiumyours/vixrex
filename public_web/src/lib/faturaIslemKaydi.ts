@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { kural32MetinTemizle } from "@/lib/kural32Metin";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 
 export interface TedarikciDijitalIzi {
@@ -150,7 +151,7 @@ export async function islemKaydet(girdi: IslemKaydiGirdisi): Promise<string | nu
       confidence: satir.guven,
       outcome: satir.sonuc,
       brand: (satir.marka ?? ""),
-      warning: (satir.uyari ?? "").trim(),
+      warning: kural32MetinTemizle(satir.uyari ?? "").slice(0, 280),
       catalog_snapshot: satir.katalog,
       conflict_snapshot: satir.celiski ?? null,
     }));

@@ -10,6 +10,7 @@ import { Fatura3DKristalSahne } from "./Fatura3DKristalSahne";
 import { FaturaCanliAkisPaneli, VixrexVektorAsistanSahnesi } from "./FaturaCanliAkisPaneli";
 import { FaturaDetayCekmecesi } from "./FaturaDetayCekmecesi";
 import { onizlemeKartGorselleri, onizlemeKartiGorseli } from "@/lib/faturaOnizlemeGorseli";
+import { gecerliHttpsKaynakUrlMi } from "@/lib/faturaYayinKilidi";
 import { FaturaAkisBasligi } from "./FaturaAkisBasligi";
 import { FaturaIslemSonucu, type FaturaSonucKarti, type YazmaSonucu } from "./FaturaIslemSonucu";
 import "./faturaSinematik.css";
@@ -393,7 +394,9 @@ export function FaturaUrunKartListesi({
             const degerlendirme = degerlendirmeler[index];
             const grupDurum = grupEksikleriVeAdayi(grup, satirlar, degerlendirmeler);
             const katalog = satir.katalog;
-            const kaynakAdresi = (katalog?.kaynak ?? "").trim();
+            const kaynakAdresi = gecerliHttpsKaynakUrlMi(katalog?.kaynak)
+              ? (katalog?.kaynak ?? "").trim()
+              : "";
             const urunBilgileri = katalog
               ? buildProductDetailFacts({ metadata: faturaKatalogMetadatasi(katalog) })
               : [];
@@ -591,12 +594,12 @@ export function FaturaUrunKartListesi({
                       <ul className="fatura-adaylar">
                         {satir.celiski?.adaylar.map((aday) => (
                           <li key={aday.kaynak}>
-                            {aday.kaynak ? (
+                            {gecerliHttpsKaynakUrlMi(aday.kaynak) ? (
                               <a href={aday.kaynak} target="_blank" rel="noreferrer">{aday.ad}</a>
                             ) : (
                               aday.ad
                             )}
-                            {aday.kaynak && Array.isArray(aday.gorseller) && (
+                            {gecerliHttpsKaynakUrlMi(aday.kaynak) && Array.isArray(aday.gorseller) && (
                               <button
                                 type="button"
                                 onClick={() => void onAdaySec(index, aday.kaynak)}

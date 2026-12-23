@@ -88,6 +88,7 @@ interface OwnerProductManagerProps {
   alisFiyatlari?: Record<string, number>;
   onRefresh: () => Promise<void>;
   onClose?: () => void;
+  initialEditProductId?: string | null;
 }
 
 const STOCK_OPTIONS = ["Mevcut", "Tükendi", "Son birkaç adet"] as const;
@@ -835,12 +836,17 @@ export function OwnerProductManager({
   alisFiyatlari,
   onRefresh,
   onClose,
+  initialEditProductId = null,
 }: OwnerProductManagerProps) {
-  const [editing, setEditing] = useState<OwnerProduct | "new" | null>(null);
+  const [editing, setEditing] = useState<OwnerProduct | "new" | null>(() => {
+    if (!initialEditProductId) return null;
+    return products.find((urun) => urun.id === initialEditProductId) ?? null;
+  });
   const [deleting, setDeleting] = useState<OwnerProduct | null>(null);
   const [showBulkUpload, setShowBulkUpload] = useState(false);
   const [showInvoice, setShowInvoice] = useState(
     () =>
+      editing === null &&
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("fatura") === "1",
   );
