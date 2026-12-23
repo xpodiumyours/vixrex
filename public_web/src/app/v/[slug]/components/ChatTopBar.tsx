@@ -173,6 +173,10 @@ export function ChatTopBar({
             max-height: min(48dvh, 390px) !important;
           }
 
+          .vixrex-owner-assistant-shell[data-vixrex-mobile-peek="true"]:focus-within {
+            max-height: min(88dvh, calc(100dvh - 0.75rem)) !important;
+          }
+
           .vixrex-owner-assistant-shell[data-vixrex-mobile-details="true"] {
             bottom: max(0.5rem, env(safe-area-inset-bottom)) !important;
             max-height: min(80dvh, 720px) !important;

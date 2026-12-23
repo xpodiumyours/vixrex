@@ -120,7 +120,7 @@ export function GalleryEditor({ slug, items, onClose, onSaved, inline = false }:
 
   const content = (
     <>
-        <div className={`flex items-center justify-between border-b px-5 py-4 ${inline ? "border-lp-border bg-lp-surface" : "border-white/10 bg-[#0B1120]"}`}>
+        <div className={`sticky top-0 z-10 flex items-center justify-between border-b px-5 py-4 ${inline ? "border-lp-border bg-lp-surface" : "border-white/10 bg-[#0B1730]/95 backdrop-blur-md"}`}>
           <div>
             <h2 className={`text-lg font-extrabold ${inline ? "text-lp-text" : "text-white"}`}>Galeri</h2>
             <p className={`text-[11px] ${inline ? "text-lp-muted" : "text-white/40"}`}>En fazla 12 görsel. İlk görsel vitrin kapağına yakın gösterilir.</p>
@@ -145,7 +145,7 @@ export function GalleryEditor({ slug, items, onClose, onSaved, inline = false }:
                   value={draft.imageUrl}
                   onChange={(e) => guncelle(i, "imageUrl", e.target.value)}
                   placeholder="https://..."
-                  className={`flex-1 rounded-lg border px-3 py-2 text-sm focus:outline-none focus:border-blue-500/50 ${inline ? "bg-lp-bg-light border-lp-border text-lp-text placeholder:text-lp-muted" : "bg-white/5 border-white/10 text-white placeholder:text-white/30"}`}
+                  className={`min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm focus:outline-none focus:border-blue-500/50 ${inline ? "bg-lp-bg-light border-lp-border text-lp-text placeholder:text-lp-muted" : "bg-white/5 border-white/10 text-white placeholder:text-white/30"}`}
                 />
                 <label className={`flex cursor-pointer items-center justify-center rounded-lg border border-dashed px-3 text-xs font-semibold ${inline ? "border-lp-border bg-lp-bg-light text-lp-muted hover:bg-lp-surface-soft" : "border-white/20 bg-white/5 text-white/60 hover:bg-white/10"} ${yukleniyorIndex === i ? "pointer-events-none opacity-50" : ""}`}>
                   {yukleniyorIndex === i ? "…" : "📷"}
@@ -180,13 +180,15 @@ export function GalleryEditor({ slug, items, onClose, onSaved, inline = false }:
           </button>
         </div>
 
-        <div className={`sticky bottom-0 border-t px-5 py-3 flex gap-3 ${inline ? "border-lp-border bg-lp-surface" : "border-white/10 bg-[#0B1120]"}`}>
-          <button onClick={onClose} className={`flex-1 rounded-xl border py-2.5 text-xs font-bold transition ${inline ? "border-lp-border text-lp-muted hover:bg-lp-surface-soft" : "border-white/20 text-white/60 hover:bg-white/5"}`}>İptal</button>
-          <button onClick={kaydet} disabled={kaydediliyor} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-500 transition disabled:opacity-50">
-            {kaydediliyor ? "Kaydediliyor…" : "Kaydet"}
-          </button>
+        <div className={`sticky bottom-0 border-t px-5 py-3 ${inline ? "border-lp-border bg-lp-surface" : "border-white/10 bg-[#0B1120]"}`}>
+          {mesaj && <p role="alert" className="mb-2 text-[11px] font-semibold text-red-400">{mesaj}</p>}
+          <div className="flex gap-3">
+            <button onClick={onClose} className={`flex-1 rounded-xl border py-2.5 text-xs font-bold transition ${inline ? "border-lp-border text-lp-muted hover:bg-lp-surface-soft" : "border-white/20 text-white/60 hover:bg-white/5"}`}>İptal</button>
+            <button onClick={kaydet} disabled={kaydediliyor} className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-bold text-white hover:bg-blue-500 transition disabled:opacity-50">
+              {kaydediliyor ? "Kaydediliyor…" : "Kaydet"}
+            </button>
+          </div>
         </div>
-        {mesaj && <p className="px-5 pb-3 text-[11px] font-semibold text-red-400">{mesaj}</p>}
       </>
   );
 

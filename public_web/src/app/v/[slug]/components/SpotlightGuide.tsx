@@ -90,6 +90,7 @@ interface Props {
    * ikinci balon açmak tek yüz kuralını bozuyordu.
    */
   kartGoster?: boolean;
+  onayModu?: boolean;
 }
 
 /** Sayfada gezen spot ışığı — panel açıkken, bir alan seçiliyken görünür.
@@ -105,6 +106,7 @@ export function SpotlightGuide(props: Props) {
     gecisSuruyor = false,
     onHaritaAc,
     kartGoster = true,
+    onayModu = false,
   } = props;
   const [rect, setRect] = useState<Rect | null>(null);
   const [viewport, setViewport] = useState<{
@@ -294,15 +296,28 @@ export function SpotlightGuide(props: Props) {
        * bakmadan göremiyordu. Artık yalnız halka + hafif dış parıltı: hedef
        * hâlâ göze çarpıyor, vitrinin geri kalanı gerçek rengiyle görünür. */}
       <div
-        className="pointer-events-none absolute rounded-2xl ring-2 ring-blue-400/70 transition-all duration-300 ease-out"
+        className={`pointer-events-none absolute rounded-2xl ring-2 transition-all duration-300 ease-out ${
+          onayModu ? "ring-[#10B981]" : "ring-blue-400/70"
+        }`}
         style={{
           top: rect.top - 8,
           left: rect.left - 8,
           width: rect.width + 16,
           height: rect.height + 16,
-          boxShadow: "0 0 0 4px rgba(56, 189, 248, 0.18), 0 0 28px 6px rgba(56, 189, 248, 0.25)",
+          boxShadow: onayModu
+            ? "0 0 0 4px rgba(16, 185, 129, 0.20), 0 0 26px 4px rgba(16, 185, 129, 0.28)"
+            : "0 0 0 4px rgba(56, 189, 248, 0.18), 0 0 28px 6px rgba(56, 189, 248, 0.25)",
         }}
-      />
+      >
+        {onayModu ? (
+          <span
+            data-vixrex-live-applied="true"
+            className="absolute -top-3 right-0 whitespace-nowrap rounded-full border border-[#10B981] bg-[#064E3B] px-2.5 py-0.5 text-[10px] font-bold text-[#F7FBFF] shadow-md"
+          >
+            ✓ Vitrine anlık işlendi
+          </span>
+        ) : null}
+      </div>
 
       {/* Yürüyen Vixrex sembolü (Faz 3b).
        *

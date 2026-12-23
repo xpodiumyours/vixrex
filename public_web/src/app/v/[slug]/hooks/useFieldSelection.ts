@@ -19,13 +19,24 @@ import type { Mesaj } from "./useOwnerChat";
 
 const VURGU_SINIFI = "vixrex-secili-alan";
 
+export type GirisElemani =
+  | HTMLTextAreaElement
+  | HTMLInputElement
+  | HTMLSelectElement;
+
 export interface FieldSelectionHook {
   seciliAlan: VitrinField | null;
   giris: string;
-  girisRef: React.RefObject<HTMLTextAreaElement | null>;
+  girisRef: React.RefObject<GirisElemani | null>;
   setGiris: (v: string) => void;
   setSeciliAlan: (alan: VitrinField | null) => void;
-  alanSec: (anahtar: string, oge?: Element | null) => void;
+  alanSec: (
+    anahtar: string,
+    oge?: Element | null,
+    secenekler?: { otomatikOdakla?: boolean; otomatikGecis?: boolean },
+  ) => void;
+  sonOnaylananAlan: string | null;
+  kayitOnayiniGoster: (anahtar: string) => void;
   vurguyuTemizle: () => void;
   /** Rehber şu an bir hedefe yürüyor mu — balon yolda kapalı durur. */
   gecisSuruyor: boolean;
@@ -60,7 +71,7 @@ export function useFieldSelection({
 }: Deps): FieldSelectionHook {
   const [seciliAlan, setSeciliAlan] = useState<VitrinField | null>(null);
   const [giris, setGiris] = useState("");
-  const girisRef = useRef<HTMLTextAreaElement>(null);
+  const girisRef = useRef<GirisElemani>(null);
   const vurguluRef = useRef<Element | null>(null);
   // Aynı alan state/geçiş nedeniyle arka arkaya yeniden seçilirse aynı
   // "alanını seçtin" balonunu tekrar basmayız. Başka alana geçince ref
@@ -70,6 +81,12 @@ export function useFieldSelection({
   const gecisRef = useRef(0);
   const oncekiBolumRef = useRef<VitrinSection | null>(null);
   const [gecisSuruyor, setGecisSuruyor] = useState(false);
+  const [sonOnaylananAlan, setSonOnaylananAlan] = useState<string | null>(null);
+  const onayRef = useRef<{
+    anahtar: string;
+    zamanlayici: ReturnType<typeof setTimeout>;
+    bekleyenGecis: (() => void) | null;
+  } | null>(null);
 
   const vurguyuTemizle = useCallback(() => {
     vurguluRef.current?.classList.remove(VURGU_SINIFI);
@@ -90,7 +107,7 @@ export function useFieldSelection({
    * Yazma alanı ancak VARINCA odaklanır: mobilde klavye yol ortasında
    * açılırsa kaydırma hesabı bozuluyor.
    */
-  const hedefeGit = useCallback(async (hedef: Element, bolum: VitrinSection) => {
+  const hedefeGit = useCallback(async (hedef: Element, bolum: VitrinSection, otomatikOdakla: boolean) => {
     const numara = ++gecisRef.current;
     const gecerli = () => numara === gecisRef.current;
 
@@ -98,6 +115,7 @@ export function useFieldSelection({
       if (!gecerli()) return;
       setGecisSuruyor(false);
       oncekiBolumRef.current = bolum;
+      if (!otomatikOdakla) return;
       window.setTimeout(() => {
         if (gecerli()) girisRef.current?.focus();
       }, 40);
@@ -107,8 +125,8 @@ export function useFieldSelection({
     if (
       rahatGorunuyorMu(
         hedef,
-        mobilGorunum ? 110 : 88,
-        window.innerHeight * (mobilGorunum ? 0.52 : 0.62),
+        mobilGorunum ? 116 : 88,
+        window.innerHeight * (mobilGorunum ? 0.46 : 0.62),
       )
     ) {
       bitir();
@@ -138,9 +156,20 @@ export function useFieldSelection({
   }, []);
 
   const alanSec = useCallback(
-    (anahtar: string, oge?: Element | null) => {
+    (
+      anahtar: string,
+      oge?: Element | null,
+      secenekler?: { otomatikOdakla?: boolean; otomatikGecis?: boolean },
+    ) => {
       const alan = FIELD_BY_KEY.get(anahtar);
       if (!alan) return;
+
+      const onay = onayRef.current;
+      if (onay) {
+        clearTimeout(onay.zamanlayici);
+        onayRef.current = null;
+        setSonOnaylananAlan(null);
+      }
 
       vurguyuTemizle();
       const hedef =
@@ -148,16 +177,13 @@ export function useFieldSelection({
       if (hedef) {
         hedef.classList.add(VURGU_SINIFI);
         vurguluRef.current = hedef;
-        void hedefeGit(hedef, alan.bolum);
+        void hedefeGit(hedef, alan.bolum, secenekler?.otomatikOdakla ?? true);
       }
 
       // Gönder sonrası mobil işlem sürerken sıradaki alan otomatik seçilir.
       // Bu seçim paneli tekrar açmamalı; kullanıcı "Düzenleniyor…" sırasında
       // vitrini görmeye devam eder.
-      const mobilIslemSuruyor =
-        typeof document !== "undefined" &&
-        document.body.classList.contains("vixrex-asistan-isliyor");
-      if (!mobilIslemSuruyor) {
+      if (secenekler?.otomatikGecis !== true) {
         onAlanSecildi?.();
       }
       setSeciliAlan(alan);
@@ -170,8 +196,32 @@ export function useFieldSelection({
     [vurguyuTemizle, onAlanSecildi, hedefeGit]
   );
 
+  const kayitOnayiniGoster = useCallback((anahtar: string) => {
+    const onceki = onayRef.current;
+    if (onceki) clearTimeout(onceki.zamanlayici);
+    const zamanlayici = setTimeout(() => {
+      const onay = onayRef.current;
+      if (!onay || onay.zamanlayici !== zamanlayici) return;
+      onayRef.current = null;
+      setSonOnaylananAlan(null);
+      onay.bekleyenGecis?.();
+    }, 1800);
+    onayRef.current = { anahtar, zamanlayici, bekleyenGecis: null };
+    setSonOnaylananAlan(anahtar);
+  }, []);
+
   const alanaGecVeyaBitir = useCallback(
-    (kaydedilenAnahtar: string, guncelTaslak?: Record<string, unknown>) => {
+    function alanaGecVeyaBitirIc(
+      kaydedilenAnahtar: string,
+      guncelTaslak?: Record<string, unknown>,
+    ) {
+      const onay = onayRef.current;
+      const mobil =
+        typeof window !== "undefined" && window.innerWidth < 640;
+      if (onay && mobil) {
+        onay.bekleyenGecis = () => alanaGecVeyaBitirIc(kaydedilenAnahtar, guncelTaslak);
+        return;
+      }
       // `yerelTaslak` bu tepki turunda henüz tazelenmemiş olabilir —
       // `setAlan` ile `alanaGecVeyaBitir` aynı anda çağrılıyor. Kaydeden
       // taraf yeni hâli verirse onu kullanırız; yoksa (ör. "boş geç")
@@ -221,7 +271,12 @@ export function useFieldSelection({
             `${bas} ${SECTION_LABELS[sonraki.bolum]} bölümüne bakıyoruz${kuyruk}.`
           );
         }
-        alanSec(sonraki.anahtar);
+        alanSec(sonraki.anahtar, undefined, {
+          otomatikOdakla: !(
+            typeof window !== "undefined" && window.innerWidth < 640
+          ),
+          otomatikGecis: true,
+        });
         return;
       }
 
@@ -249,7 +304,14 @@ export function useFieldSelection({
     return () => document.removeEventListener("click", tiklama);
   }, [alanSec]);
 
-  useEffect(() => vurguyuTemizle, [vurguyuTemizle]);
+  useEffect(() => {
+    return () => {
+      vurguyuTemizle();
+      if (onayRef.current?.zamanlayici) {
+        window.clearTimeout(onayRef.current.zamanlayici);
+      }
+    };
+  }, [vurguyuTemizle]);
 
   return {
     seciliAlan,
@@ -258,6 +320,8 @@ export function useFieldSelection({
     setGiris,
     setSeciliAlan,
     alanSec,
+    sonOnaylananAlan,
+    kayitOnayiniGoster,
     vurguyuTemizle,
     alanaGecVeyaBitir,
     gecisSuruyor,

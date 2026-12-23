@@ -468,20 +468,20 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
 
           {message ? <p className="mx-6 mt-4 rounded-xl border border-lp-border bg-lp-bg-light px-4 py-3 text-[12px] text-lp-text" role="status">{message}</p> : null}
 
-          <div className="grid min-[901px]:grid-cols-2">
+          <div className="grid gap-4 p-4 min-[901px]:grid-cols-2">
             {SECTIONS.map((section, index) => {
               const count = progress.counts[index];
               const isOpen = openSection === index;
               return (
-                <section key={section.title} className="border-b border-lp-border min-[901px]:[&:nth-child(odd)]:border-r">
-                  <button type="button" onClick={() => setOpenSection(isOpen ? -1 : index)} className="flex min-h-[76px] w-full items-center gap-3 px-6 text-left hover:bg-lp-surface-soft/45" aria-expanded={isOpen}>
+                <section key={section.title} className="rounded-2xl border border-lp-border bg-lp-surface p-5 transition hover:border-[#57B7FF]/40">
+                  <button type="button" onClick={() => setOpenSection(isOpen ? -1 : index)} className="flex min-h-[76px] w-full items-center gap-3 px-0 text-left hover:bg-lp-surface-soft/45" aria-expanded={isOpen}>
                     <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[13px] font-bold ${count.done === count.total ? "border-emerald-500 bg-emerald-500/15 text-emerald-300" : "border-lp-border bg-lp-surface-soft text-lp-secondary"}`}>{index + 1}</span>
                     <span className="min-w-0 flex-1"><span className="block text-[16px] font-black">{section.title}</span><span className="mt-0.5 block text-[12px] font-semibold text-lp-muted">{count.done} / {count.total} alan dolu{section.required ? " · zorunlu" : ""}</span></span>
                     <span className="text-[12px] font-bold text-lp-muted">{isOpen ? "Kapat" : "Aç"}</span>
                   </button>
 
                   {isOpen ? (
-                    <div className="space-y-4 px-6 pb-6">
+                    <div className="space-y-4">
                       {section.title === "Konum ve saatler" ? (
                         <div className="space-y-2 pt-1">
                           <button type="button" onClick={() => void konumuAl()} disabled={locating} className={`${editorButtonClass} w-full`}>{locating ? "Konum alınıyor…" : "📍 Konumumu al (GPS — İl · İlçe · Adres Tek Tık)"}</button>
@@ -536,8 +536,8 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                 </section>
               );
             })}
-            <section className="border-b border-lp-border">
-              <Link href="/app/urunler" className="flex min-h-[76px] w-full items-center gap-3 px-6 text-left hover:bg-lp-surface-soft/45">
+            <section className="rounded-2xl border border-lp-border bg-lp-surface p-5 transition hover:border-[#57B7FF]/40">
+              <Link href="/app/urunler" className="flex min-h-[76px] w-full items-center gap-3 px-0 text-left hover:bg-lp-surface-soft/45">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-lp-border bg-lp-surface-soft text-[13px] font-bold text-lp-secondary">6</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[16px] font-black">Ürünlerimi Yönet</span>

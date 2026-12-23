@@ -228,8 +228,7 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
     expect(html).toMatch(
       /<a[^>]*href="\/app\/urunler\?fatura=1"[^>]*>[\s\S]*?Faturadan Ürün Ekle[\s\S]*?Fatura yükle →[\s\S]*?<\/a>/,
     );
-    expect(html).toMatch(
-      /<a[^>]*href="\/app\/urunler\?fatura=1"[^>]*>[\s\S]*?Faturadan Ürün Ekle[\s\S]*?Aç →[\s\S]*?<\/a>/,
-    );
+    expect(html.match(/Faturadan Ürün Ekle/g)).toHaveLength(1);
+    expect(html).not.toContain("Aç →");
   });
 });

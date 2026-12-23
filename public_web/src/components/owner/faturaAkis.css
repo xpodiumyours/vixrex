@@ -678,6 +678,24 @@
   text-overflow: ellipsis;
 }
 
+@media (max-width: 520px) {
+  .fatura-telemetri-serit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fatura-telemetri-kutu:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .fatura-telemetri-kutu strong {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  .fatura-telemetri-kutu span {
+    overflow-wrap: anywhere;
+  }
+}
+
 .fatura-akan-liste {
   display: grid;
   gap: 0.65rem;

@@ -4,6 +4,7 @@ import { alanOnemi } from "@/lib/vitrinReadiness";
 import { ImagePickerPanel } from "./ImagePickerPanel";
 import { GoogleIcon } from "@/lib/vitrinBrandIcons";
 import type { HazirGorsel } from "../hooks/useOwnerActions";
+import type { GirisElemani } from "../hooks/useFieldSelection";
 
 // TEK giriş bileşeni — metin/uzunMetin/görsel/seçim/il/ilçe/GPS hepsi
 // burada, `seciliAlan.tip`e göre dallanır. 2026-09-03'ten (Çalışma masası
@@ -21,10 +22,11 @@ interface Props {
   /** "Tüm alanlar" haritasını açar — bilgi artık panelin içinde olduğu için
    * erişim buradan verilir. */
   onHaritaAc?: () => void;
+  haritaAcik?: boolean;
   trailing?: ReactNode;
   seciliAlan: VitrinField | null;
   giris: string;
-  girisRef: React.RefObject<HTMLTextAreaElement | null>;
+  girisRef: React.RefObject<GirisElemani | null>;
   kaydediliyor: boolean;
   geriAliniyor: boolean;
   hazirGorseller: HazirGorsel[];
@@ -51,6 +53,7 @@ export function FieldInputArea({
   isPublished = true,
   kayitliDeger = "",
   onHaritaAc,
+  haritaAcik = false,
   trailing,
   seciliAlan,
   giris,
@@ -145,7 +148,7 @@ export function FieldInputArea({
                 onClick={onHaritaAc}
                 className="whitespace-nowrap text-[10px] text-[#A9BBDA] hover:text-[#F7FBFF]"
               >
-                ☰ Tüm alanlar
+                {haritaAcik ? "✕ Alanları kapat" : "☰ Tüm alanlar"}
               </button>
             ) : null}
           </div>
@@ -230,6 +233,7 @@ export function FieldInputArea({
           >
             {isSecim && seciliAlan?.secenekler ? (
               <select
+                ref={girisRef as React.RefObject<HTMLSelectElement | null>}
                 aria-label={seciliAlan.etiket}
                 value={giris}
                 onChange={(e) => setGiris(e.target.value)}
@@ -245,7 +249,7 @@ export function FieldInputArea({
               </select>
             ) : (
               <textarea
-                ref={girisRef}
+                ref={girisRef as React.RefObject<HTMLTextAreaElement | null>}
                 value={giris}
                 onChange={(e) => setGiris(e.target.value)}
                 onKeyDown={(e) => {

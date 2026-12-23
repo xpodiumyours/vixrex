@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useOwnerDraft } from "./hooks/useOwnerDraft";
 import { useOwnerChat } from "./hooks/useOwnerChat";
 import { useFieldSelection } from "./hooks/useFieldSelection";
-import { useOwnerActions, bonusAlanlariCikarVeKaydet } from "./hooks/useOwnerActions";
+import { useOwnerActions, bonusAlanlariCikarVeKaydet, vitrindeAnlikMetinYansit } from "./hooks/useOwnerActions";
 import { useFieldRestore } from "./hooks/useFieldRestore";
 import { ChatBubble } from "./components/ChatBubble";
 import { ChatTopBar } from "./components/ChatTopBar";
@@ -26,7 +26,7 @@ import { taslakClientId } from "@/lib/canliVitrinSenkron";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { gpsAdresiniCoz } from "@/lib/konumCozumleme";
-import { VITRIN_FIELDS } from "@/lib/vitrinFieldSchema";
+import { FIELD_BY_KEY, VITRIN_FIELDS } from "@/lib/vitrinFieldSchema";
 import { otomatikDeger } from "@/lib/otomatikVitrinIcerik";
 import { yonetimOnerileriUret } from "@/lib/yonetimOnerileri";
 import { supabase } from "@/lib/supabase";
@@ -116,9 +116,8 @@ export function hesaplaMobilAsistanPeekDurumu(girdi: {
     !girdi.masaustu &&
     !girdi.genisEkran &&
     !girdi.mobilTamAcik &&
-    !girdi.haritaAcik &&
-    !girdi.disOnayAcik;
-  const mobilPeekModu = mobilKompaktOdak && !gorselGaleriAcik;
+    !girdi.haritaAcik;
+  const mobilPeekModu = mobilKompaktOdak && !gorselGaleriAcik && !girdi.disOnayAcik;
   return { gorselGaleriAcik, mobilKompaktOdak, mobilPeekModu };
 }
 
@@ -358,6 +357,8 @@ export default function OwnerAssistantPanel({
     alanaGecVeyaBitir,
     vurguyuTemizle,
     gecisSuruyor,
+    sonOnaylananAlan,
+    kayitOnayiniGoster,
   } = useFieldSelection({
       yerelTaslak,
       atlanmisAlanlar,
@@ -429,6 +430,8 @@ export default function OwnerAssistantPanel({
     alanaGecVeyaBitir,
     alanAtlandi,
     alanSec,
+    girisRef,
+    kayitOnayiniGoster,
     taslakUrunSayisi,
     urunler,
   });
@@ -787,6 +790,9 @@ export default function OwnerAssistantPanel({
             district_name: cozulen.districtName,
           };
           mesajEkle("asistan", `${cozulen.districtName}, ${cozulen.provinceName} adresi GPS ile dolduruldu (±${Math.round(accuracy)}m).`);
+          girisRef.current?.blur();
+          vitrindeAnlikMetinYansit("adres", cozulen.address);
+          kayitOnayiniGoster("adres");
           zamanliSayfaYenile();
           alanaGecVeyaBitir("adres", guncelTaslak);
         } catch (error) {
@@ -1112,7 +1118,10 @@ export default function OwnerAssistantPanel({
        * hedef alanın üzerinde/yanında görünür (bkz. SpotlightGuide). */}
       {seciliAlan && !(!masaustu && haritaAcik) && !(masaustu && !acik) && (
         <SpotlightGuide
-          seciliAlan={seciliAlan}
+          seciliAlan={
+            (sonOnaylananAlan ? FIELD_BY_KEY.get(sonOnaylananAlan) : null) ??
+            seciliAlan
+          }
           geriAliniyor={fieldRestore.geriAliniyor}
           canliyaDondur={fieldRestore.canliyaDondur}
           onKapat={rehberiKapat}
@@ -1120,6 +1129,7 @@ export default function OwnerAssistantPanel({
           gecisSuruyor={gecisSuruyor}
           onHaritaAc={() => setHaritaAcik(true)}
           kartGoster={false}
+          onayModu={Boolean(sonOnaylananAlan)}
         />
       )}
 
@@ -1459,13 +1469,6 @@ export default function OwnerAssistantPanel({
                     İçerik düzenleme
                   </p>
                   <div className="space-y-1">
-                    <Link
-                      href="/app/urunler?fatura=1"
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] font-semibold text-sky-300 hover:bg-white/5"
-                    >
-                      <span className="flex-1">📄 Faturadan Ürün Ekle</span>
-                      <span className="text-[9px] text-sky-400">Aç →</span>
-                    </Link>
                     <button
                       type="button"
                       onClick={() => setAboutAcik(true)}
@@ -1534,9 +1537,14 @@ export default function OwnerAssistantPanel({
                 isPublished={isPublished}
                 kayitliDeger={seciliAlanKayitliDeger}
                 onHaritaAc={() => {
-                setHaritaAcik(true);
-                setMasaustuSekme("alanlar");
-              }}
+                  setHaritaAcik((onceki) => !onceki);
+                  if (masaustu) {
+                    setMasaustuSekme((onceki) =>
+                      onceki === "alanlar" ? "sohbet" : "alanlar",
+                    );
+                  }
+                }}
+                haritaAcik={haritaAcik}
                 seciliAlan={seciliAlan}
                 giris={giris}
                 girisRef={girisRef}

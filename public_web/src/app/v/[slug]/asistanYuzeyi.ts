@@ -14,7 +14,7 @@ export type AsistanYuzeyi = {
 };
 
 export function alanSecimiPaneliAcarMi(): boolean {
-  return false;
+  return true;
 }
 
 export function asistanYuzeyi(girdi: AsistanYuzeyGirdisi): AsistanYuzeyi {
