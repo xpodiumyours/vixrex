@@ -631,7 +631,7 @@ export async function POST(request: NextRequest) {
             await triggerEsnafKurumsalYayinOtomasyonu({
               storeId,
               slug,
-              triggerAiSeoPriz: false,
+              triggerAiSeoPriz: true,
               syncFullMerchantCatalog: true,
               admin,
             });

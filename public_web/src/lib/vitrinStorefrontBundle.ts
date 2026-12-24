@@ -327,6 +327,51 @@ export async function buildStoreDataBundleFromRow(
   }
 }
 
+export const getCachedPublicStoreRow = (slug: string) =>
+  unstable_cache(() => fetchPublicStoreRow(slug), [`store-row-${slug}`], {
+    tags: [`store-${slug}`],
+    revalidate: 300,
+  })();
+
+export function isStoreMandatorySixStepsReady(store: Record<string, unknown>): boolean {
+  return Boolean(
+    String(store.name || "").trim() &&
+      String(store.shelf_image_url || "").trim() &&
+      normalizeWhatsappDigits(String(store.whatsapp || "")).length >= 10 &&
+      String(store.address || "").trim() &&
+      String(store.province_name || "").trim() &&
+      String(store.district_name || "").trim(),
+  );
+}
+
+export function buildStoreGoogleMapsUrl(store: {
+  google_business_link?: string | null;
+  google_place_id?: string | null;
+  name: string;
+  address?: string | null;
+  district_name?: string | null;
+  province_name?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}): string | null {
+  const direct = normalizeExternalUrl(store.google_business_link || "");
+  if (direct) return direct;
+  if (typeof store.latitude === "number" && typeof store.longitude === "number") {
+    return buildOfficialGoogleMapsSearchUrl({
+      query: `${store.latitude},${store.longitude}`,
+      placeId: store.google_place_id,
+    });
+  }
+  const sorgu = [store.name, store.address, store.district_name, store.province_name]
+    .map((v) => String(v || "").trim())
+    .filter(Boolean)
+    .join(", ");
+  return buildOfficialGoogleMapsSearchUrl({
+    query: sorgu || null,
+    placeId: store.google_place_id,
+  });
+}
+
 export const getCachedPublicStoreData = (slug: string) =>
   unstable_cache(
     async () => {

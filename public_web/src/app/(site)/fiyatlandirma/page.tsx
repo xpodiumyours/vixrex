@@ -21,7 +21,7 @@ export default function FiyatlandirmaPage() {
             Toptancı Faturanı Yükle, 6 Adımda Dijital Vitrinin Kurulsun — %0 Satış Komisyonu
           </h1>
           <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-lp-muted">
-            Her paket tüm vergiler dâhil tek bedelle çalışır; vitrin satışlarından komisyon alınmaz.
+            Her paket KDV dâhil tüm vergiler içinde tek bedelle çalışır; vitrin satışlarından komisyon alınmaz.
             Aylık ödeyebilir veya yıllık peşin ödemede 2 ay bizden avantajını kullanabilirsin.
           </p>
 

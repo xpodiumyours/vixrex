@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 import nextConfig from "../next.config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +13,6 @@ vi.mock("@/lib/supabaseAdmin", () => ({
 import {
   gorselDepodaVarMi,
   gorselDepoyaYukle,
-  imzaliR2Istek,
   PAYLASIMLI_R2_ONEK,
   r2Yapilandirmasi,
   vitrinR2GorselleriniSil,
@@ -99,63 +98,33 @@ describe("r2Yapilandirmasi ve fail-closed davranışı", () => {
   });
 });
 
-describe("R2 SigV4 imzalama ve PutObject", () => {
-  it("AWS4-HMAC-SHA256 imzası sabit zaman damgasıyla deterministik ve doğru üretilir", () => {
+describe("Resmî @aws-sdk/client-s3 R2 imzalama ve PutObject", () => {
+  it("resmî S3Client ile auto bölgesinde AWS4-HMAC-SHA256 imzalı PUT isteği üretir", async () => {
     r2EnvKur();
-    const r2 = r2Yapilandirmasi();
-    expect(r2).not.toBeNull();
     const bayt = new Uint8Array([1, 2, 3, 4]);
-    const tarih = new Date("2026-11-25T10:00:00.000Z");
+    const fetcher = vi.fn(async () => new Response(null, { status: 200 }));
 
-    const imzali = imzaliR2Istek({
-      r2: r2!,
-      method: "PUT",
-      canonicalUri: "/vixrex-images/magaza-1/products/test.webp",
-      headers: {
-        "content-type": "image/webp",
-        "cache-control": "public, max-age=31536000, immutable",
-      },
-      body: bayt,
-      tarih,
+    const url = await gorselDepoyaYukle({
+      yol: "magaza-1/products/test.webp",
+      bayt,
+      contentType: "image/webp",
+      cacheControl: "31536000",
+      fetcher: fetcher as never,
     });
 
-    expect(imzali.url).toBe(
+    expect(url).toBe("https://cdn.vixrex.com/magaza-1/products/test.webp");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [istekUrl, istekInit] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(istekUrl).toBe(
       "https://acct123456.r2.cloudflarestorage.com/vixrex-images/magaza-1/products/test.webp",
     );
-    expect(imzali.headers["x-amz-date"]).toBe("20261125T100000Z");
-    expect(imzali.headers["x-amz-content-sha256"]).toBe(
+    const basliklar = istekInit.headers as Record<string, string>;
+    expect(basliklar["x-amz-content-sha256"]).toBe(
       createHash("sha256").update(bayt).digest("hex"),
     );
-
-    const auth = imzali.headers.authorization;
-    expect(auth).toMatch(
-      /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLEKEY\/20261125\/auto\/s3\/aws4_request, SignedHeaders=cache-control;content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
+    expect(basliklar.authorization).toMatch(
+      /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLEKEY\/\d{8}\/auto\/s3\/aws4_request, SignedHeaders=[^,]+, Signature=[0-9a-f]{64}$/,
     );
-
-    const kDate = createHmac("sha256", "AWS4secret-example-key-value").update("20261125").digest();
-    const kRegion = createHmac("sha256", kDate).update("auto").digest();
-    const kService = createHmac("sha256", kRegion).update("s3").digest();
-    const kSigning = createHmac("sha256", kService).update("aws4_request").digest();
-    const beklenenCanonical = [
-      "PUT",
-      "/vixrex-images/magaza-1/products/test.webp",
-      "",
-      "cache-control:public, max-age=31536000, immutable\n" +
-        "content-type:image/webp\n" +
-        "host:acct123456.r2.cloudflarestorage.com\n" +
-        `x-amz-content-sha256:${imzali.headers["x-amz-content-sha256"]}\n` +
-        "x-amz-date:20261125T100000Z\n",
-      "cache-control;content-type;host;x-amz-content-sha256;x-amz-date",
-      imzali.headers["x-amz-content-sha256"],
-    ].join("\n");
-    const beklenenStringToSign = [
-      "AWS4-HMAC-SHA256",
-      "20261125T100000Z",
-      "20261125/auto/s3/aws4_request",
-      createHash("sha256").update(beklenenCanonical).digest("hex"),
-    ].join("\n");
-    const beklenenImza = createHmac("sha256", kSigning).update(beklenenStringToSign).digest("hex");
-    expect(auth.endsWith(`Signature=${beklenenImza}`)).toBe(true);
   });
 
   it("R2 aktifken PUT atar, Supabase admin çağırmaz ve public URL döner", async () => {
@@ -213,23 +182,6 @@ describe("R2 SigV4 imzalama ve PutObject", () => {
       `https://acct123456.r2.cloudflarestorage.com/vixrex-images/${kodlanmisYol}`,
     );
     expect(donenUrl).toBe(`https://cdn.vixrex.com/${kodlanmisYol}`);
-  });
-
-  it("SigV4 canonical query string sıralaması URI-encode sonrası değerlere göre yapılır", () => {
-    r2EnvKur();
-    const r2 = r2Yapilandirmasi();
-    const imzali = imzaliR2Istek({
-      r2: r2!,
-      method: "GET",
-      canonicalUri: "/vixrex-images",
-      queryParams: [
-        ["a-", "1"],
-        ["a:", "2"],
-      ],
-      tarih: new Date("2026-11-25T10:00:00.000Z"),
-    });
-
-    expect(new URL(imzali.url).search).toBe("?a%3A=2&a-=1");
   });
 
   it("R2 PUT hata yanıtında Error fırlatır ve gizli anahtar sızdırmaz", async () => {
@@ -338,9 +290,9 @@ describe("R2 ListObjectsV2 ve DeleteObjects", () => {
       expect(parsed.searchParams.has("delete")).toBe(true);
       const basliklar = init?.headers as Record<string, string>;
       const govde = String(init?.body ?? "");
-      expect(basliklar["content-md5"]).toBe(
-        createHash("md5").update(govde, "utf8").digest("base64"),
-      );
+      expect(
+        Boolean(basliklar["content-md5"] || basliklar["x-amz-checksum-crc32"]),
+      ).toBe(true);
       const eslesmeler = [...govde.matchAll(/<Key>(.*?)<\/Key>/g)].map((m) => m[1]);
       silinenAnahtarlar.push(...eslesmeler);
       const deletedXml = eslesmeler.map((k) => `<Deleted><Key>${k}</Key></Deleted>`).join("");

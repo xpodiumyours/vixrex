@@ -1,3 +1,4 @@
+import { AYLIK_PREMIUM_FIYAT } from "@/lib/fiyatlandirma";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
@@ -175,7 +176,8 @@ describe("2026 KVKK ve ETK tam uyum davranis testleri", () => {
     expect(privacyHtml).toContain('href="/kvkk-basvuru-formu"');
     expect(privacyHtml).toContain('href="/cerez-politikasi"');
     expect(islemRehberiHtml).toContain("İşlem Rehberi ve Ön Bilgilendirme");
-    expect(islemRehberiHtml).toContain("1990 TL");
+    expect(islemRehberiHtml).toContain(AYLIK_PREMIUM_FIYAT);
+    expect(islemRehberiHtml).toContain("KDV dâhil");
     expect(islemRehberiHtml).toContain("Rafta Ayırtma Sepeti");
     expect(islemRehberiHtml).not.toContain("Adıma Ayırtma Sepeti (2 Saat)");
     expect(islemRehberiHtml).toContain(

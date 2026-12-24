@@ -23,7 +23,7 @@ const SOZLESME_ADIMLARI = [
   },
   {
     adim: "3. Plan Özeti ve Sözleşme Şartlarının Onayı",
-    detay: `Seçilen paketin adı, aylık veya yıllık bedeli (${AYLIK_PREMIUM_FIYAT}'den başlayan Kurucu Esnaf Tarifesi fiyatları, tüm vergiler dâhil, %0 satış komisyonu), abonelik kapsamı ve Kullanım Şartları açıkça ekranda gösterilir. İşletme sahibi onayı vermeden ödeme ekranı başlatılmaz.`,
+    detay: `Seçilen paketin adı, aylık veya yıllık bedeli (${AYLIK_PREMIUM_FIYAT}'den başlayan Kurucu Esnaf Tarifesi fiyatları, KDV dâhil tüm vergiler içinde, %0 satış komisyonu), abonelik kapsamı ve Kullanım Şartları açıkça ekranda gösterilir. İşletme sahibi onayı vermeden ödeme ekranı başlatılmaz.`,
   },
   {
     adim: "4. Lisanslı Ödeme Kuruluşu Üzerinden Güvenli Tahsilat",
@@ -155,7 +155,7 @@ export default function IslemRehberiPage() {
             6563 sayılı Kanun ve ilgili yönetmelik uyarınca 3 yıl, vergi
             mevzuatı kapsamındaki kayıtlar 5 yıl, Türk Ticaret Kanunu
             kapsamındaki ticari defter ve belgeler ise 10 yıl süreyle güvenli
-            elektronik ortamda saklanır. 5651 sayılı Kanun m. 5/3 uyarınca yer
+            elektronik ortamda saklanır. 5651 sayılı Kanun m. 5/3 (7590 sayılı Kanun değişikliğiyle Siber Güvenlik Başkanlığı yetkisinde kaynak ve hedef port bilgileri dâhil) uyarınca yer
             sağlayıcı trafik bilgileri ise 1 yıldan az ve 2 yıldan fazla olmamak
             üzere 24 ay süreyle, bütünlüğü korunarak saklanır.
           </p>

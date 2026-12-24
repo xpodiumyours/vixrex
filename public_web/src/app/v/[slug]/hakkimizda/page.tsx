@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { unstable_cache } from "next/cache";
-import { fetchPublicStoreRow } from "@/lib/vitrinStorefrontBundle";
+import {
+  buildStoreGoogleMapsUrl,
+  getCachedPublicStoreRow,
+  isStoreMandatorySixStepsReady,
+} from "@/lib/vitrinStorefrontBundle";
 import { VitrinSubpageHeader } from "@/components/VitrinSubpageHeader";
 import { buildLocalBusinessSeller } from "@/lib/productStructuredData";
 import { buildWebPageSpeakableJsonLd } from "@/lib/seoAeoFaq";
@@ -11,79 +14,43 @@ import { buildSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { normalizeAddressDisplay } from "@/lib/vitrinCopy";
-import { normalizeWhatsappDigits } from "@/lib/products";
-
-function resmiHaritaAdresi(store: {
-  google_business_link?: string | null;
-  name: string;
-  address?: string | null;
-  district_name?: string | null;
-  province_name?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-}): string | null {
-  if (typeof store.google_business_link === "string" && /^https?:\/\//i.test(store.google_business_link.trim())) {
-    return store.google_business_link.trim();
-  }
-  if (typeof store.latitude === "number" && typeof store.longitude === "number") {
-    return `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`;
-  }
-  const sorgu = [store.name, store.address, store.district_name, store.province_name]
-    .map((v) => String(v || "").trim())
-    .filter(Boolean)
-    .join(", ");
-  return sorgu ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sorgu)}` : null;
-}
-
+import { normalizeWhatsappDigits, safeParseJson } from "@/lib/products";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { kural32GuvenliMetin } from "@/lib/productCardPresentation";
 
-export const revalidate = 900;
+export const revalidate = 300;
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-const getCachedStore = (slug: string) =>
-  unstable_cache(() => fetchPublicStoreRow(slug), [`store-about-${slug}`], {
-    tags: [`store-${slug}`],
-    revalidate: 900,
-  })();
-
 function ozelHakkimizdaVarMi(store: Record<string, unknown>): boolean {
   const bio = String(store.corporate_bio || "").trim();
-  const vals = Array.isArray(store.about_values) ? store.about_values : [];
-  return bio.length >= 24 || vals.length > 0;
-}
-
-function zorunluAltiAdimTamamMi(store: Record<string, unknown>): boolean {
-  return Boolean(
-    String(store.name || "").trim() &&
-      String(store.shelf_image_url || "").trim() &&
-      normalizeWhatsappDigits(String(store.whatsapp || "")).length >= 10 &&
-      String(store.address || "").trim() &&
-      String(store.province_name || "").trim() &&
-      String(store.district_name || "").trim(),
+  const vals = safeParseJson<{ title?: string; description?: string }>(store.about_values).filter(
+    (item) => String(item.title || "").trim() && String(item.description || "").trim(),
   );
+  return bio.length >= 24 || vals.length > 0;
 }
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const { slug } = await props.params;
-  const store = await getCachedStore(slug);
+  const store = await getCachedPublicStoreRow(slug);
   if (!store) return { robots: { index: false, follow: false } };
 
   const storeRec = store as unknown as Record<string, unknown>;
   const indekslenebilir =
     store.is_demo !== true &&
     !isTestOrDenemeStore(store) &&
-    zorunluAltiAdimTamamMi(storeRec) &&
+    isStoreMandatorySixStepsReady(storeRec) &&
     ozelHakkimizdaVarMi(storeRec);
 
   const konum = [store.district_name, store.province_name].filter(Boolean).join(", ");
   const title = konum
     ? `${store.name} Hakkımızda — ${konum} Fiziksel Mağaza | Vixrex`
     : `${store.name} Hakkımızda | Vixrex`;
-  const hamBio = kural32GuvenliMetin(literalKacislariMetneDonustur(String(store.corporate_bio || store.description || "")));
+  const hamBio = kural32GuvenliMetin(
+    literalKacislariMetneDonustur(String(store.corporate_bio || store.description || "")),
+  );
   const description =
     hamBio.slice(0, 155) ||
     `${store.name} fiziksel mağaza kimliği, açık sokak adresi, yol tarifi ve mağazadan görerek alışveriş bilgileri.`;
@@ -98,7 +65,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
 export default async function StoreAboutPage(props: PageProps) {
   const { slug } = await props.params;
-  const store = await getCachedStore(slug);
+  const store = await getCachedPublicStoreRow(slug);
   if (!store) notFound();
 
   const storeRec = store as unknown as Record<string, unknown>;
@@ -107,7 +74,7 @@ export default async function StoreAboutPage(props: PageProps) {
     .map((v) => kural32GuvenliMetin(v))
     .filter(Boolean)
     .join(", ");
-  const mapsUrl = resmiHaritaAdresi({ ...store, address: displayAddress });
+  const mapsUrl = buildStoreGoogleMapsUrl({ ...store, address: displayAddress });
   const waDigits = normalizeWhatsappDigits(store.whatsapp || "");
   const whatsappUrl = waDigits ? `https://wa.me/${waDigits}` : null;
 
@@ -119,13 +86,10 @@ export default async function StoreAboutPage(props: PageProps) {
     .map((p) => p.trim())
     .filter(Boolean);
 
-  const rawValues = Array.isArray(storeRec.about_values) ? storeRec.about_values : [];
-  const degerler = rawValues
+  const degerler = safeParseJson<{ title?: string; description?: string }>(storeRec.about_values)
     .map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const obj = item as Record<string, unknown>;
-      const t = kural32GuvenliMetin(String(obj.title || "")).trim();
-      const d = kural32GuvenliMetin(String(obj.description || "")).trim();
+      const t = kural32GuvenliMetin(literalKacislariMetneDonustur(String(item?.title || ""))).trim();
+      const d = kural32GuvenliMetin(literalKacislariMetneDonustur(String(item?.description || ""))).trim();
       return t && d ? { title: t, description: d } : null;
     })
     .filter((v): v is { title: string; description: string } => Boolean(v));
@@ -220,9 +184,15 @@ export default async function StoreAboutPage(props: PageProps) {
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-lp-text-alt">
             {displayAddress
-              ? `Açık adres: ${displayAddress}. Mağazada kargo veya online ödeme yoktur; beğendiğiniz ürünü 2 saat rafta ayırtıp mağazada görerek teslim alabilirsiniz.`
-              : "Mağaza konumu ve ürün stok teyidi için doğrudan mağazayla iletişime geçebilirsiniz."}
+              ? `${displayAddress} adresindeki fiziksel mağazayı ziyaret ederek ürünleri yerinde inceleyebilir, gelmeden önce vitrin üzerinden 2 saat rafta ayırtabilir veya WhatsApp üzerinden stok sorabilirsiniz.`
+              : `${store.name} fiziksel mağazasını ziyaret ederek ürünleri yerinde inceleyebilir ve 2 saat rafta ayırtma hizmetinden yararlanabilirsiniz.`}
           </p>
+          {store.working_hours ? (
+            <p className="mt-2 text-xs text-lp-muted">
+              Çalışma saatleri: {kural32GuvenliMetin(store.working_hours)}
+            </p>
+          ) : null}
+
           <div className="mt-5 flex flex-wrap gap-3">
             {mapsUrl ? (
               <a
@@ -241,20 +211,20 @@ export default async function StoreAboutPage(props: PageProps) {
                 rel="noopener noreferrer"
                 className="inline-flex items-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-2.5 text-xs font-extrabold text-emerald-200 transition hover:bg-emerald-500/25"
               >
-                WhatsApp ile Mağazaya Sor
+                WhatsApp ile Sor
               </a>
             ) : null}
+            <Link
+              href={`/v/${store.slug}`}
+              className="inline-flex items-center rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-lp-text-alt transition hover:text-white"
+            >
+              Mağaza Ürünlerini İncele
+            </Link>
             <Link
               href={`/v/${store.slug}/sss`}
               className="inline-flex items-center rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-lp-text-alt transition hover:text-white"
             >
               Sıkça Sorulan Sorular
-            </Link>
-            <Link
-              href={`/v/${store.slug}`}
-              className="inline-flex items-center rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-lp-text-alt transition hover:text-white"
-            >
-              Ürün Vitrini
             </Link>
           </div>
         </section>

@@ -1,80 +1,40 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { unstable_cache } from "next/cache";
-import { fetchPublicStoreRow } from "@/lib/vitrinStorefrontBundle";
+import {
+  buildStoreGoogleMapsUrl,
+  getCachedPublicStoreRow,
+  isStoreMandatorySixStepsReady,
+} from "@/lib/vitrinStorefrontBundle";
 import { VitrinSubpageHeader } from "@/components/VitrinSubpageHeader";
 import { buildFaqPageJsonLd, type AeoFaqItem } from "@/lib/seoAeoFaq";
 import { buildSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { normalizeAddressDisplay } from "@/lib/vitrinCopy";
-import { normalizeWhatsappDigits } from "@/lib/products";
-
-function resmiHaritaAdresi(store: {
-  google_business_link?: string | null;
-  name: string;
-  address?: string | null;
-  district_name?: string | null;
-  province_name?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-}): string | null {
-  if (typeof store.google_business_link === "string" && /^https?:\/\//i.test(store.google_business_link.trim())) {
-    return store.google_business_link.trim();
-  }
-  if (typeof store.latitude === "number" && typeof store.longitude === "number") {
-    return `https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`;
-  }
-  const sorgu = [store.name, store.address, store.district_name, store.province_name]
-    .map((v) => String(v || "").trim())
-    .filter(Boolean)
-    .join(", ");
-  return sorgu ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(sorgu)}` : null;
-}
-
+import { safeParseJson } from "@/lib/products";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { kural32GuvenliMetin } from "@/lib/productCardPresentation";
 
-export const revalidate = 900;
+export const revalidate = 300;
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-const getCachedStore = (slug: string) =>
-  unstable_cache(() => fetchPublicStoreRow(slug), [`store-faq-${slug}`], {
-    tags: [`store-${slug}`],
-    revalidate: 900,
-  })();
-
 function ayiklaOzelSss(raw: unknown): AeoFaqItem[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
+  return safeParseJson<{ question?: string; answer?: string }>(raw)
     .map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const obj = item as Record<string, unknown>;
-      const question = kural32GuvenliMetin(literalKacislariMetneDonustur(String(obj.question || ""))).trim();
-      const answer = kural32GuvenliMetin(literalKacislariMetneDonustur(String(obj.answer || ""))).trim();
+      const question = kural32GuvenliMetin(literalKacislariMetneDonustur(String(item?.question || ""))).trim();
+      const answer = kural32GuvenliMetin(literalKacislariMetneDonustur(String(item?.answer || ""))).trim();
       return question.length >= 6 && answer.length >= 10 ? { question, answer } : null;
     })
     .filter((v): v is AeoFaqItem => Boolean(v));
 }
 
-function zorunluAltiAdimTamamMi(store: Record<string, unknown>): boolean {
-  return Boolean(
-    String(store.name || "").trim() &&
-      String(store.shelf_image_url || "").trim() &&
-      normalizeWhatsappDigits(String(store.whatsapp || "")).length >= 10 &&
-      String(store.address || "").trim() &&
-      String(store.province_name || "").trim() &&
-      String(store.district_name || "").trim(),
-  );
-}
-
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const { slug } = await props.params;
-  const store = await getCachedStore(slug);
+  const store = await getCachedPublicStoreRow(slug);
   if (!store) return { robots: { index: false, follow: false } };
 
   const storeRec = store as unknown as Record<string, unknown>;
@@ -82,7 +42,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const indekslenebilir =
     store.is_demo !== true &&
     !isTestOrDenemeStore(store) &&
-    zorunluAltiAdimTamamMi(storeRec) &&
+    isStoreMandatorySixStepsReady(storeRec) &&
     ozelSorular.length > 0;
 
   const konum = [store.district_name, store.province_name].filter(Boolean).join(", ");
@@ -103,7 +63,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
 export default async function StoreFaqPage(props: PageProps) {
   const { slug } = await props.params;
-  const store = await getCachedStore(slug);
+  const store = await getCachedPublicStoreRow(slug);
   if (!store) notFound();
 
   const storeRec = store as unknown as Record<string, unknown>;
@@ -126,7 +86,7 @@ export default async function StoreFaqPage(props: PageProps) {
           },
         ];
 
-  const mapsUrl = resmiHaritaAdresi({ ...store, address: displayAddress });
+  const mapsUrl = buildStoreGoogleMapsUrl({ ...store, address: displayAddress });
   const pageUrl = buildSiteUrl(`/v/${store.slug}/sss`);
   const faqJsonLd = {
     "@context": "https://schema.org",

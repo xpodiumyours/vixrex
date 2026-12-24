@@ -12,7 +12,7 @@ import {
   yayindakiYazilar,
 } from "@/data/blogYazilari";
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
-import { getProductImages } from "@/lib/products";
+import { getProductImages, normalizeWhatsappDigits } from "@/lib/products";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
 
 export const revalidate = 3600;
@@ -275,8 +275,9 @@ export async function GET(request: Request) {
   </url>`);
         const sRec = store as unknown as Record<string, unknown>;
         const temelKurumsalHazir = Boolean(
-          String(sRec.shelf_image_url || "").trim() &&
-            String(sRec.whatsapp || "").trim() &&
+          String(sRec.name || "").trim() &&
+            String(sRec.shelf_image_url || "").trim() &&
+            normalizeWhatsappDigits(String(sRec.whatsapp || "")).length >= 10 &&
             String(sRec.address || "").trim(),
         );
         const ozelBioDolu =

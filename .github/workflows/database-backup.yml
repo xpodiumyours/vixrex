@@ -25,7 +25,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install PostgreSQL 17 client
         # Sunucu PostgreSQL 17.6; Ubuntu varsayılan paketi (16) pg_dump sürüm
@@ -53,7 +53,7 @@ jobs:
           ./supabase/backup/backup_database.sh "$BACKUP_TYPE"
 
       - name: Upload backup artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: database-backup-${{ github.run_id }}
           path: supabase/backup/dumps/vixrex_*.dump

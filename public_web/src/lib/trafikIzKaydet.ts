@@ -45,6 +45,36 @@ function temizBaglam(ek: Record<string, unknown> | undefined): Record<string, un
   return (temizDeger(ek, 0) ?? {}) as Record<string, unknown>;
 }
 
+function gecerliPortCoz(ham: string | null | undefined): number | null {
+  const temiz = String(ham ?? "").split(",")[0]?.trim() ?? "";
+  if (!/^\d{1,5}$/.test(temiz)) return null;
+  const sayi = Number(temiz);
+  return Number.isInteger(sayi) && sayi >= 1 && sayi <= 65535 ? sayi : null;
+}
+
+function portBilgileriniCoz(request: Request): {
+  sourcePort: number | null;
+  destinationPort: number | null;
+} {
+  const sourcePort =
+    gecerliPortCoz(request.headers.get("x-real-port")) ??
+    gecerliPortCoz(request.headers.get("cf-connecting-port")) ??
+    gecerliPortCoz(request.headers.get("x-client-port"));
+
+  let destinationPort = gecerliPortCoz(request.headers.get("x-forwarded-port"));
+  if (destinationPort === null) {
+    try {
+      const parsed = new URL(request.url);
+      destinationPort =
+        gecerliPortCoz(parsed.port) ??
+        (parsed.protocol === "https:" ? 443 : parsed.protocol === "http:" ? 80 : null);
+    } catch {
+      destinationPort = null;
+    }
+  }
+  return { sourcePort, destinationPort };
+}
+
 export async function trafikIzKaydet(
   request: Request,
   girdi: TrafikIzGirdisi
@@ -55,6 +85,7 @@ export async function trafikIzKaydet(
 
   try {
     const ip = getClientIp(request);
+    const { sourcePort, destinationPort } = portBilgileriniCoz(request);
     const userAgent = (request.headers.get("user-agent") ?? "").slice(
       0,
       USER_AGENT_EN_UZUN
@@ -62,6 +93,8 @@ export async function trafikIzKaydet(
     const metadata = {
       ...temizBaglam(girdi.ek),
       ip,
+      source_port: sourcePort,
+      destination_port: destinationPort,
       user_agent: userAgent,
       recorded_at: new Date().toISOString(),
       retention_months: TRAFIK_IZ_SAKLAMA_AYI,

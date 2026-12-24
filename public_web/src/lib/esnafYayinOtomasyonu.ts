@@ -216,8 +216,17 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
 
   const yollar = benzersiz([
     `/v/${slug}`,
+    `/v/${slug}/hakkimizda`,
+    `/v/${slug}/sss`,
     `/v/${slug}/yazilar`,
-    ...(previousSlug && previousSlug !== slug ? [`/v/${previousSlug}`, `/v/${previousSlug}/yazilar`] : []),
+    ...(previousSlug && previousSlug !== slug
+      ? [
+          `/v/${previousSlug}`,
+          `/v/${previousSlug}/hakkimizda`,
+          `/v/${previousSlug}/sss`,
+          `/v/${previousSlug}/yazilar`,
+        ]
+      : []),
     "/kesfet",
     "/sitemap.xml",
     "/sitemap-yerel.xml",
@@ -243,6 +252,12 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   const hedefSlug = temizMetin(magaza.slug) || slug;
   const urunler = yayindaMi && !demoMu ? await yayinliUrunleriOku(admin, storeId) : [];
   const localPaths = yayindaMi && !demoMu ? etkilenenYerelSayfaYollariniCikar(magaza.district_name, urunler) : [];
+  const markaPaths = benzersiz(
+    localPaths
+      .map((yol) => yol.split("/")[4] || "")
+      .filter(Boolean)
+      .map((markaSlug) => `/kesfet/yerel/marka/${markaSlug}`),
+  );
   const yerelMerkezPaths =
     localPaths.length > 0
       ? benzersiz([
@@ -250,7 +265,7 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
           ...localPaths.map((yol) => yol.split("/").slice(0, 4).join("/")),
         ])
       : [];
-  for (const yol of [...localPaths, ...yerelMerkezPaths]) guvenliRevalidate(yol);
+  for (const yol of [...localPaths, ...markaPaths, ...yerelMerkezPaths]) guvenliRevalidate(yol);
 
   const secilenUrunSluglari = benzersiz(
     urunler
@@ -271,8 +286,12 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   const indexNowPaths = yayindaMi && !demoMu
     ? benzersiz([
         `/v/${hedefSlug}`,
+        `/v/${hedefSlug}/hakkimizda`,
+        `/v/${hedefSlug}/sss`,
+        `/v/${hedefSlug}/yazilar`,
         ...indexNowUrunSluglari.map((urunSlug) => `/v/${hedefSlug}/urun/${urunSlug}`),
         ...localPaths,
+        ...markaPaths,
         ...yerelMerkezPaths,
         "/kesfet",
         "/sitemap.xml",

@@ -86,12 +86,12 @@ export default function PrivacyPage() {
         <li><strong>OneSignal:</strong> yalnızca Pazarlama ve Bildirim rızası ile tarayıcı/cihaz bildirim izni verdiğinizde bildirim iletmek için (yalnızca Analitik izni verildiğinde çalışmaz).</li>
       </ul>
       <p>
-        Bu altyapı sağlayıcılarının bir kısmı (ör. Google, Supabase, Vercel, Cloudflare, Sentry, OneSignal) yurt dışında bulunan sunucularda veri işleyebilir. 1 Eylül 2024 sonrası yürürlükteki güncel 6698 sayılı KVKK Madde 9 uyarınca yurt dışına veri aktarımları; Kurul tarafından ilan edilen uygun güvenceler (Standart Sözleşme hükümleri) veya isteğe bağlı/arızi işlemlerde ön bilgilendirmeye dayalı açık onayınız çerçevesinde yürütülür.
+        Bu altyapı sağlayıcılarının bir kısmı (ör. Google, Supabase, Vercel, Cloudflare, Sentry, OneSignal) yurt dışında bulunan sunucularda veri işleyebilir. 1 Eylül 2024 sonrası yürürlükteki güncel 6698 sayılı KVKK Madde 9 uyarınca sürekli bulut altyapı sağlayıcılarına yapılan yurt dışı veri aktarımları KVKK m. 9/4-c kapsamında Kurul tarafından ilan edilen Standart Sözleşme güvencesiyle (imzalanmasından itibaren 5 iş günü içinde Kişisel Verileri Koruma Kurumu&apos;na bildirim yükümlülüğü çerçevesinde), düzenli olmayan arızi ve isteğe bağlı işlemlerde ise KVKK m. 9/6-a kapsamında ön bilgilendirmeye dayalı açık rızanızla yürütülür.
       </p>
 
       <h2>5. Veri Saklama Süreleri ve Silme</h2>
       <p>
-        Yayına alınan vitrinler 14 günlük ücretsiz tanışma süresi sonunda silinmez ve 10 ürünlük Temel Dijital Kartvizit katmanında korunur; yalnızca hiç yayına alınmamış kiralık taslak denemeler <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları ile 5651 sayılı Kanun m. 5/3 kapsamındaki yer sağlayıcı trafik bilgileri 1 yıldan az ve 2 yıldan fazla olmamak üzere <strong>24 ay</strong> (bütünlüğü korunarak), vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
+        Yayına alınan vitrinler 14 günlük ücretsiz tanışma süresi sonunda silinmez ve 10 ürünlük Temel Dijital Kartvizit katmanında korunur; yalnızca hiç yayına alınmamış kiralık taslak denemeler <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları ile 5651 sayılı Kanun m. 5/3 (7590 sayılı Kanun değişikliğiyle Siber Güvenlik Başkanlığı denetiminde kaynak ve hedef port bilgisi dâhil) kapsamındaki yer sağlayıcı trafik bilgileri 1 yıldan az ve 2 yıldan fazla olmamak üzere <strong>24 ay</strong> (bütünlüğü korunarak), vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
       </p>
       <p>
         Hesabınızı ve verilerinizi silmek için uygulama içindeki Hesap ve Veri Yönetimi ekranını kullanabilir,{" "}
@@ -112,7 +112,7 @@ export default function PrivacyPage() {
         <li>Başvurunuzun reddedilmesi, verilen cevabın yetersiz bulunması veya süresinde başvuruya cevap verilmemesi hâllerinde Kişisel Verileri Koruma Kurulu&apos;na şikâyette bulunma</li>
       </ul>
       <p>
-        <strong>Başvuru Yöntemleri:</strong> Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ uyarınca taleplerinizi; (1) <Link href="/kvkk-basvuru-formu">KVKK İlgili Kişi Başvuru Formu</Link>&apos;nu doldurarak <strong>Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul</strong> adresine yazılı olarak, (2) sistemimizde kayıtlı e-posta adresinizden <a href="mailto:destek@vixrex.com">destek@vixrex.com</a> adresine e-posta göndererek veya mevzuatta öngörülen diğer güvenli elektronik imza/mobil imza/KEP kanallarıyla iletebilirsiniz. Başvurular en geç <strong>30 gün</strong> içinde ücretsiz olarak yanıtlanır.
+        <strong>Başvuru Yöntemleri:</strong> Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ uyarınca taleplerinizi; (1) <Link href="/kvkk-basvuru-formu">KVKK İlgili Kişi Başvuru Formu</Link>&apos;nu doldurarak <strong>Esenevler Mah. Lokman Hekim Cad. Yusuf Bet Apt. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul</strong> adresine yazılı olarak, (2) sistemimizde kayıtlı e-posta adresinizden <a href="mailto:destek@vixrex.com">destek@vixrex.com</a> adresine e-posta göndererek veya mevzuatta öngörülen diğer güvenli elektronik imza/mobil imza/KEP kanallarıyla iletebilirsiniz. Başvurular en geç <strong>30 gün</strong> içinde ücretsiz olarak yanıtlanır.
       </p>
 
       <h2>7. İletişim</h2>
@@ -125,7 +125,7 @@ export default function PrivacyPage() {
 
       <h2>English Summary (for Google OAuth &amp; Play Store)</h2>
       <p>
-        <strong>Data Controller:</strong> Furkan Aksakal — Aksakal Ticaret, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul, Türkiye. Contact: destek@vixrex.com.
+        <strong>Data Controller:</strong> Furkan Aksakal — Aksakal Ticaret, Esenevler Mah. Lokman Hekim Cad. Yusuf Bet Apt. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul, Türkiye. Contact: destek@vixrex.com.
       </p>
       <ul>
         <li><strong>OAuth scopes used:</strong> openid, email, profile (Limited Use — used only for authentication, account creation and management; not sold, not used for ads/AI training). Vixrex&apos;s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</li>
