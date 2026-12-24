@@ -85,17 +85,26 @@ function benzersiz<T>(liste: T[]): T[] {
   return Array.from(new Set(liste));
 }
 
+function hataMetni(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 function guvenliRevalidate(yol: string): void {
   try {
     revalidatePath(yol);
-  } catch {}
+  } catch (err) {
+    console.error("[esnafYayinOtomasyonu] onbellek yenilenemedi", yol, hataMetni(err));
+  }
 }
 
 function arkaPlanaBirak(is: () => Promise<void>): void {
   try {
     after(is);
-  } catch {
-    void is().catch(() => {});
+  } catch (err) {
+    console.error("[esnafYayinOtomasyonu] arka plan zamanlayicisi yok", hataMetni(err));
+    void is().catch((hata) => {
+      console.error("[esnafYayinOtomasyonu] arka plan isi basarisiz", hataMetni(hata));
+    });
   }
 }
 
@@ -311,14 +320,18 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
             });
           }
         }
-      } catch {}
+      } catch (err) {
+        console.error("[esnafYayinOtomasyonu] merchant senkron hatasi", hataMetni(err));
+      }
     }
 
     try {
       if (indexNowPaths.length > 0) {
         await notifyIndexNowUrls(indexNowPaths);
       }
-    } catch {}
+    } catch (err) {
+      console.error("[esnafYayinOtomasyonu] indexnow bildirimi basarisiz", hataMetni(err));
+    }
 
     if (triggerAiSeoPriz) {
       try {

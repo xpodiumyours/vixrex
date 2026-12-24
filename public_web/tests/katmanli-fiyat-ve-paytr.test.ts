@@ -125,6 +125,67 @@ describe("katmanlı fiyat şeması", () => {
     expect(katmanKotalariniAl("tanisma").faturaAdet).toBe(2);
   });
 
+  it("sıfır AI maliyetli dijital iz kanalları aktif paketlerde açık, pasif kartvizitte kapalı", () => {
+    for (const kod of ["tanisma", "esnaf_vitrin", "buyuyen_magaza", "pro_magaza"] as const) {
+      const kotalar = katmanKotalariniAl(kod);
+      expect(kotalar.googleMerchant).toBe(true);
+      expect(kotalar.tamGeoDizin).toBe(true);
+      expect(kotalar.markaRafi).toBe(true);
+    }
+    const pasif = katmanKotalariniAl("pasif_kartvizit");
+    expect(pasif.googleMerchant).toBe(false);
+    expect(pasif.tamGeoDizin).toBe(false);
+    expect(pasif.markaRafi).toBe(false);
+
+    for (const kod of ["tanisma", "esnaf_vitrin", "buyuyen_magaza"] as const) {
+      expect(katmanKotalariniAl(kod).googleIsletmeSenkron).toBe(false);
+    }
+    expect(katmanKotalariniAl("pro_magaza").googleIsletmeSenkron).toBe(true);
+  });
+
+  it("AI maliyet kalkanı kotaları kurucu dijital iz kararından etkilenmez", () => {
+    expect(katmanKotalariniAl("tanisma")).toMatchObject({
+      faturaAdet: 2,
+      faturaGunlukTavan: 2,
+      faturaSatir: 25,
+      aktifUrun: 25,
+      asistanMesaj: 30,
+      blogYazisi: 0,
+      blogOneriGunluk: 0,
+      seoYenileme: 1,
+    });
+    expect(katmanKotalariniAl("esnaf_vitrin")).toMatchObject({
+      faturaAdet: 4,
+      faturaGunlukTavan: 4,
+      faturaSatir: 120,
+      aktifUrun: 150,
+      asistanMesaj: 150,
+      blogYazisi: 2,
+      blogOneriGunluk: 2,
+      seoYenileme: 2,
+    });
+    expect(katmanKotalariniAl("buyuyen_magaza")).toMatchObject({
+      faturaAdet: 10,
+      faturaGunlukTavan: 5,
+      faturaSatir: 350,
+      aktifUrun: 750,
+      asistanMesaj: 400,
+      blogYazisi: 6,
+      blogOneriGunluk: 3,
+      seoYenileme: 6,
+    });
+    expect(katmanKotalariniAl("pro_magaza")).toMatchObject({
+      faturaAdet: 25,
+      faturaGunlukTavan: 10,
+      faturaSatir: 900,
+      aktifUrun: 3000,
+      asistanMesaj: 1000,
+      blogYazisi: 12,
+      blogOneriGunluk: 5,
+      seoYenileme: 12,
+    });
+  });
+
   it("ek fatura paketleri lansman kuruşu ve satır çözümleri", () => {
     const bes = odemePlaniniCoz("ek_fatura_5");
     expect(bes).toEqual(

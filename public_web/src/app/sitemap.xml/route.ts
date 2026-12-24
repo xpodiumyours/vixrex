@@ -81,7 +81,7 @@ async function _getSitemapData() {
     (from, to) =>
       supabase
         .from("stores")
-        .select("id, slug, name, updated_at, is_demo, corporate_bio, about_values, faq_items")
+        .select("id, slug, name, updated_at, is_demo, shelf_image_url, whatsapp, address, corporate_bio, about_values, faq_items")
         .eq("is_published", true)
         .eq("is_demo", false)
         .range(from, to),
@@ -274,7 +274,8 @@ export async function GET(request: Request) {
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`);
-        if (magazaOzelHakkimizdaDoluMu(store as Record<string, unknown>)) {
+        const kurumsalAdimHazir = Boolean(String((store as Record<string, unknown>).shelf_image_url || "").trim() && String((store as Record<string, unknown>).whatsapp || "").trim() && String((store as Record<string, unknown>).address || "").trim());
+        if (kurumsalAdimHazir && magazaOzelHakkimizdaDoluMu(store as Record<string, unknown>)) {
           urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}/v/${store.slug}/hakkimizda`)}</loc>
@@ -283,7 +284,7 @@ export async function GET(request: Request) {
     <priority>0.6</priority>
   </url>`);
         }
-        if (magazaOzelSssDoluMu(store as Record<string, unknown>)) {
+        if (kurumsalAdimHazir && magazaOzelSssDoluMu(store as Record<string, unknown>)) {
           urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}/v/${store.slug}/sss`)}</loc>
