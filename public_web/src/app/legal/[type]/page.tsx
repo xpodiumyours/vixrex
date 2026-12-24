@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { etbisKayitliMi, kunyeSatirlari } from "@/lib/resmiKunye";
+import { RESMI_KUNYE, kunyeSatirlari, sozlesmeTarafKunyeParantezi } from "@/lib/resmiKunye";
 
 // Onay kutusunun (PublishBar) linklediği yasal belge sayfası. `legal_documents`
 // tablosundaki AKTİF sürümü okur — bu, accept_store_legal_consent RPC'sinin
@@ -44,25 +44,24 @@ const YEDEK_VERI_SILME_BELGESI = {
     },
     {
       title: "Silinen Veriler",
-      body: "Hesap silindiğinde; giriş hesabınız, vitriniz, ürünleriniz, blog yazılarınız, randevu kayıtlarınız, galeri görselleriniz ve bağlantılı kayıtlarınız silinir. Vergi ve ticaret mevzuatı gereği saklanması zorunlu olan faturalandırma ve muhasebe kayıtları, ilgili yasal süreler boyunca saklanmaya devam eder.",
+      body: "Hesap silindiğinde; giriş hesabınız, vitriniz, ürünleriniz, blog yazılarınız, rafta ayırtma kayıtlarınız, galeri görselleriniz ve bağlantılı kayıtlarınız silinir. Vergi ve ticaret mevzuatı gereği saklanması zorunlu olan faturalandırma ve muhasebe kayıtları, ilgili yasal süreler boyunca saklanmaya devam eder.",
     },
     {
       title: "E-posta ile Talep",
-      body: "Uygulamaya erişemiyorsanız destek@vixrex.com adresine veya Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresine yazılı olarak (/kvkk-basvuru-formu üzerinden) talebinizi iletebilirsiniz. Kimliğinizin doğrulanmasının ardından talep en geç 30 gün içinde sonuçlandırılır.",
+      body: `Uygulamaya erişemiyorsanız ${RESMI_KUNYE.eposta} adresine veya ${RESMI_KUNYE.adres} adresine yazılı olarak (/kvkk-basvuru-formu üzerinden) talebinizi iletebilirsiniz. Kimliğinizin doğrulanmasının ardından talep en geç 30 gün içinde sonuçlandırılır.`,
     },
   ] satisfies LegalSection[],
 };
 
 function yedekKullanimSartlariBelgesi() {
-  const etbisNotu = etbisKayitliMi() ? ", ETBİS kayıtlı" : "";
   return {
   title: BASLIK.terms,
-  subtitle: "Son güncelleme: 23 Aralık 2026 · Furkan Aksakal — Aksakal Ticaret",
-  version: "terms-2026-12-23",
+  subtitle: "Son güncelleme: 24 Aralık 2026 · Furkan Aksakal — Aksakal Ticaret",
+  version: "terms-2026-12-24",
   sections: [
     {
       title: "1. Taraflar ve Hizmetin Niteliği",
-      body: `Bu Kullanım Şartları, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Furkan Aksakal — Aksakal Ticaret (Vergi Dairesi: Ümraniye · Vergi No: 0340472476 · D-U-N-S: 751147069${etbisNotu} · E-posta: destek@vixrex.com · Telefon: 0542 180 25 73) ile Vixrex platformunu kullanan işletme veya bireysel kullanıcı arasında akdedilmiştir. Vixrex bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur; elektronik ticaret pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir. Kullanıcıların kendi müşterileriyle gerçekleştirdiği satış, tahsilat, kargo, iade veya garanti süreçlerine Vixrex taraf olmaz.`,
+      body: `Bu Kullanım Şartları, ${RESMI_KUNYE.adres} adresinde faaliyet gösteren Furkan Aksakal — Aksakal Ticaret (${sozlesmeTarafKunyeParantezi()}) ile Vixrex platformunu kullanan işletme veya bireysel kullanıcı arasında akdedilmiştir. Vixrex bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur; elektronik ticaret pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir. Kullanıcıların kendi müşterileriyle gerçekleştirdiği satış, tahsilat, kargo, iade veya garanti süreçlerine Vixrex taraf olmaz.`,
     },
     {
       title: "2. Hesap, Vitrin Yayınlama ve Sözleşmesel İfa",
@@ -90,7 +89,7 @@ function yedekKullanimSartlariBelgesi() {
     },
     {
       title: "8. KVKK Rol Ayrımı ve Rücu Hakkı",
-      body: "İşletmenin kendi vitrini, randevu formu, ürün ayırtma formu veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verilerinde veri sorumlusu ilgili işletmedir. Kullanıcının yüklediği içerik, ticari faaliyeti, telif/marka veya KVKK ihlali nedeniyle Aksakal Ticaret aleyhine doğabilecek idari para cezası, tazminat ve yargılama giderleri ilgili kullanıcıya rücu edilir.",
+      body: "İşletmenin kendi vitrini, ürün ayırtma formu veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verilerinde veri sorumlusu ilgili işletmedir. Kullanıcının yüklediği içerik, ticari faaliyeti, telif/marka veya KVKK ihlali nedeniyle Aksakal Ticaret aleyhine doğabilecek idari para cezası, tazminat ve yargılama giderleri ilgili kullanıcıya rücu edilir.",
     },
     {
       title: "9. Hizmet Sürekliliği ve Sorumluluğun Sınırı",
@@ -98,7 +97,7 @@ function yedekKullanimSartlariBelgesi() {
     },
     {
       title: "10. Uyuşmazlık ve Uygulanacak Hukuk",
-      body: "Bu sözleşme Türkiye Cumhuriyeti hukukuna tabidir. HMK Madde 193 kapsamında Vixrex sistem ve ödeme kayıtları kesin delil niteliğindedir. Tacir ve işletme kullanıcılar bakımından İstanbul Anadolu Mahkemeleri ve İcra Daireleri yetkilidir; tüketici sıfatına sahip kullanıcıların yasal hakları saklıdır. İletişim: destek@vixrex.com · 0542 180 25 73.",
+      body: `Bu sözleşme Türkiye Cumhuriyeti hukukuna tabidir. HMK Madde 193 kapsamında Vixrex sistem ve ödeme kayıtları kesin delil niteliğindedir. Tacir ve işletme kullanıcılar bakımından İstanbul Anadolu Mahkemeleri ve İcra Daireleri yetkilidir; tüketici sıfatına sahip kullanıcıların yasal hakları saklıdır. İletişim: ${RESMI_KUNYE.eposta} · ${RESMI_KUNYE.telefon}.`,
     },
     {
       title: "11. Telif ve Katalog Görseli Uyar-Kaldır Bildirimi",

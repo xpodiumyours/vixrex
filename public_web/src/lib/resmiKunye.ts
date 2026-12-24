@@ -1,9 +1,14 @@
 export const RESMI_KUNYE = {
-  ticaretUnvani: "Furkan Aksakal — Aksakal Ticaret (Gerçek kişi ticari işletmesi)",
+  ticaretUnvani: "Furkan Aksakal — Aksakal Ticaret (Gerçek kişi esnaf işletmesi)",
+  esbisIsyeriUnvani: "XPODIUM YOURS",
   vergiDairesiVeNo: "Ümraniye Vergi Dairesi · 0340472476",
   adres: "Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul",
   telefon: "0542 180 25 73",
   eposta: "destek@vixrex.com",
+  esnafSicilVeOda:
+    "ESBİS Sicil No: 920510 · Oda Sicil No: 31590 · İstanbul Esnaf ve Sanatkârlar Odaları Birliği (İSTESOB)",
+  meslekiDavranisKurallari:
+    "5362 sayılı Esnaf ve Sanatkârlar Meslek Kuruluşları Kanunu ve ilgili meslek kuralları (elektronik erişim: istesob.org.tr · tesk.org.tr)",
   uluslararasiSicil: "D-U-N-S: 751147069",
   hizmetNiteligi:
     "Dijital vitrin yazılım hizmeti (B2B SaaS platformu; pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir)",
@@ -35,7 +40,8 @@ export function etbisRozeti(): string | null {
 
 export function ticariSicilSatiri(): string {
   const no = mersisEsbisNo();
-  return no ? `MERSİS/ESBİS: ${no}` : "Gerçek kişi ticari işletmesi (Vergi No: 0340472476)";
+  const temel = `Tescilli işyeri unvanı: ${RESMI_KUNYE.esbisIsyeriUnvani} · ${RESMI_KUNYE.esnafSicilVeOda}`;
+  return no ? `${temel} · MERSİS/ESBİS: ${no}` : temel;
 }
 
 export function resmiKayitOzeti(): string {
@@ -49,14 +55,31 @@ export function resmiKayitOzeti(): string {
     .join(" · ");
 }
 
-export function kunyeSatirlari(): Array<{ etiket: string; deger: string }> {
+export function sozlesmeTarafKunyeParantezi(): string {
   return [
-    { etiket: "Ticaret unvanı", deger: RESMI_KUNYE.ticaretUnvani },
+    "Gerçek kişi esnaf işletmesi",
+    ticariSicilSatiri(),
+    `Vergi Dairesi ve No: ${RESMI_KUNYE.vergiDairesiVeNo}`,
+    RESMI_KUNYE.uluslararasiSicil + (etbisKayitliMi() ? ", ETBİS kayıtlı" : ""),
+    kepAdresi() ? `KEP: ${kepAdresi()}` : null,
+    `E-posta: ${RESMI_KUNYE.eposta}`,
+    `Telefon: ${RESMI_KUNYE.telefon}`,
+  ]
+    .filter((satir): satir is string => Boolean(satir))
+    .join(" · ");
+}
+
+export function kunyeSatirlari(): Array<{ etiket: string; deger: string }> {
+  const kep = kepAdresi();
+  return [
+    { etiket: "İşletme unvanı", deger: RESMI_KUNYE.ticaretUnvani },
     { etiket: "Vergi dairesi ve no", deger: RESMI_KUNYE.vergiDairesiVeNo },
     { etiket: "Tebligat ve iş yeri adresi", deger: RESMI_KUNYE.adres },
     { etiket: "Telefon", deger: RESMI_KUNYE.telefon },
     { etiket: "E-posta", deger: RESMI_KUNYE.eposta },
-    { etiket: "Ticari sicil", deger: ticariSicilSatiri() },
+    ...(kep ? [{ etiket: "KEP adresi", deger: kep }] : []),
+    { etiket: "Esnaf sicili ve meslek odası", deger: ticariSicilSatiri() },
+    { etiket: "Mesleki davranış kuralları", deger: RESMI_KUNYE.meslekiDavranisKurallari },
     { etiket: "Uluslararası sicil ve resmî kayıtlar", deger: resmiKayitOzeti() },
     { etiket: "Hizmet niteliği", deger: RESMI_KUNYE.hizmetNiteligi },
   ];

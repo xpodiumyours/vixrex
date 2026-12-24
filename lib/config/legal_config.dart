@@ -11,7 +11,7 @@ class LegalConfig {
   static const String dataControllerAddress = String.fromEnvironment(
     'LEGAL_DATA_CONTROLLER_ADDRESS',
     defaultValue:
-        'Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 Ümraniye/İstanbul',
+        'Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul',
   );
   static const String mersisNumber = String.fromEnvironment(
     'LEGAL_MERSIS_NUMBER',

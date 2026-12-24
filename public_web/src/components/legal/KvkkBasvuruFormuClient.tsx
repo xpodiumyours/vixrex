@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RESMI_KUNYE } from "@/lib/resmiKunye";
 
 const TALEP_KONULARI = [
   "Kişisel verilerimin işlenip işlenmediğini öğrenmek ve bilgi talep etmek (KVKK m. 11/1-a, b)",
@@ -22,8 +23,8 @@ export function KvkkBasvuruFormuClient() {
   function epostaTaslagiOlustur(): string {
     const konu = "KVKK Bilgi ve Başvuru Talebi";
     const satirlar = [
-      "Veri Sorumlusu: Furkan Aksakal — Aksakal Ticaret (Vixrex)",
-      "Adres: Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul",
+      `Veri Sorumlusu: ${RESMI_KUNYE.ticaretUnvani}`,
+      `Adres: ${RESMI_KUNYE.adres}`,
       "",
       `Başvuran Ad Soyad: ${adSoyad.trim() || "-"}`,
       `Kayıtlı E-posta: ${eposta.trim() || "-"}`,
@@ -35,7 +36,7 @@ export function KvkkBasvuruFormuClient() {
       "Talep Detayı:",
       aciklama.trim() || "-",
     ];
-    return `mailto:destek@vixrex.com?subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(satirlar.join("\n"))}`;
+    return `mailto:${RESMI_KUNYE.eposta}?subject=${encodeURIComponent(konu)}&body=${encodeURIComponent(satirlar.join("\n"))}`;
   }
 
   return (
@@ -94,7 +95,7 @@ export function KvkkBasvuruFormuClient() {
             className="mt-1.5 min-h-11 w-full rounded-xl border border-lp-border bg-lp-bg-light px-3.5 text-sm font-semibold text-lp-text outline-none focus:border-lp-primary"
           >
             <option value="Vitrin Sahibi / İşletme Kullanıcısı">Vitrin Sahibi / İşletme Kullanıcısı</option>
-            <option value="Vitrin Ziyaretçisi / Randevu veya Ürün Ayırtma Müşterisi">Vitrin Ziyaretçisi / Randevu veya Ürün Ayırtma Müşterisi</option>
+            <option value="Vitrin Ziyaretçisi / Rafta Ürün Ayırtma Müşterisi">Vitrin Ziyaretçisi / Rafta Ürün Ayırtma Müşterisi</option>
             <option value="Fatura veya İçerikte Adı Geçen Üçüncü Kişi">Fatura veya İçerikte Adı Geçen Üçüncü Kişi</option>
             <option value="Diğer İlgili Kişi">Diğer İlgili Kişi</option>
           </select>
@@ -143,8 +144,11 @@ export function KvkkBasvuruFormuClient() {
           onChange={(e) => setYanitTercihi(e.target.value)}
           className="mt-1.5 min-h-11 w-full rounded-xl border border-lp-border bg-lp-bg-light px-3.5 text-sm font-semibold text-lp-text outline-none focus:border-lp-primary"
         >
-          <option value="E-posta adresime gönderilsin">E-posta adresime gönderilsin</option>
-          <option value="Tebligat adresime yazılı gönderilsin">Tebligat adresime yazılı gönderilsin</option>
+          {optionListesi().map((secenek) => (
+            <option key={secenek} value={secenek}>
+              {secenek}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -157,7 +161,7 @@ export function KvkkBasvuruFormuClient() {
           href={epostaTaslagiOlustur()}
           className="inline-flex min-h-11 items-center justify-center rounded-xl bg-lp-primary px-5 text-xs font-black text-lp-on-primary transition hover:brightness-110"
         >
-          Kayıtlı E-posta ile Gönder (destek@vixrex.com)
+          Kayıtlı E-posta ile Gönder ({RESMI_KUNYE.eposta})
         </a>
         <button
           type="button"
@@ -169,4 +173,8 @@ export function KvkkBasvuruFormuClient() {
       </div>
     </div>
   );
+}
+
+function optionListesi(): readonly string[] {
+  return ["E-posta adresime gönderilsin", "Tebligat adresime yazılı gönderilsin"];
 }
