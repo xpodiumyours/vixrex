@@ -84,5 +84,5 @@ Bu bir ölçüm raporudur, plan değildir. Bilinmeyenler "ölçülmedi" diye yaz
 
 ## Bağlantılı kayıtlar
 
-- `AGENTS.md` ve `docs/AJAN-BASLANGIC.md` — güncel tek kural ve başlangıç haritası (eski `TAKIP.md` ve `docs/URUN-EKLE-FATURA-DURUM.md` depodan kaldırıldı)
+- `AGENTS.md` — güncel tek kural adresi (eski `TAKIP.md` ve `docs/URUN-EKLE-FATURA-DURUM.md` depodan kaldırıldı)
 - Yerelde bekleyen: #11 kırmızı test düzeltmesi commit edilmedi (bu tespitten bağımsız)

@@ -5,8 +5,8 @@ description: VixRex'te fatura→ürün kartı→vitrin→sipariş hattını bozm
 
 # VixRex — tek adım, kanıtlı geliştirme
 
-Bu dosya kural kitabı değil. Kurallar `AGENTS.md`'de, sahibin değişmez kararları
-`CALISMA-DEFTERI.md`'de, açık bulgular `docs/ANA-DENETIM-KAYDI.md`'de durur.
+Bu dosya kural kitabı değil. Kurallar `AGENTS.md`'de, güncel gerçek ise canlı
+ölçümde (`origin/main`, `deploy-info.json`, açık PR'lar) durur.
 Burada yalnız bu ürüne özel **döngü, komut ve tuzak** var. Kural tekrarlanmaz,
 adresi verilir.
 
