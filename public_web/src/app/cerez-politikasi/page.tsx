@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CookiePreferencesButton } from "@/components/cookie-consent/CookiePreferencesButton";
+import { RESMI_KUNYE } from "@/lib/resmiKunye";
 
 export const metadata: Metadata = {
   title: "Çerez ve Yerel Depolama Politikası | Vixrex",
@@ -114,7 +115,7 @@ export default function CerezPolitikasiPage() {
             Çerez ve Yerel Depolama Politikası
           </h1>
           <p className="mt-2 text-xs font-semibold text-lp-muted">
-            Son güncelleme: 24 Aralık 2026 · Veri Sorumlusu: Furkan Aksakal — Aksakal Ticaret (Gerçek kişi esnaf işletmesi · Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul)
+            Son güncelleme: 24 Aralık 2026 · Veri Sorumlusu: {RESMI_KUNYE.ticaretUnvani} ({RESMI_KUNYE.adres})
           </p>
 
           <p className="mt-4 text-sm leading-relaxed text-lp-muted">
@@ -202,7 +203,7 @@ export default function CerezPolitikasiPage() {
             <Link href="/kvkk-basvuru-formu" className="font-black text-lp-primary underline">
               KVKK Başvuru Formu
             </Link>{" "}
-            üzerinden veya <a href="mailto:destek@vixrex.com" className="font-black text-lp-primary underline">destek@vixrex.com</a> adresine iletebilirsiniz.
+            üzerinden veya <a href={`mailto:${RESMI_KUNYE.eposta}`} className="font-black text-lp-primary underline">{RESMI_KUNYE.eposta}</a> adresine iletebilirsiniz.
           </p>
         </section>
       </div>

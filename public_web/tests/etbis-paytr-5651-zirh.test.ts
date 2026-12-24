@@ -186,7 +186,7 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
       "5651 sayılı Kanun kapsamında Yer Sağlayıcı Bildirimi: 12345"
     );
     expect(mersisEsbisNo()).toBe("0340472476-001");
-    expect(ticariSicilSatiri()).toBe("MERSİS/ESBİS: 0340472476-001");
+    expect(ticariSicilSatiri()).toBe("Tescilli işyeri unvanı: XPODIUM YOURS · ESBİS Sicil No: 920510 · Oda Sicil No: 31590 · İstanbul Esnaf ve Sanatkârlar Odaları Birliği (İSTESOB) · MERSİS/ESBİS: 0340472476-001");
     const ozet = resmiKayitOzeti();
     expect(ozet).toContain("ETBİS Kayıtlı");
     expect(ozet).toContain("KEP: kep@vixrex.com");
@@ -261,6 +261,11 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     );
     expect(acikHtml).toContain("ETBİS Kayıtlı");
     expect(acikHtml).toContain("ETBİS kayıtlı");
+    vi.stubEnv("NEXT_PUBLIC_VIXREX_KEP_ADRESI", "furkan.aksakal@hs01.kep.tr");
+    const kepliHtml = renderToStaticMarkup(
+      await LegalTypePage({ params: Promise.resolve({ type: "terms" }) })
+    );
+    expect(kepliHtml).toContain("KEP: furkan.aksakal@hs01.kep.tr");
   });
 });
 

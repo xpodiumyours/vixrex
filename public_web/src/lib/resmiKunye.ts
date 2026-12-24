@@ -40,9 +40,8 @@ export function etbisRozeti(): string | null {
 
 export function ticariSicilSatiri(): string {
   const no = mersisEsbisNo();
-  return no
-    ? `MERSİS/ESBİS: ${no}`
-    : `Tescilli işyeri unvanı: ${RESMI_KUNYE.esbisIsyeriUnvani} · ${RESMI_KUNYE.esnafSicilVeOda}`;
+  const temel = `Tescilli işyeri unvanı: ${RESMI_KUNYE.esbisIsyeriUnvani} · ${RESMI_KUNYE.esnafSicilVeOda}`;
+  return no ? `${temel} · MERSİS/ESBİS: ${no}` : temel;
 }
 
 export function resmiKayitOzeti(): string {
@@ -51,6 +50,20 @@ export function resmiKayitOzeti(): string {
     etbisRozeti(),
     kepAdresi() ? `KEP: ${kepAdresi()}` : null,
     yerSaglayiciBildirimi(),
+  ]
+    .filter((satir): satir is string => Boolean(satir))
+    .join(" · ");
+}
+
+export function sozlesmeTarafKunyeParantezi(): string {
+  return [
+    "Gerçek kişi esnaf işletmesi",
+    ticariSicilSatiri(),
+    `Vergi Dairesi ve No: ${RESMI_KUNYE.vergiDairesiVeNo}`,
+    RESMI_KUNYE.uluslararasiSicil + (etbisKayitliMi() ? ", ETBİS kayıtlı" : ""),
+    kepAdresi() ? `KEP: ${kepAdresi()}` : null,
+    `E-posta: ${RESMI_KUNYE.eposta}`,
+    `Telefon: ${RESMI_KUNYE.telefon}`,
   ]
     .filter((satir): satir is string => Boolean(satir))
     .join(" · ");
