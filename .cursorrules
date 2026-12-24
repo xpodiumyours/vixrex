@@ -5,11 +5,10 @@ yolu yazılır.
 
 Her oturumun başında:
 
-1. `pwsh -NoProfile -File tool/ajan-baslangic.ps1` — açılış kapısı (çıkış kodu 0-4).
-2. `docs/AJAN-BASLANGIC.md` — hangi bilgi hangi platformdan okunur.
+1. `node tool/baslangic-kontrol.mjs` — bütünlük kapısı.
+2. Canlı ölçüm (`origin/main`, `deploy-info.json`, açık PR'lar) ve `node tool/baglanti-olcum.mjs`.
 
-Kapı çıktısı olmadan "durum şu", "düzeldi", "canlıda" denmez. Anahtar, platform, defter
-yolu veya dosya adı sorulmaz; haritaya bakılır, ölçülemiyorsa "ölçemedim" denir.
+Ölçüm çıktısı olmadan "durum şu", "düzeldi", "canlıda" denmez. Anahtar, platform veya dosya adı sorulmaz; koddan ve canlı ölçümden okunur, ölçülemiyorsa "ölçemedim" denir.
 
 Graphify ve platform kanıtı: kod değişikliğinden önce `graphify affected "Sembol"` ile
 etkiyi çıkar; harita bayatsa `graphify update .`. Bağlantı durumu (BAĞLI / YETKİSİZ /

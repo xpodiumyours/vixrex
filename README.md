@@ -4,8 +4,6 @@
 
 > **Ajanlar için:** Çalışmaya başlamadan önce [çalışma kurallarını](AGENTS.md) okuyun.
 
-Ajan başlangıcı, güncel durum ve platform haritası: **[Ajan Başlangıç Haritası](docs/AJAN-BASLANGIC.md)**.
-
 VixRex, küçük işletmelerin kod bilmeden dijital bir vitrin sahibi olmasını sağlar. İki ayrı, birbirinden bağımsız yayınlanan uygulamadan (Next.js web vitrin + Flutter Web/Android yönetim uygulaması) oluşur ve ikisi de aynı Supabase (PostgreSQL) veritabanını paylaşır.
 
 ---

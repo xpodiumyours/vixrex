@@ -6,7 +6,7 @@
 
 ## Ajan için ilk yönlendirme
 
-1. Önce [Ajan Başlangıç Haritası](AJAN-BASLANGIC.md) ve [AGENTS.md](../AGENTS.md) kurallarını oku.
+1. Önce [AGENTS.md](../AGENTS.md) kurallarını oku.
 2. **Kod** için GitHub'daki hedef dalın commit'ini; **canlı** için Vercel üretim `deploy-info.json` kaydını; **veritabanı (DB)** için Supabase canlı ölçümünü ayrı ölç. Bunları aynı kabul etme.
 3. Bu dosyadaki değişken **adları** yol göstericidir; **hiçbir anahtar değeri, jeton, müşteri faturası, VKN/TCKN, adres veya telefon buraya yazılmaz** (Kural 6).
 4. Fatura hattında el yapımı kümeleme, parçalama, el yapımı retry, bayt-ofset/adres süzgeci, el yapımı izin/barkod havuzu ve eski üçüncü taraf yedek servis katmanı **kaldırılmıştır**; yalnızca doğrudan resmî `@google/genai` SDK (`interactions.create` / `interactions.get` / `interactions.delete`), Kural 32 ticari sır temizliği ve atomik yayın kapısı kullanılır.
