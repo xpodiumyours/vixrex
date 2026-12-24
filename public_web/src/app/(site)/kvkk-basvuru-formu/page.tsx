@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KvkkBasvuruFormuClient } from "@/components/legal/KvkkBasvuruFormuClient";
+import { RESMI_KUNYE } from "@/lib/resmiKunye";
 
 export const metadata: Metadata = {
   title: "KVKK İlgili Kişi Başvuru Formu | Vixrex",
@@ -23,7 +24,7 @@ export default function KvkkBasvuruFormuPage() {
           <p className="mt-3 text-sm leading-relaxed text-lp-muted">
             6698 sayılı Kişisel Verilerin Korunması Kanunu&apos;nun 11. ve 13. maddeleri ile{" "}
             <em>Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ</em> uyarınca kişisel verilerinize ilişkin taleplerinizi aşağıdaki form aracılığıyla veri sorumlusu{" "}
-            <strong className="text-lp-text">Furkan Aksakal — Aksakal Ticaret</strong>&apos;e iletebilirsiniz.
+            <strong className="text-lp-text">{RESMI_KUNYE.ticaretUnvani}</strong>&apos;ne iletebilirsiniz.
           </p>
 
           <div className="mt-5 rounded-2xl border border-lp-border bg-lp-surface p-4 text-xs leading-relaxed text-lp-muted">
@@ -31,12 +32,12 @@ export default function KvkkBasvuruFormuPage() {
             <ul className="mt-2 list-disc space-y-1.5 pl-4">
               <li>
                 <strong className="text-lp-text">Yazılı Başvuru (Islak İmzalı / Noter):</strong> Bu formu doldurup yazdırarak ıslak imzalı şekilde{" "}
-                <strong>Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul</strong> adresine elden, iadeli taahhütlü posta veya noter aracılığıyla gönderebilirsiniz (zarfın üzerine &quot;KVKK Bilgi Talebi&quot; yazılması önerilir).
+                <strong>{RESMI_KUNYE.adres}</strong> adresine elden, iadeli taahhütlü posta veya noter aracılığıyla gönderebilirsiniz (zarfın üzerine &quot;KVKK Bilgi Talebi&quot; yazılması önerilir).
               </li>
               <li>
                 <strong className="text-lp-text">Kayıtlı Elektronik Posta / Sistemde Kayıtlı E-posta:</strong> Vixrex hesabınızda daha önce bildirdiğiniz ve sistemimizde kayıtlı bulunan e-posta adresinizden{" "}
-                <a href="mailto:destek@vixrex.com" className="font-bold text-lp-primary underline">
-                  destek@vixrex.com
+                <a href={`mailto:${RESMI_KUNYE.eposta}`} className="font-bold text-lp-primary underline">
+                  {RESMI_KUNYE.eposta}
                 </a>{" "}
                 adresine gönderebilirsiniz (güvenli elektronik imza, mobil imza veya KEP yoluyla başvuru haklarınız saklıdır).
               </li>
@@ -44,7 +45,7 @@ export default function KvkkBasvuruFormuPage() {
                 <strong className="text-lp-text">Sonuçlandırma Süresi ve Ücret:</strong> Usulüne uygun başvurular niteliğine göre en kısa sürede ve en geç <strong>30 (otuz) gün</strong> içinde ücretsiz olarak sonuçlandırılır.
               </li>
               <li>
-                <strong className="text-lp-text">Vitrin Müşterileri İçin Önemli Not:</strong> Belirli bir esnaf vitrinindeki Randevu Al veya Rafta Ayırt kaydına ilişkin taleplerde veri sorumlusu ilgili vitrin işletmesidir; ilgili vitrin bağlantısını formda belirtmeniz hâlinde talebiniz teknik veri işleyen sıfatıyla ilgili işletmeye de gecikmeksizin yönlendirilir.
+                <strong className="text-lp-text">Vitrin Müşterileri İçin Önemli Not:</strong> Belirli bir esnaf vitrinindeki Rafta Ayırt kaydına ilişkin taleplerde veri sorumlusu ilgili vitrin işletmesidir; ilgili vitrin bağlantısını formda belirtmeniz hâlinde talebiniz teknik veri işleyen sıfatıyla ilgili işletmeye de gecikmeksizin yönlendirilir.
               </li>
             </ul>
           </div>

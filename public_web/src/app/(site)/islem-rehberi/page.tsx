@@ -50,12 +50,12 @@ export default function IslemRehberiPage() {
           </h1>
           <p className="mt-4 text-[15px] leading-relaxed text-lp-muted">
             Bu işlem rehberi; 6563 sayılı Elektronik Ticaretin Düzenlenmesi
-            Hakkında Kanun&apos;un 3. ve 4. maddeleri ile Elektronik Ticarette
-            Hizmet Sağlayıcı ve Aracı Hizmet Sağlayıcılar Hakkında Yönetmelik
-            uyarınca, Vixrex dijital vitrin yazılım aboneliğinin kurulma
-            adımlarını, hata düzeltme yollarını, kayıt saklama düzenini ve
-            platformun hukuki sınırlarını açıkça bilgilendirmek amacıyla
-            hazırlanmıştır.
+            Hakkında Kanun&apos;un 3. ve 4. maddeleri ile Elektronik Ticaret
+            Aracı Hizmet Sağlayıcı ve Elektronik Ticaret Hizmet Sağlayıcılar
+            Hakkında Yönetmelik uyarınca, Vixrex dijital vitrin yazılım
+            aboneliğinin kurulma adımlarını, hata düzeltme yollarını, kayıt
+            saklama düzenini ve platformun hukuki sınırlarını açıkça
+            bilgilendirmek amacıyla hazırlanmıştır.
           </p>
 
           <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">

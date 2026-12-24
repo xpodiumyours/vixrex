@@ -142,6 +142,7 @@ describe("2026 KVKK ve ETK tam uyum davranis testleri", () => {
     expect(html).toContain("14 gün");
     expect(html).toContain("34762");
     expect(html).toContain("Çerez Tercihlerimi Düzenle");
+    expect(html.toLowerCase()).not.toContain("randevu");
   });
 
   it("KvkkBasvuruFormuPage, HakkimizdaPage, IletisimPage, PrivacyPage ve SiteFooter kunye ve basvuru yollarini tutarli gosterir", () => {
@@ -158,6 +159,7 @@ describe("2026 KVKK ve ETK tam uyum davranis testleri", () => {
 
     expect(basvuruHtml).toContain("KVKK İlgili Kişi Başvuru Formu");
     expect(basvuruHtml).toContain("30 (otuz) gün");
+    expect(basvuruHtml.toLowerCase()).not.toContain("randevu");
     const islemRehberiHtml = renderToStaticMarkup(createElement(IslemRehberiPage));
     expect(hakkimizdaHtml).toContain("751147069");
     expect(hakkimizdaHtml).not.toContain("479114");
@@ -168,6 +170,7 @@ describe("2026 KVKK ve ETK tam uyum davranis testleri", () => {
     expect(privacyHtml).toContain("751147069");
     expect(privacyHtml).not.toContain("479114");
     expect(privacyHtml).not.toContain("favori vitrinler");
+    expect(privacyHtml.toLowerCase()).not.toContain("randevu");
     expect(privacyHtml).toContain("Vixrex kullanıcı parolası saklamaz");
     expect(privacyHtml).toContain('href="/kvkk-basvuru-formu"');
     expect(privacyHtml).toContain('href="/cerez-politikasi"');
@@ -175,6 +178,9 @@ describe("2026 KVKK ve ETK tam uyum davranis testleri", () => {
     expect(islemRehberiHtml).toContain("1990 TL");
     expect(islemRehberiHtml).toContain("Rafta Ayırtma Sepeti");
     expect(islemRehberiHtml).not.toContain("Adıma Ayırtma Sepeti (2 Saat)");
+    expect(islemRehberiHtml).toContain(
+      "Elektronik Ticaret Aracı Hizmet Sağlayıcı ve Elektronik Ticaret Hizmet Sağlayıcılar Hakkında Yönetmelik"
+    );
 
     expect(footerHtml).toContain('href="/islem-rehberi"');
     expect(footerHtml).toContain('href="/cerez-politikasi"');

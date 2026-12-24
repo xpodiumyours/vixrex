@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { resmiKayitOzeti } from '@/lib/resmiKunye';
+import { RESMI_KUNYE, resmiKayitOzeti, ticariSicilSatiri } from '@/lib/resmiKunye';
 
 export const metadata: Metadata = {
   title: 'Gizlilik Politikası ve KVKK Aydınlatma Metni | Vixrex',
@@ -21,30 +21,31 @@ export default function PrivacyPage() {
         </div>
       </nav>
       <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
-      <p>Son güncelleme: 19 Aralık 2026</p>
+      <p>Son güncelleme: 24 Aralık 2026</p>
 
       <h2>1. Veri Sorumlusu</h2>
       <p>
-        <strong>Veri sorumlusu:</strong> Furkan Aksakal (Aksakal Ticaret — gerçek kişi ticari işletmesi)<br />
+        <strong>Veri sorumlusu:</strong> {RESMI_KUNYE.ticaretUnvani}<br />
         Vixrex dijital vitrin yazılım hizmeti (B2B SaaS platformu; pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir · {resmiKayitOzeti()}) bu işletme tarafından sunulmaktadır.<br />
-        Adres: Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul<br />
-        Vergi Dairesi ve Vergi No: Ümraniye Vergi Dairesi · 0340472476<br />
-        E-posta: <a href="mailto:destek@vixrex.com">destek@vixrex.com</a><br />
-        Telefon: <a href="tel:+905421802573">0542 180 25 73</a>
+        Esnaf Sicili ve Meslek Odası: {ticariSicilSatiri()}<br />
+        Adres: {RESMI_KUNYE.adres}<br />
+        Vergi Dairesi ve Vergi No: {RESMI_KUNYE.vergiDairesiVeNo}<br />
+        E-posta: <a href="mailto:destek@vixrex.com">{RESMI_KUNYE.eposta}</a><br />
+        Telefon: <a href="tel:+905421802573">{RESMI_KUNYE.telefon}</a>
       </p>
       <p>
-        <strong>Veri Sorumlusu / Veri İşleyen Rol Ayrımı:</strong> Vixrex kullanan işletmelerin kendi vitrinleri, Randevu Al formları, Rafta Ayırt ürün ayırma formları veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verileri (müşteri adı, telefonu, randevu veya ayırtma notları) bakımından veri sorumlusu ilgili vitrin işletmesidir; Aksakal Ticaret yalnızca teknik barındırma ve iletim altyapısı sağlayan veri işleyen konumundadır. Müşteri adları açık randevu takviminde yayınlanmaz.
+        <strong>Veri Sorumlusu / Veri İşleyen Rol Ayrımı:</strong> Vixrex kullanan işletmelerin kendi vitrinleri, Rafta Ayırt ürün ayırma formları veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verileri (müşteri adı, telefonu ve ayırtma notları) bakımından veri sorumlusu ilgili vitrin işletmesidir; Aksakal Ticaret yalnızca teknik barındırma ve iletim altyapısı sağlayan veri işleyen konumundadır. Müşteri adları herkese açık vitrin sayfalarında yayınlanmaz.
       </p>
 
       <h2>2. Toplanan Veriler</h2>
       <ul>
         <li><strong>Hesap ve oturum bilgileri (Google OAuth ve misafir oturumu):</strong> Kalıcı hesaplarda şifresiz Google girişiyle (<code>openid</code>, <code>email</code>, <code>profile</code> kapsamları) alınan ad-soyad, e-posta adresi, profil fotoğrafı ve hesap kimliği; ücretsiz vitrin denemesinde cihaz bazlı anonim/misafir oturum kimliği işlenir (Vixrex kullanıcı parolası saklamaz).</li>
-        <li><strong>İşletme bilgileri:</strong> İşletme adı, açık adres, il/ilçe, telefon, WhatsApp numarası, çalışma saatleri, sosyal medya bağlantıları, ürün/hizmet katalogları ve görseller.</li>
+        <li><strong>İşletme bilgileri:</strong> İşletme adı, açık adres, il/ilçe, telefon, WhatsApp numarası, çalışma saatleri, sosyal medya bağlantıları, ürün katalogları ve görseller.</li>
         <li><strong>Fatura, vitrin düzenleme ve yapay zekâ işleme verileri:</strong> İşletmenin kendi isteğiyle yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge satırları (alış fiyatı, VKN, iskonto ve ETTN tüketici vitrininde yayınlanmaz), vitrin yönetim sohbetinde yazdığı alan düzenleme mesajları, üretilen ürün kartı taslakları ve işlem kullanım kayıtları.</li>
         <li><strong>Katalog görseli kaynak kaydı:</strong> Üreticilerin herkese açık resmî katalog sayfalarından aktarılan ürün görsellerinde, telif ve hak sahipliği doğrulaması amacıyla yalnızca görselin alındığı açık kaynak sayfa adresi, alan adı ve kayıt zamanı sistem kaydı olarak tutulur; işletmenin tedarikçi, alış faturası ve ticari sır niteliğindeki bilgileri hiçbir şekilde kamuya açıklanmaz.</li>
-        <li><strong>Randevu ve rafta ayırtma verileri:</strong> Müşteri adı, telefonu, isteğe bağlı notu ve randevu/ayırtma zamanı (yalnızca ilgili işletmeye ve takip bağlantısına sahip müşteriye gösterilir; açık takvimde isim yayınlanmaz).</li>
+        <li><strong>Rafta ayırtma verileri:</strong> Müşteri adı, telefonu, isteğe bağlı notu ve ayırtma zamanı (yalnızca ilgili işletmeye ve takip bağlantısına sahip müşteriye gösterilir; herkese açık vitrinde isim yayınlanmaz).</li>
         <li><strong>Kullanım ve güvenlik verileri:</strong> Cihaz/tarayıcı bilgisi, oturum güvenliği ve görüntülenme kayıtları. Web vitrin ölçümünde IP adresi ham olarak saklanmaz; kötüye kullanım kontrolü için tek yönlü teknik özet (hash) üretilir.</li>
-        <li><strong>Çerez ve yerel depolama verileri:</strong> Oturum, çerez tercihi, rafta ayırtma listesi, randevu takip bağlantısı ve yalnızca açık rıza verilmesi hâlinde analitik/bildirim kayıtları. Tek tek tüm çerezlerin adı, amacı ve süresi <Link href="/cerez-politikasi">Çerez Politikası</Link> sayfasında listelenmiştir.</li>
+        <li><strong>Çerez ve yerel depolama verileri:</strong> Oturum, çerez tercihi, rafta ayırtma listesi, ayırtma takip bağlantısı ve yalnızca açık rıza verilmesi hâlinde analitik/bildirim kayıtları. Tek tek tüm çerezlerin adı, amacı ve süresi <Link href="/cerez-politikasi">Çerez Politikası</Link> sayfasında listelenmiştir.</li>
       </ul>
 
       <h2>Mobil Uygulama ve Tarayıcı İzinleri</h2>
@@ -59,7 +60,7 @@ export default function PrivacyPage() {
         <li>Google girişiyle alınan kullanıcı verilerinin yalnızca kimlik doğrulama, oturum açma ve Vixrex hesabı oluşturma/yönetme amacıyla kullanılması (KVKK m. 5/2-c)</li>
         <li>Dijital vitrin yazılım hizmetinin kurulması ve işletmenin kendi vitrin bilgilerinin yayınlanması (KVKK m. 5/2-c sözleşmenin ifası ve m. 5/2-d ilgili kişinin kendisi tarafından alenileştirilmesi)</li>
         <li>İşletmenin yüklediği faturalardan yapay zekâ destekli ürün kartı taslakları oluşturulması ve doğrulanması (KVKK m. 5/2-c)</li>
-        <li>Randevu ve mağazada yerinde incelemek üzere rafta ayırtma taleplerinin ilgili işletmeye iletilmesi (ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir) (KVKK m. 5/2-c)</li>
+        <li>Mağazada yerinde incelemek üzere rafta ayırtma taleplerinin ilgili işletmeye iletilmesi (ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir) (KVKK m. 5/2-c)</li>
         <li>Bilgi güvenliği, bot/spam önleme ve toplulaştırılmış vitrin performans ölçümü (KVKK m. 5/2-f meşru menfaat)</li>
         <li>Vergi, muhasebe ve resmi makam yükümlülüklerinin yerine getirilmesi (KVKK m. 5/2-a ve 5/2-ç)</li>
         <li>Yalnızca ayrıca tercih edilmesi hâlinde analitik çerez ölçümü, tarayıcı bildirimleri ve kampanya/yenilik duyurularının gönderilmesi (KVKK m. 5/1 açık rıza — hizmet şartına bağlanmaz)</li>
