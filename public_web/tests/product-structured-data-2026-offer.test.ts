@@ -49,7 +49,7 @@ function offerOf(
 }
 
 describe("2026 mağazadan teslim Offer şeması", () => {
-  it("stokta olan üründe aynı gün mağazadan teslim ve yerinde iade politikası ekler", () => {
+  it("stokta olan üründe aynı gün mağazadan teslim ekler ve uydurma iade politikası basmaz", () => {
     const offer = offerOf();
 
     expect(offer.deliveryLeadTime).toEqual({
@@ -57,12 +57,7 @@ describe("2026 mağazadan teslim Offer şeması", () => {
       value: 0,
       unitCode: "DAY",
     });
-    expect(offer.hasMerchantReturnPolicy).toEqual({
-      "@type": "MerchantReturnPolicy",
-      applicableCountry: "TR",
-      returnPolicyCategory: "https://schema.org/MerchantReturnUnspecified",
-      returnMethod: "https://schema.org/ReturnInStore",
-    });
+    expect(offer.hasMerchantReturnPolicy).toBeUndefined();
     expect(offer.availableDeliveryMethod).toBe(
       "http://purl.org/goodrelations/v1#OnSitePickup",
     );

@@ -8,7 +8,6 @@ import {
   syncStorePublishedCatalogToMerchant,
   type MerchantProductRowLike,
 } from "@/lib/googleMerchantLocalInventory";
-import { syncStoreCatalogToLfpIfConfigured } from "@/lib/googleMerchantLfp";
 import {
   hasSearchConsoleCredentialsFromEnv,
   searchConsoleSiteHaritasiBildir,
@@ -40,6 +39,7 @@ interface StoreRow {
   is_demo?: boolean | null;
   district_name?: string | null;
   google_store_code?: string | null;
+  google_merchant_account_id?: string | null;
   created_at?: string | null;
   trial_started_at?: string | null;
   premium_expires_at?: string | null;
@@ -143,7 +143,7 @@ export function etkilenenYerelSayfaYollariniCikar(
 }
 
 const MAGAZA_TAM_KOLONLAR =
-  "id, slug, is_published, is_demo, district_name, google_store_code, created_at, trial_started_at, premium_expires_at, plan_tier";
+  "id, slug, is_published, is_demo, district_name, google_store_code, google_merchant_account_id, created_at, trial_started_at, premium_expires_at, plan_tier";
 const MAGAZA_TEMEL_KOLONLAR =
   "id, slug, is_published, is_demo, district_name, google_store_code";
 
@@ -177,6 +177,7 @@ async function magazayiOku(
     is_demo: satir.is_demo === true,
     district_name: temizMetin(satir.district_name) || null,
     google_store_code: temizMetin(satir.google_store_code) || null,
+    google_merchant_account_id: temizMetin(satir.google_merchant_account_id) || null,
     created_at: paketAlani(satir.created_at),
     trial_started_at: paketAlani(satir.trial_started_at),
     premium_expires_at: paketAlani(satir.premium_expires_at),
@@ -336,25 +337,29 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   arkaPlanaBirak(async () => {
     if (merchantSenkronuAcik && hasGoogleMerchantCredentialsFromEnv()) {
       try {
+        let merchantSonuc: { attempted: number; synced: number; failed?: number; status?: string } | undefined;
         if (syncFullMerchantCatalog) {
-          await syncStorePublishedCatalogToMerchant(admin, storeId);
+          merchantSonuc = await syncStorePublishedCatalogToMerchant(admin, storeId);
         } else if (publishedProductIds.length > 0) {
           const secilen = urunler.filter((urun) => publishedProductIds.includes(temizMetin(urun.id)));
           if (secilen.length > 0) {
-            await syncPublishedProductsToMerchantFromEnv({
+            merchantSonuc = await syncPublishedProductsToMerchantFromEnv({
               store: magaza,
               products: secilen as MerchantProductRowLike[],
             });
           }
         }
+        if (merchantSonuc && merchantSonuc.attempted > merchantSonuc.synced) {
+          console.warn("[esnafYayinOtomasyonu] merchant senkron kismi/hata durumu:", {
+            storeId,
+            status: merchantSonuc.status ?? (merchantSonuc.synced <= 0 ? "hata" : "kismi_hata"),
+            attempted: merchantSonuc.attempted,
+            synced: merchantSonuc.synced,
+            failed: merchantSonuc.attempted - merchantSonuc.synced,
+          });
+        }
       } catch (err) {
         console.error("[esnafYayinOtomasyonu] merchant senkron hatasi:", hataMetni(err));
-      }
-
-      try {
-        await syncStoreCatalogToLfpIfConfigured({ admin, storeId });
-      } catch (err) {
-        console.error("[esnafYayinOtomasyonu] lfp senkron hatasi:", hataMetni(err));
       }
     }
 
@@ -368,10 +373,23 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
 
     if (hasSearchConsoleCredentialsFromEnv()) {
       try {
-        await Promise.allSettled([
+        const haritaBildirimleri = await Promise.allSettled([
           searchConsoleSiteHaritasiBildir({ siteHaritasiUrl: buildSiteUrl("/sitemap.xml") }),
           searchConsoleSiteHaritasiBildir({ siteHaritasiUrl: buildSiteUrl("/sitemap-yerel.xml") }),
         ]);
+        for (const sonucKaydi of haritaBildirimleri) {
+          if (sonucKaydi.status === "rejected") {
+            console.warn(
+              "[esnafYayinOtomasyonu] search console sitemap bildirimi reddedildi:",
+              hataMetni(sonucKaydi.reason),
+            );
+          } else if (sonucKaydi.value && sonucKaydi.value.ok === false) {
+            console.warn("[esnafYayinOtomasyonu] search console sitemap bildirimi basarisiz:", {
+              sebep: sonucKaydi.value.sebep,
+              status: sonucKaydi.value.status,
+            });
+          }
+        }
       } catch (err) {
         console.error("[esnafYayinOtomasyonu] search console sitemap hatasi:", hataMetni(err));
       }

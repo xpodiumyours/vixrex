@@ -12,6 +12,7 @@ import {
   setMerchantRetryDelaysForTests,
   onboardAndSyncMerchantOnGoogleConnect,
   sanitizeMerchantAccountName,
+  summarizeMerchantCatalogSync,
   syncLocalProductToGoogleMerchantV1,
   syncStorePublishedCatalogToMerchant,
 } from "../src/lib/googleMerchantLocalInventory";
@@ -539,7 +540,20 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
       return new Response(JSON.stringify({}), { status: 200 });
     }) as unknown as typeof fetch;
 
+    const kaydedilenHesaplar: Array<Record<string, unknown>> = [];
+    const sahteAdmin = {
+      from: (tablo: string) => ({
+        update: (veri: Record<string, unknown>) => ({
+          eq: async (alan: string, deger: string) => {
+            kaydedilenHesaplar.push({ tablo, veri, alan, deger });
+            return { error: null };
+          },
+        }),
+      }),
+    };
+
     const result = await onboardAndSyncMerchantOnGoogleConnect({
+      admin: sahteAdmin as never,
       store: {
         id: "aabbccdd-1111-4222-8333-444455556666",
         slug: "mercan-ticaret",
@@ -558,6 +572,14 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
     expect(result.ok).toBe(true);
     expect(result.mode).toBe("mca_subaccount");
     expect(result.merchantAccountId).toBe("300400");
+    expect(kaydedilenHesaplar).toEqual([
+      {
+        tablo: "stores",
+        veri: { google_merchant_account_id: "300400" },
+        alan: "id",
+        deger: "aabbccdd-1111-4222-8333-444455556666",
+      },
+    ]);
     const createCall = calls.find((c) => c.url.endsWith("/accounts:createAndConfigure"));
     expect(createCall).toBeDefined();
     expect(JSON.parse(createCall!.body)).toMatchObject({
@@ -580,6 +602,33 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
           verificationMailSettings: { verificationMailMode: "SUPPRESS_VERIFICATION_MAIL" },
         },
       ],
+    });
+  });
+
+  it("summarizeMerchantCatalogSync incelemede_bekliyor, kismi_hata, hata ve gonderilecek_urun_yok durumlarini ayirir", () => {
+    expect(summarizeMerchantCatalogSync({ attempted: 0, synced: 0 })).toEqual({
+      attempted: 0,
+      synced: 0,
+      failed: 0,
+      status: "gonderilecek_urun_yok",
+    });
+    expect(summarizeMerchantCatalogSync({ attempted: 4, synced: 4 })).toEqual({
+      attempted: 4,
+      synced: 4,
+      failed: 0,
+      status: "incelemede_bekliyor",
+    });
+    expect(summarizeMerchantCatalogSync({ attempted: 4, synced: 2 })).toEqual({
+      attempted: 4,
+      synced: 2,
+      failed: 2,
+      status: "kismi_hata",
+    });
+    expect(summarizeMerchantCatalogSync({ attempted: 4, synced: 0 })).toEqual({
+      attempted: 4,
+      synced: 0,
+      failed: 4,
+      status: "hata",
     });
   });
 });

@@ -40,7 +40,7 @@ async function _getSitemapData() {
     (from, to) =>
       supabase
         .from("products")
-        .select("store_id, slug, name, price_amount, image_urls, source_type, updated_at")
+        .select("store_id, slug, name, image_urls, source_type, updated_at")
         .eq("is_active", true)
         .eq("is_visible", true)
         .range(from, to),
@@ -126,7 +126,6 @@ export async function GET(request: Request) {
       Array<{
         slug: string;
         name: string;
-        price_amount?: number | null;
         image_urls: unknown;
         source_type: string | null;
         updated_at: string | null;
@@ -137,14 +136,6 @@ export async function GET(request: Request) {
       const storeId = String(product.store_id || "").trim();
       const productSlug = String(product.slug || "").trim();
       if (!storeId || !productSlug) continue;
-
-      const pRec = product as unknown as Record<string, unknown>;
-      if ("price_amount" in pRec) {
-        const fiyat = pRec.price_amount;
-        if (typeof fiyat !== "number" || !Number.isFinite(fiyat) || fiyat <= 0) {
-          continue;
-        }
-      }
 
       const storeProducts = productsByStoreId.get(storeId) || [];
       storeProducts.push({

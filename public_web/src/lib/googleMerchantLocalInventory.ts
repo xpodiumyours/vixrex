@@ -601,7 +601,7 @@ function resolveLocalAvailability(
   return "IN_STOCK";
 }
 
-function buildMerchantOfferId(
+export function buildMerchantOfferId(
   storeCode: string,
   productId: string,
   offerIdSuffix?: string,
@@ -1115,6 +1115,44 @@ export async function deleteProductsFromGoogleMerchantFromEnv(args: {
   return { skipped: false, attempted, deleted };
 }
 
+export type MerchantCatalogSyncStatus =
+  | "yapilandirilmamis"
+  | "gonderilecek_urun_yok"
+  | "incelemede_bekliyor"
+  | "kismi_hata"
+  | "hata";
+
+export interface MerchantCatalogSyncOutcome {
+  attempted: number;
+  synced: number;
+  failed: number;
+  status: MerchantCatalogSyncStatus;
+}
+
+function hesapKimligiTemizle(raw?: string | null): string | null {
+  const temiz = String(raw ?? "").trim().replace(/^accounts\//, "");
+  return /^\d{4,24}$/.test(temiz) ? temiz : null;
+}
+
+export function summarizeMerchantCatalogSync(outcome: {
+  attempted: number;
+  synced: number;
+}): MerchantCatalogSyncOutcome {
+  const attempted = Math.max(0, Math.trunc(outcome.attempted));
+  const synced = Math.max(0, Math.min(attempted, Math.trunc(outcome.synced)));
+  const failed = Math.max(0, attempted - synced);
+  if (attempted <= 0) {
+    return { attempted: 0, synced: 0, failed: 0, status: "gonderilecek_urun_yok" };
+  }
+  if (synced <= 0) {
+    return { attempted, synced: 0, failed, status: "hata" };
+  }
+  if (failed > 0) {
+    return { attempted, synced, failed, status: "kismi_hata" };
+  }
+  return { attempted, synced, failed: 0, status: "incelemede_bekliyor" };
+}
+
 export async function syncPublishedProductsToMerchantFromEnv(args: {
   store: {
     id: string;
@@ -1122,6 +1160,7 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
     is_published?: boolean | null;
     is_demo?: boolean | null;
     google_store_code?: string | null;
+    google_merchant_account_id?: string | null;
     created_at?: string | null;
     trial_started_at?: string | null;
     premium_expires_at?: string | null;
@@ -1142,9 +1181,24 @@ export async function syncPublishedProductsToMerchantFromEnv(args: {
   if (paketTanimliMi && !cozMagazaPaketDurumu(args.store).kotalar.googleMerchant) {
     return { attempted: 0, synced: 0 };
   }
-  const credentials = await resolveMerchantCredentialsFromEnv(env);
+  let credentials = await resolveMerchantCredentialsFromEnv(env);
   if (!credentials) {
     return { attempted: 0, synced: 0 };
+  }
+
+  const magazaHesapId = hesapKimligiTemizle(args.store.google_merchant_account_id);
+  if (magazaHesapId && magazaHesapId !== credentials.merchantAccountId) {
+    const magazaVeriKaynagi = await ensureMerchantPrimaryDataSourceV1({
+      accessToken: credentials.accessToken,
+      merchantAccountId: magazaHesapId,
+    });
+    if (magazaVeriKaynagi) {
+      credentials = {
+        merchantAccountId: magazaHesapId,
+        dataSourceName: magazaVeriKaynagi,
+        accessToken: credentials.accessToken,
+      };
+    }
   }
 
   return syncMerchantCatalogRows({
@@ -1162,14 +1216,25 @@ export async function syncStorePublishedCatalogToMerchant(
   if (!storeId || !hasGoogleMerchantCredentialsFromEnv(env)) {
     return { attempted: 0, synced: 0 };
   }
-  const [{ data: store }, { data: products }] = await Promise.all([
-    admin
+  const magazaOku = async () => {
+    const genis = await admin
+      .from("stores")
+      .select(
+        "id, slug, is_published, is_demo, google_store_code, google_merchant_account_id, created_at, trial_started_at, premium_expires_at, plan_tier",
+      )
+      .eq("id", storeId)
+      .maybeSingle();
+    if (!genis.error) return genis;
+    return admin
       .from("stores")
       .select(
         "id, slug, is_published, is_demo, google_store_code, created_at, trial_started_at, premium_expires_at, plan_tier",
       )
       .eq("id", storeId)
-      .maybeSingle(),
+      .maybeSingle();
+  };
+  const [{ data: store }, { data: products }] = await Promise.all([
+    magazaOku(),
     admin
       .from("products")
       .select(
@@ -1190,6 +1255,7 @@ export async function syncStorePublishedCatalogToMerchant(
     is_published?: boolean | null;
     is_demo?: boolean | null;
     google_store_code?: string | null;
+    google_merchant_account_id?: string | null;
     created_at?: string | null;
     trial_started_at?: string | null;
     premium_expires_at?: string | null;
@@ -1823,6 +1889,30 @@ export async function onboardAndSyncMerchantOnGoogleConnect(args: {
     });
     attempted = syncedResult.attempted;
     synced = syncedResult.synced;
+  }
+
+  if (
+    args.admin &&
+    (mode === "user_oauth" || mode === "mca_subaccount") &&
+    /^\d{4,24}$/.test(merchantAccountId)
+  ) {
+    try {
+      const { error: kayitHatasi } = await args.admin
+        .from("stores")
+        .update({ google_merchant_account_id: merchantAccountId })
+        .eq("id", args.store.id);
+      if (kayitHatasi) {
+        console.warn(
+          "[googleMerchantLocalInventory] magaza merchant hesap kimligi kaydedilemedi:",
+          hataMetni(kayitHatasi.message),
+        );
+      }
+    } catch (err) {
+      console.warn(
+        "[googleMerchantLocalInventory] magaza merchant hesap kimligi yazma istisnasi:",
+        hataMetni(err),
+      );
+    }
   }
 
   return {

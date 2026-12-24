@@ -232,8 +232,45 @@ const PAZARYERI_VEYA_SOSYAL_ALAN_ADLARI = new Set([
   "sahibinden.com",
 ]);
 
+const IKI_PARCALI_ALAN_UZANTILARI = new Set([
+  "com.tr",
+  "gen.tr",
+  "net.tr",
+  "org.tr",
+  "biz.tr",
+  "web.tr",
+  "av.tr",
+  "dr.tr",
+  "bel.tr",
+  "gov.tr",
+  "edu.tr",
+  "k12.tr",
+  "co.uk",
+  "org.uk",
+  "com.au",
+  "com.br",
+  "co.jp",
+  "co.kr",
+]);
+
+const COK_KIRACILI_VITRIN_ALANLARI = new Set([
+  "myshopify.com",
+  "myikas.com",
+  "ikas.shop",
+  "myideasoft.com",
+  "ticimax.cloud",
+  "ticimax.net",
+  "tsoft.biz",
+]);
+
 function kayitliAlanAdi(hostname: string): string {
-  return hostname.split(".").filter(Boolean).slice(-2).join(".");
+  const parcalar = hostname.split(".").filter(Boolean);
+  if (parcalar.length <= 2) return parcalar.join(".");
+  const sonIki = `${parcalar[parcalar.length - 2]}.${parcalar[parcalar.length - 1]}`;
+  if (IKI_PARCALI_ALAN_UZANTILARI.has(sonIki)) {
+    return parcalar.slice(-3).join(".");
+  }
+  return sonIki;
 }
 
 function urunUreticiDugumu(product: RichProductItem) {
@@ -253,7 +290,11 @@ function urunUreticiDugumu(product: RichProductItem) {
   const alanAdi = kayitliAlanAdi(hostname);
   if (!alanAdi) return undefined;
   const marka = String(product.brand || "").trim();
-  if (PAZARYERI_VEYA_SOSYAL_ALAN_ADLARI.has(alanAdi)) {
+  const sonIkiParca = hostname.split(".").filter(Boolean).slice(-2).join(".");
+  if (
+    PAZARYERI_VEYA_SOSYAL_ALAN_ADLARI.has(alanAdi) ||
+    COK_KIRACILI_VITRIN_ALANLARI.has(sonIkiParca)
+  ) {
     return marka ? { "@type": "Organization", name: marka } : undefined;
   }
   const ureticiAdi = marka || alanAdi;
@@ -410,13 +451,6 @@ function offer(args: {
             "@type": "QuantitativeValue",
             value: 0,
             unitCode: "DAY",
-          },
-          hasMerchantReturnPolicy: {
-            "@type": "MerchantReturnPolicy",
-            applicableCountry: "TR",
-            returnPolicyCategory:
-              "https://schema.org/MerchantReturnUnspecified",
-            returnMethod: "https://schema.org/ReturnInStore",
           },
           potentialAction: {
             "@type": "ReserveAction",

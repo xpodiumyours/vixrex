@@ -1,5 +1,19 @@
 BEGIN;
 
+ALTER TABLE public.stores
+  ADD COLUMN IF NOT EXISTS google_merchant_account_id text;
+
+ALTER TABLE public.stores
+  DROP CONSTRAINT IF EXISTS stores_google_merchant_account_id_format;
+
+ALTER TABLE public.stores
+  ADD CONSTRAINT stores_google_merchant_account_id_format
+    CHECK (google_merchant_account_id IS NULL OR google_merchant_account_id ~ '^[0-9]{4,24}$');
+
+REVOKE TRUNCATE, MAINTAIN, REFERENCES, TRIGGER
+  ON TABLE public.stores
+  FROM anon, authenticated;
+
 do $$
 declare
   v_terms record;
@@ -108,7 +122,7 @@ begin
               coalesce(bolum->>'body', ''),
               'Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul',
               'Esenevler Mah. Lokman Hekim Cad. Yusuf Bet Apt. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul'
-            ) || ' Sürekli altyapı sağlayıcılarına yurt dışı veri aktarımları 6698 sayılı KVKK m. 9/4-c uyarınca Standart Sözleşme (imzalanmasından itibaren 5 iş günü içinde Kişisel Verileri Koruma Kurumu bildirimi) güvencesiyle, arızi/isteğe bağlı işlemlerde ise m. 9/6-a kapsamında ön bilgilendirmeye dayalı açık rızayla yürütülür. İşletmenin başlattığı fatura okuma işlemlerinde arka plan işleme kaydı işlem tamamlandığında veya zaman aşımında Google sunucularından silme komutuyla kaldırılır; olası bağlantı kesintilerinde Google Gemini API Ücretli Katman (Paid Tier) veri saklama politikası uyarınca model eğitimi amacıyla kullanılmaksızın en fazla 55 gün tutulur ve süre sonunda imha edilir.'
+            ) || ' Sürekli altyapı sağlayıcılarına yurt dışı veri aktarımları 6698 sayılı KVKK m. 9/4-c uyarınca Standart Sözleşme (imzalanmasından itibaren 5 iş günü içinde Kişisel Verileri Koruma Kurumu bildirimi) güvencesiyle, arızi/isteğe bağlı işlemlerde ise m. 9/6-a kapsamında ön bilgilendirmeye dayalı açık rızayla yürütülür. İşletmenin başlattığı fatura okuma işlemlerinde arka plan işleme kaydı işlem tamamlandığında veya zaman aşımında Google sunucularından silme komutuyla kaldırılır; olası bağlantı kesintilerinde, Google Gemini API ücretli katmanı (Paid Tier) üzerinden yürütülen işlemlerde Google''ın yürürlükteki veri saklama politikası uyarınca model eğitimi amacıyla kullanılmaksızın en fazla 55 gün tutulur ve süre sonunda imha edilir.'
           )
           when coalesce(bolum->>'title', '') like '6.%'
           then jsonb_build_object(

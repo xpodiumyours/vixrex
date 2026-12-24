@@ -358,6 +358,9 @@ export async function kaynakGorselleriniHazirla(args: {
         altyapi: false,
       };
     }
+    if (karar.atlandi) {
+      console.warn("[faturaGorsel] GÃ¶rsel logo kararÄ± atlandÄ±, gÃ¶rsel doÄŸrulanmadan geÃ§ti:", aday);
+    }
 
     const uzanti = gorselUzantisiSec(kontrol.tur);
     const genislik = kontrol.genislik ?? 0;

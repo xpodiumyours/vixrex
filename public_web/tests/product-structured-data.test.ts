@@ -234,29 +234,35 @@ describe("product structured data", () => {
     });
   });
 
-  it("pazaryeri veya sosyal medya kaynağını üretici adresi gibi basmaz", () => {
-    const result = buildPhysicalProductStructuredData({
-      product: {
-        ...baseProduct,
-        metadata: {
-          schemaVersion: 2,
-          itemKind: "physical",
-          manufacturerSource: {
-            url: "https://www.instagram.com/ornekmarka",
-            verificationStatus: "Doğrulandı",
+  it("pazaryeri, iki parçalı .com.tr pazaryeri alt alanı veya çok kiracılı vitrin kaynağını üretici adresi gibi basmaz", () => {
+    for (const kaynakUrl of [
+      "https://www.instagram.com/ornekmarka",
+      "https://magaza.boyner.com.tr/urun/keten-gomlek",
+      "https://ornekbutik.myshopify.com/products/keten-gomlek",
+    ]) {
+      const result = buildPhysicalProductStructuredData({
+        product: {
+          ...baseProduct,
+          metadata: {
+            schemaVersion: 2,
+            itemKind: "physical",
+            manufacturerSource: {
+              url: kaynakUrl,
+              verificationStatus: "Doğrulandı",
+            },
           },
         },
-      },
-      productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
-      storeName: "Örnek Mağaza",
-      description: "Keten karışımlı gömlek",
-      images: ["https://example.com/product.jpg"],
-    }) as Record<string, unknown>;
+        productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
+        storeName: "Örnek Mağaza",
+        description: "Keten karışımlı gömlek",
+        images: ["https://example.com/product.jpg"],
+      }) as Record<string, unknown>;
 
-    expect(result.manufacturer).toEqual({
-      "@type": "Organization",
-      name: "Örnek Marka",
-    });
+      expect(result.manufacturer).toEqual({
+        "@type": "Organization",
+        name: "Örnek Marka",
+      });
+    }
   });
 
   it("doğrulanmış üretici kaynağı yoksa manufacturer düğümü üretmez", () => {
@@ -356,7 +362,7 @@ describe("product structured data", () => {
     expect(serialized).toContain("Beyaz");
   });
 
-  it("yerel vitrin Offer icinde InStoreOnly kullanir, uydurma priceValidUntil basmaz ve magazadan iade politikasini tanimlar", () => {
+  it("yerel vitrin Offer icinde InStoreOnly kullanir, uydurma priceValidUntil ve uydurma iade politikasi basmaz", () => {
     const result = buildPhysicalProductStructuredData({
       product: baseProduct,
       productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
@@ -367,12 +373,8 @@ describe("product structured data", () => {
 
     expect(result.offers?.availability).toBe("https://schema.org/InStoreOnly");
     expect(result.offers?.priceValidUntil).toBeUndefined();
-    expect(result.offers?.hasMerchantReturnPolicy).toEqual({
-      "@type": "MerchantReturnPolicy",
-      applicableCountry: "TR",
-      returnPolicyCategory: "https://schema.org/MerchantReturnUnspecified",
-      returnMethod: "https://schema.org/ReturnInStore",
-    });
+    expect(result.offers?.hasMerchantReturnPolicy).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain("MerchantReturnPolicy");
     expect(JSON.stringify(result)).not.toContain("merchantReturnDays");
   });
 

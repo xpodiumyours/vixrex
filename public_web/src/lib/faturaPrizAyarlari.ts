@@ -1,17 +1,15 @@
 export const GEMINI_INTERACTIONS_REVIZYON = "2026-05-20";
 
-const ENGEL_KATMANLARI = new Set(["free", "unpaid", "ucretsiz", "deneme", "trial"]);
-
 export function geminiFaturaModeli(): string {
   return (process.env.GEMINI_FATURA_MODEL || "").trim() || "gemini-4-hydrogen";
 }
 
 export function geminiKararModeli(): string {
-  return (process.env.GEMINI_KARAR_MODEL || "").trim() || "gemini-decision-2";
+  return (process.env.GEMINI_KARAR_MODEL || "").trim() || "gemini-decision-1";
 }
 
 export function geminiInteractionsAdresi(interactionId?: string): string {
-  const temel = "https://generativelanguage.googleapis.com/v1/interactions";
+  const temel = "https://generativelanguage.googleapis.com/v1beta/interactions";
   const temizId = typeof interactionId === "string" ? interactionId.trim() : "";
   return temizId ? `${temel}/${encodeURIComponent(temizId)}` : temel;
 }
@@ -24,14 +22,7 @@ export function geminiPrizAktifMi(): boolean {
   return Boolean(geminiPrizAnahtari());
 }
 
-export function faturaPaidTierUygunMu(): boolean {
-  const katman = (process.env.GEMINI_API_TIER || process.env.GOOGLE_GENAI_TIER || "").trim().toLowerCase();
-  if (!katman) return true;
-  return !ENGEL_KATMANLARI.has(katman);
-}
-
 export function faturaPrizAnahtari(): string {
-  if (!faturaPaidTierUygunMu()) return "";
   return geminiPrizAnahtari();
 }
 
