@@ -2,7 +2,8 @@ export const RESMI_KUNYE = {
   ticaretUnvani: "Furkan Aksakal — Aksakal Ticaret (Gerçek kişi esnaf işletmesi)",
   esbisIsyeriUnvani: "XPODIUM YOURS",
   vergiDairesiVeNo: "Ümraniye Vergi Dairesi · 0340472476",
-  adres: "Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul",
+  adres:
+    "Esenevler Mah. Lokman Hekim Cad. Yusuf Bet Apt. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul",
   telefon: "0542 180 25 73",
   eposta: "destek@vixrex.com",
   esnafSicilVeOda:
@@ -41,7 +42,7 @@ export function etbisRozeti(): string | null {
 export function ticariSicilSatiri(): string {
   const no = mersisEsbisNo();
   const temel = `Tescilli işyeri unvanı: ${RESMI_KUNYE.esbisIsyeriUnvani} · ${RESMI_KUNYE.esnafSicilVeOda}`;
-  return no ? `${temel} · MERSİS/ESBİS: ${no}` : temel;
+  return no ? `${temel} · Ek Sicil No: ${no}` : temel;
 }
 
 export function resmiKayitOzeti(): string {
@@ -89,7 +90,7 @@ export function altbilgiKunyeOzeti(): string {
   return [
     "Aksakal Ticaret (Furkan Aksakal)",
     "Ümraniye V.D. 0340472476",
-    "Esenevler Mah. Lokman Hekim Cad. No:18/10 Ümraniye/İstanbul",
+    "Esenevler Mah. Lokman Hekim Cad. Yusuf Bet Apt. No:18/10 34762 Ümraniye/İstanbul",
     RESMI_KUNYE.telefon,
     etbisRozeti(),
     kepAdresi() ? `KEP: ${kepAdresi()}` : null,

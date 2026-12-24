@@ -936,6 +936,87 @@ Emin olmadığınız bir görseli "şimdilik" yayına almak yerine, doğru görs
     asistanKullaniminaUygun: true,
     yayinda: true,
   },
+  {
+    slug: "vixrex-muhendislik-ve-dogrulama-disiplini",
+    baslik: "Vixrex nasıl geliştiriliyor: mühendislik ve doğrulama disiplini",
+    ozet:
+      "Vixrex'in kurucu ürün mimarisiyle; otomatik testler, izin ve gizlilik bekçileri, sır taraması ve bağımsız denetim kapılarından geçen yapay zekâ destekli mühendislik düzenini anlatır.",
+    govde: `Vixrex, fiziksel perakende ve esnaf pratiğinin içinden doğan bir kurucu ürün mimarisiyle geliştirilir. Vitrinde ürününü yöneten esnaf ile ürünü arayan müşteri aynı ekranda buluşur; bu nedenle her karar önce sahadaki gerçek ihtiyaca göre verilir. Yazılım tarafında ise kontrolsüz deneme kodu yerine kontrollü bir mühendislik düzeni uygulanır.
+
+## Kurucu mimari ve yapay zekâ destekli üretim
+
+Ürün kararları, mimari sınırlar ve son yayın onayı Aksakal Ticaret kurucu yönetiminindir. Yapay zekâ destekli üretim araçları bu düzenin içinde, tanımlı görevlerle çalışır: iş küçük ve izole bir dalda üretilir, kapsamı bellidir ve başka bir akışı sessizce değiştirmez. Araçların ürettiği her sonuç, yayına çıkmadan önce ayrıca doğrulanır.
+
+- Her iş, tek amaca hizmet eden küçük bir kapsamla tanımlanır.
+- Ürün ve mimari kararlar kurucu yönetiminde kalır; üretim aracı karar verici değildir.
+- Kapsam dışında kalan akışlara dokunulmaz; değişiklik tek işte toplanır ve geri alınabilir tutulur.
+
+## Canlıya çıkmadan önce geçen kapılar
+
+Hiçbir değişiklik kontrolsüz biçimde canlıya çıkmaz. Bir işin canlıya alınabilmesi için otomatik birim, sözleşme ve uçtan uca testlerin yeşil olması, veritabanı izin (GRANT) bekçisinin ve maliyet ile gizlilik bekçilerinin geçmesi, sır taramasının temiz çıkması gerekir. Buna ek olarak işi üreteninden bağımsız salt-okuma bir denetim yapılır; üreten ile doğrulayan aynı kişi değildir.
+
+Bu kapılar birer tören değildir. Gizli bilgi taraması, yanlışlıkla yayınlanan bir anahtarın depoya girmesini engeller. Veritabanı izin bekçisi, yeni bir tablonun ya da fonksiyonun yetkisiz erişime açılmadığını doğrular. Maliyet ve gizlilik bekçileri, gereksiz veri çekimini ve ticari sır sızıntısını yayın anında durdurur.
+
+## Ticari sır ve telif düzeni
+
+Vixrex'te dört sütunlu ticari sır koruması uygulanır: toptancı ve tedarikçi bilgileri, esnafın kişisel ve ticari bilgileri, faturanın resmî kimliği ile özel ticari koşullar ve iskontolar dış ekranlara, veri beslemelerine ve günlük kayıtlarına çıkarılmaz. Birim alış fiyatı, esnafın kendi ürün yönetimi ekranında kâr hesabı için görünür; müşteri vitrininde ve dış veri beslemelerinde yayınlanmaz.
+
+Görseller için de aynı özen geçerlidir. Marka ürünlerinin görselleri, hak sahibinin sunduğu orijinal görseliyle yayınlanır. Hak sahibi bir görselle ilgili bildirimde bulunursa süreç şeffaf işler ve talep, telif bildirimi üzerinden en geç 48 saat içinde sonuçlandırılır.
+
+## Esnaf ve müşteri ekranında sade deneyim
+
+Mühendislik düzeninin karmaşıklığı ekrana yansımaz. Esnaf ve müşteri ekranlarında görünmez yapay zekâ ilkesi uygulanır: sade, hızlı ve anlaşılır bir deneyim sunulur; teknik ayrıntılar ve üretim araçlarının adları vitrin ekranlarında yer almaz. Esnaf ürününü yönetir, müşteri aradığı ürüne ve işletmeye ulaşır; arada karmaşık bir katman görünmez.
+
+## Açık depo şeffaflığı
+
+Vixrex'in kaynak kodu herkese açık depoda tutulur. Bu şeffaflık, ürünün nasıl geliştirildiğinin ve hangi kontrollerden geçtiğinin izlenebilmesini sağlar. Açıklık; ticari sırları, kişisel verileri ve gizli anahtarları içermez; bu bilgiler hiçbir koşulda depoya yazılmaz.
+
+Sonuç olarak Vixrex, kurucu ürün mimarisi yönetiminde; otomatik testler, veritabanı izin ve maliyet bekçileri, sır taraması ve bağımsız denetimle çalışan yapay zekâ destekli bir mühendislik düzeniyle geliştirilir. Her güncelleme, canlıya alınmadan önce bu kapılardan geçer.`,
+    cozduguSoru:
+      "Vixrex'te bir değişiklik canlıya çıkmadan önce hangi test ve doğrulama kapılarından geçer?",
+    kategori: "Vixrex’te Yenilikler",
+    icerikTuru: "haber",
+    sektorler: [],
+    yazar: { ad: "Vixrex", tur: "kurum", url: "/hakkimizda" },
+    inceleyen: null,
+    kaynaklar: [],
+    urunDogrulamaOrtami:
+      "public_web/src/data/blogYazilari.ts, public_web/src/app/(site)/hakkimizda/page.tsx ve kök README.md — 24 Aralık 2026 kontrolü",
+    kapak: null,
+    kapakAlt: null,
+    gorselKaynagi: null,
+    gorselKullanimHakki: null,
+    yayinTarihi: "2026-12-24",
+    guncellemeTarihi: "2026-12-24",
+    sonKontrolTarihi: "2026-12-24",
+    guncellemeNotlari: [],
+    durum: "yayinda",
+    kontrolSinifi: "vixrex_urun",
+    ilgiliYazilar: [
+      "esnaf-dijital-vitrin-rehberi",
+      "marka-urunlerinde-resmi-gorsel-guvencesi",
+      "yerel-magaza-stogu-nasil-bulunur",
+    ],
+    sikSorulanSorular: [
+      {
+        soru: "Her güncelleme canlıya çıkmadan önce hangi kontrollerden geçer?",
+        cevap:
+          "Otomatik birim, sözleşme ve uçtan uca testler; veritabanı izin, maliyet ve gizlilik bekçileri; sır taraması ve üreteninden bağımsız salt-okuma denetim geçilir. Kapılardan biri kırmızıysa değişiklik canlıya alınmaz.",
+      },
+      {
+        soru: "Ticari bilgilerim ve alış fiyatım müşteri vitrininde görünür mü?",
+        cevap:
+          "Dört sütunlu ticari sır koruması uygulanır: toptancı bilgileri, esnafın özel bilgileri, fatura kimliği ve özel ticari koşullar dış ekranlara çıkmaz. Birim alış fiyatı yalnız esnafın kendi ürün yönetimi ekranında kâr hesabı için görünür.",
+      },
+      {
+        soru: "Ürün görselimle ilgili bir hak talebim olursa süreç nasıl işler?",
+        cevap:
+          "Telif bildirimi üzerinden iletilen talepler şeffaf biçimde incelenir ve en geç 48 saat içinde sonuçlandırılır.",
+      },
+    ],
+    asistanKullaniminaUygun: true,
+    yayinda: true,
+  },
 ];
 
 

@@ -102,7 +102,7 @@ describe("vitrin blog asistanı resmi Google Interactions prizi", () => {
     const sahteFetch: typeof fetch = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = input instanceof Request ? input.url : String(input);
-        expect(url).toContain("/v1beta/interactions");
+        expect(url).toContain("/v1/interactions");
         const ham =
           input instanceof Request
             ? await input.clone().text()
@@ -240,7 +240,7 @@ describe("vitrin blog asistanı resmi Google Interactions prizi", () => {
           input instanceof Request ? input.method : (init?.method ?? "GET")
         ).toUpperCase();
 
-        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+        if (method === "POST" && /\/v1\/interactions(?:\?|$)/.test(url)) {
           const ham =
             input instanceof Request
               ? await input.clone().text()
@@ -280,7 +280,7 @@ describe("vitrin blog asistanı resmi Google Interactions prizi", () => {
         }
 
         if (method === "DELETE") {
-          const eslesme = /\/v1beta\/interactions\/([^/?]+)/.exec(url);
+          const eslesme = /\/v1\/interactions\/([^/?]+)/.exec(url);
           if (eslesme?.[1]) {
             silinenIdler.push(eslesme[1]);
           }

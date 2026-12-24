@@ -73,7 +73,7 @@ const CEREZ_TABLOSU: readonly CerezKaydi[] = [
     saglayici: "Google Analytics (Google LLC)",
     kategori: "Analitik (İsteğe Bağlı)",
     amac: "Sayfa görüntülenme ve trafik istatistiklerini IP anonimleştirme açık olarak ölçmek. Rıza geri çekildiğinde çerezler otomatik silinir.",
-    hukukiSebep: "KVKK m. 5/1 ve m. 9 (Açık Rıza — varsayılan kapalı)",
+    hukukiSebep: "KVKK m. 5/1 Açık Rıza ve m. 9 uygun güvence / isteğe bağlı tercih (varsayılan kapalı)",
     sure: "_gat: 1 dakika · _gid: 24 saat · _ga: en fazla 2 yıl",
   },
   {
@@ -81,7 +81,7 @@ const CEREZ_TABLOSU: readonly CerezKaydi[] = [
     saglayici: "OneSignal Inc.",
     kategori: "Pazarlama ve Bildirim (İsteğe Bağlı)",
     amac: "Yalnızca Pazarlama ve Bildirim izni ile tarayıcı bildirim onayı verildiğinde ayırtma ve abonelik bildirimleri iletmek; yalnızca Analitik izni verildiğinde yüklenmez.",
-    hukukiSebep: "KVKK m. 5/1 ve m. 9 (Açık Rıza — varsayılan kapalı)",
+    hukukiSebep: "KVKK m. 5/1 Açık Rıza ve m. 9 uygun güvence / isteğe bağlı tercih (varsayılan kapalı)",
     sure: "Bildirim aboneliği kapatılana veya tercih geri çekilene kadar",
   },
 ];

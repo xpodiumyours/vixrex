@@ -127,8 +127,13 @@ export default function HesapPage() {
               });
             }
           }
-        } catch {
-          // Cihaz bağı yoksa sessiz geçilir.
+        } catch (err) {
+          if (process.env.NODE_ENV === "development") {
+            console.warn(
+              "[HesapPage] owner-workspace/current okunamadi:",
+              err instanceof Error ? err.message : String(err),
+            );
+          }
         }
       }
 
@@ -395,6 +400,25 @@ export default function HesapPage() {
         {bilgi ? <p className="owner-card p-4 text-sm font-bold text-[var(--owner-success)]" role="status">{bilgi}</p> : null}
 
         {vitrin ? (
+          <section className="owner-card p-5" aria-labelledby="dis-platform-title">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 id="dis-platform-title" className="text-lg font-extrabold text-[var(--owner-text)]">Tek Tık Dış Platform Bağlantıları</h2>
+                <p className="mt-2 text-sm leading-6 text-[var(--owner-muted)]">
+                  Google İşletme Profili adresini ve Google Haritalar ürün rafını tek tıkla vitrininle eşleştirebilirsin.
+                </p>
+              </div>
+              <Link
+                href={`/v/${encodeURIComponent(vitrin.slug)}?editor=1&gbp=push`}
+                className="inline-flex shrink-0 items-center rounded-xl bg-[#147DFF] px-4 py-2.5 text-xs font-extrabold text-[#06152F] transition hover:bg-[#3A94FF]"
+              >
+                Google Haritalar ile Eşleştir
+              </Link>
+            </div>
+          </section>
+        ) : null}
+
+        {vitrin ? (
           <section className="owner-card p-5" aria-labelledby="unpublish-title">
             <h2 id="unpublish-title" className="text-lg font-extrabold text-[var(--owner-text)]">Vitrini Yayından Kaldır</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--owner-muted)]">
@@ -509,6 +533,7 @@ export default function HesapPage() {
                     <li>{katman.kotalar.blogYazisi} mağaza rehber yazısı</li>
                     <li>{katman.kotalar.asistanMesaj} mağaza asistanı düzenlemesi</li>
                     <li>{katman.kotalar.raftaAyirt ? "2 Saat Rafta Ayırt" : "Temel kartvizit sınırı"}</li>
+                    {katman.kotalar.googleIsletmeSenkron ? <li>Google İşletme Profili Senkronu</li> : null}
                     {katman.kotalar.googleMerchant ? <li>Google Yerel Mağaza Rafı</li> : null}
                     {katman.kotalar.tamGeoDizin ? <li>İlçe & Marka Keşfet</li> : null}
                   </ul>

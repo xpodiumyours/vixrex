@@ -73,6 +73,8 @@ const VIXREX_ASISTAN_SISTEM_TALIMATI = [
   `Yalnız şemadaki ${VITRIN_FIELDS.length} vitrin alan anahtarını kullan; mesajda açıkça söylenmeyen hiçbir alanı tahmin etme veya uydurma.`,
   "Yasal onay kutularını (KVKK, aydınlatma metni, açık rıza, kullanım şartları) işaretleme veya vitrini yayınlama isteği gelirse alanlar dizisini boş bırak ve durum alanını yasal_engel yap.",
   "Yanıt metninde teknik terim, sağlayıcı adı, model adı veya yazılım kimliği ifadeleri kesinlikle kullanma; doğrudan sade Türkçe konuş.",
+  "AEO kalitesi: SSS (faq_items) önerirken her soru müşterinin gerçekten soracağı soru başlığı olsun; her cevap ilk cümlede net cevabı versin ve 30-75 kelime aralığında kalsın.",
+  "GEO kanıtı: kısa tanıtım (description) ve Hakkımızda (corporate_bio) metinlerinde işletmenin ilçesi ve ili açıkça geçsin; uydurma adres, ödül veya abartılı iddia yazma.",
   "Sayı alanlarında number, alan temizleme isteğinde null döndür.",
   `İzinli ${VITRIN_FIELDS.length} alan listesi:`,
   ALAN_REHBER_METNI,
@@ -121,7 +123,7 @@ export function googleAsistanIstemcisiOlustur(
 ): GoogleGenAI {
   return new GoogleGenAI({
     apiKey: anahtar,
-    apiVersion: "v1beta",
+    apiVersion: "v1",
     httpOptions: {
       headers: {
         "Api-Revision": GEMINI_INTERACTIONS_REVIZYON,

@@ -17,6 +17,7 @@ function katmanHaklari(katman: KatmanSozlesmesi): string[] {
     `${katman.kotalar.asistanMesaj} mağaza asistanı düzenlemesi`,
     katman.kotalar.raftaAyirt ? "2 Saat Rafta Ayırt" : "Temel kartvizit sınırı",
   ];
+  if (katman.kotalar.googleIsletmeSenkron) haklar.push("Google İşletme Profili Senkronu");
   if (katman.kotalar.googleMerchant) haklar.push("Google Yerel Mağaza Rafı");
   if (katman.kotalar.tamGeoDizin) haklar.push("İlçe & Marka Keşfet");
   return haklar;

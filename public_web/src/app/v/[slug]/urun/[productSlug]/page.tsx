@@ -32,6 +32,9 @@ import type { RichProductItem } from "@/lib/richProductItem";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { normalizeDemoTemplateProductImages } from "@/lib/vitrinStorefrontBundle";
+import Link from "next/link";
+import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
+import { normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import ProductDetailExperience from "@/components/ProductDetailExperience";
 import VitrinCartDock from "@/components/VitrinCartDock";
 
@@ -269,7 +272,39 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     },
   };
 
-  if (store.is_demo) {
+  const fiyatSayisi =
+    typeof product.priceAmount === "number" && Number.isFinite(product.priceAmount)
+      ? product.priceAmount
+      : Number(parseProductPriceAmount(product.price) || 0);
+  const gorseller = getProductImages(product);
+  const magazaKapakSeti = new Set(
+    [store.logo_url, store.shelf_image_url]
+      .map((deger) => String(deger || "").trim())
+      .filter(Boolean),
+  );
+  const ozgunUrunGorseliVar = gorseller.some((url) => !magazaKapakSeti.has(String(url || "").trim()));
+  const faturaOrtakKaynagiMi =
+    product.source === "invoice" || normalizeProductMetadata(product.metadata).lunaInvoice === true;
+  const aiUrunSeoHazirMi =
+    !faturaOrtakKaynagiMi ||
+    (!seoDescriptionJenerik && Boolean(String(product.seoDescription || "").trim()));
+  const altisiTamam = Boolean(
+    String(store.name || "").trim() &&
+      String(store.shelf_image_url || "").trim() &&
+      normalizeWhatsappDigits(store.whatsapp || "").length >= 10 &&
+      String(store.address || "").trim() &&
+      String(store.province_name || "").trim() &&
+      String(store.district_name || "").trim(),
+  );
+  const indekslenebilir =
+    !store.is_demo &&
+    !isTestOrDenemeStore(store) &&
+    altisiTamam &&
+    fiyatSayisi > 0 &&
+    ozgunUrunGorseliVar &&
+    aiUrunSeoHazirMi;
+
+  if (store.is_demo || !indekslenebilir) {
     return { ...sharedMeta, robots: { index: false, follow: true } };
   }
 
@@ -530,6 +565,41 @@ export default async function ProductDetailPage(props: PageProps) {
               : "Mağazada yerinde inceleme mümkün; ürün stokta olmadığı için rafta ayırtma yapılamaz."}
         </p>
       </section>
+
+      {!isService ? (
+        <section
+          aria-label="Mağaza konum ve satın alma yanıtı"
+          className="mx-auto max-w-5xl px-4 pt-4"
+        >
+          <div className="rounded-2xl border border-white/10 bg-lp-surface p-4 text-lp-text sm:p-5">
+            <h2 className="text-sm font-extrabold text-lp-text sm:text-base">
+              {ssrOzet.urunAdi} hangi mağazada rafta hazır ve nasıl satın alınır?
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-lp-text-alt sm:text-sm">
+              Bu ürün {[normalizeAddressDisplay(store.address), ssrOzet.konum].filter(Boolean).join(" · ") || "fiziksel mağaza"} konumundaki{" "}
+              <strong className="text-lp-text">{ssrOzet.magazaAdi || store.name}</strong> mağazasında
+              {structuredPrice && Number(structuredPrice) > 0
+                ? ` ${new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(structuredPrice))} ${String(product.currency || "TRY").toUpperCase() === "USD" ? "$" : String(product.currency || "TRY").toUpperCase() === "EUR" ? "€" : "₺"} perakende fiyatıyla`
+                : ""}{" "}
+              yerinde görerek alışverişe açıktır. Kargo ve internetten ödeme yoktur; 2 saat rafta ayırtabilir, yol tarifi alabilir veya WhatsApp üzerinden stok teyidi isteyebilirsiniz.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
+              <Link
+                href={`/v/${store.slug}/hakkimizda`}
+                className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-lp-text-alt transition hover:text-white"
+              >
+                Mağaza Hakkında
+              </Link>
+              <Link
+                href={`/v/${store.slug}/sss`}
+                className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-lp-text-alt transition hover:text-white"
+              >
+                Sıkça Sorulan Sorular
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <ProductDetailExperience
         product={product}

@@ -1,6 +1,6 @@
 "use client";
 
-import { type MouseEvent } from "react";
+import { Suspense, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import ProductDetailExperienceBase from "./ProductDetailExperienceBase";
 import { trackDirectionsClick } from "./TrackedContactLink";
@@ -35,10 +35,19 @@ function isMapsUrl(href: string): boolean {
   }
 }
 
-export default function ProductDetailExperience(props: ProductDetailExperienceProps) {
+function ProductDetailSearchParamsReader(props: ProductDetailExperienceProps) {
   const searchParams = useSearchParams();
   const selectedVariantId = searchParams.get("variant")?.trim() || "";
+  return (
+    <ProductDetailExperienceBase
+      key={`${props.product.id || props.productSlug}:${selectedVariantId}`}
+      {...props}
+      initialVariantId={selectedVariantId || null}
+    />
+  );
+}
 
+export default function ProductDetailExperience(props: ProductDetailExperienceProps) {
   function handleClickCapture(event: MouseEvent<HTMLDivElement>) {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -53,11 +62,9 @@ export default function ProductDetailExperience(props: ProductDetailExperiencePr
 
   return (
     <div onClickCapture={handleClickCapture}>
-      <ProductDetailExperienceBase
-        key={`${props.product.id || props.productSlug}:${selectedVariantId}`}
-        {...props}
-        initialVariantId={selectedVariantId || null}
-      />
+      <Suspense fallback={<ProductDetailExperienceBase {...props} initialVariantId={null} />}>
+        <ProductDetailSearchParamsReader {...props} />
+      </Suspense>
     </div>
   );
 }

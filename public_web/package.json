@@ -15,17 +15,20 @@
     "e2e:ui": "playwright test --ui"
   },
   "dependencies": {
-    "@google/genai": "^3.6.1",
-    "@sentry/nextjs": "^10.70.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@google/genai": "^3.12.0",
+    "@sentry/nextjs": "^11.29.0",
+    "@smithy/fetch-http-handler": "^5.8.1",
     "@supabase/supabase-js": "^2.108.2",
     "@types/qrcode": "^1.5.6",
-    "next": "16.3.6",
+    "google-auth-library": "^11.4.1",
+    "next": "16.5.3",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "sanitize-html": "^2.17.7",
+    "sanitize-html": "^2.19.0",
     "server-only": "^0.0.1",
-    "sharp": "^0.35.4",
+    "sharp": "^0.35.6",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
@@ -36,20 +39,15 @@
     "@types/react-dom": "^19",
     "@types/sanitize-html": "^2.16.1",
     "eslint": "^9",
-    "eslint-config-next": "16.3.6",
+    "eslint-config-next": "16.5.3",
+    "schema-dts": "^2.1.0",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "postcss": "8.5.23",
-    "brace-expansion": "5.0.12",
-    "minimatch": "^10.0.1",
     "nanoid": "3.3.18",
-    "js-yaml": "4.3.2",
-    "fast-uri": "3.1.8",
-    "next": {
-      "sharp": "0.35.4"
-    }
+    "js-yaml": "4.3.2"
   }
 }

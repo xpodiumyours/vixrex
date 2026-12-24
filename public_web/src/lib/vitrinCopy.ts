@@ -194,10 +194,36 @@ export function getVitrinCopy(categoryId: string): CategoryCopy {
 /** Görünen adres tekrarı (Mahallesi Mah.) — DB değiştirmez */
 export function normalizeAddressDisplay(address: string | null | undefined): string | null {
   if (!address) return null;
-  const cleaned = address
+  const rawParts = address
     .replace(/\bMahallesi\s+Mah\.?\b/gi, "Mahallesi")
     .replace(/\bMah\.?\s+Mahallesi\b/gi, "Mahallesi")
     .replace(/\s{2,}/g, " ")
-    .trim();
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const deduped: string[] = [];
+  for (let i = 0; i < rawParts.length; i += 1) {
+    const part = rawParts[i];
+    const lower = part.toLocaleLowerCase("tr-TR");
+    const n = deduped.length;
+    if (n >= 1 && deduped[n - 1].toLocaleLowerCase("tr-TR") === lower) continue;
+    if (
+      n >= 2 &&
+      `${deduped[n - 2].toLocaleLowerCase("tr-TR")}|${deduped[n - 1].toLocaleLowerCase("tr-TR")}` ===
+        `${lower}|${rawParts[i + 1]?.toLocaleLowerCase("tr-TR") ?? ""}`
+    ) {
+      i += 1;
+      continue;
+    }
+    deduped.push(part);
+  }
+  while (
+    deduped.length >= 4 &&
+    deduped[deduped.length - 1].toLocaleLowerCase("tr-TR") === deduped[deduped.length - 3].toLocaleLowerCase("tr-TR") &&
+    deduped[deduped.length - 2].toLocaleLowerCase("tr-TR") === deduped[deduped.length - 4].toLocaleLowerCase("tr-TR")
+  ) {
+    deduped.splice(deduped.length - 2, 2);
+  }
+  const cleaned = deduped.join(", ").trim();
   return cleaned || null;
 }

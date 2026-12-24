@@ -3,7 +3,7 @@ import Link from "next/link";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { buildSiteUrl } from "@/lib/siteUrl";
 import { kural32GuvenliMetin } from "@/lib/productCardPresentation";
-import { getAktifYerelIlceOzetleri } from "@/lib/yerelMarkaDizini";
+import { getAktifYerelIlceOzetleri, getAktifYerelMarkaOzetleri } from "@/lib/yerelMarkaDizini";
 
 export const revalidate = 900;
 
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 };
 
 export default async function YerelRehberPage() {
-  const ilceler = await getAktifYerelIlceOzetleri();
+  const [ilceler, markalar] = await Promise.all([getAktifYerelIlceOzetleri(), getAktifYerelMarkaOzetleri()]);
   const sayfaUrl = buildSiteUrl(SAYFA_YOLU);
   const toplamMagaza = ilceler.reduce((toplam, ilce) => toplam + ilce.magazaSayisi, 0);
   const toplamUrun = ilceler.reduce((toplam, ilce) => toplam + ilce.urunSayisi, 0);
@@ -165,6 +165,27 @@ export default async function YerelRehberPage() {
           </ul>
         )}
       </div>
+          {markalar.length > 0 ? (
+        <section className="mx-auto mt-10 max-w-6xl">
+          <h2 className="text-xl font-extrabold text-lp-text">
+            Üretici Marka Dijital İtibar ve Fiziksel Mağaza Ağları
+          </h2>
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            {markalar.slice(0, 36).map((m) => (
+              <Link
+                key={m.markaSlug}
+                href={m.href}
+                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-lp-surface px-3.5 py-2 text-xs font-bold text-lp-text transition hover:border-lp-primary/50"
+              >
+                <span>{m.markaAdi}</span>
+                <span className="rounded-md bg-lp-primary/15 px-1.5 py-0.5 text-[10px] font-black text-sky-200">
+                  {m.magazaSayisi} mağaza
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </main>
   );
 }

@@ -1707,7 +1707,7 @@ export default function InvoiceToProducts({
                 </div>
                 <p id="fatura-veri-aktarim-bilgisi" className="text-[11px] text-slate-400/90 leading-relaxed pl-8">
                   <strong className="font-semibold text-slate-300">Yurt Dışı Yapay Zekâ İşleme Bilgilendirmesi (KVKK m. 9):</strong>{" "}
-                  Yüklediğin fatura görseli veya PDF belgesi, yalnızca senin talebinle ürün satırlarını okumak ve resmi ürün kartı taslaklarını eşleştirmek amacıyla yurt dışı bulut yapay zekâ altyapısına (Google Gemini API ve Google Arama doğrulaması) iletilir. Belgede üçüncü kişilere ait gereksiz kişisel veri varsa yüklemeden önce kapatabilirsin. Detaylar için{" "}
+                  Yüklediğin fatura görseli veya PDF belgesi, yalnızca senin talebinle ürün satırlarını okumak ve resmi ürün kartı taslaklarını eşleştirmek amacıyla Google Gemini API Ücretli Katman (Paid Tier — model eğitiminde kullanılmaz) ve Google Arama doğrulaması altyapısında işlenir; okuma tamamlandığında veya zaman aşımında arka plan kaydı silme komutuyla kaldırılır (olası ağ kesintisinde en fazla 55 gün sonunda otomatik imha edilir). Belgede üçüncü kişilere ait gereksiz kişisel veri varsa yüklemeden önce kapatabilirsin. Detaylar için{" "}
                   <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-sky-400 underline">
                     KVKK Aydınlatma Metni
                   </a>

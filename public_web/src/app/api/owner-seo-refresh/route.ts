@@ -240,7 +240,31 @@ export async function POST(request: NextRequest) {
 
   const p_changes: Record<string, unknown> = {};
   let faqItems: unknown[] | null = null;
+  let aboutValues: unknown[] | null = null;
   for (const [anahtar, deger] of Object.entries(sonuc.taslakDegisiklikleri ?? {})) {
+    if (anahtar === "about_values") {
+      try {
+        const cozulen: unknown = JSON.parse(deger);
+        if (Array.isArray(cozulen) && cozulen.length > 0) {
+          const gecerli = cozulen.every((oge) => {
+            if (!oge || typeof oge !== "object") return false;
+            const k = oge as { id?: unknown; title?: unknown; description?: unknown };
+            return (
+              typeof k.id === "string" &&
+              k.id.startsWith("oto-deger-") &&
+              typeof k.title === "string" &&
+              k.title.trim().length > 0 &&
+              typeof k.description === "string" &&
+              k.description.trim().length > 0
+            );
+          });
+          if (gecerli) aboutValues = cozulen;
+        }
+      } catch {
+        continue;
+      }
+      continue;
+    }
     if (anahtar === "faq_items") {
       try {
         const cozulen: unknown = JSON.parse(deger);
@@ -302,7 +326,22 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (faqItems || Object.keys(p_changes).length > 0) {
+  if (aboutValues) {
+    const { error: degerHatasi } = await admin.rpc("update_working_draft_field", {
+      p_session_token: ownerSession.sessionToken,
+      p_key: "about_values",
+      p_value: aboutValues,
+    });
+    if (degerHatasi) {
+      const durum = degerHatasi.message === "INVALID_SESSION_TOKEN" ? 401 : 502;
+      return NextResponse.json(
+        { hata: "Yenilenen metinler taslağa kaydedilemedi. Lütfen tekrar dene." },
+        { status: durum },
+      );
+    }
+  }
+
+  if (faqItems || aboutValues || Object.keys(p_changes).length > 0) {
     broadcastTaslakGuncellendi(ownerSession.slug, clientId);
   }
 
@@ -315,6 +354,8 @@ export async function POST(request: NextRequest) {
   vitrinOnbelleginiYenile(ownerSession.slug);
   try {
     revalidatePath(`/v/${ownerSession.slug}`);
+    revalidatePath(`/v/${ownerSession.slug}/hakkimizda`);
+    revalidatePath(`/v/${ownerSession.slug}/sss`);
     revalidatePath(`/v/${ownerSession.slug}/yazilar`);
     revalidatePath("/sitemap.xml");
     revalidatePath("/sitemap-yerel.xml");
@@ -330,6 +371,7 @@ export async function POST(request: NextRequest) {
     slug: ownerSession.slug,
     taslakAlanlari: [
       ...Object.keys(p_changes),
+      ...(aboutValues ? ["about_values"] : []),
       ...(faqItems ? ["faq_items"] : []),
     ],
     urunSeoSayisi: sonuc.urunSayisi,

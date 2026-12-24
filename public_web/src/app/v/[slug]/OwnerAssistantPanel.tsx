@@ -483,6 +483,7 @@ export default function OwnerAssistantPanel({
   const [gpsLoading, setGpsLoading] = useState(false);
   const [googleIsletmeLoading, setGoogleIsletmeLoading] = useState(false);
   const [googlePushYukleniyor, setGooglePushYukleniyor] = useState(false);
+  const [gbpSubeAdaylari, setGbpSubeAdaylari] = useState<Array<{ locationName: string; title: string; districtName: string | null; provinceName: string | null }>>([]);
   const gbpPushOtoTetiklendiRef = useRef(false);
   const router = useRouter();
   const zamanliSayfaYenile = useZamanliSayfaYenile(router);
@@ -848,8 +849,9 @@ export default function OwnerAssistantPanel({
     [slug, mesajEkle],
   );
 
-  const handleGoogleIsletmeBagla = async () => {
+  const handleGoogleIsletmeBagla = async (secilenLocationName?: string) => {
     setGoogleIsletmeLoading(true);
+    setGbpSubeAdaylari([]);
     try {
       const {
         data: { session },
@@ -866,6 +868,7 @@ export default function OwnerAssistantPanel({
             slug,
             providerToken: session.provider_token,
             direction: "one_click",
+            ...(secilenLocationName ? { locationName: secilenLocationName } : {}),
           }),
         });
         const payload = (await res.json().catch(() => null)) as {
@@ -876,6 +879,12 @@ export default function OwnerAssistantPanel({
           provinceName?: string | null;
           districtName?: string | null;
           googleBusinessLink?: string | null;
+          candidates?: Array<{
+            locationName: string;
+            title: string;
+            districtName: string | null;
+            provinceName: string | null;
+          }>;
         } | null;
 
         if (res.ok && payload?.tamam === true) {
@@ -906,6 +915,20 @@ export default function OwnerAssistantPanel({
           if (!started) {
             setGoogleIsletmeLoading(false);
           }
+          return;
+        }
+
+        if (
+          payload?.sebep === "MULTIPLE_LOCATIONS" &&
+          Array.isArray(payload.candidates) &&
+          payload.candidates.length > 0
+        ) {
+          setGbpSubeAdaylari(payload.candidates);
+          mesajEkle(
+            "asistan",
+            "Google hesabında birden fazla şube bulundu. Eşleştirmek istediğin şubeyi aşağıdan tek dokunuşla seç.",
+          );
+          setGoogleIsletmeLoading(false);
           return;
         }
 
@@ -1520,6 +1543,25 @@ export default function OwnerAssistantPanel({
                 {gosterilenMesajlar.map((m) => (
                   <ChatBubble key={m.id} mesaj={m} onHizliCevap={handleHizliCevap} />
                 ))}
+                {gbpSubeAdaylari.length > 0 ? (
+                  <div className="space-y-1.5 rounded-xl border border-[#147DFF]/35 bg-[#0B1730] p-2.5">
+                    <p className="text-[11px] font-bold text-white">Google Haritalar şubeni seç:</p>
+                    {gbpSubeAdaylari.map((aday) => (
+                      <button
+                        key={aday.locationName}
+                        type="button"
+                        disabled={googleIsletmeLoading}
+                        onClick={() => void handleGoogleIsletmeBagla(aday.locationName)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#147DFF]/40 bg-[#112448] px-2.5 py-2 text-left text-[11px] font-bold text-[#DCEBFF] transition hover:bg-[#147DFF]/20 disabled:opacity-50"
+                      >
+                        <span className="truncate">{aday.title}</span>
+                        <span className="shrink-0 text-[10px] text-[#57B7FF]">
+                          {[aday.districtName, aday.provinceName].filter(Boolean).join(" / ") || "Seç"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
               </>
             ) : null}
           </div>

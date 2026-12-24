@@ -206,6 +206,66 @@ function structuredGtin(value: string | null | undefined): Record<string, string
   return { [`gtin${gtin.length}`]: gtin };
 }
 
+const PAZARYERI_VEYA_SOSYAL_ALAN_ADLARI = new Set([
+  "instagram.com",
+  "facebook.com",
+  "twitter.com",
+  "x.com",
+  "tiktok.com",
+  "youtube.com",
+  "linkedin.com",
+  "pinterest.com",
+  "trendyol.com",
+  "hepsiburada.com",
+  "n11.com",
+  "amazon.com",
+  "amazon.com.tr",
+  "gittigidiyor.com",
+  "ciceksepeti.com",
+  "morhipo.com",
+  "boyner.com.tr",
+  "teknosa.com",
+  "mediamarkt.com.tr",
+  "vatanbilgisayar.com",
+  "aliexpress.com",
+  "etsy.com",
+  "sahibinden.com",
+]);
+
+function kayitliAlanAdi(hostname: string): string {
+  return hostname.split(".").filter(Boolean).slice(-2).join(".");
+}
+
+function urunUreticiDugumu(product: RichProductItem) {
+  const metadata = normalizeProductMetadata(product.metadata);
+  const sourceUrl = metadata.manufacturerSource?.url;
+  if (!sourceUrl) return undefined;
+  let parsed: URL;
+  try {
+    parsed = new URL(sourceUrl);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    return undefined;
+  }
+  const hostname = parsed.hostname.toLocaleLowerCase("tr-TR").replace(/^www\./, "");
+  const alanAdi = kayitliAlanAdi(hostname);
+  if (!alanAdi) return undefined;
+  const marka = String(product.brand || "").trim();
+  if (PAZARYERI_VEYA_SOSYAL_ALAN_ADLARI.has(alanAdi)) {
+    return marka ? { "@type": "Organization", name: marka } : undefined;
+  }
+  const ureticiAdi = marka || alanAdi;
+  const kaynakKokUrl = `https://${hostname}`;
+  return {
+    "@type": "Organization",
+    name: ureticiAdi,
+    url: kaynakKokUrl,
+    sameAs: [kaynakKokUrl],
+  };
+}
+
 export function parseProductPriceAmount(value: string | undefined): string | undefined {
   return parseProductPriceString(value);
 }
@@ -294,7 +354,7 @@ export function buildAvailableAtOrFrom(storeName: string, storeLocation?: Seller
     : [];
   return {
     "@type": "Store",
-    ...(url ? { "@id": `${url}#store`, url } : {}),
+    ...(url ? { "@id": `${url}#pickup-location`, url } : {}),
     name: storeName,
     ...(branchCode ? { branchCode } : {}),
     ...(telephone ? { telephone } : {}),
@@ -354,11 +414,20 @@ function offer(args: {
           hasMerchantReturnPolicy: {
             "@type": "MerchantReturnPolicy",
             applicableCountry: "TR",
+            returnPolicyCategory:
+              "https://schema.org/MerchantReturnUnspecified",
             returnMethod: "https://schema.org/ReturnInStore",
           },
           potentialAction: {
             "@type": "ReserveAction",
-            target: args.url,
+            target: {
+              "@type": "EntryPoint",
+              urlTemplate: args.url,
+              actionPlatform: [
+                "http://schema.org/DesktopWebPlatform",
+                "http://schema.org/MobileWebPlatform",
+              ],
+            },
           },
         }
       : {}),
@@ -401,6 +470,7 @@ export function buildPhysicalProductStructuredData(args: {
       description,
       image: cleanImages,
       brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+      manufacturer: urunUreticiDugumu(product),
       category: product.category || undefined,
       url: productUrl,
       "@type": "Product",
@@ -471,6 +541,7 @@ export function buildPhysicalProductStructuredData(args: {
         name: optionValues.length ? `${product.name} - ${optionValues.join(", ")}` : product.name,
         description,
         image: variantImages,
+        manufacturer: urunUreticiDugumu(product),
         url: variantUrl,
         sku: variant.sku || undefined,
         ...structuredGtin(variant.barcode),
@@ -492,6 +563,7 @@ export function buildPhysicalProductStructuredData(args: {
     description,
     image: groupImages,
     brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+    manufacturer: urunUreticiDugumu(product),
     category: product.category || undefined,
     url: productUrl,
     "@type": "ProductGroup",

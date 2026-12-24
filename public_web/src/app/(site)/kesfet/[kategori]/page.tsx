@@ -22,6 +22,7 @@ import { kategoriVitrinleriniGetir } from "@/lib/explore";
  * kelime birleştirici sayar, tireyi ayırıcı.
  */
 export const revalidate = 300;
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return AKTIF_BUSINESS_CATEGORIES.map((kategori) => ({

@@ -8,6 +8,12 @@ import {
   syncStorePublishedCatalogToMerchant,
   type MerchantProductRowLike,
 } from "@/lib/googleMerchantLocalInventory";
+import { syncStoreCatalogToLfpIfConfigured } from "@/lib/googleMerchantLfp";
+import {
+  hasSearchConsoleCredentialsFromEnv,
+  searchConsoleSiteHaritasiBildir,
+} from "@/lib/searchConsolePriz";
+import { buildSiteUrl } from "@/lib/siteUrl";
 import { notifyIndexNowUrls } from "@/lib/indexNow";
 import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
@@ -85,17 +91,27 @@ function benzersiz<T>(liste: T[]): T[] {
   return Array.from(new Set(liste));
 }
 
+function hataMetni(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 function guvenliRevalidate(yol: string): void {
   try {
     revalidatePath(yol);
-  } catch {}
+  } catch (err) {
+    if (process.env.NODE_ENV === "development") {
+      console.warn("[esnafYayinOtomasyonu] revalidate atlandi:", yol, hataMetni(err));
+    }
+  }
 }
 
 function arkaPlanaBirak(is: () => Promise<void>): void {
   try {
     after(is);
   } catch {
-    void is().catch(() => {});
+    void is().catch((err) => {
+      console.error("[esnafYayinOtomasyonu] arka plan hatasi:", hataMetni(err));
+    });
   }
 }
 
@@ -216,8 +232,17 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
 
   const yollar = benzersiz([
     `/v/${slug}`,
+    `/v/${slug}/hakkimizda`,
+    `/v/${slug}/sss`,
     `/v/${slug}/yazilar`,
-    ...(previousSlug && previousSlug !== slug ? [`/v/${previousSlug}`, `/v/${previousSlug}/yazilar`] : []),
+    ...(previousSlug && previousSlug !== slug
+      ? [
+          `/v/${previousSlug}`,
+          `/v/${previousSlug}/hakkimizda`,
+          `/v/${previousSlug}/sss`,
+          `/v/${previousSlug}/yazilar`,
+        ]
+      : []),
     "/kesfet",
     "/sitemap.xml",
     "/sitemap-yerel.xml",
@@ -231,7 +256,8 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   let admin: AdminClient;
   try {
     admin = input.admin ?? getSupabaseAdmin();
-  } catch {
+  } catch (err) {
+    console.warn("[esnafYayinOtomasyonu] supabaseAdmin alinamadi:", hataMetni(err));
     return bosSonuc;
   }
 
@@ -243,6 +269,12 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   const hedefSlug = temizMetin(magaza.slug) || slug;
   const urunler = yayindaMi && !demoMu ? await yayinliUrunleriOku(admin, storeId) : [];
   const localPaths = yayindaMi && !demoMu ? etkilenenYerelSayfaYollariniCikar(magaza.district_name, urunler) : [];
+  const markaPaths = benzersiz(
+    localPaths
+      .map((yol) => yol.split("/")[4] || "")
+      .filter(Boolean)
+      .map((markaSlug) => `/kesfet/yerel/marka/${markaSlug}`),
+  );
   const yerelMerkezPaths =
     localPaths.length > 0
       ? benzersiz([
@@ -250,7 +282,7 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
           ...localPaths.map((yol) => yol.split("/").slice(0, 4).join("/")),
         ])
       : [];
-  for (const yol of [...localPaths, ...yerelMerkezPaths]) guvenliRevalidate(yol);
+  for (const yol of [...localPaths, ...markaPaths, ...yerelMerkezPaths]) guvenliRevalidate(yol);
 
   const secilenUrunSluglari = benzersiz(
     urunler
@@ -271,8 +303,12 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   const indexNowPaths = yayindaMi && !demoMu
     ? benzersiz([
         `/v/${hedefSlug}`,
+        `/v/${hedefSlug}/hakkimizda`,
+        `/v/${hedefSlug}/sss`,
+        `/v/${hedefSlug}/yazilar`,
         ...indexNowUrunSluglari.map((urunSlug) => `/v/${hedefSlug}/urun/${urunSlug}`),
         ...localPaths,
+        ...markaPaths,
         ...yerelMerkezPaths,
         "/kesfet",
         "/sitemap.xml",
@@ -311,14 +347,35 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
             });
           }
         }
-      } catch {}
+      } catch (err) {
+        console.error("[esnafYayinOtomasyonu] merchant senkron hatasi:", hataMetni(err));
+      }
+
+      try {
+        await syncStoreCatalogToLfpIfConfigured({ admin, storeId });
+      } catch (err) {
+        console.error("[esnafYayinOtomasyonu] lfp senkron hatasi:", hataMetni(err));
+      }
     }
 
     try {
       if (indexNowPaths.length > 0) {
         await notifyIndexNowUrls(indexNowPaths);
       }
-    } catch {}
+    } catch (err) {
+      console.error("[esnafYayinOtomasyonu] indexNow hatasi:", hataMetni(err));
+    }
+
+    if (hasSearchConsoleCredentialsFromEnv()) {
+      try {
+        await Promise.allSettled([
+          searchConsoleSiteHaritasiBildir({ siteHaritasiUrl: buildSiteUrl("/sitemap.xml") }),
+          searchConsoleSiteHaritasiBildir({ siteHaritasiUrl: buildSiteUrl("/sitemap-yerel.xml") }),
+        ]);
+      } catch (err) {
+        console.error("[esnafYayinOtomasyonu] search console sitemap hatasi:", hataMetni(err));
+      }
+    }
 
     if (triggerAiSeoPriz) {
       try {
@@ -329,10 +386,7 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
           syncFullMerchantCatalog: false,
         });
       } catch (err) {
-        console.error(
-          "[esnafYayinOtomasyonu] seo priz hatasi",
-          err instanceof Error ? err.message : String(err),
-        );
+        console.error("[esnafYayinOtomasyonu] seo priz hatasi:", hataMetni(err));
       }
     }
   });

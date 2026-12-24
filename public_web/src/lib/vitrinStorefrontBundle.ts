@@ -118,23 +118,16 @@ export const LEGACY_STORE_SLUGS: Record<string, string> = {
 
 export async function fetchStoreMetaAndContent(slug: string, storeId: string) {
   void storeId;
-  const [bookingResult, articlesResult] = await Promise.all([
-    supabase
-      .from("booking_settings")
-      .select("is_enabled, capacity, working_hours, lunch_break")
-      .eq("store_slug", slug)
-      .maybeSingle(),
-    supabase
-      .from("store_articles")
-      .select("id, slug, title, summary, content")
-      .eq("store_slug", slug)
-      .eq("status", "published")
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .limit(3),
-  ]);
+  const articlesResult = await supabase
+    .from("store_articles")
+    .select("id, slug, title, summary, content")
+    .eq("store_slug", slug)
+    .eq("status", "published")
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(3);
   return {
-    bookingSettings: bookingResult.data,
+    bookingSettings: null,
     articles: articlesResult.data || [],
   };
 }
@@ -327,6 +320,51 @@ export async function buildStoreDataBundleFromRow(
   }
 }
 
+export const getCachedPublicStoreRow = (slug: string) =>
+  unstable_cache(() => fetchPublicStoreRow(slug), [`store-row-${slug}`], {
+    tags: [`store-${slug}`],
+    revalidate: 300,
+  })();
+
+export function isStoreMandatorySixStepsReady(store: Record<string, unknown>): boolean {
+  return Boolean(
+    String(store.name || "").trim() &&
+      String(store.shelf_image_url || "").trim() &&
+      normalizeWhatsappDigits(String(store.whatsapp || "")).length >= 10 &&
+      String(store.address || "").trim() &&
+      String(store.province_name || "").trim() &&
+      String(store.district_name || "").trim(),
+  );
+}
+
+export function buildStoreGoogleMapsUrl(store: {
+  google_business_link?: string | null;
+  google_place_id?: string | null;
+  name: string;
+  address?: string | null;
+  district_name?: string | null;
+  province_name?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}): string | null {
+  const direct = normalizeExternalUrl(store.google_business_link || "");
+  if (direct) return direct;
+  if (typeof store.latitude === "number" && typeof store.longitude === "number") {
+    return buildOfficialGoogleMapsSearchUrl({
+      query: `${store.latitude},${store.longitude}`,
+      placeId: store.google_place_id,
+    });
+  }
+  const sorgu = [store.name, store.address, store.district_name, store.province_name]
+    .map((v) => String(v || "").trim())
+    .filter(Boolean)
+    .join(", ");
+  return buildOfficialGoogleMapsSearchUrl({
+    query: sorgu || null,
+    placeId: store.google_place_id,
+  });
+}
+
 export const getCachedPublicStoreData = (slug: string) =>
   unstable_cache(
     async () => {
@@ -343,6 +381,23 @@ const SEKTOREL_SABLON_ACIKLAMALARI = new Set(
     (etiket) => sektorelPaketUret(etiket).description.trim().replace(/\s+/g, " "),
   ),
 );
+
+export function googleBotRobots(index: boolean) {
+  if (!index) {
+    return { index: false, follow: true };
+  }
+  return {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-snippet": -1,
+      "max-image-preview": "large",
+      "max-video-preview": -1,
+    },
+  } as const;
+}
 
 export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
   const ilceAdi = (store.district_name || "").trim();
@@ -384,7 +439,7 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
   return {
     title,
     description,
-    ...(store.is_demo ? { robots: { index: false, follow: true } } : { robots: { index: true, follow: true } }),
+    robots: googleBotRobots(!store.is_demo),
     alternates: {
       canonical: canonicalPath,
     },

@@ -51,7 +51,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Türkçe Google Play sürüm notunu doğrula (<= 500 karakter)
         run: |
@@ -65,7 +65,7 @@ jobs:
           PY
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -247,7 +247,7 @@ jobs:
 
       - name: Upload APK and AAB artifacts
         if: ${{ inputs.hazir_paket_run_id == '' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: vixrex-android-${{ steps.version.outputs.version_name }}-${{ steps.version.outputs.build_number }}-${{ steps.version.outputs.short_sha }}
           path: |

@@ -169,7 +169,7 @@ describe("Kural 32 ticari sır zırhı (A2) ve alış fiyatı koruması", () => 
     const sonuc = await googleFaturaInteractionBaslat("data:image/png;base64,iVBORw0KGgo=", fetcher);
     expect(sonuc.interactionId).toBe("int_grounding_hdr_1");
     expect(yakalananUrl).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      "https://generativelanguage.googleapis.com/v1/interactions",
     );
     expect(yakalananUrl).not.toContain("key=");
     expect(yakalananHeaders.get("x-goog-api-key")).toBe("unit-test-gemini-header-key");

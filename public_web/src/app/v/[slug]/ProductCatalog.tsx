@@ -169,8 +169,9 @@ export function CatalogProductImage(props: {
   emptyLabel?: string;
   isOwner?: boolean;
   isService?: boolean;
+  oncelikli?: boolean;
 }) {
-  const { src, alt, emptyLabel = "Ürün görseli yok" } = props;
+  const { src, alt, emptyLabel = "Ürün görseli yok", oncelikli = false } = props;
   const [prevSrc, setPrevSrc] = useState(src);
   const [imgSrc, setImgSrc] = useState<string | null>(src);
   const [hasError, setHasError] = useState(false);
@@ -200,6 +201,8 @@ export function CatalogProductImage(props: {
         aria-hidden="true"
         fill
         sizes="(max-width: 768px) 50vw, 25vw"
+        loading={oncelikli ? "eager" : "lazy"}
+        decoding="async"
         className="z-0 scale-110 object-cover object-top opacity-100 blur-[14px]"
       />
       <Image
@@ -208,6 +211,9 @@ export function CatalogProductImage(props: {
         width={0}
         height={0}
         sizes="(max-width: 768px) 50vw, 25vw"
+        loading={oncelikli ? "eager" : "lazy"}
+        fetchPriority={oncelikli ? "high" : "auto"}
+        decoding={oncelikli ? "sync" : "async"}
         onError={() => setHasError(true)}
         className="relative z-10 h-auto max-h-full w-auto max-w-full object-contain object-center transition duration-500"
       />
@@ -238,6 +244,7 @@ interface VitrinUrunKartiProps {
   isExpanded?: boolean;
   onCollapse?: () => void;
   kapaliBoy?: number | null;
+  oncelikli?: boolean;
 }
 
 export const VitrinUrunKarti = memo(function VitrinUrunKarti({
@@ -263,6 +270,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
   isExpanded = false,
   onCollapse,
   kapaliBoy = null,
+  oncelikli = false,
 }: VitrinUrunKartiProps) {
   const [aktifGorselIndex, setAktifGorselIndex] = useState(0);
   const productSlug = getProductUrlSlug(product, globalIndex);
@@ -470,6 +478,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
               src={aktifGorselUrl}
               alt={gorselAlt}
               emptyLabel={isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
+              oncelikli={oncelikli}
             />
             <div className="absolute left-1.5 top-1.5 z-20 flex max-w-[80%] flex-col items-start gap-1">
               {rozet ? (
@@ -738,6 +747,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
                 emptyLabel={isService ? "Hizmet görseli yok" : "Ürün görseli yok"}
                 isOwner={isOwnerSession}
                 isService={isService}
+                oncelikli={oncelikli}
               />
               {rozet ? (
                 <span className={`absolute left-2 top-2 z-10 max-w-[70%] truncate ${vitrinGorunum.rozet.gorsel} px-2.5 py-1 text-[10px] font-extrabold shadow-md`}>
@@ -1271,7 +1281,11 @@ export default function ProductCatalog({
   return (
     <section className="@container/katalog">
       {birlesikCipler.length > 1 && (
-        <div className="vitrin-drag vitrin-no-scrollbar mb-3 flex items-center gap-2.5 overflow-x-auto pb-1 pr-6 scrollbar-none">
+        <div
+          role="navigation"
+          aria-label="Kategori filtreleri"
+          className="vitrin-drag vitrin-no-scrollbar mb-3 flex items-center gap-2.5 overflow-x-auto pb-1 pr-6 scrollbar-none"
+        >
           <Link
             href={buildCategoryUrl("")}
             scroll={false}
@@ -1303,7 +1317,7 @@ export default function ProductCatalog({
       )}
 
       <div ref={gridRef} className="grid grid-cols-2 @min-[700px]/katalog:grid-cols-3 @min-[1000px]/katalog:grid-cols-4" style={{ gap: "var(--v-card-gap, 0.75rem)" }}>
-        {yerlesimListesi.map(({ urun: product, orijinalIndeks: index }) => {
+        {yerlesimListesi.map(({ urun: product, orijinalIndeks: index }, sira) => {
           const globalIndex = from + index;
           const productSlug = getProductUrlSlug(product, globalIndex);
           const matchingCartItems = cartItems.filter((item) => item.productSlug === productSlug);
@@ -1335,6 +1349,7 @@ export default function ProductCatalog({
               isExpanded={isExpandedCard}
               onCollapse={handleCollapse}
               kapaliBoy={isExpandedCard ? kapaliBoy : null}
+              oncelikli={sira < sutunSayisi}
             />
           );
         })}

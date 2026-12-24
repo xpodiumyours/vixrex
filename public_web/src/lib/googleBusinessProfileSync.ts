@@ -321,6 +321,38 @@ function remainingTimeoutMs(deadlineMs: number): number | null {
   return Math.min(GBP_FETCH_TIMEOUT_MS, remaining);
 }
 
+const GBP_RETRY_MAKS = 2;
+const GBP_RETRY_TABAN_MS = 250;
+const GBP_RETRY_TAVAN_MS = 2_000;
+
+function retryAfterBeklemeMs(res: Response): number | null {
+  const ham = res.headers.get("retry-after")?.trim();
+  if (!ham) return null;
+  if (/^\d+$/.test(ham)) return Number(ham) * 1000;
+  const zaman = Date.parse(ham);
+  return Number.isFinite(zaman) ? Math.max(0, zaman - Date.now()) : null;
+}
+
+async function gbpFetch(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  let deneme = 0;
+  for (;;) {
+    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    if ((res.status !== 429 && res.status !== 503) || deneme >= GBP_RETRY_MAKS) {
+      return res;
+    }
+    const bekleme = Math.min(
+      GBP_RETRY_TAVAN_MS,
+      retryAfterBeklemeMs(res) ?? GBP_RETRY_TABAN_MS * 2 ** deneme,
+    );
+    deneme += 1;
+    if (bekleme > 0) await new Promise((coz) => setTimeout(coz, bekleme));
+  }
+}
+
 export async function fetchPaginatedGbpAccounts(
   providerToken: string,
   deadlineMs = Date.now() + GBP_TOTAL_SYNC_BUDGET_MS,
@@ -346,13 +378,13 @@ export async function fetchPaginatedGbpAccounts(
 
     let res: Response;
     try {
-      res = await fetch(
+      res = await gbpFetch(
         `https://mybusinessaccountmanagement.googleapis.com/v1/accounts?${params.toString()}`,
         {
           method: "GET",
           headers: { Authorization: `Bearer ${providerToken}` },
-          signal: AbortSignal.timeout(timeoutMs),
         },
+        timeoutMs,
       );
     } catch {
       if (accounts.length === 0) {
@@ -439,11 +471,14 @@ export async function fetchPaginatedGbpLocations(
 
       let locRes: Response;
       try {
-        locRes = await fetch(url, {
-          method: "GET",
-          headers: { Authorization: `Bearer ${providerToken}` },
-          signal: AbortSignal.timeout(timeoutMs),
-        });
+        locRes = await gbpFetch(
+          url,
+          {
+            method: "GET",
+            headers: { Authorization: `Bearer ${providerToken}` },
+          },
+          timeoutMs,
+        );
       } catch {
         failedStatus = failedStatus ?? 0;
         break;
@@ -512,13 +547,13 @@ export async function syncGbpPlaceActionLink(args: {
   const placeActionType = args.bookingEnabled ? "APPOINTMENT" : "SHOP_ONLINE";
 
   try {
-    const listRes = await fetch(
+    const listRes = await gbpFetch(
       `https://mybusinessplaceactions.googleapis.com/v1/${normalizedLocation}/placeActionLinks?pageSize=20`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${args.providerToken}` },
-        signal: AbortSignal.timeout(4000),
       },
+      4000,
     );
     if (listRes.ok) {
       const listPayload = (await listRes.json().catch(() => ({}))) as {
@@ -538,7 +573,7 @@ export async function syncGbpPlaceActionLink(args: {
         return true;
       }
       if (existing?.name && existing.isEditable !== false) {
-        const patchRes = await fetch(
+        const patchRes = await gbpFetch(
           `https://mybusinessplaceactions.googleapis.com/v1/${existing.name}?updateMask=uri`,
           {
             method: "PATCH",
@@ -547,14 +582,14 @@ export async function syncGbpPlaceActionLink(args: {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({ uri: targetUri, placeActionType }),
-            signal: AbortSignal.timeout(4000),
           },
+          4000,
         );
         return patchRes.ok;
       }
     }
 
-    const createRes = await fetch(
+    const createRes = await gbpFetch(
       `https://mybusinessplaceactions.googleapis.com/v1/${normalizedLocation}/placeActionLinks`,
       {
         method: "POST",
@@ -567,8 +602,8 @@ export async function syncGbpPlaceActionLink(args: {
           uri: targetUri,
           isPreferred: true,
         }),
-        signal: AbortSignal.timeout(4000),
       },
+      4000,
     );
     return createRes.ok;
   } catch {
@@ -615,14 +650,14 @@ export async function fetchGbpPerformanceMetrics(args: {
 
   let res: Response;
   try {
-    res = await fetch(
+    res = await gbpFetch(
       `https://businessprofileperformance.googleapis.com/v1/${normalizedLocation}:fetchMultiDailyMetricsTimeSeries?${params.toString()}`,
       {
         method: "GET",
         headers: { Authorization: `Bearer ${args.providerToken}` },
         cache: "no-store",
-        signal: AbortSignal.timeout(5000),
       },
+      5000,
     );
   } catch {
     return { ok: false, status: 0 };

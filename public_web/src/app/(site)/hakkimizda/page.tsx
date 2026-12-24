@@ -95,8 +95,8 @@ export default function HakkimizdaPage() {
             <ul className="mt-3 space-y-2 text-[14px] leading-relaxed text-lp-muted">
               <li className="flex gap-2.5">
                 <span aria-hidden="true" className="text-lp-primary">•</span>
-                Dört sütunlu ticari sır koruması: toptancı unvanı, VKN, IBAN,
-                fatura numarası ve iskonto gizli kalır.
+                Dört sütunlu ticari sır koruması: toptancı unvanı, vergi ve
+                banka bilgileri, fatura numarası ve iskonto gizli kalır.
               </li>
               <li className="flex gap-2.5">
                 <span aria-hidden="true" className="text-lp-primary">•</span>
@@ -134,6 +134,21 @@ export default function HakkimizdaPage() {
               </li>
             ))}
           </ul>
+
+          <p className="mt-4 text-[14px] leading-relaxed text-lp-muted">
+            Vixrex, Aksakal Ticaret kurucu ürün liderliğinde; yazılım
+            mühendisliği disiplini, otomatik testler ve bağımsız kalite
+            doğrulama kapılarıyla geliştirilir. Her güncelleme canlıya
+            alınmadan önce güvenlik, veri gizliliği ve gerçek ekran
+            kontrollerinden geçer.{" "}
+            <Link
+              href="/blog/vixrex-muhendislik-ve-dogrulama-disiplini"
+              className="font-black text-lp-primary hover:underline"
+            >
+              Mühendislik ve doğrulama disiplinimizi okuyun
+            </Link>
+            .
+          </p>
 
           <h2 className="mt-10 text-xl font-black tracking-tight text-lp-text">
             İşletme künyesi ve yasal bilgiler

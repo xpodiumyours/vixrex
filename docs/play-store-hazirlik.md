@@ -12,7 +12,7 @@ Kaynak: `android/app/src/main/AndroidManifest.xml`
 |---|---|---|
 | `CAMERA` | Fotoğraftan/faturadan ürün çıkarma. Fotoğraf mobil cihazdan `/api/fatura-oku` sunucu ucuna iletilir; işlem (doğrudan resmî Google Gemini `@google/genai` API) sunucu tarafında yapılır. Ürün eklendiğinde seçilen görsel Cloudflare R2 (`cdn.vixrex.com`) / Supabase depolamaya yüklenir. | **Photos** → "Collected" + "Shared"; amaç: App functionality (fotoğraf sunucu tarafında işlenir) |
 | `ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION` | Vitrin adresini tek tıkla GPS ile doldurma; ters coğrafi kodlama için koordinatlar `https://vixrex.com/api/location/reverse-geocode` sunucu vekiline gönderilir ve sunucu tarafında hız sınırlı/önbellekli olarak OpenStreetMap Nominatim üzerinden çözümlenir. | **Precise location** → "Collected" + "Shared"; amaç: App functionality |
-| `POST_NOTIFICATIONS` | OneSignal ile randevu/ürün bildirimleri; kullanıcı açıkça izin verir, ayarlardan kapatabilir. | **Identifiers** (OneSignal player ID) → "Collected" + "Shared"; amaç: App functionality / Notifications |
+| `POST_NOTIFICATIONS` | OneSignal ile 2 saat rafta ayırtma ve mağaza ürün bildirimleri; kullanıcı açıkça izin verir, ayarlardan kapatabilir. | **Identifiers** (OneSignal player ID) → "Collected" + "Shared"; amaç: App functionality / Notifications |
 | `INTERNET` | Supabase, `vixrex.com` (`/api/*` ve konum vekili) ve OneSignal HTTPS çağrıları. | Veri aktarımı **TLS/HTTPS** ile şifrelenir → "Data is encrypted in transit" işaretli |
 | `READ/WRITE_EXTERNAL_STORAGE` (`maxSdkVersion=32`) | Eski Android sürümlerinde galeriden görsel ve PDF fatura seçimi. | Ek veri kategorisi açmaz (Photos zaten işaretli) |
 
@@ -104,7 +104,7 @@ Yerel esnaf ve işletmeler için kod veya form karmaşası olmadan çalışan di
 2) Faturadan Otomatik Ürün Kartı: Toptancı faturasının fotoğrafından veya PDF dosyasından ürün adı, model, stok adedi ve alış/satış kâr marjı kartlarını otomatik çıkarma; alış fiyatları esnafın kendi ekranında açıkça görünürken müşteriye ve dış vitrine asla gösterilmez.
 3) Açık Sokak Adresi ve Rafta Ayırt: Her ürün kartında dükkanın açık sokak adresi, Rafta Ayırt ve doğrudan WhatsApp sipariş bağlantısı.
 4) Tek Tık Google Haritalar / İşletme Profili Eşitleme: Google İşletme Profilindeki adres ve saatleri Vixrex'e çekme veya Vixrex vitrinindeki açıklama, telefon, çalışma saatleri ve vitrin bağlantısını tek tıkla Google Haritalar kaydına gönderme.
-5) Sektöre Özel Hazır Şablonlar: Butik, giyim, kafe/lokanta, kuaför, gıda ve teknik servis şablonlarıyla hızlı başlangıç.
+5) Sektöre Özel Hazır Şablonlar: Giyim, butik, gıda, kozmetik, dekorasyon, elektronik ve kırtasiye fiziksel perakende şablonlarıyla hızlı başlangıç.
 ```
 
 ## 4) App Links ve `assetlinks.json` (Canlıda Aktif ve Doğrulandı)

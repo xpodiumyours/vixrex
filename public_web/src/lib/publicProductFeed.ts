@@ -9,6 +9,7 @@ import { getProductImages, isLikelyUiScreenshotUrl } from "@/lib/products";
 import { normalizeProductMetadata, normalizeProductVariants } from "@/lib/productRichData";
 import { normalizeGoogleGtin } from "@/lib/productStructuredData";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { normalizeGooglePlaceId } from "@/lib/googleMapsUrls";
 
 export const PUBLIC_PRODUCT_FEED_REVALIDATE = 3600;
 export const PUBLIC_PRODUCT_FEED_PAGE_SIZE = 2500;
@@ -23,6 +24,7 @@ interface FeedStoreRow {
   district_name: string | null;
   neighborhood_name: string | null;
   address: string | null;
+  google_place_id?: string | null;
   is_demo: boolean | null;
 }
 
@@ -74,6 +76,7 @@ export interface PublicFeedItem {
   storeCity: string | null;
   storeDistrict: string | null;
   storeAddress: string | null;
+  storeGooglePlaceId: string | null;
 }
 
 function temizMetin(deger: string | null | undefined): string {
@@ -221,6 +224,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
     const storeCity = temizKonum(store.province_name);
     const storeDistrict = temizKonum(store.district_name);
     const storeAddress = acikAdresSatiri(store);
+    const storeGooglePlaceId = normalizeGooglePlaceId(store.google_place_id) ?? null;
     const storeUrl = buildSiteUrl(`/v/${encodeURIComponent(storeSlug)}`);
     const baseUrl = buildSiteUrl(`/v/${encodeURIComponent(storeSlug)}/urun/${encodeURIComponent(productSlug)}`);
     const productCode = storeCodeFor(store.id);
@@ -267,6 +271,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
           storeCity,
           storeDistrict,
           storeAddress,
+          storeGooglePlaceId,
         });
       }
       continue;
@@ -303,6 +308,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
       storeCity,
       storeDistrict,
       storeAddress,
+      storeGooglePlaceId,
     });
   }
 
@@ -322,7 +328,7 @@ async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; p
     (from, to) =>
       supabase
         .from("stores")
-        .select("id, slug, name, province_name, district_name, neighborhood_name, address, is_demo")
+        .select("id, slug, name, province_name, district_name, neighborhood_name, address, google_place_id, is_demo")
         .eq("is_published", true)
         .eq("is_demo", false)
         .range(from, to),
@@ -499,6 +505,8 @@ export function renderAiProductCatalogJson(
     homepage: buildSiteUrl("/"),
     enable_search: true,
     enable_checkout: false,
+    target_countries: ["TR"],
+    store_country: "TR",
     pickup_reserve_hours: 2,
     page: sayfalama.page,
     pageSize: sayfalama.pageSize,
@@ -513,6 +521,10 @@ export function renderAiProductCatalogJson(
       item_group_id: item.itemGroupId,
       group_id: item.itemGroupId,
       listing_has_variations: Boolean(item.itemGroupId),
+      enable_search: true,
+      enable_checkout: false,
+      target_countries: ["TR"],
+      store_country: "TR",
       title: item.title,
       description: item.description,
       url: item.url,
@@ -541,6 +553,7 @@ export function renderAiProductCatalogJson(
       store_city: item.storeCity,
       store_district: item.storeDistrict,
       store_address: item.storeAddress,
+      store_google_place_id: item.storeGooglePlaceId,
     })),
   };
 }

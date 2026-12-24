@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import ManufacturerProductSource from "@/components/ManufacturerProductSource";
+import { ProductInfoBody } from "@/components/ProductSurfaceShared";
 
 const render = (url?: string, verificationStatus?: string) => renderToStaticMarkup(
   createElement(ManufacturerProductSource, {
@@ -28,4 +29,25 @@ describe("ManufacturerProductSource", () => {
     "geçersiz veya kimlik bilgili kaynağı göstermez: %s", (url) => expect(render(url)).toBe(""),
   );
   it("kaynak gelmemişse bağlantı üretmez", () => expect(render()).toBe(""));
+  it("ürün bilgi gövdesi üretici kaynağını görünür bağlantı olarak basar", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductInfoBody, {
+        isService: false,
+        name: "Keten Ceket",
+        heading: "h1",
+        displayedPrice: "950,00 ₺",
+        variantGroups: [],
+        selectedOptions: {},
+        onSelectOption: () => undefined,
+        isOptionAvailable: () => true,
+        facts: [],
+        manufacturerSource: {
+          url: "https://example.com/products/coffee",
+          verificationStatus: "Doğrulandı",
+        },
+      }),
+    );
+    expect(html).toContain("Üretici ürün kaynağı");
+    expect(html).toContain('href="https://example.com/products/coffee"');
+  });
 });

@@ -60,6 +60,7 @@ describe("2026 mağazadan teslim Offer şeması", () => {
     expect(offer.hasMerchantReturnPolicy).toEqual({
       "@type": "MerchantReturnPolicy",
       applicableCountry: "TR",
+      returnPolicyCategory: "https://schema.org/MerchantReturnUnspecified",
       returnMethod: "https://schema.org/ReturnInStore",
     });
     expect(offer.availableDeliveryMethod).toBe(
@@ -67,8 +68,29 @@ describe("2026 mağazadan teslim Offer şeması", () => {
     );
     expect(offer.potentialAction).toEqual({
       "@type": "ReserveAction",
-      target: "https://vixrex.com/v/ornek-magaza/urun/ornek-urun",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://vixrex.com/v/ornek-magaza/urun/ornek-urun",
+        actionPlatform: [
+          "http://schema.org/DesktopWebPlatform",
+          "http://schema.org/MobileWebPlatform",
+        ],
+      },
     });
+  });
+
+  it("satıcı ve teslim alma düğümü aynı @id altında iki farklı @type üretmez", () => {
+    const offer = offerOf();
+    const seller = offer.seller as Record<string, unknown>;
+    const availableAtOrFrom = offer.availableAtOrFrom as Record<string, unknown>;
+
+    expect(seller["@type"]).toBe("LocalBusiness");
+    expect(seller["@id"]).toBe("https://vixrex.com/v/ornek-magaza#store");
+    expect(availableAtOrFrom["@type"]).toBe("Store");
+    expect(availableAtOrFrom["@id"]).toBe(
+      "https://vixrex.com/v/ornek-magaza#pickup-location",
+    );
+    expect(availableAtOrFrom["@id"]).not.toBe(seller["@id"]);
   });
 
   it("stokta olmayan üründe teslim, iade ve rezervasyon alanlarını eklemez", () => {

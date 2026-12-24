@@ -207,6 +207,70 @@ describe("product structured data", () => {
     });
   });
 
+  it("doğrulanmış üretici kaynağını manufacturer düğümüne ve sameAs bağına taşır", () => {
+    const result = buildPhysicalProductStructuredData({
+      product: {
+        ...baseProduct,
+        metadata: {
+          schemaVersion: 2,
+          itemKind: "physical",
+          manufacturerSource: {
+            url: "https://www.bosch-professional.com/tr/urun/matkap",
+            verificationStatus: "Doğrulandı",
+          },
+        },
+      },
+      productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
+      storeName: "Örnek Mağaza",
+      description: "Keten karışımlı gömlek",
+      images: ["https://example.com/product.jpg"],
+    }) as Record<string, unknown>;
+
+    expect(result.manufacturer).toEqual({
+      "@type": "Organization",
+      name: "Örnek Marka",
+      url: "https://bosch-professional.com",
+      sameAs: ["https://bosch-professional.com"],
+    });
+  });
+
+  it("pazaryeri veya sosyal medya kaynağını üretici adresi gibi basmaz", () => {
+    const result = buildPhysicalProductStructuredData({
+      product: {
+        ...baseProduct,
+        metadata: {
+          schemaVersion: 2,
+          itemKind: "physical",
+          manufacturerSource: {
+            url: "https://www.instagram.com/ornekmarka",
+            verificationStatus: "Doğrulandı",
+          },
+        },
+      },
+      productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
+      storeName: "Örnek Mağaza",
+      description: "Keten karışımlı gömlek",
+      images: ["https://example.com/product.jpg"],
+    }) as Record<string, unknown>;
+
+    expect(result.manufacturer).toEqual({
+      "@type": "Organization",
+      name: "Örnek Marka",
+    });
+  });
+
+  it("doğrulanmış üretici kaynağı yoksa manufacturer düğümü üretmez", () => {
+    const result = buildPhysicalProductStructuredData({
+      product: baseProduct,
+      productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
+      storeName: "Örnek Mağaza",
+      description: "Keten karışımlı gömlek",
+      images: ["https://example.com/product.jpg"],
+    }) as Record<string, unknown>;
+
+    expect(result.manufacturer).toBeUndefined();
+  });
+
   it("konum yoksa satıcı yalnız adıyla kalır, uydurma konum üretilmez", () => {
     const result = buildPhysicalProductStructuredData({
       product: baseProduct,
@@ -306,6 +370,7 @@ describe("product structured data", () => {
     expect(result.offers?.hasMerchantReturnPolicy).toEqual({
       "@type": "MerchantReturnPolicy",
       applicableCountry: "TR",
+      returnPolicyCategory: "https://schema.org/MerchantReturnUnspecified",
       returnMethod: "https://schema.org/ReturnInStore",
     });
     expect(JSON.stringify(result)).not.toContain("merchantReturnDays");

@@ -2,6 +2,8 @@ import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
+import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { normalizeGoogleGtin } from "@/lib/productStructuredData";
 
 export type YerelMarkaBaglantisi = {
   ilceAdi: string;
@@ -15,6 +17,8 @@ export type YerelMarkaBaglantisi = {
 export type YerelMagazaOzeti = {
   slug: string;
   name: string;
+  ilceAdi?: string;
+  ilAdi?: string | null;
 };
 
 export type YerelIlceOzeti = {
@@ -26,6 +30,20 @@ export type YerelIlceOzeti = {
   urunSayisi: number;
   magazalar: YerelMagazaOzeti[];
   oneCikanMarkalar: YerelMarkaBaglantisi[];
+};
+
+export type YerelMarkaItibarOzeti = {
+  markaAdi: string;
+  markaSlug: string;
+  href: string;
+  ilSayisi: number;
+  ilceSayisi: number;
+  magazaSayisi: number;
+  urunSayisi: number;
+  barkodDogrulanmisUrunSayisi: number;
+  iller: string[];
+  ilceBaglantilari: YerelMarkaBaglantisi[];
+  magazalar: YerelMagazaOzeti[];
 };
 
 type StoreRow = {
@@ -43,6 +61,7 @@ type ProductRow = {
   slug: string;
   name: string;
   brand: string | null;
+  barcode?: string | null;
   source_type: string | null;
   fatura_kanit: unknown;
 };
@@ -50,20 +69,31 @@ type ProductRow = {
 type YerelDizinVerisi = {
   baglantilar: YerelMarkaBaglantisi[];
   ilceler: YerelIlceOzeti[];
+  markalar: YerelMarkaItibarOzeti[];
 };
 
 async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
-  const { data: storeRows, error: storeError } = await supabase
-    .from("stores")
-    .select("id, slug, name, district_name, province_name, is_demo")
-    .eq("is_published", true)
-    .eq("is_demo", false);
-
-  if (storeError) {
-    return { baglantilar: [], ilceler: [] };
+  let storeRows: StoreRow[] = [];
+  try {
+    storeRows = await sayfaliOku<StoreRow>(
+      (from, to) => {
+        const sorgu = supabase
+          .from("stores")
+          .select("id, slug, name, district_name, province_name, is_demo")
+          .eq("is_published", true)
+          .eq("is_demo", false);
+        return typeof (sorgu as { range?: unknown }).range === "function"
+          ? sorgu.range(from, to)
+          : sorgu;
+      },
+      { hataEtiketi: "yerel-marka-dizini stores" },
+    );
+  } catch (err) {
+    console.warn("[yerelMarkaDizini] okuma uyarisi:", err instanceof Error ? err.message : String(err));
+    return { baglantilar: [], ilceler: [], markalar: [] };
   }
 
-  const gecerliVitrinler = ((storeRows || []) as StoreRow[]).filter(
+  const gecerliVitrinler = (storeRows || []).filter(
     (s) =>
       s.is_demo !== true &&
       !isTestOrDenemeStore(s) &&
@@ -71,23 +101,39 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
   );
 
   if (gecerliVitrinler.length === 0) {
-    return { baglantilar: [], ilceler: [] };
+    return { baglantilar: [], ilceler: [], markalar: [] };
   }
 
   const storeIds = gecerliVitrinler.map((s) => s.id);
-  const { data: productRows, error: productError } = await supabase
-    .from("products")
-    .select("id, store_id, slug, name, brand, source_type, fatura_kanit")
-    .in("store_id", storeIds)
-    .eq("is_active", true)
-    .eq("is_visible", true);
+  const productRows: ProductRow[] = [];
+  const dilimBoyutu = 200;
 
-  if (productError) {
-    return { baglantilar: [], ilceler: [] };
+  try {
+    for (let i = 0; i < storeIds.length; i += dilimBoyutu) {
+      const dilim = storeIds.slice(i, i + dilimBoyutu);
+      const satirlar = await sayfaliOku<ProductRow>(
+        (from, to) => {
+          const sorgu = supabase
+            .from("products")
+            .select("id, store_id, slug, name, brand, barcode, source_type, fatura_kanit")
+            .in("store_id", dilim)
+            .eq("is_active", true)
+            .eq("is_visible", true);
+          return typeof (sorgu as { range?: unknown }).range === "function"
+            ? sorgu.range(from, to)
+            : sorgu;
+        },
+        { hataEtiketi: "yerel-marka-dizini products" },
+      );
+      productRows.push(...satirlar);
+    }
+  } catch (err) {
+    console.warn("[yerelMarkaDizini] okuma uyarisi:", err instanceof Error ? err.message : String(err));
+    return { baglantilar: [], ilceler: [], markalar: [] };
   }
 
   const urunlerByStore = new Map<string, ProductRow[]>();
-  for (const urun of (productRows || []) as ProductRow[]) {
+  for (const urun of productRows) {
     const liste = urunlerByStore.get(urun.store_id) || [];
     liste.push(urun);
     urunlerByStore.set(urun.store_id, liste);
@@ -105,11 +151,24 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
       urunSayisi: number;
     }
   >();
+  const markaHaritasi = new Map<
+    string,
+    {
+      markaAdi: string;
+      markaSlug: string;
+      iller: Set<string>;
+      ilceSluglari: Set<string>;
+      magazalar: Map<string, YerelMagazaOzeti>;
+      urunSayisi: number;
+      barkodDogrulanmisUrunSayisi: number;
+    }
+  >();
 
   for (const vitrin of gecerliVitrinler) {
     const ilceAdi = String(vitrin.district_name || "").trim();
     const ilceSlug = turkceSeoSlug(ilceAdi);
     if (!ilceAdi || !ilceSlug) continue;
+    const ilAdi = String(vitrin.province_name || "").trim() || null;
 
     const storeProducts = urunlerByStore.get(vitrin.id) || [];
     if (storeProducts.length === 0) continue;
@@ -122,17 +181,22 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
       {
         ilceAdi,
         ilceSlug,
-        ilAdi: String(vitrin.province_name || "").trim() || null,
+        ilAdi,
         magazalar: new Map<string, YerelMagazaOzeti>(),
         markaSluglari: new Set<string>(),
         urunSayisi: 0,
       };
     const magazaSlug = String(vitrin.slug || "").trim();
-    if (magazaSlug) {
-      ilceKaydi.magazalar.set(magazaSlug, {
-        slug: magazaSlug,
-        name: String(vitrin.name || "").trim() || magazaSlug,
-      });
+    const magazaOzeti: YerelMagazaOzeti | null = magazaSlug
+      ? {
+          slug: magazaSlug,
+          name: String(vitrin.name || "").trim() || magazaSlug,
+          ilceAdi,
+          ilAdi,
+        }
+      : null;
+    if (magazaOzeti) {
+      ilceKaydi.magazalar.set(magazaSlug, magazaOzeti);
     }
 
     for (const marka of izinliMarkalar) {
@@ -156,6 +220,29 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
       }
       ilceKaydi.markaSluglari.add(markaSlug);
       ilceKaydi.urunSayisi += marka.urunSayisi;
+
+      const markaKaydi =
+        markaHaritasi.get(markaSlug) ??
+        {
+          markaAdi,
+          markaSlug,
+          iller: new Set<string>(),
+          ilceSluglari: new Set<string>(),
+          magazalar: new Map<string, YerelMagazaOzeti>(),
+          urunSayisi: 0,
+          barkodDogrulanmisUrunSayisi: 0,
+        };
+      if (ilAdi) markaKaydi.iller.add(ilAdi);
+      markaKaydi.ilceSluglari.add(ilceSlug);
+      if (magazaOzeti) markaKaydi.magazalar.set(magazaSlug, magazaOzeti);
+      markaKaydi.urunSayisi += marka.urunSayisi;
+      const barkodSayisi = storeProducts.filter(
+        (u) =>
+          turkceSeoSlug(String(u.brand || "")) === markaSlug &&
+          Boolean(normalizeGoogleGtin(u.barcode)),
+      ).length;
+      markaKaydi.barkodDogrulanmisUrunSayisi += barkodSayisi;
+      markaHaritasi.set(markaSlug, markaKaydi);
     }
     ilceHaritasi.set(ilceSlug, ilceKaydi);
   }
@@ -187,7 +274,29 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
       return a.ilceAdi.localeCompare(b.ilceAdi, "tr");
     });
 
-  return { baglantilar, ilceler };
+  const markalar: YerelMarkaItibarOzeti[] = Array.from(markaHaritasi.values())
+    .map((m) => ({
+      markaAdi: m.markaAdi,
+      markaSlug: m.markaSlug,
+      href: `/kesfet/yerel/marka/${m.markaSlug}`,
+      ilSayisi: m.iller.size,
+      ilceSayisi: m.ilceSluglari.size,
+      magazaSayisi: m.magazalar.size,
+      urunSayisi: m.urunSayisi,
+      barkodDogrulanmisUrunSayisi: m.barkodDogrulanmisUrunSayisi,
+      iller: Array.from(m.iller).sort((a, b) => a.localeCompare(b, "tr")),
+      ilceBaglantilari: baglantilar.filter((b) => b.markaSlug === m.markaSlug),
+      magazalar: Array.from(m.magazalar.values()).sort((a, b) =>
+        a.name.localeCompare(b.name, "tr"),
+      ),
+    }))
+    .sort((a, b) => {
+      if (b.magazaSayisi !== a.magazaSayisi) return b.magazaSayisi - a.magazaSayisi;
+      if (b.urunSayisi !== a.urunSayisi) return b.urunSayisi - a.urunSayisi;
+      return a.markaAdi.localeCompare(b.markaAdi, "tr");
+    });
+
+  return { baglantilar, ilceler, markalar };
 }
 
 const yerelDizinOnbellegi = unstable_cache(
@@ -195,7 +304,7 @@ const yerelDizinOnbellegi = unstable_cache(
   ["yerel-marka-dizini"],
   {
     revalidate: 3600,
-    tags: ["kesfet", "sitemap-yerel"],
+    tags: ["kesfet", "sitemap-yerel", "yerel-marka"],
   },
 );
 
@@ -207,6 +316,18 @@ export async function getAktifYerelMarkaBaglantilari(): Promise<YerelMarkaBaglan
 export async function getAktifYerelIlceOzetleri(): Promise<YerelIlceOzeti[]> {
   const veri = await yerelDizinOnbellegi();
   return veri.ilceler;
+}
+
+export async function getAktifYerelMarkaOzetleri(): Promise<YerelMarkaItibarOzeti[]> {
+  const veri = await yerelDizinOnbellegi();
+  return veri.markalar;
+}
+
+export async function getYerelMarkaDetayi(
+  markaSlug: string,
+): Promise<YerelMarkaItibarOzeti | null> {
+  const veri = await yerelDizinOnbellegi();
+  return veri.markalar.find((m) => m.markaSlug === markaSlug) ?? null;
 }
 
 export async function getYerelIlceOzeti(

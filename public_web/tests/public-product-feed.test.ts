@@ -13,6 +13,7 @@ const store = {
   district_name: "Merzifon",
   neighborhood_name: "Merkez",
   address: "Cumhuriyet Caddesi No: 12",
+  google_place_id: "ChIJN1t_tDeuEmsRUsoyG83frY4",
   is_demo: false,
 };
 
@@ -69,12 +70,23 @@ describe("publicProductFeed", () => {
     expect(items[0].size).toBe("42");
     expect(items[0].formattedPrice).toBe("120 TRY");
     expect(items[0].availability).toBe("in_stock");
+    expect(items[0].storeGooglePlaceId).toBe("ChIJN1t_tDeuEmsRUsoyG83frY4");
     expect(items[1].id).toBe("prod-1:v2");
     expect(items[1].gtin).toBeNull();
     expect(items[1].identifierExists).toBe(false);
     expect(items[1].color).toBe("Mavi");
     expect(items[1].size).toBe("43");
     expect(items[1].availability).toBe("out_of_stock");
+
+    const catalog = renderAiProductCatalogJson(items);
+    expect(catalog.target_countries).toEqual(["TR"]);
+    expect(catalog.store_country).toBe("TR");
+    expect(catalog.items[0].enable_search).toBe(true);
+    expect(catalog.items[0].enable_checkout).toBe(false);
+    expect(catalog.items[0].target_countries).toEqual(["TR"]);
+    expect(catalog.items[0].store_country).toBe("TR");
+    expect(catalog.items[0].price).toBe("120.00 TRY");
+    expect(catalog.items[0].store_google_place_id).toBe("ChIJN1t_tDeuEmsRUsoyG83frY4");
   });
 
   it("0 fotografli, fiyatsiz, demo, hizmet ve gorunmez urunleri dislar", () => {

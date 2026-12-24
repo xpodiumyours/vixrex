@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import path from "path";
 
 // CSP (2026-08-15 taraması: CSP eksikti). 2026-08-16 sıkılaştırma:

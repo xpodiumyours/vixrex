@@ -186,7 +186,7 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
       "5651 sayılı Kanun kapsamında Yer Sağlayıcı Bildirimi: 12345"
     );
     expect(mersisEsbisNo()).toBe("0340472476-001");
-    expect(ticariSicilSatiri()).toBe("Tescilli işyeri unvanı: XPODIUM YOURS · ESBİS Sicil No: 920510 · Oda Sicil No: 31590 · İstanbul Esnaf ve Sanatkârlar Odaları Birliği (İSTESOB) · MERSİS/ESBİS: 0340472476-001");
+    expect(ticariSicilSatiri()).toBe("Tescilli işyeri unvanı: XPODIUM YOURS · ESBİS Sicil No: 920510 · Oda Sicil No: 31590 · İstanbul Esnaf ve Sanatkârlar Odaları Birliği (İSTESOB) · Ek Sicil No: 0340472476-001");
     const ozet = resmiKayitOzeti();
     expect(ozet).toContain("ETBİS Kayıtlı");
     expect(ozet).toContain("KEP: kep@vixrex.com");
@@ -548,6 +548,8 @@ describe("trafikIzKaydet — 5651 m. 5/3 trafik iz kaydı", () => {
     expect(kayit.target_type).toBe("store");
     expect(kayit.target_id).toBe(MAGAZA_ID);
     expect(kayit.metadata.ip).toBe("203.0.113.7");
+    expect(kayit.metadata.destination_port).toBe(443);
+    expect(kayit.metadata).toHaveProperty("source_port");
     expect(String(kayit.metadata.user_agent)).toHaveLength(512);
     expect(kayit.metadata.retention_months).toBe(TRAFIK_IZ_SAKLAMA_AYI);
     expect(kayit.metadata.retention_months).toBe(24);

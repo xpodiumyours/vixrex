@@ -66,7 +66,11 @@ export default function HesapBaglaPage() {
               direction: "one_click",
             }),
           });
-        } catch {
+        } catch (err) {
+          console.warn(
+            "[hesap-bagla] google-business-sync hatasi:",
+            err instanceof Error ? err.message : String(err),
+          );
         }
       }
 

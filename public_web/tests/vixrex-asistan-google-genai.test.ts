@@ -129,7 +129,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
   it("resmi @google/genai interactions.create TextResponseFormat zarfıyla 46 alan şemasından doğrular", async () => {
     const sahteFetch: typeof fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
-      expect(url).toContain("/v1beta/interactions");
+      expect(url).toContain("/v1/interactions");
       const hamGovde =
         input instanceof Request ? await input.clone().text() : String(init?.body ?? "{}");
       const istekGovdesi = JSON.parse(hamGovde || "{}") as Record<string, unknown>;

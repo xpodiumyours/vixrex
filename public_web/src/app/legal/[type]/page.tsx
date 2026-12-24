@@ -57,7 +57,7 @@ function yedekKullanimSartlariBelgesi() {
   return {
   title: BASLIK.terms,
   subtitle: "Son güncelleme: 24 Aralık 2026 · Furkan Aksakal — Aksakal Ticaret",
-  version: "terms-2026-12-24",
+  version: "terms-2026-12-24-v2",
   sections: [
     {
       title: "1. Taraflar ve Hizmetin Niteliği",
@@ -81,7 +81,7 @@ function yedekKullanimSartlariBelgesi() {
     },
     {
       title: "6. Abonelik Süresi, İptal ve 14 Günlük Deneme Vitrinleri",
-      body: "Web/PayTR aboneliklerinde iptal talebi dönem sonunda hüküm ifade eder ve kullanılmış dönemler için ücret iadesi yapılmaz. Google Play aboneliklerinin yönetim, yenileme, iptal ve iade süreçleri Google Play kurallarına tabidir. Herhangi bir kalıcı hesaba bağlanmamış ücretsiz deneme vitrinleri 14 gün sonunda otomatik olarak silinir.",
+      body: "Web/PayTR aboneliklerinde iptal talebi dönem sonunda hüküm ifade eder ve kullanılmış dönemler için ücret iadesi yapılmaz. Google Play aboneliklerinin yönetim, yenileme, iptal ve iade süreçleri Google Play kurallarına tabidir. Yayına alınan vitrinler 14 günlük ücretsiz tanışma süresi sonunda kapanmaz ve verileri silinmez; ücretli abonelik seçilmemişse mağaza 10 ürünlük ücretsiz Temel Dijital Kartvizit katmanında yayında kalır. Yalnızca şablondan kopyalanıp 14 gün boyunca hiç yayına alınmamış ve ödeme yapılmamış taslak denemeler 14 gün sonunda otomatik olarak silinir.",
     },
     {
       title: "7. Fikri Mülkiyet ve İçerik Sorumluluğu",

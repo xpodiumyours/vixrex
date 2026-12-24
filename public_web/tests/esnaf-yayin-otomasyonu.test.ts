@@ -8,6 +8,13 @@ const mocks = vi.hoisted(() => ({
   hasGoogleMerchantCredentialsFromEnv: vi.fn(),
   syncStorePublishedCatalogToMerchant: vi.fn(async () => undefined),
   syncPublishedProductsToMerchantFromEnv: vi.fn(async () => undefined),
+  syncStoreCatalogToLfpIfConfigured: vi.fn(async () => ({
+    active: false,
+    storeSynced: false,
+    inventoryCount: 0,
+  })),
+  hasSearchConsoleCredentialsFromEnv: vi.fn(),
+  searchConsoleSiteHaritasiBildir: vi.fn(async () => ({ ok: true as const, status: 204 })),
   vitrinYayinSonrasiSeoVeMerchantTetikle: vi.fn(async () => null),
   getSupabaseAdmin: vi.fn(),
 }));
@@ -38,6 +45,15 @@ vi.mock("@/lib/googleMerchantLocalInventory", () => ({
   hasGoogleMerchantCredentialsFromEnv: mocks.hasGoogleMerchantCredentialsFromEnv,
   syncStorePublishedCatalogToMerchant: mocks.syncStorePublishedCatalogToMerchant,
   syncPublishedProductsToMerchantFromEnv: mocks.syncPublishedProductsToMerchantFromEnv,
+}));
+
+vi.mock("@/lib/googleMerchantLfp", () => ({
+  syncStoreCatalogToLfpIfConfigured: mocks.syncStoreCatalogToLfpIfConfigured,
+}));
+
+vi.mock("@/lib/searchConsolePriz", () => ({
+  hasSearchConsoleCredentialsFromEnv: mocks.hasSearchConsoleCredentialsFromEnv,
+  searchConsoleSiteHaritasiBildir: mocks.searchConsoleSiteHaritasiBildir,
 }));
 
 vi.mock("@/lib/vitrinSeoPriz", () => ({
@@ -121,9 +137,10 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.hasGoogleMerchantCredentialsFromEnv.mockReturnValue(true);
+    mocks.hasSearchConsoleCredentialsFromEnv.mockReturnValue(true);
   });
 
-  it("yeni vitrin kurulumu sonrasi cache, yerel yol, indexnow, merchant ve seo prizini tetikler", async () => {
+  it("yeni vitrin kurulumu sonrasi cache, yerel yol, indexnow, merchant, lfp, search console ve seo prizini tetikler", async () => {
     const admin = adminKur({
       store: {
         id: "store-1",
@@ -151,8 +168,11 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
     expect(sonuc.yayindaMi).toBe(true);
     expect(sonuc.localPaths).toEqual(["/kesfet/yerel/umraniye/penti"]);
     expect(sonuc.indexNowPaths).toContain("/v/aksakal-giyim");
+    expect(sonuc.indexNowPaths).toContain("/v/aksakal-giyim/hakkimizda");
+    expect(sonuc.indexNowPaths).toContain("/v/aksakal-giyim/sss");
     expect(sonuc.indexNowPaths).toContain("/v/aksakal-giyim/urun/corap");
     expect(sonuc.indexNowPaths).toContain("/kesfet/yerel/umraniye/penti");
+    expect(sonuc.indexNowPaths).toContain("/kesfet/yerel/marka/penti");
     expect(mocks.vitrinOnbelleginiYenile).toHaveBeenCalledWith("aksakal-giyim");
     expect(mocks.kesfetOnbelleginiYenile).toHaveBeenCalled();
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/v/aksakal-giyim");
@@ -161,6 +181,11 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/feeds/merchant.xml");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/kesfet/yerel/umraniye/penti");
     expect(mocks.syncStorePublishedCatalogToMerchant).toHaveBeenCalledTimes(1);
+    expect(mocks.syncStoreCatalogToLfpIfConfigured).toHaveBeenCalledWith({
+      admin,
+      storeId: "store-1",
+    });
+    expect(mocks.searchConsoleSiteHaritasiBildir).toHaveBeenCalledTimes(2);
     expect(mocks.notifyIndexNowUrls).toHaveBeenCalledTimes(1);
     expect(mocks.vitrinYayinSonrasiSeoVeMerchantTetikle).toHaveBeenCalledWith({
       admin,
@@ -239,6 +264,8 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
     expect(mocks.notifyIndexNowUrls).not.toHaveBeenCalled();
     expect(mocks.syncStorePublishedCatalogToMerchant).not.toHaveBeenCalled();
     expect(mocks.syncPublishedProductsToMerchantFromEnv).not.toHaveBeenCalled();
+    expect(mocks.syncStoreCatalogToLfpIfConfigured).not.toHaveBeenCalled();
+    expect(mocks.searchConsoleSiteHaritasiBildir).not.toHaveBeenCalled();
     expect(mocks.vitrinYayinSonrasiSeoVeMerchantTetikle).not.toHaveBeenCalled();
     expect(mocks.vitrinOnbelleginiYenile).toHaveBeenCalledWith("demo-magaza");
     expect(mocks.kesfetOnbelleginiYenile).toHaveBeenCalled();
@@ -269,6 +296,8 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
     expect(sonuc.yayindaMi).toBe(false);
     expect(mocks.notifyIndexNowUrls).not.toHaveBeenCalled();
     expect(mocks.syncStorePublishedCatalogToMerchant).not.toHaveBeenCalled();
+    expect(mocks.syncStoreCatalogToLfpIfConfigured).not.toHaveBeenCalled();
+    expect(mocks.searchConsoleSiteHaritasiBildir).not.toHaveBeenCalled();
     expect(mocks.vitrinYayinSonrasiSeoVeMerchantTetikle).not.toHaveBeenCalled();
   });
 

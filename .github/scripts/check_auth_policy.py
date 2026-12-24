@@ -35,8 +35,11 @@ for root in SCAN_ROOTS:
 
 config_data = tomllib.loads(CONFIG_TOML.read_text(encoding="utf-8"))
 email_cfg = config_data.get("auth", {}).get("email", {})
-if email_cfg.get("enable_signup") is not False:
-    errors.append("supabase/config.toml: [auth.email] enable_signup = false olmalıdır")
+if email_cfg.get("enabled") is not False or "enable_signup" in email_cfg:
+    errors.append("supabase/config.toml: [auth.email] enabled = false olmalıdır")
+sms_cfg = config_data.get("auth", {}).get("sms", {})
+if sms_cfg.get("enabled") is not False or "enable_signup" in sms_cfg:
+    errors.append("supabase/config.toml: [auth.sms] enabled = false olmalıdır")
 
 if errors:
     for error in errors:

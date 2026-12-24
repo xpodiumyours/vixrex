@@ -280,7 +280,7 @@ export default function ProductQuickView({
     .filter((value): value is string => Boolean(value))
     .join(", ");
   const detailProductUrl =
-    selectedVariant?.id && !productUrl.includes("variant=")
+    variants.length > 1 && selectedVariant?.id && !productUrl.includes("variant=")
       ? `${productUrl}?variant=${encodeURIComponent(selectedVariant.id)}`
       : productUrl;
   const fullProductUrl = detailProductUrl.startsWith("http")

@@ -15,6 +15,7 @@ import {
 } from "@/lib/productCardPresentation";
 import { kural32MetinTemizle } from "@/lib/kural32Metin";
 import { buildWebPageSpeakableJsonLd } from "@/lib/seoAeoFaq";
+import { googleBotRobots } from "@/lib/vitrinStorefrontBundle";
 
 export const revalidate = 900;
 
@@ -228,7 +229,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: baslik,
     description: aciklama,
-    robots: { index: !inceSayfaMi, follow: true },
+    robots: googleBotRobots(!inceSayfaMi),
     alternates: { canonical: yol },
     openGraph: {
       type: "website",
@@ -369,8 +370,24 @@ export default async function YerelMarkaPage({ params }: Props) {
                       priceCurrency: oge.urun.currency?.trim() || "TRY",
                       price: String(fiyat),
                       availability: urunStoktaMi(oge.urun)
-                        ? "https://schema.org/InStock"
+                        ? "https://schema.org/InStoreOnly"
                         : "https://schema.org/OutOfStock",
+                      seller: {
+                        "@type": "LocalBusiness",
+                        name: temizVitrinAdi,
+                        url: buildSiteUrl(`/v/${oge.vitrin.slug}`),
+                        ...(temizAdres
+                          ? {
+                              address: {
+                                "@type": "PostalAddress",
+                                streetAddress: temizAdres,
+                                addressLocality: temizIlce,
+                                ...(temizIl ? { addressRegion: temizIl } : {}),
+                                addressCountry: "TR",
+                              },
+                            }
+                          : {}),
+                      },
                       availableAtOrFrom: {
                         "@type": "Store",
                         name: temizVitrinAdi,

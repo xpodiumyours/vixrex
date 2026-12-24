@@ -5,10 +5,13 @@ import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { buildSiteUrl } from "@/lib/siteUrl";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { getProductImages } from "@/lib/products";
+import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 
 export const revalidate = 3600;
 
 const SITEMAP_NS = "http:" + "//www.sitemaps.org/schemas/sitemap/0.9";
+const IMAGE_NS = "http://www.google.com/schemas/sitemap-image/1.1";
 
 type StoreRow = {
   id: string;
@@ -27,8 +30,29 @@ type ProductRow = {
   brand: string | null;
   source_type: string | null;
   fatura_kanit: unknown;
+  image_urls?: unknown;
   updated_at: string | null;
 };
+
+function guvenliUrunGorselleri(urun: ProductRow): string[] {
+  const adaylar = getProductImages({
+    name: String(urun.name || ""),
+    imageUrls: Array.isArray(urun.image_urls)
+      ? urun.image_urls.filter((url): url is string => typeof url === "string")
+      : [],
+    source: urun.source_type || undefined,
+  });
+  return adaylar
+    .filter((url) => {
+      if (!url.startsWith("https://")) return false;
+      try {
+        return new URL(url).protocol === "https:";
+      } catch {
+        return false;
+      }
+    })
+    .slice(0, MAX_PRODUCT_IMAGES);
+}
 
 function escapeXml(value: string): string {
   return value
@@ -39,19 +63,18 @@ function escapeXml(value: string): string {
     .replaceAll("'", "&apos;");
 }
 
-function dahaYeniTarih(
-  mevcut: string | undefined,
-  aday: string | null | undefined,
-): string | undefined {
-  const adayZaman = aday ? new Date(aday).getTime() : Number.NaN;
-  const mevcutZaman = mevcut ? new Date(mevcut).getTime() : Number.NaN;
-  const adayGecerli = Number.isFinite(adayZaman);
-  const mevcutGecerli = Number.isFinite(mevcutZaman);
-  if (!adayGecerli) return mevcutGecerli ? mevcut : undefined;
-  if (!mevcutGecerli) return new Date(adayZaman).toISOString();
-  return adayZaman > mevcutZaman
-    ? new Date(adayZaman).toISOString()
-    : mevcut;
+function gecerliIsoTarih(aday: string | null | undefined): string | undefined {
+  if (!aday) return undefined;
+  const parsed = new Date(aday);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return parsed.toISOString();
+}
+
+function dahaYeniTarih(mevcut: string | undefined, aday: string | null | undefined): string | undefined {
+  const yeni = gecerliIsoTarih(aday);
+  if (!yeni) return mevcut;
+  if (!mevcut) return yeni;
+  return yeni > mevcut ? yeni : mevcut;
 }
 
 async function _getSitemapYerelData(): Promise<{
@@ -73,7 +96,7 @@ async function _getSitemapYerelData(): Promise<{
     (s) =>
       s.is_demo !== true &&
       !isTestOrDenemeStore(s) &&
-      Boolean(s.district_name && turkceSeoSlug(s.district_name)),
+      Boolean(String(s.district_name || "").trim()),
   );
 
   if (gecerliVitrinler.length === 0) {
@@ -85,7 +108,7 @@ async function _getSitemapYerelData(): Promise<{
     (from, to) =>
       supabase
         .from("products")
-        .select("id, store_id, slug, name, brand, source_type, fatura_kanit, updated_at")
+        .select("id, store_id, slug, name, brand, source_type, fatura_kanit, image_urls, updated_at")
         .in("store_id", storeIds)
         .eq("is_active", true)
         .eq("is_visible", true)
@@ -93,10 +116,7 @@ async function _getSitemapYerelData(): Promise<{
     { hataEtiketi: "sitemap-yerel products" },
   );
 
-  return {
-    gecerliVitrinler,
-    productRows,
-  };
+  return { gecerliVitrinler, productRows };
 }
 
 const getSitemapYerelData = () =>
@@ -109,6 +129,8 @@ export async function GET() {
   try {
     const entries = new Map<string, string | undefined>();
     const ilceEntries = new Map<string, string | undefined>();
+    const entryImages = new Map<string, string[]>();
+    const markaStats = new Map<string, { stores: Set<string>; products: number; lastmod: string | undefined }>();
 
     const { gecerliVitrinler, productRows } = await getSitemapYerelData();
 
@@ -120,8 +142,9 @@ export async function GET() {
     }
 
     for (const vitrin of gecerliVitrinler) {
-      const ilceSlug = turkceSeoSlug(vitrin.district_name || "");
+      const ilceSlug = turkceSeoSlug(vitrin.district_name ?? "");
       if (!ilceSlug) continue;
+
       const storeProducts = urunlerByStore.get(vitrin.id) || [];
       if (storeProducts.length === 0) continue;
 
@@ -130,14 +153,11 @@ export async function GET() {
       );
       if (izinliMarkaSluglari.size === 0) continue;
 
-      const ilceLoc = buildSiteUrl(
-        "/kesfet/yerel/" + encodeURIComponent(ilceSlug),
-      );
-      let ilceLastmod = dahaYeniTarih(undefined, vitrin.updated_at);
+      const ilceLoc = buildSiteUrl("/kesfet/yerel/" + encodeURIComponent(ilceSlug));
+      let ilceLastmod = gecerliIsoTarih(vitrin.updated_at);
 
       for (const urun of storeProducts) {
-        if (!urun.brand) continue;
-        const markaSlug = turkceSeoSlug(urun.brand);
+        const markaSlug = turkceSeoSlug(urun.brand ?? "");
         if (!markaSlug || !izinliMarkaSluglari.has(markaSlug)) continue;
         const loc = buildSiteUrl(
           "/kesfet/yerel/" + encodeURIComponent(ilceSlug) + "/" + encodeURIComponent(markaSlug),
@@ -148,9 +168,30 @@ export async function GET() {
         );
         entries.set(loc, guncelLastmod);
         ilceLastmod = dahaYeniTarih(ilceLastmod, urun.updated_at);
+
+        const gorseller = guvenliUrunGorselleri(urun);
+        if (gorseller.length > 0) {
+          const mevcutGorseller = entryImages.get(loc) || [];
+          for (const gorsel of gorseller) {
+            if (!mevcutGorseller.includes(gorsel)) mevcutGorseller.push(gorsel);
+          }
+          entryImages.set(loc, mevcutGorseller);
+        }
+
+        const mStat = markaStats.get(markaSlug) ?? { stores: new Set<string>(), products: 0, lastmod: undefined };
+        mStat.stores.add(vitrin.id);
+        mStat.products += 1;
+        mStat.lastmod = dahaYeniTarih(mStat.lastmod, guncelLastmod);
+        markaStats.set(markaSlug, mStat);
       }
 
       ilceEntries.set(ilceLoc, dahaYeniTarih(ilceEntries.get(ilceLoc), ilceLastmod));
+    }
+
+    for (const [markaSlug, stat] of markaStats.entries()) {
+      if (stat.stores.size >= 2 || stat.products >= 2) {
+        entries.set(buildSiteUrl("/kesfet/yerel/marka/" + encodeURIComponent(markaSlug)), stat.lastmod);
+      }
     }
 
     if (ilceEntries.size > 0) {
@@ -165,12 +206,20 @@ export async function GET() {
     const urlBlocks: string[] = [];
     for (const [loc, lastmod] of entries.entries()) {
       const lastmodTag = lastmod ? "\n    <lastmod>" + escapeXml(lastmod) + "</lastmod>" : "";
-      urlBlocks.push("  <url>\n    <loc>" + escapeXml(loc) + "</loc>" + lastmodTag + "\n  </url>");
+      const gorselTaglari = (entryImages.get(loc) || [])
+        .map(
+          (gorsel) =>
+            "\n    <image:image>\n      <image:loc>" +
+            escapeXml(gorsel) +
+            "</image:loc>\n    </image:image>",
+        )
+        .join("");
+      urlBlocks.push("  <url>\n    <loc>" + escapeXml(loc) + "</loc>" + lastmodTag + gorselTaglari + "\n  </url>");
     }
 
     const xml = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<urlset xmlns="' + SITEMAP_NS + '">',
+      '<urlset xmlns="' + SITEMAP_NS + '" xmlns:image="' + IMAGE_NS + '">',
       ...urlBlocks,
       "</urlset>",
     ].join("\n");
@@ -179,11 +228,11 @@ export async function GET() {
       status: 200,
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
-        "Cache-Control": "public, max-age=3600, s-maxage=3600",
+        "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400",
       },
     });
-  } catch (error) {
-    console.error("[sitemap-yerel] generation failed:", error);
-    return new NextResponse("Error generating local sitemap", { status: 500 });
+  } catch (err) {
+    console.error("[sitemap-yerel] olusturma hatasi:", err instanceof Error ? err.message : String(err));
+    return new NextResponse("Sitemap generation error", { status: 500 });
   }
 }

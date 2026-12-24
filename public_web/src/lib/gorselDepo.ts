@@ -1,4 +1,12 @@
-import { createHash, createHmac } from "node:crypto";
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { FetchHttpHandler } from "@smithy/fetch-http-handler";
 import { yonetilenR2Originleri } from "@/lib/productImagePolicy";
 
 export { yonetilenR2Originleri };
@@ -39,7 +47,6 @@ export interface GorselYuklemeIstegi {
 export const PAYLASIMLI_R2_ONEK = "_shared/";
 const KOVA = "shelf-images";
 const R2_BOLGE = "auto";
-const R2_SERVIS = "s3";
 const S3_LIST_LIMIT = 1000;
 const S3_MAX_SAYFA = 1000;
 
@@ -56,54 +63,6 @@ function anahtarKodla(yol: string): string {
     .split("/")
     .map(awsEncode)
     .join("/");
-}
-
-function sha256Hex(veri: string | Uint8Array): string {
-  return createHash("sha256").update(veri).digest("hex");
-}
-
-function hmac(anahtar: string | Buffer, veri: string): Buffer {
-  return createHmac("sha256", anahtar).update(veri, "utf8").digest();
-}
-
-function asciiSirala(a: string, b: string): number {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-}
-
-function xmlKacir(deger: string): string {
-  return deger
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
-
-function xmlCoz(deger: string): string {
-  return deger
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&");
-}
-
-function xmlTekEtiketOku(xml: string, etiket: string): string | null {
-  const eslesme = new RegExp(`<${etiket}>([\\s\\S]*?)</${etiket}>`, "i").exec(xml);
-  return eslesme ? xmlCoz(eslesme[1].trim()) : null;
-}
-
-function xmlAnahtarlariCikar(xml: string): string[] {
-  const anahtarlar: string[] = [];
-  const eslesmeler = xml.matchAll(/<Key>([\s\S]*?)<\/Key>/gi);
-  for (const eslesme of eslesmeler) {
-    const anahtar = xmlCoz(eslesme[1].trim());
-    if (anahtar) anahtarlar.push(anahtar);
-  }
-  return anahtarlar;
 }
 
 function temizR2OrtamDegeri(ham: string | undefined): string {
@@ -179,90 +138,76 @@ export function r2DepoAktifMi(): boolean {
   }
 }
 
-export function imzaliR2Istek(param: {
-  r2: R2Yapilandirmasi;
-  method: "GET" | "PUT" | "POST" | "HEAD" | "DELETE";
-  canonicalUri: string;
-  queryParams?: Array<[string, string]>;
-  headers?: Record<string, string>;
-  body?: string | Uint8Array;
-  tarih?: Date;
-}): { url: string; headers: Record<string, string> } {
-  const simdi = param.tarih ?? new Date();
-  const amzDate = simdi.toISOString().replace(/[:-]|\.\d{3}/g, "");
-  const dateStamp = amzDate.slice(0, 8);
-  const host = `${param.r2.accountId}.r2.cloudflarestorage.com`;
-  const payloadHash = sha256Hex(param.body ?? "");
-
-  const siraliQuery = (param.queryParams ?? [])
-    .map(([k, v]): [string, string] => [awsEncode(k), awsEncode(v)])
-    .sort((a, b) => {
-      const kFark = asciiSirala(a[0], b[0]);
-      return kFark !== 0 ? kFark : asciiSirala(a[1], b[1]);
-    });
-  const canonicalQuery = siraliQuery
-    .map(([k, v]) => `${k}=${v}`)
-    .join("&");
-
-  const imzalanacakBasliklar: Record<string, string> = {
-    host,
-    "x-amz-content-sha256": payloadHash,
-    "x-amz-date": amzDate,
-  };
-  for (const [k, v] of Object.entries(param.headers ?? {})) {
-    imzalanacakBasliklar[k.toLowerCase()] = v.trim();
-  }
-
-  const siraliBaslikAdlari = Object.keys(imzalanacakBasliklar).sort(asciiSirala);
-  const canonicalHeaders = siraliBaslikAdlari
-    .map((ad) => `${ad}:${imzalanacakBasliklar[ad]}\n`)
-    .join("");
-  const signedHeaders = siraliBaslikAdlari.join(";");
-
-  const canonicalRequest = [
-    param.method,
-    param.canonicalUri,
-    canonicalQuery,
-    canonicalHeaders,
-    signedHeaders,
-    payloadHash,
-  ].join("\n");
-
-  const credentialScope = `${dateStamp}/${R2_BOLGE}/${R2_SERVIS}/aws4_request`;
-  const stringToSign = [
-    "AWS4-HMAC-SHA256",
-    amzDate,
-    credentialScope,
-    sha256Hex(canonicalRequest),
-  ].join("\n");
-
-  const kDate = hmac(`AWS4${param.r2.secretAccessKey}`, dateStamp);
-  const kRegion = hmac(kDate, R2_BOLGE);
-  const kService = hmac(kRegion, R2_SERVIS);
-  const kSigning = hmac(kService, "aws4_request");
-  const signature = hmac(kSigning, stringToSign).toString("hex");
-
-  const istekBasliklari: Record<string, string> = {
-    ...imzalanacakBasliklar,
-    authorization: `AWS4-HMAC-SHA256 Credential=${param.r2.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
-  };
-  delete istekBasliklari.host;
-
-  const url = `https://${host}${param.canonicalUri}${canonicalQuery ? `?${canonicalQuery}` : ""}`;
-  return { url, headers: istekBasliklari };
-}
-
-function metadataBasliklari(metadata?: Record<string, string>): Record<string, string> {
-  if (!metadata) return {};
-  const basliklar: Record<string, string> = {};
+function temizMetadata(metadata?: Record<string, string>): Record<string, string> | undefined {
+  if (!metadata) return undefined;
+  const temiz: Record<string, string> = {};
   for (const [hamAnahtar, hamDeger] of Object.entries(metadata)) {
     const anahtar = hamAnahtar.trim().toLowerCase();
     const deger = String(hamDeger ?? "").trim();
     if (!/^[a-z0-9_-]{1,64}$/.test(anahtar)) continue;
     if (!/^[\x20-\x7e]{1,256}$/.test(deger)) continue;
-    basliklar[`x-amz-meta-${anahtar}`] = deger;
+    temiz[anahtar] = deger;
   }
-  return basliklar;
+  return Object.keys(temiz).length > 0 ? temiz : undefined;
+}
+
+function r2S3IstemcisiOlustur(r2: R2Yapilandirmasi, fetcher?: typeof fetch): S3Client {
+  const customFetch: typeof fetch = async (input, init) => {
+    const aktifFetcher = fetcher ?? globalThis.fetch;
+    if (input instanceof Request) {
+      const basliklar: Record<string, string> = {};
+      input.headers.forEach((deger, anahtar) => {
+        basliklar[anahtar.toLowerCase()] = deger;
+      });
+      const metod = input.method.toUpperCase();
+      let govde: BodyInit | undefined;
+      if (metod !== "GET" && metod !== "HEAD") {
+        const ab = await input.arrayBuffer();
+        if (ab.byteLength > 0) {
+          govde = metod === "POST" ? Buffer.from(ab).toString("utf8") : Buffer.from(ab);
+        }
+      }
+      return aktifFetcher(input.url, {
+        ...init,
+        method: metod,
+        headers: basliklar,
+        ...(govde !== undefined ? { body: govde } : {}),
+        signal: input.signal,
+      });
+    }
+    return aktifFetcher(input, init);
+  };
+
+  const client = new S3Client({
+    region: R2_BOLGE,
+    endpoint: `https://${r2.accountId}.r2.cloudflarestorage.com`,
+    forcePathStyle: true,
+    maxAttempts: 1,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+    credentials: {
+      accessKeyId: r2.accessKeyId,
+      secretAccessKey: r2.secretAccessKey,
+    },
+    requestHandler: new FetchHttpHandler({ customFetch } as never),
+  });
+  client.middlewareStack.add(
+    (next) => async (args) => {
+      const req = args.request as { query?: Record<string, unknown> };
+      if (req?.query && "x-id" in req.query) {
+        delete req.query["x-id"];
+      }
+      return next(args);
+    },
+    { step: "build", priority: "low" },
+  );
+  return client;
+}
+
+function s3HataDurumKodu(err: unknown): number | null {
+  if (!err || typeof err !== "object") return null;
+  const meta = (err as { $metadata?: { httpStatusCode?: unknown } }).$metadata;
+  return typeof meta?.httpStatusCode === "number" ? meta.httpStatusCode : null;
 }
 
 export async function gorselDepodaVarMi(istek: {
@@ -278,20 +223,17 @@ export async function gorselDepodaVarMi(istek: {
   if (!r2) return { var: false };
   const temizYol = istek.yol.replace(/^\/+/, "");
   if (!temizYol) return { var: false };
+
+  const client = r2S3IstemcisiOlustur(r2, istek.fetcher);
   try {
-    const canonicalUri = `/${awsEncode(r2.bucketName)}/${anahtarKodla(temizYol)}`;
-    const { url, headers } = imzaliR2Istek({
-      r2,
-      method: "HEAD",
-      canonicalUri,
-    });
-    const yanit = await (istek.fetcher ?? fetch)(url, {
-      method: "HEAD",
-      headers,
-    });
-    if (yanit.status !== 200) return { var: false };
-    const hamGenislik = Number(yanit.headers.get("x-amz-meta-width"));
-    const hamYukseklik = Number(yanit.headers.get("x-amz-meta-height"));
+    const yanit = await client.send(
+      new HeadObjectCommand({
+        Bucket: r2.bucketName,
+        Key: temizYol,
+      }),
+    );
+    const hamGenislik = Number(yanit.Metadata?.width);
+    const hamYukseklik = Number(yanit.Metadata?.height);
     const genislik = Number.isInteger(hamGenislik) && hamGenislik > 0 ? hamGenislik : undefined;
     const yukseklik = Number.isInteger(hamYukseklik) && hamYukseklik > 0 ? hamYukseklik : undefined;
     return {
@@ -302,6 +244,8 @@ export async function gorselDepodaVarMi(istek: {
     };
   } catch {
     return { var: false };
+  } finally {
+    client.destroy();
   }
 }
 
@@ -320,28 +264,28 @@ export async function gorselDepoyaYukle(istek: GorselYuklemeIstegi): Promise<str
     if (!temizYol) {
       throw new Error("Depo yolu boş olamaz.");
     }
-    const canonicalUri = `/${awsEncode(r2.bucketName)}/${anahtarKodla(temizYol)}`;
-    const { url, headers } = imzaliR2Istek({
-      r2,
-      method: "PUT",
-      canonicalUri,
-      headers: {
-        "content-type": istek.contentType,
-        "cache-control": `public, max-age=${istek.cacheControl}, immutable`,
-        ...metadataBasliklari(istek.metadata),
-      },
-      body: istek.bayt,
-    });
-    const yanit = await (istek.fetcher ?? fetch)(url, {
-      method: "PUT",
-      headers,
-      body: Buffer.from(istek.bayt),
-    });
-    if (!yanit.ok) {
-      await yanit.body?.cancel();
-      throw new Error(`R2 yukleme hatasi: HTTP ${yanit.status}`);
+    const client = r2S3IstemcisiOlustur(r2, istek.fetcher);
+    try {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: r2.bucketName,
+          Key: temizYol,
+          Body: istek.bayt,
+          ContentType: istek.contentType,
+          CacheControl: `public, max-age=${istek.cacheControl}, immutable`,
+          Metadata: temizMetadata(istek.metadata),
+        }),
+      );
+      return `${r2.publicUrl}/${anahtarKodla(temizYol)}`;
+    } catch (err) {
+      const kod = s3HataDurumKodu(err);
+      if (kod !== null) {
+        throw new Error(`R2 yukleme hatasi: HTTP ${kod}`);
+      }
+      throw new Error("R2 yukleme hatasi");
+    } finally {
+      client.destroy();
     }
-    return `${r2.publicUrl}/${anahtarKodla(temizYol)}`;
   }
 
   if (!istek.admin) {
@@ -403,21 +347,20 @@ export async function paylasimliR2GorselSil(
     return false;
   }
   if (!r2) return false;
+
+  const client = r2S3IstemcisiOlustur(r2, fetcher);
   try {
-    const canonicalUri = `/${awsEncode(r2.bucketName)}/${anahtarKodla(anahtar)}`;
-    const { url, headers } = imzaliR2Istek({
-      r2,
-      method: "DELETE",
-      canonicalUri,
-    });
-    const yanit = await (fetcher ?? fetch)(url, { method: "DELETE", headers });
-    if (yanit.status === 200 || yanit.status === 204 || yanit.status === 404) {
-      return true;
-    }
-    await yanit.body?.cancel();
-    return false;
-  } catch {
-    return false;
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: r2.bucketName,
+        Key: anahtar,
+      }),
+    );
+    return true;
+  } catch (err) {
+    return s3HataDurumKodu(err) === 404;
+  } finally {
+    client.destroy();
   }
 }
 
@@ -429,45 +372,33 @@ export async function vitrinR2OnekSil(
   const prefix = guvenliR2OnekiHazirla(onek);
   if (!prefix || paylasimliOnekMi(prefix)) return 0;
 
+  let client: S3Client | null = null;
   try {
     const r2 = r2Yapilandirmasi();
     if (!r2) return 0;
 
-    const aktifFetcher = fetcher ?? fetch;
-    const canonicalUri = `/${awsEncode(r2.bucketName)}`;
+    client = r2S3IstemcisiOlustur(r2, fetcher);
     const silinecekler: string[] = [];
     const gorulenTokenlar = new Set<string>();
     let continuationToken: string | undefined;
 
     for (let sayfa = 0; sayfa < S3_MAX_SAYFA; sayfa++) {
-      const queryParams: Array<[string, string]> = [
-        ["list-type", "2"],
-        ["max-keys", String(S3_LIST_LIMIT)],
-        ["prefix", prefix],
-      ];
-      if (continuationToken) {
-        queryParams.push(["continuation-token", continuationToken]);
-      }
+      const listeYaniti = await client.send(
+        new ListObjectsV2Command({
+          Bucket: r2.bucketName,
+          MaxKeys: S3_LIST_LIMIT,
+          Prefix: prefix,
+          ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
+        }),
+      );
 
-      const { url, headers } = imzaliR2Istek({
-        r2,
-        method: "GET",
-        canonicalUri,
-        queryParams,
-      });
-      const yanit = await aktifFetcher(url, { method: "GET", headers });
-      if (!yanit.ok) {
-        await yanit.body?.cancel();
-        throw new Error(`R2 listeleme hatasi: HTTP ${yanit.status}`);
-      }
-
-      const xml = await yanit.text();
-      const anahtarlar = xmlAnahtarlariCikar(xml).filter((k) => k.startsWith(prefix));
+      const anahtarlar = (listeYaniti.Contents ?? [])
+        .map((nesne) => String(nesne.Key ?? "").trim())
+        .filter((anahtar) => anahtar.length > 0 && anahtar.startsWith(prefix));
       silinecekler.push(...anahtarlar);
 
-      const kesildi = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
-      const sonrakiToken = xmlTekEtiketOku(xml, "NextContinuationToken");
-      if (!kesildi || !sonrakiToken || gorulenTokenlar.has(sonrakiToken)) break;
+      const sonrakiToken = listeYaniti.NextContinuationToken?.trim();
+      if (!listeYaniti.IsTruncated || !sonrakiToken || gorulenTokenlar.has(sonrakiToken)) break;
       gorulenTokenlar.add(sonrakiToken);
       continuationToken = sonrakiToken;
     }
@@ -477,47 +408,34 @@ export async function vitrinR2OnekSil(
     let toplamSilinen = 0;
     for (let i = 0; i < silinecekler.length; i += S3_LIST_LIMIT) {
       const parca = silinecekler.slice(i, i + S3_LIST_LIMIT);
-      const xmlGovde = `<?xml version="1.0" encoding="UTF-8"?><Delete>${parca
-        .map((anahtar) => `<Object><Key>${xmlKacir(anahtar)}</Key></Object>`)
-        .join("")}</Delete>`;
-      const contentMd5 = createHash("md5").update(xmlGovde, "utf8").digest("base64");
-
-      const { url, headers } = imzaliR2Istek({
-        r2,
-        method: "POST",
-        canonicalUri,
-        queryParams: [["delete", ""]],
-        headers: {
-          "content-type": "application/xml",
-          "content-md5": contentMd5,
-        },
-        body: xmlGovde,
-      });
-
-      const yanit = await aktifFetcher(url, {
-        method: "POST",
-        headers,
-        body: xmlGovde,
-      });
-      if (!yanit.ok) {
-        await yanit.body?.cancel();
-        throw new Error(`R2 silme hatasi: HTTP ${yanit.status}`);
-      }
-
-      const silmeXml = await yanit.text();
-      const silinenSayisi = [...silmeXml.matchAll(/<Deleted>/gi)].length;
-      const hataSayisi = [...silmeXml.matchAll(/<Error>/gi)].length;
+      const silmeYaniti = await client.send(
+        new DeleteObjectsCommand({
+          Bucket: r2.bucketName,
+          Delete: {
+            Objects: parca.map((Key) => ({ Key })),
+          },
+        }),
+      );
+      const silinenSayisi = silmeYaniti.Deleted?.length ?? 0;
+      const hataSayisi = silmeYaniti.Errors?.length ?? 0;
       toplamSilinen +=
         silinenSayisi > 0 ? silinenSayisi : Math.max(0, parca.length - hataSayisi);
     }
 
     return toplamSilinen;
   } catch (hata) {
+    const kod = s3HataDurumKodu(hata);
     console.error(
       "[gorsel-depo] R2 silme hatası:",
-      hata instanceof Error ? hata.message : hata,
+      kod !== null
+        ? `R2 HTTP ${kod}`
+        : hata instanceof Error
+          ? hata.message
+          : "bilinmeyen hata",
     );
     return 0;
+  } finally {
+    client?.destroy();
   }
 }
 
