@@ -158,7 +158,7 @@ jobs:
           sed -i '/^# If enabled, seeds the database after migrations during a db reset\.$/{n;s/^enabled = true$/enabled = false/}' supabase/config.toml
 
       - name: Yerel Supabase'i başlat (migration zinciri sıfırdan uygulanır)
-        run: supabase start
+        run: supabase start -x inbucket
 
       - name: GRANT güvenlik bekçisi — TRUNCATE/MAINTAIN/REFERENCES/TRIGGER
         run: |

@@ -292,9 +292,13 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     fiyatSayisi > 0 &&
     gorseller.length > 0;
 
+  if (store.is_demo || !indekslenebilir) {
+    return { ...sharedMeta, robots: { index: false, follow: true } };
+  }
+
   return {
     ...sharedMeta,
-    robots: { index: indekslenebilir, follow: true },
+    robots: { index: true, follow: true },
   };
 }
 

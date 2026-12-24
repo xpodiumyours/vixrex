@@ -902,7 +902,7 @@ export default function VitrinProfileView({
                   Sıkça sorulan sorular
                 </h2>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  Mağaza ziyareti, 2 saat rafta ayırtma ve stok teyidi hakkında merak edilenler.
+                  Sipariş, stok ve mağaza ziyareti hakkında merak edilenler.
                 </p>
                 {!ownerMode && !isPreviewMode && storeSlug ? (
                   <Link
