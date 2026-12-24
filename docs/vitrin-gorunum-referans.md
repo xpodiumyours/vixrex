@@ -31,8 +31,7 @@ kaynakları) sonucudur. Her kuralın yanında kaynağı vardır.
 ## 2. Kanıtlarla kart anatomisi (Baymard)
 
 Market kullanıcılarının **yalnızca yarısı ürün detay sayfasına giriyor**;
-çoğu listeden sepete ekliyor. Bu yüzden kart, karar için gereken bilgiyle
-dolu olmalı ve sipariş karttan başlamalıdır.
+çoğu liste kartından karar veriyor. Fiziksel perakende vitrininde kargo ve online ödeme yoktur; kart açık sokak adresini, yol tarifini, 2 saat rafta ayırtmayı ve WhatsApp bağlantısını doğrudan sunmalıdır.
 
 Kartın sırası (her kartta aynı):
 

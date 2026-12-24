@@ -14,7 +14,7 @@ export function ManufacturerSection() {
       className="scroll-mt-20 border-t border-white/5 lp-yan-bosluk py-lp-section"
     >
       <div className="mx-auto w-full max-w-lp">
-        <p className="mx-auto max-w-full rounded-full border border-sky-400/30 bg-[#147DFF]/10 px-3 py-2 text-center text-[10px] font-black tracking-[0.08em] text-sky-300 sm:w-fit sm:px-4 sm:text-[12px] sm:tracking-[0.18em]">
+        <p className="mx-auto max-w-full rounded-full border border-sky-400/30 bg-lp-primary/10 px-3 py-2 text-center text-[10px] font-black tracking-[0.08em] text-sky-300 sm:w-fit sm:px-4 sm:text-[12px] sm:tracking-[0.18em]">
           ÜRETİCİ VE TOPTANCI MARKALAR İÇİN
         </p>
         <h2 className="mx-auto mt-5 max-w-[900px] text-center text-[28px] font-black leading-[1.15] tracking-[-0.5px] text-lp-text sm:text-[38px]">
@@ -43,7 +43,7 @@ export function ManufacturerSection() {
                 <li key={madde} className="flex min-w-0 gap-3">
                   <span
                     aria-hidden
-                    className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#147DFF]/30 text-emerald-300"
+                    className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-lp-primary/30 text-emerald-300"
                   >
                     <TikIkonu boyut={16} />
                   </span>
@@ -106,6 +106,12 @@ export function ManufacturerSection() {
             className="inline-flex w-full items-center justify-center rounded-2xl bg-lp-primary px-6 py-4 text-[15px] font-black text-white shadow-lp-panel transition-transform hover:-translate-y-0.5 sm:w-auto"
           >
             Bayi Ağı Kurumsal İşbirliği →
+          </Link>
+          <Link
+            href="/kesfet/yerel"
+            className="inline-flex w-full items-center justify-center rounded-2xl border border-lp-primary/40 bg-lp-primary/10 px-6 py-4 text-[14px] font-extrabold text-sky-200 transition-colors hover:bg-lp-primary/20 sm:w-auto"
+          >
+            Canlı Marka ve Esnaf Ağını Gör
           </Link>
           <Link
             href="/telif-bildirimi"

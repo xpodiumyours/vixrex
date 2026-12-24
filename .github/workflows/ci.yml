@@ -138,9 +138,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Supabase CLI
+        id: setup_supabase
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: "3.8.0"
+          github-token: ${{ github.token }}
 
       - name: Seed adımını yalnız bu iş için kapat
         # NEDEN: seed.sql, pg_dump'in ürettiği COPY ... FROM STDIN biçimini
@@ -179,7 +181,7 @@ jobs:
             -v ON_ERROR_STOP=1 -f supabase/tests/perakende_sablon_gorsel_smoke.sql
 
       - name: Yerel Supabase'i durdur
-        if: always()
+        if: always() && steps.setup_supabase.outcome == 'success'
         run: supabase stop
 
   flutter:

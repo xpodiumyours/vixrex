@@ -75,7 +75,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Supabase:</strong> veritabanı, kimlik doğrulama ve dosya depolama altyapısı.</li>
         <li><strong>Vercel:</strong> web uygulamasını barındıran sunucu sağlayıcısı.</li>
-        <li><strong>Google Gemini API:</strong> yalnızca işletmenin başlattığı fatura okuma, belge analizi, ürün kartı oluşturma ve vitrin alan çıkarma işlemlerinde (Google OAuth kimlik bilgileri ve ticari sır alanları tüketici vitrininden hariç tutularak) belge ve ürün bilgileri işlenir; ürün doğrulama amacıyla Google Arama temellendirme araçları kullanılabilir.</li>
+        <li><strong>Google Gemini API:</strong> yalnızca işletmenin başlattığı fatura okuma, belge analizi, ürün kartı oluşturma ve vitrin alan çıkarma işlemlerinde (Google OAuth kimlik bilgileri ve ticari sır alanları tüketici vitrininden hariç tutularak) belge ve ürün bilgileri işlenir; ürün doğrulama amacıyla Google Arama temellendirme araçları kullanılabilir. Arka plan fatura okuma kaydı işlem tamamlandığında veya zaman aşımında Google sunucularından silme komutuyla kaldırılır; olası bağlantı kesintilerinde Google Gemini API Ücretli Katman (Paid Tier) veri saklama politikası uyarınca model eğitimi amacıyla kullanılmaksızın en fazla 55 gün tutulur ve süre sonunda imha edilir.</li>
         <li><strong>Google Analytics:</strong> yalnızca Analitik çerez onayı verdiyseniz kullanım istatistikleri için (IP adresi anonimleştirilir).</li>
         <li><strong>Google reCAPTCHA ve Cloudflare Turnstile:</strong> formlarda otomatik bot ve kötüye kullanım girişlerini engellemek için.</li>
         <li><strong>Cloudflare R2:</strong> yüklenen vitrin ve ürün görsellerinin CDN barındırma altyapısı.</li>
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
 
       <h2>5. Veri Saklama Süreleri ve Silme</h2>
       <p>
-        Kalıcı hesaba bağlanmamış ücretsiz deneme vitrinleri <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları ile 5651 sayılı Kanun m. 5/3 kapsamındaki yer sağlayıcı trafik bilgileri 1 yıldan az ve 2 yıldan fazla olmamak üzere <strong>24 ay</strong> (bütünlüğü korunarak), vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
+        Yayına alınan vitrinler 14 günlük ücretsiz tanışma süresi sonunda silinmez ve 10 ürünlük Temel Dijital Kartvizit katmanında korunur; yalnızca hiç yayına alınmamış kiralık taslak denemeler <strong>14 gün</strong>, bilgi güvenliği ve erişim log kayıtları ile 5651 sayılı Kanun m. 5/3 kapsamındaki yer sağlayıcı trafik bilgileri 1 yıldan az ve 2 yıldan fazla olmamak üzere <strong>24 ay</strong> (bütünlüğü korunarak), vergi ve faturalandırma mevzuatı kapsamındaki finansal kayıtlar <strong>5 yıl</strong>, Türk Ticaret Kanunu kapsamındaki ticari defter ve belgeler <strong>10 yıl</strong> süreyle saklanır; saklama süresi dolan veriler silinir, yok edilir veya anonim hâle getirilir. Yürürlükteki vitrin yayınlama metni için <Link href="/legal/privacy">KVKK Aydınlatma Metni</Link> sayfasını da görüntüleyebilirsiniz.
       </p>
       <p>
         Hesabınızı ve verilerinizi silmek için uygulama içindeki Hesap ve Veri Yönetimi ekranını kullanabilir,{" "}

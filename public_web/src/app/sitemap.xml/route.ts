@@ -80,7 +80,7 @@ async function _getSitemapData() {
     (from, to) =>
       supabase
         .from("stores")
-        .select("id, slug, name, updated_at, is_demo")
+        .select("id, slug, name, updated_at, is_demo, shelf_image_url, whatsapp, address, corporate_bio, about_values, faq_items")
         .eq("is_published", true)
         .eq("is_demo", false)
         .range(from, to),
@@ -273,6 +273,34 @@ export async function GET(request: Request) {
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`);
+        const sRec = store as unknown as Record<string, unknown>;
+        const temelKurumsalHazir = Boolean(
+          String(sRec.shelf_image_url || "").trim() &&
+            String(sRec.whatsapp || "").trim() &&
+            String(sRec.address || "").trim(),
+        );
+        const ozelBioDolu =
+          String(sRec.corporate_bio || "").trim().length >= 24 ||
+          (Array.isArray(sRec.about_values) && sRec.about_values.length > 0);
+        const ozelSssDolu = Array.isArray(sRec.faq_items) && sRec.faq_items.length > 0;
+        if (temelKurumsalHazir && ozelBioDolu) {
+          urlBloklari.push(`
+  <url>
+    <loc>${escapeXml(`${baseUrl}/v/${store.slug}/hakkimizda`)}</loc>
+    <lastmod>${lastMod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>`);
+        }
+        if (temelKurumsalHazir && ozelSssDolu) {
+          urlBloklari.push(`
+  <url>
+    <loc>${escapeXml(`${baseUrl}/v/${store.slug}/sss`)}</loc>
+    <lastmod>${lastMod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>`);
+        }
         const storeProducts = productsByStoreId.get(store.id) || [];
         for (const product of storeProducts) {
           const productLastMod = gecerliIsoTarih(product.updated_at, lastMod);

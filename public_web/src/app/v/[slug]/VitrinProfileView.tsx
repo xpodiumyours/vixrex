@@ -790,7 +790,23 @@ export default function VitrinProfileView({
                       </span>
                       <h3 className="mt-2 text-sm font-bold text-white">{value.title}</h3>
                       <p className="mt-1 text-xs text-slate-400 leading-relaxed">{value.description}</p>
-                    </div>
+                      {!ownerMode && !isPreviewMode && storeSlug ? (
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link
+                    href={`/v/${storeSlug}/hakkimizda`}
+                    className="inline-flex items-center rounded-xl border border-lp-primary/35 bg-lp-primary/10 px-3.5 py-2 text-xs font-bold text-lp-text transition hover:bg-lp-primary/20"
+                  >
+                    Kurumsal Hakkımızda Sayfası →
+                  </Link>
+                  <Link
+                    href={`/v/${storeSlug}/sss`}
+                    className="inline-flex items-center rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-bold text-lp-text-alt transition hover:text-white"
+                  >
+                    Sıkça Sorulan Sorular →
+                  </Link>
+                </div>
+              ) : null}
+            </div>
                   ))}
                 </div>
               )}
@@ -886,8 +902,16 @@ export default function VitrinProfileView({
                   Sıkça sorulan sorular
                 </h2>
                 <p className="text-sm text-slate-400 leading-relaxed">
-                  Sipariş, stok ve mağaza ziyareti hakkında merak edilenler.
+                  Mağaza ziyareti, 2 saat rafta ayırtma ve stok teyidi hakkında merak edilenler.
                 </p>
+                {!ownerMode && !isPreviewMode && storeSlug ? (
+                  <Link
+                    href={`/v/${storeSlug}/sss`}
+                    className="mt-4 inline-flex items-center text-xs font-bold text-sky-300 transition hover:text-white"
+                  >
+                    Tüm soruları ayrı sayfada aç →
+                  </Link>
+                ) : null}
               </div>
               <div className="space-y-3">
                 {visibleFaqItems.map((item, index) => (

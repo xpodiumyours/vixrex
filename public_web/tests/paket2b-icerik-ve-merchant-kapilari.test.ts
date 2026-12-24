@@ -592,8 +592,6 @@ describe("Google Merchant yerel envanter paket kapisi", () => {
   });
 
   it.each([
-    ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
-    ["tanisma", { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null }],
     ["pasif_kartvizit", { premium_expires_at: null, plan_tier: "pasif_kartvizit" }],
   ])("%s magazasi senkron disinda birakilir", async (_ad, paket) => {
     const { admin } = merchantAdminKur({ paket });
@@ -607,6 +605,8 @@ describe("Google Merchant yerel envanter paket kapisi", () => {
   });
 
   it.each([
+    ["tanisma", { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null }],
+    ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
     ["buyuyen_magaza", { premium_expires_at: GELECEK, plan_tier: "buyuyen_magaza" }],
     ["pro_magaza", { premium_expires_at: GELECEK, plan_tier: "pro_magaza" }],
   ])("%s magazasi tam olarak senkron edilir", async (_ad, paket) => {
@@ -757,11 +757,11 @@ describe("llms-full.txt paket kapisi", () => {
     expect(govde).not.toContain("Pasif Kartvizit");
 
     expect(govde).toContain("Esnaf Vitrin");
-    expect(govde).not.toContain("Urun Esnaf Vitrin");
-    expect(govde).not.toContain("urun-esnaf-vitrin");
+    expect(govde).toContain("Urun Esnaf Vitrin");
+    expect(govde).toContain("urun-esnaf-vitrin");
 
     expect(govde).toContain("Tanisma Vitrin");
-    expect(govde).not.toContain("Urun Tanisma Vitrin");
+    expect(govde).toContain("Urun Tanisma Vitrin");
 
     expect(govde).toContain("Buyuyen Vitrin");
     expect(govde).toContain("Urun Buyuyen Vitrin");
@@ -804,15 +804,15 @@ async function bekle() {
 }
 
 const PAKET_ORNEKLERI: Array<[string, PaketSatiri]> = [
-  ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
-  [
-    "tanisma",
-    { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
-  ],
   ["pasif_kartvizit", { premium_expires_at: null, plan_tier: "pasif_kartvizit" }],
 ];
 
 const ACIK_PAKET_ORNEKLERI: Array<[string, PaketSatiri]> = [
+  [
+    "tanisma",
+    { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
+  ],
+  ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
   ["buyuyen_magaza", { premium_expires_at: GELECEK, plan_tier: "buyuyen_magaza" }],
   ["pro_magaza", { premium_expires_at: GELECEK, plan_tier: "pro_magaza" }],
 ];

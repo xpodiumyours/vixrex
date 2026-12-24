@@ -239,11 +239,11 @@ export async function gercekUrunGorseliMiDogrula(girdi: UrunGorseliDogrulamaGird
       const aciklama = secim === "marka_logosu" ? "Üretici bağlantısındaki görsel gerçek ürün fotoğrafı yerine yalnızca marka logosu içerdiği için eklenmedi." : secim === "tanitim_afisi" ? "Üretici bağlantısındaki görsel ürün fotoğrafı yerine tanıtım afişi içerdiği için eklenmedi." : "Üretici sayfasında gerçek ürün fotoğrafı yerine logo veya yer tutucu grafik bulunduğu için eklenmedi.";
       return { gecerli: false, olasilik: cevap.noul, neden: "logo_veya_ikon", ...(secim ? { aciklama } : {}) };
     }
-    console.warn("[faturaPriz] Ürün görseli kararı atlandı: Decisions cevabı okunamadı");
-    return { gecerli: true, atlandi: true };
+    console.warn("[faturaPriz] Ürün görseli doğrulanamadı: Decisions cevabı okunamadı");
+    return { gecerli: false, neden: "dogrulama_hatasi", aciklama: "Üretici görseli doğrulanamadığı için güvenlik gereği taslakta bırakıldı; kendi ürün fotoğrafınızı ekleyebilirsiniz." };
   } catch (hata) {
-    console.warn("[faturaPriz] Ürün görseli kararı atlandı:", maskeliHataMesaji(hata));
-    return { gecerli: true, atlandi: true };
+    console.warn("[faturaPriz] Ürün görseli doğrulanamadı:", maskeliHataMesaji(hata));
+    return { gecerli: false, neden: "dogrulama_hatasi", aciklama: "Üretici görseli doğrulanamadığı için güvenlik gereği taslakta bırakıldı; kendi ürün fotoğrafınızı ekleyebilirsiniz." };
   }
 }
 

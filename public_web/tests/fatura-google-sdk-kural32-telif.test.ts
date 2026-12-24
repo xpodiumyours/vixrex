@@ -456,7 +456,7 @@ describe("Decisions API ile ürün görseli logo kararı", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it("API hatasında console.warn basıp akışı kilitlemeden görseli geçer sayar", async () => {
+  it("API hatasında console.warn basıp doğrulanmamış görseli taslakta tutmak için reddeder", async () => {
     const uyari = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const create = vi.fn(async () => {
       throw new Error("503 gecici agu hatasi");
@@ -470,7 +470,7 @@ describe("Decisions API ile ürün görseli logo kararı", () => {
       client: istemci,
     });
 
-    expect(sonuc).toEqual({ gecerli: true, atlandi: true });
+    expect(sonuc).toMatchObject({ gecerli: false, neden: "dogrulama_hatasi" });
     expect(uyari).toHaveBeenCalled();
   });
 
@@ -488,7 +488,7 @@ describe("Decisions API ile ürün görseli logo kararı", () => {
     expect(uyari).toHaveBeenCalled();
   });
 
-  it("beklenmedik cevap tipinde fail-open davranır ve logo kararını uydurmaz", async () => {
+  it("beklenmedik cevap tipinde fail-closed davranır ve doğrulanamayan görseli taslakta bırakır", async () => {
     const uyari = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const create = vi.fn(async () => ({
       answers: { gercek_urun_gorseli: { type: "noul", noul: "0.9" } },
@@ -501,7 +501,7 @@ describe("Decisions API ile ürün görseli logo kararı", () => {
       client: istemci,
     });
 
-    expect(sonuc).toEqual({ gecerli: true, atlandi: true });
+    expect(sonuc).toMatchObject({ gecerli: false, neden: "dogrulama_hatasi" });
     expect(uyari).toHaveBeenCalled();
   });
 });

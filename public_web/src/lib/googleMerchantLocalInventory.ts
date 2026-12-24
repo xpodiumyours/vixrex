@@ -1,4 +1,5 @@
-import { createHash, createSign } from "node:crypto";
+import { createHash } from "node:crypto";
+import { JWT, OAuth2Client } from "google-auth-library";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildSiteUrl } from "./siteUrl";
 import { cozMagazaPaketDurumu, type MagazaPaketGirdisi } from "./magazaPaketDurumu";
@@ -249,32 +250,6 @@ export function hasGoogleMerchantCredentialsFromEnv(
   return Boolean((env.GOOGLE_MERCHANT_ACCESS_TOKEN ?? "").trim());
 }
 
-function buildServiceAccountJwtAssertion(
-  sa: MerchantServiceAccountKey,
-  nowSec = Math.floor(Date.now() / 1000),
-): string {
-  const tokenUri = sa.token_uri || DEFAULT_GOOGLE_TOKEN_URI;
-  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" }), "utf8").toString(
-    "base64url",
-  );
-  const claimSet = Buffer.from(
-    JSON.stringify({
-      iss: sa.client_email,
-      scope: MERCHANT_OAUTH_SCOPE,
-      aud: tokenUri,
-      iat: nowSec,
-      exp: nowSec + 3600,
-    }),
-    "utf8",
-  ).toString("base64url");
-  const unsigned = `${header}.${claimSet}`;
-  const signer = createSign("RSA-SHA256");
-  signer.update(unsigned);
-  signer.end();
-  const signature = signer.sign(sa.private_key).toString("base64url");
-  return `${unsigned}.${signature}`;
-}
-
 export async function resolveGoogleMerchantAccessTokenFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ accessToken: string; developerEmail?: string } | null> {
@@ -297,31 +272,23 @@ export async function resolveGoogleMerchantAccessTokenFromEnv(
       };
     }
     try {
-      const assertion = buildServiceAccountJwtAssertion(sa);
-      const tokenUri = sa.token_uri || DEFAULT_GOOGLE_TOKEN_URI;
-      const body = new URLSearchParams({
-        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        assertion,
+      const jwtClient = new JWT({
+        email: sa.client_email,
+        key: sa.private_key,
+        scopes: [MERCHANT_OAUTH_SCOPE],
+        transporterOptions: {
+          fetchImplementation: ((input: RequestInfo | URL, init?: RequestInit) =>
+            globalThis.fetch(input, init)) as typeof fetch,
+        },
       });
-      const res = await fetch(tokenUri, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { access_token?: unknown; expires_in?: unknown };
-      const token = typeof data.access_token === "string" ? data.access_token.trim() : "";
+      const tokenRes = await jwtClient.authorize();
+      const token = typeof tokenRes.access_token === "string" ? tokenRes.access_token.trim() : "";
       if (!token) return null;
-      const ttlSec =
-        typeof data.expires_in === "number" && Number.isFinite(data.expires_in) && data.expires_in > 60
-          ? data.expires_in
-          : 3600;
-      cachedOAuthToken = {
-        cacheKey,
-        accessToken: token,
-        expiresAtMs: Date.now() + ttlSec * 1000,
-      };
+      const expiryMs =
+        typeof tokenRes.expiry_date === "number" && Number.isFinite(tokenRes.expiry_date)
+          ? tokenRes.expiry_date
+          : Date.now() + 3600 * 1000;
+      cachedOAuthToken = { cacheKey, accessToken: token, expiresAtMs: expiryMs };
       return {
         accessToken: token,
         developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || sa.client_email,
@@ -347,31 +314,24 @@ export async function resolveGoogleMerchantAccessTokenFromEnv(
       };
     }
     try {
-      const body = new URLSearchParams({
-        grant_type: "refresh_token",
-        refresh_token: refreshToken,
-        client_id: clientId,
-        client_secret: clientSecret,
+      const oauthClient = new OAuth2Client({
+        clientId,
+        clientSecret,
+        transporterOptions: {
+          fetchImplementation: ((input: RequestInfo | URL, init?: RequestInit) =>
+            globalThis.fetch(input, init)) as typeof fetch,
+        },
       });
-      const res = await fetch(DEFAULT_GOOGLE_TOKEN_URI, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { access_token?: unknown; expires_in?: unknown };
-      const token = typeof data.access_token === "string" ? data.access_token.trim() : "";
+      oauthClient.setCredentials({ refresh_token: refreshToken });
+      const accessRes = await oauthClient.getAccessToken();
+      const token = typeof accessRes.token === "string" ? accessRes.token.trim() : "";
       if (!token) return null;
-      const ttlSec =
-        typeof data.expires_in === "number" && Number.isFinite(data.expires_in) && data.expires_in > 60
-          ? data.expires_in
-          : 3600;
-      cachedOAuthToken = {
-        cacheKey,
-        accessToken: token,
-        expiresAtMs: Date.now() + ttlSec * 1000,
-      };
+      const expiryMs =
+        typeof oauthClient.credentials.expiry_date === "number" &&
+        Number.isFinite(oauthClient.credentials.expiry_date)
+          ? oauthClient.credentials.expiry_date
+          : Date.now() + 3600 * 1000;
+      cachedOAuthToken = { cacheKey, accessToken: token, expiresAtMs: expiryMs };
       return {
         accessToken: token,
         developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || undefined,
