@@ -2065,7 +2065,7 @@ describe("telif kalkani", () => {
     );
     expect(termsHtml).toContain("11. Telif ve Katalog Görseli Uyar-Kaldır Bildirimi");
     expect(termsHtml).toContain("en geç 48 saat");
-    expect(termsHtml).toContain("Sürüm: terms-2026-12-23");
+    expect(termsHtml).toContain("Sürüm: terms-2026-12-24");
     expect(termsHtml).not.toContain("17. Telif");
     expect(termsHtml).not.toContain("48 saat / 3 gün");
 

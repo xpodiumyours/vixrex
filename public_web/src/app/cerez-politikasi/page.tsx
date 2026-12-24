@@ -52,10 +52,10 @@ const CEREZ_TABLOSU: readonly CerezKaydi[] = [
     sure: "Kullanıcı değiştirene veya tarayıcı verisi silinene kadar (12 ay)",
   },
   {
-    ad: "vixrex_cart_v1 / vixrex_appointments",
+    ad: "vixrex_cart_v1",
     saglayici: "Vixrex (Tarayıcı localStorage)",
     kategori: "Zorunlu / İşlevsel",
-    amac: "Kullanıcının mağazada yerinde incelemek üzere seçtiği rafta ayırtma listesini ve oluşturduğu randevu/ayırtma takip bağlantısını kendi cihazında tutmak.",
+    amac: "Kullanıcının mağazada yerinde incelemek üzere seçtiği rafta ayırtma listesini ve oluşturduğu ayırtma takip bağlantısını kendi cihazında tutmak.",
     hukukiSebep: "KVKK m. 5/2-c (Kullanıcının açıkça talep ettiği hizmetin ifası)",
     sure: "Kullanıcı ayırtma listesini temizleyene veya süre dolana kadar",
   },
@@ -63,7 +63,7 @@ const CEREZ_TABLOSU: readonly CerezKaydi[] = [
     ad: "_GRECAPTCHA / cf_clearance",
     saglayici: "Google reCAPTCHA ve Cloudflare Turnstile",
     kategori: "Zorunlu Güvenlik",
-    amac: "Randevu Al, Adıma Ayırt ve içerik bildirim formlarında otomatik bot ve spam saldırılarını engellemek.",
+    amac: "Rafta Ayırt, KVKK başvuru ve içerik bildirim formlarında otomatik bot ve spam saldırılarını engellemek.",
     hukukiSebep: "KVKK m. 5/2-f (Veri sorumlusunun meşru menfaati — sistem güvenliği)",
     sure: "Oturum / en fazla 6 ay",
   },
@@ -79,7 +79,7 @@ const CEREZ_TABLOSU: readonly CerezKaydi[] = [
     ad: "OneSignalSDK* (IndexedDB / localStorage)",
     saglayici: "OneSignal Inc.",
     kategori: "Pazarlama ve Bildirim (İsteğe Bağlı)",
-    amac: "Yalnızca Pazarlama ve Bildirim izni ile tarayıcı bildirim onayı verildiğinde randevu ve abonelik bildirimleri iletmek; yalnızca Analitik izni verildiğinde yüklenmez.",
+    amac: "Yalnızca Pazarlama ve Bildirim izni ile tarayıcı bildirim onayı verildiğinde ayırtma ve abonelik bildirimleri iletmek; yalnızca Analitik izni verildiğinde yüklenmez.",
     hukukiSebep: "KVKK m. 5/1 ve m. 9 (Açık Rıza — varsayılan kapalı)",
     sure: "Bildirim aboneliği kapatılana veya tercih geri çekilene kadar",
   },
@@ -114,7 +114,7 @@ export default function CerezPolitikasiPage() {
             Çerez ve Yerel Depolama Politikası
           </h1>
           <p className="mt-2 text-xs font-semibold text-lp-muted">
-            Son güncelleme: 11 Aralık 2026 · Veri Sorumlusu: Furkan Aksakal — Aksakal Ticaret (Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul)
+            Son güncelleme: 24 Aralık 2026 · Veri Sorumlusu: Furkan Aksakal — Aksakal Ticaret (Gerçek kişi esnaf işletmesi · Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul)
           </p>
 
           <p className="mt-4 text-sm leading-relaxed text-lp-muted">

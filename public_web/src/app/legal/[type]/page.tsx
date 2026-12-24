@@ -44,7 +44,7 @@ const YEDEK_VERI_SILME_BELGESI = {
     },
     {
       title: "Silinen Veriler",
-      body: "Hesap silindiğinde; giriş hesabınız, vitriniz, ürünleriniz, blog yazılarınız, randevu kayıtlarınız, galeri görselleriniz ve bağlantılı kayıtlarınız silinir. Vergi ve ticaret mevzuatı gereği saklanması zorunlu olan faturalandırma ve muhasebe kayıtları, ilgili yasal süreler boyunca saklanmaya devam eder.",
+      body: "Hesap silindiğinde; giriş hesabınız, vitriniz, ürünleriniz, blog yazılarınız, rafta ayırtma kayıtlarınız, galeri görselleriniz ve bağlantılı kayıtlarınız silinir. Vergi ve ticaret mevzuatı gereği saklanması zorunlu olan faturalandırma ve muhasebe kayıtları, ilgili yasal süreler boyunca saklanmaya devam eder.",
     },
     {
       title: "E-posta ile Talep",
@@ -57,12 +57,12 @@ function yedekKullanimSartlariBelgesi() {
   const etbisNotu = etbisKayitliMi() ? ", ETBİS kayıtlı" : "";
   return {
   title: BASLIK.terms,
-  subtitle: "Son güncelleme: 23 Aralık 2026 · Furkan Aksakal — Aksakal Ticaret",
-  version: "terms-2026-12-23",
+  subtitle: "Son güncelleme: 24 Aralık 2026 · Furkan Aksakal — Aksakal Ticaret",
+  version: "terms-2026-12-24",
   sections: [
     {
       title: "1. Taraflar ve Hizmetin Niteliği",
-      body: `Bu Kullanım Şartları, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Furkan Aksakal — Aksakal Ticaret (Vergi Dairesi: Ümraniye · Vergi No: 0340472476 · D-U-N-S: 751147069${etbisNotu} · E-posta: destek@vixrex.com · Telefon: 0542 180 25 73) ile Vixrex platformunu kullanan işletme veya bireysel kullanıcı arasında akdedilmiştir. Vixrex bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur; elektronik ticaret pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir. Kullanıcıların kendi müşterileriyle gerçekleştirdiği satış, tahsilat, kargo, iade veya garanti süreçlerine Vixrex taraf olmaz.`,
+      body: `Bu Kullanım Şartları, Esenevler Mah. Lokman Hekim Cad. No:18 İç Kapı No:10 34762 Ümraniye/İstanbul adresinde faaliyet gösteren Furkan Aksakal — Aksakal Ticaret (Gerçek kişi esnaf işletmesi · Tescilli işyeri unvanı: XPODIUM YOURS · ESBİS Sicil No: 920510 · Oda Sicil No: 31590 · İSTESOB · Vergi Dairesi: Ümraniye · Vergi No: 0340472476 · D-U-N-S: 751147069${etbisNotu} · E-posta: destek@vixrex.com · Telefon: 0542 180 25 73) ile Vixrex platformunu kullanan işletme veya bireysel kullanıcı arasında akdedilmiştir. Vixrex bir dijital vitrin yazılım hizmeti (B2B SaaS) platformudur; elektronik ticaret pazaryeri, aracı hizmet sağlayıcı veya perakende satıcı değildir. Kullanıcıların kendi müşterileriyle gerçekleştirdiği satış, tahsilat, kargo, iade veya garanti süreçlerine Vixrex taraf olmaz.`,
     },
     {
       title: "2. Hesap, Vitrin Yayınlama ve Sözleşmesel İfa",
@@ -90,7 +90,7 @@ function yedekKullanimSartlariBelgesi() {
     },
     {
       title: "8. KVKK Rol Ayrımı ve Rücu Hakkı",
-      body: "İşletmenin kendi vitrini, randevu formu, ürün ayırtma formu veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verilerinde veri sorumlusu ilgili işletmedir. Kullanıcının yüklediği içerik, ticari faaliyeti, telif/marka veya KVKK ihlali nedeniyle Aksakal Ticaret aleyhine doğabilecek idari para cezası, tazminat ve yargılama giderleri ilgili kullanıcıya rücu edilir.",
+      body: "İşletmenin kendi vitrini, ürün ayırtma formu veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verilerinde veri sorumlusu ilgili işletmedir. Kullanıcının yüklediği içerik, ticari faaliyeti, telif/marka veya KVKK ihlali nedeniyle Aksakal Ticaret aleyhine doğabilecek idari para cezası, tazminat ve yargılama giderleri ilgili kullanıcıya rücu edilir.",
     },
     {
       title: "9. Hizmet Sürekliliği ve Sorumluluğun Sınırı",

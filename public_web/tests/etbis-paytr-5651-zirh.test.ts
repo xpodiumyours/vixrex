@@ -48,6 +48,7 @@ import {
   etbisKayitliMi,
   etbisRozeti,
   kepAdresi,
+  kunyeSatirlari,
   mersisEsbisNo,
   resmiKayitOzeti,
   ticariSicilSatiri,
@@ -129,7 +130,7 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     vi.unstubAllEnvs();
   });
 
-  it("varsayılan durumda ETBİS Kayıtlı üretmez; sabit doğrulanmış künye görünür", () => {
+  it("varsayılan durumda ETBİS Kayıtlı üretmez; sabit doğrulanmış esnaf sicili künyesi görünür", () => {
     expect(etbisKayitliMi()).toBe(false);
     expect(etbisRozeti()).toBeNull();
     expect(resmiKayitOzeti()).not.toContain("ETBİS");
@@ -137,12 +138,19 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     expect(resmiKayitOzeti()).toContain("D-U-N-S: 751147069");
     expect(altbilgiKunyeOzeti()).toContain("Ümraniye V.D. 0340472476");
     expect(RESMI_KUNYE.vergiDairesiVeNo).toContain("0340472476");
+    expect(RESMI_KUNYE.ticaretUnvani).toBe(
+      "Furkan Aksakal — Aksakal Ticaret (Gerçek kişi esnaf işletmesi)"
+    );
     expect(kepAdresi()).toBeNull();
     expect(yerSaglayiciBildirimi()).toBeNull();
     expect(mersisEsbisNo()).toBeNull();
     expect(ticariSicilSatiri()).toBe(
-      "Gerçek kişi ticari işletmesi (Vergi No: 0340472476)"
+      "Tescilli işyeri unvanı: XPODIUM YOURS · ESBİS Sicil No: 920510 · Oda Sicil No: 31590 · İstanbul Esnaf ve Sanatkârlar Odaları Birliği (İSTESOB)"
     );
+    expect(kunyeSatirlari().some((satir) => satir.etiket === "KEP adresi")).toBe(false);
+    expect(
+      kunyeSatirlari().find((satir) => satir.etiket === "Mesleki davranış kuralları")?.deger
+    ).toContain("5362 sayılı Esnaf ve Sanatkârlar Meslek Kuruluşları Kanunu");
   });
 
   it.each(["0", "false", "evet", "ETBIS"])(
@@ -171,6 +179,9 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     vi.stubEnv("NEXT_PUBLIC_VIXREX_MERSIS_ESBIS_NO", " 0340472476-001 ");
 
     expect(kepAdresi()).toBe("kep@vixrex.com");
+    expect(kunyeSatirlari().find((satir) => satir.etiket === "KEP adresi")?.deger).toBe(
+      "kep@vixrex.com"
+    );
     expect(yerSaglayiciBildirimi()).toBe(
       "5651 sayılı Kanun kapsamında Yer Sağlayıcı Bildirimi: 12345"
     );
@@ -182,7 +193,7 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     expect(ozet).toContain("Yer Sağlayıcı Bildirimi: 12345");
   });
 
-  it("Hakkımızda, İletişim, İşlem Rehberi ve Gizlilik sayfaları varsayılan durumda ETBİS yazmaz, ortam açılınca yazar", () => {
+  it("Hakkımızda, İletişim, İşlem Rehberi ve Gizlilik sayfaları varsayılan durumda ETBİS yazmaz, esnaf sicilini yazar, ortam açılınca ETBİS yazar", () => {
     const sayfalar = [
       () => renderToStaticMarkup(createElement(HakkimizdaPage)),
       () => renderToStaticMarkup(createElement(IletisimPage)),
@@ -191,8 +202,21 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     ];
     for (const html of sayfalar.map((uret) => uret())) {
       expect(html).toContain("0340472476");
+      expect(html).toContain("XPODIUM YOURS");
+      expect(html).toContain("920510");
+      expect(html).toContain("31590");
+      expect(html).toContain("İSTESOB");
+      expect(html.toLowerCase()).not.toContain("gerçek kişi ticari işletmesi");
       expect(html).not.toContain("ETBİS");
     }
+
+    const islemRehberiHtml = renderToStaticMarkup(createElement(IslemRehberiPage));
+    expect(islemRehberiHtml).toContain(
+      "Elektronik Ticaret Aracı Hizmet Sağlayıcı ve Elektronik Ticaret Hizmet Sağlayıcılar Hakkında Yönetmelik"
+    );
+    expect(islemRehberiHtml).not.toContain(
+      "Elektronik Ticarette Hizmet Sağlayıcı ve Aracı Hizmet Sağlayıcılar Hakkında Yönetmelik"
+    );
 
     vi.stubEnv("NEXT_PUBLIC_VIXREX_ETBIS_KAYITLI", "1");
     for (const html of sayfalar.map((uret) => uret())) {
@@ -200,7 +224,7 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
     }
   });
 
-  it("Gizlilik ve İşlem Rehberi 5651 m. 5/3 uyumlu 24 ay saklamayı yazar, eski 12 ay ifadesini taşımaz", () => {
+  it("Gizlilik ve İşlem Rehberi 5651 m. 5/3 uyumlu 24 ay saklamayı yazar, eski 12 ay ve kaldırılan randevu ifadelerini taşımaz", () => {
     const privacyHtml = renderToStaticMarkup(createElement(PrivacyPage));
     const islemRehberiHtml = renderToStaticMarkup(createElement(IslemRehberiPage));
 
@@ -210,19 +234,24 @@ describe("resmiKunye — resmî kayıtlar yalnız ortam değişkeniyle açılır
       expect(html).toContain("1 yıldan az ve 2 yıldan fazla olmamak üzere");
     }
     expect(privacyHtml).not.toContain(">12 ay<");
+    expect(privacyHtml).not.toContain("Randevu Al");
+    expect(privacyHtml).not.toContain("randevu takviminde");
   });
 
-  it("LegalTypePage terms künyesinde vergi numarasını korur ve B2B / rafta ayırtma sınırını İşlem Rehberi bağlantısıyla gösterir", async () => {
+  it("LegalTypePage terms künyesinde esnaf sicili ve vergi numarasını korur, kaldırılan randevu dilini taşımaz ve İşlem Rehberi bağlantısıyla gösterir", async () => {
     const varsayilanHtml = renderToStaticMarkup(
       await LegalTypePage({ params: Promise.resolve({ type: "terms" }) })
     );
 
     expect(varsayilanHtml).toContain("Resmî Künye ve 6563/5651 Yasal Bilgilendirme");
     expect(varsayilanHtml).toContain("Ümraniye Vergi Dairesi · 0340472476");
+    expect(varsayilanHtml).toContain("XPODIUM YOURS");
+    expect(varsayilanHtml).toContain("920510");
     expect(varsayilanHtml).toContain('href="/islem-rehberi"');
     expect(varsayilanHtml).toContain("Vitrinlerdeki");
     expect(varsayilanHtml).toContain("Rafta Ayırtma");
     expect(varsayilanHtml).not.toContain("2 Saatlik");
+    expect(varsayilanHtml).not.toContain("randevu formu");
     expect(varsayilanHtml).toContain("mesafeli satış");
     expect(varsayilanHtml).not.toContain("ETBİS");
 
@@ -642,7 +671,7 @@ describe("POST /api/owner-accept-legal — yasal onay iz kaydı", () => {
   });
 });
 
-describe("POST /api/owner-publish � yay�n trafik izi", () => {
+describe("POST /api/owner-publish — yayın trafik izi", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("OWNER_SESSION_SECRET", "k".repeat(32));
@@ -661,7 +690,7 @@ describe("POST /api/owner-publish � yay�n trafik izi", () => {
     vi.unstubAllEnvs();
   });
 
-  it("ba�ar�l� yay�ndan sonra canl� s�r�m� ve nihai slug'� audit_logs'a yazar", async () => {
+  it("başarılı yayından sonra canlı sürümü ve nihai slug'ı audit_logs'a yazar", async () => {
     mocks.cookieGet.mockImplementation((ad: string) =>
       ad === OWNER_SESSION_COOKIE ? { value: imzaliCerez() } : undefined
     );
