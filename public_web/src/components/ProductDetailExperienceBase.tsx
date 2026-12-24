@@ -8,7 +8,7 @@ import {
 } from "@/lib/productCardPresentation";
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import ProductCommercePanel from "@/components/ProductCommercePanel";
 import {
@@ -58,15 +58,23 @@ interface ProductDetailExperienceProps {
 export function whatsappWithVariantSelection(
   url: string | null,
   selectedVariantText: string,
+  selectedVariantId?: string | null,
 ): string | null {
-  if (!url || !selectedVariantText) return url;
+  if (!url || (!selectedVariantText && !selectedVariantId)) return url;
   try {
     const parsed = new URL(url);
-    const current = parsed.searchParams.get("text") || "";
-    parsed.searchParams.set(
-      "text",
-      `${current}${current ? "\n" : ""}Seçenek: ${selectedVariantText}`,
-    );
+    let current = parsed.searchParams.get("text") || "";
+    const temizVaryantId = String(selectedVariantId || "").trim();
+    if (temizVaryantId) {
+      current = current.replace(
+        /(Ürün:\s*https?:\/\/[^\s?]+)(?:\?variant=[^\s]*)?/,
+        `$1?variant=${encodeURIComponent(temizVaryantId)}`,
+      );
+    }
+    if (selectedVariantText) {
+      current = `${current}${current ? "\n" : ""}Seçenek: ${selectedVariantText}`;
+    }
+    parsed.searchParams.set("text", current);
     return parsed.toString();
   } catch {
     return url;
@@ -146,6 +154,15 @@ export default function ProductDetailExperience({
     [images, selectedVariant, metadata.lunaInvoice],
   );
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (variants.length <= 1 && window.location.search.includes("variant=")) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("variant");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [variants.length]);
+
   const selectOption = (key: string, value: string) => {
     const groupIndex = groupIndexByKey.get(key) ?? 0;
     if (
@@ -161,9 +178,23 @@ export default function ProductDetailExperience({
     ) {
       return;
     }
-    setSelectedOptions(nextSelectedVariantOptions(variants, selectedOptions, key, value));
+    const nextOpts = nextSelectedVariantOptions(variants, selectedOptions, key, value);
+    setSelectedOptions(nextOpts);
     setVariantWarningRequested(false);
     setImageIndex(0);
+    if (typeof window !== "undefined") {
+      const matched =
+        variants.length > 1
+          ? findMatchingVariant(product.variants, nextOpts, metadata.templateKey, metadata.lunaInvoice)
+          : null;
+      const url = new URL(window.location.href);
+      if (matched?.id) {
+        url.searchParams.set("variant", matched.id);
+      } else {
+        url.searchParams.delete("variant");
+      }
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
   };
 
   const isOptionAvailable = (key: string, value: string) => {
@@ -245,6 +276,7 @@ export default function ProductDetailExperience({
   const selectedWhatsappUrl = whatsappWithVariantSelection(
     whatsappUrl,
     selectedVariantText,
+    variants.length > 1 ? selectedVariant?.id ?? null : null,
   );
   const urunTamAdresi = buildSiteUrl(`/v/${encodeURIComponent(storeSlug)}/urun/${encodeURIComponent(productSlug)}`);
   const markaTemiz = String(product.brand || "").trim();

@@ -49,7 +49,7 @@ describe("Luna kartı kayıt ve görünüm aktarımı", () => {
     const bayt = await sharp({ create: { width: 100, height: 100, channels: 3, background: "blue" } }).jpeg().toBuffer();
     const upload = vi.fn(async () => ({ error: null }));
     const hazir = await kaynakGorselleriniHazirla({ slug: "store", kaynakSayfa: "https://firma.example/urun", adaylar: gorseller,
-      bagimliliklar: { resolveHost: async () => ["8.8.8.8"], fetcher: async () => new Response(new Uint8Array(bayt)) },
+      bagimliliklar: { resolveHost: async () => ["8.8.8.8"], fetcher: async () => new Response(new Uint8Array(bayt)), kararIstemcisi: { decisions: { create: async () => ({ answers: { gercek_urun_gorseli: { type: "noul", noul: 0.96 } } }) } } },
       admin: { storage: { from: () => ({ upload, getPublicUrl: () => ({ data: { publicUrl: "https://depo.example/foto.jpg" } }) }) } },
     });
     expect(upload).toHaveBeenCalledTimes(12);

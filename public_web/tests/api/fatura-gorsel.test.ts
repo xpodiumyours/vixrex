@@ -127,6 +127,7 @@ describe("kaynak görsellerini kendi depomuza alma", () => {
           [bos]: { govde: await duzRenk(1200, 1200) },
         }),
         resolveHost,
+        kararIstemcisi: { decisions: { create: async () => ({ answers: { gercek_urun_gorseli: { type: "noul", noul: 0.95 } } }) } } as UrunGorseliKararIstegi,
       },
     });
 
@@ -151,6 +152,7 @@ describe("kaynak görsellerini kendi depomuza alma", () => {
       bagimliliklar: {
         fetcher: fetcherIle({ [iyi]: { govde: await fotograf(1200, 1200) } }),
         resolveHost,
+        kararIstemcisi: { decisions: { create: async () => ({ answers: { gercek_urun_gorseli: { type: "noul", noul: 0.95 } } }) } } as UrunGorseliKararIstegi,
       },
     });
 
@@ -262,8 +264,10 @@ describe("Decisions logo kararı depoya yüklemeden önce eler", () => {
     expect(yuklenen).toHaveLength(1);
   });
 
-  it("karar istemcisi yokken mevcut akış aynen depoya yazar", async () => {
+  it("karar istemcisi ve Gemini anahtarı yokken fail-closed çalışır ve doğrulanmamış görseli depoya yazmaz", async () => {
     r2Kapat();
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GOOGLE_API_KEY", "");
     const urun = "https://firma.example/urun/ceket.jpg";
     const { admin, yuklenen } = depoSayaci();
 
@@ -278,9 +282,11 @@ describe("Decisions logo kararı depoya yüklemeden önce eler", () => {
       },
     });
 
-    expect(sonuc.gorseller).toHaveLength(1);
-    expect(sonuc.reddedilenler).toEqual([]);
-    expect(yuklenen).toHaveLength(1);
+    expect(sonuc.gorseller).toHaveLength(0);
+    expect(sonuc.reddedilenler).toEqual([
+      expect.objectContaining({ kaynakGorsel: urun, sebep: "logo-veya-yer-tutucu" }),
+    ]);
+    expect(yuklenen).toHaveLength(0);
   });
 });
 
@@ -461,7 +467,7 @@ describe("paylaşımlı R2 üretici görsel önbelleği", () => {
       slug: "magaza-b",
       kaynakSayfa: "https://firma.example/urun/202",
       adaylar: [jpgUrl, pngUrl],
-      bagimliliklar: { fetcher, resolveHost },
+      bagimliliklar: { fetcher, resolveHost, kararIstemcisi: { decisions: { create: async () => ({ answers: { gercek_urun_gorseli: { type: "noul", noul: 0.95 } } }) } } as UrunGorseliKararIstegi },
     });
 
     expect(sonuc.gorseller).toHaveLength(2);
@@ -583,7 +589,7 @@ describe("paylaşımlı R2 üretici görsel önbelleği", () => {
       slug: "deneme-preview",
       kaynakSayfa: "https://firma.example/urun/fallback-403",
       adaylar: [kaynakUrl],
-      bagimliliklar: { fetcher: olusturFetcher(), resolveHost },
+      bagimliliklar: { fetcher: olusturFetcher(), resolveHost, kararIstemcisi: { decisions: { create: async () => ({ answers: { gercek_urun_gorseli: { type: "noul", noul: 0.95 } } }) } } as UrunGorseliKararIstegi },
     });
 
     expect(previewSonuc.gorseller).toHaveLength(1);
@@ -598,7 +604,7 @@ describe("paylaşımlı R2 üretici görsel önbelleği", () => {
       slug: "deneme-prod",
       kaynakSayfa: "https://firma.example/urun/fallback-403",
       adaylar: [kaynakUrl],
-      bagimliliklar: { fetcher: olusturFetcher(), resolveHost },
+      bagimliliklar: { fetcher: olusturFetcher(), resolveHost, kararIstemcisi: { decisions: { create: async () => ({ answers: { gercek_urun_gorseli: { type: "noul", noul: 0.95 } } }) } } as UrunGorseliKararIstegi },
     });
 
     expect(prodSonuc.gorseller).toHaveLength(0);

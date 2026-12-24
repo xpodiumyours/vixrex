@@ -44,7 +44,7 @@ import {
 } from "../src/lib/productCardPresentation";
 import { ProductInfoBody } from "../src/components/ProductSurfaceShared";
 import ProductCommercePanel, { clampCartQuantity } from "../src/components/ProductCommercePanel";
-import ProductDetailExperienceBase from "../src/components/ProductDetailExperienceBase";
+import ProductDetailExperienceBase, { whatsappWithVariantSelection } from "../src/components/ProductDetailExperienceBase";
 import ProductQuickViewBase from "../src/components/ProductQuickViewBase";
 import ProductCatalog from "../src/app/v/[slug]/ProductCatalog";
 import {
@@ -935,5 +935,49 @@ describe("gerçek bileşen etkileşimi: zorunlu beden seçimi, adet clamp ve ça
     const alerts = driver.findAll((el) => el.props.role === "alert").map(elementText);
     expect(alerts.length).toBeGreaterThanOrEqual(2);
     expect(alerts.every((txt) => txt === "Lütfen seçenek belirleyin")).toBe(true);
+  });
+
+  it("tek varyantlı üründe hızlı önizleme ve WhatsApp bağlantısı ?variant= üretmez; çoklu varyantta seçili varyant ID ekler", () => {
+    const tekVaryantliUrun: RichProductItem = {
+      id: "urun-tek-v",
+      slug: "keten-mendil",
+      name: "Keten Mendil",
+      priceAmount: 350,
+      stockQuantity: 4,
+      variants: [{ id: "v-standart", options: { size: "Standart" }, stockQuantity: 4 }],
+      metadata: { schemaVersion: 1, itemKind: "physical", templateKey: "fashion" },
+    };
+
+    const tekDriver = createComponentDriver(ProductQuickViewBase, {
+      product: tekVaryantliUrun,
+      images: ["https://cdn.vixrex.com/p/mendil.webp"],
+      productUrl: "/v/ornek-butik/urun/keten-mendil",
+      storeName: "Örnek Butik",
+      storeSlug: "ornek-butik",
+      productSlug: "keten-mendil",
+      onClose: () => {},
+    });
+    const tekDetayLink = tekDriver.findAll(
+      (el) => el.type === "a" && String(el.props.href || "").includes("/urun/keten-mendil"),
+    )[0];
+    expect(tekDetayLink?.props.href).toBe("/v/ornek-butik/urun/keten-mendil");
+
+    const tekWa = whatsappWithVariantSelection(
+      "https://wa.me/905551112233?text=" +
+        encodeURIComponent("Merhaba\nÜrün: https://vixrex.com/v/ornek-butik/urun/keten-mendil"),
+      "Beden: Standart",
+      null,
+    );
+    expect(new URL(tekWa!).searchParams.get("text")).not.toContain("?variant=");
+
+    const cokluWa = whatsappWithVariantSelection(
+      "https://wa.me/905551112233?text=" +
+        encodeURIComponent("Merhaba\nÜrün: https://vixrex.com/v/ornek-butik/urun/keten-gomlek"),
+      "Beden: XL",
+      "v-xl",
+    );
+    expect(new URL(cokluWa!).searchParams.get("text")).toContain(
+      "Ürün: https://vixrex.com/v/ornek-butik/urun/keten-gomlek?variant=v-xl",
+    );
   });
 });

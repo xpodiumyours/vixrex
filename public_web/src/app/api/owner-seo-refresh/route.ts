@@ -260,7 +260,9 @@ export async function POST(request: NextRequest) {
           });
           if (gecerli) aboutValues = cozulen;
         }
-      } catch {}
+      } catch {
+        continue;
+      }
       continue;
     }
     if (anahtar === "faq_items") {

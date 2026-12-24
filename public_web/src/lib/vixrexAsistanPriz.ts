@@ -121,7 +121,7 @@ export function googleAsistanIstemcisiOlustur(
 ): GoogleGenAI {
   return new GoogleGenAI({
     apiKey: anahtar,
-    apiVersion: "v1beta",
+    apiVersion: "v1",
     httpOptions: {
       headers: {
         "Api-Revision": GEMINI_INTERACTIONS_REVIZYON,

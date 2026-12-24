@@ -106,7 +106,7 @@ const started = () =>
   m.fetch.mock.calls.filter(([input, init]) => {
     const url = String(input instanceof Request ? input.url : input);
     const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
-    return url.includes("/v1beta/interactions") && method === "POST";
+    return url.includes("/v1/interactions") && method === "POST";
   });
 
 async function gonderilenInteractionGovdesi(cagriIndex = 0): Promise<Record<string, unknown>> {

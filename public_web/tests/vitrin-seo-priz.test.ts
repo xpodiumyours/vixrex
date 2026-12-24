@@ -881,13 +881,13 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
           const method = (
             input instanceof Request ? input.method : (init?.method ?? "GET")
           ).toUpperCase();
-          if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+          if (method === "POST" && /\/v1\/interactions(?:\?|$)/.test(url)) {
             return new Response(
               JSON.stringify({ id: "int_butce_1", status: "in_progress" }),
               { status: 200, headers: { "content-type": "application/json" } },
             );
           }
-          if (method === "GET" && url.includes("/v1beta/interactions/int_butce_1")) {
+          if (method === "GET" && url.includes("/v1/interactions/int_butce_1")) {
             getSayisi += 1;
             return new Response(
               JSON.stringify({ id: "int_butce_1", status: "in_progress" }),
@@ -948,7 +948,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
           input instanceof Request ? input.method : (init?.method ?? "GET")
         ).toUpperCase();
 
-        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+        if (method === "POST" && /\/v1\/interactions(?:\?|$)/.test(url)) {
           adimlar.push("create");
           const ham =
             input instanceof Request
@@ -968,7 +968,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
 
         if (
           method === "GET" &&
-          url.includes("/v1beta/interactions/int_vitrin_seo_42")
+          url.includes("/v1/interactions/int_vitrin_seo_42")
         ) {
           adimlar.push("get");
           return new Response(
@@ -988,7 +988,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
 
         if (
           method === "DELETE" &&
-          url.includes("/v1beta/interactions/int_vitrin_seo_42")
+          url.includes("/v1/interactions/int_vitrin_seo_42")
         ) {
           adimlar.push("delete");
           return new Response(JSON.stringify({}), {
@@ -1557,7 +1557,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
           input instanceof Request ? input.method : (init?.method ?? "GET")
         ).toUpperCase();
 
-        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+        if (method === "POST" && /\/v1\/interactions(?:\?|$)/.test(url)) {
           const ham =
             input instanceof Request
               ? await input.clone().text()
@@ -1586,7 +1586,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
 
         if (
           method === "GET" &&
-          url.includes("/v1beta/interactions/int_ilk_tur_64")
+          url.includes("/v1/interactions/int_ilk_tur_64")
         ) {
           return new Response(
             JSON.stringify({
@@ -1605,7 +1605,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
 
         if (
           method === "GET" &&
-          url.includes("/v1beta/interactions/int_ikinci_tur_48")
+          url.includes("/v1/interactions/int_ikinci_tur_48")
         ) {
           return new Response(
             JSON.stringify({
@@ -1623,7 +1623,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
         }
 
         if (method === "DELETE") {
-          const eslesme = /\/v1beta\/interactions\/([^/?]+)/.exec(url);
+          const eslesme = /\/v1\/interactions\/([^/?]+)/.exec(url);
           if (eslesme?.[1]) {
             silinenIdler.push(eslesme[1]);
           }
@@ -1710,7 +1710,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
           input instanceof Request ? input.method : (init?.method ?? "GET")
         ).toUpperCase();
 
-        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+        if (method === "POST" && /\/v1\/interactions(?:\?|$)/.test(url)) {
           const ham =
             input instanceof Request
               ? await input.clone().text()
@@ -1813,7 +1813,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
         const method = (
           input instanceof Request ? input.method : (init?.method ?? "GET")
         ).toUpperCase();
-        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+        if (method === "POST" && /\/v1\/interactions(?:\?|$)/.test(url)) {
           const ham =
             input instanceof Request
               ? await input.clone().text()
@@ -1855,6 +1855,105 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     expect(baglamUrunIdleri[0]).toBe("urun-53");
     expect(db.products.find((u) => u.id === "urun-53")?.seo_title).toBe(
       "Kadıköy Raf Ürün 53 İçin Özel SEO Başlığı",
+    );
+  });
+
+  it("55 ürünlü mağazada seo_title dolu ama seo_description null olan 54. sıradaki ürün de 50 ürünlük AI kuyruğuna öncelikle girer", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+
+    const urunler: BellekUrun[] = Array.from({ length: 55 }, (_, idx) => {
+      const sira = idx + 1;
+      return {
+        id: `urun-${sira}`,
+        store_id: "store-kadikoy-1",
+        slug: `urun-${sira}-slug`,
+        name: `Kadıköy Mutfak Ürünü ${sira}`,
+        brand: "Paşabahçe",
+        description: "Ortak üretici ürün açıklaması.",
+        price_text: "100 TL",
+        currency: "TRY",
+        image_urls: ["https://cdn.vixrex.com/urun/genel-1.webp"],
+        seo_title: `Dolu SEO Başlığı Ürün ${sira} Kadıköy Mağaza`,
+        seo_description:
+          sira === 54
+            ? null
+            : `Dolu ürün açıklaması ${sira} Kadıköy mağaza rafında yerinde kontrol edilip hemen teslim alınabilir ürün bilgisi burada yer alır.`,
+        source_type: "invoice",
+        fatura_kanit: {},
+        is_active: true,
+        is_visible: true,
+        sort_order: sira,
+      };
+    });
+
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      draft: null,
+      articles: [],
+      products: urunler,
+    };
+
+    const gonderilenGovdeler: Array<Record<string, unknown>> = [];
+    const cikti = {
+      ...ornekGoogleSeoCiktisi(),
+      articles: [],
+      product_seo: [
+        {
+          product_id: "urun-54",
+          seo_title: "Kadıköy Raf Ürün 54 Paşabahçe | Anadolu Züccaciye",
+          seo_description:
+            "Kadıköy Anadolu Züccaciye mağaza rafındaki 54 numaralı Paşabahçe ürünü yerinde inceleyip 2 saat rafta ayırtabilirsiniz.",
+        },
+      ],
+    };
+
+    const sahteFetch: typeof fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST" && /\/v1\/interactions(?:\?|$)/.test(url)) {
+          const ham =
+            input instanceof Request
+              ? await input.clone().text()
+              : String(init?.body ?? "{}");
+          gonderilenGovdeler.push(JSON.parse(ham) as Record<string, unknown>);
+          return new Response(
+            JSON.stringify({
+              id: "int_55urun_desc_1",
+              status: "completed",
+              outputs: [{ type: "text", text: JSON.stringify(cikti) }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") {
+          return new Response("{}", { status: 200 });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc).not.toBeNull();
+    const ilkGirdi = gonderilenGovdeler[0]?.input as
+      | Array<{ text?: unknown }>
+      | undefined;
+    const ilkGirdiMetni = String(ilkGirdi?.[0]?.text ?? "");
+    const baglamPayload = JSON.parse(
+      ilkGirdiMetni.slice(ilkGirdiMetni.indexOf("{")),
+    ) as { urunler: Array<{ id: string }> };
+    const baglamUrunIdleri = baglamPayload.urunler.map((u) => u.id);
+    expect(baglamUrunIdleri).toHaveLength(50);
+    expect(baglamUrunIdleri[0]).toBe("urun-54");
+    expect(db.products.find((u) => u.id === "urun-54")?.seo_description).toContain(
+      "Kadıköy Anadolu Züccaciye",
     );
   });
 
@@ -1974,7 +2073,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
         const method = (
           input instanceof Request ? input.method : (init?.method ?? "GET")
         ).toUpperCase();
-        if (method === "POST" && /\/v1beta\/interactions(?:\?|$)/.test(url)) {
+        if (method === "POST" && /\/v1\/interactions(?:\?|$)/.test(url)) {
           createSayisi += 1;
           return new Response(
             JSON.stringify({

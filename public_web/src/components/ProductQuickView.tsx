@@ -5,7 +5,8 @@ import ProductQuickViewBase from "./ProductQuickViewBase";
 import { trackDirectionsClick } from "./TrackedContactLink";
 import { trackWhatsAppClick } from "./TrackedWhatsAppLink";
 import type { RichProductItem } from "@/lib/richProductItem";
-import type { ProductVariant } from "@/lib/productRichData";
+import { normalizeProductMetadata, type ProductVariant } from "@/lib/productRichData";
+import { productVariantsForTemplate } from "@/lib/productCardPresentation";
 
 interface ProductQuickViewProps {
   product: RichProductItem;
@@ -126,7 +127,9 @@ function ProductQuickViewSession({
     };
   }, []);
 
-  const detailUrl = selectedVariant?.id
+  const qvMeta = normalizeProductMetadata(product.metadata);
+  const qvVariants = productVariantsForTemplate(product.variants, qvMeta.templateKey, qvMeta.lunaInvoice);
+  const detailUrl = qvVariants.length > 1 && selectedVariant?.id
     ? `${productUrl}?variant=${encodeURIComponent(selectedVariant.id)}`
     : productUrl;
 

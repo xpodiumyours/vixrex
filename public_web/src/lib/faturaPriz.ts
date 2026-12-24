@@ -8,20 +8,9 @@ import {
   kural32NesneTemizle,
   kural32UrunKoduTemizle,
 } from "@/lib/faturaUrunHazirlama";
-import {
-  GEMINI_INTERACTIONS_REVIZYON,
-  faturaPrizAnahtari,
-  faturaPrizZamanSiniri,
-  faturaSiteHaritasiAktifMi,
-  faturaYedekAramaAktifMi,
-  geminiFaturaModeli,
-  geminiInteractionsAdresi,
-  geminiKararModeli,
-  geminiPrizAktifMi,
-  geminiPrizAnahtari,
-} from "@/lib/faturaPrizAyarlari";
+import { GEMINI_INTERACTIONS_REVIZYON, faturaPaidTierUygunMu, faturaPrizAnahtari, faturaPrizZamanSiniri, faturaSiteHaritasiAktifMi, faturaYedekAramaAktifMi, geminiFaturaModeli, geminiInteractionsAdresi, geminiKararModeli, geminiPrizAktifMi, geminiPrizAnahtari } from "@/lib/faturaPrizAyarlari";
 
-export { GEMINI_INTERACTIONS_REVIZYON, faturaPrizAnahtari, faturaPrizZamanSiniri, faturaSiteHaritasiAktifMi, faturaYedekAramaAktifMi, geminiFaturaModeli, geminiInteractionsAdresi, geminiKararModeli, geminiPrizAktifMi, geminiPrizAnahtari };
+export { GEMINI_INTERACTIONS_REVIZYON, faturaPaidTierUygunMu, faturaPrizAnahtari, faturaPrizZamanSiniri, faturaSiteHaritasiAktifMi, faturaYedekAramaAktifMi, geminiFaturaModeli, geminiInteractionsAdresi, geminiKararModeli, geminiPrizAktifMi, geminiPrizAnahtari };
 
 export const GOOGLE_ARAMA_SORGU_BIRIM_USD = 0.014;
 export const GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA = 5_000;
@@ -182,24 +171,26 @@ export interface UrunGorseliKararSonucu {
   atlandi?: boolean;
 }
 
+const DOGRULANAMADI_GORSEL_ACIKLAMASI = "Üretici görseli doğrulanamadığı için güvenlik gereği taslakta bırakıldı; kendi ürün fotoğrafınızı ekleyebilirsiniz.";
+
 export async function gercekUrunGorseliMiDogrula(girdi: UrunGorseliDogrulamaGirdisi): Promise<UrunGorseliKararSonucu> {
   const bayt = girdi.buffer ? Buffer.from(girdi.buffer) : Buffer.alloc(0);
   if (bayt.byteLength === 0) {
-    console.warn("[faturaPriz] Ürün görseli kararı atlandı: görsel baytı boş");
-    return { gecerli: true, atlandi: true };
+    console.warn("[faturaPriz] Ürün görseli doğrulanamadı: görsel baytı boş");
+    return { gecerli: false, neden: "dogrulama_hatasi", aciklama: DOGRULANAMADI_GORSEL_ACIKLAMASI };
   }
   let istemci = girdi.client;
   if (!istemci) {
     const anahtar = (girdi.apiKey ?? "").trim() || geminiPrizAnahtari();
     if (!anahtar) {
-      console.warn("[faturaPriz] Ürün görseli kararı atlandı: Gemini anahtarı yok");
-      return { gecerli: true, atlandi: true };
+      console.warn("[faturaPriz] Ürün görseli doğrulanamadı: Gemini anahtarı yok");
+      return { gecerli: false, neden: "dogrulama_hatasi", aciklama: DOGRULANAMADI_GORSEL_ACIKLAMASI };
     }
     istemci = new GoogleGenAI({ apiKey: anahtar, apiVersion: "v1beta" }) as UrunGorseliKararIstegi;
   }
   if (typeof istemci.decisions?.create !== "function") {
-    console.warn("[faturaPriz] Ürün görseli kararı atlandı: Decisions istemcisi yok");
-    return { gecerli: true, atlandi: true };
+    console.warn("[faturaPriz] Ürün görseli doğrulanamadı: Decisions istemcisi yok");
+    return { gecerli: false, neden: "dogrulama_hatasi", aciklama: DOGRULANAMADI_GORSEL_ACIKLAMASI };
   }
   const urunDetayi = [
     (girdi.urunAdi ?? "").trim() ? `Ürün adı: ${girdi.urunAdi!.trim()}` : "",
@@ -240,10 +231,10 @@ export async function gercekUrunGorseliMiDogrula(girdi: UrunGorseliDogrulamaGird
       return { gecerli: false, olasilik: cevap.noul, neden: "logo_veya_ikon", ...(secim ? { aciklama } : {}) };
     }
     console.warn("[faturaPriz] Ürün görseli doğrulanamadı: Decisions cevabı okunamadı");
-    return { gecerli: false, neden: "dogrulama_hatasi", aciklama: "Üretici görseli doğrulanamadığı için güvenlik gereği taslakta bırakıldı; kendi ürün fotoğrafınızı ekleyebilirsiniz." };
+    return { gecerli: false, neden: "dogrulama_hatasi", aciklama: DOGRULANAMADI_GORSEL_ACIKLAMASI };
   } catch (hata) {
     console.warn("[faturaPriz] Ürün görseli doğrulanamadı:", maskeliHataMesaji(hata));
-    return { gecerli: false, neden: "dogrulama_hatasi", aciklama: "Üretici görseli doğrulanamadığı için güvenlik gereği taslakta bırakıldı; kendi ürün fotoğrafınızı ekleyebilirsiniz." };
+    return { gecerli: false, neden: "dogrulama_hatasi", aciklama: DOGRULANAMADI_GORSEL_ACIKLAMASI };
   }
 }
 
@@ -618,7 +609,7 @@ const BASARISIZ_INTERACTION_DURUMLARI = new Set(["failed", "cancelled", "incompl
 function googleInteractionsIstemcisiOlustur(anahtar: string, fetcher?: typeof fetch): GoogleGenAI {
   return new GoogleGenAI({
     apiKey: anahtar,
-    apiVersion: "v1beta",
+    apiVersion: "v1",
     httpOptions: { headers: { "Api-Revision": GEMINI_INTERACTIONS_REVIZYON }, ...(fetcher ? { fetch: fetcher } : {}) },
   });
 }
@@ -651,7 +642,7 @@ async function interactionOlusturVeIdAl(
   etiket: string,
   fetcher?: typeof fetch,
 ): Promise<{ id: string; status: string }> {
-  const anahtar = geminiPrizAnahtari();
+  const anahtar = faturaPrizAnahtari();
   if (!anahtar) throw new Error("OKUYUCU_HAZIR_DEGIL");
   const istemci = googleInteractionsIstemcisiOlustur(anahtar, fetcher);
   let veri: Record<string, unknown> | null = null;
@@ -714,7 +705,7 @@ export async function googleFaturaContinuationDevamBaslat(
 export async function googleFaturaInteractionDurumOku(interactionId: string, fetcher?: typeof fetch): Promise<GoogleInteractionDurum> {
   const temizId = typeof interactionId === "string" ? interactionId.trim() : "";
   if (!temizId) return { durum: "failed", hata: "OKUYUCU_ISLEMI_TAMAMLANMADI" };
-  const anahtar = geminiPrizAnahtari();
+  const anahtar = faturaPrizAnahtari();
   if (!anahtar) throw new Error("OKUYUCU_HAZIR_DEGIL");
   const istemci = googleInteractionsIstemcisiOlustur(anahtar, fetcher);
   let veri: Record<string, unknown> | null = null;
@@ -755,15 +746,17 @@ export async function googleFaturaInteractionDurumOku(interactionId: string, fet
   };
 }
 
-export async function googleFaturaInteractionSil(interactionId: string, fetcher?: typeof fetch): Promise<void> {
+export async function googleFaturaInteractionSil(interactionId: string, fetcher?: typeof fetch): Promise<boolean> {
   const temizId = typeof interactionId === "string" ? interactionId.trim() : "";
   const anahtar = geminiPrizAnahtari();
-  if (!temizId || !anahtar) return;
+  if (!temizId || !anahtar) return false;
   try {
     const istemci = googleInteractionsIstemcisiOlustur(anahtar, fetcher);
     await istemci.interactions.delete(temizId, undefined, { timeout_ms: GEMINI_INTERACTION_SILME_ZAMAN_ASIMI_MS, retries: { strategy: "none" } });
-  } catch {
-    return;
+    return true;
+  } catch (hata) {
+    console.warn("[faturaPriz] Gemini interaction silinemedi:", maskeliHataMesaji(hata));
+    return false;
   }
 }
 const ADIM1_ALANLARI = ["row_id", "title", "brand", "model", "barcode", "variant", "size", "quantity", "unit", "unit_price", "category", "short_description", "official_domain", "reason"] as const;

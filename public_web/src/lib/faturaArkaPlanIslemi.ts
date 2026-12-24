@@ -2,7 +2,7 @@ import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EslesmisFaturaSatiri } from "@/lib/faturaEslestir";
 import {
-  faturaSiteHaritasiAktifMi, faturaYedekAramaAktifMi, geminiPrizAnahtari, googleFaturaAdim1InteractionBaslat, googleFaturaAdim1YanitiniAyristir,
+  faturaPrizAnahtari, faturaSiteHaritasiAktifMi, faturaYedekAramaAktifMi, googleFaturaAdim1InteractionBaslat, googleFaturaAdim1YanitiniAyristir,
   googleFaturaContinuationDevamBaslat, googleFaturaHaritaEslestirmeBaslat, googleFaturaHaritaEslestirmeDetayliAyristir,
   googleFaturaInteractionBaslat, googleFaturaInteractionDurumOku, googleFaturaInteractionSil,
   googleFaturaKullanimBirlestir, googleFaturaYanitiniAyristir, googleFaturaYedekAramaBaslat,
@@ -493,7 +493,7 @@ export async function faturayiArkaPlanaGonder(
   parmakIzi: string,
   goruntu: string | string[],
 ): Promise<string> {
-  if (!geminiPrizAnahtari()) throw new Error("OKUYUCU_HAZIR_DEGIL");
+  if (!faturaPrizAnahtari()) throw new Error("OKUYUCU_HAZIR_DEGIL");
 
   let acilanInteractionId: string | null = null;
   try {
@@ -702,6 +702,7 @@ export async function arkaPlanFaturaSonucunuAl(
         .eq("id", islemKimligi).eq("store_id", storeId).eq("discovery_state->>googleInteractionId", interactionId).eq("discovery_state->>gecisKiraBitis", String(kiraBitis));
       throw hata;
     }
+    const gecmisIdler = [...new Set([...oncekiIdler, interactionId].filter(Boolean))];
     const { data: casSatiri, error: casHatasi } = await admin.from("invoice_jobs")
       .update({
         discovery_state: {
@@ -709,7 +710,7 @@ export async function arkaPlanFaturaSonucunuAl(
           googleInteractionId: yeni.interactionId,
           googleInteractionStatus: yeni.status === "queued" ? "queued" : "in_progress",
           googleOncekiMetin: "", googleBirikmisKullanim: birikmisKullanim,
-          googleOncekiInteractionIdler: [...new Set([...oncekiIdler, interactionId])],
+          googleOncekiInteractionIdler: gecmisIdler,
           googleContinuationSayisi: 0,
         },
         updated_at: new Date().toISOString(),
@@ -718,7 +719,11 @@ export async function arkaPlanFaturaSonucunuAl(
       .eq("discovery_state->>googleInteractionId", interactionId)
       .eq("discovery_state->>gecisKiraBitis", String(kiraBitis))
       .select("id").maybeSingle();
-    if (casHatasi || !casSatiri?.id) await googleFaturaInteractionSil(yeni.interactionId);
+    if (casHatasi || !casSatiri?.id) {
+      await googleFaturaInteractionSil(yeni.interactionId);
+    } else if (gecmisIdler.length > 0) {
+      await Promise.all(gecmisIdler.map((silId) => googleFaturaInteractionSil(silId)));
+    }
     return bekleyenFaturaYaniti(islemKimligi, "okunuyor", beklemeSatirOzetiCikar(googleKartlariniSatirlaraCevir(onizlemeKartlari)));
   };
 

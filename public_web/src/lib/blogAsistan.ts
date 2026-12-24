@@ -636,7 +636,9 @@ export async function blogTaslagiUret(
           timeout_ms: INTERACTION_SILME_ZAMAN_SINIRI_MS,
           retries: { strategy: "none" },
         });
-      } catch {}
+      } catch (silmeHatasi) {
+        console.warn("[blogAsistan] interaction silinemedi:", maskeliAsistanHatasi(silmeHatasi));
+      }
     }
   }
 }

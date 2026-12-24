@@ -48,7 +48,7 @@ describe("Resmi @google/genai SDK fatura motoru", () => {
     );
 
     expect(sonuc).toEqual({ interactionId: "int_resmi_sdk_1", status: "in_progress" });
-    expect(yakalananUrl).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
+    expect(yakalananUrl).toBe("https://generativelanguage.googleapis.com/v1/interactions");
     expect(yakalananHeaders.get("x-goog-api-key")).toBe("unit-test-sdk-key");
     expect(yakalananHeaders.get("Api-Revision")).toBe(GEMINI_INTERACTIONS_REVIZYON);
     expect(yakalananGovde.background).toBe(true);
@@ -423,7 +423,7 @@ describe("Decisions API ile ürün görseli logo kararı", () => {
     expect(sonuc).toEqual({ gecerli: false, olasilik: 0.08, neden: "logo_veya_ikon" });
     expect(create).toHaveBeenCalledTimes(1);
     expect(yakalananlar[0]?.govde.api_version).toBe("v1beta");
-    expect(yakalananlar[0]?.govde.model).toBe("gemini-decision-1");
+    expect(yakalananlar[0]?.govde.model).toBe("gemini-decision-2");
     expect(yakalananlar[0]?.govde.questions.gercek_urun_gorseli.type).toBe("noul");
     expect(yakalananlar[0]?.govde.questions.gercek_urun_gorseli.instructions).toContain("HAYIR");
     expect(yakalananlar[0]?.govde.questions.gercek_urun_gorseli.instructions).toContain(
@@ -474,18 +474,47 @@ describe("Decisions API ile ürün görseli logo kararı", () => {
     expect(uyari).toHaveBeenCalled();
   });
 
-  it("anahtar hiç yoksa ağa çıkmadan console.warn basıp atlandığını bildirir", async () => {
+  it("anahtar hiç yoksa, istemci eksikse veya görsel baytı boşsa fail-closed davranıp görseli taslak kapısına bırakır", async () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     vi.stubEnv("GOOGLE_API_KEY", "");
     const uyari = vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-    const sonuc = await gercekUrunGorseliMiDogrula({
+    const anahtarsiz = await gercekUrunGorseliMiDogrula({
       buffer: Buffer.from("urun-baytlari"),
       mimeType: "image/jpeg",
     });
+    expect(anahtarsiz).toMatchObject({ gecerli: false, neden: "dogrulama_hatasi" });
 
-    expect(sonuc).toEqual({ gecerli: true, atlandi: true });
-    expect(uyari).toHaveBeenCalled();
+    const bosBayt = await gercekUrunGorseliMiDogrula({
+      buffer: Buffer.alloc(0),
+      mimeType: "image/jpeg",
+      apiKey: "unit-test-key",
+    });
+    expect(bosBayt).toMatchObject({ gecerli: false, neden: "dogrulama_hatasi" });
+
+    const istemcisiz = await gercekUrunGorseliMiDogrula({
+      buffer: Buffer.from("urun-baytlari"),
+      mimeType: "image/jpeg",
+      client: {} as UrunGorseliKararIstegi,
+    });
+    expect(istemcisiz).toMatchObject({ gecerli: false, neden: "dogrulama_hatasi" });
+    expect(uyari).toHaveBeenCalledTimes(3);
+  });
+
+  it("GEMINI_API_TIER=free ayarlandığında Paid Tier kalkanı fatura anahtarını kapatır ve veri gönderimini reddeder", async () => {
+    const { faturaPaidTierUygunMu, faturaPrizAnahtari } = await import("@/lib/faturaPrizAyarlari");
+    vi.stubEnv("GEMINI_API_KEY", "paid-kontrol-anahtari");
+    vi.stubEnv("GEMINI_API_TIER", "free");
+
+    expect(faturaPaidTierUygunMu()).toBe(false);
+    expect(faturaPrizAnahtari()).toBe("");
+    await expect(
+      googleFaturaInteractionBaslat("data:image/png;base64,iVBORw0KGgo="),
+    ).rejects.toThrow("OKUYUCU_HAZIR_DEGIL");
+
+    vi.stubEnv("GEMINI_API_TIER", "paid");
+    expect(faturaPaidTierUygunMu()).toBe(true);
+    expect(faturaPrizAnahtari()).toBe("paid-kontrol-anahtari");
   });
 
   it("beklenmedik cevap tipinde fail-closed davranır ve doğrulanamayan görseli taslakta bırakır", async () => {

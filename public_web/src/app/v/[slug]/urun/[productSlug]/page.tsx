@@ -277,6 +277,17 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
       ? product.priceAmount
       : Number(parseProductPriceAmount(product.price) || 0);
   const gorseller = getProductImages(product);
+  const magazaKapakSeti = new Set(
+    [store.logo_url, store.shelf_image_url]
+      .map((deger) => String(deger || "").trim())
+      .filter(Boolean),
+  );
+  const ozgunUrunGorseliVar = gorseller.some((url) => !magazaKapakSeti.has(String(url || "").trim()));
+  const faturaOrtakKaynagiMi =
+    product.source === "invoice" || normalizeProductMetadata(product.metadata).lunaInvoice === true;
+  const aiUrunSeoHazirMi =
+    !faturaOrtakKaynagiMi ||
+    (!seoDescriptionJenerik && Boolean(String(product.seoDescription || "").trim()));
   const altisiTamam = Boolean(
     String(store.name || "").trim() &&
       String(store.shelf_image_url || "").trim() &&
@@ -290,7 +301,8 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     !isTestOrDenemeStore(store) &&
     altisiTamam &&
     fiyatSayisi > 0 &&
-    gorseller.length > 0;
+    ozgunUrunGorseliVar &&
+    aiUrunSeoHazirMi;
 
   if (store.is_demo || !indekslenebilir) {
     return { ...sharedMeta, robots: { index: false, follow: true } };

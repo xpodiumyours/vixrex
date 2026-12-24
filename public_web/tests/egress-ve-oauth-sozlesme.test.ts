@@ -474,6 +474,81 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
     expect(missingMeta).toEqual({ robots: { index: false, follow: false } });
   });
 
+  it("ortak fatura ürünü vitrinSeoPriz AI özgün seo_description yazana kadar veya yalnız mağaza logosu taşırken noindex, follow kalır; AI sonrası index açılır ve canonical taban URL'dir", async () => {
+    createTableRouter((table) => {
+      if (table === "stores") return { singleData: SAMPLE_STORE };
+      if (table === "products") {
+        return {
+          singleData: {
+            ...SAMPLE_PRODUCT,
+            slug: "ortak-fatura-gomlek",
+            source_type: "invoice",
+            seo_title: null,
+            seo_description: null,
+          },
+        };
+      }
+      return { singleData: { name: "Giyim" } };
+    });
+
+    const aiOncesiMeta = await generateProductMetadata({
+      params: Promise.resolve({
+        slug: SAMPLE_STORE.slug,
+        productSlug: "ortak-fatura-gomlek",
+      }),
+    });
+    expect(aiOncesiMeta.robots).toEqual({ index: false, follow: true });
+    expect(aiOncesiMeta.alternates?.canonical).toBe(`/v/${SAMPLE_STORE.slug}/urun/ortak-fatura-gomlek`);
+
+    createTableRouter((table) => {
+      if (table === "stores") return { singleData: SAMPLE_STORE };
+      if (table === "products") {
+        return {
+          singleData: {
+            ...SAMPLE_PRODUCT,
+            slug: "ortak-fatura-gomlek-hazir",
+            source_type: "invoice",
+            seo_title: "VixMarka Keten Ceket Kadıköy | Örnek Butik",
+            seo_description:
+              "Kadıköy Örnek Butik mağaza rafındaki VixMarka keten ceketi yerinde inceleyip 2 saat rafta ayırtabilirsiniz.",
+          },
+        };
+      }
+      return { singleData: { name: "Giyim" } };
+    });
+
+    const aiSonrasiMeta = await generateProductMetadata({
+      params: Promise.resolve({
+        slug: SAMPLE_STORE.slug,
+        productSlug: "ortak-fatura-gomlek-hazir",
+      }),
+    });
+    expect(aiSonrasiMeta.robots).toEqual({ index: true, follow: true });
+
+    createTableRouter((table) => {
+      if (table === "stores") return { singleData: SAMPLE_STORE };
+      if (table === "products") {
+        return {
+          singleData: {
+            ...SAMPLE_PRODUCT,
+            slug: "logo-kopyasi-urun",
+            source_type: "manual",
+            image_urls: [SAMPLE_STORE.logo_url],
+          },
+        };
+      }
+      return { singleData: { name: "Giyim" } };
+    });
+
+    const logoKopyasiMeta = await generateProductMetadata({
+      params: Promise.resolve({
+        slug: SAMPLE_STORE.slug,
+        productSlug: "logo-kopyasi-urun",
+      }),
+    });
+    expect(logoKopyasiMeta.robots).toEqual({ index: false, follow: true });
+  });
+
   it("v/[slug]/yazilar BlogIndexPage select('*') kullanmaz, yazıları render eder ve boş listede notFound fırlatır", async () => {
     const selects = createTableRouter((table) => {
       if (table === "stores") {

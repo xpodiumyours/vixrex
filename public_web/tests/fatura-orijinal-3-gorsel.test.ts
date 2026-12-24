@@ -458,11 +458,28 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
       beden: "700 ml",
     };
 
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-decisions-key");
+    let gorselGetSayisi = 0;
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((async (input: RequestInfo | URL) => {
-      const u = String(input);
-      if (u === parametreliUrl) return new Response(new Uint8Array(hamBayt1), { status: 200 });
-      if (u === g2) return new Response(new Uint8Array(hamBayt2), { status: 200 });
-      if (u === g3) return new Response(new Uint8Array(hamBayt3), { status: 200 });
+      const u = input instanceof Request ? input.url : String(input);
+      if (u.includes("/v1beta/decisions")) {
+        return new Response(
+          JSON.stringify({ answers: { gercek_urun_gorseli: { type: "noul", noul: 0.97 } } }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (u === parametreliUrl) {
+        gorselGetSayisi += 1;
+        return new Response(new Uint8Array(hamBayt1), { status: 200 });
+      }
+      if (u === g2) {
+        gorselGetSayisi += 1;
+        return new Response(new Uint8Array(hamBayt2), { status: 200 });
+      }
+      if (u === g3) {
+        gorselGetSayisi += 1;
+        return new Response(new Uint8Array(hamBayt3), { status: 200 });
+      }
       return new Response("yok", { status: 404 });
     }) as typeof fetch);
 
@@ -473,7 +490,8 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
       satir: satirTam,
       sonTarih: Date.now() + 120_000,
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(gorselGetSayisi).toBe(3);
+    expect(fetchSpy).toHaveBeenCalledTimes(6);
     expect(tamSonuc.urunGorselleri).toHaveLength(3);
     expect(tamSonuc.gorselDurumu).toBe("depoda");
     expect("imageSurfaceColor" in girdiTam.metadata).toBe(false);
@@ -493,6 +511,7 @@ describe("Resmi ürün sayfası 1-3 orijinal görsel akışı ve zemin yaması y
           return new Response(new Uint8Array(hamBayt2), { status: 200 });
         },
         resolveHost,
+        kararIstemcisi: { decisions: { create: async () => ({ answers: { gercek_urun_gorseli: { type: "noul", noul: 0.97 } } }) } },
       },
     });
     expect(darHazir.gorseller).toHaveLength(1);

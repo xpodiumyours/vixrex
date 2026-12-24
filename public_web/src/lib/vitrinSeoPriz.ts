@@ -971,6 +971,26 @@ export async function vitrinGoogleSeoPriziniCalistir(
     .order("sort_order", { ascending: true })
     .limit(50);
 
+  const { data: hamEksikAciklamaNullUrunler } = await admin
+    .from("products")
+    .select(URUN_SECIM_SUTUNLARI)
+    .eq("store_id", temizStoreId)
+    .eq("is_active", true)
+    .eq("is_visible", true)
+    .is("seo_description", null)
+    .order("sort_order", { ascending: true })
+    .limit(50);
+
+  const { data: hamEksikAciklamaBosUrunler } = await admin
+    .from("products")
+    .select(URUN_SECIM_SUTUNLARI)
+    .eq("store_id", temizStoreId)
+    .eq("is_active", true)
+    .eq("is_visible", true)
+    .eq("seo_description", "")
+    .order("sort_order", { ascending: true })
+    .limit(50);
+
   const { data: hamUrunler, error: urunHatasi } = await admin
     .from("products")
     .select(URUN_SECIM_SUTUNLARI)
@@ -991,6 +1011,12 @@ export async function vitrinGoogleSeoPriziniCalistir(
       : []),
     ...(Array.isArray(hamEksikBosUrunler)
       ? (hamEksikBosUrunler as unknown as UrunSatiri[])
+      : []),
+    ...(Array.isArray(hamEksikAciklamaNullUrunler)
+      ? (hamEksikAciklamaNullUrunler as unknown as UrunSatiri[])
+      : []),
+    ...(Array.isArray(hamEksikAciklamaBosUrunler)
+      ? (hamEksikAciklamaBosUrunler as unknown as UrunSatiri[])
       : []),
     ...(hamUrunler as unknown as UrunSatiri[]),
   ]) {
@@ -1275,7 +1301,9 @@ export async function vitrinGoogleSeoPriziniCalistir(
           timeout_ms: INTERACTION_SILME_ZAMAN_SINIRI_MS,
           retries: { strategy: "none" },
         });
-      } catch {}
+      } catch (silmeHatasi) {
+        console.warn("[vitrinSeoPriz] interaction silinemedi:", maskeliAsistanHatasi(silmeHatasi));
+      }
     }
   }
 
@@ -1971,7 +1999,9 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
           .filter((u) => u.slug.length > 0 && u.name.length > 0),
       ).map((raf) => raf.markaSlug);
     }
-  } catch {}
+  } catch (markaHatasi) {
+    console.warn("[vitrinSeoPriz] marka rafi okunamadi:", maskeliAsistanHatasi(markaHatasi));
+  }
 
   vitrinOnbelleginiYenile(slug);
   try {
@@ -1997,7 +2027,9 @@ export async function vitrinYayinSonrasiSeoVeMerchantTetikle(
     revalidatePath("/llms-full.txt");
     revalidatePath("/feeds/merchant.xml");
     revalidatePath("/feeds/products.json");
-  } catch {}
+  } catch (onbellekHatasi) {
+    console.warn("[vitrinSeoPriz] yol yenileme uyarisi:", maskeliAsistanHatasi(onbellekHatasi));
+  }
   kesfetOnbelleginiYenile();
   const indexNowUrls = [
     `/v/${slug}`,
