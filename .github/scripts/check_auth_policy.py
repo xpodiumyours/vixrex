@@ -8,9 +8,11 @@ Kalıcı hesap = Google.
 
 from pathlib import Path
 import re
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 SCAN_ROOTS = (ROOT / "lib", ROOT / "public_web" / "src")
+CONFIG_TOML = ROOT / "supabase" / "config.toml"
 SUFFIXES = {".dart", ".ts", ".tsx", ".js", ".jsx"}
 
 FORBIDDEN = {
@@ -30,6 +32,11 @@ for root in SCAN_ROOTS:
         for label, pattern in FORBIDDEN.items():
             if pattern.search(text):
                 errors.append(f"{path.relative_to(ROOT)}: yasak şifre auth yolu: {label}")
+
+config_data = tomllib.loads(CONFIG_TOML.read_text(encoding="utf-8"))
+email_cfg = config_data.get("auth", {}).get("email", {})
+if email_cfg.get("enable_signup") is not False:
+    errors.append("supabase/config.toml: [auth.email] enable_signup = false olmalıdır")
 
 if errors:
     for error in errors:
