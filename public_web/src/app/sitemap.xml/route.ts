@@ -14,6 +14,7 @@ import {
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 import { getProductImages } from "@/lib/products";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { magazaOzelHakkimizdaDoluMu, magazaOzelSssDoluMu } from "@/lib/yerelKanit";
 
 export const revalidate = 3600;
 
@@ -80,7 +81,7 @@ async function _getSitemapData() {
     (from, to) =>
       supabase
         .from("stores")
-        .select("id, slug, name, updated_at, is_demo")
+        .select("id, slug, name, updated_at, is_demo, corporate_bio, about_values, faq_items")
         .eq("is_published", true)
         .eq("is_demo", false)
         .range(from, to),
@@ -148,7 +149,7 @@ function istenenSiteHaritasiSayfasi(request?: Request): number | null {
 export async function GET(request: Request) {
   try {
     const { stores, products, articles } = await getSitemapData();
-    const filteredStores = (stores || []).filter((s) => !isTestOrDenemeStore(s));
+    const filteredStores = (stores || []).filter((s) => (s as { is_demo?: boolean | null }).is_demo !== true && !isTestOrDenemeStore(s));
     const baseUrl = getSiteUrl();
     const statikSayfaLastMod = "2026-09-15";
     const statikSayfaLastModIso = `${statikSayfaLastMod}T00:00:00.000Z`;
@@ -273,20 +274,24 @@ export async function GET(request: Request) {
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`);
-        urlBloklari.push(`
+        if (magazaOzelHakkimizdaDoluMu(store as Record<string, unknown>)) {
+          urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}/v/${store.slug}/hakkimizda`)}</loc>
     <lastmod>${lastMod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>`);
-        urlBloklari.push(`
+        }
+        if (magazaOzelSssDoluMu(store as Record<string, unknown>)) {
+          urlBloklari.push(`
   <url>
     <loc>${escapeXml(`${baseUrl}/v/${store.slug}/sss`)}</loc>
     <lastmod>${lastMod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>`);
+        }
         const storeProducts = productsByStoreId.get(store.id) || [];
         for (const product of storeProducts) {
           const productLastMod = gecerliIsoTarih(product.updated_at, lastMod);

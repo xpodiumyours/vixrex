@@ -109,7 +109,7 @@ export async function GET() {
   try {
     const entries = new Map<string, string | undefined>();
     const ilceEntries = new Map<string, string | undefined>();
-    const markaEntries = new Map<string, string | undefined>();
+    const markaStats = new Map<string, { stores: Set<string>; products: number; lastmod?: string }>();
 
     const { gecerliVitrinler, productRows } = await getSitemapYerelData();
 
@@ -138,6 +138,8 @@ export async function GET() {
 
       for (const urun of storeProducts) {
         if (!urun.brand) continue;
+        const faturaKanitli = urun.source_type === "invoice" || Boolean(urun.fatura_kanit);
+        if (!faturaKanitli) continue;
         const markaSlug = turkceSeoSlug(urun.brand);
         if (!markaSlug || !izinliMarkaSluglari.has(markaSlug)) continue;
         const loc = buildSiteUrl(
@@ -148,20 +150,28 @@ export async function GET() {
           urun.updated_at,
         );
         entries.set(loc, guncelLastmod);
+
         const markaLoc = buildSiteUrl("/kesfet/yerel/marka/" + encodeURIComponent(markaSlug));
-        markaEntries.set(markaLoc, dahaYeniTarih(markaEntries.get(markaLoc), guncelLastmod));
+        const mStat = markaStats.get(markaLoc) ?? { stores: new Set<string>(), products: 0, lastmod: undefined };
+        mStat.stores.add(vitrin.id);
+        mStat.products += 1;
+        mStat.lastmod = dahaYeniTarih(mStat.lastmod, guncelLastmod);
+        markaStats.set(markaLoc, mStat);
+
         ilceLastmod = dahaYeniTarih(ilceLastmod, urun.updated_at);
       }
 
       ilceEntries.set(ilceLoc, dahaYeniTarih(ilceEntries.get(ilceLoc), ilceLastmod));
     }
 
+    for (const [loc, stat] of markaStats.entries()) {
+      if (stat.stores.size >= 2 || stat.products >= 2) {
+        entries.set(loc, stat.lastmod);
+      }
+    }
+
     if (ilceEntries.size > 0) {
       let rehberLastmod: string | undefined;
-      for (const [loc, lastmod] of markaEntries.entries()) {
-        entries.set(loc, lastmod);
-        rehberLastmod = dahaYeniTarih(rehberLastmod, lastmod);
-      }
       for (const [loc, lastmod] of ilceEntries.entries()) {
         entries.set(loc, lastmod);
         rehberLastmod = dahaYeniTarih(rehberLastmod, lastmod);

@@ -38,6 +38,7 @@ vi.mock("@/lib/siteUrl", () => ({
 
 import { combineUniqueAddressParts, normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import {
+  bicimlendirPerakendeFiyat,
   kurumsalRobotsMeta,
   urunAeoYanitModeliOlustur,
   urunSayfasiIndekslenebilirMi,
@@ -54,6 +55,7 @@ import StoreFaqPage, { generateMetadata as generateFaqMeta } from "@/app/v/[slug
 import MarkaDijitalItibarPage, {
   generateMetadata as generateMarkaMeta,
 } from "@/app/(site)/kesfet/yerel/marka/[markaSlug]/page";
+import { GET as sitemapYerelGet } from "@/app/sitemap-yerel.xml/route";
 
 const TAM_MAGAZA = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -157,8 +159,10 @@ describe("5 katmanlı kurumsal vitrin, sıfır kopya indeks kapısı ve üretici
     expect(vitrinSayfasiIndekslenebilirMi({ ...TAM_MAGAZA, address: "" })).toBe(false);
     expect(vitrinSayfasiIndekslenebilirMi({ ...TAM_MAGAZA, whatsapp: "123" })).toBe(false);
     expect(
-      vitrinSayfasiIndekslenebilirMi({ ...TAM_MAGAZA, shelf_image_url: null, logo_url: null }),
+      vitrinSayfasiIndekslenebilirMi({ ...TAM_MAGAZA, shelf_image_url: null }),
     ).toBe(false);
+    expect(bicimlendirPerakendeFiyat(4250, "TRY")).toBe("4.250,00 ₺");
+    expect(bicimlendirPerakendeFiyat(120, "EUR")).toBe("120,00 €");
 
     expect(urunSayfasiIndekslenebilirMi(TAM_MAGAZA, TAM_URUN)).toBe(true);
     expect(urunSayfasiIndekslenebilirMi({ ...TAM_MAGAZA, district_name: "" }, TAM_URUN)).toBe(
@@ -191,7 +195,7 @@ describe("5 katmanlı kurumsal vitrin, sıfır kopya indeks kapısı ve üretici
       "Nehir 24 Parça Yemek Takımı Kadıköy içinde hangi mağazada bulunur?",
     );
     expect(aeo.ilkSatirYanit).toContain("Kadıköy Porselen Evi");
-    expect(aeo.ilkSatirYanit).toContain("4.250 TL");
+    expect(aeo.ilkSatirYanit).toContain("4.250,00 ₺");
     expect(aeo.ikinciSatirYanit).toContain("Kargo ve online ödeme adımı olmadan");
     expect(aeo.ureticiKaynakAlanAdi).toBe("nehir.com.tr");
     expect(aeo.esnafUrunNotu).toBe("");
@@ -340,6 +344,19 @@ describe("5 katmanlı kurumsal vitrin, sıfır kopya indeks kapısı ve üretici
     const faqHtml = renderToStaticMarkup(await StoreFaqPage({ params }));
     expect(faqHtml).toContain("FAQPage");
     expect(faqHtml).toContain("Porselen takımları tek parça olarak mağazadan tamamlayabilir miyim?");
+
+    m.from.mockImplementation((table: string) => {
+      if (table === "stores")
+        return createChain({
+          data: { ...TAM_MAGAZA, corporate_bio: "", about_values: [], faq_items: [] },
+          error: null,
+        });
+      return createChain({ data: [], error: null });
+    });
+    const bosAboutMeta = await generateAboutMeta({ params });
+    expect(bosAboutMeta.robots).toEqual({ index: false, follow: true });
+    const bosFaqMeta = await generateFaqMeta({ params });
+    expect(bosFaqMeta.robots).toEqual({ index: false, follow: true });
   });
 
   it("üretici ve esnaf ortak dijital itibar sayfasını (/kesfet/yerel/marka/[markaSlug]) gerçek mağaza sayılarıyla üretir", async () => {
@@ -429,5 +446,96 @@ describe("5 katmanlı kurumsal vitrin, sıfır kopya indeks kapısı ve üretici
     await expect(
       MarkaDijitalItibarPage({ params: Promise.resolve({ markaSlug: "olmayan-marka" }) }),
     ).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("sitemap-yerel.xml tek mağaza ve tek ürünlü ince markaları dışlar, çoklu kapsamı ekler", async () => {
+    m.from.mockImplementation((table: string) => {
+      if (table === "stores") {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                range: async (from: number) => ({
+                  data:
+                    from === 0
+                      ? [
+                          {
+                            id: "s-1",
+                            slug: "kadikoy-porselen",
+                            name: "Kadıköy Porselen",
+                            district_name: "Kadıköy",
+                            is_demo: false,
+                            updated_at: "2026-12-20T10:00:00.000Z",
+                          },
+                          {
+                            id: "s-2",
+                            slug: "umraniye-porselen",
+                            name: "Ümraniye Porselen",
+                            district_name: "Ümraniye",
+                            is_demo: false,
+                            updated_at: "2026-12-21T10:00:00.000Z",
+                          },
+                        ]
+                      : [],
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          in: () => ({
+            eq: () => ({
+              eq: () => ({
+                range: async (from: number) => ({
+                  data:
+                    from === 0
+                      ? [
+                          {
+                            id: "p-1",
+                            store_id: "s-1",
+                            slug: "nehir-1",
+                            name: "Nehir 1",
+                            brand: "Nehir",
+                            source_type: "invoice",
+                            fatura_kanit: { ok: true },
+                            updated_at: "2026-12-22T10:00:00.000Z",
+                          },
+                          {
+                            id: "p-2",
+                            store_id: "s-2",
+                            slug: "nehir-2",
+                            name: "Nehir 2",
+                            brand: "Nehir",
+                            source_type: "invoice",
+                            fatura_kanit: { ok: true },
+                            updated_at: "2026-12-23T10:00:00.000Z",
+                          },
+                          {
+                            id: "p-3",
+                            store_id: "s-1",
+                            slug: "tekil-1",
+                            name: "Tekil 1",
+                            brand: "TekilMarka",
+                            source_type: "invoice",
+                            fatura_kanit: { ok: true },
+                            updated_at: "2026-12-23T10:00:00.000Z",
+                          },
+                        ]
+                      : [],
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    const xml = await (await sitemapYerelGet()).text();
+    expect(xml).toContain("/kesfet/yerel/marka/nehir");
+    expect(xml).not.toContain("/kesfet/yerel/marka/tekilmarka");
   });
 });

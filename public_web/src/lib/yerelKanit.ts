@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { combineUniqueAddressParts } from "@/lib/vitrinCopy";
 import { kural32GuvenliMetin, kural32TemizKonumMetni, resmiKaynakBilgisi } from "@/lib/productCardPresentation";
 import { parseProductPriceNumber } from "@/lib/productPrice";
-import { isLikelyUiScreenshotUrl } from "@/lib/products";
+import { isLikelyUiScreenshotUrl, safeParseJson } from "@/lib/products";
 import { normalizeProductMetadata, normalizeProductVariants } from "@/lib/productRichData";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { resolveWeekMap, toOpeningHoursLines } from "@/lib/workingHours";
 import { turkceSeoSlug } from "@/lib/otomatikYerelSeo";
+import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 
 export interface KurumsalMagazaKanitGirdisi {
   name?: string | null;
@@ -109,22 +110,41 @@ function gecerliPerakendeFiyatSayisi(urun: KurumsalUrunKanitGirdisi): number | n
     return null;
   }
   const cozulmus = parseProductPriceNumber(hamMetin);
-  if (!cozulmus) return null;
-  const sayisal = Number(cozulmus);
-  return Number.isFinite(sayisal) && sayisal > 0 ? sayisal : null;
+  return cozulmus !== null && cozulmus > 0 ? cozulmus : null;
+}
+
+export function bicimlendirPerakendeFiyat(tutar: number, currency?: string | null): string {
+  const kod = String(currency ?? "TRY").trim().toUpperCase();
+  const formatli = new Intl.NumberFormat("tr-TR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(tutar);
+  if (!kod || kod === "TRY" || kod === "TL" || kod === "₺") {
+    return `${formatli} ₺`;
+  }
+  if (kod === "EUR" || kod === "€") {
+    return `${formatli} €`;
+  }
+  if (kod === "USD" || kod === "$") {
+    return `${formatli} $`;
+  }
+  if (kod === "GBP" || kod === "£") {
+    return `${formatli} £`;
+  }
+  return `${formatli} ${kod}`;
 }
 
 export function vitrinZorunluAltiAdimTamamMi(magaza: KurumsalMagazaKanitGirdisi | null | undefined): boolean {
   if (!magaza) return false;
   const ad = temizMetin(magaza.name);
-  const kapakVeyaLogo = gecerliHttpGorselMi(magaza.shelf_image_url) || gecerliHttpGorselMi(magaza.logo_url);
+  const kapakGorseli = gecerliHttpGorselMi(magaza.shelf_image_url);
   const whatsappRakam = String(magaza.whatsapp ?? "").replace(/[^0-9]/g, "");
   const adres = temizKonum(magaza.address);
   const il = temizKonum(magaza.province_name);
   const ilce = temizKonum(magaza.district_name);
   return (
     ad.length >= 2 &&
-    kapakVeyaLogo &&
+    kapakGorseli &&
     whatsappRakam.length >= 10 &&
     adres.length >= 3 &&
     il.length >= 2 &&
@@ -136,6 +156,28 @@ export function vitrinSayfasiIndekslenebilirMi(magaza: KurumsalMagazaKanitGirdis
   if (!magaza || magaza.is_demo === true) return false;
   if (isTestOrDenemeStore({ slug: magaza.slug ?? null, name: magaza.name ?? null })) return false;
   return vitrinZorunluAltiAdimTamamMi(magaza);
+}
+
+export function magazaOzelHakkimizdaDoluMu(magaza: KurumsalMagazaKanitGirdisi | null | undefined): boolean {
+  if (!magaza) return false;
+  const bio = temizMetin(literalKacislariMetneDonustur(String(magaza.corporate_bio ?? "")));
+  if (bio.length >= 20) return true;
+  const degerler = safeParseJson<{ title?: unknown; description?: unknown }>(magaza.about_values);
+  return degerler.some(
+    (oge) =>
+      temizMetin(literalKacislariMetneDonustur(String(oge?.title ?? ""))).length >= 3 &&
+      temizMetin(literalKacislariMetneDonustur(String(oge?.description ?? ""))).length >= 5,
+  );
+}
+
+export function magazaOzelSssDoluMu(magaza: KurumsalMagazaKanitGirdisi | null | undefined): boolean {
+  if (!magaza) return false;
+  const sorular = safeParseJson<{ question?: unknown; answer?: unknown }>(magaza.faq_items);
+  return sorular.some(
+    (oge) =>
+      temizMetin(literalKacislariMetneDonustur(String(oge?.question ?? ""))).length >= 5 &&
+      temizMetin(literalKacislariMetneDonustur(String(oge?.answer ?? ""))).length >= 5,
+  );
 }
 
 export function urunSayfasiIndekslenebilirMi(
@@ -195,22 +237,6 @@ function varyantOzetiListesi(variants: unknown): string[] {
   return etiketler;
 }
 
-function magazaHakkimizdaDoluMu(magaza: KurumsalMagazaKanitGirdisi): boolean {
-  if (temizMetin(magaza.corporate_bio).length >= 20) return true;
-  if (temizMetin(magaza.description).length >= 20) return true;
-  if (Array.isArray(magaza.about_values) && magaza.about_values.length > 0) return true;
-  return false;
-}
-
-function magazaSssDoluMu(magaza: KurumsalMagazaKanitGirdisi): boolean {
-  if (!Array.isArray(magaza.faq_items)) return false;
-  return magaza.faq_items.some((oge) => {
-    if (!oge || typeof oge !== "object") return false;
-    const kayit = oge as { question?: unknown; answer?: unknown };
-    return temizMetin(kayit.question).length >= 5 && temizMetin(kayit.answer).length >= 5;
-  });
-}
-
 export function urunAeoYanitModeliOlustur(args: {
   magaza: KurumsalMagazaKanitGirdisi;
   urun: KurumsalUrunKanitGirdisi;
@@ -233,11 +259,8 @@ export function urunAeoYanitModeliOlustur(args: {
   const konumEtiketi = combineUniqueAddressParts(mahalle, ilce, il) || ilce || il || "";
 
   const sayisalFiyat = gecerliPerakendeFiyatSayisi(urun);
-  const paraBirimi = String(urun.currency ?? "TRY").trim().toUpperCase() === "USD" ? "USD" : "TL";
   const perakendeFiyat =
-    sayisalFiyat !== null
-      ? `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(sayisalFiyat)} ${paraBirimi}`
-      : "";
+    sayisalFiyat !== null ? bicimlendirPerakendeFiyat(sayisalFiyat, urun.currency) : "";
 
   const stoktaMi = stoktaDurumuCoz(urun.stockStatus, urun.stockQuantity);
   const stokDurumuEtiketi = stoktaMi ? "Mağaza rafında mevcut" : "Stok tükendi";
@@ -252,7 +275,9 @@ export function urunAeoYanitModeliOlustur(args: {
 
   const adresParantezi = acikAdres ? ` (${acikAdres})` : "";
   const fiyatIfadesi = perakendeFiyat ? ` ${perakendeFiyat} perakende raf fiyatıyla` : "";
-  const stokIfadesi = stoktaMi ? "fiziksel mağaza rafında sunulmaktadır." : "listelenmekte olup güncel stok için mağazayla iletişime geçilmelidir.";
+  const stokIfadesi = stoktaMi
+    ? "fiziksel mağaza rafında sunulmaktadır."
+    : "listelenmekte olup güncel stok için mağazayla iletişime geçilmelidir.";
 
   const ilkSatirYanit = konumEtiketi
     ? `${markaVeUrun}, ${konumEtiketi} bölgesindeki ${magazaAdi}${adresParantezi} mağazasında${fiyatIfadesi} ${stokIfadesi}`
@@ -282,13 +307,13 @@ export function urunAeoYanitModeliOlustur(args: {
       href: `/v/${magazaSlug}`,
       etiket: `${magazaAdi} Vitrini`,
     });
-    if (magazaHakkimizdaDoluMu(magaza)) {
+    if (magazaOzelHakkimizdaDoluMu(magaza) || Boolean(temizMetin(magaza.description))) {
       kurumsalBaglantilar.push({
         href: `/v/${magazaSlug}/hakkimizda`,
         etiket: "Hakkımızda ve Mağaza Konumu",
       });
     }
-    if (magazaSssDoluMu(magaza)) {
+    if (magazaOzelSssDoluMu(magaza)) {
       kurumsalBaglantilar.push({
         href: `/v/${magazaSlug}/sss`,
         etiket: "Mağaza Sıkça Sorulan Sorular",

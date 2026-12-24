@@ -133,14 +133,27 @@ async function _getProductData(slug: string, productSlug: string) {
       return null;
     }
 
-    const { data: cat } = productRow.category_id
-      ? await supabase
-          .from("product_categories")
-          .select("name")
-          .eq("id", productRow.category_id)
-          .maybeSingle<CategoryRow>()
-      : { data: null as CategoryRow | null };
-    const categoryName = cat?.name || "";
+    const [catRes, articlesRes] = await Promise.all([
+      productRow.category_id
+        ? supabase
+            .from("product_categories")
+            .select("name")
+            .eq("id", productRow.category_id)
+            .maybeSingle<CategoryRow>()
+        : Promise.resolve({ data: null as CategoryRow | null }),
+      (() => {
+        const yaziSorgu = supabase
+          .from("store_articles")
+          .select("id")
+          .eq("store_slug", store.slug)
+          .eq("status", "published");
+        return typeof (yaziSorgu as { limit?: unknown }).limit === "function"
+          ? yaziSorgu.limit(1)
+          : yaziSorgu;
+      })(),
+    ]);
+    const categoryName = catRes.data?.name || "";
+    const publishedArticleCount = Array.isArray(articlesRes.data) ? articlesRes.data.length : 0;
 
     const product: RichProductItem = {
       id: productRow.id,
@@ -185,6 +198,7 @@ async function _getProductData(slug: string, productSlug: string) {
       product,
       productSlug: productRow.slug,
       videoUploadDate: rawDates.updated_at || rawDates.created_at || null,
+      publishedArticleCount,
     };
   }
 
@@ -293,7 +307,7 @@ export default async function ProductDetailPage(props: PageProps) {
   const data = await getProductData(params.slug, params.productSlug);
   if (!data) notFound();
 
-  const { store, product, productSlug, videoUploadDate } = data;
+  const { store, product, productSlug, videoUploadDate, publishedArticleCount } = data;
   const metadata = normalizeProductMetadata(product.metadata);
   const isService = metadata.itemKind === "service";
   const siteUrl = getSiteUrl();
@@ -485,6 +499,7 @@ export default async function ProductDetailPage(props: PageProps) {
   const aeoYanit = urunAeoYanitModeliOlustur({
     magaza: store,
     urun: product,
+    yayindakiYaziSayisi: publishedArticleCount,
   });
   const speakableJsonLd = buildWebPageSpeakableJsonLd({
     pageUrl: publicUrl,
@@ -576,10 +591,10 @@ export default async function ProductDetailPage(props: PageProps) {
       <section
         id="urun-aeo-yanit"
         aria-label="Mağaza konum ve ürün yanıt özeti"
-        className="bg-[#050B1A] px-4 pb-10 pt-2 text-[#F7FBFF] sm:px-6"
+        className="bg-lp-bg-editor px-4 pb-10 pt-2 text-lp-text sm:px-6"
       >
-        <div className="mx-auto max-w-5xl rounded-3xl border border-[#294D88]/55 bg-[#0B1730] p-5 sm:p-7">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#57B7FF]">
+        <div className="mx-auto max-w-5xl rounded-3xl border border-lp-border/55 bg-lp-surface p-5 sm:p-7">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-lp-secondary">
             <span>Doğrudan Mağaza Satışı</span>
             <span>·</span>
             <span>{aeoYanit.stokDurumuEtiketi}</span>
@@ -597,38 +612,38 @@ export default async function ProductDetailPage(props: PageProps) {
             ) : null}
           </div>
 
-          <h2 className="mt-2 text-lg font-extrabold leading-snug text-[#F7FBFF] sm:text-xl">
+          <h2 className="mt-2 text-lg font-extrabold leading-snug text-lp-text sm:text-xl">
             {aeoYanit.soruBasligi}
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#D9E7FF]">{aeoYanit.ilkSatirYanit}</p>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#A9BBDA]">{aeoYanit.ikinciSatirYanit}</p>
+          <p className="mt-2 text-sm leading-relaxed text-lp-text-alt">{aeoYanit.ilkSatirYanit}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-lp-muted">{aeoYanit.ikinciSatirYanit}</p>
 
           {aeoYanit.esnafUrunNotu ? (
-            <div className="mt-4 rounded-2xl border border-[#294D88]/45 bg-[#050B1A]/65 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#57B7FF]">
+            <div className="mt-4 rounded-2xl border border-lp-border/45 bg-lp-bg-editor/65 p-4">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-lp-secondary">
                 Mağaza Ürün Notu
               </p>
-              <p className="mt-1 text-sm leading-relaxed text-[#D9E7FF]">{aeoYanit.esnafUrunNotu}</p>
+              <p className="mt-1 text-sm leading-relaxed text-lp-text-alt">{aeoYanit.esnafUrunNotu}</p>
             </div>
           ) : null}
 
-          <dl className="mt-4 grid gap-3 border-t border-[#294D88]/45 pt-4 text-xs sm:grid-cols-3">
+          <dl className="mt-4 grid gap-3 border-t border-lp-border/45 pt-4 text-xs sm:grid-cols-3">
             {aeoYanit.acikAdres ? (
               <div>
-                <dt className="font-bold text-[#A9BBDA]">Açık Mağaza Adresi</dt>
-                <dd className="mt-0.5 font-semibold text-[#F7FBFF]">{aeoYanit.acikAdres}</dd>
+                <dt className="font-bold text-lp-muted">Açık Mağaza Adresi</dt>
+                <dd className="mt-0.5 font-semibold text-lp-text">{aeoYanit.acikAdres}</dd>
               </div>
             ) : null}
             {aeoYanit.calismaSaatleriOzeti ? (
               <div>
-                <dt className="font-bold text-[#A9BBDA]">Ziyaret Saatleri</dt>
-                <dd className="mt-0.5 font-semibold text-[#F7FBFF]">{aeoYanit.calismaSaatleriOzeti}</dd>
+                <dt className="font-bold text-lp-muted">Ziyaret Saatleri</dt>
+                <dd className="mt-0.5 font-semibold text-lp-text">{aeoYanit.calismaSaatleriOzeti}</dd>
               </div>
             ) : null}
             {aeoYanit.varyantEtiketleri.length > 0 ? (
               <div>
-                <dt className="font-bold text-[#A9BBDA]">Seçenekler</dt>
-                <dd className="mt-0.5 font-semibold text-[#F7FBFF]">
+                <dt className="font-bold text-lp-muted">Seçenekler</dt>
+                <dd className="mt-0.5 font-semibold text-lp-text">
                   {aeoYanit.varyantEtiketleri.join(", ")}
                 </dd>
               </div>
@@ -638,13 +653,13 @@ export default async function ProductDetailPage(props: PageProps) {
           {aeoYanit.kurumsalBaglantilar.length > 0 ? (
             <nav
               aria-label="Mağaza kurumsal bağlantıları"
-              className="mt-4 flex flex-wrap gap-2 border-t border-[#294D88]/45 pt-4"
+              className="mt-4 flex flex-wrap gap-2 border-t border-lp-border/45 pt-4"
             >
               {aeoYanit.kurumsalBaglantilar.map((baglanti) => (
                 <Link
                   key={baglanti.href}
                   href={baglanti.href}
-                  className="rounded-xl border border-[#294D88]/70 bg-[#112448]/65 px-3.5 py-1.5 text-xs font-bold text-[#D9E7FF] transition hover:border-[#147DFF] hover:text-white"
+                  className="rounded-xl border border-lp-border/70 bg-lp-surface-soft/65 px-3.5 py-1.5 text-xs font-bold text-lp-text-alt transition hover:border-lp-primary hover:text-white"
                 >
                   {baglanti.etiket}
                 </Link>

@@ -83,18 +83,52 @@ type YerelDizinVerisi = {
   markalar: YerelMarkaDijitalItibarOzeti[];
 };
 
+const YEREL_DIZIN_SAYFA_BOYUTU = 1000;
+const YEREL_DIZIN_MAGAZA_DILIMI = 200;
+
+async function guvenliSayfaliSorgu<T>(
+  olustur: () => {
+    range?: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>;
+  } & PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<{ data: T[]; error: unknown }> {
+  const ilkSorgu = olustur();
+  if (typeof ilkSorgu.range !== "function") {
+    const tekSonuc = await ilkSorgu;
+    return { data: (tekSonuc.data || []) as T[], error: tekSonuc.error };
+  }
+  const toplam: T[] = [];
+  let baslangic = 0;
+  while (baslangic < 50000) {
+    const sorgu = baslangic === 0 ? ilkSorgu : olustur();
+    const bitis = baslangic + YEREL_DIZIN_SAYFA_BOYUTU - 1;
+    const { data, error } = await sorgu.range!(baslangic, bitis);
+    if (error) {
+      return { data: [], error };
+    }
+    const satirlar = (data || []) as T[];
+    toplam.push(...satirlar);
+    if (satirlar.length < YEREL_DIZIN_SAYFA_BOYUTU) {
+      break;
+    }
+    baslangic += YEREL_DIZIN_SAYFA_BOYUTU;
+  }
+  return { data: toplam, error: null };
+}
+
 async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
-  const { data: storeRows, error: storeError } = await supabase
-    .from("stores")
-    .select("id, slug, name, district_name, province_name, is_demo")
-    .eq("is_published", true)
-    .eq("is_demo", false);
+  const { data: storeRows, error: storeError } = await guvenliSayfaliSorgu<StoreRow>(() =>
+    supabase
+      .from("stores")
+      .select("id, slug, name, district_name, province_name, is_demo")
+      .eq("is_published", true)
+      .eq("is_demo", false),
+  );
 
   if (storeError) {
     return { baglantilar: [], ilceler: [], markalar: [] };
   }
 
-  const gecerliVitrinler = ((storeRows || []) as StoreRow[]).filter(
+  const gecerliVitrinler = storeRows.filter(
     (s) =>
       s.is_demo !== true &&
       !isTestOrDenemeStore(s) &&
@@ -106,15 +140,21 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
   }
 
   const storeIds = gecerliVitrinler.map((s) => s.id);
-  const { data: productRows, error: productError } = await supabase
-    .from("products")
-    .select("id, store_id, slug, name, brand, barcode, metadata, source_type, fatura_kanit")
-    .in("store_id", storeIds)
-    .eq("is_active", true)
-    .eq("is_visible", true);
-
-  if (productError) {
-    return { baglantilar: [], ilceler: [], markalar: [] };
+  const productRows: ProductRow[] = [];
+  for (let i = 0; i < storeIds.length; i += YEREL_DIZIN_MAGAZA_DILIMI) {
+    const dilim = storeIds.slice(i, i + YEREL_DIZIN_MAGAZA_DILIMI);
+    const { data: parcaSatirlari, error: productError } = await guvenliSayfaliSorgu<ProductRow>(() =>
+      supabase
+        .from("products")
+        .select("id, store_id, slug, name, brand, barcode, metadata, source_type, fatura_kanit")
+        .in("store_id", dilim)
+        .eq("is_active", true)
+        .eq("is_visible", true),
+    );
+    if (productError) {
+      return { baglantilar: [], ilceler: [], markalar: [] };
+    }
+    productRows.push(...parcaSatirlari);
   }
 
   const urunlerByStore = new Map<string, ProductRow[]>();

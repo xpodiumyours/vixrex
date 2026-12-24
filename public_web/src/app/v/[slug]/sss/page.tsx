@@ -12,7 +12,7 @@ import { normalizeExternalUrl, safeParseJson } from "@/lib/products";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { resolveWeekMap, formatWeekLines } from "@/lib/workingHours";
 import { buildFaqPageJsonLd, buildWebPageSpeakableJsonLd, type AeoFaqItem } from "@/lib/seoAeoFaq";
-import { kurumsalRobotsMeta, vitrinSayfasiIndekslenebilirMi } from "@/lib/yerelKanit";
+import { kurumsalRobotsMeta, magazaOzelSssDoluMu, vitrinSayfasiIndekslenebilirMi } from "@/lib/yerelKanit";
 
 export const revalidate = 900;
 
@@ -126,7 +126,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     : `${magazaAdi} Sıkça Sorulan Sorular - Vixrex`;
   const description = `${magazaAdi}${konum ? ` (${konum})` : ""} açık mağaza adresi, çalışma saatleri, 2 saat rafta ayırtma ve mağazada yerinde inceleme hakkında sıkça sorulan sorular.`;
   const canonicalPath = `/v/${store.slug}/sss`;
-  const indekslenebilir = vitrinSayfasiIndekslenebilirMi(store);
+  const indekslenebilir = vitrinSayfasiIndekslenebilirMi(store) && magazaOzelSssDoluMu(store);
 
   return {
     title,
@@ -200,7 +200,7 @@ export default async function StoreFaqPage(props: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(jsonLd) }}
       />
-      <div className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.16),transparent_36rem)] px-4 py-6 text-[#F7FBFF] sm:px-6 sm:py-8">
+      <div className="vixrex-koyu-yuzey min-h-screen bg-lp-bg-editor bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.16),transparent_36rem)] px-4 py-6 text-lp-text sm:px-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[820px] flex-col gap-6">
           <VitrinSubpageHeader
             storeName={magazaAdi}
@@ -211,19 +211,19 @@ export default async function StoreFaqPage(props: PageProps) {
             secondaryLabel="Vitrine Dön"
           />
 
-          <section className="space-y-4 rounded-3xl border border-[#294D88]/55 bg-[#0B1730] p-6 sm:p-8">
+          <section className="space-y-4 rounded-3xl border border-lp-border/55 bg-lp-surface p-6 sm:p-8">
             <header className="space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#57B7FF]">
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-lp-secondary">
                 Mağaza Ziyareti ve Rafta Ayırtma Rehberi
               </p>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#F7FBFF] sm:text-3xl">
+              <h1 className="text-2xl font-extrabold tracking-tight text-lp-text sm:text-3xl">
                 {magazaAdi} Sıkça Sorulan Sorular
               </h1>
             </header>
 
             <div
               id="magaza-sss-ozet"
-              className="rounded-2xl border border-[#147DFF]/35 bg-[#112448]/65 p-4 text-sm leading-relaxed text-[#D9E7FF]"
+              className="rounded-2xl border border-lp-primary/35 bg-lp-surface-soft/65 p-4 text-sm leading-relaxed text-lp-text-alt"
             >
               {acikAdres
                 ? `${magazaAdi} (${acikAdres}) mağazamızda tüm ürünler yerinde incelenerek teslim alınır; kargo veya online kasa bulunmaz ve stoktaki ürünler için 2 saat rafta ayırtma yapılabilir.`
@@ -234,29 +234,29 @@ export default async function StoreFaqPage(props: PageProps) {
               {faqItems.map((item, idx) => (
                 <article
                   key={`${idx}-${item.question.slice(0, 24)}`}
-                  className="rounded-2xl border border-[#294D88]/50 bg-[#050B1A]/75 p-5"
+                  className="rounded-2xl border border-lp-border/50 bg-lp-bg-editor/75 p-5"
                 >
-                  <h2 className="text-base font-extrabold leading-snug text-[#F7FBFF]">
+                  <h2 className="text-base font-extrabold leading-snug text-lp-text">
                     {item.question}
                   </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-[#D9E7FF]/90">{item.answer}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-lp-text-alt/90">{item.answer}</p>
                 </article>
               ))}
             </div>
 
             <nav
               aria-label="Mağaza bağlantıları"
-              className="flex flex-wrap gap-2.5 border-t border-[#294D88]/45 pt-5"
+              className="flex flex-wrap gap-2.5 border-t border-lp-border/45 pt-5"
             >
               <Link
                 href={`/v/${store.slug}`}
-                className="rounded-xl bg-[#147DFF] px-4 py-2 text-xs font-extrabold text-white transition hover:brightness-110"
+                className="rounded-xl bg-lp-primary px-4 py-2 text-xs font-extrabold text-white transition hover:brightness-110"
               >
                 Mağaza Ürünlerini İncele
               </Link>
               <Link
                 href={`/v/${store.slug}/hakkimizda`}
-                className="rounded-xl border border-[#294D88]/70 bg-[#112448]/60 px-4 py-2 text-xs font-extrabold text-[#F7FBFF] transition hover:border-[#147DFF]"
+                className="rounded-xl border border-lp-border/70 bg-lp-surface-soft/60 px-4 py-2 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
               >
                 Hakkımızda ve Konum
               </Link>
@@ -265,7 +265,7 @@ export default async function StoreFaqPage(props: PageProps) {
                   href={mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-xl border border-[#294D88]/70 bg-[#112448]/60 px-4 py-2 text-xs font-extrabold text-[#F7FBFF] transition hover:border-[#147DFF]"
+                  className="rounded-xl border border-lp-border/70 bg-lp-surface-soft/60 px-4 py-2 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
                 >
                   Google Haritalar Yol Tarifi
                 </a>

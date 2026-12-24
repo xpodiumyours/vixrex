@@ -15,7 +15,7 @@ import { resolveWeekMap, formatWeekLines, toOpeningHoursLines } from "@/lib/work
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { resolveBusinessCategory } from "@/lib/businessCategories";
 import { resolveStoreSchemaType } from "@/lib/productStructuredData";
-import { kurumsalRobotsMeta, vitrinSayfasiIndekslenebilirMi } from "@/lib/yerelKanit";
+import { kurumsalRobotsMeta, magazaOzelHakkimizdaDoluMu, vitrinSayfasiIndekslenebilirMi } from "@/lib/yerelKanit";
 
 export const revalidate = 900;
 
@@ -121,7 +121,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     `${magazaAdi}${konum ? ` (${konum})` : ""} kurumsal bilgileri, açık mağaza adresi, çalışma saatleri ve yerinde inceleme rehberi.`;
   const description = hamOzet.slice(0, 160);
   const canonicalPath = `/v/${store.slug}/hakkimizda`;
-  const indekslenebilir = vitrinSayfasiIndekslenebilirMi(store);
+  const indekslenebilir = vitrinSayfasiIndekslenebilirMi(store) && magazaOzelHakkimizdaDoluMu(store);
 
   return {
     title,
@@ -274,7 +274,7 @@ export default async function StoreAboutPage(props: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(jsonLd) }}
       />
-      <div className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.16),transparent_36rem)] px-4 py-6 text-[#F7FBFF] sm:px-6 sm:py-8">
+      <div className="vixrex-koyu-yuzey min-h-screen bg-lp-bg-editor bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.16),transparent_36rem)] px-4 py-6 text-lp-text sm:px-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[820px] flex-col gap-6">
           <VitrinSubpageHeader
             storeName={magazaAdi}
@@ -285,12 +285,12 @@ export default async function StoreAboutPage(props: PageProps) {
             secondaryLabel="Vitrine Dön"
           />
 
-          <article className="space-y-6 rounded-3xl border border-[#294D88]/55 bg-[#0B1730] p-6 sm:p-8">
+          <article className="space-y-6 rounded-3xl border border-lp-border/55 bg-lp-surface p-6 sm:p-8">
             <header className="space-y-2">
-              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#57B7FF]">
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-lp-secondary">
                 {kural32GuvenliMetin(store.about_kicker) || kategoriEtiketi}
               </p>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#F7FBFF] sm:text-3xl">
+              <h1 className="text-2xl font-extrabold tracking-tight text-lp-text sm:text-3xl">
                 {kural32GuvenliMetin(store.about_title) || `${magazaAdi} Hakkında`}
               </h1>
             </header>
@@ -298,15 +298,15 @@ export default async function StoreAboutPage(props: PageProps) {
             <section
               id="kurumsal-aeo-ozet"
               aria-label="Hızlı mağaza yanıtı"
-              className="rounded-2xl border border-[#147DFF]/35 bg-[#112448]/65 p-5"
+              className="rounded-2xl border border-lp-primary/35 bg-lp-surface-soft/65 p-5"
             >
-              <h2 className="text-base font-extrabold text-[#F7FBFF] sm:text-lg">{aeoSoru}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#D9E7FF]">{aeoSatir1}</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#A9BBDA]">{aeoSatir2}</p>
+              <h2 className="text-base font-extrabold text-lp-text sm:text-lg">{aeoSoru}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-lp-text-alt">{aeoSatir1}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-lp-muted">{aeoSatir2}</p>
             </section>
 
             {kapakGorsel ? (
-              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-[#294D88]/50 bg-[#050B1A]">
+              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-lp-border/50 bg-lp-bg-editor">
                 <Image
                   src={kapakGorsel}
                   alt={`${magazaAdi} mağaza görünümü`}
@@ -318,27 +318,27 @@ export default async function StoreAboutPage(props: PageProps) {
             ) : null}
 
             {bioParagraflar.length > 0 ? (
-              <div className="space-y-4 text-sm leading-relaxed text-[#D9E7FF] sm:text-base">
-                {bioParagraflar.map((paragraf) => (
-                  <p key={paragraf.slice(0, 32)}>{paragraf}</p>
+              <div className="space-y-4 text-sm leading-relaxed text-lp-text-alt sm:text-base">
+                {bioParagraflar.map((paragraf, idx) => (
+                  <p key={`bio-${idx}`}>{paragraf}</p>
                 ))}
               </div>
             ) : null}
 
             {degerler.length > 0 ? (
               <section className="space-y-3 pt-2">
-                <h2 className="text-lg font-extrabold text-[#F7FBFF]">Hizmet İlkelerimiz</h2>
+                <h2 className="text-lg font-extrabold text-lp-text">Hizmet İlkelerimiz</h2>
                 <div className="grid gap-3 sm:grid-cols-3">
                   {degerler.map((deger, index) => (
                     <div
                       key={deger.id}
-                      className="rounded-2xl border border-[#294D88]/50 bg-[#050B1A]/70 p-4"
+                      className="rounded-2xl border border-lp-border/50 bg-lp-bg-editor/70 p-4"
                     >
-                      <span className="text-xs font-extrabold text-[#57B7FF]">
+                      <span className="text-xs font-extrabold text-lp-secondary">
                         {String(index + 1).padStart(2, "0")}
                       </span>
-                      <h3 className="mt-1.5 text-sm font-bold text-[#F7FBFF]">{deger.title}</h3>
-                      <p className="mt-1 text-xs leading-relaxed text-[#A9BBDA]">
+                      <h3 className="mt-1.5 text-sm font-bold text-lp-text">{deger.title}</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-lp-muted">
                         {deger.description}
                       </p>
                     </div>
@@ -347,12 +347,12 @@ export default async function StoreAboutPage(props: PageProps) {
               </section>
             ) : null}
 
-            <section className="grid gap-4 border-t border-[#294D88]/45 pt-6 sm:grid-cols-2">
-              <div className="space-y-2 rounded-2xl border border-[#294D88]/45 bg-[#050B1A]/60 p-4">
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#57B7FF]">
+            <section className="grid gap-4 border-t border-lp-border/45 pt-6 sm:grid-cols-2">
+              <div className="space-y-2 rounded-2xl border border-lp-border/45 bg-lp-bg-editor/60 p-4">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-lp-secondary">
                   Açık Mağaza Adresi
                 </h2>
-                <p className="text-sm font-semibold leading-relaxed text-[#F7FBFF]">
+                <p className="text-sm font-semibold leading-relaxed text-lp-text">
                   {acikAdres || konumOzeti || "Adres bilgisi mağaza vitrininde yer almaktadır."}
                 </p>
                 <div className="flex flex-wrap gap-2 pt-2">
@@ -361,7 +361,7 @@ export default async function StoreAboutPage(props: PageProps) {
                       href={mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center rounded-xl bg-[#147DFF] px-3.5 py-2 text-xs font-extrabold text-white transition hover:brightness-110"
+                      className="inline-flex items-center rounded-xl bg-lp-primary px-3.5 py-2 text-xs font-extrabold text-white transition hover:brightness-110"
                     >
                       Google Haritalar Yol Tarifi
                     </a>
@@ -371,7 +371,7 @@ export default async function StoreAboutPage(props: PageProps) {
                       href={whatsappUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center rounded-xl border border-[#294D88] bg-[#112448] px-3.5 py-2 text-xs font-extrabold text-[#F7FBFF] transition hover:border-[#147DFF]"
+                      className="inline-flex items-center rounded-xl border border-lp-border bg-lp-surface-soft px-3.5 py-2 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
                     >
                       WhatsApp İletişim
                     </a>
@@ -379,21 +379,21 @@ export default async function StoreAboutPage(props: PageProps) {
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-2xl border border-[#294D88]/45 bg-[#050B1A]/60 p-4">
-                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#57B7FF]">
+              <div className="space-y-2 rounded-2xl border border-lp-border/45 bg-lp-bg-editor/60 p-4">
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-lp-secondary">
                   Çalışma Saatleri
                 </h2>
                 {calismaGunleri.length > 0 ? (
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                     {calismaGunleri.map((gun) => (
                       <div key={gun.day} className="contents">
-                        <dt className="font-semibold text-[#A9BBDA]">{gun.day}</dt>
-                        <dd className="text-right font-bold text-[#F7FBFF]">{gun.hours}</dd>
+                        <dt className="font-semibold text-lp-muted">{gun.day}</dt>
+                        <dd className="text-right font-bold text-lp-text">{gun.hours}</dd>
                       </div>
                     ))}
                   </dl>
                 ) : (
-                  <p className="text-xs leading-relaxed text-[#A9BBDA]">
+                  <p className="text-xs leading-relaxed text-lp-muted">
                     Güncel ziyaret saatleri için mağaza WhatsApp hattından teyit alabilirsiniz.
                   </p>
                 )}
@@ -401,8 +401,8 @@ export default async function StoreAboutPage(props: PageProps) {
             </section>
 
             {markaRafi.length > 0 ? (
-              <section className="space-y-3 border-t border-[#294D88]/45 pt-6">
-                <h2 className="text-base font-extrabold text-[#F7FBFF]">
+              <section className="space-y-3 border-t border-lp-border/45 pt-6">
+                <h2 className="text-base font-extrabold text-lp-text">
                   Mağaza Rafındaki Doğrulanmış Markalar
                 </h2>
                 <div className="flex flex-wrap gap-2">
@@ -414,7 +414,7 @@ export default async function StoreAboutPage(props: PageProps) {
                       <Link
                         key={marka.markaSlug}
                         href={href}
-                        className="rounded-full border border-[#294D88]/70 bg-[#112448]/70 px-3.5 py-1.5 text-xs font-bold text-[#D9E7FF] transition hover:border-[#147DFF] hover:text-white"
+                        className="rounded-full border border-lp-border/70 bg-lp-surface-soft/70 px-3.5 py-1.5 text-xs font-bold text-lp-text-alt transition hover:border-lp-primary hover:text-white"
                       >
                         {marka.marka} ({marka.urunSayisi})
                       </Link>
@@ -426,24 +426,24 @@ export default async function StoreAboutPage(props: PageProps) {
 
             <nav
               aria-label="Mağaza kurumsal sayfaları"
-              className="flex flex-wrap gap-2.5 border-t border-[#294D88]/45 pt-5"
+              className="flex flex-wrap gap-2.5 border-t border-lp-border/45 pt-5"
             >
               <Link
                 href={`/v/${store.slug}`}
-                className="rounded-xl border border-[#294D88]/70 bg-[#112448]/60 px-4 py-2 text-xs font-extrabold text-[#F7FBFF] transition hover:border-[#147DFF]"
+                className="rounded-xl border border-lp-border/70 bg-lp-surface-soft/60 px-4 py-2 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
               >
                 Ürün Kataloğu
               </Link>
               <Link
                 href={`/v/${store.slug}/sss`}
-                className="rounded-xl border border-[#294D88]/70 bg-[#112448]/60 px-4 py-2 text-xs font-extrabold text-[#F7FBFF] transition hover:border-[#147DFF]"
+                className="rounded-xl border border-lp-border/70 bg-lp-surface-soft/60 px-4 py-2 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
               >
                 Sıkça Sorulan Sorular
               </Link>
               {articleCount > 0 ? (
                 <Link
                   href={`/v/${store.slug}/yazilar`}
-                  className="rounded-xl border border-[#294D88]/70 bg-[#112448]/60 px-4 py-2 text-xs font-extrabold text-[#F7FBFF] transition hover:border-[#147DFF]"
+                  className="rounded-xl border border-lp-border/70 bg-lp-surface-soft/60 px-4 py-2 text-xs font-extrabold text-lp-text transition hover:border-lp-primary"
                 >
                   Mağaza Rehber Yazıları
                 </Link>
