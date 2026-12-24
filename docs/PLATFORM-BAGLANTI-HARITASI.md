@@ -1,6 +1,6 @@
 # Vixrex platform ve bağlantı navigasyonu (Tek Adres Canlı Harita)
 
-> **Güncel bağlantı envanteri (`2026-12-17`), salt okunur tespit.** Temel kod tabanı: `0e1bf1ae`. Bu belge canlı fatura işleminin veya canlı Gemini kotalarının çalışma kanıtı değildir; yalnız kodda doğrulanan bağlantıları ve kuralları gösterir. Kurucunun aktif sohbet talimatı bu belgedeki tüm sınırlardan üstündür ([AGENTS.md](../AGENTS.md)). Makinece okunabilir eşlikçi: [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json).
+> **Güncel bağlantı envanteri (`2026-12-24`), salt okunur tespit.** Temel kod tabanı: `968b061`. Bu belge canlı fatura işleminin veya canlı Gemini kotalarının çalışma kanıtı değildir; yalnız kodda doğrulanan bağlantıları ve kuralları gösterir. Kurucunun aktif sohbet talimatı bu belgedeki tüm sınırlardan üstündür ([AGENTS.md](../AGENTS.md)). Makinece okunabilir eşlikçi: [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json).
 
 ---
 

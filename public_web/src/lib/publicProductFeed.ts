@@ -9,6 +9,8 @@ import { getProductImages, isLikelyUiScreenshotUrl } from "@/lib/products";
 import { normalizeProductMetadata, normalizeProductVariants } from "@/lib/productRichData";
 import { normalizeGoogleGtin } from "@/lib/productStructuredData";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { combineUniqueAddressParts } from "@/lib/vitrinCopy";
+import { resolveBusinessCategory } from "@/lib/businessCategories";
 
 export const PUBLIC_PRODUCT_FEED_REVALIDATE = 3600;
 export const PUBLIC_PRODUCT_FEED_PAGE_SIZE = 2500;
@@ -23,6 +25,7 @@ interface FeedStoreRow {
   district_name: string | null;
   neighborhood_name: string | null;
   address: string | null;
+  kategori?: string | null;
   is_demo: boolean | null;
 }
 
@@ -40,9 +43,15 @@ interface FeedProductRow {
   image_urls: unknown;
   variants: unknown;
   metadata: unknown;
+  category_id?: string | null;
   description: string | null;
   is_active: boolean | null;
   is_visible: boolean | null;
+}
+
+interface FeedCategoryRow {
+  id: string;
+  name: string | null;
 }
 
 export interface PublicFeedItem {
@@ -181,16 +190,42 @@ function varyantSecenekleri(options: Record<string, string> | undefined): { colo
 }
 
 function acikAdresSatiri(store: FeedStoreRow): string | null {
-  const parcalar = [store.neighborhood_name, store.address, store.district_name, store.province_name]
-    .map((deger) => temizKonum(deger))
-    .filter((deger): deger is string => Boolean(deger));
-  const tekil = parcalar.filter((parca, idx) => idx === 0 || parca.toLocaleLowerCase("tr-TR") !== parcalar[idx - 1].toLocaleLowerCase("tr-TR"));
-  if (tekil.length === 0) return null;
-  const joined = tekil.join(", ");
+  const joined = combineUniqueAddressParts(
+    temizKonum(store.neighborhood_name),
+    temizKonum(store.address),
+    temizKonum(store.district_name),
+    temizKonum(store.province_name),
+  );
+  if (!joined) return null;
   return kural32GizliMetinMi(joined) ? null : joined;
 }
 
-export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProductRow[]): PublicFeedItem[] {
+function urunKategoriAdiCoz(
+  product: FeedProductRow,
+  store: FeedStoreRow,
+  metadata: ReturnType<typeof normalizeProductMetadata>,
+  categoryById?: ReadonlyMap<string, string>,
+): string | null {
+  const catId = String(product.category_id || "").trim();
+  if (catId && categoryById?.has(catId)) {
+    const ad = temizMetin(categoryById.get(catId));
+    if (ad) return ad;
+  }
+  for (const attr of metadata.attributes ?? []) {
+    const key = String(attr.key || "").trim().toLowerCase();
+    if ((key === "category" || key === "kategori") && typeof attr.value === "string") {
+      const ad = temizMetin(attr.value);
+      if (ad) return ad;
+    }
+  }
+  const cozulmusMagazaKategorisi = resolveBusinessCategory(String(store.kategori || ""));
+  if (cozulmusMagazaKategorisi && cozulmusMagazaKategorisi.id !== "diger") {
+    return cozulmusMagazaKategorisi.label;
+  }
+  return null;
+}
+
+export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProductRow[], categoryById?: ReadonlyMap<string, string>): PublicFeedItem[] {
   const storeById = new Map<string, FeedStoreRow>();
   for (const store of stores) {
     const slug = String(store.slug || "").trim();
@@ -214,6 +249,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
 
     const description = temizMetin(product.description) || title;
     const brand = temizMetin(product.brand) || null;
+    const resolvedCategory = urunKategoriAdiCoz(product, store, metadata, categoryById);
     const baseImages = guvenliGorseller(product.image_urls);
     const basePrice = gecerliFiyat(product.price_amount, product.currency);
     const mpn = temizMetin(metadata.identifiers?.mpn) || temizMetin(metadata.identifiers?.sku) || null;
@@ -247,7 +283,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
           imageUrl: variantImages[0],
           additionalImageUrls: variantImages.slice(1, 10),
           brand,
-          category: null,
+          category: resolvedCategory,
           priceAmount: variantPrice,
           currency: "TRY",
           formattedPrice: formatTry(variantPrice),
@@ -283,7 +319,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
       imageUrl: baseImages[0],
       additionalImageUrls: baseImages.slice(1, 10),
       brand,
-      category: null,
+      category: resolvedCategory,
       priceAmount: basePrice,
       currency: "TRY",
       formattedPrice: formatTry(basePrice),
@@ -317,12 +353,12 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
   return items.slice(0, PUBLIC_PRODUCT_FEED_MAX_ITEMS);
 }
 
-async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; products: FeedProductRow[] }> {
+async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; products: FeedProductRow[]; categoryById: Map<string, string> }> {
   const stores = await sayfaliOku<FeedStoreRow>(
     (from, to) =>
       supabase
         .from("stores")
-        .select("id, slug, name, province_name, district_name, neighborhood_name, address, is_demo")
+        .select("id, slug, name, province_name, district_name, neighborhood_name, address, kategori, is_demo")
         .eq("is_published", true)
         .eq("is_demo", false)
         .range(from, to),
@@ -333,7 +369,7 @@ async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; p
     (store) => store.is_demo !== true && !isTestOrDenemeStore(store) && Boolean(String(store.slug || "").trim()),
   );
   if (gecerliMagazalar.length === 0) {
-    return { stores: [], products: [] };
+    return { stores: [], products: [], categoryById: new Map() };
   }
 
   const storeIds = gecerliMagazalar.map((store) => store.id);
@@ -346,7 +382,7 @@ async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; p
       (from, to) =>
         supabase
           .from("products")
-          .select("id, store_id, slug, name, brand, barcode, price_amount, currency, stock_status, stock_quantity, image_urls, variants, metadata, description, is_active, is_visible")
+          .select("id, store_id, slug, name, brand, barcode, price_amount, currency, stock_status, stock_quantity, image_urls, variants, metadata, category_id, description, is_active, is_visible")
           .in("store_id", storeIdChunk)
           .eq("is_active", true)
           .eq("is_visible", true)
@@ -361,14 +397,35 @@ async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; p
     if (allProducts.length >= PUBLIC_PRODUCT_FEED_MAX_ITEMS) break;
   }
 
-  return { stores: gecerliMagazalar, products: allProducts };
+  const categoryById = new Map<string, string>();
+  for (let i = 0; i < storeIds.length; i += chunkSize) {
+    const storeIdChunk = storeIds.slice(i, i + chunkSize);
+    const categoryRows = await sayfaliOku<FeedCategoryRow>(
+      (from, to) =>
+        supabase
+          .from("product_categories")
+          .select("id, name")
+          .in("store_id", storeIdChunk)
+          .eq("is_active", true)
+          .range(from, to),
+      { hataEtiketi: "public-product-feed categories" },
+    );
+    for (const row of categoryRows) {
+      const ad = temizMetin(row.name);
+      if (row.id && ad) {
+        categoryById.set(row.id, ad);
+      }
+    }
+  }
+
+  return { stores: gecerliMagazalar, products: allProducts, categoryById };
 }
 
 export const getPublicProductFeedItems = () =>
   unstable_cache(
     async () => {
-      const { stores, products } = await _loadPublicProductFeedData();
-      return buildPublicFeedItems(stores, products);
+      const { stores, products, categoryById } = await _loadPublicProductFeedData();
+      return buildPublicFeedItems(stores, products, categoryById);
     },
     ["public-product-feed"],
     {

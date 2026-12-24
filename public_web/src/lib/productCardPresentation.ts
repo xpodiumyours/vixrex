@@ -828,7 +828,7 @@ function resmiKaynakDogrulanmisMi(verificationStatus?: string): boolean {
   ].includes(etiket);
 }
 
-function resmiKaynakBilgisi(
+export function resmiKaynakBilgisi(
   metadata: ReturnType<typeof normalizeProductMetadata>,
 ): ProductCardOfficialSource | null {
   if (metadata.itemKind === "service") return null;

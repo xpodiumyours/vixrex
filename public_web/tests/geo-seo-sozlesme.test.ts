@@ -898,11 +898,11 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).toContain("Mağaza");
       expect(meta.robots).toEqual({ index: true, follow: true });
       expect(html).toContain('"@type":"CollectionPage"');
-      expect(html).toContain('"availability":"https://schema.org/InStock"');
+      expect(html).toContain('"availability":"https://schema.org/InStoreOnly"');
       expect(html).toContain(
         '"availability":"https://schema.org/OutOfStock"',
       );
-      expect(html).not.toContain("https://schema.org/InStoreOnly");
+      expect(html).not.toContain("https://schema.org/InStock");
       expect(html).toContain('"@type":"PostalAddress"');
       expect(html).toContain("Mühürdar Cad. No: 42");
       expect(html).not.toContain("1234567890");

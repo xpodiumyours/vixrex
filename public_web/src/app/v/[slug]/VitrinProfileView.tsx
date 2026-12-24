@@ -794,6 +794,16 @@ export default function VitrinProfileView({
                   ))}
                 </div>
               )}
+              {!ownerMode && storeSlug ? (
+                <div className="mt-6">
+                  <Link
+                    href={`/v/${storeSlug}/hakkimizda`}
+                    className="inline-flex items-center text-sm font-semibold text-blue-400 hover:text-blue-300 transition"
+                  >
+                    Kurumsal Hakkımızda ve Mağaza Bilgileri →
+                  </Link>
+                </div>
+              ) : null}
             </div>
           </div>
         </section>
@@ -888,6 +898,14 @@ export default function VitrinProfileView({
                 <p className="text-sm text-slate-400 leading-relaxed">
                   Sipariş, stok ve mağaza ziyareti hakkında merak edilenler.
                 </p>
+                {!ownerMode && storeSlug ? (
+                  <Link
+                    href={`/v/${storeSlug}/sss`}
+                    className="mt-4 inline-flex items-center text-sm font-semibold text-blue-400 hover:text-blue-300 transition"
+                  >
+                    Tüm Sorular ve Yanıtlar →
+                  </Link>
+                ) : null}
               </div>
               <div className="space-y-3">
                 {visibleFaqItems.map((item, index) => (

@@ -108,6 +108,12 @@ export function ManufacturerSection() {
             Bayi Ağı Kurumsal İşbirliği →
           </Link>
           <Link
+            href="/kesfet/yerel"
+            className="inline-flex w-full items-center justify-center rounded-2xl border border-sky-400/35 bg-[#147DFF]/15 px-6 py-4 text-[14px] font-extrabold text-sky-200 transition-colors hover:border-sky-400 hover:text-white sm:w-auto"
+          >
+            Canlı Marka ve Mağaza Ağını İncele
+          </Link>
+          <Link
             href="/telif-bildirimi"
             className="inline-flex w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.04] px-6 py-4 text-[14px] font-extrabold text-lp-text-alt transition-colors hover:border-sky-400/40 hover:text-white sm:w-auto"
           >

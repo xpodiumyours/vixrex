@@ -369,8 +369,18 @@ export default async function YerelMarkaPage({ params }: Props) {
                       priceCurrency: oge.urun.currency?.trim() || "TRY",
                       price: String(fiyat),
                       availability: urunStoktaMi(oge.urun)
-                        ? "https://schema.org/InStock"
+                        ? "https://schema.org/InStoreOnly"
                         : "https://schema.org/OutOfStock",
+                      ...(urunStoktaMi(oge.urun)
+                        ? {
+                            availableDeliveryMethod: "http://purl.org/goodrelations/v1#OnSitePickup",
+                            hasMerchantReturnPolicy: {
+                              "@type": "MerchantReturnPolicy",
+                              applicableCountry: "TR",
+                              returnMethod: "https://schema.org/ReturnInStore",
+                            },
+                          }
+                        : {}),
                       availableAtOrFrom: {
                         "@type": "Store",
                         name: temizVitrinAdi,
@@ -431,6 +441,14 @@ export default async function YerelMarkaPage({ params }: Props) {
             Ürünleri dükkânda yerinde inceleyip teslim alabilir veya mağaza sayfasından
             mağazada yerinde incelemek üzere rafta ayırtabilirsiniz.
           </p>
+          <div className="mt-3">
+            <Link
+              href={`/kesfet/yerel/marka/${markaSlug}`}
+              className="inline-flex items-center text-[13px] font-black text-lp-primary hover:underline"
+            >
+              {veri.markaAdi} Türkiye Fiziksel Mağaza ve Dijital Görünürlük Karnesini Gör →
+            </Link>
+          </div>
         </aside>
 
         <section className="mt-10 space-y-8">

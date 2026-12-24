@@ -2,6 +2,9 @@ import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
+import { normalizeGoogleGtin } from "@/lib/productStructuredData";
+import { normalizeProductMetadata } from "@/lib/productRichData";
+import { resmiKaynakBilgisi } from "@/lib/productCardPresentation";
 
 export type YerelMarkaBaglantisi = {
   ilceAdi: string;
@@ -28,6 +31,31 @@ export type YerelIlceOzeti = {
   oneCikanMarkalar: YerelMarkaBaglantisi[];
 };
 
+export type YerelMarkaIlceDagilimi = {
+  ilceAdi: string;
+  ilceSlug: string;
+  ilAdi: string | null;
+  magazaSayisi: number;
+  urunSayisi: number;
+  href: string;
+  magazalar: YerelMagazaOzeti[];
+};
+
+export type YerelMarkaDijitalItibarOzeti = {
+  markaAdi: string;
+  markaSlug: string;
+  href: string;
+  ilSayisi: number;
+  ilceSayisi: number;
+  magazaSayisi: number;
+  urunSayisi: number;
+  gtinDogrulanmisUrunSayisi: number;
+  resmiKaynakAlanAdlari: string[];
+  resmiKaynakUrl: string | null;
+  iller: string[];
+  ilceDagilimi: YerelMarkaIlceDagilimi[];
+};
+
 type StoreRow = {
   id: string;
   slug: string | null;
@@ -43,6 +71,8 @@ type ProductRow = {
   slug: string;
   name: string;
   brand: string | null;
+  barcode?: string | null;
+  metadata?: unknown;
   source_type: string | null;
   fatura_kanit: unknown;
 };
@@ -50,6 +80,7 @@ type ProductRow = {
 type YerelDizinVerisi = {
   baglantilar: YerelMarkaBaglantisi[];
   ilceler: YerelIlceOzeti[];
+  markalar: YerelMarkaDijitalItibarOzeti[];
 };
 
 async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
@@ -60,7 +91,7 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
     .eq("is_demo", false);
 
   if (storeError) {
-    return { baglantilar: [], ilceler: [] };
+    return { baglantilar: [], ilceler: [], markalar: [] };
   }
 
   const gecerliVitrinler = ((storeRows || []) as StoreRow[]).filter(
@@ -71,19 +102,19 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
   );
 
   if (gecerliVitrinler.length === 0) {
-    return { baglantilar: [], ilceler: [] };
+    return { baglantilar: [], ilceler: [], markalar: [] };
   }
 
   const storeIds = gecerliVitrinler.map((s) => s.id);
   const { data: productRows, error: productError } = await supabase
     .from("products")
-    .select("id, store_id, slug, name, brand, source_type, fatura_kanit")
+    .select("id, store_id, slug, name, brand, barcode, metadata, source_type, fatura_kanit")
     .in("store_id", storeIds)
     .eq("is_active", true)
     .eq("is_visible", true);
 
   if (productError) {
-    return { baglantilar: [], ilceler: [] };
+    return { baglantilar: [], ilceler: [], markalar: [] };
   }
 
   const urunlerByStore = new Map<string, ProductRow[]>();
@@ -106,33 +137,63 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
     }
   >();
 
+  const markaHaritasi = new Map<
+    string,
+    {
+      markaAdi: string;
+      markaSlug: string;
+      iller: Set<string>;
+      ilceSluglari: Set<string>;
+      magazalar: Map<string, YerelMagazaOzeti>;
+      urunSayisi: number;
+      gtinDogrulanmisUrunSayisi: number;
+      resmiKaynakAlanAdlari: Set<string>;
+      resmiKaynakUrl: string | null;
+      ilceler: Map<
+        string,
+        {
+          ilceAdi: string;
+          ilceSlug: string;
+          ilAdi: string | null;
+          magazalar: Map<string, YerelMagazaOzeti>;
+          urunSayisi: number;
+        }
+      >;
+    }
+  >();
+
   for (const vitrin of gecerliVitrinler) {
     const ilceAdi = String(vitrin.district_name || "").trim();
     const ilceSlug = turkceSeoSlug(ilceAdi);
     if (!ilceAdi || !ilceSlug) continue;
+    const ilAdi = String(vitrin.province_name || "").trim() || null;
 
     const storeProducts = urunlerByStore.get(vitrin.id) || [];
     if (storeProducts.length === 0) continue;
 
     const izinliMarkalar = vitrinMarkaRafiniCikar(storeProducts);
     if (izinliMarkalar.length === 0) continue;
+    const izinliSlugKumesi = new Set(izinliMarkalar.map((m) => m.markaSlug));
 
     const ilceKaydi =
-      ilceHaritasi.get(ilceSlug) ??
-      {
+      ilceHaritasi.get(ilceSlug) ?? {
         ilceAdi,
         ilceSlug,
-        ilAdi: String(vitrin.province_name || "").trim() || null,
+        ilAdi,
         magazalar: new Map<string, YerelMagazaOzeti>(),
         markaSluglari: new Set<string>(),
         urunSayisi: 0,
       };
     const magazaSlug = String(vitrin.slug || "").trim();
-    if (magazaSlug) {
-      ilceKaydi.magazalar.set(magazaSlug, {
-        slug: magazaSlug,
-        name: String(vitrin.name || "").trim() || magazaSlug,
-      });
+    const magazaOzeti: YerelMagazaOzeti | null = magazaSlug
+      ? {
+          slug: magazaSlug,
+          name: String(vitrin.name || "").trim() || magazaSlug,
+        }
+      : null;
+
+    if (magazaOzeti) {
+      ilceKaydi.magazalar.set(magazaSlug, magazaOzeti);
     }
 
     for (const marka of izinliMarkalar) {
@@ -156,7 +217,63 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
       }
       ilceKaydi.markaSluglari.add(markaSlug);
       ilceKaydi.urunSayisi += marka.urunSayisi;
+
+      const markaKaydi =
+        markaHaritasi.get(markaSlug) ?? {
+          markaAdi,
+          markaSlug,
+          iller: new Set<string>(),
+          ilceSluglari: new Set<string>(),
+          magazalar: new Map<string, YerelMagazaOzeti>(),
+          urunSayisi: 0,
+          gtinDogrulanmisUrunSayisi: 0,
+          resmiKaynakAlanAdlari: new Set<string>(),
+          resmiKaynakUrl: null,
+          ilceler: new Map(),
+        };
+
+      if (ilAdi) markaKaydi.iller.add(ilAdi);
+      markaKaydi.ilceSluglari.add(ilceSlug);
+      if (magazaOzeti) markaKaydi.magazalar.set(magazaOzeti.slug, magazaOzeti);
+      markaKaydi.urunSayisi += marka.urunSayisi;
+
+      const markaIlce =
+        markaKaydi.ilceler.get(ilceSlug) ?? {
+          ilceAdi,
+          ilceSlug,
+          ilAdi,
+          magazalar: new Map<string, YerelMagazaOzeti>(),
+          urunSayisi: 0,
+        };
+      if (magazaOzeti) markaIlce.magazalar.set(magazaOzeti.slug, magazaOzeti);
+      markaIlce.urunSayisi += marka.urunSayisi;
+      markaKaydi.ilceler.set(ilceSlug, markaIlce);
+      markaHaritasi.set(markaSlug, markaKaydi);
     }
+
+    for (const urun of storeProducts) {
+      const mSlug = turkceSeoSlug(String(urun.brand || ""));
+      if (!mSlug || !izinliSlugKumesi.has(mSlug)) continue;
+      const faturaKanitli = urun.source_type === "invoice" || Boolean(urun.fatura_kanit);
+      if (!faturaKanitli) continue;
+      const markaKaydi = markaHaritasi.get(mSlug);
+      if (!markaKaydi) continue;
+      if (normalizeGoogleGtin(urun.barcode ?? null)) {
+        markaKaydi.gtinDogrulanmisUrunSayisi += 1;
+      }
+      const resmiKaynak = resmiKaynakBilgisi(normalizeProductMetadata(urun.metadata));
+      if (resmiKaynak) {
+        markaKaydi.resmiKaynakAlanAdlari.add(resmiKaynak.alanAdi);
+        if (!markaKaydi.resmiKaynakUrl) {
+          try {
+            markaKaydi.resmiKaynakUrl = new URL(resmiKaynak.url).origin;
+          } catch {
+            markaKaydi.resmiKaynakUrl = resmiKaynak.url;
+          }
+        }
+      }
+    }
+
     ilceHaritasi.set(ilceSlug, ilceKaydi);
   }
 
@@ -187,7 +304,45 @@ async function yerelDizinVerisiniOlustur(): Promise<YerelDizinVerisi> {
       return a.ilceAdi.localeCompare(b.ilceAdi, "tr");
     });
 
-  return { baglantilar, ilceler };
+  const markalar: YerelMarkaDijitalItibarOzeti[] = Array.from(markaHaritasi.values())
+    .map((marka) => ({
+      markaAdi: marka.markaAdi,
+      markaSlug: marka.markaSlug,
+      href: `/kesfet/yerel/marka/${marka.markaSlug}`,
+      ilSayisi: marka.iller.size,
+      ilceSayisi: marka.ilceSluglari.size,
+      magazaSayisi: marka.magazalar.size,
+      urunSayisi: marka.urunSayisi,
+      gtinDogrulanmisUrunSayisi: marka.gtinDogrulanmisUrunSayisi,
+      resmiKaynakAlanAdlari: Array.from(marka.resmiKaynakAlanAdlari).sort((a, b) =>
+        a.localeCompare(b, "tr"),
+      ),
+      resmiKaynakUrl: marka.resmiKaynakUrl,
+      iller: Array.from(marka.iller).sort((a, b) => a.localeCompare(b, "tr")),
+      ilceDagilimi: Array.from(marka.ilceler.values())
+        .map((ilce) => ({
+          ilceAdi: ilce.ilceAdi,
+          ilceSlug: ilce.ilceSlug,
+          ilAdi: ilce.ilAdi,
+          magazaSayisi: ilce.magazalar.size,
+          urunSayisi: ilce.urunSayisi,
+          href: `/kesfet/yerel/${ilce.ilceSlug}/${marka.markaSlug}`,
+          magazalar: Array.from(ilce.magazalar.values()).sort((a, b) =>
+            a.name.localeCompare(b.name, "tr"),
+          ),
+        }))
+        .sort((a, b) => {
+          if (b.urunSayisi !== a.urunSayisi) return b.urunSayisi - a.urunSayisi;
+          return a.ilceAdi.localeCompare(b.ilceAdi, "tr");
+        }),
+    }))
+    .sort((a, b) => {
+      if (b.magazaSayisi !== a.magazaSayisi) return b.magazaSayisi - a.magazaSayisi;
+      if (b.urunSayisi !== a.urunSayisi) return b.urunSayisi - a.urunSayisi;
+      return a.markaAdi.localeCompare(b.markaAdi, "tr");
+    });
+
+  return { baglantilar, ilceler, markalar };
 }
 
 const yerelDizinOnbellegi = unstable_cache(
@@ -207,6 +362,20 @@ export async function getAktifYerelMarkaBaglantilari(): Promise<YerelMarkaBaglan
 export async function getAktifYerelIlceOzetleri(): Promise<YerelIlceOzeti[]> {
   const veri = await yerelDizinOnbellegi();
   return veri.ilceler;
+}
+
+export async function getAktifMarkaDijitalItibarOzetleri(): Promise<YerelMarkaDijitalItibarOzeti[]> {
+  const veri = await yerelDizinOnbellegi();
+  return veri.markalar;
+}
+
+export async function getMarkaDijitalItibarOzeti(
+  markaSlug: string,
+): Promise<YerelMarkaDijitalItibarOzeti | null> {
+  const temiz = String(markaSlug || "").trim();
+  if (!temiz) return null;
+  const veri = await yerelDizinOnbellegi();
+  return veri.markalar.find((kayit) => kayit.markaSlug === temiz) ?? null;
 }
 
 export async function getYerelIlceOzeti(

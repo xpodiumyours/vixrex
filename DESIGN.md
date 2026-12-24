@@ -113,7 +113,7 @@ Aşağıdaki hataların herhangi biri görüldüğünde PR kabul edilmez ve canl
 6. **Geliştirici Jargonu ve Ham Kod Metni:** Arayüzde `Enlem/Boylam`, `in_stock`, `null`, `undefined`, ham İngilizce durum kodları veya tek ondalıklı fiyat (`54,6 TL`) bırakmak.
 7. **Kırık Modal ve Boş Küçük Resimler:** Sola taşan `×` butonu veya boş siyah thumbnail kareleri.
 8. **Kontrolsüz Gradyan / Beyaz Vitrin:** Koyu lacivert kimliği bozan beyaz vitrin zeminleri veya çok renkli neon efektler.
-9. **Eski Maket Kiremit Rengi ve Excel Geri Kutuları:** Vitrin alt sayfalarında (`/v/[slug]/yazilar*`, `/urun/*`, `/randevu*`) eski `#E8A87C` / `#f0d0b4` kiremit rengi, `#0c0d10` / `#15171c` / `#f4f1ea` sıcak kömür zemini, iki hücreli `< Tüm yazılar | Mağaza` kutuları ve ham İngilizce `STANDARD` / `NEWS` / `PROMOTION` yazı türü kodları kullanmak.
+9. **Eski Maket Kiremit Rengi ve Excel Geri Kutuları:** Vitrin alt sayfalarında (`/v/[slug]/yazilar*`, `/v/[slug]/hakkimizda`, `/v/[slug]/sss`, `/v/[slug]/urun/*`) eski `#E8A87C` / `#f0d0b4` kiremit rengi, `#0c0d10` / `#15171c` / `#f4f1ea` sıcak kömür zemini, iki hücreli `< Tüm yazılar | Mağaza` kutuları ve ham İngilizce `STANDARD` / `NEWS` / `PROMOTION` yazı türü kodları kullanmak.
 
 ---
 

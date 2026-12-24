@@ -192,12 +192,61 @@ export function getVitrinCopy(categoryId: string): CategoryCopy {
 }
 
 /** Görünen adres tekrarı (Mahallesi Mah.) — DB değiştirmez */
+function adresParcaAnahtari(parca: string): string {
+  return parca
+    .toLocaleLowerCase("tr-TR")
+    .replace(/\bmahallesi\b/gi, "mah")
+    .replace(/\bmah\./gi, "mah")
+    .replace(/\bmah\b/gi, "mah")
+    .replace(/[.,;:]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function combineUniqueAddressParts(...inputs: Array<string | null | undefined>): string | null {
+  const gorulen = new Set<string>();
+  const parcalar: string[] = [];
+  for (const hamGirdi of inputs) {
+    if (typeof hamGirdi !== "string" || !hamGirdi.trim()) continue;
+    const temizGirdi = hamGirdi
+      .replace(/\bMahallesi\s+Mah\.?\b/gi, "Mahallesi")
+      .replace(/\bMah\.?\s+Mahallesi\b/gi, "Mahallesi")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    for (const hamParca of temizGirdi.split(",")) {
+      const parca = hamParca.replace(/\s{2,}/g, " ").trim();
+      if (!parca) continue;
+      const anahtar = adresParcaAnahtari(parca);
+      if (!anahtar || gorulen.has(anahtar)) continue;
+      const ayniKokVar = Array.from(gorulen).some(
+        (mevcut) =>
+          mevcut === `${anahtar} mah` ||
+          `${mevcut} mah` === anahtar ||
+          (anahtar.endsWith(" mah") && mevcut.startsWith(`${anahtar} `)),
+      );
+      if (ayniKokVar) continue;
+      if (anahtar.includes(" mah ")) {
+        const mahalleKoku = anahtar.split(" mah ")[0]?.trim();
+        if (mahalleKoku) {
+          gorulen.add(mahalleKoku);
+          gorulen.add(`${mahalleKoku} mah`);
+          const silinecekIdx = parcalar.findIndex((p) => {
+            const k = adresParcaAnahtari(p);
+            return k === mahalleKoku || k === `${mahalleKoku} mah`;
+          });
+          if (silinecekIdx >= 0) {
+            parcalar.splice(silinecekIdx, 1);
+          }
+        }
+      }
+      gorulen.add(anahtar);
+      parcalar.push(parca);
+    }
+  }
+  return parcalar.length > 0 ? parcalar.join(", ") : null;
+}
+
 export function normalizeAddressDisplay(address: string | null | undefined): string | null {
   if (!address) return null;
-  const cleaned = address
-    .replace(/\bMahallesi\s+Mah\.?\b/gi, "Mahallesi")
-    .replace(/\bMah\.?\s+Mahallesi\b/gi, "Mahallesi")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-  return cleaned || null;
+  return combineUniqueAddressParts(address);
 }

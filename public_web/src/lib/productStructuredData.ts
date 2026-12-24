@@ -4,7 +4,9 @@ import {
   guvenliMapsUrl,
   kural32HassasAlanMi,
   kural32TemizKonumMetni,
+  resmiKaynakBilgisi,
 } from "./productCardPresentation";
+import { resolveBusinessCategory } from "./businessCategories";
 import { normalizeProductMetadata, normalizeProductVariants } from "./productRichData";
 import { parseProductPriceString } from "./productPrice";
 import { resolveWeekMap, toOpeningHoursLines } from "./workingHours";
@@ -230,6 +232,65 @@ export interface SellerLocation {
   telephone?: string | null;
   sameAs?: string[] | null;
   workingHours?: string | null;
+  kategori?: string | null;
+}
+
+export function resolveStoreSchemaType(kategori?: string | null): string {
+  const id = resolveBusinessCategory(String(kategori || ""))?.id ?? "";
+  switch (id) {
+    case "giyim":
+    case "butik":
+      return "ClothingStore";
+    case "gida":
+      return "GroceryStore";
+    case "kozmetik":
+      return "HealthAndBeautyBusiness";
+    case "dekorasyon":
+      return "HomeGoodsStore";
+    case "elektronik":
+      return "ElectronicsStore";
+    case "kirtasiye":
+      return "OfficeEquipmentStore";
+    default:
+      return "Store";
+  }
+}
+
+function ureticiKurumDugumu(brandName: string | null | undefined, metadataInput: unknown) {
+  const kaynak = resmiKaynakBilgisi(normalizeProductMetadata(metadataInput));
+  if (!kaynak) return undefined;
+  let originUrl = kaynak.url;
+  try {
+    originUrl = new URL(kaynak.url).origin;
+  } catch {
+    originUrl = kaynak.url;
+  }
+  const ad = String(brandName || kaynak.alanAdi || "").trim();
+  if (!ad) return undefined;
+  return {
+    "@type": "Organization",
+    name: ad,
+    url: originUrl,
+    sameAs: Array.from(new Set([originUrl, kaynak.url])),
+  };
+}
+
+function markaDugumu(brandName: string | null | undefined, metadataInput: unknown) {
+  const ad = String(brandName || "").trim();
+  if (!ad) return undefined;
+  const kaynak = resmiKaynakBilgisi(normalizeProductMetadata(metadataInput));
+  if (!kaynak) return { "@type": "Brand", name: ad };
+  let originUrl = kaynak.url;
+  try {
+    originUrl = new URL(kaynak.url).origin;
+  } catch {
+    originUrl = kaynak.url;
+  }
+  return {
+    "@type": "Brand",
+    name: ad,
+    url: originUrl,
+  };
 }
 
 export function buildLocalBusinessSeller(storeName: string, storeLocation?: SellerLocation) {
@@ -246,8 +307,9 @@ export function buildLocalBusinessSeller(storeName: string, storeLocation?: Sell
     : [];
   const latitude = storeLocation?.latitude;
   const longitude = storeLocation?.longitude;
+  const sellerType = storeLocation?.kategori ? resolveStoreSchemaType(storeLocation.kategori) : "LocalBusiness";
   return {
-    "@type": "LocalBusiness",
+    "@type": sellerType,
     ...(url ? { "@id": `${url}#store`, url } : {}),
     name: storeName,
     ...(branchCode ? { branchCode } : {}),
@@ -292,8 +354,9 @@ export function buildAvailableAtOrFrom(storeName: string, storeLocation?: Seller
   const sameAs = Array.isArray(storeLocation.sameAs)
     ? storeLocation.sameAs.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value))
     : [];
+  const storeType = storeLocation.kategori ? resolveStoreSchemaType(storeLocation.kategori) : "Store";
   return {
-    "@type": "Store",
+    "@type": storeType,
     ...(url ? { "@id": `${url}#store`, url } : {}),
     name: storeName,
     ...(branchCode ? { branchCode } : {}),
@@ -400,7 +463,10 @@ export function buildPhysicalProductStructuredData(args: {
       name: product.name,
       description,
       image: cleanImages,
-      brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+      brand: markaDugumu(product.brand, product.metadata),
+      ...(ureticiKurumDugumu(product.brand, product.metadata)
+        ? { manufacturer: ureticiKurumDugumu(product.brand, product.metadata) }
+        : {}),
       category: product.category || undefined,
       url: productUrl,
       "@type": "Product",
@@ -491,7 +557,10 @@ export function buildPhysicalProductStructuredData(args: {
     name: product.name,
     description,
     image: groupImages,
-    brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+    brand: markaDugumu(product.brand, product.metadata),
+    ...(ureticiKurumDugumu(product.brand, product.metadata)
+      ? { manufacturer: ureticiKurumDugumu(product.brand, product.metadata) }
+      : {}),
     category: product.category || undefined,
     url: productUrl,
     "@type": "ProductGroup",

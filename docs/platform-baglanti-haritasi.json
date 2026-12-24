@@ -1,14 +1,14 @@
 {
   "schema_version": 3,
   "document_type": "vixrex_platform_connection_navigation",
-  "observed_on": "2026-12-17",
+  "observed_on": "2026-12-24",
   "founder_instruction_supremacy": true,
   "evidence_base": {
     "repository": "xpodiumyours/vixrex",
     "branch": "main",
-    "commit": "0e1bf1ae",
-    "short_commit": "0e1bf1ae",
-    "live_deployment_commit": "0e1bf1ae"
+    "commit": "968b06132fbebc6408c82376945ea14e8619e80d",
+    "short_commit": "968b061",
+    "live_deployment_commit": "968b061"
   },
   "safety": {
     "repository_is_public": true,

@@ -19,8 +19,13 @@ import {
   parseProductPriceAmount,
   productStoktaMi,
   resolveProductYouTubeUrl,
+  resolveStoreSchemaType,
   type SellerLocation,
 } from "@/lib/productStructuredData";
+import Link from "next/link";
+import { buildWebPageSpeakableJsonLd } from "@/lib/seoAeoFaq";
+import { combineUniqueAddressParts } from "@/lib/vitrinCopy";
+import { kurumsalRobotsMeta, urunAeoYanitModeliOlustur, urunSayfasiIndekslenebilirMi } from "@/lib/yerelKanit";
 import { resolveWeekMap, toOpeningHoursLines } from "@/lib/workingHours";
 import {
   deterministikUrunSeoAciklamasi,
@@ -64,6 +69,10 @@ interface StoreRow {
   is_published?: boolean;
   is_demo?: boolean | null;
   product_storage_version?: number;
+  kategori?: string | null;
+  business_type?: string | null;
+  about_values?: unknown;
+  faq_items?: unknown;
 }
 
 interface ProductRow {
@@ -101,7 +110,7 @@ async function _getProductData(slug: string, productSlug: string) {
   const { data: store, error } = await supabase
     .from("stores")
     .select(
-      "id,slug,name,description,corporate_bio,whatsapp,phone,email,instagram,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,working_hours,is_published,is_demo,product_storage_version",
+      "id,slug,name,description,corporate_bio,whatsapp,phone,email,instagram,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,working_hours,is_published,is_demo,product_storage_version,kategori,business_type,about_values,faq_items",
     )
     .eq("slug", slug)
     .eq("is_published", true)
@@ -275,7 +284,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
   return {
     ...sharedMeta,
-    robots: { index: true, follow: true },
+    robots: kurumsalRobotsMeta(urunSayfasiIndekslenebilirMi(store, product)),
   };
 }
 
@@ -334,6 +343,7 @@ export default async function ProductDetailPage(props: PageProps) {
     telephone: storeTelephone,
     sameAs: storeSameAs.length > 0 ? storeSameAs : null,
     workingHours: store.working_hours ?? null,
+    kategori: store.kategori || store.business_type || null,
   };
   const sourceUrl = normalizeExternalUrl(product.sourcePermalink);
   const productImages = getProductImages(product);
@@ -427,7 +437,7 @@ export default async function ProductDetailPage(props: PageProps) {
     store.address || store.district_name || store.province_name
       ? {
           "@context": "https://schema.org",
-          "@type": "LocalBusiness",
+          "@type": resolveStoreSchemaType(store.kategori || store.business_type),
           "@id": `${buildSiteUrl(storeUrl)}#store`,
           name: store.name,
           branchCode: storeLocation.branchCode || undefined,
@@ -440,7 +450,7 @@ export default async function ProductDetailPage(props: PageProps) {
           image: store.logo_url || store.shelf_image_url || undefined,
           address: {
             "@type": "PostalAddress",
-            ...(store.address ? { streetAddress: store.address } : {}),
+            ...(combineUniqueAddressParts(store.neighborhood_name, store.address) ? { streetAddress: combineUniqueAddressParts(store.neighborhood_name, store.address)! } : {}),
             ...(store.district_name ? { addressLocality: store.district_name } : {}),
             ...(store.province_name ? { addressRegion: store.province_name } : {}),
             addressCountry: "TR",
@@ -472,6 +482,16 @@ export default async function ProductDetailPage(props: PageProps) {
     ],
   };
 
+  const aeoYanit = urunAeoYanitModeliOlustur({
+    magaza: store,
+    urun: product,
+  });
+  const speakableJsonLd = buildWebPageSpeakableJsonLd({
+    pageUrl: publicUrl,
+    name: product.name,
+    description: productDescription,
+    speakableCssSelectors: ["h1", "#urun-aeo-yanit"],
+  });
   const stoktaMi = productStoktaMi(product.stockStatus, product.stockQuantity);
   const ssrOzet = {
     urunAdi: kural32GuvenliMetin(product.name) || "Ürün",
@@ -499,6 +519,10 @@ export default async function ProductDetailPage(props: PageProps) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(breadcrumbJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(speakableJsonLd) }}
       />
       {storeJsonLd ? (
         <script
@@ -542,12 +566,93 @@ export default async function ProductDetailPage(props: PageProps) {
         whatsappUrl={whatsappUrl}
         instagramUrl={instagramUrl}
         sourceUrl={sourceUrl}
-        storeAddress={store.address || null}
+        storeAddress={combineUniqueAddressParts(store.neighborhood_name, store.address) || store.address || null}
         storeDistrictName={store.district_name || null}
         storeNeighborhoodName={store.neighborhood_name || null}
         storeProvinceName={store.province_name || null}
         storeMapsUrl={resolvedStoreMapsUrl}
       />
+
+      <section
+        id="urun-aeo-yanit"
+        aria-label="Mağaza konum ve ürün yanıt özeti"
+        className="bg-[#050B1A] px-4 pb-10 pt-2 text-[#F7FBFF] sm:px-6"
+      >
+        <div className="mx-auto max-w-5xl rounded-3xl border border-[#294D88]/55 bg-[#0B1730] p-5 sm:p-7">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#57B7FF]">
+            <span>Doğrudan Mağaza Satışı</span>
+            <span>·</span>
+            <span>{aeoYanit.stokDurumuEtiketi}</span>
+            {aeoYanit.magazaRafFotografiMi ? (
+              <>
+                <span>·</span>
+                <span>Mağaza Raf Görseli</span>
+              </>
+            ) : null}
+            {aeoYanit.ureticiKaynakAlanAdi ? (
+              <>
+                <span>·</span>
+                <span>Resmî Katalog: {aeoYanit.ureticiKaynakAlanAdi}</span>
+              </>
+            ) : null}
+          </div>
+
+          <h2 className="mt-2 text-lg font-extrabold leading-snug text-[#F7FBFF] sm:text-xl">
+            {aeoYanit.soruBasligi}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#D9E7FF]">{aeoYanit.ilkSatirYanit}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#A9BBDA]">{aeoYanit.ikinciSatirYanit}</p>
+
+          {aeoYanit.esnafUrunNotu ? (
+            <div className="mt-4 rounded-2xl border border-[#294D88]/45 bg-[#050B1A]/65 p-4">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#57B7FF]">
+                Mağaza Ürün Notu
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-[#D9E7FF]">{aeoYanit.esnafUrunNotu}</p>
+            </div>
+          ) : null}
+
+          <dl className="mt-4 grid gap-3 border-t border-[#294D88]/45 pt-4 text-xs sm:grid-cols-3">
+            {aeoYanit.acikAdres ? (
+              <div>
+                <dt className="font-bold text-[#A9BBDA]">Açık Mağaza Adresi</dt>
+                <dd className="mt-0.5 font-semibold text-[#F7FBFF]">{aeoYanit.acikAdres}</dd>
+              </div>
+            ) : null}
+            {aeoYanit.calismaSaatleriOzeti ? (
+              <div>
+                <dt className="font-bold text-[#A9BBDA]">Ziyaret Saatleri</dt>
+                <dd className="mt-0.5 font-semibold text-[#F7FBFF]">{aeoYanit.calismaSaatleriOzeti}</dd>
+              </div>
+            ) : null}
+            {aeoYanit.varyantEtiketleri.length > 0 ? (
+              <div>
+                <dt className="font-bold text-[#A9BBDA]">Seçenekler</dt>
+                <dd className="mt-0.5 font-semibold text-[#F7FBFF]">
+                  {aeoYanit.varyantEtiketleri.join(", ")}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+
+          {aeoYanit.kurumsalBaglantilar.length > 0 ? (
+            <nav
+              aria-label="Mağaza kurumsal bağlantıları"
+              className="mt-4 flex flex-wrap gap-2 border-t border-[#294D88]/45 pt-4"
+            >
+              {aeoYanit.kurumsalBaglantilar.map((baglanti) => (
+                <Link
+                  key={baglanti.href}
+                  href={baglanti.href}
+                  className="rounded-xl border border-[#294D88]/70 bg-[#112448]/65 px-3.5 py-1.5 text-xs font-bold text-[#D9E7FF] transition hover:border-[#147DFF] hover:text-white"
+                >
+                  {baglanti.etiket}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+        </div>
+      </section>
 
       {videoJsonLd ? (
         <section className="mx-auto max-w-5xl px-4 pb-8">

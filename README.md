@@ -36,11 +36,12 @@ okuduğu her yüzey `public_web`'te üretilir:
 | :--- | :--- |
 | `/` | Ana sayfa (tanıtım ve etkileşimli başlangıç asistanı) |
 | `/kesfet` | Yayındaki vitrinlerin dizini |
-| `/kesfet/:kategori` | **7 aktif kategori** sayfası (Giyim, Butik, Gıda, Dekorasyon [Ev & Yaşam / Züccaciye], Kafe / Lokanta, Kuaför, Teknik Servis; `shared/business_categories.json` içinde toplam 19 kanonik kategori şeması, adresler tireli: `kafe-lokanta`) |
+| `/kesfet/:kategori` | **7 aktif fiziksel perakende kategorisi** sayfası (Giyim, Butik, Gıda, Kozmetik, Dekorasyon, Elektronik, Kırtasiye; `shared/business_categories.json` kanonik şeması, adresler tireli) |
+| `/kesfet/yerel/marka/:marka` | Üretici ve esnaf ortak dijital itibar ve yerel mağaza bulunabilirlik sayfası |
 | `/kesfet/yerel/:ilce/:marka` | İlçe ve marka bazlı yerel esnaf stok sayfası |
 | `/v/:slug` | Vitrin (ve sahip modunda doğrudan Vitrin Düzenle yüzeyi) |
 | `/v/:slug/urun/:urunSlug` | Ürün detay sayfası ve `2 Saat Rafta Ayırt` / WhatsApp akışı |
-| `/v/:slug/yazilar/:yaziSlug` | Mağaza yerel rehber / duyuru yazısı |
+| `/v/:slug/hakkimizda`, `/v/:slug/sss`, `/v/:slug/yazilar/:yaziSlug` | Her işletmeye özel kurumsal Hakkımızda, Sıkça Sorulan Sorular ve yerel rehber sayfaları |
 | `/kvkk-basvuru-formu` | 2026 KVKK Madde 11 başvuru ekranı |
 | `/sitemap.xml`, `/sitemap-yerel.xml`, `/robots.txt`, `/llms.txt`, `/.well-known/assetlinks.json` | Arama motoru, yerel stok dizini, AI keşif ve Android App Links altyapısı |
 
@@ -90,13 +91,13 @@ sahiplenme hiç çalışmamıştı.
 - 🏪 **Dijital vitrin editörü** — işletme bilgileri, logo/kapak görselleri, sosyal medya bağlantıları, tema.
 - 💬 **Vixrex Asistan (tıkla-düzenle panel)** — herkese açık vitrin sayfasının üzerinde, sahip modunda açılan düzenleme paneli; ayrı bir form ekranı değildir.
 - 📍 **Tek tık nokta atışı konum** — elle il/ilçe listesi seçtirmeden, GPS koordinatından Vixrex sunucu vekili (`/api/location/reverse-geocode`, hız sınırlı ve önbellekli OSM Nominatim) üzerinden hem web hem Flutter'da açık sokak adresi çözümleme.
-- 🏷️ **Kiralık vitrin + premium abonelik** — aylık **1.295 TL** (`shared/fiyatlandirma.json`, ödeme **PayTR** üzerinden alınır ve her ödeme bitiş tarihine **+30 gün** ekler), perakende satıştan **%0 komisyon** alınır. Sıfırdan kurulan (organik) vitrin premium olmadan yayınlanabilir; kiralık şablon **14 gün** ücretsiz denenip süre bitiminde **3 gün** ek süre sonunda taslağa döner. Mobilde uygulama içi satın alma yoktur.
+- 🏷️ **Katmanlı Kurucu Esnaf Tarifesi (`shared/fiyatlandirma.json`)** — 14 gün kartsız başlangıç sonrasında veri silinmeden 10 ürünlük dijital kartvizit katmanına yumuşak geçiş; aktif paketler **Esnaf Vitrin (`1.990 TL/ay`)**, **Büyüyen Mağaza (`3.290 TL/ay`)** ve **Pro Mağaza (`5.490 TL/ay`)** olarak PayTR üzerinden **%0 satış komisyonuyla** çalışır. Kargo ve online ödeme kapsam dışıdır; hedef doğrudan mağazada sıcak satıştır.
 - 📸 **Fiş/Faturadan resmî fotoğraflı ürün kartı (`faturaPriz.ts`)** — fatura/irsaliye görseli veya PDF'den (en fazla 3 sayfa, 4 MB) doğrudan resmî `@google/genai` Interactions SDK ile markasız toptancı fişindeki ürün kodlarından bile üreticiyi çözüp resmî siteden 1–3 orijinal ürün fotoğrafını (`gemini-decision-1` görsel logo kalkanıyla doğrulayıp piksel/zemin müdahalesi olmadan) Cloudflare R2 (`cdn.vixrex.com`) üzerine alma; `max_output_tokens: 262144` Long Decode + resmî `continuation_token` (en fazla 8 tur), kök model beden birleştirme (`#960`), `>=10` satırda 12'li paralel sıfır-kayıplı taslak kuyruğu (`#969`) ve 4 sütunlu Kural 32 ticari sır kalkanı (alış fiyatı esnaf ekranında açık, müşteri vitrininde ve Google Merchant akışında gizli).
 - ✨ **Yayın Sonrası Sıfır-Şablon Otomatik Vitrin SEO, SSS & Uzman Rehber Prizi (`vitrinSeoPriz.ts` + `blogAsistan.ts`)** — 6 zorunlu sahiplik alanı (`isletmeAdi`, `kapakGorseli`, `whatsapp`, `adres`, `il`, `ilce`) tamamlanıp yayınlanan gerçek vitrinlerde arka planda (`after()`) `@google/genai` Interactions (`$0` web araması, ilçe tekrar-yasağı ve `previous_interaction_id` düzeltme turuyla) üzerinden mağaza rozeti, Google özeti, Hakkımızda, 4 yerel SSS (`FAQPage` JSON-LD), yerel rehber yazısı (`store_articles`) ve ürün Google başlıklarının otomatik üretilmesi; faturasız `"Vitrinimi Ürünlerime Göre Yenile"` (`/api/owner-seo-refresh`, `3/24s` kota, `store_working_drafts`) ile yenileme ve herkese açık `v/[slug]` saf ISR (`300 sn`) ile `/sahip-vitrin/[slug]` ayrımı (`#969`).
 - 🏷️ **İlçe + Marka Yerel Keşfet Ağı & Tek-Tık Google Ürün Rafı** — vitrinde `Marka Rafı`, `/kesfet/yerel/:ilce/:marka` sayfaları, `/sitemap-yerel.xml`, `Google Merchant API v1` (`VIXREX-8HEX`) yerel mağaza envanter eşitlemesi ve `2 Saat Rafta Ayırt` (`create_product_hold`).
 - 🛡️ **2026 KVKK/ETK Tam Uyumu (`/kvkk-basvuru-formu`)** — güncel 2026 KVKK Madde 9/11 uyumu ve veri sahibi başvuru ekranı.
 - 📊 **Excel ile toplu veri aktarımı** — ürün/stok listelerini tek seferde sisteme aktarma.
-- 📅 **Randevu ve booking yönetimi** — hizmet bazlı takvim, onay/iptal, müşteri için takip bağlantısı (`/v/:slug/randevu/:token`); vitrin başına varsayılan kapalıdır ve yalnız destekli kategorilerde açılabilir.
+- 🛍️ **5 Katmanlı Dijital Görünürlük (`SEO · AEO · GEO · AIO · SXO`) ve Üretici İtibar Kanıtı** — ürün bazında açık sokak adresi, resmî Google Haritalar yol tarifi, `2 Saat Rafta Ayırt`, WhatsApp sıcak satış bağlantısı, kurumsal `Hakkımızda` / `SSS` / `Rehber` sayfaları ve üretici markaların fiziksel mağaza ağındaki dijital itibarını canlı gösteren yerel marka sayfaları.
 - 🔍 **Keşfet** — yayınlanmış vitrinlerin dizini. Flutter'da arama/filtre/favori ile; web'de taranabilir dizin, **7 aktif kategori** (19 kanonik kategori şeması içinde `/kesfet/:kategori`) ve `/kesfet/yerel/:ilce/:marka` sayfaları olarak. Kategori süzgeçleri düz bağlantıdır: JavaScript'e bağlı süzgeç kategorileri arama motorundan gizler.
 - 🔐 **Kalıcı hesap sahipliği** — vitrin hesaba bağlanır, hesap başına tek vitrin kuralı vardır, yeni cihazda aynı hesapla girildiğinde vitrin kendiliğinden gelir.
 - 🆕 **"Hazır Vitrin Seç" onboarding** — sıfırdan kurmak yerine Keşfet'teki kiralık şablonlardan birini seçip kiralayarak başlama yolu.

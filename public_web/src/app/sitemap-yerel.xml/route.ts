@@ -109,6 +109,7 @@ export async function GET() {
   try {
     const entries = new Map<string, string | undefined>();
     const ilceEntries = new Map<string, string | undefined>();
+    const markaEntries = new Map<string, string | undefined>();
 
     const { gecerliVitrinler, productRows } = await getSitemapYerelData();
 
@@ -147,6 +148,8 @@ export async function GET() {
           urun.updated_at,
         );
         entries.set(loc, guncelLastmod);
+        const markaLoc = buildSiteUrl("/kesfet/yerel/marka/" + encodeURIComponent(markaSlug));
+        markaEntries.set(markaLoc, dahaYeniTarih(markaEntries.get(markaLoc), guncelLastmod));
         ilceLastmod = dahaYeniTarih(ilceLastmod, urun.updated_at);
       }
 
@@ -155,6 +158,10 @@ export async function GET() {
 
     if (ilceEntries.size > 0) {
       let rehberLastmod: string | undefined;
+      for (const [loc, lastmod] of markaEntries.entries()) {
+        entries.set(loc, lastmod);
+        rehberLastmod = dahaYeniTarih(rehberLastmod, lastmod);
+      }
       for (const [loc, lastmod] of ilceEntries.entries()) {
         entries.set(loc, lastmod);
         rehberLastmod = dahaYeniTarih(rehberLastmod, lastmod);

@@ -273,6 +273,20 @@ export async function GET(request: Request) {
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`);
+        urlBloklari.push(`
+  <url>
+    <loc>${escapeXml(`${baseUrl}/v/${store.slug}/hakkimizda`)}</loc>
+    <lastmod>${lastMod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>`);
+        urlBloklari.push(`
+  <url>
+    <loc>${escapeXml(`${baseUrl}/v/${store.slug}/sss`)}</loc>
+    <lastmod>${lastMod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>`);
         const storeProducts = productsByStoreId.get(store.id) || [];
         for (const product of storeProducts) {
           const productLastMod = gecerliIsoTarih(product.updated_at, lastMod);

@@ -58,8 +58,7 @@ Kurallar:
 - Stok yoksa sessizce devre dışı bırakma; açık yaz. İkamayı her üründe
   zorunlu kılma (kullanıcıların %76'sı ikame seçiminde zorlanıyor) — sipariş
   genelinde tek tercih yeterli.
-- Teslimat bilgisi erken görünmeli (kullanıcıların %64'ü eklemeden önce
-  maliyet arıyor): teslimat ücreti/saati/eşiği sepet çevresinde.
+- Mağaza konumu ve teslim şekli ilk bakışta görünmeli (VixRex'te kargo ve online ödeme yoktur): açık sokak adresi, harita yol tarifi ve 2 saat rafta ayırtma aksiyonu doğrudan ürün kartında yer alır.
 
 Kaynaklar: <https://baymard.com/research-articles/grocery-add-to-cart-buttons> ·
 <https://baymard.com/research-articles/price-per-unit> ·
@@ -68,8 +67,7 @@ Kaynaklar: <https://baymard.com/research-articles/grocery-add-to-cart-buttons> �
 <https://baymard.com/research-articles/product-descriptions> ·
 <https://baymard.com/research-articles/ecommerce-quick-views> ·
 <https://baymard.com/research-articles/handling-out-of-stock-products> ·
-<https://baymard.com/research-articles/grocery-substitutions> ·
-<https://baymard.com/research-articles/show-shipping-costs-on-product-pages>
+<https://baymard.com/research-articles/grocery-substitutions>
 
 ---
 

@@ -4,7 +4,7 @@
 > tek yerde cevaplamak ve ezbere konuşmayı ölçülebilir bir yasak yapmak. Kural kitabı
 > [AGENTS.md](../AGENTS.md)'de; bu belge **harita**dır.
 >
-> Son doğrulama: 2026-12-17 · Temel SHA: `0e1bf1ae` (`21` vitrin alanı, `#968` Long Decode + Kural 38, `#969` ISR + 12'li kuyruk, `#971` `/uretici-pilot` sökümü, tek tık konum vekili, Vercel `fra1` ve Google Play `1.0.1` / `10025` canlı yayın)
+> Son doğrulama: 2026-12-24 · Temel SHA: `968b061` (`21` vitrin alanı ve `6` zorunlu yayın adımı, `7` fiziksel perakende kategorisi, `#977`–`#1009` 2 adımlı site haritası + 48 saat telif + katmanlı kurucu tarifesi + esnaf sicili künyesi, 5 katmanlı `SEO · AEO · GEO · AIO · SXO` kurumsal vitrin ve üretici marka dijital itibar sayfaları)
 
 ## 0. Oturum açılışı — 4 adım
 
@@ -99,14 +99,14 @@ Bu iki kayıt canlı anahtar içermez. `main`, PR ve canlı bağımsız doğrula
 | [AGENTS.md](../AGENTS.md) | kural (tek adres) | çalışma tarzı; kurucunun aktif sohbet talimatı en üsttedir |
 | [DESIGN.md](../DESIGN.md) | kural (görsel anayasa, kilitli 22 Kasım 2026) | 6 çekirdek tasarım kararı, renk tokenları, tek logo kaynağı, kesin yasaklar; `node tool/baslangic-kontrol.mjs` denetler |
 | [README.md](../README.md) | tanıtım | depo mimarisi, URL/asistan/SEO hatları ve Google Play / Vercel yayın özeti |
-| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-17 bağlantı envanteri (`0e1bf1ae`) | 9 adımlı saf `@google/genai` zinciri (`21` vitrin alanı, `#968` Long Decode + Kural 38, `#969` ISR + 12'li kuyruk, `#971` `/uretici-pilot` sökümü), Kural 32 sınırları, resmî görsel/KVKK ilkeleri, Vercel `fra1`, Google Play `1.0.1` (`10025`), anahtar ADLARI |
+| [PLATFORM-BAGLANTI-HARITASI.md](PLATFORM-BAGLANTI-HARITASI.md) ve [platform-baglanti-haritasi.json](platform-baglanti-haritasi.json) | 2026-12-24 bağlantı envanteri (`968b061`) | 9 adımlı saf `@google/genai` zinciri (`21` vitrin alanı, `#968` Long Decode + Kural 38, `#969` ISR + 12'li kuyruk, `#971` `/uretici-pilot` sökümü), Kural 32 sınırları, resmî görsel/KVKK ilkeleri, Vercel `fra1`, Google Play `1.0.1` (`10025`), anahtar ADLARI |
 | [play-store-hazirlik.md](play-store-hazirlik.md) | canlı yayın rehberi | `com.vixrex.app` `1.0.1` (`10025`) üretim yayını, Data Safety, çalışan `assetlinks.json` ve otomatik AAB dağıtımı |
 | `docs/ANA-DENETIM-KAYDI.md` | yerel kayıt | yerel ortamda varsa okunur, depoda **değil**; yoksa yok say |
 | `docs/FATURA-KART-HATTI-KARARLARI.md`, `docs/PRESET-TEMIZLIK-PLANI.md`, `docs/P0-01-GORSEL-HAKLARI-KESINTISIZ-GECIS.md` | **kaldırıldı** | eski el yapımı kümeleme, adres süzgeci, el yapımı izin/barkod havuzu ve eski yedek servis kalıntıları söküldü; geri getirilmez |
 | `FATURADAN-VITRINE-MASTER-PLAN.md`, `FATURA-URUN-KARTI-PLAN.md`, `URUN-EKLE-FATURA-DURUM.md`, `vixrex_faturadan_vitrin_HEDEF-ve-tasarim-plani.md` | **kaldırıldı** | tarihi geçmiş/çelişkili eski ajan plan ve ölçüm kalıntıları temizlendi |
 | `docs/vitrin-gorunum-referans.md` | aktüel referans | — |
 | `docs/vitrin-kart-standardi.md` | aktüel standart | — |
-| `docs/esnaf-yolculugu-kurumsal-kalite-tespit.md` | tarihsel ölçüm (2026-12-08) | T1–T4, K1–K6, F1 (46 alan `#970` ile 21 alana indirildiği için güncel sayı sayılmaz) |
+| `docs/esnaf-yolculugu-kurumsal-kalite-tespit.md`, `tool/barkod-tekillik-onerisi.md` | **kaldırıldı** | 46 alan döneminden ve eski tekil barkod notundan kalan bayat ölçüm dosyaları temizlendi; güncel şema 21 alan + 6 zorunlu adımdır |
 | `TAKIP.md`, `VIXREX_RULES.md` ve Eylül 2026'da donmuş eski kontrol haritası klasörü | **kaldırıldı** | Eski/bölünmüş kural ve takip kalıntıları tamamen silindi; tek kural adresi [AGENTS.md](../AGENTS.md), harita burasıdır; geri getirilmez |
 
 Kural: tarihsel belge okunabilir; **güncel iş listesi yerine geçmez** ve kurucunun aktif sohbet talimatının önüne geçemez.

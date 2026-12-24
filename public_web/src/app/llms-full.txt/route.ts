@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { buildSiteUrl } from "@/lib/siteUrl";
+import { combineUniqueAddressParts } from "@/lib/vitrinCopy";
 import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { kural32GizliMetinMi, kural32TemizKonumMetni } from "@/lib/productCardPresentation";
@@ -387,10 +388,7 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
     }
 
     const konumMetni = [ilce, il].filter(Boolean).join(", ");
-    const acikAdresParcalari = [mahalle, adres, ilce, il].filter(Boolean);
-    const acikAdres = acikAdresParcalari.filter(
-      (parca, idx) => idx === 0 || parca !== acikAdresParcalari[idx - 1],
-    ).join(", ");
+    const acikAdres = combineUniqueAddressParts(mahalle, adres, ilce, il) || "";
     const baslicaMarkalar = markaRafi
       .slice(0, 8)
       .map((m) => temizMetin(m.marka))
@@ -441,8 +439,7 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
     const mahalle = temizKonum(store.neighborhood_name);
     const adres = temizKonum(store.address);
     const konum = [ilce, il].filter(Boolean).join(" / ");
-    const acikAdresParcalari = [mahalle, adres, ilce, il].filter(Boolean);
-    const acikAdres = acikAdresParcalari.filter((parca, idx) => idx === 0 || parca !== acikAdresParcalari[idx - 1]).join(", ");
+    const acikAdres = combineUniqueAddressParts(mahalle, adres, ilce, il) || "";
     const magazaKonum = [magazaAdi, konum ? `(${konum})` : "", acikAdres ? `- ${acikAdres}` : ""].filter(Boolean).join(" ");
 
     katalogSatirlari.push(`### ${magazaKonum}`);

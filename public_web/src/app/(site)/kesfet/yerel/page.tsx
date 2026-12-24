@@ -3,7 +3,7 @@ import Link from "next/link";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { buildSiteUrl } from "@/lib/siteUrl";
 import { kural32GuvenliMetin } from "@/lib/productCardPresentation";
-import { getAktifYerelIlceOzetleri } from "@/lib/yerelMarkaDizini";
+import { getAktifMarkaDijitalItibarOzetleri, getAktifYerelIlceOzetleri } from "@/lib/yerelMarkaDizini";
 
 export const revalidate = 900;
 
@@ -32,7 +32,10 @@ export const metadata: Metadata = {
 };
 
 export default async function YerelRehberPage() {
-  const ilceler = await getAktifYerelIlceOzetleri();
+  const [ilceler, markalar] = await Promise.all([
+    getAktifYerelIlceOzetleri(),
+    getAktifMarkaDijitalItibarOzetleri(),
+  ]);
   const sayfaUrl = buildSiteUrl(SAYFA_YOLU);
   const toplamMagaza = ilceler.reduce((toplam, ilce) => toplam + ilce.magazaSayisi, 0);
   const toplamUrun = ilceler.reduce((toplam, ilce) => toplam + ilce.urunSayisi, 0);
@@ -110,6 +113,36 @@ export default async function YerelRehberPage() {
               : "Henüz doğrulanmış yerel stok bulunmuyor."}
           </p>
         </aside>
+
+        {markalar.length > 0 ? (
+          <section className="mt-10" aria-label="Doğrulanmış üretici markalar">
+            <h2 className="text-[22px] font-black text-lp-text">
+              Doğrulanmış Markalar ve Fiziksel Mağaza İtibarı
+            </h2>
+            <p className="mt-1.5 text-[14px] text-lp-muted">
+              Markaların hangi il ve ilçelerde kaç doğrulanmış esnaf mağazasında yer aldığını ve 5 katmanlı dijital görünürlük katkısını canlı inceleyin.
+            </p>
+            <ul className="mt-4 flex flex-wrap gap-2.5">
+              {markalar.slice(0, 24).map((marka) => {
+                const markaAdi = kural32GuvenliMetin(marka.markaAdi);
+                if (!markaAdi) return null;
+                return (
+                  <li key={marka.markaSlug}>
+                    <Link
+                      href={marka.href}
+                      className="inline-flex items-center gap-2 rounded-full border border-lp-border bg-lp-surface px-4 py-2 text-[13px] font-bold text-lp-text transition hover:border-lp-primary hover:text-lp-primary"
+                    >
+                      <span>{markaAdi}</span>
+                      <span className="text-[11px] font-semibold text-lp-muted">
+                        {marka.magazaSayisi} mağaza · {marka.ilceSayisi} ilçe
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
 
         {ilceler.length === 0 ? (
           <p className="mt-10 rounded-2xl border border-lp-border bg-lp-surface px-5 py-8 text-[14px] font-semibold text-lp-muted">
