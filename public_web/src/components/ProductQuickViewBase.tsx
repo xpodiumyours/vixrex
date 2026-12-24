@@ -27,7 +27,6 @@ import {
   productIsService,
   type ProductVariant,
 } from "@/lib/productRichData";
-import ProductCommercePanel from "@/components/ProductCommercePanel";
 import {
   ProductInfoBody,
   productImageAlt,
@@ -466,34 +465,28 @@ export default function ProductQuickView({
         </div>
 
         <div className="shrink-0 border-t border-white/10 bg-[#071122]/98 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
-          <ProductCommercePanel
-            storeSlug={storeSlug}
-            storeName={storeName}
-            productSlug={productSlug}
-            productName={product.name}
-            imageUrl={currentImage}
-            priceText={displayedPrice}
-            priceAmount={fiyatTutar}
-            selectedVariantText={selectedVariantText}
-            selectedVariantId={selectedVariant?.id ?? null}
-            stockQuantity={selectedStockQuantity}
-            requiresVariantSelection={requiresVariantSelection}
-            variantSelectionPrompt={variantPromptText}
-            onRequireVariantSelection={triggerVariantSelectionWarning}
-            cartEnabled={!isService && !tukendi}
-            enabled={commerceEnabled}
-            cartDisabledReason={
-              isService
-                ? "Hizmetler rafta ayırtma sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
-                : tukendi
-                  ? "Bu seçenek şu anda stokta görünmüyor."
-                  : ""
-            }
-            whatsappUrl={whatsappUrl}
-            whatsappLabel="Mağazaya WhatsApp ile sor"
-            showComments={false}
-            bare
-          />
+          <div className="flex flex-wrap items-center gap-2.5">
+            {whatsappUrl ? (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 text-sm font-black text-[#052312] transition hover:brightness-105"
+              >
+                WhatsApp&apos;tan Sor
+              </a>
+            ) : null}
+            {storeDirectionsUrl ? (
+              <a
+                href={storeDirectionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-sm font-extrabold text-white transition hover:bg-white/15"
+              >
+                Yol Tarifi
+              </a>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>

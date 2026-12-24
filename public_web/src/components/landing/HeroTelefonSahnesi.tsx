@@ -51,7 +51,7 @@ const SOL_KARTLAR: CamKart[] = [
 const SAG_KARTLAR: CamKart[] = [
   {
     Ikon: RaftaAyirtIkonu,
-    baslik: "Rafta Ayırt",
+    baslik: "Rafta Gör",
     alt: "Mağazada yerinde incele",
     renk: "bg-[#147DFF] text-white",
   },

@@ -8,27 +8,34 @@ vi.mock("@/lib/siteUrl", () => ({
 import { GET } from "@/app/robots.txt/route";
 
 describe("robots.txt 2026 arama ve alıntı botları", () => {
-  it("mevcut botları korurken 2026 botlarını da tam izin listesine ekler", async () => {
+  it("arama ve kullanıcı botlarına izin verirken eğitim botlarını ve feeds yolunu engeller", async () => {
     const text = await (await GET()).text();
 
     for (const bot of [
-      "*",
+      "Googlebot",
+      "Bingbot",
       "OAI-SearchBot",
-      "OAI-AdsBot",
       "ChatGPT-User",
-      "GPTBot",
       "PerplexityBot",
       "Perplexity-User",
-      "ClaudeBot",
       "Claude-SearchBot",
       "Claude-User",
-      "Google-Extended",
-      "Applebot-Extended",
-      "Bingbot",
     ]) {
       expect(text).toContain(`User-agent: ${bot}\nAllow: /`);
     }
 
+    for (const bot of [
+      "GPTBot",
+      "ClaudeBot",
+      "Google-Extended",
+      "Applebot-Extended",
+      "CCBot",
+      "Bytespider",
+    ]) {
+      expect(text).toContain(`User-agent: ${bot}\nDisallow: /`);
+    }
+
+    expect(text).toContain("Disallow: /feeds/*");
     expect(text).toContain("Disallow: /api/*");
     expect(text).toContain("Disallow: /app");
     expect(text).toContain("Sitemap: https://vixrex.test/sitemap.xml");

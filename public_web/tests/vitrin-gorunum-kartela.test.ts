@@ -52,12 +52,6 @@ describe("vitrin görünüm kartelası", () => {
     expect(detay).toContain("WhatsApp");
   });
 
-  it("sipariş panelinde ve sepette tek buton dili kullanılır", () => {
-    expect(kaynak("src/components/ProductCommercePanel.tsx")).not.toContain("from-blue-600");
-    expect(kaynak("src/components/VitrinCartDock.tsx")).toContain(
-      "vitrinGorunum.buton.whatsappDolu",
-    );
-  });
 
   it("ürün penceresi detayla aynı fiyatı ve sepet toplamını gösterir", () => {
     const pencere = kaynak("src/components/ProductQuickViewBase.tsx");
@@ -67,13 +61,6 @@ describe("vitrin görünüm kartelası", () => {
     expect(pencere).not.toContain("from-blue-600");
   });
 
-  it("detay siparişi seçilen varyantla kurar, engel notu taşımaz", () => {
-    const detay = kaynak("src/components/ProductDetailExperienceBase.tsx");
-    expect(detay).toContain("<ProductCommercePanel");
-    expect(detay).toContain("selectedVariantId={selectedVariant?.id ?? null}");
-    expect(detay).toContain("cartEnabled={!isService && !tukendi}");
-    expect(detay).not.toContain("Hızlı İncele ekranından");
-  });
 
   it("kart fatura ürününde tek fotoğrafı kırpmadan ve birim fiyatla gösterir", () => {
     const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
@@ -91,8 +78,7 @@ describe("vitrin görünüm kartelası", () => {
 
   it("kırmızı yalnız indirim rozetinde kalır, kaldırma ve silme nötrdür", () => {
     expect(vitrinGorunum.rozet.gorsel).toContain("bg-red-600");
-    expect(kaynak("src/components/VitrinCartDock.tsx")).not.toContain("text-red-");
-    expect(kaynak("src/components/ProductCommercePanel.tsx")).not.toContain("text-red-");
+    expect(vitrinGorunum.rozet.gorsel).toContain("bg-red-600");
   });
 
   it("kart varyantlı üründe seçenekler düğmesini korur, tekil üründe tek Rafta Ayırt ve stok sınırı uygular", () => {

@@ -1,7 +1,7 @@
 /** Değer bandı — envanter §2.4. */
 const KANALLAR = [
   "Resmî Marka Rafı",
-  "2 Saat Rafta Ayırt",
+  "Rafta Gör",
   "Google Ürün Rafı",
   "İlçe × Marka Ağı",
   "WhatsApp & QR",

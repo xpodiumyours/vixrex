@@ -1,19 +1,24 @@
 import { NextResponse } from "next/server";
 import { buildSiteUrl } from "@/lib/siteUrl";
 
-const AI_ARAMA_BOTLARI = [
+const IZINLI_ARAMA_BOTLARI = [
+  "Googlebot",
+  "Bingbot",
   "OAI-SearchBot",
-  "OAI-AdsBot",
   "ChatGPT-User",
-  "GPTBot",
   "PerplexityBot",
   "Perplexity-User",
-  "ClaudeBot",
   "Claude-SearchBot",
   "Claude-User",
+] as const;
+
+const ENGELLENEN_EGITIM_BOTLARI = [
+  "GPTBot",
+  "ClaudeBot",
   "Google-Extended",
   "Applebot-Extended",
-  "Bingbot",
+  "CCBot",
+  "Bytespider",
 ] as const;
 
 const ORTAK_ERISIM_KURALLARI = [
@@ -23,19 +28,21 @@ const ORTAK_ERISIM_KURALLARI = [
   "Disallow: /kayit",
   "Disallow: /sifre-sifirla",
   "Disallow: /hesap-bagla",
-  "Disallow: /v/*/randevu/*",
   "Disallow: /v/*/blog-yonetim",
-  "Disallow: /v/*/randevu-yonetim",
   "Disallow: /api/*",
+  "Disallow: /feeds/*",
   "Disallow: /rent-demo",
 ].join("\n");
 
 export function GET() {
-  const botBloklari = ["*", ...AI_ARAMA_BOTLARI].map(
+  const izinBloklari = ["*", ...IZINLI_ARAMA_BOTLARI].map(
     (bot) => `User-agent: ${bot}\n${ORTAK_ERISIM_KURALLARI}`,
   );
+  const engelBloklari = ENGELLENEN_EGITIM_BOTLARI.map(
+    (bot) => `User-agent: ${bot}\nDisallow: /`,
+  );
 
-  const robots = `${botBloklari.join("\n\n")}
+  const robots = `${[...izinBloklari, ...engelBloklari].join("\n\n")}
 
 Sitemap: ${buildSiteUrl("/sitemap.xml")}
 Sitemap: ${buildSiteUrl("/sitemap-yerel.xml")}

@@ -69,7 +69,6 @@ vi.mock("@/lib/vixrexAsistanPriz", () => ({
 
 import { POST as faturaOkuPost } from "@/app/api/fatura-oku/route";
 import { POST as ownerAsistanPost } from "@/app/api/owner-assistant-nlu/route";
-import { POST as createBookingPost } from "@/app/api/create-booking/route";
 import { PATCH as urunGuncellePost, POST as urunEklePost } from "@/app/api/products/route";
 import { POST as urunTopluEklePost } from "@/app/api/products/batch/route";
 import { POST as faturaYayinlaPost } from "@/app/api/fatura-yayinla/route";
@@ -499,77 +498,6 @@ describe("POST /api/owner-assistant-nlu asistan tavanı", () => {
   });
 });
 
-describe("POST /api/create-booking 2 Saat Rafta Ayırt", () => {
-  const holdGovdesi = {
-    kind: "product_hold",
-    storeSlug: "deneme-vitrin",
-    productSlug: "keten-gomlek",
-    customerName: "Ahmet Demir",
-    customerPhone: "05551112233",
-    quantity: 1,
-    recaptchaToken: "valid-token",
-  };
-
-  function bookingAdmin(magaza: Record<string, unknown>) {
-    const rpc = vi.fn(async (name: string) => {
-      if (name === "consume_assistant_request") {
-        return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
-      }
-      return {
-        data: { appointment_id: "hold-1", token: "tok-1", expires_at: "2026-12-22T14:00:00.000Z" },
-        error: null,
-      };
-    });
-    return { from: vi.fn(() => storesZinciri(magaza)), rpc };
-  }
-
-  it("tanışma denemesindeki mağazada ayırtma açıktır", async () => {
-    const admin = bookingAdmin(magazaSatiri());
-    m.admin.mockReturnValue(admin);
-    const cevap = await createBookingPost(
-      new Request("http://localhost/api/create-booking", {
-        method: "POST",
-        body: JSON.stringify(holdGovdesi),
-      }),
-    );
-    expect(cevap.status).toBe(200);
-    expect(admin.rpc).toHaveBeenCalledWith("create_product_hold", expect.anything());
-  });
-
-  it("esnaf vitrin paketinde ayırtma açıktır", async () => {
-    const admin = bookingAdmin(
-      magazaSatiri({
-        premium_expires_at: new Date(Date.now() + 5 * GUN_MS).toISOString(),
-        plan_tier: "esnaf_vitrin",
-      }),
-    );
-    m.admin.mockReturnValue(admin);
-    const cevap = await createBookingPost(
-      new Request("http://localhost/api/create-booking", {
-        method: "POST",
-        body: JSON.stringify(holdGovdesi),
-      }),
-    );
-    expect(cevap.status).toBe(200);
-  });
-
-  it("14 günü dolmuş pasif kartvizit mağaza 403 HOLD_STORE_INACTIVE alır", async () => {
-    const admin = bookingAdmin(
-      magazaSatiri({ created_at: new Date(Date.now() - 20 * GUN_MS).toISOString() }),
-    );
-    m.admin.mockReturnValue(admin);
-    const cevap = await createBookingPost(
-      new Request("http://localhost/api/create-booking", {
-        method: "POST",
-        body: JSON.stringify(holdGovdesi),
-      }),
-    );
-    const govde = await cevap.json();
-    expect(cevap.status).toBe(403);
-    expect(govde.error.code).toBe("HOLD_STORE_INACTIVE");
-    expect(admin.rpc).not.toHaveBeenCalledWith("create_product_hold", expect.anything());
-  });
-});
 
 describe("POST /api/products ürün kapasitesi", () => {
   function urunAdmin(gorunurSayisi: number) {

@@ -125,9 +125,9 @@ const GIDA_VE_FIRIN_PAKETI: SektorelVitrinPaketi = {
   faq_items: [
     {
       id: "faq-1",
-      question: "Ürünleri mağazada 2 saat ayırtabilir miyim?",
+      question: "Ürünleri mağazadan teslim alabilir miyim?",
       answer:
-        "Evet, 2 Saat Rafta Ayırt ile ürünü mağazaya gelmeden kısa süreliğine ayırtabilir, tezgâhta hazır tutulan ürününüzü belirtilen süre içinde gelip teslim alabilirsiniz.",
+        "Evet, Rafta Gör ile ürünü mağazaya gelmeden kısa süreliğine ayırtabilir, tezgâhta hazır tutulan ürününüzü belirtilen süre içinde gelip teslim alabilirsiniz.",
     },
     {
       id: "faq-2",

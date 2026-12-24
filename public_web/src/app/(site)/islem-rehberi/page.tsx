@@ -86,13 +86,13 @@ export default function IslemRehberiPage() {
             </p>
             <p>
               <strong className="text-lp-text">
-                Rafta Ayırt Özelliği Online Sipariş Değildir:
+                Rafta Gör Özelliği Online Sipariş Değildir:
               </strong>{" "}
               İşletme vitrinlerinde (/v/...) yer alan{" "}
-              <strong className="text-lp-text">Rafta Ayırt</strong> ve{" "}
-              <strong className="text-lp-text">Rafta Ayırtma Sepeti</strong>{" "}
+              <strong className="text-lp-text">Rafta Gör</strong> ve{" "}
+              <strong className="text-lp-text">Rafta Gör</strong>{" "}
               araçları; ziyaretçinin tek veya birden fazla ürünü fiziksel
-              mağazaya gelip yerinde inceleyebilmesi için mağazada yerinde incelemek üzere rafta ayırtmasını sağlayan bağlayıcı olmayan ön ziyaret kaydıdır (ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir). Bu
+              mağazaya gelip yerinde inceleyebilmesi için mağazada yerinde incelemek üzere WhatsApp stok teyidisını sağlayan bağlayıcı olmayan ön ziyaret kaydıdır (ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir). Bu
               işlemle internet üzerinden mesafeli satış sözleşmesi kurulmaz,
               online sipariş alınmaz, kapora veya ödeme tahsil edilmez; satın
               alma ve ödeme yalnızca ilgili işletmenin fiziki adresinde yüz yüze

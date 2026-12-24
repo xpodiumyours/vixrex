@@ -40,7 +40,6 @@ class Fiyatlandirma {
     gorunurUrun: 25,
     blogYazisi: 0,
     asistanMesaj: 30,
-    raftaAyirt: true,
   );
 
   static const FiyatlandirmaKatmani pasifKartvizit = FiyatlandirmaKatmani(
@@ -56,7 +55,6 @@ class Fiyatlandirma {
     gorunurUrun: 10,
     blogYazisi: 0,
     asistanMesaj: 0,
-    raftaAyirt: false,
   );
 
   static const FiyatlandirmaKatmani esnafVitrin = FiyatlandirmaKatmani(
@@ -72,7 +70,6 @@ class Fiyatlandirma {
     gorunurUrun: 150,
     blogYazisi: 2,
     asistanMesaj: 150,
-    raftaAyirt: true,
   );
 
   static const FiyatlandirmaKatmani buyuyenMagaza = FiyatlandirmaKatmani(
@@ -88,7 +85,6 @@ class Fiyatlandirma {
     gorunurUrun: 750,
     blogYazisi: 6,
     asistanMesaj: 400,
-    raftaAyirt: true,
   );
 
   static const FiyatlandirmaKatmani proMagaza = FiyatlandirmaKatmani(
@@ -104,7 +100,6 @@ class Fiyatlandirma {
     gorunurUrun: 3000,
     blogYazisi: 12,
     asistanMesaj: 1000,
-    raftaAyirt: true,
   );
 
   static const List<FiyatlandirmaKatmani> ucretliPaketler = [
@@ -136,7 +131,6 @@ class FiyatlandirmaKatmani {
     required this.gorunurUrun,
     required this.blogYazisi,
     required this.asistanMesaj,
-    required this.raftaAyirt,
   });
 
   final String kod;
@@ -151,5 +145,4 @@ class FiyatlandirmaKatmani {
   final int gorunurUrun;
   final int blogYazisi;
   final int asistanMesaj;
-  final bool raftaAyirt;
 }

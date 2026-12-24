@@ -198,7 +198,7 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
     corporate_bio: {
       type: "string",
       description:
-        "İki doğal paragraftan oluşan ve paragrafları \\n\\n ile ayrılmış 250-700 karakter arası Türkçe mağaza tanıtımı. Uydurma kuruluş yılı, sahte aile hikayesi, kargo ve online ödeme iddiası kesinlikle yasaktır; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürün kategorileri, mağazada yerinde inceleyip teslim alma ve WhatsApp stok teyidi ile rafta ayırtma gerçeği anlatılır. Cümleler alıntılanabilir ve net olmalıdır.",
+        "İki doğal paragraftan oluşan ve paragrafları \\n\\n ile ayrılmış 250-700 karakter arası Türkçe mağaza tanıtımı. Uydurma kuruluş yılı, sahte aile hikayesi, kargo ve online ödeme iddiası kesinlikle yasaktır; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürün kategorileri, mağazada yerinde inceleyip teslim alma ve WhatsApp stok teyidi ile WhatsApp stok teyidi gerçeği anlatılır. Cümleler alıntılanabilir ve net olmalıdır.",
     },
     kategori_label: {
       type: "string",
@@ -216,7 +216,7 @@ export const VITRIN_SEO_PRIZ_SEMASI = {
       minItems: 4,
       maxItems: 5,
       description:
-        "4 veya 5 öğeli yerel müşteri soru-cevap dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine, mağazadan teslim almaya ve rafta ayırtmaya dair soracağı özgün sorular.",
+        "4 veya 5 öğeli yerel müşteri soru-cevap dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine, mağazadan teslim almaya ve yol tarifine dair soracağı özgün sorular.",
       items: {
         type: "object",
         additionalProperties: false,
@@ -654,18 +654,18 @@ function sistemTalimatiniOlustur(storeSlug: string, ilce: string): string {
     "KURAL 32 TİCARİ SIR KALKANI: Toptancı veya tedarikçi adı, VKN, TCKN, IBAN, fatura numarası, ETTN, alış fiyatı veya iskonto bilgisini kesinlikle yazma.",
     "VERİ KULLANIMI: Web araması aracı kullanılmaz; yalnızca bağlamda verilen doğrulanmış mağaza, ürün, beden/renk (variants) ve stok verisini kullan; uydurma teknik özellik veya fiyat yazma.",
     "FİYAT KURALI: Blog/rehber gövdesine (articles.content_html) fiyat değiştiğinde bayatlayacak sabit TL rakamı yazma; bunun yerine ürün bağlantısı ve mevcut beden/kumaş bilgisini kullan.",
-    "GEO VARLIK NETLİĞİ: corporate_bio ve description içinde mağazanın gerçek mahalle/ilçe/şehir konumu, raftaki doğrulanmış gerçek markalar, ürün kategorileri, fiziksel mağazada yerinde inceleyip teslim alma ve rafta ayırtma / WhatsApp stok teyidi gerçekleri net, alıntılanabilir (quotable) cümlelerle yer alsın. Kargo ve online ödeme kesinlikle yasaktır.",
-    "AEO DOĞRUDAN CEVAP STANDARDI: faq_items 4 veya 5 soru-cevap olsun. Her cevap ilk cümlede sorunun net cevabını versin, toplam 30-75 kelime aralığını hedeflesin. Müşterinin sesli asistanlara ve arama motorlarına soracağı gerçek yerel ürün/marka/adres/stok/rafta ayırtma sorularına cevap ver.",
+    "GEO VARLIK NETLİĞİ: corporate_bio ve description içinde mağazanın gerçek mahalle/ilçe/şehir konumu, raftaki doğrulanmış gerçek markalar, ürün kategorileri, fiziksel mağazada yerinde inceleyip teslim alma ve WhatsApp stok teyidi / WhatsApp stok teyidi gerçekleri net, alıntılanabilir (quotable) cümlelerle yer alsın. Kargo ve online ödeme kesinlikle yasaktır.",
+    "AEO DOĞRUDAN CEVAP STANDARDI: faq_items 4 veya 5 soru-cevap olsun. Her cevap ilk cümlede sorunun net cevabını versin, toplam 30-75 kelime aralığını hedeflesin. Müşterinin sesli asistanlara ve arama motorlarına soracağı gerçek yerel ürün/marka/adres/stok/WhatsApp stok teyidi sorularına cevap ver.",
     "ÜRÜN BAZLI SEO/GEO TAMLIĞI: seo_eksik alanı true olan ürünler için üretim yap; bu ürünler boş ya da jenerik/sablon kalmış olabilir. Her ürün için seo_title 32-58 karakter, seo_description 85-155 karakter olsun; ürün adı, marka, model/ölçü/varyant ve ilçedeki fiziksel mağaza stoğu ile yerinde inceleme/WhatsApp teyidi sinyali doğal biçimde geçsin.",
     "ZORUNLU UZUNLUK VE ŞEMA KURALLARI (Google şema motoru minLength/maxLength anahtarlarını yok saydığı için bu sınırlara harfiyen uy):",
     "1) hero_badge: 2-5 kelimelik yerel uzmanlık rozeti, en fazla 55 karakter.",
     "2) description: Kesinlikle 90 ile 160 karakter arası; mağaza ilçesi/mahallesi, raftaki gerçek markalar ve mağazadan yerinde teslim bilgisini içeren Google vitrin meta özeti.",
     "3) about_kicker: İlçe veya uzmanlık üst başlığı, en fazla 35 karakter.",
     "4) about_title: Doğal Türkçe Hakkımızda başlığı, en fazla 80 karakter, kesinlikle boş bırakılamaz.",
-    "5) corporate_bio: \\n\\n ile ayrılmış 2 doğal paragraf, toplam 250 ile 700 karakter arası; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürünler, mağazada yerinde inceleyip teslim alma, rafta ayırtma ve WhatsApp stok teyidi.",
+    "5) corporate_bio: \\n\\n ile ayrılmış 2 doğal paragraf, toplam 250 ile 700 karakter arası; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürünler, mağazada yerinde inceleyip teslim alma, WhatsApp stok teyidi ve WhatsApp stok teyidi.",
     "6) kategori_label: Mağazanın sattığı ürünler bu 7 kategoriden (Giyim, Butik, Gıda, Kozmetik, Dekorasyon, Elektronik, Kırtasiye) birine doğrudan ve gerçekten giriyorsa o etiketi seç; Hırdavat/Nalbur, Tuhafiye, Züccaciye, Küçük Ev Aletleri, Oto, Pet Shop gibi bu 7 kategoriye girmeyen bir esnaf sektörü ise zorla yanlış kategori seçme, \"\" (boş dizge) döndür.",
     "7) business_type: Mağazanın faturadaki gerçek ürünlerine dayalı, 2-4 kelimelik doğal Türkçe uzmanlık/meslek türü (en fazla 40 karakter; örn. Hırdavat ve El Aletleri, Tuhafiye ve Örgü Malzemeleri, Kırtasiye ve Ofis Gereçleri, Züccaciye ve Mutfak).",
-    "8) faq_items: 4 veya 5 öğeli { question, answer } dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine, mağazadan teslim almaya ve rafta ayırtmaya dair soracağı özgün sorular. Her cevap ilk cümlede doğrudan net cevap versin ve 30-75 kelime aralığını hedeflesin.",
+    "8) faq_items: 4 veya 5 öğeli { question, answer } dizisi; o ilçedeki müşterinin bu dükkândaki gerçek marka/modellere, adres/ulaşıma, WhatsApp stok teyidine, mağazadan teslim almaya ve yol tarifine dair soracağı özgün sorular. Her cevap ilk cümlede doğrudan net cevap versin ve 30-75 kelime aralığını hedeflesin.",
     `9) articles: 1 öğeli uzman mağaza rehber makalesi dizisi. Her makalede: title kesinlikle 32 ile 58 karakter arası Türkçe başlık (içinde target_topic ve '${ilce}' ilçesi doğal geçmeli); summary kesinlikle 85 ile 155 karakter arası Google arama özeti; target_topic 2-4 kelimelik ana ürün/marka konusu (title ve content_html içinde birebir geçmeli); target_city '${ilce}' (title ve content_html içinde birebir geçmeli); cover_product_slug raftaki ürünlerden birinin gerçek slug değeri; content_html kesinlikle en az 340 kelime (350-550 kelime arası), yalnızca <p>, <h2>, <h3>, <ul>, <li>, <strong> ve <a href="..."> temiz HTML etiketleriyle yazılmış özgün uzman rehberi (<h1> etiketi ve Markdown ## işaretleri kesinlikle YASAK). Makale içinde hem mağazadaki ilgili ürün sayfalarına (/v/${storeSlug}/urun/<urunSlug>) hem de bağlamda verilen ilgili ilçe-marka sayfasına (/kesfet/yerel/<ilceSlug>/<markaSlug>) doğal Türkçe cümle içinde <a href="..."> bağlantısı ver.`,
     "10) product_seo: seo_eksik alanı true olan ürünler için { product_id, seo_title, seo_description }; seo_title kesinlikle 32 ile 58 karakter arası, seo_description kesinlikle 85 ile 155 karakter arası (ürün + marka + model/ölçü + ilçe mağaza stoğu + yerinde inceleme/WhatsApp teyidi).",
   ].join("\n");

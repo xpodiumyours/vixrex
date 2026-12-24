@@ -50,7 +50,7 @@ const VIXREX_ILE = [
   "Faturadan 1–3 resmî üretici fotoğrafıyla hazır ürün kartı ve beden birleştirme",
   "Vitrinde Resmî Marka Rafı ve ilçe-marka satış noktası sayfası",
   "21 alanlı bölünmüş ekranda canlı vitrin yönetimi",
-  "%0 komisyonla 2 Saat Rafta Ayırt ve doğrudan mağazadan teslim",
+  "%0 komisyonla Rafta Gör ve doğrudan mağazadan teslim",
 ] as const;
 
 export function ComparisonSection() {

@@ -40,9 +40,9 @@ const KARTLAR: Kart[] = [
   {
     ikon: <PaylasIkonu />,
     renk: "text-lp-primary",
-    baslik: "2 Saat Rafta Ayırt ile dükkâna müşteri",
+    baslik: "Rafta Gör ile dükkâna müşteri",
     aciklama:
-      "%0 satış komisyonu, kargo ve iade yükü yok. Müşteri stoktaki bedeni seçip 2 saatliğine adına ayırtsın veya WhatsApp'tan sorup doğrudan mağazana gelsin.",
+      "%0 satış komisyonu, kargo ve iade yükü yok. Müşteri stoktaki bedeni seçip WhatsApp'tan sorup veya WhatsApp'tan sorup doğrudan mağazana gelsin.",
   },
 ];
 

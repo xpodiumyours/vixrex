@@ -319,7 +319,6 @@ class PlanKotalari {
     required this.gorunurUrun,
     required this.blogYazisi,
     required this.asistanMesaj,
-    required this.raftaAyirt,
   });
 
   factory PlanKotalari.fromJson(Map<String, dynamic> json) => PlanKotalari(
@@ -328,7 +327,6 @@ class PlanKotalari {
     gorunurUrun: _sayiCoz(json['aktifUrun']),
     blogYazisi: _sayiCoz(json['blogYazisi']),
     asistanMesaj: _sayiCoz(json['asistanMesaj']),
-    raftaAyirt: json['raftaAyirt'] == true,
   );
 
   final int faturaAdet;
@@ -336,7 +334,6 @@ class PlanKotalari {
   final int gorunurUrun;
   final int blogYazisi;
   final int asistanMesaj;
-  final bool raftaAyirt;
 }
 
 class PlanKullanim {

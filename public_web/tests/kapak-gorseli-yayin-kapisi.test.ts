@@ -95,9 +95,6 @@ vi.mock("@/app/v/[slug]/OwnerWorkspaceShell", () => ({
   default: () => null,
 }));
 
-vi.mock("@/components/VitrinCartDock", () => ({
-  default: () => null,
-}));
 
 import { FIELD_BY_KEY, VITRIN_FIELDS } from "@/lib/vitrinFieldSchema";
 import { validateField } from "@/lib/vitrinFieldValidation";

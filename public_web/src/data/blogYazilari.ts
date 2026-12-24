@@ -729,7 +729,7 @@ Bu adımlar tamamlandıktan sonra vitrinin bağlantısını müşterilerinize g�
     guncellemeNotlari: [],
     durum: "yayinda",
     kontrolSinifi: "vixrex_urun",
-    ilgiliYazilar: ["yerel-magaza-stogu-nasil-bulunur", "rafta-2-saat-ayirtma-nasil-calisir", "marka-urunlerinde-resmi-gorsel-guvencesi"],
+    ilgiliYazilar: ["yerel-magaza-stogu-nasil-bulunur", "marka-urunlerinde-resmi-gorsel-guvencesi"],
     sikSorulanSorular: [
       { soru: "Dijital vitrin açmak için teknik bilgi gerekir mi?", cevap: "Hayır. İşletme adı, adres, iletişim bilgisi, ürün listesi ve net görseller hazırsa temel vitrin bu bilgilerle kurulabilir." },
       { soru: "Vitrinde hangi bilgiler zorunludur?", cevap: "İşletme adı, ne sunduğunuz, hizmet bölgesi veya adres, güncel iletişim kanalı ve doğru çalışma saatleri temel bilgilerdir." },
@@ -795,7 +795,7 @@ Yanlış stok bilgisi kısa vadede tıklama getirse bile uzun vadede güven kayb
     guncellemeNotlari: [],
     durum: "yayinda",
     kontrolSinifi: "vixrex_urun",
-    ilgiliYazilar: ["esnaf-dijital-vitrin-rehberi", "rafta-2-saat-ayirtma-nasil-calisir", "marka-urunlerinde-resmi-gorsel-guvencesi"],
+    ilgiliYazilar: ["esnaf-dijital-vitrin-rehberi", "marka-urunlerinde-resmi-gorsel-guvencesi"],
     sikSorulanSorular: [
       { soru: "Ürün stokta görünüyor ama mağazada yoksa ne yapmalıyım?", cevap: "Mağazaya gitmeden önce mesaj veya arama ile son durumu teyit edin. İşletme de stok değiştiğinde vitrini aynı gün güncellemelidir." },
       { soru: "İşletme stok bilgisini ne sıklıkla güncellemelidir?", cevap: "Stok değiştiği gün güncellenmelidir. Özellikle son adet ürünlerde ve fiyat değişimlerinde aynı gün düzeltme yapılması gerekir." },
@@ -866,8 +866,8 @@ Bu akış özellikle son adet ürünlerde, yoğun saatlerde ve müşteri mağaza
       { soru: "Süre dolarsa ürün ne olur?", cevap: "Süre dolduğunda ürün yeniden satışa açılabilir. Bu nedenle ayırtma yaptıktan sonra mağazaya ulaşılabilecek zaman seçilmelidir." },
       { soru: "Ayırtma kesin satış anlamına gelir mi?", cevap: "Hayır. Ayırtma, belirlenen kısa süre içinde ürünü müşteriye hazır tutma işlemidir; teslim ve ödeme koşulları mağazanın uygulamasına göre tamamlanır." }
     ],
-    asistanKullaniminaUygun: true,
-    yayinda: true,
+    asistanKullaniminaUygun: false,
+    yayinda: false,
   },
   {
     slug: "marka-urunlerinde-resmi-gorsel-guvencesi",
@@ -927,7 +927,7 @@ Emin olmadığınız bir görseli "şimdilik" yayına almak yerine, doğru görs
     guncellemeNotlari: [],
     durum: "yayinda",
     kontrolSinifi: "vixrex_urun",
-    ilgiliYazilar: ["esnaf-dijital-vitrin-rehberi", "yerel-magaza-stogu-nasil-bulunur", "rafta-2-saat-ayirtma-nasil-calisir"],
+    ilgiliYazilar: ["esnaf-dijital-vitrin-rehberi", "yerel-magaza-stogu-nasil-bulunur"],
     sikSorulanSorular: [
       { soru: "Resmi görsel yerine kendi çektiğim fotoğrafı kullanabilir miyim?", cevap: "Ürün size aitse ve fotoğraf gerçeği doğru yansıtıyorsa kullanılabilir. Ancak markalı ürünlerde resmi görsel, model ve paket tutarlılığı açısından daha güvenli bir referans sağlar." },
       { soru: "Yanlış ürün görseli ne gibi sorunlar yaratır?", cevap: "Müşteri yanlış beklentiyle sipariş verebilir, iade talebi artar ve marka/hak sahibi itirazları doğabilir." },

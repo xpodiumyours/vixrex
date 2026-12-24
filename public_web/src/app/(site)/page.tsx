@@ -27,7 +27,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "Vixrex — İşletmenin dijital vitrini, dakikalar içinde",
   description:
-    "Mahalle esnafının fiziksel mağaza vitrini: üretici faturasından resmî katalog fotoğraflı ürün reyonu, ilçe satış noktası ve 2 Saat Rafta Ayırt. 14 gün kartsız tanışma, %0 perakende satış komisyonu.",
+    "Mahalle esnafının fiziksel mağaza vitrini: üretici faturasından resmî katalog fotoğraflı ürün reyonu, ilçe satış noktası ve Rafta Gör. 14 gün kartsız tanışma, %0 perakende satış komisyonu.",
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     locale: "tr_TR",
     title: "Vixrex — İşletmenin dijital vitrini",
     description:
-      "Faturadan resmî katalog fotoğraflı reyon, ilçe satış noktası ve 2 Saat Rafta Ayırt. 14 gün kartsız tanışma, %0 komisyon.",
+      "Faturadan resmî katalog fotoğraflı reyon, ilçe satış noktası ve Rafta Gör. 14 gün kartsız tanışma, %0 komisyon.",
     url: "/",
     images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Vixrex" }],
   },

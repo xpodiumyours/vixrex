@@ -622,7 +622,7 @@ class LandingHeroSection extends StatelessWidget {
             _buildCheckBadge('SSL Güvenli Koruma'),
             _buildCheckBadge('Fişten Hazır Kart'),
             _buildCheckBadge('Hazır Google Rafı'),
-            _buildCheckBadge('2 Saat Rafta Ayırt'),
+            _buildCheckBadge('Rafta Gör'),
             _buildCheckBadge('Link ve QR hazır'),
           ],
         ),

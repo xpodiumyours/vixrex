@@ -156,9 +156,6 @@ vi.mock("@/lib/vitrinYayinDogrula", () => ({
   tuketicideGorunenler: async () => null,
   vitrinOnbelleginiYenile: vi.fn(),
 }));
-vi.mock("@/components/VitrinCartDock", () => ({
-  default: () => null,
-}));
 
 import { faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
 import { POST as batchPost } from "@/app/api/products/batch/route";

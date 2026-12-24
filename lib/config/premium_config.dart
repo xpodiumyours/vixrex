@@ -47,5 +47,5 @@ class PremiumConfig {
       katmanCoz(tier)?.asistanMesaj ?? 0;
 
   static bool shelfEnabledForTier(String? tier) =>
-      katmanCoz(tier)?.raftaAyirt ?? false;
+      (katmanCoz(tier)?.gorunurUrun ?? 0) > 10;
 }

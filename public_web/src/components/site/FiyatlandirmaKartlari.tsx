@@ -15,7 +15,7 @@ function katmanHaklari(katman: KatmanSozlesmesi): string[] {
     `${katman.kotalar.aktifUrun} yayındaki ürün`,
     `${katman.kotalar.blogYazisi} mağaza rehber yazısı`,
     `${katman.kotalar.asistanMesaj} mağaza asistanı düzenlemesi`,
-    katman.kotalar.raftaAyirt ? "2 Saat Rafta Ayırt" : "Temel kartvizit sınırı",
+    katman.kotalar.aktifUrun > 10 ? "Rafta Gör · WhatsApp / Yol Tarifi" : "Temel kartvizit sınırı",
   ];
   if (katman.kotalar.googleMerchant) haklar.push("Google Yerel Mağaza Rafı");
   if (katman.kotalar.tamGeoDizin) haklar.push("İlçe & Marka Keşfet");
@@ -27,7 +27,7 @@ export function FiyatlandirmaKartlari() {
   const aylikMi = donem === "aylik";
   const deneme = KATMAN_SOZLESMELERI.tanisma;
   const pasif = KATMAN_SOZLESMELERI.pasif_kartvizit;
-  const denemeMetni = `Kredi kartı gerekmeden ${deneme.denemeGun ?? 14} gün boyunca ${deneme.kotalar.faturaAdet} fatura (${deneme.kotalar.faturaSatir} satır), ${deneme.kotalar.aktifUrun} ürün ve 2 Saat Rafta Ayırt ile mağazanı kur. Abone olmazsan hiçbir verin silinmez; mağazan ${pasif.kotalar.aktifUrun} ürünlük ${pasif.ad} olarak yayında kalır.`;
+  const denemeMetni = `Kredi kartı gerekmeden ${deneme.denemeGun ?? 14} gün boyunca ${deneme.kotalar.faturaAdet} fatura (${deneme.kotalar.faturaSatir} satır), ${deneme.kotalar.aktifUrun} ürün ve Rafta Gör ile mağazanı kur. Abone olmazsan hiçbir verin silinmez; mağazan ${pasif.kotalar.aktifUrun} ürünlük ${pasif.ad} olarak yayında kalır.`;
 
   return (
     <div className="min-w-0">

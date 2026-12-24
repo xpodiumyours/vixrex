@@ -3,7 +3,12 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { buildWhatsappOrderUrl } from "@/lib/vitrinCart";
+function buildWhatsappOrderUrl(baseUrl: string | null | undefined, storeName: string, items: Array<{ name: string; quantity?: number; priceText?: string; variantText?: string }>): string | null {
+  if (!baseUrl) return null;
+  const lines = items.map((item) => [item.name, item.variantText, item.priceText].filter(Boolean).join(" - "));
+  const text = encodeURIComponent(`Merhaba ${storeName}, şu ürün hakkında bilgi almak istiyorum:\n${lines.join("\n")}`);
+  return baseUrl.includes("?") ? `${baseUrl}&text=${text}` : `${baseUrl}?text=${text}`;
+}
 import {
   getProductImages,
   getProductUrlSlug,

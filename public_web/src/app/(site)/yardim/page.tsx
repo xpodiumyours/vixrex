@@ -7,7 +7,7 @@ import { buildFaqPageJsonLd, buildWebPageSpeakableJsonLd } from "@/lib/seoAeoFaq
 export const metadata: Metadata = {
   title: "Yardım ve Destek | Vixrex",
   description:
-    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, Rafta Ayırt, ürün yönetimi ve hesap işlemleri hakkında yardım.",
+    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, Rafta Gör, ürün yönetimi ve hesap işlemleri hakkında yardım.",
   alternates: { canonical: "/yardim" },
 };
 
@@ -39,10 +39,10 @@ const SORULAR: readonly YardimSorusu[] = [
   {
     soru: "Müşteriler vitrinimi nasıl görür?",
     cevap:
-      "Yayınlanan vitrini kalıcı web bağlantısı ve QR kod ile paylaşabilirsin. Ayrıca vitrinin ve ürünlerin Keşfet bölümünde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri Rafta Ayırt, WhatsApp tek tık beden/stok teyidi ve açık adres yol tarifi ile doğrudan dükkânına gelir.",
+      "Yayınlanan vitrini kalıcı web bağlantısı ve QR kod ile paylaşabilirsin. Ayrıca vitrinin ve ürünlerin Keşfet bölümünde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri Rafta Gör, WhatsApp tek tık beden/stok teyidi ve açık adres yol tarifi ile doğrudan dükkânına gelir.",
   },
     {
-    soru: "Rafta Ayırt ve ürün yönetimi nasıl çalışır?",
+    soru: "Rafta Gör ve ürün yönetimi nasıl çalışır?",
     cevap:
       "Müşteriler vitrindeki fiziksel ürünü rafta ayırtabilir ve süre ile teslim detayını WhatsApp üzerinden doğrudan seninle netleştirir; sen de panelden ürünlerini fatura veya barkodla ekleyip stok ve fiyatlarını güncel tutarsın.",
   },
@@ -84,7 +84,7 @@ export default function YardimPage() {
   const sayfaUrl = buildSiteUrl("/yardim");
   const sayfaAdi = "Vixrex Yardım ve Destek";
   const sayfaAciklama =
-    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, Rafta Ayırt, ürün yönetimi ve hesap işlemleri hakkında yardım.";
+    "Vixrex vitrini yayınlama, ürün ekleme, paylaşma, Rafta Gör, ürün yönetimi ve hesap işlemleri hakkında yardım.";
   const faqItems = SORULAR.map((item) => ({
     question: item.soru,
     answer: item.cevap,
@@ -121,7 +121,7 @@ export default function YardimPage() {
             Vitrinini kullanırken yanında olalım
           </h1>
           <p className="mt-4 max-w-2xl text-sm font-medium leading-7 text-lp-muted sm:text-base">
-            Yayınlama, ürünler, paylaşım, Rafta Ayırt ve ürün yönetimiyle ilgili en sık sorulan soruların kısa yanıtları burada.
+            Yayınlama, ürünler, paylaşım, Rafta Gör ve ürün yönetimiyle ilgili en sık sorulan soruların kısa yanıtları burada.
           </p>
         </section>
 

@@ -181,9 +181,6 @@ vi.mock("@/components/landing/LandingAsistanSohbeti", () => ({
     createElement("div", { "data-landing-asistan": String(props.taslakSlug ?? "") }),
 }));
 
-vi.mock("@/components/VitrinCartDock", () => ({
-  default: () => null,
-}));
 
 vi.mock("@/app/v/[slug]/VitrinProfileView", () => ({
   default: "vitrin-profile-view",

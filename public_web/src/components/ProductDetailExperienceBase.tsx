@@ -10,7 +10,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import ProductCommercePanel from "@/components/ProductCommercePanel";
 import {
   ProductInfoBody,
   productImageAlt,
@@ -397,32 +396,28 @@ export default function ProductDetailExperience({
               locationVariant="strip"
             >
               <div className="mt-2.5 border-t border-white/10 pt-2.5">
-                <ProductCommercePanel
-                  storeSlug={storeSlug}
-                  storeName={storeName}
-                  productSlug={productSlug}
-                  productName={product.name}
-                  imageUrl={currentImage}
-                  priceText={displayedPrice}
-                  priceAmount={fiyatTutar}
-                  selectedVariantText={selectedVariantText}
-                  selectedVariantId={selectedVariant?.id ?? null}
-                  stockQuantity={stockQuantity}
-                  requiresVariantSelection={requiresVariantSelection}
-                  variantSelectionPrompt={variantPromptText}
-                  onRequireVariantSelection={triggerVariantSelectionWarning}
-                  cartEnabled={!isService && !tukendi}
-                  cartDisabledReason={
-                    isService
-                      ? "Hizmetler rafta ayırtma sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
-                      : tukendi
-                        ? "Bu ürün şu anda tükendi."
-                        : ""
-                  }
-                  whatsappUrl={selectedWhatsappUrl}
-                  whatsappLabel={isService ? "Mağazaya WhatsApp ile sor" : "Mağazaya WhatsApp ile sor"}
-                  bare
-                />
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {selectedWhatsappUrl ? (
+                    <a
+                      href={selectedWhatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 text-sm font-black text-[#052312] transition hover:brightness-105"
+                    >
+                      WhatsApp&apos;tan Sor
+                    </a>
+                  ) : null}
+                  {storeMapUrl ? (
+                    <a
+                      href={storeMapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 text-sm font-extrabold text-white transition hover:bg-white/15"
+                    >
+                      Yol Tarifi
+                    </a>
+                  ) : null}
+                </div>
               </div>
               {instagramUrl || sourceUrl ? (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] font-semibold text-white/45">

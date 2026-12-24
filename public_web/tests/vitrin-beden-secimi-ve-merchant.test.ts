@@ -43,7 +43,6 @@ import {
   variantOptionIsAvailable,
 } from "../src/lib/productCardPresentation";
 import { ProductInfoBody } from "../src/components/ProductSurfaceShared";
-import ProductCommercePanel, { clampCartQuantity } from "../src/components/ProductCommercePanel";
 import ProductDetailExperienceBase from "../src/components/ProductDetailExperienceBase";
 import ProductQuickViewBase from "../src/components/ProductQuickViewBase";
 import ProductCatalog from "../src/app/v/[slug]/ProductCatalog";
@@ -304,35 +303,6 @@ describe("vitrin UI yüzeyleri: zorunlu beden seçimi, tükenen beden görünüm
     expect(html).toContain("border-amber-400/55");
   });
 
-  it("ProductCommercePanel stoklu varyant seçimini beklerken butonları açık tutar, stok 0 ise Tükendi gösterir", () => {
-    const aktifHtml = renderToStaticMarkup(
-      createElement(ProductCommercePanel, {
-        storeSlug: "ornek-butik",
-        storeName: "Örnek Butik",
-        productSlug: "keten-gomlek",
-        productName: "Keten Gömlek",
-        requiresVariantSelection: true,
-        cartEnabled: true,
-        stockQuantity: null,
-      }),
-    );
-
-    expect(aktifHtml).not.toContain("Ayırtma Sepetine Ekle");
-    expect(aktifHtml).toContain("Rafta Ayırt");
-
-    const tukendiHtml = renderToStaticMarkup(
-      createElement(ProductCommercePanel, {
-        storeSlug: "ornek-butik",
-        storeName: "Örnek Butik",
-        productSlug: "keten-gomlek",
-        productName: "Keten Gömlek",
-        stockQuantity: 0,
-        cartEnabled: false,
-      }),
-    );
-
-    expect(tukendiHtml).toContain("Tükendi");
-  });
 
   it("ProductCatalog çoklu bedenli fatura ürününde beden haplarını ve seçenekler düğmesini basar", () => {
     const html = renderToStaticMarkup(

@@ -122,7 +122,7 @@ function platformOzetiSatirlari(): string[] {
     "## Platform Özeti",
     "",
     `Vixrex (${buildSiteUrl("/")}), Türkiye'deki fiziksel perakende mağazalarının (Giyim, Butik, Gıda, Kozmetik, Dekorasyon, Elektronik, Kırtasiye) ürün vitrinlerini, güncel stoklarını, açık adreslerini ve WhatsApp iletişimini tek bağlantıda yayınlayan dijital vitrin platformudur.`,
-    "Üretici faturasındaki ürünler resmî katalog fotoğraflarıyla bayinin vitrininde yayınlanır; vitrinde Resmî Marka Rafı ve İlçe × Marka yerel satış noktası sayfaları oluşur. Müşteriler ürünleri mahallesindeki fiziksel mağazada yerinde inceleyip teslim alabilir veya 2 Saat Rafta Ayırt ile mağaza içi alışverişe gelebilir.",
+    "Üretici faturasındaki ürünler resmî katalog fotoğraflarıyla bayinin vitrininde yayınlanır; vitrinde Resmî Marka Rafı ve İlçe × Marka yerel satış noktası sayfaları oluşur. Müşteriler ürünleri mahallesindeki fiziksel mağazada yerinde inceleyip teslim alabilir veya Rafta Gör ile mağaza içi alışverişe gelebilir.",
     "Platform perakende satıştan komisyon almaz. Toptancı unvanı, VKN, IBAN, fatura numarası, iskonto ve vade gibi ticari sırlar yayınlanmaz; birim alış fiyatı yalnız işletme sahibinin özel yönetim ekranında kâr hesabı için tutulur ve herkese açık vitrin ile veri beslemelerinde asla yer almaz.",
     "",
     "### Temel Bağlantılar",
@@ -170,10 +170,10 @@ function stokDurumuMetni(stockStatus: string | null | undefined, stockQuantity: 
     return "Stokta yok";
   }
   const durum = String(stockStatus || "").trim().toLocaleLowerCase("tr-TR");
-  if (!durum) return "Stokta / rafta ayırtılabilir";
+  if (!durum) return "Stokta / mağazada incele";
   const yok = ["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out of stock", "unavailable", "siparişle", "siparisle", "ön sipariş", "on siparis"];
   if (yok.some((token) => durum.includes(token))) return "Stokta yok";
-  return "Stokta / rafta ayırtılabilir";
+  return "Stokta / mağazada incele";
 }
 
 function varyantMetni(variants: unknown): string {
@@ -458,7 +458,7 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
       const urunSlug = String(kayit.product.slug || "").trim();
       const urunLinki = buildSiteUrl(`/v/${storeSlug}/urun/${urunSlug}`);
       const gorsel = kayit.gorseller.join(" | ");
-      katalogSatirlari.push(`- ${urunAdi} | Marka: ${marka} | Kategori: ${kategoriAdi} | Perakende Satış Fiyatı: ${kayit.fiyat} | Stok / Rafta Ayırtma Durumu: ${stok} | Beden/Varyantlar: ${varyantlar} | Mağaza: ${magazaKonum} | Ürün Bağlantısı: ${urunLinki} | Ürün Görseli: ${gorsel}`);
+      katalogSatirlari.push(`- ${urunAdi} | Marka: ${marka} | Kategori: ${kategoriAdi} | Perakende Satış Fiyatı: ${kayit.fiyat} | Durum: ${stok} | Beden/Varyantlar: ${varyantlar} | Mağaza: ${magazaKonum} | Ürün Bağlantısı: ${urunLinki} | Ürün Görseli: ${gorsel}`);
     }
     katalogSatirlari.push("");
   }
@@ -476,11 +476,6 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
   const bolumler = [
     ...platformOzetiSatirlari(),
     "",
-    "## Mağaza Bazlı Ürün Kataloğu",
-    "",
-    ...(katalogSatirlari.length > 0
-      ? katalogSatirlari
-      : ["- Henüz yayınlanmış, görselli ve geçerli fiyatlı ürün bulunmuyor."]),
     "## İlçe ve Marka Bazlı Yerel Stok Sayfaları",
     "",
     ...(yerelSatirlar.length > 0

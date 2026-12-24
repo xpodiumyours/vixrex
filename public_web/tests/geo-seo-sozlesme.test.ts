@@ -84,9 +84,6 @@ vi.mock("@/components/ProductDetailExperience", () => ({
   default: () => null,
 }));
 
-vi.mock("@/components/VitrinCartDock", () => ({
-  default: () => null,
-}));
 
 vi.mock("next/link", () => ({
   default: (props: { href: string; children?: unknown; className?: string }) =>

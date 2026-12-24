@@ -355,7 +355,7 @@ export default function HesapPage() {
             baslik: "Yayındaki Ürün",
             deger: `${kullanim?.gorunurUrun ?? 0} / ${kotalar.aktifUrun}`,
             ek: "",
-            alt: kotalar.raftaAyirt ? "2 Saat Rafta Ayırt Açık" : "Temel Kartvizit Sınırı",
+            alt: (kotalar.aktifUrun > 10) ? "Rafta Gör Açık" : "Temel Kartvizit Sınırı",
             altEk: "",
           },
           {
@@ -508,7 +508,7 @@ export default function HesapPage() {
                     <li>{katman.kotalar.aktifUrun} yayındaki ürün</li>
                     <li>{katman.kotalar.blogYazisi} mağaza rehber yazısı</li>
                     <li>{katman.kotalar.asistanMesaj} mağaza asistanı düzenlemesi</li>
-                    <li>{katman.kotalar.raftaAyirt ? "2 Saat Rafta Ayırt" : "Temel kartvizit sınırı"}</li>
+                    <li>{katman.kotalar.aktifUrun > 10 ? "Rafta Gör · WhatsApp / Yol Tarifi" : "Temel kartvizit sınırı"}</li>
                     {katman.kotalar.googleMerchant ? <li>Google Yerel Mağaza Rafı</li> : null}
                     {katman.kotalar.tamGeoDizin ? <li>İlçe & Marka Keşfet</li> : null}
                   </ul>

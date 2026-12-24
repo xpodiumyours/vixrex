@@ -33,7 +33,6 @@ import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { normalizeDemoTemplateProductImages } from "@/lib/vitrinStorefrontBundle";
 import ProductDetailExperience from "@/components/ProductDetailExperience";
-import VitrinCartDock from "@/components/VitrinCartDock";
 
 export const revalidate = 900;
 
@@ -563,12 +562,6 @@ export default async function ProductDetailPage(props: PageProps) {
           </div>
         </section>
       ) : null}
-
-      <VitrinCartDock
-        storeSlug={store.slug}
-        storeName={store.name}
-        whatsappBaseUrl={whatsappUrl}
-      />
     </>
   );
 }

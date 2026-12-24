@@ -2,7 +2,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import ProductDetailExperienceBase from "../src/components/ProductDetailExperienceBase";
-import ProductCommercePanel from "../src/components/ProductCommercePanel";
 import { ProductInfoBody } from "../src/components/ProductSurfaceShared";
 
 vi.mock("@/components/recaptcha/RecaptchaProvider", () => ({
@@ -73,48 +72,23 @@ describe("mobil kompakt urun detayi", () => {
     expect(cokluHtml).toContain("1 / 2");
   });
 
-  it("stoklu urunde adet secici ve tek Rafta Ayirt vardir, WhatsApp ince metin linkidir", () => {
+  it("stoklu urunde WhatsApp ve yol tarifi aksiyonlari gosterilir", () => {
     const html = renderToStaticMarkup(
-      createElement(ProductCommercePanel, {
-        storeSlug: "butik",
+      createElement(ProductDetailExperienceBase, {
+        product: baseProduct,
+        images: ["https://cdn.vixrex.com/p/1.webp"],
         storeName: "Butik",
+        storeSlug: "butik",
+        storeUrl: "/v/butik",
         productSlug: "mavi-elbise",
-        productName: "Mavi Elbise",
-        priceAmount: 750,
-        stockQuantity: 5,
-        cartEnabled: true,
+        detailFacts: [],
         whatsappUrl: "https://wa.me/905551112233?text=merhaba",
-        whatsappLabel: "Mağazaya WhatsApp ile sor",
       }),
     );
 
-    const qtyIndex = html.indexOf('aria-label="Adedi azalt"');
-    const holdIndex = html.indexOf(">Rafta Ayırt<");
-    const waIndex = html.indexOf("Mağazaya WhatsApp ile sor");
-
-    expect(qtyIndex).toBeGreaterThan(-1);
-    expect(holdIndex).toBeGreaterThan(qtyIndex);
-    expect(waIndex).toBeGreaterThan(holdIndex);
+    expect(html).not.toContain('aria-label="Adedi azalt"');
     expect(html).not.toContain("Sepete Ekle");
     expect(html).not.toContain("Adıma Ayırt (2 Saat)");
-  });
-
-  it("yorumlar varsayilan kapali ve acma dugmesi sayi ile gorunur", () => {
-    const html = renderToStaticMarkup(
-      createElement(ProductCommercePanel, {
-        storeSlug: "butik",
-        storeName: "Butik",
-        productSlug: "mavi-elbise",
-        productName: "Mavi Elbise",
-        priceAmount: 750,
-        stockQuantity: 5,
-        cartEnabled: true,
-      }),
-    );
-
-    expect(html).toContain("Yorumlar (0)");
-    expect(html).toContain("Yorum yaz / gör");
-    expect(html).not.toContain("ürün hakkında yorum yaz");
   });
 
   it("uzun aciklama ve 4 ustu ozellik katlanir", () => {

@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         Telefon: <a href="tel:+905421802573">{RESMI_KUNYE.telefon}</a>
       </p>
       <p>
-        <strong>Veri Sorumlusu / Veri İşleyen Rol Ayrımı:</strong> Vixrex kullanan işletmelerin kendi vitrinleri, Rafta Ayırt ürün ayırma formları veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verileri (müşteri adı, telefonu ve ayırtma notları) bakımından veri sorumlusu ilgili vitrin işletmesidir; Aksakal Ticaret yalnızca teknik barındırma ve iletim altyapısı sağlayan veri işleyen konumundadır. Müşteri adları herkese açık vitrin sayfalarında yayınlanmaz.
+        <strong>Veri Sorumlusu / Veri İşleyen Rol Ayrımı:</strong> Vixrex kullanan işletmelerin kendi vitrinleri, Rafta Gör ürün ayırma formları veya WhatsApp yönlendirmeleri üzerinden topladığı son müşteri verileri (müşteri adı, telefonu ve ayırtma notları) bakımından veri sorumlusu ilgili vitrin işletmesidir; Aksakal Ticaret yalnızca teknik barındırma ve iletim altyapısı sağlayan veri işleyen konumundadır. Müşteri adları herkese açık vitrin sayfalarında yayınlanmaz.
       </p>
 
       <h2>2. Toplanan Veriler</h2>
@@ -43,9 +43,9 @@ export default function PrivacyPage() {
         <li><strong>İşletme bilgileri:</strong> İşletme adı, açık adres, il/ilçe, telefon, WhatsApp numarası, çalışma saatleri, sosyal medya bağlantıları, ürün katalogları ve görseller.</li>
         <li><strong>Fatura, vitrin düzenleme ve yapay zekâ işleme verileri:</strong> İşletmenin kendi isteğiyle yüklediği fatura fotoğrafı/PDF, tedarikçi ve belge satırları (alış fiyatı, VKN, iskonto ve ETTN tüketici vitrininde yayınlanmaz), vitrin yönetim sohbetinde yazdığı alan düzenleme mesajları, üretilen ürün kartı taslakları ve işlem kullanım kayıtları.</li>
         <li><strong>Katalog görseli kaynak kaydı:</strong> Üreticilerin herkese açık resmî katalog sayfalarından aktarılan ürün görsellerinde, telif ve hak sahipliği doğrulaması amacıyla yalnızca görselin alındığı açık kaynak sayfa adresi, alan adı ve kayıt zamanı sistem kaydı olarak tutulur; işletmenin tedarikçi, alış faturası ve ticari sır niteliğindeki bilgileri hiçbir şekilde kamuya açıklanmaz.</li>
-        <li><strong>Rafta ayırtma verileri:</strong> Müşteri adı, telefonu, isteğe bağlı notu ve ayırtma zamanı (yalnızca ilgili işletmeye ve takip bağlantısına sahip müşteriye gösterilir; herkese açık vitrinde isim yayınlanmaz).</li>
+        <li><strong>Rafta görma verileri:</strong> Müşteri adı, telefonu, isteğe bağlı notu ve ayırtma zamanı (yalnızca ilgili işletmeye ve takip bağlantısına sahip müşteriye gösterilir; herkese açık vitrinde isim yayınlanmaz).</li>
         <li><strong>Kullanım ve güvenlik verileri:</strong> Cihaz/tarayıcı bilgisi, oturum güvenliği ve görüntülenme kayıtları. Web vitrin ölçümünde IP adresi ham olarak saklanmaz; kötüye kullanım kontrolü için tek yönlü teknik özet (hash) üretilir.</li>
-        <li><strong>Çerez ve yerel depolama verileri:</strong> Oturum, çerez tercihi, rafta ayırtma listesi, ayırtma takip bağlantısı ve yalnızca açık rıza verilmesi hâlinde analitik/bildirim kayıtları. Tek tek tüm çerezlerin adı, amacı ve süresi <Link href="/cerez-politikasi">Çerez Politikası</Link> sayfasında listelenmiştir.</li>
+        <li><strong>Çerez ve yerel depolama verileri:</strong> Oturum, çerez tercihi, ayırtma takip bağlantısı ve yalnızca açık rıza verilmesi hâlinde analitik/bildirim kayıtları. Tek tek tüm çerezlerin adı, amacı ve süresi <Link href="/cerez-politikasi">Çerez Politikası</Link> sayfasında listelenmiştir.</li>
       </ul>
 
       <h2>Mobil Uygulama ve Tarayıcı İzinleri</h2>
@@ -60,7 +60,7 @@ export default function PrivacyPage() {
         <li>Google girişiyle alınan kullanıcı verilerinin yalnızca kimlik doğrulama, oturum açma ve Vixrex hesabı oluşturma/yönetme amacıyla kullanılması (KVKK m. 5/2-c)</li>
         <li>Dijital vitrin yazılım hizmetinin kurulması ve işletmenin kendi vitrin bilgilerinin yayınlanması (KVKK m. 5/2-c sözleşmenin ifası ve m. 5/2-d ilgili kişinin kendisi tarafından alenileştirilmesi)</li>
         <li>İşletmenin yüklediği faturalardan yapay zekâ destekli ürün kartı taslakları oluşturulması ve doğrulanması (KVKK m. 5/2-c)</li>
-        <li>Mağazada yerinde incelemek üzere rafta ayırtma taleplerinin ilgili işletmeye iletilmesi (ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir) (KVKK m. 5/2-c)</li>
+        <li>Mağazada yerinde incelemek üzere WhatsApp stok teyidi taleplerinin ilgili işletmeye iletilmesi (ayırma süresi ve teslim zamanı işletme ile tüketici arasında doğrudan iletişimle netleştirilir) (KVKK m. 5/2-c)</li>
         <li>Bilgi güvenliği, bot/spam önleme ve toplulaştırılmış vitrin performans ölçümü (KVKK m. 5/2-f meşru menfaat)</li>
         <li>Vergi, muhasebe ve resmi makam yükümlülüklerinin yerine getirilmesi (KVKK m. 5/2-a ve 5/2-ç)</li>
         <li>Yalnızca ayrıca tercih edilmesi hâlinde analitik çerez ölçümü, tarayıcı bildirimleri ve kampanya/yenilik duyurularının gönderilmesi (KVKK m. 5/1 açık rıza — hizmet şartına bağlanmaz)</li>

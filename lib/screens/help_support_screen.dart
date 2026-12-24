@@ -26,11 +26,11 @@ class HelpSupportScreen extends StatelessWidget {
     ),
     (
       q: 'Müşteriler vitrinimi nasıl görür?',
-      a: 'Yayınlanan vitrin kalıcı web linki ve QR kod ile paylaşılır. Vitrininiz ve ürünleriniz Keşfet sekmesinde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri 2 Saat Rafta Ayırt ve açık adres yol tarifi ile dükkânınıza gelir.',
+      a: 'Yayınlanan vitrin kalıcı web linki ve QR kod ile paylaşılır. Vitrininiz ve ürünleriniz Keşfet sekmesinde, ürün rehberlerinde, ilçe-marka satış noktası sayfalarında ve Google ürün rafında görünür; mahallendeki müşteri Rafta Gör ve açık adres yol tarifi ile dükkânınıza gelir.',
     ),
     (
       q: 'Randevu sistemi nasıl çalışır?',
-      a: 'Kuaför ve benzeri kategorilerde randevu ayarlarını açabilirsiniz. Gelen talepleri Randevu Yönetimi’nden onaylayıp WhatsApp ile bilgilendirebilirsiniz; ürün mağazalarında ise müşteriler 2 Saat Rafta Ayırt ve WhatsApp üzerinden stok teyidi isteyebilir.',
+      a: 'Kuaför ve benzeri kategorilerde randevu ayarlarını açabilirsiniz. Gelen talepleri Randevu Yönetimi’nden onaylayıp WhatsApp ile bilgilendirebilirsiniz; ürün mağazalarında ise müşteriler Rafta Gör ve WhatsApp üzerinden stok teyidi isteyebilir.',
     ),
     (
       q: 'Verilerimi nasıl silebilirim?',

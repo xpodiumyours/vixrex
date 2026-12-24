@@ -29,11 +29,11 @@ const ADIMLAR = [
   },
   {
     hap: "%0 Komisyon · Yerinde Teslim",
-    baslik: "Mahalle müşterin rafta ayırtsın, dükkâna gelsin",
+    baslik: "Mahalle müşterin WhatsApp ve yol tarifiyle dükkâna gelsin",
     aciklama:
-      "Mahallendeki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; 2 Saat Rafta Ayırt listesinden bedenini seçip doğrudan fiziksel dükkânına gelir.",
+      "Mahallendeki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; Rafta Gör listesinden bedenini seçip doğrudan fiziksel dükkânına gelir.",
     maddeler: [
-      "2 Saat Rafta Ayırt ile hazır mağaza müşterisi",
+      "Rafta Gör ile hazır mağaza müşterisi",
       "WhatsApp tek tık beden ve stok teyidi",
       "Açık sokak adresi ve yol tarifi (%0 komisyon)",
     ],

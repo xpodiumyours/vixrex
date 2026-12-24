@@ -44,7 +44,7 @@ const YEDEK_VERI_SILME_BELGESI = {
     },
     {
       title: "Silinen Veriler",
-      body: "Hesap silindiğinde; giriş hesabınız, vitriniz, ürünleriniz, blog yazılarınız, rafta ayırtma kayıtlarınız, galeri görselleriniz ve bağlantılı kayıtlarınız silinir. Vergi ve ticaret mevzuatı gereği saklanması zorunlu olan faturalandırma ve muhasebe kayıtları, ilgili yasal süreler boyunca saklanmaya devam eder.",
+      body: "Hesap silindiğinde; giriş hesabınız, vitriniz, ürünleriniz, blog yazılarınız, galeri görselleriniz ve bağlantılı kayıtlarınız silinir. Vergi ve ticaret mevzuatı gereği saklanması zorunlu olan faturalandırma ve muhasebe kayıtları, ilgili yasal süreler boyunca saklanmaya devam eder.",
     },
     {
       title: "E-posta ile Talep",
@@ -205,7 +205,7 @@ export default async function LegalTypePage({ params }: Params) {
           <p>
             Vixrex yalnızca B2B dijital vitrin yazılım aboneliği sunar; pazaryeri,
             aracı hizmet sağlayıcı veya perakende satıcı değildir. Vitrinlerdeki
-            Rafta Ayırtma yalnızca mağazada yerinde inceleme amaçlı ön
+            Rafta Gör yalnızca mağazada yerinde inceleme amaçlı ön
             ziyaret kaydıdır; mesafeli satış sözleşmesi veya online sipariş
             oluşturmaz. Ayrıntılı ön bilgilendirme için{" "}
             <Link href="/islem-rehberi">İşlem Rehberi</Link>.

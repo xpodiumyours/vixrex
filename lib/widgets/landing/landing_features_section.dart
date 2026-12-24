@@ -97,9 +97,9 @@ class LandingFeaturesSection extends StatelessWidget {
                           LandingValueCard(
                             icon: Icons.edit_note_rounded,
                             color: blueAccent,
-                            title: '2 Saat Rafta Ayırt ile dükkâna müşteri',
+                            title: 'Rafta Gör ile dükkâna müşteri',
                             desc:
-                                '%0 satış komisyonu, kargo ve iade yükü yok. Müşteri stoktaki bedeni seçip 2 saatliğine adına ayırtsın veya WhatsApp’tan sorup doğrudan mağazana gelsin.',
+                                '%0 satış komisyonu, kargo ve iade yükü yok. Müşteri stoktaki bedeni seçip WhatsApp'tan sorup veya WhatsApp’tan sorup doğrudan mağazana gelsin.',
                             isHorizontal: !isTablet,
                             enableHover: isDesktop,
                           ),

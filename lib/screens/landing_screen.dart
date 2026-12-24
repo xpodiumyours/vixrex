@@ -115,7 +115,7 @@ class _LandingScreenState extends State<LandingScreen>
           Color(0xFFCA8A04),
         ),
         const HeroDemoLink(
-          'Rafta ayırt',
+          'Rafta gör',
           'Mağazada yerinde incele',
           Icons.storefront_rounded,
           Color(0xFF147DFF),
@@ -154,7 +154,7 @@ class _LandingScreenState extends State<LandingScreen>
           Color(0xFF0D9488),
         ),
         const HeroDemoLink(
-          'Rafta ayırt',
+          'Rafta gör',
           'Gelmeden ürünün ayrılsın',
           Icons.storefront_rounded,
           Color(0xFF147DFF),
@@ -192,7 +192,7 @@ class _LandingScreenState extends State<LandingScreen>
           Color(0xFFDB2777),
         ),
         const HeroDemoLink(
-          'Rafta ayırt',
+          'Rafta gör',
           'Ürün mağazada hazır beklesin',
           Icons.storefront_rounded,
           Color(0xFF147DFF),

@@ -52,11 +52,11 @@ const TANIMLAR = [
     ],
     eylemSatirlari: [
       { baslik: "Vitrin galerisi", altBaslik: "Raf ve reyon fotoğrafları", renk: "#FF5A1F" },
-      { baslik: "Rafta ayırt", altBaslik: "Mağazada yerinde incele", renk: "#147DFF" },
+      { baslik: "Rafta gör", altBaslik: "Mağazada yerinde incele", renk: "#147DFF" },
     ],
     aksiyonHaplari: [
       { etiket: "Hemen Ara", vurgu: "birincil" as const },
-      { etiket: "Rafta Ayırt", vurgu: "notr" as const },
+      { etiket: "Rafta Gör", vurgu: "notr" as const },
       { etiket: "WhatsApp", vurgu: "whatsapp" as const },
       { etiket: "Yol Tarifi", vurgu: "notr" as const },
     ],
@@ -85,11 +85,11 @@ const TANIMLAR = [
     ],
     eylemSatirlari: [
       { baslik: "Ürün vitrini", altBaslik: "Sofra ve dekor reyonları", renk: "#D97706" },
-      { baslik: "Rafta ayırt", altBaslik: "Gelmeden ürünün ayrılsın", renk: "#147DFF" },
+      { baslik: "Rafta gör", altBaslik: "Gelmeden ürünün ayrılsın", renk: "#147DFF" },
     ],
     aksiyonHaplari: [
       { etiket: "Hemen Ara", vurgu: "birincil" as const },
-      { etiket: "Rafta Ayırt", vurgu: "notr" as const },
+      { etiket: "Rafta Gör", vurgu: "notr" as const },
       { etiket: "WhatsApp", vurgu: "whatsapp" as const },
       { etiket: "Yol Tarifi", vurgu: "notr" as const },
     ],
@@ -108,7 +108,7 @@ const TANIMLAR = [
     konumSatiri: "Nilüfer, Bursa",
     calismaSaati: "Örnek çalışma saatleri",
     bolumBasligi: "Ürün Reyonları",
-    aciklama: "Kozmetik ve bakım ürünleri barkodla vitrinde, rafta ayırtmayla hazır.",
+    aciklama: "Kozmetik ve bakım ürünleri barkodla vitrinde, WhatsApp stok teyidiyla hazır.",
     durum: "AÇIK",
     uStRozet: { simge: "✨", renk: "#DB2777", metin: "Ürünler" },
     altRozet: { simge: "📍", renk: "#DB2777", metin: "Yol tarifi" },
@@ -118,11 +118,11 @@ const TANIMLAR = [
     ],
     eylemSatirlari: [
       { baslik: "Ürün kataloğu", altBaslik: "Cilt bakım ve kozmetik reyonu", renk: "#DB2777" },
-      { baslik: "Rafta ayırt", altBaslik: "Ürün mağazada hazır beklesin", renk: "#147DFF" },
+      { baslik: "Rafta gör", altBaslik: "Ürün mağazada hazır beklesin", renk: "#147DFF" },
     ],
     aksiyonHaplari: [
       { etiket: "Hemen Ara", vurgu: "birincil" as const },
-      { etiket: "Rafta Ayırt", vurgu: "notr" as const },
+      { etiket: "Rafta Gör", vurgu: "notr" as const },
       { etiket: "WhatsApp", vurgu: "whatsapp" as const },
       { etiket: "Yol Tarifi", vurgu: "notr" as const },
     ],
@@ -151,11 +151,11 @@ const TANIMLAR = [
     ],
     eylemSatirlari: [
       { baslik: "Ürün reyonları", altBaslik: "Okul, ofis ve hobi ürünleri", renk: "#2563EB" },
-      { baslik: "Rafta ayırt", altBaslik: "Liste hazırla, mağazadan al", renk: "#147DFF" },
+      { baslik: "Rafta gör", altBaslik: "Liste hazırla, mağazadan al", renk: "#147DFF" },
     ],
     aksiyonHaplari: [
       { etiket: "Hemen Ara", vurgu: "birincil" as const },
-      { etiket: "Rafta Ayırt", vurgu: "notr" as const },
+      { etiket: "Rafta Gör", vurgu: "notr" as const },
       { etiket: "WhatsApp", vurgu: "whatsapp" as const },
       { etiket: "Yol Tarifi", vurgu: "notr" as const },
     ],

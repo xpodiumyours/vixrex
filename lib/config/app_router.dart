@@ -10,7 +10,6 @@ import 'package:vixrex/models/chat_message.dart';
 import 'package:vixrex/screens/auth_screen.dart';
 import 'package:vixrex/screens/blog_editor_screen.dart';
 import 'package:vixrex/screens/blog_post_list_screen.dart';
-import 'package:vixrex/screens/booking_management_screen.dart';
 import 'package:vixrex/screens/explore_screen.dart';
 import 'package:vixrex/screens/home_shell_screen.dart';
 import 'package:vixrex/screens/landing_screen.dart';
@@ -91,13 +90,6 @@ class AppRouter {
       GoRoute(
         path: kesfet,
         builder: (context, state) => const HomeShellScreen(initialIndex: 1),
-      ),
-      GoRoute(
-        path: '/bookings/:slug',
-        builder: (context, state) {
-          final slug = state.pathParameters['slug'] ?? '';
-          return BookingManagementScreen(storeSlug: slug);
-        },
       ),
       GoRoute(
         path: '/v/:slug/randevu/:token',

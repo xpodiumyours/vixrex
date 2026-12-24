@@ -98,9 +98,6 @@ vi.mock("@/components/ProductDetailExperience", () => ({
   },
 }));
 
-vi.mock("@/components/VitrinCartDock", () => ({
-  default: () => null,
-}));
 
 vi.mock("@/app/v/[slug]/ProductCatalog", () => ({
   default: (props: Record<string, unknown>) => {

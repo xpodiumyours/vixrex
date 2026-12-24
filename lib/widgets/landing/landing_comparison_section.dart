@@ -44,7 +44,7 @@ class LandingComparisonSection extends StatelessWidget {
         Icons.dashboard_customize_rounded,
         'Bölünmüş ekranda canlı vitrin yönetimi',
       ),
-      (Icons.shopping_bag_rounded, '%0 satış komisyonu ve 2 Saat Rafta Ayırt'),
+      (Icons.shopping_bag_rounded, '%0 satış komisyonu ve Rafta Gör'),
     ];
 
     return Container(

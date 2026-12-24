@@ -29,9 +29,6 @@ vi.mock("@/components/ProductDetailExperience", () => ({
   default: () => null,
 }));
 
-vi.mock("@/components/VitrinCartDock", () => ({
-  default: () => null,
-}));
 
 import ProductDetailPage from "@/app/v/[slug]/urun/[productSlug]/page";
 

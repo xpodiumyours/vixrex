@@ -89,7 +89,6 @@ export interface KatmanKotalari {
   blogYazisi: number;
   blogOneriGunluk: number;
   seoYenileme: number;
-  raftaAyirt: boolean;
   googleMerchant: boolean;
   tamGeoDizin: boolean;
   markaRafi: boolean;

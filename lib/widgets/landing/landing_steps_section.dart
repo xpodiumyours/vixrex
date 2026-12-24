@@ -86,7 +86,7 @@ class LandingStepsSection extends StatelessWidget {
                     _buildStepTimeline(
                       3,
                       '%0 Komisyon · Yerinde Teslim',
-                      'Mahalle müşterin rafta ayırtsın, dükkâna gelsin',
+                      'Mahalle müşterin WhatsApp ve yol tarifiyle dükkâna gelsin',
                       'Mahallendeki müşteri arama sonuçlarında, ürün rehberinde ve ilçe-marka sayfasında ürününü gerçek mağaza stoğunla görür; doğrudan fiziksel dükkânına ulaşır.',
                     ),
                   ];
