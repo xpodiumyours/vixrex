@@ -17,6 +17,7 @@ const VITRIN_ALANLARI =
   "id,slug,name,kategori,business_type,province_name,district_name,address,working_hours,whatsapp,created_at,trial_started_at,premium_expires_at,plan_tier";
 
 type VitrinOzetiPremium = VitrinOzeti & {
+  storeId: string;
   premiumExpiresAt: string | null;
   createdAt: string | null | undefined;
   trialStartedAt: string | null | undefined;
@@ -78,9 +79,15 @@ async function vitrinOzeti(
   const trialStartedAt = (data as { trial_started_at?: string | null }).trial_started_at;
   const planTier = (data as { plan_tier?: string | null }).plan_tier;
 
+  const storeId =
+    typeof (data as { id?: unknown }).id === "string"
+      ? (data as { id: string }).id
+      : "";
+
   return {
     durum: "tamam",
     vitrin: {
+      storeId,
       slug: data.slug ?? slug,
       ad: data.name ?? "",
       kategori: data.kategori ?? data.business_type ?? "",
@@ -256,7 +263,10 @@ export async function GET(request: NextRequest) {
 
   let konular: Awaited<ReturnType<typeof blogKonulariUret>> = [];
   try {
-    konular = await blogKonulariUret(vitrin);
+    konular = await blogKonulariUret(
+      vitrin,
+      vitrin.storeId ? { admin, storeId: vitrin.storeId } : undefined,
+    );
   } catch {
     konular = [];
   }
@@ -375,7 +385,11 @@ export async function POST(request: NextRequest) {
   const konu = typeof govde.konu === "string" ? govde.konu.trim() : "";
   let taslak: Awaited<ReturnType<typeof blogTaslagiUret>> = null;
   try {
-    taslak = await blogTaslagiUret(vitrin, konu);
+    taslak = await blogTaslagiUret(
+      vitrin,
+      konu,
+      vitrin.storeId ? { admin, storeId: vitrin.storeId } : undefined,
+    );
   } catch {
     taslak = null;
   }

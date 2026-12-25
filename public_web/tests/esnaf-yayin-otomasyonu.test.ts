@@ -314,4 +314,100 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
     expect(mocks.otomatikMagazaRehberiSenkronizeEt).not.toHaveBeenCalled();
     expect(mocks.notifyIndexNowUrls).toHaveBeenCalledTimes(1);
   });
+
+  it("triggerAiSeoPriz aktifken SEO prizi ve otomatik rehber kullanimOzeti degerlerini bellekte birlestirir ancak cift sayim onlemek icin audit_logs icine ikinci ozet satiri yazmaz", async () => {
+    const auditLogs: Array<Record<string, unknown>> = [];
+    const baseAdmin = adminKur({
+      store: {
+        id: "store-5",
+        slug: "magaza-5",
+        is_published: true,
+        is_demo: false,
+        district_name: "Kadıköy",
+        google_store_code: "VIXREX-5",
+      },
+      products: [
+        { id: "p1", slug: "mont", name: "Mont", brand: "Koton", source_type: "invoice", fatura_kanit: { ok: true }, price_amount: 100, price_text: "100", currency: "TRY", image_urls: ["x"], stock_quantity: 1, stock_status: "in_stock" },
+      ],
+    });
+    const admin = {
+      from: (tablo: string) => {
+        if (tablo === "audit_logs") {
+          return {
+            insert: async (satir: Record<string, unknown>) => {
+              auditLogs.push(satir);
+              return { error: null };
+            },
+          };
+        }
+        return baseAdmin.from(tablo);
+      },
+    };
+    mocks.vitrinYayinSonrasiSeoVeMerchantTetikle.mockResolvedValueOnce({
+      magazaAlanlari: ["hero_badge"],
+      makaleSayisi: 1,
+      urunSayisi: 1,
+      taslakDegisiklikleri: {},
+      makaleSlug: "rehber-1",
+      kullanimOzeti: {
+        model: "gemini-4-hydrogen",
+        girdiToken: 2000,
+        onbellekGirdiToken: 0,
+        ciktiToken: 500,
+        akilToken: 100,
+        toplamToken: 2600,
+        aramaSorguSayisi: 1,
+        tokenMaliyetiUsd: 0.0075,
+        aramaMaliyetiUsd: 0.014,
+        toplamMaliyetUsd: 0.0215,
+        maliyetUsd: 0.0215,
+        sureMs: 420,
+        kaydedildiAt: "2026-12-25T10:00:00.000Z",
+      },
+    } as never);
+    mocks.otomatikMagazaRehberiSenkronizeEt.mockResolvedValueOnce({
+      slug: "rehber-2",
+      islem: "eklendi",
+      seoScore: 95,
+      kullanimOzeti: {
+        model: "gemini-4-hydrogen",
+        girdiToken: 1000,
+        onbellekGirdiToken: 0,
+        ciktiToken: 500,
+        akilToken: 0,
+        toplamToken: 1500,
+        aramaSorguSayisi: 0,
+        tokenMaliyetiUsd: 0.00525,
+        aramaMaliyetiUsd: 0,
+        toplamMaliyetUsd: 0.00525,
+        maliyetUsd: 0.00525,
+        sureMs: 310,
+        kaydedildiAt: "2026-12-25T10:00:01.000Z",
+      },
+    } as never);
+
+    const sonuc = await triggerEsnafKurumsalYayinOtomasyonu({
+      storeId: "store-5",
+      slug: "magaza-5",
+      triggerAiSeoPriz: true,
+      syncFullMerchantCatalog: false,
+      admin: admin as never,
+    });
+    await bekle();
+
+    expect(sonuc.kullanimOzeti).toMatchObject({
+      model: "gemini-4-hydrogen",
+      girdiToken: 3000,
+      ciktiToken: 1000,
+      akilToken: 100,
+      toplamToken: 4100,
+      aramaSorguSayisi: 1,
+      tokenMaliyetiUsd: 0.01275,
+      aramaMaliyetiUsd: 0.014,
+      toplamMaliyetUsd: 0.02675,
+      maliyetUsd: 0.02675,
+      sureMs: 730,
+    });
+    expect(auditLogs).toHaveLength(0);
+  });
 });

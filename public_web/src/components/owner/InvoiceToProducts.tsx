@@ -231,19 +231,26 @@ export async function fiyatiGirilenKartlariYayinlaAkisi({
 
   let yayinVeyaHazirToplam = birlesenSatirlar.filter((satir) => satir.durum === "yayinda").length;
   const yayinSebepleri: string[] = [];
+  let hedefSlug = storeSlug;
 
   for (let baslangic = 0; baslangic < yayinlanacakIdler.length; baslangic += TOPLU_UST_SINIR) {
     const parca = yayinlanacakIdler.slice(baslangic, baslangic + TOPLU_UST_SINIR);
     const cevap = await fetcher("/api/fatura-yayinla", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug: storeSlug, productIds: parca }),
+      body: JSON.stringify({ slug: hedefSlug, productIds: parca }),
     });
     const govde = await cevap.json().catch(() => null);
     if (!cevap.ok) {
+      if (yayinVeyaHazirToplam > 0 && govde?.kod === "URUN_KAPASITESI_DOLDU") {
+        break;
+      }
       throw new Error(
         govde && typeof govde.hata === "string" ? govde.hata : "Ürünler yayınlanamadı.",
       );
+    }
+    if (typeof govde?.slug === "string" && govde.slug.trim()) {
+      hedefSlug = govde.slug.trim();
     }
     const donenSatirlar = Array.isArray(govde?.satirlar)
       ? (govde.satirlar as Array<{ durum?: string; sebep?: string }>)
@@ -263,7 +270,7 @@ export async function fiyatiGirilenKartlariYayinlaAkisi({
 
   await onUploaded();
 
-  const hedefYol = `/v/${encodeURIComponent(storeSlug)}?editor=1&fatura=1`;
+  const hedefYol = `/v/${encodeURIComponent(hedefSlug)}?editor=1&fatura=1`;
   const hedefUrl =
     typeof window !== "undefined" && window.location?.origin
       ? new URL(hedefYol, window.location.origin).toString()
@@ -1501,18 +1508,25 @@ export default function InvoiceToProducts({
       const yayinlananIdler = new Set<string>();
       const sebepler = new Map<string, string>();
       let dogrulandi = true;
+      let hedefSlug = storeSlug;
       for (let baslangic = 0; baslangic < taslakIdler.length; baslangic += TOPLU_UST_SINIR) {
         const parca = taslakIdler.slice(baslangic, baslangic + TOPLU_UST_SINIR);
         const cevap = await sahipIstegi("/api/fatura-yayinla", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ slug: storeSlug, productIds: parca }),
+          body: JSON.stringify({ slug: hedefSlug, productIds: parca }),
         });
         const govde = await cevap.json().catch(() => null);
         if (!cevap.ok) {
+          if (yayinlananIdler.size > 0 && govde?.kod === "URUN_KAPASITESI_DOLDU") {
+            break;
+          }
           throw new Error(
             govde && typeof govde.hata === "string" ? govde.hata : "Ürünler yayınlanamadı.",
           );
+        }
+        if (typeof govde?.slug === "string" && govde.slug.trim()) {
+          hedefSlug = govde.slug.trim();
         }
         dogrulandi = dogrulandi && govde?.tuketiciDogrulamasi === "tamam";
         for (const satir of ((govde?.satirlar ?? []) as Array<{ id: string; durum: string; sebep?: string }>)) {

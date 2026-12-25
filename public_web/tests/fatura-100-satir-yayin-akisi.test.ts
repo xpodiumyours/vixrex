@@ -214,4 +214,198 @@ describe("fiyatiGirilenKartlariYayinlaAkisi 150 satır", () => {
     ).rejects.toThrow("Değişikliklerin kaydedilemedi. Tekrar dene.");
     expect(cagrilar.filter((c) => c.url !== "/api/fatura-islem")).toHaveLength(0);
   });
+
+  it("tanışma kapasitesi 25 iken 150 ürünün tamamını taslak kaydeder, ilk 25 ürünü yayınlayıp kalanları taslak bırakarak vitrine yönlendirir", async () => {
+    const cagrilar: Cagri[] = [];
+    const satirlar = Array.from({ length: 150 }, (_, i) => kart(i));
+    const degerlendirmeler = satirlar.map((satir) =>
+      kartDegerlendir({
+        satir,
+        satisFiyati: Number(satir.satisFiyati),
+        stok: Number(satir.stok),
+        onaylandi: satir.onayli,
+      }),
+    );
+    let yayinTur = 0;
+    let urunSayaci = 0;
+    let yonlendirilen = "";
+
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      cagrilar.push({ url, method: init?.method ?? "GET", body });
+      if (url === "/api/fatura-islem") {
+        return jsonCevap({ tamam: true, kaydedilen: body.satirlar.length });
+      }
+      if (url === "/api/products/batch") {
+        const satirListesi = body.products.map((_: unknown, i: number) => ({
+          sira: i,
+          id: `urun-${urunSayaci + i}`,
+          ad: `Ürün ${urunSayaci + i}`,
+          durum: "taslak",
+        }));
+        urunSayaci += body.products.length;
+        return jsonCevap({ yayinda: 0, hazir: 0, taslak: satirListesi.length, hatali: 0, satirlar: satirListesi });
+      }
+      if (url === "/api/fatura-yayinla") {
+        yayinTur += 1;
+        if (yayinTur === 1) {
+          return jsonCevap({
+            tamam: true,
+            tuketiciDogrulamasi: "tamam",
+            yayinda: 25,
+            taslak: 75,
+            satirlar: (body.productIds as string[]).map((id, idx) => ({
+              id,
+              durum: idx < 25 ? "yayinda" : "taslak",
+            })),
+          });
+        }
+        return jsonCevap(
+          {
+            hata: "Görünür ürün sınırınıza ulaştınız (25 ürün). Yeni ürün yayınlamak için paketinizi yükseltin.",
+            kod: "URUN_KAPASITESI_DOLDU",
+          },
+          422,
+        );
+      }
+      throw new Error(`Beklenmeyen istek: ${url}`);
+    }) as typeof fetch;
+
+    const sonuc = await fiyatiGirilenKartlariYayinlaAkisi({
+      storeSlug: SLUG,
+      satirlar,
+      degerlendirmeler,
+      belge: null,
+      categories: [],
+      sahipSecimleriniKaydet: (kaydedilecek) =>
+        sahipSecimleriniKaydetParcali({
+          storeSlug: SLUG,
+          islemKimligi: ISLEM,
+          kaydedilecek,
+          fetcher,
+        }),
+      onUploaded: async () => {},
+      fetcher,
+      yonlendir: (hedef) => {
+        yonlendirilen = hedef;
+      },
+    });
+
+    expect(sonuc.yayinaGonderilenSayi).toBe(150);
+    expect(cagrilar.filter((c) => c.url === "/api/products/batch")).toHaveLength(2);
+    expect(cagrilar.filter((c) => c.url === "/api/fatura-yayinla")).toHaveLength(2);
+    expect(yonlendirilen).toBe(`/v/${SLUG}?editor=1&fatura=1`);
+  });
+
+  it("hiç ürün yayınlanamadan ilk fatura-yayinla diliminde URUN_KAPASITESI_DOLDU dönerse yönlendirme yapmaz ve hata fırlatır", async () => {
+    const satirlar = [kart(0)];
+    const degerlendirmeler = satirlar.map((satir) =>
+      kartDegerlendir({ satir, satisFiyati: 20, stok: 1, onaylandi: true }),
+    );
+    let yonlendirildi = false;
+    const fetcher = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/products/batch") {
+        return jsonCevap({
+          yayinda: 0,
+          hazir: 0,
+          taslak: 1,
+          hatali: 0,
+          satirlar: [{ sira: 0, id: "urun-0", ad: "Ürün 0", durum: "taslak" }],
+        });
+      }
+      return jsonCevap(
+        {
+          hata: "Görünür ürün sınırınıza ulaştınız (25 ürün). Yeni ürün yayınlamak için paketinizi yükseltin.",
+          kod: "URUN_KAPASITESI_DOLDU",
+        },
+        422,
+      );
+    }) as typeof fetch;
+
+    await expect(
+      fiyatiGirilenKartlariYayinlaAkisi({
+        storeSlug: SLUG,
+        satirlar,
+        degerlendirmeler,
+        belge: null,
+        categories: [],
+        sahipSecimleriniKaydet: async () => {},
+        onUploaded: async () => {},
+        fetcher,
+        yonlendir: () => {
+          yonlendirildi = true;
+        },
+      }),
+    ).rejects.toThrow("Görünür ürün sınırınıza ulaştınız");
+    expect(yonlendirildi).toBe(false);
+  });
+
+  it("fatura-yayinla yanıtında taslak slug yeni gerçek slug ile dönerse sonraki dilim ve yönlendirme güncel slug kullanır", async () => {
+    const cagrilar: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const satirlar = Array.from({ length: 120 }, (_, i) => kart(i));
+    const degerlendirmeler = satirlar.map((satir) =>
+      kartDegerlendir({
+        satir,
+        satisFiyati: Number(satir.satisFiyati),
+        stok: Number(satir.stok),
+        onaylandi: satir.onayli,
+      }),
+    );
+    let urunSayaci = 0;
+    let yayinTur = 0;
+    let yonlendirilen = "";
+
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      cagrilar.push({ url, body });
+      if (url === "/api/products/batch") {
+        const products = body.products as unknown[];
+        const satirListesi = products.map((_, i) => ({
+          sira: i,
+          id: `urun-${urunSayaci + i}`,
+          ad: `Ürün ${urunSayaci + i}`,
+          durum: "taslak",
+        }));
+        urunSayaci += products.length;
+        return jsonCevap({ yayinda: 0, hazir: 0, taslak: satirListesi.length, hatali: 0, satirlar: satirListesi });
+      }
+      if (url === "/api/fatura-yayinla") {
+        yayinTur += 1;
+        const productIds = body.productIds as string[];
+        return jsonCevap({
+          tamam: true,
+          slug: yayinTur === 1 ? "casper-butik" : "casper-butik",
+          tuketiciDogrulamasi: "tamam",
+          yayinda: productIds.length,
+          taslak: 0,
+          satirlar: productIds.map((id) => ({ id, durum: "yayinda" })),
+        });
+      }
+      throw new Error(`Beklenmeyen istek: ${url}`);
+    }) as typeof fetch;
+
+    const sonuc = await fiyatiGirilenKartlariYayinlaAkisi({
+      storeSlug: "taslak-99999",
+      satirlar,
+      degerlendirmeler,
+      belge: null,
+      categories: [],
+      sahipSecimleriniKaydet: async () => {},
+      onUploaded: async () => {},
+      fetcher,
+      yonlendir: (hedef) => {
+        yonlendirilen = hedef;
+      },
+    });
+
+    const yayinIstekleri = cagrilar.filter((c) => c.url === "/api/fatura-yayinla");
+    expect(yayinIstekleri).toHaveLength(2);
+    expect(yayinIstekleri[0]?.body.slug).toBe("taslak-99999");
+    expect(yayinIstekleri[1]?.body.slug).toBe("casper-butik");
+    expect(sonuc.hedefUrl).toBe("/v/casper-butik?editor=1&fatura=1");
+    expect(yonlendirilen).toBe("/v/casper-butik?editor=1&fatura=1");
+  });
 });

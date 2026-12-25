@@ -8,7 +8,7 @@ import {
   googleFaturaKullanimBirlestir, googleFaturaYanitiniAyristir, googleFaturaYedekAramaBaslat,
   type GoogleFaturaAdim1Satir, type GoogleFaturaCanliIzleme, type GoogleFaturaKullanim, type GoogleFaturaUrunKarti,
 } from "@/lib/faturaPriz";
-import { engelliUreticiAlanlariniOku, haritaKayitlariniCoz, haritaKayitlariniPaketle, kokAlanAdi, siteHaritasiEslestirmeMetni, ureticiSiteHaritalariniTopla, type SiteHaritasiKaydi } from "@/lib/faturaSiteHaritasi";
+import { engelliUreticiAlanlariniOku, eslesenHaritaKayitlariniJsonLdIleZenginlestir, haritaKayitlariniCoz, haritaKayitlariniPaketle, kokAlanAdi, siteHaritasiEslestirmeMetni, ureticiSiteHaritalariniTopla, type SiteHaritasiKaydi } from "@/lib/faturaSiteHaritasi";
 import { islemKaydet } from "@/lib/faturaIslemKaydi";
 import { islemiYukle } from "@/lib/faturaIslemOku";
 import {
@@ -462,13 +462,14 @@ function haritaEslesmeleriniUygula(
   araSatirlar: readonly GoogleFaturaAdim1Satir[],
   eslesmeler: ReadonlyArray<{ row_id: string; sira_no: number }>,
   kayitlar: readonly SiteHaritasiKaydi[],
-): { hazirKartlar: GoogleFaturaUrunKarti[]; eksikSatirlar: GoogleFaturaAdim1Satir[] } {
+): { hazirKartlar: GoogleFaturaUrunKarti[]; eksikSatirlar: GoogleFaturaAdim1Satir[]; sayfaKartlari: Map<string, GoogleFaturaUrunKarti> } {
   const kayitHaritasi = new Map(kayitlar.map((k) => [k.n, k]));
   const tekMarka = tekMarkaliMi(araSatirlar) && new Set(kayitlar.map((k) => k.d)).size === 1;
   const eslesmeHaritasi = new Map<string, number>();
   for (const e of eslesmeler) if (!eslesmeHaritasi.has(e.row_id)) eslesmeHaritasi.set(e.row_id, e.sira_no);
   const hazirKartlar: GoogleFaturaUrunKarti[] = [];
   const eksikSatirlar: GoogleFaturaAdim1Satir[] = [];
+  const sayfaKartlari = new Map<string, GoogleFaturaUrunKarti>();
   for (const satir of araSatirlar) {
     const kayit = kayitHaritasi.get(eslesmeHaritasi.get(satir.row_id) ?? -1);
     const satirKok = kokAlanAdi(satir.official_domain);
@@ -476,15 +477,13 @@ function haritaEslesmeleriniUygula(
     const sayfa = alanUygun && kayit ? kanonikUrunSayfasiUrl(kayit.u)?.tamUrl ?? null : null;
     const gorseller = alanUygun && kayit ? gorselAdaylariniSuz({ adaylar: kayit.i, ustSinir: FATURA_MAKS_RESMI_GORSEL }) : [];
     if (sayfa && gorseller.length > 0) {
-      hazirKartlar.push({
-        ...bosUrunKarti(satir), official_domain: satir.official_domain ?? kayit!.d,
-        official_product_url: sayfa, selected_image_url: gorseller[0] ?? null, image_urls: gorseller, grounding_sources: [sayfa],
-      });
-    } else {
-      eksikSatirlar.push(satir);
+      hazirKartlar.push({ ...bosUrunKarti(satir), official_domain: satir.official_domain ?? kayit!.d, official_product_url: sayfa, selected_image_url: gorseller[0] ?? null, image_urls: gorseller, grounding_sources: [sayfa] });
+      continue;
     }
+    if (sayfa) sayfaKartlari.set(satir.row_id, { ...bosUrunKarti(satir), official_domain: satir.official_domain ?? kayit!.d, official_product_url: sayfa, grounding_sources: [sayfa] });
+    eksikSatirlar.push(satir);
   }
-  return { hazirKartlar, eksikSatirlar };
+  return { hazirKartlar, eksikSatirlar, sayfaKartlari };
 }
 
 export async function faturayiArkaPlanaGonder(
@@ -775,9 +774,10 @@ export async function arkaPlanFaturaSonucunuAl(
     const kayitlar = haritaKayitlariniCoz(discoveryState.siteHaritasiGz);
     const haritaSonucu = googleFaturaHaritaEslestirmeDetayliAyristir(hamMetin);
     const unmatchedMap = new Map(haritaSonucu.unmatched.map((u) => [u.row_id, u.reason]));
-    const { hazirKartlar, eksikSatirlar } = haritaEslesmeleriniUygula(araSatirlar, haritaSonucu.matches, kayitlar);
+    const zenginKayitlar = await eslesenHaritaKayitlariniJsonLdIleZenginlestir({ kayitlar, eslesenNolar: haritaSonucu.matches.map((m) => m.sira_no) });
+    const { hazirKartlar, eksikSatirlar, sayfaKartlari } = haritaEslesmeleriniUygula(araSatirlar, haritaSonucu.matches, zenginKayitlar);
     const hazirMap = new Map(hazirKartlar.map((k) => [k.row_id, k]));
-    const tumOnizleme = araSatirlar.map((s) => hazirMap.get(s.row_id) ?? bosUrunKarti(s, unmatchedMap.get(s.row_id)));
+    const tumOnizleme = araSatirlar.map((s) => hazirMap.get(s.row_id) ?? sayfaKartlari.get(s.row_id) ?? bosUrunKarti(s, unmatchedMap.get(s.row_id)));
     const engelliAlanSeti = new Set(Array.isArray(discoveryState.engelliAlanlar) ? (discoveryState.engelliAlanlar as string[]) : []);
     const alanliEksikler = faturaYedekAramaAktifMi() ? eksikSatirlar.filter((s) => {
       const kok = kokAlanAdi(s.official_domain);

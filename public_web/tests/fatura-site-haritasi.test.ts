@@ -40,6 +40,7 @@ vi.mock("@/lib/faturaOtomatikTaslakKaydi", async (importOriginal) => {
 
 import {
   TOPLAM_MAKS_HARITA_KAYDI,
+  eslesenHaritaKayitlariniJsonLdIleZenginlestir,
   kokAlanAdi,
   siteHaritasiEslestirmeMetni,
   ureticiSiteHaritalariniTopla,
@@ -562,5 +563,360 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     for (let i = 1; i <= 10; i += 1) {
       expect(metin).toContain(`https://magaza.example/collections/urun-${i}`);
     }
+  });
+
+  it("image:loc içermeyen standart loc site haritasında yalnız Step 2 ile eşleşen ürün sayfasının Schema.org Product JSON-LD görsellerini çeker ve kartı kanıtlı üretir", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-jsonld-sitemap");
+    vi.stubEnv("GEMINI_FATURA_SITEMAP_AKTIF", "1");
+    vi.stubEnv("GEMINI_FATURA_YEDEK_ARAMA_AKTIF", "1");
+    const admin = bellekliAdmin();
+    const istekListesi: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        istekListesi.push(`${method} ${url}`);
+
+        if (url === "https://eyupsabrituncer.com/robots.txt") {
+          return new Response("Sitemap: https://www.eyupsabrituncer.com/sitemap.xml\n", { status: 200 });
+        }
+        if (url === "https://www.eyupsabrituncer.com/sitemap.xml") {
+          return new Response(
+            `<urlset>
+              <url><loc>https://www.eyupsabrituncer.com/</loc></url>
+              <url><loc>https://www.eyupsabrituncer.com/klasik-limon-kolonyasi-400ml</loc></url>
+              <url><loc>https://www.eyupsabrituncer.com/eslesmeyen-urun-999</loc></url>
+            </urlset>`,
+            { status: 200, headers: { "content-type": "application/xml" } },
+          );
+        }
+        if (url === "https://www.eyupsabrituncer.com/klasik-limon-kolonyasi-400ml") {
+          const ldGraph = JSON.stringify({
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Organization",
+                name: "Eyüp Sabri Tuncer",
+                image: "https://static.ticimax.cloud/123/logo.png",
+              },
+              {
+                "@type": "Product",
+                name: "Klasik Limon Kolonyası 400 ml",
+                image: [
+                  "https://static.ticimax.cloud/123/uploads/urunresimleri/buyuk/limon-1.jpg?v=1",
+                  { "@type": "ImageObject", url: "https://static.ticimax.cloud/123/uploads/urunresimleri/buyuk/limon-2.jpg" },
+                  "/uploads/limon-3.webp",
+                ],
+              },
+            ],
+          });
+          return new Response(
+            `<!doctype html><html><head><script type="application/ld+json">${ldGraph}</script></head><body></body></html>`,
+            { status: 200 },
+          );
+        }
+        if (url === "https://www.eyupsabrituncer.com/eslesmeyen-urun-999") {
+          throw new Error("Eşleşmeyen ürüne HTTP isteği atılmamalıydı");
+        }
+        if (method === "DELETE") return new Response("", { status: 200 });
+        if (method === "POST" && url.endsWith("/interactions")) {
+          const sayi = istekListesi.filter((s) => s.startsWith("POST ") && s.endsWith("/interactions")).length;
+          return new Response(
+            JSON.stringify({ id: `int_jsonld_${sayi}`, status: "in_progress" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        if (id === "int_jsonld_1") {
+          return new Response(
+            JSON.stringify({
+              id,
+              status: "completed",
+              model: "gemini-4-hydrogen",
+              usage: { total_input_tokens: 1200, total_output_tokens: 300, total_tokens: 1500 },
+              outputs: [{
+                type: "text",
+                text: JSON.stringify({
+                  subtotal_amount: 500,
+                  vat_amount: 100,
+                  total_amount: 600,
+                  manufacturers: [{ brand: "Eyüp Sabri Tuncer", official_domain: "eyupsabrituncer.com" }],
+                  items: [{
+                    row_id: "1",
+                    title: "Klasik Limon Kolonyası 400 ml",
+                    brand: "Eyüp Sabri Tuncer",
+                    model: "EST-400",
+                    barcode: null,
+                    variant: null,
+                    size: "400 ml",
+                    quantity: 5,
+                    unit: "Adet",
+                    unit_price: 100,
+                    category: "Kozmetik",
+                    short_description: "Klasik limon kolonyası",
+                    official_domain: "eyupsabrituncer.com",
+                  }],
+                }),
+              }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id,
+            status: "completed",
+            model: "gemini-4-hydrogen",
+            usage: { total_input_tokens: 800, total_output_tokens: 80, total_tokens: 880 },
+            outputs: [{
+              type: "text",
+              text: JSON.stringify({ matches: [{ row_id: "1", sira_no: 1 }], unmatched: [] }),
+            }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    await faturayiArkaPlanaGonder(admin, "store-1", "fp-jsonld", "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+    expect(admin.kaydiOku()?.discovery_state.faturaAsama).toBe("harita_eslestir");
+
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+    expect(istekListesi.some((s) => s.includes("eslesmeyen-urun-999"))).toBe(false);
+    expect(istekListesi.some((s) => s === "GET https://www.eyupsabrituncer.com/klasik-limon-kolonyasi-400ml")).toBe(true);
+    expect(mocks.islemKaydet).toHaveBeenCalledTimes(1);
+    const kaydedilen = mocks.islemKaydet.mock.calls[0]?.[0];
+    expect(kaydedilen.satirlar).toHaveLength(1);
+    expect(kaydedilen.satirlar[0].sonuc).toBe("kanitli");
+    expect(kaydedilen.satirlar[0].siteSayfa).toBe("https://www.eyupsabrituncer.com/klasik-limon-kolonyasi-400ml");
+    expect(kaydedilen.satirlar[0].siteGorseller).toEqual([
+      "https://static.ticimax.cloud/123/uploads/urunresimleri/buyuk/limon-1.jpg?v=1",
+      "https://static.ticimax.cloud/123/uploads/urunresimleri/buyuk/limon-2.jpg",
+      "https://www.eyupsabrituncer.com/uploads/limon-3.webp",
+    ]);
+  });
+
+  it("eşleşen ürün URL'si farklı bir alan adına yönlendirildiğinde reddedilir ve görsel sızdırmaz", async () => {
+    const fetcher = vi.fn(async (input: string) => {
+      if (input === "https://www.eyupsabrituncer.com/yonlenen-urun") {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://www.trendyol.com/eyup-sabri-tuncer/kolonya-p-123" },
+        });
+      }
+      return new Response(
+        `<script type="application/ld+json">${JSON.stringify({ "@type": "Product", image: ["https://cdn.dsmcdn.com/sizinti.jpg"] })}</script>`,
+        { status: 200 },
+      );
+    });
+
+    const sonuc = await eslesenHaritaKayitlariniJsonLdIleZenginlestir({
+      kayitlar: [
+        { n: 1, d: "eyupsabrituncer.com", u: "https://www.eyupsabrituncer.com/yonlenen-urun", i: [] },
+        { n: 2, d: "eyupsabrituncer.com", u: "https://www.eyupsabrituncer.com/baska-urun", i: [] },
+      ],
+      eslesenNolar: [1],
+      secenek: { fetcher, resolveHost: async () => ["93.184.216.34"] },
+    });
+
+    expect(fetcher.mock.calls.some(([u]) => String(u).includes("trendyol.com"))).toBe(false);
+    expect(fetcher.mock.calls.some(([u]) => String(u).includes("baska-urun"))).toBe(false);
+    expect(sonuc).toEqual([
+      { n: 1, d: "eyupsabrituncer.com", u: "https://www.eyupsabrituncer.com/yonlenen-urun", i: [] },
+      { n: 2, d: "eyupsabrituncer.com", u: "https://www.eyupsabrituncer.com/baska-urun", i: [] },
+    ]);
+  });
+
+  it("sayfada bozuk JSON-LD veya yalnız Organization şeması bulunduğunda logo görselini ürün görseli diye almaz", async () => {
+    const fetcher = vi.fn(async () => {
+      const orgJson = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "Eyüp Sabri Tuncer",
+        logo: "https://static.ticimax.cloud/logo.png",
+        image: "https://static.ticimax.cloud/magaza-kapak.png",
+      });
+      return new Response(
+        `<html><head>
+          <script type="application/ld+json">{ bozuk json </script>
+          <script type="application/ld+json">${orgJson}</script>
+        </head></html>`,
+        { status: 200 },
+      );
+    });
+
+    const sonuc = await eslesenHaritaKayitlariniJsonLdIleZenginlestir({
+      kayitlar: [
+        { n: 1, d: "eyupsabrituncer.com", u: "https://www.eyupsabrituncer.com/kurumsal-urun", i: [] },
+      ],
+      eslesenNolar: [1],
+      secenek: { fetcher, resolveHost: async () => ["93.184.216.34"] },
+    });
+
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(sonuc).toEqual([
+      { n: 1, d: "eyupsabrituncer.com", u: "https://www.eyupsabrituncer.com/kurumsal-urun", i: [] },
+    ]);
+  });
+
+  it("image:loc olmayan haritada ürün-dışı statik yolları eler ve ürün sayfalarını korur", async () => {
+    const statikYollar = [
+      "/iletisim",
+      "/hakkimizda",
+      "/kvkk",
+      "/gizlilik",
+      "/kullanim-kosullari",
+      "/iptal-iade",
+      "/iade",
+      "/sepet",
+      "/giris",
+      "/uye",
+      "/hesabim",
+      "/blog/kolonya-rehberi",
+      "/sss",
+      "/iletisim-bilgileri",
+    ];
+    const urunYollari = ["/sepet-organizer-3lu", "/klasik-limon-kolonyasi"];
+    const tumBloklar = [...statikYollar, ...urunYollari]
+      .map((yol) => `<url><loc>https://www.eyupsabrituncer.com${yol}</loc></url>`)
+      .join("");
+    const fetcher = vi.fn(async (input: string) => {
+      if (input.endsWith("/robots.txt")) return new Response("", { status: 404 });
+      return new Response(`<urlset>${tumBloklar}</urlset>`, { status: 200 });
+    });
+
+    const kayitlar = await ureticiSiteHaritalariniTopla({
+      alanAdlari: ["eyupsabrituncer.com"],
+      fetcher,
+      resolveHost: async () => ["93.184.216.34"],
+    });
+
+    expect(kayitlar.map((k) => k.u)).toEqual([
+      "https://www.eyupsabrituncer.com/sepet-organizer-3lu",
+      "https://www.eyupsabrituncer.com/klasik-limon-kolonyasi",
+    ]);
+  });
+
+  it("CDATA sarmalayıcılı application/ld+json bloğunu temizleyip ayrıştırır ve accept başlığında HTML kabul eder", async () => {
+    let yakalananAccept = "";
+    const fetcher = vi.fn(async (_input: string, init?: RequestInit) => {
+      yakalananAccept = new Headers(init?.headers).get("accept") ?? "";
+      const urunJson = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Product",
+        image: ["https://static.ticimax.cloud/cdata/limon.jpg"],
+      });
+      return new Response(
+        `<script type="application/ld+json">/*<![CDATA[*/${urunJson}/*]]>*/</script>`,
+        { status: 200 },
+      );
+    });
+
+    const sonuc = await eslesenHaritaKayitlariniJsonLdIleZenginlestir({
+      kayitlar: [{ n: 1, d: "eyupsabrituncer.com", u: "https://www.eyupsabrituncer.com/limon", i: [] }],
+      eslesenNolar: [1],
+      secenek: { fetcher, resolveHost: async () => ["93.184.216.34"] },
+    });
+
+    expect(yakalananAccept).toContain("text/html");
+    expect(sonuc[0]?.i).toEqual(["https://static.ticimax.cloud/cdata/limon.jpg"]);
+  });
+
+  it("yedek arama kapalıyken 0 görselli eşleşen harita satırında resmî ürün sayfasını korur ve kartı eksik bırakır", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-no-img-url");
+    vi.stubEnv("GEMINI_FATURA_SITEMAP_AKTIF", "1");
+    vi.stubEnv("GEMINI_FATURA_YEDEK_ARAMA_AKTIF", "0");
+    const admin = bellekliAdmin();
+    let adimSayaci = 0;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = ((input instanceof Request ? input.method : init?.method) ?? "GET").toUpperCase();
+        if (url === "https://eyupsabrituncer.com/robots.txt") {
+          return new Response("Sitemap: https://www.eyupsabrituncer.com/sitemap.xml\n", { status: 200 });
+        }
+        if (url === "https://www.eyupsabrituncer.com/sitemap.xml") {
+          return new Response(
+            `<urlset><url><loc>https://www.eyupsabrituncer.com/gorselsiz-kolonya</loc></url></urlset>`,
+            { status: 200 },
+          );
+        }
+        if (url === "https://www.eyupsabrituncer.com/gorselsiz-kolonya") {
+          return new Response("<html><head><title>Kolonya</title></head></html>", { status: 200 });
+        }
+        if (method === "DELETE") return new Response("", { status: 200 });
+        if (method === "POST" && url.endsWith("/interactions")) {
+          adimSayaci += 1;
+          return new Response(JSON.stringify({ id: `int_noimg_${adimSayaci}`, status: "in_progress" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        if (id === "int_noimg_1") {
+          return new Response(
+            JSON.stringify({
+              id,
+              status: "completed",
+              model: "gemini-4-hydrogen",
+              usage: { total_input_tokens: 100, total_output_tokens: 50, total_tokens: 150 },
+              outputs: [{
+                type: "text",
+                text: JSON.stringify({
+                  subtotal_amount: 100,
+                  vat_amount: 20,
+                  total_amount: 120,
+                  manufacturers: [{ brand: "Eyüp Sabri Tuncer", official_domain: "eyupsabrituncer.com" }],
+                  items: [{
+                    row_id: "1",
+                    title: "Görselsiz Kolonya",
+                    brand: "Eyüp Sabri Tuncer",
+                    model: "EST-0",
+                    barcode: null,
+                    variant: null,
+                    size: null,
+                    quantity: 1,
+                    unit: "Adet",
+                    unit_price: 100,
+                    category: "Kozmetik",
+                    short_description: "Kolonya",
+                    official_domain: "eyupsabrituncer.com",
+                  }],
+                }),
+              }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id,
+            status: "completed",
+            model: "gemini-4-hydrogen",
+            usage: { total_input_tokens: 100, total_output_tokens: 20, total_tokens: 120 },
+            outputs: [{
+              type: "text",
+              text: JSON.stringify({ matches: [{ row_id: "1", sira_no: 1 }], unmatched: [] }),
+            }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    await faturayiArkaPlanaGonder(admin, "store-1", "fp-noimg", "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+
+    expect(mocks.islemKaydet).toHaveBeenCalledTimes(1);
+    const kaydedilen = mocks.islemKaydet.mock.calls[0]?.[0];
+    expect(kaydedilen.satirlar[0].siteSayfa).toBe("https://www.eyupsabrituncer.com/gorselsiz-kolonya");
+    expect(kaydedilen.satirlar[0].siteGorseller).toEqual([]);
+    expect(kaydedilen.satirlar[0].sonuc).toBe("eksik");
   });
 });

@@ -29,6 +29,13 @@ import {
 } from "@/lib/vixrexAsistanPriz";
 import { notifyIndexNowUrls } from "@/lib/indexNow";
 import { urunSeoJenerikMi } from "@/lib/kurumsalDeterministicSeoGeo";
+import {
+  aiKullanimOzetleriniBirlestir,
+  aiKullanimTelemetrisiniKaydet,
+  interactionKullanimParcasiniCoz,
+  type AiKullanimOzeti,
+  type AiKullanimParcasi,
+} from "@/lib/aiKullanimTelemetri";
 
 export interface VitrinSeoPrizSonucu {
   magazaAlanlari: string[];
@@ -36,6 +43,7 @@ export interface VitrinSeoPrizSonucu {
   urunSayisi: number;
   taslakDegisiklikleri: Record<string, string>;
   makaleSlug: string | null;
+  kullanimOzeti?: AiKullanimOzeti;
 }
 
 export interface VitrinSeoPrizOpsiyonlari {
@@ -1245,7 +1253,10 @@ export async function vitrinGoogleSeoPriziniCalistir(
       : VARSAYILAN_BEKLEME_MS;
 
   const silinecekInteractionIdler: string[] = [];
+  const kullanimParcalari: AiKullanimParcasi[] = [];
+  const baslangicMs = Date.now();
   let cozulen: Record<string, unknown> | null = null;
+  let telemetriKaydedildi = false;
 
   try {
     const baslangicYaniti = await istemci.interactions.create(
@@ -1274,6 +1285,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
     if (!ilkTamamlanan) {
       return null;
     }
+    kullanimParcalari.push(interactionKullanimParcasiniCoz(ilkTamamlanan.veri, model));
 
     const ilkMetin = googleAsistanInteractionMetniniCikar(ilkTamamlanan.veri);
     cozulen = jsonCiktisiniCoz(ilkMetin);
@@ -1319,6 +1331,7 @@ export async function vitrinGoogleSeoPriziniCalistir(
         silinecekInteractionIdler,
       );
       if (ikinciTamamlanan) {
+        kullanimParcalari.push(interactionKullanimParcasiniCoz(ikinciTamamlanan.veri, model));
         const ikinciMetin = googleAsistanInteractionMetniniCikar(
           ikinciTamamlanan.veri,
         );
@@ -1344,6 +1357,23 @@ export async function vitrinGoogleSeoPriziniCalistir(
           retries: { strategy: "none" },
         });
       } catch {}
+    }
+    if (!cozulen && kullanimParcalari.length > 0 && !telemetriKaydedildi) {
+      telemetriKaydedildi = true;
+      const basarisizOzet = aiKullanimOzetleriniBirlestir(
+        kullanimParcalari,
+        baslangicMs,
+        model,
+      );
+      await aiKullanimTelemetrisiniKaydet(admin, {
+        storeId: temizStoreId,
+        action: "ai_seo_priz_kullanim",
+        ozet: basarisizOzet,
+        detay: {
+          basarili: false,
+          mod: taslakModu ? "taslak_yenile" : "otomatik",
+        },
+      });
     }
   }
 
@@ -1786,12 +1816,34 @@ export async function vitrinGoogleSeoPriziniCalistir(
     });
   }
 
+  const kullanimOzeti = aiKullanimOzetleriniBirlestir(
+    kullanimParcalari,
+    baslangicMs,
+    model,
+  );
+  if (!telemetriKaydedildi) {
+    telemetriKaydedildi = true;
+    await aiKullanimTelemetrisiniKaydet(admin, {
+      storeId: temizStoreId,
+      action: "ai_seo_priz_kullanim",
+      ozet: kullanimOzeti,
+      detay: {
+        basarili: true,
+        mod: taslakModu ? "taslak_yenile" : "otomatik",
+        magazaAlanlari: magazaAlanlari.length,
+        makaleSayisi,
+        urunSayisi,
+      },
+    });
+  }
+
   return {
     magazaAlanlari,
     makaleSayisi,
     urunSayisi,
     taslakDegisiklikleri,
     makaleSlug: ilkMakaleSlug,
+    kullanimOzeti,
   };
 }
 

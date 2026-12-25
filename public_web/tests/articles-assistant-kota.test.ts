@@ -140,6 +140,11 @@ describe("articles assistant kota vanasi", () => {
     expect(cevap.status).toBe(200);
     const govde = await cevap.json();
     expect(govde.tamam).toBe(true);
+    expect(govde.kullanimOzeti).toBeUndefined();
+    expect(mocks.blogKonulariUret).toHaveBeenCalledWith(
+      expect.objectContaining({ storeId: "store-1", slug: "dukkan" }),
+      expect.objectContaining({ storeId: "store-1" }),
+    );
   });
 
   it("premium olmayan vitrinde POST 403 doner", async () => {
@@ -196,6 +201,12 @@ describe("articles assistant kota vanasi", () => {
     expect(cevap.status).toBe(200);
     const govde = await cevap.json();
     expect(govde.tamam).toBe(true);
+    expect(govde.kullanimOzeti).toBeUndefined();
+    expect(mocks.blogTaslagiUret).toHaveBeenCalledWith(
+      expect.objectContaining({ storeId: "store-1", slug: "dukkan" }),
+      "test",
+      expect.objectContaining({ storeId: "store-1" }),
+    );
     expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
       p_max_requests: 2,
       p_window_seconds: 86_400,

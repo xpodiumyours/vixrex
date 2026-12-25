@@ -19,7 +19,7 @@ import { publishInvoiceProduct } from "@/lib/productCoreServer";
 import { tuketicideGorunenler } from "@/lib/vitrinYayinDogrula";
 import { taslakSluginiYenileVeGorselEsitle } from "@/lib/taslakSlugYenile";
 import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
-import { gorunurUrunKapasitesi, okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
+import { gorunurUrunSayisi, okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -126,25 +126,21 @@ export async function POST(request: NextRequest) {
   } catch {
     yeniYayinSayisi = productIds.length;
   }
-  const urunKapasitesi = await gorunurUrunKapasitesi(
-    admin,
-    storeId,
-    yeniYayinSayisi,
-    paketDurumu.kotalar.aktifUrun,
-  );
-  if (urunKapasitesi === "dolu") {
+  const mevcutGorunur = await gorunurUrunSayisi(admin, storeId);
+  if (mevcutGorunur === null) {
+    return NextResponse.json(
+      { hata: "Ürün kapasitesi denetlenemedi. Lütfen tekrar dene." },
+      { status: 503 },
+    );
+  }
+  let kalanKapasite = Math.max(0, paketDurumu.kotalar.aktifUrun - mevcutGorunur);
+  if (yeniYayinSayisi > 0 && kalanKapasite === 0) {
     return NextResponse.json(
       {
         hata: `Görünür ürün sınırınıza ulaştınız (${paketDurumu.kotalar.aktifUrun} ürün). Yeni ürün yayınlamak için paketinizi yükseltin.`,
         kod: "URUN_KAPASITESI_DOLDU",
       },
       { status: 422 },
-    );
-  }
-  if (urunKapasitesi === "olculemedi") {
-    return NextResponse.json(
-      { hata: "Ürün kapasitesi denetlenemedi. Lütfen tekrar dene." },
-      { status: 503 },
     );
   }
 
@@ -177,10 +173,22 @@ export async function POST(request: NextRequest) {
       continue;
     }
 
+    const zatenGorunur = satir.is_visible === true;
+    if (!zatenGorunur && kalanKapasite <= 0) {
+      taslak += 1;
+      sonuclar.push({
+        id,
+        durum: "taslak",
+        sebep: `Görünür ürün sınırına ulaştınız (${paketDurumu.kotalar.aktifUrun} ürün); ürün taslak olarak kaydedildi.`,
+      });
+      continue;
+    }
+
     try {
       const yayin = await publishInvoiceProduct({ admin, productId: id, editToken });
       if (yayin.success) {
         yayinda += 1;
+        if (!zatenGorunur) kalanKapasite = Math.max(0, kalanKapasite - 1);
         sonuclar.push({ id, durum: "yayinda" });
       } else if (String(yayin.hata ?? "").includes("PRODUCT_CAPACITY_EXCEEDED")) {
         return NextResponse.json(

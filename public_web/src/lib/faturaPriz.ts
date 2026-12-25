@@ -10,6 +10,7 @@ import {
 } from "@/lib/faturaUrunHazirlama";
 import {
   GEMINI_INTERACTIONS_REVIZYON,
+  GOOGLE_ARAMA_SORGU_BIRIM_USD,
   faturaPrizAnahtari,
   faturaPrizZamanSiniri,
   faturaSiteHaritasiAktifMi,
@@ -19,11 +20,24 @@ import {
   geminiKararModeli,
   geminiPrizAktifMi,
   geminiPrizAnahtari,
+  geminiTahminiTokenMaliyeti,
 } from "@/lib/faturaPrizAyarlari";
 
-export { GEMINI_INTERACTIONS_REVIZYON, faturaPrizAnahtari, faturaPrizZamanSiniri, faturaSiteHaritasiAktifMi, faturaYedekAramaAktifMi, geminiFaturaModeli, geminiInteractionsAdresi, geminiKararModeli, geminiPrizAktifMi, geminiPrizAnahtari };
+export {
+  GEMINI_INTERACTIONS_REVIZYON,
+  GOOGLE_ARAMA_SORGU_BIRIM_USD,
+  faturaPrizAnahtari,
+  faturaPrizZamanSiniri,
+  faturaSiteHaritasiAktifMi,
+  faturaYedekAramaAktifMi,
+  geminiFaturaModeli,
+  geminiInteractionsAdresi,
+  geminiKararModeli,
+  geminiPrizAktifMi,
+  geminiPrizAnahtari,
+  geminiTahminiTokenMaliyeti,
+};
 
-export const GOOGLE_ARAMA_SORGU_BIRIM_USD = 0.014;
 export const GOOGLE_ARAMA_AYLIK_UCRETSIZ_KOTA = 5_000;
 const GEMINI_INTERACTION_SILME_ZAMAN_ASIMI_MS = 10_000;
 const URUN_GORSELI_KARAR_ZAMAN_ASIMI_MS = 12_000;
@@ -512,41 +526,6 @@ function googleInteractionUrlContextAdimSayisi(veri: Record<string, unknown> | n
   const bloklar = interactionBloklariniTopla(veri);
   const cagriSayisi = bloklar.filter((kayit) => kayit.type === "url_context_call").length;
   return cagriSayisi > 0 ? cagriSayisi : bloklar.filter((kayit) => kayit.type === "url_context_result").length;
-}
-
-const GEMINI_TOKEN_TARIFELERI: ReadonlyArray<readonly [string, number, number, number]> = [
-  ["gemini-4-carbon", 4.0, 0.2, 20.0],
-  ["gemini-4-argon", 4.0, 0.2, 20.0],
-  ["gemini-4-hydrogen", 1.5, 0.075, 7.5],
-  ["gemini-4", 1.5, 0.075, 7.5],
-  ["gemini-3.5-flash-lite", 0.3, 0.03, 2.5],
-  ["gemini-3.1-flash-lite", 0.25, 0.025, 1.5],
-  ["gemini-3-flash-lite", 0.25, 0.025, 1.5],
-  ["gemini-3.8-flash", 0.75, 0.0375, 3.75],
-  ["gemini-3.7-flash", 0.75, 0.0375, 3.75],
-  ["gemini-3.6-flash", 0.75, 0.0375, 3.75],
-  ["gemini-3.5-flash", 1.5, 0.15, 9.0],
-  ["gemini-3.1-pro", 2.0, 0.2, 12.0],
-  ["gemini-3-pro", 2.0, 0.2, 12.0],
-  ["gemini-3", 0.5, 0.05, 3.0],
-];
-
-export function geminiTahminiTokenMaliyeti(
-  model: string,
-  tokenlar: { faturalananGirdiToken: number; onbellekGirdiToken: number; ciktiToken: number; akilToken: number; toplamToken: number },
-): number | null {
-  const temiz = model.trim().toLowerCase().replace(/^models\//, "");
-  const tarife = temiz ? GEMINI_TOKEN_TARIFELERI.find(([onek]) => temiz.startsWith(onek)) : undefined;
-  if (!tarife || tokenlar.toplamToken <= 0) return null;
-  const toplamGirdi = Math.max(0, tokenlar.faturalananGirdiToken);
-  const etkinOnbellek = Math.min(Math.max(0, tokenlar.onbellekGirdiToken), toplamGirdi);
-  const standartGirdi = Math.max(0, toplamGirdi - etkinOnbellek);
-  const ham =
-    (standartGirdi * tarife[1] +
-      etkinOnbellek * tarife[2] +
-      (Math.max(0, tokenlar.ciktiToken) + Math.max(0, tokenlar.akilToken)) * tarife[3]) /
-    1_000_000;
-  return Number(ham.toFixed(6));
 }
 
 function googleInteractionKullaniminiCoz(veri: Record<string, unknown> | null): GoogleFaturaKullanim {
