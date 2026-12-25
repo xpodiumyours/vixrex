@@ -24,8 +24,8 @@
       "kotalar": {
         "faturaAdet": 2,
         "faturaGunlukTavan": 2,
-        "faturaSatir": 25,
-        "aktifUrun": 25,
+        "faturaSatir": 150,
+        "aktifUrun": 150,
         "asistanMesaj": 30,
         "blogYazisi": 2,
         "blogOneriGunluk": 2,
@@ -81,7 +81,7 @@
         "raftaAyirt": true,
         "googleMerchant": false,
         "tamGeoDizin": false,
-        "markaRafi": false,
+        "markaRafi": true,
         "googleIsletmeSenkron": false
       }
     },

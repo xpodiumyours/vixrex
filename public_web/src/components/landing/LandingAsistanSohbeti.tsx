@@ -81,8 +81,18 @@ export function LandingAsistanSohbeti({
     setFaturaBaslatiyor(true);
     setHata("");
     try {
-      await ensureAnonymousSession();
-      const { data: { session } } = await supabase.auth.getSession();
+      const misafirFaturaAktif = process.env.NEXT_PUBLIC_MISAFIR_AI_AKTIF === "1";
+      const { data: { session: mevcutOturum } } = await supabase.auth.getSession();
+      if (!misafirFaturaAktif && (!mevcutOturum?.access_token || mevcutOturum.user?.is_anonymous === true)) {
+        router.push("/giris?next=" + encodeURIComponent("/app/urunler?fatura=1"));
+        return;
+      }
+      if (misafirFaturaAktif) {
+        await ensureAnonymousSession();
+      }
+      const { data: { session } } = misafirFaturaAktif
+        ? await supabase.auth.getSession()
+        : { data: { session: mevcutOturum } };
       const headers: Record<string, string> = {};
       if (session?.access_token) {
         headers.Authorization = `Bearer ${session.access_token}`;

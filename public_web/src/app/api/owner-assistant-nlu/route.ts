@@ -18,6 +18,8 @@ import {
 } from "@/lib/vixrexAsistanPriz";
 import { YAYIN_ZORUNLU_ANAHTARLARI } from "@/lib/vitrinFieldSchema";
 import { okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
+import { misafirYapayZekaAktifMi } from "@/lib/faturaPrizAyarlari";
+import { kaliciHesapYetkisiDogrula } from "@/lib/faturaYetki";
 
 export const dynamic = "force-dynamic";
 
@@ -71,20 +73,45 @@ async function tuketAsistanKotasi(
   }
 }
 
+type SahipYetkiSonucu =
+  | { tamam: true; storeId: string; yenilenenCerez: string | null }
+  | { tamam: false; kod?: string; hata: string };
+
+const ASISTAN_KALICI_HESAP_HATASI =
+  "Akıllı toplu asistan için vitrinini Google hesabına bağlamalısın.";
+
 async function dogrulaSahipStoreId(
   request: NextRequest,
   admin: ReturnType<typeof getSupabaseAdmin>,
   slug: string,
-): Promise<{ storeId: string; yenilenenCerez: string | null } | null> {
+): Promise<SahipYetkiSonucu> {
+  if (!misafirYapayZekaAktifMi()) {
+    const kalici = await kaliciHesapYetkisiDogrula({
+      admin,
+      slug,
+      authHeader: request.headers.get("authorization"),
+      hataMesaji: ASISTAN_KALICI_HESAP_HATASI,
+      bulunamazsaDurum: 401,
+    });
+    if (!kalici.tamam) {
+      return {
+        tamam: false,
+        kod: kalici.kod ?? "KALICI_HESAP_GEREKLI",
+        hata: kalici.hata,
+      };
+    }
+    return { tamam: true, storeId: kalici.storeId, yenilenenCerez: null };
+  }
+
   const cerezler = await cookies();
   const oturum = verifyOwnerSession(cerezler.get(OWNER_SESSION_COOKIE)?.value, slug);
   if (oturum && (await ownerSessionStillActive(admin, oturum))) {
-    return { storeId: oturum.storeId, yenilenenCerez: null };
+    return { tamam: true, storeId: oturum.storeId, yenilenenCerez: null };
   }
 
   const yenilenen = await renewOwnerSessionFromGuestDevice(cerezler, slug);
   if (yenilenen) {
-    return { storeId: yenilenen.session.storeId, yenilenenCerez: yenilenen.yeniCerez };
+    return { tamam: true, storeId: yenilenen.session.storeId, yenilenenCerez: yenilenen.yeniCerez };
   }
 
   const bearer = request.headers
@@ -110,12 +137,12 @@ async function dogrulaSahipStoreId(
         .eq("slug", slug)
         .maybeSingle<{ id: string; user_id: string | null }>();
       if (magaza && magaza.user_id === user.id) {
-        return { storeId: magaza.id, yenilenenCerez: null };
+        return { tamam: true, storeId: magaza.id, yenilenenCerez: null };
       }
     }
   }
 
-  return null;
+  return { tamam: false, hata: "Sahip oturumu doğrulanamadı." };
 }
 
 async function yayinDurumunuOku(
@@ -172,9 +199,9 @@ export async function POST(request: NextRequest) {
   }
 
   const yetki = await dogrulaSahipStoreId(request, admin, slug);
-  if (!yetki) {
+  if (!yetki.tamam) {
     return NextResponse.json(
-      { tamam: false, hata: "Sahip oturumu doğrulanamadı." },
+      yetki.kod ? { tamam: false, kod: yetki.kod, hata: yetki.hata } : { tamam: false, hata: yetki.hata },
       { status: 401 },
     );
   }

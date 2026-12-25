@@ -919,4 +919,144 @@ describe("Fatura 2 adımlı site haritası hattı", () => {
     expect(kaydedilen.satirlar[0].siteGorseller).toEqual([]);
     expect(kaydedilen.satirlar[0].sonuc).toBe("eksik");
   });
+
+  it("Adım 1 satırları maksSatirHakki sınırını aştığında Adım 2 harita çağrısından önce kırpar, document_warning yazar ve taşan ek satırı düşer", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "unit-test-gemini-key");
+    const admin = bellekliAdmin();
+    mocks.islemKaydet.mockResolvedValue(ISLEM_ID);
+    mocks.islemiYukle.mockResolvedValue(null);
+
+    const haritaGidenSatirSayisi: number[] = [];
+    let adimSayaci = 0;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
+        if (url.includes("eyupsabrituncer.com/robots.txt")) {
+          return new Response("Sitemap: https://www.eyupsabrituncer.com/sitemap.xml\n", { status: 200 });
+        }
+        if (url.includes("eyupsabrituncer.com/sitemap.xml")) {
+          return new Response(
+            `<urlset><url><loc>https://www.eyupsabrituncer.com/urun-1</loc><image:image><image:loc>https://www.eyupsabrituncer.com/img-1.jpg</image:loc></image:image></url></urlset>`,
+            { status: 200 },
+          );
+        }
+        if (url.includes("eyupsabrituncer.com/urun-1")) {
+          return new Response("<html><head><title>Urun 1</title></head></html>", { status: 200 });
+        }
+        if (method === "DELETE") return new Response("", { status: 200 });
+        if (method === "POST" && url.endsWith("/interactions")) {
+          adimSayaci += 1;
+          const hamGovde =
+            input instanceof Request
+              ? await input.clone().text()
+              : String(init?.body ?? "");
+          if (adimSayaci === 2 && hamGovde) {
+            const govde = JSON.parse(hamGovde) as { input?: unknown };
+            const metinGirdisi = Array.isArray(govde.input)
+              ? govde.input
+                  .map((p) =>
+                    typeof p === "object" && p && "text" in p
+                      ? String((p as { text?: unknown }).text ?? "")
+                      : "",
+                  )
+                  .join("\n")
+              : String(govde.input ?? "");
+            const eslesen = metinGirdisi.match(/FATURA_SATIRLARI:\s*(\[[\s\S]*?\])\s*(?:\n|$)/);
+            if (eslesen) {
+              haritaGidenSatirSayisi.push((JSON.parse(eslesen[1]) as unknown[]).length);
+            }
+          }
+          return new Response(JSON.stringify({ id: `int_tavan_${adimSayaci}`, status: "in_progress" }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        const id = url.split("/interactions/")[1]?.split("?")[0] ?? "";
+        if (id === "int_tavan_1") {
+          const satirlar = Array.from({ length: 5 }, (_, idx) => ({
+            row_id: String(idx + 1),
+            title: `Ürün ${idx + 1}`,
+            brand: "Eyüp Sabri Tuncer",
+            model: `EST-${idx + 1}`,
+            barcode: null,
+            variant: null,
+            size: null,
+            quantity: 1,
+            unit: "Adet",
+            unit_price: 100,
+            category: "Kozmetik",
+            short_description: "Kolonya",
+            official_domain: "eyupsabrituncer.com",
+          }));
+          return new Response(
+            JSON.stringify({
+              id,
+              status: "completed",
+              model: "gemini-4-hydrogen",
+              usage: { total_input_tokens: 100, total_output_tokens: 50, total_tokens: 150 },
+              outputs: [{
+                type: "text",
+                text: JSON.stringify({
+                  subtotal_amount: 500,
+                  vat_amount: 100,
+                  total_amount: 600,
+                  manufacturers: [{ brand: "Eyüp Sabri Tuncer", official_domain: "eyupsabrituncer.com" }],
+                  items: satirlar,
+                }),
+              }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id,
+            status: "completed",
+            model: "gemini-4-hydrogen",
+            usage: { total_input_tokens: 100, total_output_tokens: 20, total_tokens: 120 },
+            outputs: [{
+              type: "text",
+              text: JSON.stringify({
+                matches: [{ row_id: "1", sira_no: 1 }],
+                unmatched: [
+                  { row_id: "2", reason: "bulunamadi" },
+                  { row_id: "3", reason: "bulunamadi" },
+                ],
+              }),
+            }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    await faturayiArkaPlanaGonder(
+      admin,
+      "store-1",
+      "fp-tavan",
+      "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      { maksSatirHakki: 3, bazKalanSatir: 1, kalanEkSatir: 5 },
+    );
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+    await arkaPlanFaturaSonucunuAl(admin, "store-1", "magaza", ISLEM_ID);
+
+    expect(haritaGidenSatirSayisi).toEqual([3]);
+    expect(mocks.islemKaydet).toHaveBeenCalledTimes(1);
+    const kaydedilen = mocks.islemKaydet.mock.calls[0]?.[0] as {
+      satirlar: unknown[];
+      belgeUyarisi?: string | null;
+    };
+    expect(kaydedilen.satirlar).toHaveLength(3);
+    expect(kaydedilen.belgeUyarisi).toBe(
+      "Faturanızda 5 ürün satırı okundu; paketinizin kalan 3 satır hakkı kapsamında ilk 3 ürün işlendi. Kalan 2 satır için paket yükseltebilir veya ek fatura paketi alabilirsiniz.",
+    );
+    expect(admin.rpc).toHaveBeenCalledWith("consume_store_extra_invoice_credit", {
+      p_store_id: "store-1",
+      p_adet: 0,
+      p_satir: 2,
+    });
+  });
 });

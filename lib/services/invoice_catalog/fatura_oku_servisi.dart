@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vixrex/config/public_site_config.dart';
 import 'package:vixrex/core/result.dart';
 import 'package:vixrex/models/detected_product.dart';
@@ -78,6 +80,10 @@ class FaturaOkuServisi {
                 filename: etkinDosyaAdi,
               ),
             );
+      final accessToken = _kaliciOturumJetonu();
+      if (accessToken != null) {
+        istek.headers['Authorization'] = 'Bearer $accessToken';
+      }
 
       final cevap = await sureliVeIptalliCalistir(
         () async {
@@ -138,7 +144,8 @@ class FaturaOkuServisi {
         return cozumle(beklenen.data!);
       }
       return cozumle(govde);
-    } catch (_) {
+    } catch (hata) {
+      debugPrint('[FaturaOkuServisi] istek basarisiz: $hata');
       if (iptal != null && iptal.iptalEdildi) {
         return Result.failure(FaturaBeklemeIptalHatasi());
       }
@@ -531,7 +538,8 @@ class FaturaOkuServisi {
       return decoded is Map
           ? Map<String, dynamic>.from(decoded)
           : <String, dynamic>{};
-    } catch (_) {
+    } catch (hata) {
+      debugPrint('[FaturaOkuServisi] yanit JSON cozumlenemedi: $hata');
       return <String, dynamic>{};
     }
   }
@@ -546,6 +554,18 @@ class FaturaOkuServisi {
       text = text.replaceAll('.', '').replaceAll(',', '.');
     }
     return double.tryParse(text);
+  }
+
+  String? _kaliciOturumJetonu() {
+    try {
+      final session = Supabase.instance.client.auth.currentSession;
+      if (session == null || session.user.isAnonymous) return null;
+      final token = session.accessToken.trim();
+      return token.isNotEmpty ? token : null;
+    } catch (hata) {
+      debugPrint('[FaturaOkuServisi] oturum jetonu okunamadi: $hata');
+      return null;
+    }
   }
 
   Uri _buildEndpoint(String path) {

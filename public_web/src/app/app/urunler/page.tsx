@@ -79,6 +79,10 @@ export default function UrunlerPage() {
     setYukleniyor(true);
     setHata("");
     try {
+      const faturaAkisi =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("fatura") === "1";
+      const misafirFaturaAktif = process.env.NEXT_PUBLIC_MISAFIR_AI_AKTIF === "1";
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw new Error("Vitrin bilgileri yüklenemedi. Lütfen tekrar dene.");
       if (session && session.user?.is_anonymous !== true) {
@@ -100,6 +104,42 @@ export default function UrunlerPage() {
           setStore(data as unknown as Store);
           return;
         }
+        if (faturaAkisi && !misafirFaturaAktif) {
+          const draftRes = await fetch("/api/create-draft-store", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+          if (!draftRes.ok) {
+            const draftErr = (await draftRes.json().catch(() => ({}))) as { hata?: string };
+            throw new Error(draftErr.hata || "Taslak vitrin hazırlanamadı. Lütfen tekrar dene.");
+          }
+          await sahipOturumuAc();
+          const { data: yeniDurum, error: yeniDurumHatasi } = await supabase.rpc("bootstrap_owner_state");
+          const yeniBootstrap = yeniDurum as { has_store?: boolean; slug?: string } | null;
+          const yeniSlug = !yeniDurumHatasi && yeniBootstrap?.has_store ? String(yeniBootstrap.slug ?? "").trim() : "";
+          if (yeniSlug) {
+            const { data: yeniMagaza, error: yeniMagazaHatasi } = await supabase
+              .from("stores")
+              .select("id, slug, name, kategori, business_type, is_published, address, district_name, province_name, google_business_link, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, fatura_kanit, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
+              .eq("slug", yeniSlug)
+              .maybeSingle();
+            if (!yeniMagazaHatasi && yeniMagaza) {
+              setStore(yeniMagaza as unknown as Store);
+              return;
+            }
+          }
+          const retryRes = await fetch("/api/owner-workspace/current", { cache: "no-store" });
+          const retryBody = (await retryRes.json()) as {
+            store?: Store;
+            working_draft?: { draft_data?: Record<string, unknown> };
+          };
+          if (retryRes.ok && retryBody.store?.slug) {
+            setStore(mergeStoreDraftLocation(retryBody.store, retryBody.working_draft?.draft_data));
+            return;
+          }
+          throw new Error("Taslak vitrin hazırlanamadı. Lütfen tekrar dene.");
+        }
       }
 
       const response = await fetch("/api/owner-workspace/current", { cache: "no-store" });
@@ -109,6 +149,12 @@ export default function UrunlerPage() {
         working_draft?: { draft_data?: Record<string, unknown> };
       };
       if (response.ok && workspace.store?.slug) {
+        if (faturaAkisi && !misafirFaturaAktif && (!session || session.user?.is_anonymous === true)) {
+          router.replace(
+            `/hesap-bagla?slug=${encodeURIComponent(workspace.store.slug)}&next=${encodeURIComponent("/app/urunler?fatura=1")}`,
+          );
+          return;
+        }
         setStore(mergeStoreDraftLocation(workspace.store, workspace.working_draft?.draft_data));
         return;
       }
@@ -116,9 +162,10 @@ export default function UrunlerPage() {
         throw new Error("Vitrin sahiplik oturumun geçersiz veya süresi dolmuş. Vitrinine yeniden giriş yap.");
       }
       if (response.status === 404 && workspace.sebep === "NO_OWNER_SESSION") {
-        const faturaAkisi =
-          typeof window !== "undefined" &&
-          new URLSearchParams(window.location.search).get("fatura") === "1";
+        if (faturaAkisi && !misafirFaturaAktif) {
+          router.replace("/giris?next=" + encodeURIComponent("/app/urunler?fatura=1"));
+          return;
+        }
         if (faturaAkisi) {
           let activeSession = session;
           if (!activeSession) {

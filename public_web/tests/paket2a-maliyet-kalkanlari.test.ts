@@ -82,6 +82,7 @@ function magazaSatiri(ek: Record<string, unknown> = {}): Record<string, unknown>
   return {
     id: "store-1",
     slug: "deneme-vitrin",
+    user_id: "user-1",
     edit_token: "tok-1",
     name: "Deneme Butik",
     is_published: false,
@@ -157,7 +158,16 @@ function faturaAdmin(opts: {
     }
     throw new Error(`beklenmeyen tablo: ${tablo}`);
   });
-  return { from, rpc };
+  return {
+    from,
+    rpc,
+    auth: {
+      getUser: vi.fn(async () => ({
+        data: { user: { id: "user-1", is_anonymous: false } },
+        error: null,
+      })),
+    },
+  };
 }
 
 const UCRETLI_VITRIN = () =>
@@ -178,13 +188,20 @@ function faturaIstegi(): NextRequest {
   const form = new FormData();
   form.set("slug", "deneme-vitrin");
   form.append("dosya", png());
-  return new NextRequest("http://localhost/api/fatura-oku", { method: "POST", body: form });
+  return new NextRequest("http://localhost/api/fatura-oku", {
+    method: "POST",
+    headers: { Authorization: "Bearer test-token" },
+    body: form,
+  });
 }
 
 function jsonIstek(yol: string, govde: Record<string, unknown>): NextRequest {
   return new NextRequest(`http://localhost${yol}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer test-token",
+    },
     body: JSON.stringify(govde),
   });
 }
@@ -234,9 +251,9 @@ describe("cozMagazaPaketDurumu katman geçişleri", () => {
     expect(durum.denemeAktif).toBe(true);
     expect(durum.pasifKartvizit).toBe(false);
     expect(durum.kotalar.raftaAyirt).toBe(true);
-    expect(durum.kotalar.aktifUrun).toBe(25);
+    expect(durum.kotalar.aktifUrun).toBe(150);
     expect(durum.toplamFaturaAdetTavani).toBe(2);
-    expect(durum.toplamFaturaSatirTavani).toBe(25);
+    expect(durum.toplamFaturaSatirTavani).toBe(150);
   });
 
   it("15. günde pasif kartvizite düşer: rafta ayırt kapalı, 10 ürün, 0 fatura", () => {
@@ -438,7 +455,16 @@ describe("POST /api/owner-assistant-nlu asistan tavanı", () => {
       }
       return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
     });
-    return { from: vi.fn(() => storesZinciri(opts.magaza)), rpc };
+    return {
+      from: vi.fn(() => storesZinciri(opts.magaza)),
+      rpc,
+      auth: {
+        getUser: vi.fn(async () => ({
+          data: { user: { id: "user-1", is_anonymous: false } },
+          error: null,
+        })),
+      },
+    };
   }
 
   it("pasif kartvizit mağaza ASISTAN_PAKET_GEREKLI ile durur", async () => {
@@ -460,12 +486,28 @@ describe("POST /api/owner-assistant-nlu asistan tavanı", () => {
 
   it("mağaza paketi okunamazsa 503 ASISTAN_PAKET_DOGRULANAMADI ile fail-closed durur", async () => {
     const z: Record<string, unknown> = {};
+    let sorguSayisi = 0;
     z.select = vi.fn(() => z);
     z.eq = vi.fn(() => z);
-    z.maybeSingle = vi.fn(async () => ({ data: null, error: { message: "db down" } }));
+    z.maybeSingle = vi.fn(async () => {
+      sorguSayisi += 1;
+      if (sorguSayisi === 1) {
+        return {
+          data: { id: "store-1", slug: "deneme-vitrin", user_id: "user-1" },
+          error: null,
+        };
+      }
+      return { data: null, error: { message: "db down" } };
+    });
     const admin = {
       from: vi.fn(() => z),
       rpc: vi.fn(async () => ({ data: [{ allowed: true, retry_after_seconds: 0 }], error: null })),
+      auth: {
+        getUser: vi.fn(async () => ({
+          data: { user: { id: "user-1", is_anonymous: false } },
+          error: null,
+        })),
+      },
     };
     m.admin.mockReturnValue(admin);
     const cevap = await ownerAsistanPost(
@@ -791,6 +833,99 @@ describe("PAKET 2A onarım: fail-closed sayaçlar", () => {
     expect(satirDusumleri()[1][1]).toEqual({ p_store_id: "store-1", p_adet: 0, p_satir: 135 });
     expect(satirBakiye).toBe(0);
     expect(isler[0].extra_lines_charged).toBe(175);
+  });
+
+  it("aktif çalışan yarım işin rezerve ettiği satırı kalan hak hesabından düşer ve tavan dolunca 429 döner", async () => {
+    let aktifIsler: Array<Record<string, unknown>> = [
+      {
+        id: "aktif-1",
+        discovery_state: {
+          googleInteractionStatus: "in_progress",
+          googleInteractionBaslangic: new Date().toISOString(),
+          maksSatirHakki: 90,
+        },
+      },
+      {
+        id: "olu-1",
+        discovery_state: {
+          googleInteractionStatus: "failed",
+          googleInteractionBaslangic: new Date().toISOString(),
+          maksSatirHakki: 500,
+        },
+      },
+    ];
+    const from = vi.fn((tablo: string) => {
+      if (tablo === "stores") {
+        return storesZinciri(
+          magazaSatiri({
+            extra_invoice_line_credits: 20,
+          }),
+        );
+      }
+      if (tablo === "invoice_jobs") {
+        const filtreler: Record<string, unknown> = {};
+        const z: Record<string, unknown> = {};
+        z.select = vi.fn(() => z);
+        z.eq = vi.fn((kolon: string, deger: unknown) => {
+          filtreler[kolon] = deger;
+          return z;
+        });
+        z.neq = vi.fn(() => z);
+        z.gte = vi.fn(() => z);
+        z.order = vi.fn(() => z);
+        z.then = (ok: (v: unknown) => unknown) => {
+          const sonuc =
+            filtreler.ingest_complete === false
+              ? { data: aktifIsler, count: aktifIsler.length, error: null }
+              : { data: [{ id: "tamam-1", extra_lines_charged: 0 }], count: 1, error: null };
+          return Promise.resolve(sonuc).then(ok);
+        };
+        return z;
+      }
+      if (tablo === "invoice_job_lines") {
+        const z: Record<string, unknown> = {};
+        z.select = vi.fn(() => z);
+        z.in = vi.fn(() => z);
+        z.then = (ok: (v: unknown) => unknown) =>
+          Promise.resolve({ data: null, count: 10, error: null }).then(ok);
+        return z;
+      }
+      throw new Error(`beklenmeyen tablo: ${tablo}`);
+    });
+    m.admin.mockReturnValue({
+      from,
+      rpc: vi.fn(async () => ({ data: [{ allowed: true, retry_after_seconds: 0 }], error: null })),
+      auth: {
+        getUser: vi.fn(async () => ({
+          data: { user: { id: "user-1", is_anonymous: false } },
+          error: null,
+        })),
+      },
+    });
+
+    const uygunYanit = await faturaOkuPost(faturaIstegi());
+    expect(uygunYanit.status).toBe(202);
+    expect(m.faturayiArkaPlanaGonder).toHaveBeenLastCalledWith(
+      expect.anything(),
+      "store-1",
+      expect.any(String),
+      expect.any(Array),
+      { maksSatirHakki: 70, bazKalanSatir: 50, kalanEkSatir: 20 },
+    );
+
+    aktifIsler = [
+      {
+        id: "aktif-2",
+        discovery_state: {
+          googleInteractionStatus: "in_progress",
+          googleInteractionBaslangic: new Date().toISOString(),
+          maksSatirHakki: 160,
+        },
+      },
+    ];
+    const doluYanit = await faturaOkuPost(faturaIstegi());
+    expect(doluYanit.status).toBe(429);
+    expect((await doluYanit.json()).kod).toBe("FATURA_SATIR_KOTASI_DOLDU");
   });
 });
 

@@ -271,14 +271,14 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
     );
   });
 
-  it("tanışma mağazası 40 taslak ürünü tek seferde yayınlarken ilk 25 ürünü görünür yapar, kalan 15 ürünü taslakta korur", async () => {
+    it("tanışma mağazasında 100 taslak üründen kapasiteye göre ilk 70 ürün görünür yapılır, kalan 30 taslakta kalır", async () => {
     const tanismaStore = {
       ...STORE,
       created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
       premium_expires_at: null,
       plan_tier: null,
     };
-    const urunler = Array.from({ length: 40 }, (_, i) => ({
+    const urunler = Array.from({ length: 100 }, (_, i) => ({
       ...TASLAK_FATURA_URUNU,
       id: `urun-${i + 1}`,
       is_visible: false,
@@ -308,7 +308,7 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
           chain.in = vi.fn(() => chain);
           chain.maybeSingle = vi.fn(async () => ({ data: urunMap.get(secilenId) ?? null, error: null }));
           chain.then = (onFulfilled: (v: unknown) => unknown, onRejected: (r: unknown) => unknown) => {
-            if (countIstendi) return Promise.resolve({ data: null, count: 0, error: null }).then(onFulfilled, onRejected);
+            if (countIstendi) return Promise.resolve({ data: null, count: 80, error: null }).then(onFulfilled, onRejected);
             if (gorunurFiltre) return Promise.resolve({ data: [], error: null }).then(onFulfilled, onRejected);
             return Promise.resolve({ data: urunler, error: null }).then(onFulfilled, onRejected);
           };
@@ -325,12 +325,12 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
     const govde = await cevap.json();
 
     expect(cevap.status).toBe(200);
-    expect(govde.yayinda).toBe(25);
-    expect(govde.taslak).toBe(15);
-    expect(mocks.publish).toHaveBeenCalledTimes(25);
+    expect(govde.yayinda).toBe(70);
+    expect(govde.taslak).toBe(30);
+    expect(mocks.publish).toHaveBeenCalledTimes(70);
   });
 
-  it("tanışma mağazasında 25 görünür ürün zaten dolduğunda 422 URUN_KAPASITESI_DOLDU döner", async () => {
+    it("tanışma mağazasında 150 görünür ürün zaten dolduğunda 422 URUN_KAPASITESI_DOLDU döner", async () => {
     const tanismaStore = {
       ...STORE,
       created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
@@ -354,7 +354,7 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
           chain.eq = vi.fn(() => chain);
           chain.in = vi.fn(() => chain);
           chain.then = (onFulfilled: (v: unknown) => unknown, onRejected: (r: unknown) => unknown) => {
-            if (countIstendi) return Promise.resolve({ data: null, count: 25, error: null }).then(onFulfilled, onRejected);
+            if (countIstendi) return Promise.resolve({ data: null, count: 150, error: null }).then(onFulfilled, onRejected);
             return Promise.resolve({ data: [], error: null }).then(onFulfilled, onRejected);
           };
           return chain;
@@ -363,7 +363,7 @@ describe("/api/fatura-yayinla — ayrı Yayınla kapısı", () => {
       }),
     }));
 
-    const cevap = await faturaYayinla(istek({ slug: "deneme-vitrin", productIds: ["urun-26"] }));
+    const cevap = await faturaYayinla(istek({ slug: "deneme-vitrin", productIds: ["urun-151"] }));
     const govde = await cevap.json();
 
     expect(cevap.status).toBe(422);

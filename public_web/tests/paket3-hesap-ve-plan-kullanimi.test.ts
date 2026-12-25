@@ -527,7 +527,7 @@ describe("Kurucu Esnaf Tarifesi ve RG 33297 Reklam Kurulu uyumu", () => {
     expect(metin).toContain("Aylık Ödeme");
     expect(metin).toContain("Yıllık Peşin (2 Ay Bizden)");
     expect(metin).toContain(
-      "Kredi kartı gerekmeden 14 gün boyunca 2 fatura (25 satır), 25 ürün ve 2 Saat Rafta Ayırt ile mağazanı kur. Abone olmazsan hiçbir verin silinmez; mağazan 10 ürünlük Temel Dijital Kartvizit olarak yayında kalır.",
+      "Kredi kartı gerekmeden 14 gün boyunca 2 fatura (150 satır), 150 ürün ve 2 Saat Rafta Ayırt ile mağazanı kur. Abone olmazsan hiçbir verin silinmez; mağazan 10 ürünlük Temel Dijital Kartvizit olarak yayında kalır.",
     );
     for (const katman of UCRETLI_PAKET_LISTESI) {
       expect(html).toContain(katman.ad);
@@ -669,7 +669,7 @@ describe("trial_started_at göç koruması ve yaşam döngüsü", () => {
     expect(taze.katman).toBe("tanisma");
     expect(taze.denemeAktif).toBe(true);
     expect(taze.kotalar.raftaAyirt).toBe(true);
-    expect(taze.kotalar.aktifUrun).toBe(25);
+    expect(taze.kotalar.aktifUrun).toBe(150);
 
     const tazeYanit = await planKullanimGet(planIstegi(bearerBasligi()));
     const tazeGovde = (await tazeYanit.json()) as {

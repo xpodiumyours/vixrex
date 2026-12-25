@@ -568,9 +568,19 @@ export function useOwnerActions({
       setGiris("");
       setKaydediliyor(true);
       try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        try {
+          const authRes = await supabase.auth?.getSession?.();
+          const session = authRes?.data?.session;
+          if (session?.access_token && session.user?.is_anonymous !== true) {
+            headers.Authorization = `Bearer ${session.access_token}`;
+          }
+        } catch (hata) {
+          console.error('[useOwnerActions] oturum okunamadi:', hata);
+        }
         const sunucuYaniti = await fetch("/api/owner-assistant-nlu", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({
             slug,
             metin,
@@ -578,8 +588,15 @@ export function useOwnerActions({
           }),
         });
         const govde = (await sunucuYaniti.json().catch(() => null)) as
-          | { tamam?: boolean; sonuc?: VixrexPipelineResult; hata?: string }
+          | { tamam?: boolean; sonuc?: VixrexPipelineResult; hata?: string; kod?: string }
           | null;
+        if (sunucuYaniti.status === 401 && govde?.kod === "KALICI_HESAP_GEREKLI") {
+          mesajEkle(
+            "asistan",
+            "Akıllı toplu asistan için vitrinini Google hesabına bağlamalısın. Üstteki Hesaba Kaydet düğmesini kullanabilir veya vitrin alanlarını tek tek ücretsiz düzenleyebilirsin.",
+          );
+          return;
+        }
         const sonuc = govde?.sonuc;
         if (!sunucuYaniti.ok || !govde?.tamam || !sonuc) {
           mesajEkle("asistan", govde?.hata ?? "Şu an anlayamadım. Lütfen alanı seçip doğrudan yazmayı deneyin.");

@@ -3,7 +3,7 @@ vi.mock("@/lib/ownerSessionValidity", () => ({
 }));
 
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ISLEM_UUID = "11111111-1111-4111-8111-111111111111";
 
@@ -19,12 +19,15 @@ const m = vi.hoisted(() => ({
   fetch: vi.fn(),
   from: vi.fn(),
   valid: vi.fn(async () => true),
+  getUser: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: m.cookie }) }));
 vi.mock("@/lib/ownerSession", () => ({ OWNER_SESSION_COOKIE: "owner", verifyOwnerSession: m.owner }));
 vi.mock("@/lib/instagramServer", () => ({ verifyStoreEditToken: m.edit }));
-vi.mock("@/lib/supabaseAdmin", () => ({ getSupabaseAdmin: () => ({ rpc: m.rpc, from: m.from }) }));
+vi.mock("@/lib/supabaseAdmin", () => ({
+  getSupabaseAdmin: () => ({ rpc: m.rpc, from: m.from, auth: { getUser: m.getUser } }),
+}));
 vi.mock("@/lib/faturaIslemOku", async (original) => ({
   ...(await original<typeof import("@/lib/faturaIslemOku")>()),
   parmakIzindenIslemBul: m.previous,
@@ -50,6 +53,8 @@ const png = () => new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 
 
 const DENEME_MAGAZASI = () => ({
   id: "store-1",
+  slug: "deneme",
+  user_id: "u1",
   created_at: new Date().toISOString(),
   trial_started_at: new Date().toISOString(),
   premium_expires_at: null,
@@ -58,12 +63,20 @@ const DENEME_MAGAZASI = () => ({
   extra_invoice_line_credits: 0,
 });
 
-function request(files: File[] = [png()], extra: Record<string, string> = {}) {
+function request(
+  files: File[] = [png()],
+  extra: Record<string, string> = {},
+  headers: Record<string, string> = { Authorization: "Bearer test-token" },
+) {
   const form = new FormData();
   form.set("slug", "deneme");
   files.forEach((f) => form.append("dosya", f));
   Object.entries(extra).forEach(([k, v]) => form.set(k, v));
-  return new NextRequest("http://localhost/api/fatura-oku", { method: "POST", body: form });
+  return new NextRequest("http://localhost/api/fatura-oku", {
+    method: "POST",
+    headers,
+    body: form,
+  });
 }
 
 function varsayilanInvoiceJobsTablosu(insertSonucu: { data: { id: string } | null; error: unknown } = { data: { id: ISLEM_UUID }, error: null }) {
@@ -127,6 +140,10 @@ beforeEach(() => {
   m.previous.mockResolvedValue(null);
   m.load.mockResolvedValue(null);
   m.valid.mockResolvedValue(true);
+  m.getUser.mockResolvedValue({
+    data: { user: { id: "u1", is_anonymous: false } },
+    error: null,
+  });
   m.from.mockImplementation((tablo: string) => {
     if (tablo === "stores") {
       return {
@@ -190,23 +207,29 @@ describe("/api/fatura-oku otomatik iş", () => {
     expect(Boolean(belge?.data)).toBe(true);
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("sahiplik yoksa iş başlatılmaz", async () => {
     m.cookie.mockReturnValue(undefined);
-    expect((await POST(request())).status).toBe(401);
+    expect((await POST(request([png()], {}, {}))).status).toBe(401);
     expect(started()).toHaveLength(0);
   });
 
-  it("geçerli düzenleme anahtarıyla mobil istek korunur", async () => {
+  it("geçerli düzenleme anahtarıyla mobil istek esnek misafir anahtarı açıkken korunur", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MISAFIR_AI_AKTIF", "1");
     m.cookie.mockReturnValue(undefined);
     m.edit.mockResolvedValue({ slug: "deneme" });
-    expect((await POST(request([png()], { editToken: "edit" }))).status).toBe(202);
+    expect((await POST(request([png()], { editToken: "edit" }, {}))).status).toBe(202);
     expect(m.edit).toHaveBeenCalledWith("deneme", "edit");
   });
 
-  it("iptal edilmiş çerezle bile geçerli Flutter düzenleme anahtarı çalışır", async () => {
+  it("iptal edilmiş çerezle bile esnek misafir anahtarı açıkken geçerli Flutter düzenleme anahtarı çalışır", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MISAFIR_AI_AKTIF", "1");
     m.valid.mockResolvedValue(false);
     m.edit.mockResolvedValue({ slug: "deneme" });
-    const res = await POST(request([png()], { editToken: "edit" }));
+    const res = await POST(request([png()], { editToken: "edit" }, {}));
     expect(res.status).toBe(202);
     expect(m.valid).toHaveBeenCalled();
     expect(m.edit).toHaveBeenCalledWith("deneme", "edit");
@@ -716,6 +739,9 @@ describe("/api/fatura-oku otomatik iş", () => {
   });
 
   it("negatif (d): misafir vitrinde 2 faturadan biri sıfırlanacak kendi eksik faturasıyken limit 2'ye takılmadan 202 ile yenilenir", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MISAFIR_AI_AKTIF", "1");
+    m.cookie.mockReturnValue(undefined);
+    m.edit.mockResolvedValue({ slug: "deneme" });
     let neqFiltresi: [string, unknown] | null = null;
     const silinenTablolar: string[] = [];
     m.from.mockImplementation((tablo: string) => {
@@ -812,7 +838,7 @@ describe("/api/fatura-oku otomatik iş", () => {
       ],
     });
 
-    const res = await POST(request());
+    const res = await POST(request([png()], { editToken: "edit" }, {}));
     expect(res.status).toBe(202);
     expect(neqFiltresi).toEqual(["id", "guest-incomplete-job"]);
     expect(silinenTablolar).toEqual(["products", "invoice_jobs"]);
@@ -820,6 +846,9 @@ describe("/api/fatura-oku otomatik iş", () => {
   });
 
   it("ingest_complete=false ölü failed kayıt kota sonrası sıfırlanır ve misafir limitinden düşülür; aktif veya 429 engelli kayıt silinmez", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MISAFIR_AI_AKTIF", "1");
+    m.cookie.mockReturnValue(undefined);
+    m.edit.mockResolvedValue({ slug: "deneme" });
     const silinenIsler: string[] = [];
     let neqFiltresi: [string, unknown] | null = null;
     let jobDurumu: "google_failed" | "aktif" = "google_failed";
@@ -893,7 +922,7 @@ describe("/api/fatura-oku otomatik iş", () => {
       data: { allowed: false, retry_after_seconds: 30 },
       error: null,
     }));
-    const kotaEngel = await POST(request());
+    const kotaEngel = await POST(request([png()], { editToken: "edit" }, {}));
     expect(kotaEngel.status).toBe(429);
     expect(silinenIsler).toEqual([]);
 
@@ -901,13 +930,13 @@ describe("/api/fatura-oku otomatik iş", () => {
 
     jobDurumu = "aktif";
     oluIsSilindi = false;
-    const aktifYeniden = await POST(request());
+    const aktifYeniden = await POST(request([png()], { editToken: "edit" }, {}));
     expect(aktifYeniden.status).toBe(202);
     expect(silinenIsler).toEqual([]);
 
     jobDurumu = "google_failed";
     oluIsSilindi = false;
-    const tazeBaslatma = await POST(request());
+    const tazeBaslatma = await POST(request([png()], { editToken: "edit" }, {}));
     expect(tazeBaslatma.status).toBe(202);
     expect(neqFiltresi).toEqual(["id", "olu-yarim-job-1"]);
     expect(silinenIsler).toEqual(["olu-yarim-job-1"]);

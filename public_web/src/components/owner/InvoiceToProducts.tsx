@@ -1283,6 +1283,17 @@ export default function InvoiceToProducts({
         const cevap = await sahipIstegi("/api/fatura-oku", { method: "POST", body: form });
         const govde = await cevap.json().catch(() => null);
 
+        if (cevap.status === 401 && govde?.kod === "KALICI_HESAP_GEREKLI") {
+          const donus = encodeURIComponent("/app/urunler?fatura=1");
+          const hedef = storeSlug
+            ? `/hesap-bagla?slug=${encodeURIComponent(storeSlug)}&next=${donus}`
+            : `/giris?next=${donus}`;
+          if (typeof window !== "undefined") {
+            window.location.assign(hedef);
+          }
+          return;
+        }
+
         if (!cevap.ok) {
           throw new Error(
             govde && typeof govde.hata === "string"
