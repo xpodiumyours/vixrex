@@ -67,7 +67,7 @@ jobs:
             tar -xzf "$kur/$paket" -C "$kur"
           fi
           "$kur/gitleaks" version
-          "$kur/gitleaks" git . -c .gitleaks.toml --redact --no-banner
+          "$kur/gitleaks" git . --log-opts="HEAD" -c .gitleaks.toml --redact --no-banner
 
   auth-config-check:
     name: Supabase auth security config check

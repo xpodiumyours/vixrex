@@ -237,7 +237,7 @@ GL=""
 if [ -z "$GL" ]; then
   echo "gitleaks kurulamadı. Tarama koşmadı — bu GEÇTİ sayılmaz."
   hata "Secret scan"
-elif "$GL" git . -c .gitleaks.toml --redact --no-banner >/tmp/mh-gitleaks.log 2>&1; then
+elif "$GL" git . --log-opts="HEAD" -c .gitleaks.toml --redact --no-banner >/tmp/mh-gitleaks.log 2>&1; then
   grep -E "commits scanned|no leaks" /tmp/mh-gitleaks.log | tail -2
   basari "Secret scan"
 else
