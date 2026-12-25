@@ -4,7 +4,6 @@ import { supabase } from "./supabase";
  * Sahip oturum çerezi (HttpOnly) kurar.
  *
  * app/page.tsx'teki sahipOturumuAc fonksiyonunun ortak yardımcısı.
- * Blog-yonetim ve randevu-yonetim sayfaları da aynı zinciri kullanır.
  *
  * Zincir: Supabase Auth session → /api/owner-session/self → owner-session cookie
  *

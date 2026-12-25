@@ -53,6 +53,8 @@ interface ProductRow {
   image_urls: unknown;
   variants: unknown;
   category_id: string | null;
+  source_type?: string | null;
+  fatura_kanit?: unknown;
   updated_at: string | null;
   is_active: boolean | null;
   is_visible: boolean | null;
@@ -122,7 +124,7 @@ function platformOzetiSatirlari(): string[] {
     "## Platform Özeti",
     "",
     `Vixrex (${buildSiteUrl("/")}), Türkiye'deki fiziksel perakende mağazalarının (Giyim, Butik, Gıda, Kozmetik, Dekorasyon, Elektronik, Kırtasiye) ürün vitrinlerini, güncel stoklarını, açık adreslerini ve WhatsApp iletişimini tek bağlantıda yayınlayan dijital vitrin platformudur.`,
-    "Üretici faturasındaki ürünler resmî katalog fotoğraflarıyla bayinin vitrininde yayınlanır; vitrinde Resmî Marka Rafı ve İlçe × Marka yerel satış noktası sayfaları oluşur. Müşteriler ürünleri mahallesindeki fiziksel mağazada yerinde inceleyip teslim alabilir veya 2 Saat Rafta Ayırt ile mağaza içi alışverişe gelebilir.",
+    "Üretici faturasındaki ürünler resmî katalog fotoğraflarıyla bayinin vitrininde yayınlanır; vitrinde Resmî Marka Rafı ve İlçe × Marka yerel satış noktası sayfaları oluşur. Müşteriler ürünleri mahallesindeki fiziksel mağazada yerinde inceleyip teslim alabilir veya Rafta Gör → WhatsApp / Yol Tarifi ile mağaza içi alışverişe gelebilir.",
     "Platform perakende satıştan komisyon almaz. Toptancı unvanı, VKN, IBAN, fatura numarası, iskonto ve vade gibi ticari sırlar yayınlanmaz; birim alış fiyatı yalnız işletme sahibinin özel yönetim ekranında kâr hesabı için tutulur ve herkese açık vitrin ile veri beslemelerinde asla yer almaz.",
     "",
     "### Temel Bağlantılar",
@@ -166,14 +168,16 @@ function perakendeFiyatMetni(priceAmount: number | null | undefined, currency: s
 }
 
 function stokDurumuMetni(stockStatus: string | null | undefined, stockQuantity: number | null | undefined): string {
-  if (typeof stockQuantity === "number" && Number.isFinite(stockQuantity) && stockQuantity <= 0) {
-    return "Stokta yok";
+  if (typeof stockQuantity === "number" && Number.isFinite(stockQuantity)) {
+    return stockQuantity <= 0 ? "Stokta yok" : "Stokta / rafta ayırtılabilir";
   }
   const durum = String(stockStatus || "").trim().toLocaleLowerCase("tr-TR");
-  if (!durum) return "Stokta / rafta ayırtılabilir";
-  const yok = ["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out of stock", "unavailable", "siparişle", "siparisle", "ön sipariş", "on siparis"];
+  if (!durum) return "Mağazadan stok teyidi alın";
+  const yok = ["tükendi", "tukendi", "stokta yok", "mevcut değil", "mevcut degil", "out_of_stock", "out of stock", "unavailable", "siparişle", "siparisle", "ön sipariş", "on siparis"];
   if (yok.some((token) => durum.includes(token))) return "Stokta yok";
-  return "Stokta / rafta ayırtılabilir";
+  const varMi = ["in_stock", "in stock", "stokta", "mevcut", "var", "rafta", "available", "hazır", "hazir"];
+  if (varMi.some((token) => durum.includes(token))) return "Stokta / rafta ayırtılabilir";
+  return "Mağazadan stok teyidi alın";
 }
 
 function varyantMetni(variants: unknown): string {
@@ -255,7 +259,7 @@ async function _getLlmsFullData(): Promise<{
       (from, to) =>
         supabaseAdmin
           .from("products")
-          .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, updated_at, is_active, is_visible")
+          .select("id, store_id, slug, name, brand, price_amount, currency, stock_status, stock_quantity, image_urls, variants, category_id, source_type, fatura_kanit, updated_at, is_active, is_visible")
           .in("store_id", magazaIdleriParca)
           .eq("is_active", true)
           .eq("is_visible", true)
@@ -355,8 +359,8 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
         slug: String(p.slug || "").trim(),
         name: temizMetin(p.name) || "Ürün",
         brand: temizMetin(p.brand),
-        source_type: null,
-        fatura_kanit: null,
+        source_type: p.source_type ?? null,
+        fatura_kanit: p.fatura_kanit ?? null,
       }));
 
     const markaRafi = vitrinMarkaRafiniCikar(normalizedForShelf);
@@ -458,7 +462,7 @@ function llmsFullMarkdownOlustur(stores: StoreRow[], products: ProductRow[], cat
       const urunSlug = String(kayit.product.slug || "").trim();
       const urunLinki = buildSiteUrl(`/v/${storeSlug}/urun/${urunSlug}`);
       const gorsel = kayit.gorseller.join(" | ");
-      katalogSatirlari.push(`- ${urunAdi} | Marka: ${marka} | Kategori: ${kategoriAdi} | Perakende Satış Fiyatı: ${kayit.fiyat} | Stok / Rafta Ayırtma Durumu: ${stok} | Beden/Varyantlar: ${varyantlar} | Mağaza: ${magazaKonum} | Ürün Bağlantısı: ${urunLinki} | Ürün Görseli: ${gorsel}`);
+      katalogSatirlari.push(`- ${urunAdi} | Marka: ${marka} | Kategori: ${kategoriAdi} | Perakende Satış Fiyatı: ${kayit.fiyat} | Stok / Rafta Gör → WhatsApp / Yol Tarifi Durumu: ${stok} | Beden/Varyantlar: ${varyantlar} | Mağaza: ${magazaKonum} | Ürün Bağlantısı: ${urunLinki} | Ürün Görseli: ${gorsel}`);
     }
     katalogSatirlari.push("");
   }

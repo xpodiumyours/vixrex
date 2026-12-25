@@ -36,6 +36,7 @@ vi.mock("@/lib/rentDemoSecurity", () => ({
 }));
 
 vi.mock("@/lib/recaptchaServer", () => ({
+  verifyBotToken: (...args: unknown[]) => mockVerifyRecaptchaToken(...args),
   verifyRecaptchaToken: (...args: unknown[]) => mockVerifyRecaptchaToken(...args),
 }));
 
@@ -47,10 +48,6 @@ const tableMigrationSql = readFileSync(
 );
 const securityMigrationSql = readFileSync(
   resolve(__dirname, "../../supabase/migrations/20261122103000_product_hold_guvenlik_ve_bildirim.sql"),
-  "utf8",
-);
-const commercePanelSource = readFileSync(
-  resolve(__dirname, "../src/components/ProductCommercePanel.tsx"),
   "utf8",
 );
 
@@ -370,17 +367,24 @@ describe("POST /api/create-booking â€” product_hold ve service uyumluluÄŸ
   });
 });
 
-describe("ProductCommercePanel Rafta AyÄ±rt UI sÃ¶zleÅŸmesi", () => {
-  it("useRecaptcha ile hazirla ve executeRecaptcha kullanÄ±r, takip baÄŸlantÄ±sÄ± Ã¼retir ve sahte WhatsApp iddiasÄ± iÃ§ermez", () => {
-    expect(commercePanelSource).toContain("useRecaptcha");
-    expect(commercePanelSource).toContain("hazirla()");
-    expect(commercePanelSource).toContain('executeRecaptcha("booking_create")');
-    expect(commercePanelSource).toContain("Rafta Ayırt");
-    expect(commercePanelSource).not.toContain("AdÄ±ma AyÄ±rt (2 Saat)");
-    expect(commercePanelSource).toContain("/api/create-booking");
-    expect(commercePanelSource).toContain('kind: "product_hold"');
-    expect(commercePanelSource).toContain("/v/${storeSlug}/randevu/${holdSuccess.token}");
-    expect(commercePanelSource).not.toMatch(/otomatik WhatsApp/i);
+describe("ProductCommercePanel Rafta Ayırt UI sözleşmesi", () => {
+  it("yalnız raf ayırtma ve WhatsApp stok teyidi bağlantısını gösterir", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductCommercePanel, {
+        storeSlug: "kadikoy-butik",
+        productSlug: "keten-gomlek",
+        productName: "Keten Gömlek",
+        priceText: "750 TL",
+        priceAmount: 750,
+        stockQuantity: 4,
+        whatsappUrl: "https://wa.me/905551112233",
+      }),
+    );
+
+    expect(html).toContain("Rafta Ayırt");
+    expect(html).toContain("WhatsApp");
+    expect(html).not.toContain("/ayirtma/");
+    expect(html).not.toContain("Adımı Ayırt (2 Saat)");
   });
 });
 

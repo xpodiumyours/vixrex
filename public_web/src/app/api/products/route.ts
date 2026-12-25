@@ -38,6 +38,7 @@ import {
 } from "@/lib/productIntake";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 function hasOwn(value: Record<string, unknown>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(value, key);

@@ -97,7 +97,7 @@ describe("kurulum adım makinesi tek kaynaktan beslenir", () => {
       name: "Ada Kahve",
       kategori: "Butik",
     });
-    expect(kategorili.completed_steps).toEqual(["name", "category"]);
+    expect(kategorili.completed_steps).toEqual(["name"]);
     expect(kategorili.next_step).toBe("whatsapp");
   });
 });

@@ -1,15 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { verifyTurnstileToken } from "@/lib/recaptchaServer";
 import { fingerprintClient, getClientIp } from "@/lib/rentDemoSecurity";
-
-// GÜVENLİK (2026-08-15 taraması):
-//   1) Önceden TURNSTILE_SECRET_KEY tanımlı değilse bot doğrulaması
-//      SESSİZCE atlanıyordu (fail-open) — .env.example'da bu değişken
-//      boş, yani prod'da hiç ayarlanmamışsa koruma HİÇ çalışmıyordu.
-//      Artık secret yoksa istek REDDEDİLİYOR (fail-closed).
-//   2) Hiç oran sınırı yoktu — artık aynı desen (assistant_rate_limits/
-//      consume_assistant_request) burada da kullanılıyor.
 const REPORT_LIMIT_PER_IP = 10;
 const REPORT_LIMIT_WINDOW_SECONDS = 3600;
 
@@ -22,23 +15,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: "Missing required fields (articleId, reason)" }, { status: 400 });
     }
 
-    const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
+    const turnstileSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
     if (!turnstileSecret) {
-      console.error("[report-abuse] TURNSTILE_SECRET_KEY not configured — reddediliyor (fail-closed)");
+      console.error("[report-abuse] TURNSTILE_SECRET_KEY not configured");
       return NextResponse.json(
         { message: "Bot verification is not configured. Please try again later." },
         { status: 503 }
       );
     }
-    if (!turnstileToken) {
+    if (typeof turnstileToken !== "string" || !turnstileToken.trim()) {
       return NextResponse.json({ message: "Bot verification token is required" }, { status: 400 });
     }
-    const verifyResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: `secret=${encodeURIComponent(turnstileSecret)}&response=${encodeURIComponent(turnstileToken)}`,
-    });
-    const verifyData = (await verifyResponse.json()) as { success: boolean };
+    const verifyData = await verifyTurnstileToken(turnstileToken);
     if (!verifyData.success) {
       return NextResponse.json({ message: "Bot verification failed" }, { status: 403 });
     }

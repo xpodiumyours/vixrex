@@ -657,22 +657,10 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
     expect(demoMeta.robots).toEqual({ index: false, follow: true });
   });
 
-  it("v/[slug]/page.tsx booking_settings ve store_articles sorgularında select('*') kullanmaz ve cache süresini 300sn tutar", async () => {
+  it("v/[slug]/page.tsx randevu sorgusu yapmaz, store_articles alanlarını explicit seçer ve cache süresini 300sn tutar", async () => {
     const selects = createTableRouter((table, cols) => {
       if (table === "stores") {
         return { singleData: SAMPLE_STORE };
-      }
-      if (table === "booking_settings") {
-        return {
-          singleData: {
-            is_enabled: true,
-            capacity: 2,
-            working_hours: {
-              "1": { start: "09:00", end: "19:00", active: true },
-            },
-            lunch_break: { start: "12:00", end: "13:00", active: true },
-          },
-        };
       }
       if (table === "store_articles") {
         return {
@@ -713,18 +701,7 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
       },
     );
 
-    const bookingCols = (
-      selects.find((s) => s.table === "booking_settings")?.columns ?? ""
-    )
-      .split(",")
-      .map((col) => col.trim());
-    expect(bookingCols).not.toContain("*");
-    expect(bookingCols).toEqual([
-      "is_enabled",
-      "capacity",
-      "working_hours",
-      "lunch_break",
-    ]);
+    expect(selects.some((s) => s.table === "booking_settings")).toBe(false);
 
     const articleCols = (
       selects.find((s) => s.table === "store_articles")?.columns ?? ""
@@ -740,10 +717,8 @@ describe("DB egress daraltma ve cache davranış sözleşmesi", () => {
     expect(meta.title).toContain(SAMPLE_STORE.name);
     expect(m.vitrinProps).toHaveBeenCalledOnce();
     const vitrinCall = m.vitrinProps.mock.calls[0][0] as {
-      isBookingEnabled: boolean;
       articles: Array<{ title: string }>;
     };
-    expect(vitrinCall.isBookingEnabled).toBe(false);
     expect(vitrinCall.articles).toHaveLength(1);
     expect(vitrinCall.articles[0].title).toBe("Vitrin Yazısı");
 

@@ -13,7 +13,7 @@ import {
 import { kategoriBirlestir } from "./kategoriBirlesim";
 import { kural32MetinTemizle } from "./kural32Metin";
 import { normalizeGoogleGtin } from "./productStructuredData";
-import { ilIlceCikar } from "./turkeyPlaceMatcher";
+import { getDistrictsForProvince, turkeyProvinces } from "./turkeyCities";
 
 export interface ProductQuickFact {
   key: string;
@@ -149,13 +149,6 @@ function serviceFacts(metadata: ReturnType<typeof normalizeProductMetadata>, det
       key: "serviceLocation",
       label: "Hizmet yeri",
       value: SERVICE_LOCATION_LABELS[service.serviceLocation],
-    });
-  }
-  if (detail && service.appointmentRequired != null) {
-    facts.push({
-      key: "appointmentRequired",
-      label: "Randevu gerekli",
-      value: service.appointmentRequired ? "Evet" : "Hayır",
     });
   }
   if (detail && service.included?.length) {
@@ -909,10 +902,15 @@ function buildProductCardLocationFact(args: {
   if (tekilKonumParcalari.length > 0) {
     ilceIlMetni = tekilKonumParcalari.join(", ");
   } else if (adres) {
-    const yer = ilIlceCikar(adres);
-    if (yer?.ilce && yer.il) ilceIlMetni = `${yer.ilce}, ${yer.il}`;
-    else if (yer?.il) ilceIlMetni = yer.il;
-    else ilceIlMetni = adres;
+    const eslesenIl = turkeyProvinces.find((p) => diakritiksizParcaIceriyorMu(adres, p.name));
+    if (eslesenIl) {
+      const eslesenIlce = getDistrictsForProvince(eslesenIl.name).find(
+        (d) => d.toLocaleLowerCase("tr-TR") !== eslesenIl.name.toLocaleLowerCase("tr-TR") && diakritiksizParcaIceriyorMu(adres, d),
+      );
+      ilceIlMetni = eslesenIlce ? `${eslesenIlce}, ${eslesenIl.name}` : eslesenIl.name;
+    } else {
+      ilceIlMetni = adres;
+    }
   }
 
   let acikAdresMetni: string | null = null;
@@ -1133,3 +1131,4 @@ export function birimFiyatBilgisi(
   }
   return null;
 }
+

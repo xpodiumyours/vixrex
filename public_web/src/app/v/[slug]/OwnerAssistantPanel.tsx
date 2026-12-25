@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useOwnerDraft } from "./hooks/useOwnerDraft";
 import { useOwnerChat } from "./hooks/useOwnerChat";
 import { useFieldSelection } from "./hooks/useFieldSelection";
-import { useOwnerActions, bonusAlanlariCikarVeKaydet, vitrindeAnlikMetinYansit } from "./hooks/useOwnerActions";
+import { useOwnerActions, vitrindeAnlikMetinYansit } from "./hooks/useOwnerActions";
 import { useFieldRestore } from "./hooks/useFieldRestore";
 import { ChatBubble } from "./components/ChatBubble";
 import { ChatTopBar } from "./components/ChatTopBar";
@@ -14,7 +14,6 @@ import { SectionProgressList } from "./components/SectionProgressList";
 import { SectionVisibilityToggle } from "./components/SectionVisibilityToggle";
 import { AboutEditor } from "./components/AboutEditor";
 import { FaqEditor } from "./components/FaqEditor";
-import { MarketplaceEditor } from "./components/MarketplaceEditor";
 import { GalleryEditor } from "./components/GalleryEditor";
 import { VixrexAvatar } from "./components/VixrexAvatar";
 import { SpotlightGuide } from "./components/SpotlightGuide";
@@ -26,8 +25,7 @@ import { taslakClientId } from "@/lib/canliVitrinSenkron";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { gpsAdresiniCoz } from "@/lib/konumCozumleme";
-import { FIELD_BY_KEY, VITRIN_FIELDS } from "@/lib/vitrinFieldSchema";
-import { otomatikDeger } from "@/lib/otomatikVitrinIcerik";
+import { FIELD_BY_KEY } from "@/lib/vitrinFieldSchema";
 import { yonetimOnerileriUret } from "@/lib/yonetimOnerileri";
 import { supabase } from "@/lib/supabase";
 import { ensureAnonymousSession } from "@/lib/assistantConversation";
@@ -160,18 +158,10 @@ interface Props {
    * (page.tsx getWorkingDraft). Yalnız PublishBar düğmesinin dürüst
    * etiketidir; güvenlik katmanı RPC'dedir (PREMIUM_REQUIRED). */
   premiumAktifMi?: boolean;
-  bookingSettings?: Record<string, unknown> | null;
   aboutSection?: { kicker: string; title: string; body: string; imageUrl: string; values: Array<{ id: string; title: string; description: string }> } | null;
   faqItems?: Array<{ id: string; question: string; answer: string }> | null;
   marketplaceLinks?: Array<{ id: string; platform: string; url: string; subtitle?: string }> | null;
   galleryItems?: Array<{ id?: string; imageUrl: string; title?: string }> | null;
-  /** Faz D3 (Tek Asistan planı): get_working_draft_for_session'ın `created`
-   * alanı — bu taslak İLK KEZ şu çağrıda oluşturulduysa true. Kiralanan bir
-   * şablonda kategori zaten dolu gelir; bu ikisi birlikteyken otomatik
-   * doldurma tek seferlik tetiklenir (bkz. aşağıdaki useEffect). Sıfırdan
-   * kurulumda da true gelir ama kategori henüz seçilmediği için hiçbir şey
-   * yapmaz — otomatikDeger() kategori olmadan null döner. */
-  draftYeniOlusturuldu?: boolean;
   /** Faz E: yönetim modu önerileri için — sayfa server'da zaten hesaplıyor. */
   urunFiyatsizSayisi?: number;
   urunAciklamasizSayisi?: number;
@@ -191,12 +181,10 @@ export default function OwnerAssistantPanel({
   initialConversationId = null,
   atlananAlanlar = null,
   premiumAktifMi = false,
-  bookingSettings: _bookingSettings = null,
   aboutSection = null,
   faqItems = null,
-  marketplaceLinks = null,
+  marketplaceLinks: _marketplaceLinks = null,
   galleryItems = null,
-  draftYeniOlusturuldu = false,
   urunFiyatsizSayisi = 0,
   urunAciklamasizSayisi = 0,
   flowState = null,
@@ -392,7 +380,9 @@ export default function OwnerAssistantPanel({
   // aynı mantığı kullanıcı isteğiyle tekrar tetikler.
   const handleHizliCevap = (payload: string) => {
     if (payload === "ilk_eksik_alana_git") {
-      const ilkEksik = sonrakiRehberAlan(yerelTaslak, null, atlanmisAlanlar);
+      const ilkEksik = rapor.temelTamam
+        ? null
+        : sonrakiRehberAlan(yerelTaslak, null, atlanmisAlanlar);
       if (ilkEksik) alanSec(ilkEksik.anahtar);
       return;
     }
@@ -421,6 +411,7 @@ export default function OwnerAssistantPanel({
 
   const actions = useOwnerActions({
     slug,
+    isPublished,
     seciliAlan,
     giris,
     yerelTaslak,
@@ -478,7 +469,6 @@ export default function OwnerAssistantPanel({
   // Düzenleme modalleri için state
   const [aboutAcik, setAboutAcik] = useState(false);
   const [faqAcik, setFaqAcik] = useState(false);
-  const [marketplaceAcik, setMarketplaceAcik] = useState(false);
   const [galeriAcik, setGaleriAcik] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [googleIsletmeLoading, setGoogleIsletmeLoading] = useState(false);
@@ -539,23 +529,6 @@ export default function OwnerAssistantPanel({
           .filter((f) => f.question && f.answer)
       : (faqItems ?? []);
 
-  const guncelMarketplaceLinks =
-    yerelTaslak.marketplace_links !== undefined
-      ? safeParseJson<{ id?: string; platform?: string; url?: string; subtitle?: string }>(yerelTaslak.marketplace_links)
-          .map((l, i) => ({
-            id: String(l.id || `ml-${i}`),
-            platform: String(l.platform || "").trim(),
-            url: String(l.url || "").trim(),
-            subtitle: String(l.subtitle || "").trim(),
-          }))
-          .filter((l) => l.platform && l.url)
-      : (marketplaceLinks ?? []).map((l, i) => ({
-          id: l.id || `ml-${i}`,
-          platform: l.platform || "",
-          url: l.url || "",
-          subtitle: l.subtitle || "",
-        }));
-
   const guncelGalleryItems =
     yerelTaslak.gallery_items !== undefined
       ? safeParseJson<{ id?: string; imageUrl?: string; title?: string }>(yerelTaslak.gallery_items)
@@ -591,110 +564,6 @@ export default function OwnerAssistantPanel({
     },
     [slug, alanAtlandi]
   );
-
-  // Faz D3 (Tek Asistan planı, 2026-09-02): kiralanan bir şablon ilk kez
-  // açıldığında (draftYeniOlusturuldu) ve kategori zaten doluysa, yapısal/
-  // kozmetik alanları (otomatikDoldurulabilir) kategoriye göre otomatik
-  // doldurur — GERÇEK işletme kimliğine hiç dokunmaz (o alanlar zaten
-  // clone_demo_store_as_draft'ta boş geliyor, bkz. Faz D2 migration).
-  // Sıfırdan kurulumda da draftYeniOlusturuldu true gelir ama kategori
-  // henüz seçilmediği için otomatikDeger() null döner, hiçbir şey olmaz.
-  const otomatikDoldurmaBasladiRef = useRef(false);
-  useEffect(() => {
-    if (!draftYeniOlusturuldu || otomatikDoldurmaBasladiRef.current) return;
-    const kategoriEtiketi =
-      typeof yerelTaslak.kategori === "string" ? yerelTaslak.kategori : null;
-    if (!kategoriEtiketi) return;
-    otomatikDoldurmaBasladiRef.current = true;
-
-    const otomatikAlanlar = VITRIN_FIELDS.filter(
-      (alan) => alan.otomatikDoldurulabilir && alan.tip !== "gorsel"
-    );
-
-    (async () => {
-      const degisiklikler: Array<{ anahtar: string; deger: unknown; kolon: string }> = [];
-      for (const alan of otomatikAlanlar) {
-        // Zaten doluysa üzerine yazma — yalnız boşu doldur.
-        const mevcut = yerelTaslak[alan.kolon];
-        if (typeof mevcut === "string" && mevcut.trim().length > 0) continue;
-
-        const deger = otomatikDeger(alan, kategoriEtiketi);
-        if (!deger) continue;
-
-        degisiklikler.push({ anahtar: alan.anahtar, deger, kolon: alan.kolon });
-      }
-
-      if (degisiklikler.length === 0) return;
-
-      try {
-        const hazirlananEtiketler: string[] = [];
-        for (const d of degisiklikler) {
-          const yanit = await fetch("/api/owner-draft", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              slug,
-              anahtar: d.anahtar,
-              deger: d.deger,
-              clientId: taslakClientId(),
-            }),
-          });
-          if (yanit.ok) {
-            setAlan(d.kolon, d.deger);
-            hazirlananEtiketler.push(d.anahtar);
-          }
-        }
-        if (hazirlananEtiketler.length > 0) {
-          zamanliSayfaYenile();
-        }
-      } catch {
-        // Ağ hatası durumunda akış sessizce devam eder.
-      }
-    })();
-  }, [draftYeniOlusturuldu, yerelTaslak, slug, setAlan, zamanliSayfaYenile]);
-
-  // Landing'de anlatılanın panele taşınması (2026-09-02) — "kullanıcı
-  // landing'de yazdığı bilgilerle vitrin doldurulmaya başlasın" isteği.
-  // Faz G1'in tek konuşma köprüsü landing'in niyet akışını zaten
-  // assistant_conversations'a yazıyordu; eksik olan tek parça, o
-  // konuşmanın panelde OKUNMASIYDI. Burada: taze bir taslakta (kiralık ya
-  // da sıfırdan, aynı draftYeniOlusturuldu sinyali) landing'de
-  // NIYET_SERBEST_METIN_ANAHTARI ile işaretlenmiş bir mesaj varsa, aynı
-  // motoru (bonusAlanlariCikarVeKaydet — panelin kendi soru kutusunun da
-  // kullandığı fonksiyon) o metin üzerinde çalıştırır. İkinci argüman
-  // ("") hariç tutulacak bir kolon olmadığını belirtir — burada "az önce
-  // cevaplanan alan" diye bir şey yok, hepsi adaydır.
-  const landingNiyetIslendiRef = useRef(false);
-  useEffect(() => {
-    if (!draftYeniOlusturuldu || landingNiyetIslendiRef.current) return;
-    landingNiyetIslendiRef.current = true;
-    (async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
-        const { data, error } = await supabase.rpc("get_assistant_conversation");
-        if (error || !data) return;
-        const conv = data as {
-          messages?: Array<{ role: string; message_text: string; message_key?: string | null }>;
-        };
-        const niyetMesaji = (conv.messages ?? []).find(
-          (m) => m.message_key === "niyet_serbest_metin" && m.role === "user"
-        );
-        if (!niyetMesaji?.message_text) return;
-        await bonusAlanlariCikarVeKaydet(
-          niyetMesaji.message_text,
-          "",
-          slug,
-          mesajEkle,
-          setAlan,
-          () => zamanliSayfaYenile()
-        );
-      } catch {
-        // Köprü opsiyonel bir zenginleştirme — bulunamazsa/başarısız
-        // olursa normal tek-tek soru akışı hiç etkilenmeden devam eder.
-      }
-    })();
-  }, [draftYeniOlusturuldu, slug, mesajEkle, setAlan, zamanliSayfaYenile]);
 
   // Faz E (Tek Asistan planı, 2026-09-02): yönetim modu — vitrin yayında
   // ise kurulum rehberi yerine "bugün ilgilenmen gereken şey" önerisi.
@@ -1346,6 +1215,7 @@ export default function OwnerAssistantPanel({
                     alanSec(anahtar);
                   }}
                   alanAtla={anahtariAtlaVeKaydet}
+                  sadeceZorunlu={!isPublished}
                 />
 
                 {eksikTemelSayisi > 0 ? (
@@ -1380,6 +1250,7 @@ export default function OwnerAssistantPanel({
                   </div>
                 ) : null}
 
+                {isPublished ? (<>
                 <div className="border-t border-white/10 px-3 py-2">
                   <p className="mb-1.5 text-[9px] font-black uppercase tracking-[0.12em] text-slate-500">
                     Kalite önerileri
@@ -1487,14 +1358,6 @@ export default function OwnerAssistantPanel({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setMarketplaceAcik(true)}
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] font-semibold text-slate-300 hover:bg-white/5"
-                    >
-                      <span className="flex-1">Pazaryeri bağlantıları</span>
-                      <span className="text-[9px] text-slate-600">{guncelMarketplaceLinks.length > 0 ? `${guncelMarketplaceLinks.length} link` : "Boş"}</span>
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setFaqAcik(true)}
                       className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[12px] font-semibold text-slate-300 hover:bg-white/5"
                     >
@@ -1503,6 +1366,7 @@ export default function OwnerAssistantPanel({
                     </button>
                   </div>
                 </div>
+                </>) : null}
               </div>
             ) : null}
 
@@ -1598,17 +1462,6 @@ export default function OwnerAssistantPanel({
           onSaved={(items) => setAlan("faq_items", items)}
           onClose={() => {
             setFaqAcik(false);
-            zamanliSayfaYenile();
-          }}
-        />
-      )}
-      {marketplaceAcik && (
-        <MarketplaceEditor
-          slug={slug}
-          links={guncelMarketplaceLinks}
-          onSaved={(links) => setAlan("marketplace_links", links)}
-          onClose={() => {
-            setMarketplaceAcik(false);
             zamanliSayfaYenile();
           }}
         />

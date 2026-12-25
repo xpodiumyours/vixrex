@@ -1,6 +1,5 @@
 "use client";
 
-import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
 import { turkceSeoSlug } from "@/lib/otomatikYerelSeo";
 
 import Link from "next/link";
@@ -87,6 +86,7 @@ interface ProductCatalogProps {
   storeNeighborhoodName?: string | null;
   storeProvinceName?: string | null;
   trackingEnabled?: boolean;
+  cartEnabled?: boolean;
   isOwner?: boolean;
   isOwnerMode?: boolean;
   isPreview?: boolean;
@@ -114,10 +114,6 @@ function productImagesOnly(product: CatalogProduct): string[] {
     ]),
   );
   return isLunaInvoiceProduct(product) ? images : images.slice(0, MAX_PRODUCT_IMAGES);
-}
-
-function productLocationMapUrl(location: string, placeId?: string | null): string | null {
-  return buildOfficialGoogleMapsSearchUrl({ query: location, placeId });
 }
 
 function stockTone(stockStatus: string | undefined) {
@@ -229,6 +225,7 @@ interface VitrinUrunKartiProps {
   storeMapsUrl?: string | null;
   storePlaceId?: string | null;
   trackingEnabled: boolean;
+  cartEnabled?: boolean;
   isOwnerSession: boolean;
   isOwnerMode: boolean;
   totalProductCartQty: number;
@@ -254,6 +251,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
   storeMapsUrl,
   storePlaceId,
   trackingEnabled,
+  cartEnabled = true,
   isOwnerSession,
   isOwnerMode,
   totalProductCartQty,
@@ -327,8 +325,6 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
     : typeof product.stockQuantity === "number" && product.stockQuantity > 0
       ? `${product.stockQuantity} adet`
       : stockStatus || null;
-  const fulfillmentRegion = String(product.fulfillmentRegion || "").trim();
-  const fulfillmentMapUrl = productLocationMapUrl(fulfillmentRegion);
   const storeMapsUrlEntry = storeMapsUrl ? { mapsUrl: storeMapsUrl } : {};
   const storeLocationInput =
     storeDistrictName || storeProvinceName || storeNeighborhoodName || storeLocationText || storeMapsUrl
@@ -340,12 +336,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
           placeId: storePlaceId,
           ...storeMapsUrlEntry,
         }
-      : fulfillmentRegion
-        ? {
-            address: fulfillmentRegion,
-            mapsUrl: fulfillmentMapUrl,
-          }
-        : null;
+      : null;
   const cardFacts = buildProductCardFacts({
     brand: product.brand,
     barcode: isService ? undefined : product.barcode,
@@ -409,6 +400,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
   const aktifGorselUrl = quickImages[aktifGorselIndex] ?? quickImages[0] ?? image;
 
   const ayirt = () => {
+    if (!cartEnabled) return;
     if (!trackingEnabled) {
       onQuickViewOpen(kartIndex);
       return;
@@ -433,6 +425,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
   };
 
   const adetAyarla = (miktar: number) => {
+    if (!cartEnabled) return;
     if (!trackingEnabled) {
       onQuickViewOpen(kartIndex);
       return;
@@ -649,6 +642,14 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
                   className={`flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.devreDisi}`}
                 >
                   <span className="truncate">Tükendi</span>
+                </button>
+              ) : totalProductCartQty === 0 && !cartEnabled ? (
+                <button
+                  type="button"
+                  disabled
+                  className={`flex h-8 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl px-2 text-xs font-bold whitespace-nowrap ${vitrinGorunum.buton.devreDisi}`}
+                >
+                  <span className="truncate">Rafta Ayırt</span>
                 </button>
               ) : totalProductCartQty === 0 ? (
                 <button
@@ -1049,6 +1050,7 @@ export default function ProductCatalog({
   storeNeighborhoodName = null,
   storeProvinceName = null,
   trackingEnabled = true,
+  cartEnabled = true,
   isOwner = false,
   isOwnerMode = false,
 }: ProductCatalogProps) {
@@ -1326,6 +1328,7 @@ export default function ProductCatalog({
               storeMapsUrl={storeMapsUrl}
               storePlaceId={storePlaceId}
               trackingEnabled={trackingEnabled}
+              cartEnabled={cartEnabled}
               isOwnerSession={isOwnerSession}
               isOwnerMode={isOwnerMode}
               totalProductCartQty={totalProductCartQty}
@@ -1408,7 +1411,7 @@ export default function ProductCatalog({
         storeSlug={storeSlug}
         storeName={storeName}
         whatsappBaseUrl={whatsappBaseUrl}
-        trackingEnabled={trackingEnabled}
+        trackingEnabled={trackingEnabled && cartEnabled}
       />
     </section>
   );

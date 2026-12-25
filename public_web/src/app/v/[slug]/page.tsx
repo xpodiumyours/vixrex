@@ -11,6 +11,7 @@ import {
   fetchPublicStoreRow,
   fetchStoreMetaAndContent,
   normalizeDemoTemplateProductImages,
+  pasifKartvizitSiniriUygula,
   type PublicStoreRow,
   type StorefrontProductItem,
 } from "@/lib/vitrinStorefrontBundle";
@@ -36,7 +37,7 @@ interface PageProps {
 async function _buildStoreDataBundle(store: PublicStoreRow) {
   const slug = store.slug;
   try {
-    const [{ bookingSettings, articles }, { categories, productRows }] = await Promise.all([
+    const [{ articles }, { categories, productRows }] = await Promise.all([
       fetchStoreMetaAndContent(slug, store.id),
       fetchPublicCatalogRows(store.id),
     ]);
@@ -87,12 +88,14 @@ async function _buildStoreDataBundle(store: PublicStoreRow) {
       }))
       .filter((p: StorefrontProductItem) => isPublicCatalogProduct(p));
 
+    const sinir = await pasifKartvizitSiniriUygula(store, visibleProducts);
+
     return {
       store,
-      bookingSettings,
       articles,
-      visibleProducts,
+      visibleProducts: sinir.urunler,
       categories,
+      pasifKartvizit: sinir.pasifKartvizit,
     };
   } catch (err) {
     console.error(`Store data fetch error for slug=${slug}:`, err);
@@ -142,11 +145,11 @@ export default async function StorePage(props: PageProps) {
 
   const model = await buildVitrinRenderModel({
     store: data.store,
-    bookingSettings: data.bookingSettings as Record<string, unknown> | null,
     articles: data.articles,
     visibleProducts: data.visibleProducts,
     categories: data.categories,
     ownerTemplatePreview: false,
+    pasifKartvizit: data.pasifKartvizit,
   });
 
   return (

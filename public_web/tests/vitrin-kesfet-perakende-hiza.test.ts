@@ -34,14 +34,12 @@ import {
   AKTIF_BUSINESS_CATEGORIES,
   kategoriUrlParcasi,
 } from "@/lib/businessCategories";
-import { sektorelPaketUret } from "@/lib/sektorelSablonlar";
 import { FIELD_BY_KEY } from "@/lib/vitrinFieldSchema";
 import {
   buildVitrinRenderModel,
   normalizeDemoTemplateProductImages,
   type PublicStoreRow,
 } from "@/lib/vitrinStorefrontBundle";
-import { getVitrinCopy } from "@/lib/vitrinCopy";
 
 type Builder = {
   select: ReturnType<typeof vi.fn>;
@@ -112,7 +110,6 @@ function magazaSatiri(ek?: Partial<PublicStoreRow>): PublicStoreRow {
 async function magazaJsonLdTuru(kategori: string): Promise<unknown> {
   const model = await buildVitrinRenderModel({
     store: magazaSatiri({ kategori }),
-    bookingSettings: null,
     articles: [],
     visibleProducts: [],
     categories: [],
@@ -265,55 +262,6 @@ describe("Site haritası perakende platform yollarını yayınlar", () => {
     expect(xml).toContain("<loc>https://vixrex.test/fiyatlandirma</loc>");
     expect(xml).toContain("<loc>https://vixrex.test/islem-rehberi</loc>");
     expect(xml).toContain("<loc>https://vixrex.test/telif-bildirimi</loc>");
-  });
-});
-
-describe("Perakende mağaza kopyası randevu ve teklif dilini taşımaz", () => {
-  it("kozmetik ve dekorasyon müşteri yüzü metinleri mağaza diline çevrilir", () => {
-    expect(getVitrinCopy("kozmetik").connectTitle).toBe("Ürün & mağaza bilgisi");
-    expect(getVitrinCopy("dekorasyon").connectTitle).toBe("Mağaza & konum");
-    expect(getVitrinCopy("dekorasyon").whatsappButton).toBe("Stok ve fiyat sor");
-
-    const dekorasyon = getVitrinCopy("dekorasyon");
-    const dekorasyonMetinleri = [
-      dekorasyon.feedIntro,
-      dekorasyon.defaultBio("Mira Dekor"),
-    ].map((metin) => metin.toLocaleLowerCase("tr-TR"));
-    for (const metin of dekorasyonMetinleri) {
-      expect(metin).not.toContain("teklif");
-      expect(metin).not.toContain("randevu");
-    }
-  });
-
-  it("7 aktif perakende kategorisinin bağlantı başlığında randevu veya teklif geçmez", () => {
-    for (const kategori of AKTIF_BUSINESS_CATEGORIES) {
-      const kopya = getVitrinCopy(kategori.id);
-      const birlesik = `${kopya.connectTitle} ${kopya.whatsappButton}`.toLocaleLowerCase(
-        "tr-TR",
-      );
-      expect(birlesik).not.toContain("randevu");
-      expect(birlesik).not.toContain("teklif");
-    }
-  });
-});
-
-describe("Sektörel şablonlar fiziksel perakende mağazasını anlatır", () => {
-  it("gıda paketi paket servis yerine mağazada ayırtmayı sorar", () => {
-    const paket = sektorelPaketUret("Gıda");
-    expect(paket.faq_items[0]?.question).toBe(
-      "Ürünleri mağazada 2 saat ayırtabilir miyim?",
-    );
-    expect(paket.faq_items[0]?.answer.toLocaleLowerCase("tr-TR")).toContain(
-      "2 saat rafta ayırt",
-    );
-  });
-
-  it("varsayılan paket ürün reyonu ve mağaza güvencesi dilini kullanır", () => {
-    const paket = sektorelPaketUret(null);
-    expect(paket.category_section_title).toBe("Ürün Reyonlarımız");
-    expect(paket.about_values[1]?.title).toBe(
-      "Orijinal Ürün ve Mağaza Güvencesi",
-    );
   });
 });
 

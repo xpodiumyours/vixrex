@@ -30,7 +30,7 @@ export function OwnerNotificationLink() {
             </span>
           ) : null}
         </div>
-        <p className="text-xs text-[var(--owner-muted)]">Randevu ve durum güncellemeleri</p>
+        <p className="text-xs text-[var(--owner-muted)]">Ayırtma ve durum güncellemeleri</p>
       </div>
     </Link>
   );

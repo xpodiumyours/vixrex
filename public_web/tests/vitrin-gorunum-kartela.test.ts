@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -25,93 +23,241 @@ vi.mock("next/image", () => ({
     }),
 }));
 
-import ProductCatalog, { CatalogProductImage } from "../src/app/v/[slug]/ProductCatalog";
+vi.mock("@/components/recaptcha/RecaptchaProvider", () => ({
+  useRecaptcha: () => ({ executeRecaptcha: vi.fn(), hazirla: vi.fn() }),
+}));
 
-function kaynak(relative: string) {
-  return readFileSync(fileURLToPath(new URL(`../${relative}`, import.meta.url)), "utf8");
-}
+vi.mock("@/lib/supabase", () => ({
+  supabase: {
+    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+    auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) },
+  },
+}));
+
+import ProductCatalog, { CatalogProductImage } from "../src/app/v/[slug]/ProductCatalog";
+import ProductDetailExperienceBase from "../src/components/ProductDetailExperienceBase";
+import ProductQuickViewBase from "../src/components/ProductQuickViewBase";
+import ProductCommercePanel, { clampCartQuantity } from "../src/components/ProductCommercePanel";
+import { ProductInfoBody } from "../src/components/ProductSurfaceShared";
+
+const ornekUrun = {
+  id: "u-1",
+  slug: "keten-gomlek",
+  name: "Keten Gömlek",
+  brand: "Mavi",
+  category: "Giyim",
+  priceAmount: 1290,
+  oldPriceAmount: 1500,
+  badgeTag: "Yeni",
+  stockStatus: "Stokta",
+  stockQuantity: 4,
+  imageUrls: ["https://cdn.example/gomlek.jpg"],
+  description: "Kumaş ürün açıklaması",
+  metadata: {
+    schemaVersion: 1,
+    itemKind: "physical" as const,
+    templateKey: "fashion" as const,
+    attributes: [{ key: "netQuantity", value: "500 g" }],
+  },
+  variants: [],
+};
 
 describe("vitrin görünüm kartelası", () => {
   it("fiyat her yüzeyde beyaz ve aynı kaynaktan okunur", () => {
     expect(vitrinGorunum.fiyat.ana).toBe("text-white");
-    expect(kaynak("src/components/ProductSurfaceShared.tsx")).toContain(
-      "vitrinGorunum.fiyat.ana",
+
+    const infoHtml = renderToStaticMarkup(
+      createElement(ProductInfoBody, {
+        isService: false,
+        name: "Keten Gömlek",
+        heading: "h1",
+        displayedPrice: "1.290,00 ₺",
+        variantGroups: [],
+        selectedOptions: {},
+        onSelectOption: () => undefined,
+        isOptionAvailable: () => true,
+        facts: [],
+      }),
     );
-    expect(kaynak("src/components/ProductDetailExperienceBase.tsx")).toContain(
-      "<ProductInfoBody",
+    expect(infoHtml).toContain("text-white");
+    expect(infoHtml).toContain("1.290,00 ₺");
+
+    const katalogHtml = renderToStaticMarkup(
+      createElement(ProductCatalog, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        trackingEnabled: false,
+        categoryMap: [],
+        products: [ornekUrun],
+      }),
     );
-    expect(kaynak("src/components/ProductQuickViewBase.tsx")).toContain("<ProductInfoBody");
-    expect(kaynak("src/app/v/[slug]/ProductCatalog.tsx")).toContain("vitrinGorunum.fiyat.ana");
+    expect(katalogHtml).toContain("text-white");
+    expect(katalogHtml).toContain("1.290,00 ₺");
   });
 
   it("detay sayfası turuncu fiyat, serif başlık ve camgöbeği geçiş taşımaz", () => {
-    const detay = kaynak("src/components/ProductDetailExperienceBase.tsx");
-    expect(detay).not.toContain("#E8A87C");
-    expect(detay).not.toContain("font-vitrin-display");
-    expect(detay).not.toContain("to-cyan-500");
-    expect(detay).toContain("WhatsApp");
-  });
-
-  it("sipariş panelinde ve sepette tek buton dili kullanılır", () => {
-    expect(kaynak("src/components/ProductCommercePanel.tsx")).not.toContain("from-blue-600");
-    expect(kaynak("src/components/VitrinCartDock.tsx")).toContain(
-      "vitrinGorunum.buton.whatsappDolu",
+    const detayHtml = renderToStaticMarkup(
+      createElement(ProductDetailExperienceBase, {
+        product: ornekUrun,
+        images: ornekUrun.imageUrls,
+        storeName: "Örnek Mağaza",
+        storeSlug: "ornek-magaza",
+        storeUrl: "/v/ornek-magaza",
+        productSlug: "keten-gomlek",
+        detailFacts: [],
+        whatsappUrl: "https://wa.me/905551112233",
+      }),
     );
+    expect(detayHtml).not.toContain("#E8A87C");
+    expect(detayHtml).not.toContain("font-vitrin-display");
+    expect(detayHtml).not.toContain("to-cyan-500");
+    expect(detayHtml).toContain("WhatsApp");
   });
 
-  it("ürün penceresi detayla aynı fiyatı ve sepet toplamını gösterir", () => {
-    const pencere = kaynak("src/components/ProductQuickViewBase.tsx");
-    expect(pencere).toContain("priceAmount={fiyatTutar}");
-    expect(pencere).toContain("<ProductInfoBody");
-    expect(kaynak("src/components/ProductSurfaceShared.tsx")).toContain("vitrinGorunum.fiyat.ana");
-    expect(pencere).not.toContain("from-blue-600");
+  it("sipariş panelinde tek buton dili kullanılır", () => {
+    const panelHtml = renderToStaticMarkup(
+      createElement(ProductCommercePanel, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        productSlug: "keten-gomlek",
+        productName: "Keten Gömlek",
+        priceAmount: 1290,
+        stockQuantity: 4,
+      }),
+    );
+    expect(panelHtml).not.toContain("from-blue-600");
+    expect(panelHtml).toContain("bg-[#147DFF]");
+    expect(panelHtml).toContain("Rafta Ayırt");
+  });
+
+  it("ürün penceresi detayla aynı fiyatı ve koyu lacivert zemini gösterir", () => {
+    const pencereHtml = renderToStaticMarkup(
+      createElement(ProductQuickViewBase, {
+        product: ornekUrun,
+        images: ornekUrun.imageUrls,
+        productUrl: "/v/ornek-magaza/urun/keten-gomlek",
+        storeName: "Örnek Mağaza",
+        storeSlug: "ornek-magaza",
+        productSlug: "keten-gomlek",
+        whatsappBaseUrl: "https://wa.me/905551112233",
+        onClose: vi.fn(),
+      }),
+    );
+    expect(pencereHtml).toContain("1.290,00 ₺");
+    expect(pencereHtml).toContain("bg-[#071122]");
+    expect(pencereHtml).toContain("bg-[#0B1730]");
+    expect(pencereHtml).not.toContain("from-blue-600");
+    expect(pencereHtml).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
+    expect(pencereHtml).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
   });
 
   it("detay siparişi seçilen varyantla kurar, engel notu taşımaz", () => {
-    const detay = kaynak("src/components/ProductDetailExperienceBase.tsx");
-    expect(detay).toContain("<ProductCommercePanel");
-    expect(detay).toContain("selectedVariantId={selectedVariant?.id ?? null}");
-    expect(detay).toContain("cartEnabled={!isService && !tukendi}");
-    expect(detay).not.toContain("Hızlı İncele ekranından");
+    const detayHtml = renderToStaticMarkup(
+      createElement(ProductDetailExperienceBase, {
+        product: {
+          ...ornekUrun,
+          variants: [
+            { id: "v-s", options: { size: "S" }, stockQuantity: 2, priceAmount: 1190 },
+            { id: "v-m", options: { size: "M" }, stockQuantity: 3, priceAmount: 1290 },
+          ],
+        },
+        images: ornekUrun.imageUrls,
+        storeName: "Örnek Mağaza",
+        storeSlug: "ornek-magaza",
+        storeUrl: "/v/ornek-magaza",
+        productSlug: "keten-gomlek",
+        detailFacts: [],
+        initialVariantId: "v-m",
+      }),
+    );
+    expect(detayHtml).toContain("Rafta Ayırt");
+    expect(detayHtml).toContain('aria-pressed="true"');
+    expect(detayHtml).not.toContain("Hızlı İncele ekranından");
+    expect(detayHtml).toContain("bg-[#0B1730]");
+    expect(detayHtml).toContain("border-[#294D88]");
+    expect(detayHtml).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
+    expect(detayHtml).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
   });
 
   it("kart fatura ürününde tek fotoğrafı kırpmadan ve birim fiyatla gösterir", () => {
-    const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
-    expect(kart).toContain("birimFiyatBilgisi(product.metadata, fiyatTutar)");
-    expect(kart).toContain("object-contain");
+    const html = renderToStaticMarkup(
+      createElement(ProductCatalog, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        trackingEnabled: false,
+        categoryMap: [{ id: "c1", name: "Giyim" }],
+        products: [ornekUrun],
+      }),
+    );
+    expect(html).toContain("object-contain");
+    expect(html).toContain("500 g");
+    expect(html).toContain("2.580,00 ₺/kg");
   });
 
-  it("kart kategoriyi tek yerde, özellik satırında gösterir", () => {
-    const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
-    expect(kart).toContain('ozellik.key === "category"');
-    expect(kart).toContain("const kartEtiketleri =");
-    expect(kart).toContain("kartEtiketleri.map");
-    expect(kart).toContain('${vitrinGorunum.rozet.gorsel} px-2.5 py-1 text-[10px] font-extrabold shadow-md`}>');
+  it("kart rozetini vitrinGorunum.rozet.gorsel stiliyle gösterir", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProductCatalog, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        trackingEnabled: false,
+        categoryMap: [],
+        products: [ornekUrun],
+      }),
+    );
+    expect(html).toContain(vitrinGorunum.rozet.gorsel);
+    expect(html).toContain(">Yeni<");
   });
 
-  it("kırmızı yalnız indirim rozetinde kalır, kaldırma ve silme nötrdür", () => {
-    expect(vitrinGorunum.rozet.gorsel).toContain("bg-red-600");
-    expect(kaynak("src/components/VitrinCartDock.tsx")).not.toContain("text-red-");
-    expect(kaynak("src/components/ProductCommercePanel.tsx")).not.toContain("text-red-");
+  it("DESIGN.md tek marka mavisi #147DFF tüm buton ve rozetlerde kullanılır, kaldırma ve silme nötrdür", () => {
+    expect(vitrinGorunum.rozet.gorsel).toContain("bg-[#147DFF]");
+    expect(vitrinGorunum.buton.ana).toContain("bg-[#147DFF]");
+    expect(vitrinGorunum.rozet.gorsel).not.toContain("bg-red-600");
+    expect(vitrinGorunum.buton.ana).not.toContain("bg-blue-600");
+
+    const panelHtml = renderToStaticMarkup(
+      createElement(ProductCommercePanel, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        productSlug: "keten-gomlek",
+        productName: "Keten Gömlek",
+        priceAmount: 1290,
+        stockQuantity: 4,
+      }),
+    );
+    expect(panelHtml).not.toContain("text-red-");
   });
 
   it("kart varyantlı üründe seçenekler düğmesini korur, tekil üründe tek Rafta Ayırt ve stok sınırı uygular", () => {
-    const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
-    expect(kart).toContain("Rafta Ayırt");
-    expect(kart).toContain('aria-label="Seçenekleri gör"');
-    expect(kart).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
-    expect(kart).toContain("productVariantCount(product.variants, metadata.templateKey) > 1");
-    expect(kart).toContain("const matchingCartItems = cartItems.filter((item) => item.productSlug === productSlug);");
-    expect(kart).toContain("const totalProductCartQty = matchingCartItems.reduce((acc, item) => acc + item.quantity, 0);");
-    expect(kart).toContain("const stokSinirinda = maxQuantity != null && totalProductCartQty >= maxQuantity;");
-    expect(kart).toContain("if (!trackingEnabled)");
+    expect(clampCartQuantity(8, 3)).toBe(3);
+    expect(clampCartQuantity(0, 3)).toBe(1);
+    expect(clampCartQuantity(5, 0)).toBe(1);
+
+    const html = renderToStaticMarkup(
+      createElement(ProductCatalog, {
+        storeSlug: "ornek-magaza",
+        storeName: "Örnek Mağaza",
+        trackingEnabled: false,
+        categoryMap: [],
+        products: [
+          ornekUrun,
+          {
+            ...ornekUrun,
+            id: "u-2",
+            slug: "varyantli-gomlek",
+            variants: [
+              { id: "v-1", options: { size: "S" }, stockQuantity: 2 },
+              { id: "v-2", options: { size: "M" }, stockQuantity: 2 },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(html).toContain("Rafta Ayırt");
+    expect(html).toContain('aria-label="Seçenekleri gör"');
+    expect(html).not.toContain('aria-label="Ayırtma Sepetine Ekle"');
   });
 
   it("ürün kartı tek çerçeveli akışkan ızgarada kategori başlığında sabit 2 satır yüksekliği kullanır", () => {
-    const kart = kaynak("src/app/v/[slug]/ProductCatalog.tsx");
-    const pencere = kaynak("src/components/ProductQuickViewBase.tsx");
-    const detay = kaynak("src/components/ProductDetailExperienceBase.tsx");
-
     const oranHtml = renderToStaticMarkup(
       createElement(ProductCatalog, {
         storeSlug: "ornek-magaza",
@@ -144,20 +290,7 @@ describe("vitrin görünüm kartelası", () => {
 
     expect(oranHtml).not.toContain("blur-xl");
     expect(oranHtml).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
-
-    expect(kart).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
-    expect(kart).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
-    expect(kart).not.toContain("from-[#0B1120]/45");
-
-    expect(pencere).toContain("bg-[#071122]");
-    expect(pencere).toContain("bg-[#0B1730]");
-    expect(pencere).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
-    expect(pencere).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
-
-    expect(detay).toContain("bg-[#0B1730]");
-    expect(detay).toContain("border-[#294D88]");
-    expect(detay).not.toMatch(/(?<![:-])\bbg-white(?!\/)/);
-    expect(detay).not.toMatch(/(?<!backdrop-)\bblur-xl\b/);
+    expect(oranHtml).not.toContain("from-[#0B1120]/45");
   });
 
   it("fiyat biçimi iki kuruş basamağı ve ₺ simgesi üretir, geçersiz değerleri reddeder", () => {

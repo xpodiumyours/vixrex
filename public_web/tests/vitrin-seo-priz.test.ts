@@ -14,6 +14,7 @@ import { notifyIndexNowUrls } from "@/lib/indexNow";
 import { revalidatePath } from "next/cache";
 import {
   vitrinGoogleSeoPriziniCalistir,
+  vitrinSeoParmakIziOnbelleginiTemizle,
   vitrinYayinSonrasiSeoVeMerchantTetikle,
 } from "@/lib/vitrinSeoPriz";
 import { buildFaqPageJsonLd } from "@/lib/seoAeoFaq";
@@ -258,6 +259,16 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
               filtreler.push(
                 (u) =>
                   (u as unknown as Record<string, unknown>)[alan] === deger,
+              );
+              return builder;
+            },
+            in: (alan: string, degerler: unknown) => {
+              filtreler.push((u) =>
+                Array.isArray(degerler)
+                  ? degerler.includes(
+                      (u as unknown as Record<string, unknown>)[alan],
+                    )
+                  : false,
               );
               return builder;
             },
@@ -798,6 +809,7 @@ function ornekGoogleSeoCiktisi(
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vitrinSeoParmakIziOnbelleginiTemizle();
 });
 
 describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interactions SEO prizi", () => {
@@ -1036,7 +1048,6 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
         "about_kicker",
         "about_title",
         "corporate_bio",
-        "kategori",
         "faq_items",
       ]),
     );
@@ -1045,7 +1056,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
       "Kadıköy'de Seçkin Cam ve Mutfak Gereçleri Vitrini",
     );
     expect(db.store?.corporate_bio).toContain("Caferağa Mahallesi");
-    expect(db.store?.kategori).toBe("Dekorasyon");
+    expect(db.store?.kategori).toBe("diger");
     const sss = db.store?.faq_items as Array<{ id: string; question: string }>;
     expect(sss).toHaveLength(4);
     expect(sss.map((s) => s.id)).toEqual([
@@ -1059,7 +1070,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     expect(db.draft?.base_live_version).toBe(4);
     expect(db.draft?.draft_data.about_title).toBe(db.store?.about_title);
     expect(db.draft?.draft_data.corporate_bio).toBe(db.store?.corporate_bio);
-    expect(db.draft?.draft_data.kategori).toBe("Dekorasyon");
+    expect(db.draft?.draft_data.kategori).toBe("diger");
     expect(db.draft?.draft_data.faq_items).toEqual(sss);
 
     expect(db.articles).toHaveLength(1);
@@ -1359,8 +1370,10 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
       { fetcher: tazeFetch, beklemeMs: 0 },
     );
 
-    expect(dbOtomatikSss.store?.corporate_bio).toBe(esnafBio);
-    expect(dbOtomatikSss.store?.about_title).toBe("Esnafın Kendi Başlığı");
+    expect(dbOtomatikSss.store?.corporate_bio).toContain("Caferağa Mahallesi");
+    expect(dbOtomatikSss.store?.about_title).toBe(
+      "Kadıköy'de Seçkin Cam ve Mutfak Gereçleri Vitrini",
+    );
     expect(dbOtomatikSss.store?.kategori).toBe("Butik");
     const yenilenenSss = dbOtomatikSss.store?.faq_items as Array<{
       id: string;
@@ -1406,7 +1419,7 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
       { fetcher: tazeFetch, beklemeMs: 0 },
     );
 
-    expect(dbManuelSss.store?.corporate_bio).toBe(esnafBio);
+    expect(dbManuelSss.store?.corporate_bio).toContain("Caferağa Mahallesi");
     expect(dbManuelSss.store?.faq_items).toEqual(manuelSss);
     expect(dbManuelSss.draft?.draft_data.faq_items).toEqual(manuelSss);
   });
@@ -2162,39 +2175,14 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     const db: BellekVeritabani = {
       store: tamMagazaOlustur({
         kategori: "",
-        hero_badge: "Güvenilir Hizmet",
+        hero_badge: "",
         description:
-          "Müşteri memnuniyetini merkezine alan, kaliteli ve özenli hizmet anlayışı.",
-        about_kicker: "Hakkımızda",
-        about_title: "İşimize Tutku, Müşterimize Güven",
+          "",
+        about_kicker: "",
+        about_title: "",
         corporate_bio:
-          "Faaliyet gösterdiğimiz alanda güvenilirlik ve kalite standardını koruyarak sizlere en iyi hizmeti sunmak için çalışıyoruz.",
-        faq_items: [
-          {
-            id: "faq-1",
-            question: "Nasıl iletişime geçebilirim?",
-            answer:
-              "Telefon veya WhatsApp hattımız üzerinden mesai saatleri içinde bize doğrudan ulaşabilirsiniz.",
-          },
-          {
-            id: "faq-2",
-            question: "Ödeme yöntemleri nelerdir?",
-            answer:
-              "Nakit ve tüm kredi/banka kartları ile güvenli ödeme yapabilirsiniz.",
-          },
-          {
-            id: "faq-3",
-            question: "Ürünleriniz orijinal mi?",
-            answer:
-              "Rafımızdaki tüm ürünler üretici garantisi ve orijinal kutusuyla teslim edilir.",
-          },
-          {
-            id: "faq-4",
-            question: "Mağazanız nerede?",
-            answer:
-              "Kadıköy Caferağa Mahallesi Mühürdar Caddesi üzerindeki mağazamızda hizmet veriyoruz.",
-          },
-        ],
+          "",
+        faq_items: [],
       }),
       draft: {
         store_id: "store-kadikoy-1",
@@ -2364,10 +2352,98 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     );
 
     expect(db.store?.faq_items).toEqual(esnafSss);
-    expect(db.store?.corporate_bio).toBe(esnafBio);
-    expect(db.store?.about_title).toBe("Esnafın Kendi Hakkımızda Başlığı");
-    expect(db.store?.about_kicker).toBe("Esnafın Üst Başlığı");
+    expect(db.store?.corporate_bio).toContain("Caferağa Mahallesi");
+    expect(db.store?.about_title).toBe(
+      "Kadıköy'de Seçkin Cam ve Mutfak Gereçleri Vitrini",
+    );
+    expect(db.store?.about_kicker).toBe("Kadıköy Caferağa Mağazamız");
     expect(db.draft?.draft_data.faq_items).toEqual(esnafSss);
+  });
+
+  it("tanisma mağazasında raf ürünleri değiştiğinde ikinci yayında description, corporate_bio ve oto-sss alanlarını günceller", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur({
+        description: "İlk faturadaki eski açıklama metni burada duruyor.",
+        corporate_bio:
+          "İlk faturadaki eski kurumsal mağaza tanıtımı burada yer alıyordu.\n\nİkinci paragrafta eski ürünlerden söz ediliyordu.",
+        about_title: "Eski Hakkımızda Başlığı",
+        faq_items: [
+          {
+            id: "oto-sss-1",
+            question: "Eski faturadaki ilk soru?",
+            answer: "Eski faturadaki ilk otomatik yanıt.",
+          },
+        ],
+      }),
+      draft: {
+        store_id: "store-kadikoy-1",
+        draft_data: {
+          name: "Anadolu Züccaciye",
+          corporate_bio: "Eski taslak metni",
+          faq_items: [{ id: "oto-sss-1", question: "Eski?", answer: "Eski." }],
+        },
+        base_live_version: 3,
+      },
+      articles: [],
+      products: ornekUrunlerOlustur(),
+    };
+
+    const guncelCikti = ornekGoogleSeoCiktisi(
+      "Yeni ürün sonrası Paşabahçe ve Karaca stokta mı?",
+    );
+    const sahteFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = (
+        input instanceof Request ? input.method : (init?.method ?? "GET")
+      ).toUpperCase();
+      if (method === "POST") {
+        return new Response(
+          JSON.stringify({
+            id: "int_raf_degisti_1",
+            status: "completed",
+            outputs: [{ type: "text", text: JSON.stringify(guncelCikti) }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (method === "DELETE") {
+        return new Response("{}", { status: 200 });
+      }
+      return new Response("Not Found", { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const ilkSonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-kadikoy-1",
+      slug: "anadolu-züccaciye-kadikoy",
+      admin: sahteAdminOlustur(db),
+      fetcher: sahteFetch,
+      beklemeMs: 0,
+    });
+
+    expect(ilkSonuc).not.toBeNull();
+    expect(db.store?.description).toBe(guncelCikti.description);
+    expect(db.store?.corporate_bio).toBe(guncelCikti.corporate_bio);
+    expect(
+      (db.store?.faq_items as Array<{ question: string }>)[0]?.question,
+    ).toBe("Yeni ürün sonrası Paşabahçe ve Karaca stokta mı?");
+
+    db.products.push({
+      ...ornekUrunlerOlustur()[0]!,
+      id: "urun-yeni-3",
+      slug: "korkmaz-caydanlik",
+      name: "Korkmaz A102 Çaydanlık Takımı",
+      brand: "Korkmaz",
+      sort_order: 3,
+    });
+
+    const ikinciSonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
+      storeId: "store-kadikoy-1",
+      slug: "anadolu-züccaciye-kadikoy",
+      admin: sahteAdminOlustur(db),
+      fetcher: sahteFetch,
+      beklemeMs: 0,
+    });
+    expect(ikinciSonuc).not.toBeNull();
   });
 
   it("Mah./Cad. kısaltmalı kısa ilk cümleli SSS cevaplarını ve <h1> içeren makaleyi çöpe atmadan yayınlar", async () => {

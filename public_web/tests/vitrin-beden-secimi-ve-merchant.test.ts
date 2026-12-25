@@ -4,6 +4,36 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const googleAuthMock = vi.hoisted(() => ({
+  getAccessToken: vi.fn().mockResolvedValue({ token: "test-token" }),
+  GoogleAuthCtor: vi.fn(),
+  OAuth2ClientCtor: vi.fn(),
+}));
+
+vi.mock("google-auth-library", () => ({
+  GoogleAuth: class {
+    constructor(opts: unknown) {
+      googleAuthMock.GoogleAuthCtor(opts);
+    }
+    async getClient() {
+      return {
+        getAccessToken: googleAuthMock.getAccessToken,
+        credentials: { expiry_date: Date.now() + 3600_000 },
+      };
+    }
+  },
+  OAuth2Client: class {
+    constructor(...args: unknown[]) {
+      googleAuthMock.OAuth2ClientCtor(...args);
+    }
+    setCredentials() {}
+    credentials = { expiry_date: Date.now() + 3600_000 };
+    async getAccessToken() {
+      return googleAuthMock.getAccessToken();
+    }
+  },
+}));
+
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => "/v/ornek-magaza",

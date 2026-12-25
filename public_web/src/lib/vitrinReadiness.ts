@@ -7,7 +7,6 @@
 // Yeni alan eklendiğinde bu dosya değişmez.
 
 import {
-  FIELD_BY_KEY,
   SECTION_ORDER,
   VITRIN_FIELDS,
   type VitrinField,
@@ -246,12 +245,8 @@ export function tumAlanlarSayfaSirasi(): VitrinField[] {
 export function rehberSirasi(
   draftData: Record<string, unknown>,
 ): VitrinField[] {
-  const isletmeTuru = FIELD_BY_KEY.get("isletmeTuru");
-  const isletmeTuruDolu = isletmeTuru
-    ? doluMu(draftData[isletmeTuru.kolon], isletmeTuru.bosDegerler)
-    : false;
   const duzenlenmis = konumUclusunuSirala(tumAlanlarSayfaSirasi()).filter(
-    (alan) => !(isletmeTuruDolu && alan.anahtar === "kategori"),
+    (alan) => alan.anahtar !== "kategori" && alan.anahtar !== "isletmeTuru",
   );
   const eksikZorunlular = duzenlenmis.filter(
     (alan) => alan.zorunlu && !doluMu(draftData[alan.kolon], alan.bosDegerler),

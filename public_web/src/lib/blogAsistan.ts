@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
 import sanitizeHtmlLib from "sanitize-html";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import {
@@ -5,9 +7,16 @@ import {
   blogSeoAnalizi,
   blogYayinEngelleri,
 } from "@/lib/blogSeo";
+import { blogSlugUret } from "@/lib/blogSlug";
 import { geminiPrizAnahtari } from "@/lib/faturaPrizAyarlari";
+import { notifyIndexNowUrls } from "@/lib/indexNow";
+import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
-import { yasakAsistanTerimiVarMi } from "@/lib/vixrexAsistanKalkan";
+import { kural32GizliMetinMi } from "@/lib/productCardPresentation";
+import {
+  abartiVeyaSismeIhlaliVarMi,
+  yasakAsistanTerimiVarMi,
+} from "@/lib/vixrexAsistanKalkan";
 import {
   asistanGirdisiniKural32Temizle,
   googleAsistanInteractionMetniniCikar,
@@ -338,13 +347,23 @@ function taslakYanitiniDegerlendir(params: {
   const hamHtml =
     typeof cozulen.icerik_html === "string" ? cozulen.icerik_html : "";
 
+  const tekSatirHtml = tekSatir(hamHtml);
   const aiIhlali =
     (Boolean(baslik) &&
-      gorunmezYapayZekaIhlaliVarMi(baslik, baglam.izinliIfadeler)) ||
+      (gorunmezYapayZekaIhlaliVarMi(baslik, baglam.izinliIfadeler) ||
+        abartiVeyaSismeIhlaliVarMi(baslik, baglam.izinliIfadeler) ||
+        kural32GizliMetinMi(baslik) ||
+        asistanGirdisiniKural32Temizle(baslik) !== baslik)) ||
     (Boolean(ozet) &&
-      gorunmezYapayZekaIhlaliVarMi(ozet, baglam.izinliIfadeler)) ||
-    (Boolean(hamHtml) &&
-      gorunmezYapayZekaIhlaliVarMi(hamHtml, baglam.izinliIfadeler));
+      (gorunmezYapayZekaIhlaliVarMi(ozet, baglam.izinliIfadeler) ||
+        abartiVeyaSismeIhlaliVarMi(ozet, baglam.izinliIfadeler) ||
+        kural32GizliMetinMi(ozet) ||
+        asistanGirdisiniKural32Temizle(ozet) !== ozet)) ||
+    (Boolean(tekSatirHtml) &&
+      (gorunmezYapayZekaIhlaliVarMi(tekSatirHtml, baglam.izinliIfadeler) ||
+        abartiVeyaSismeIhlaliVarMi(tekSatirHtml, baglam.izinliIfadeler) ||
+        kural32GizliMetinMi(tekSatirHtml) ||
+        asistanGirdisiniKural32Temizle(tekSatirHtml) !== tekSatirHtml));
 
   const temizHtml = hamHtml
     ? taslakHtmlTemizle(hamHtml, baglam.slug, gecerliUrunSluglari)
@@ -484,6 +503,7 @@ export async function blogTaslagiUret(
   const sistemTalimati = [
     "Sen yerel fiziksel mağaza vitrinleri için Türkçe uzman rehber yazarı ve yerel SEO uzmanısın.",
     "MUTLAK GÖRÜNMEZ YAPAY ZEKA KURALI: Ürettiğin hiçbir metinde (baslik, ozet, icerik_html, notlar) kesinlikle 'yapay zeka', 'AI', 'bot', 'Gemini', 'otomatik', 'LLM' veya 'dil modeli' ifadeleri geçemez.",
+    "SIFIR ŞİŞİRME KURALI: 'Türkiye\\'nin lideri', 'eşsiz', 'mükemmel', 'üstün kaliteli', 'sektörün öncüsü' gibi övgü sıfatları ve abartılı pazarlama ifadeleri kesinlikle yasaktır; yalnızca gerçek mağaza ve ürün kanıtlarını yaz.",
     "MUTLAK GERÇEKLİK KURALI: Asla kuruluş yılı, sahte aile hikayesi, uydurma istatistik/yüzde/fiyat, kargo ile gönderim veya online ödeme uydurma. Fiziksel mağaza vitrinini, raftaki gerçek ürün ve markaları, mağazada yerinde inceleyip teslim alma avantajını ve WhatsApp stok teyidini anlat.",
     "KURAL 32 TİCARİ SIR KALKANI: Toptancı/tedarikçi unvanı, VKN/TCKN, IBAN, fatura numarası, ETTN veya alış fiyatı kesinlikle yazılmaz.",
     "ZORUNLU UZUNLUK VE HTML KURALLARI (Google şema motoru minLength/maxLength anahtarlarını yok saydığı için bu sınırlara harfiyen uy):",
@@ -668,4 +688,366 @@ export function tazelemeGerektirenler(
     })
     .filter((yazi) => yazi.gun >= gunEsigi)
     .sort((a, b) => b.gun - a.gun);
+}
+
+interface OtomatikRehberMagazaSatiri {
+  id: string;
+  slug: string | null;
+  name: string | null;
+  shelf_image_url: string | null;
+  whatsapp: string | null;
+  province_name: string | null;
+  district_name: string | null;
+  address: string | null;
+  working_hours: string | null;
+  kategori: string | null;
+  business_type: string | null;
+  is_published: boolean | null;
+  is_demo: boolean | null;
+  created_at?: string | null;
+  trial_started_at?: string | null;
+  premium_expires_at?: string | null;
+  plan_tier?: string | null;
+}
+
+interface OtomatikRehberUrunSatiri {
+  id: string;
+  slug: string | null;
+  name: string | null;
+  brand: string | null;
+  image_urls: unknown;
+}
+
+interface OtomatikRehberYaziSatiri {
+  id: string;
+  slug: string;
+  title: string;
+  status: string;
+  published_at: string | null;
+  updated_at: string;
+}
+
+export interface OtomatikMagazaRehberiSonucu {
+  slug: string;
+  islem: "eklendi" | "tazelendi";
+  seoScore: number;
+}
+
+function zorunluMagazaBilgileriTamMi(magaza: OtomatikRehberMagazaSatiri): boolean {
+  return Boolean(
+    tekSatir(magaza.slug) &&
+      tekSatir(magaza.name) &&
+      tekSatir(magaza.shelf_image_url) &&
+      tekSatir(magaza.whatsapp) &&
+      tekSatir(magaza.province_name) &&
+      tekSatir(magaza.district_name) &&
+      tekSatir(magaza.address),
+  );
+}
+
+function ilkGecerliKapakUrl(urunler: readonly OtomatikRehberUrunSatiri[]): string | null {
+  for (const urun of urunler) {
+    if (!Array.isArray(urun.image_urls)) continue;
+    for (const aday of urun.image_urls) {
+      if (typeof aday !== "string") continue;
+      const temiz = aday.trim();
+      if (!temiz) continue;
+      try {
+        const parsed = new URL(temiz);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return temiz;
+        }
+      } catch {
+        continue;
+      }
+    }
+  }
+  return null;
+}
+
+async function ilcedekiDigerBasliklariGetir(
+  admin: SupabaseClient,
+  storeId: string,
+  ilceAdi: string,
+): Promise<string[]> {
+  if (!ilceAdi) return [];
+  try {
+    const { data: digerMagazalar, error: magazaHatasi } = await admin
+      .from("stores")
+      .select("slug")
+      .eq("district_name", ilceAdi)
+      .eq("is_published", true)
+      .eq("is_demo", false)
+      .neq("id", storeId);
+    if (magazaHatasi || !Array.isArray(digerMagazalar)) return [];
+    const sluglar = digerMagazalar
+      .map((s) => tekSatir((s as { slug?: unknown }).slug))
+      .filter(Boolean);
+    if (sluglar.length === 0) return [];
+    const { data: yazilar, error: yaziHatasi } = await admin
+      .from("store_articles")
+      .select("title")
+      .in("store_slug", sluglar)
+      .eq("status", "published")
+      .limit(25);
+    if (yaziHatasi || !Array.isArray(yazilar)) return [];
+    return yazilar
+      .map((y) => asistanGirdisiniKural32Temizle(tekSatir((y as { title?: unknown }).title)))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+async function rehberKotaIade(
+  admin: SupabaseClient,
+  storeId: string,
+): Promise<void> {
+  try {
+    if (typeof (admin as { rpc?: unknown }).rpc !== "function") return;
+    await admin.rpc("refund_assistant_request", {
+      p_scope: `otomatik_magaza_rehberi:30d:${storeId}`,
+      p_key: "",
+      p_window_seconds: 2_592_000,
+    });
+  } catch {}
+}
+
+export async function otomatikMagazaRehberiSenkronizeEt(args: {
+  admin: SupabaseClient;
+  storeId: string;
+  slug?: string;
+  fetcher?: typeof fetch;
+  simdiMs?: number;
+}): Promise<OtomatikMagazaRehberiSonucu | null> {
+  const anahtar = geminiPrizAnahtari();
+  if (!anahtar) return null;
+
+  const storeId = tekSatir(args.storeId);
+  if (!storeId) return null;
+  const admin = args.admin;
+  if (typeof (admin as { rpc?: unknown }).rpc !== "function") return null;
+
+  const { data: magazaHam, error: magazaHatasi } = await admin
+    .from("stores")
+    .select(
+      "id, slug, name, shelf_image_url, whatsapp, province_name, district_name, address, working_hours, kategori, business_type, is_published, is_demo, created_at, trial_started_at, premium_expires_at, plan_tier",
+    )
+    .eq("id", storeId)
+    .maybeSingle();
+
+  if (magazaHatasi || !magazaHam || typeof magazaHam !== "object") return null;
+  const magaza = magazaHam as OtomatikRehberMagazaSatiri;
+  if (magaza.is_published !== true || magaza.is_demo === true) return null;
+  if (!zorunluMagazaBilgileriTamMi(magaza)) return null;
+
+  const paket = cozMagazaPaketDurumu({
+    created_at: magaza.created_at,
+    trial_started_at: magaza.trial_started_at,
+    premium_expires_at: magaza.premium_expires_at,
+    plan_tier: magaza.plan_tier,
+  });
+  if (
+    paket.pasifKartvizit ||
+    (!paket.ucretliAktif && !paket.denemeAktif) ||
+    paket.kotalar.blogYazisi <= 0
+  ) {
+    return null;
+  }
+
+  const storeSlug = tekSatir(magaza.slug) || tekSatir(args.slug);
+  if (!storeSlug) return null;
+
+  const { data: mevcutYazilarHam, error: yaziOkumaHatasi } = await admin
+    .from("store_articles")
+    .select("id, slug, title, status, published_at, updated_at")
+    .eq("store_slug", storeSlug);
+
+  if (yaziOkumaHatasi) return null;
+  const mevcutYazilar = Array.isArray(mevcutYazilarHam)
+    ? (mevcutYazilarHam as OtomatikRehberYaziSatiri[])
+    : [];
+  const yayindakiYazilar = mevcutYazilar.filter((y) => y.status === "published");
+  const simdiMs = typeof args.simdiMs === "number" ? args.simdiMs : Date.now();
+  const tazelenecekler = tazelemeGerektirenler(mevcutYazilar, BLOG_TAZELEME_GUN, simdiMs);
+  if (yayindakiYazilar.length > 0 && tazelenecekler.length === 0) {
+    return null;
+  }
+
+  const { data: urunlerHam, error: urunHatasi } = await admin
+    .from("products")
+    .select("id, slug, name, brand, image_urls")
+    .eq("store_id", storeId)
+    .eq("is_active", true)
+    .eq("is_visible", true)
+    .limit(25);
+
+  if (urunHatasi || !Array.isArray(urunlerHam)) return null;
+  const urunler = (urunlerHam as OtomatikRehberUrunSatiri[]).filter(
+    (u) => tekSatir(u.slug).length > 0 && tekSatir(u.name).length > 0,
+  );
+  if (urunler.length === 0) return null;
+
+  const { data: kotaVerisi, error: kotaHatasi } = await admin.rpc(
+    "consume_assistant_request",
+    {
+      p_client_key: `otomatik_magaza_rehberi:30d:${storeId}`,
+      p_max_requests: paket.kotalar.blogYazisi,
+      p_window_seconds: 2_592_000,
+    },
+  );
+  const kotaSatir = (Array.isArray(kotaVerisi) ? kotaVerisi[0] : kotaVerisi) as
+    | { allowed?: unknown }
+    | null
+    | undefined;
+  if (kotaHatasi || !kotaSatir || kotaSatir.allowed !== true) return null;
+
+  const ilceAdi = asistanGirdisiniKural32Temizle(tekSatir(magaza.district_name));
+  const yasakliIlceBasliklari = await ilcedekiDigerBasliklariGetir(
+    admin,
+    storeId,
+    ilceAdi,
+  );
+
+  const urunBaglantilari: VitrinUrunBaglantisi[] = urunler.map((u) => ({
+    ad: tekSatir(u.name),
+    slug: tekSatir(u.slug),
+    marka: tekSatir(u.brand) || null,
+  }));
+  const ilkUrun = urunBaglantilari[0];
+  const konu =
+    ilkUrun.marka && !turkceKatla(ilkUrun.ad).includes(turkceKatla(ilkUrun.marka))
+      ? `${ilkUrun.marka} ${ilkUrun.ad}`
+      : ilkUrun.ad;
+
+  const vitrinOzeti: VitrinOzeti = {
+    slug: storeSlug,
+    ad: tekSatir(magaza.name),
+    kategori: tekSatir(magaza.business_type) || tekSatir(magaza.kategori),
+    il: tekSatir(magaza.province_name),
+    ilce: ilceAdi,
+    adres: tekSatir(magaza.address),
+    calismaSaatleri: tekSatir(magaza.working_hours),
+    whatsapp: tekSatir(magaza.whatsapp),
+    urunler: urunBaglantilari.map((u) => u.ad),
+    urunBaglantilari,
+    yasakliIlceBasliklari,
+  };
+
+  let taslak: BlogTaslagi | null = null;
+  try {
+    taslak = await blogTaslagiUret(vitrinOzeti, konu, { fetcher: args.fetcher });
+  } catch {
+    taslak = null;
+  }
+
+  if (!taslak) {
+    await rehberKotaIade(admin, storeId);
+    return null;
+  }
+
+  const kapakGorseli = ilkGecerliKapakUrl(urunler);
+  const seoGirdi = {
+    title: taslak.baslik,
+    summary: taslak.ozet,
+    content: taslak.icerik,
+    topic: taslak.hedefKonu,
+    city: taslak.hedefSehir,
+    hasCover: Boolean(kapakGorseli),
+  };
+  const engeller = blogYayinEngelleri(seoGirdi);
+  const analiz = blogSeoAnalizi(seoGirdi);
+  if (engeller.length > 0 || analiz.score < BLOG_YAYIN_ESIGI) {
+    await rehberKotaIade(admin, storeId);
+    return null;
+  }
+
+  const nowIso = new Date(simdiMs).toISOString();
+  const tazelenecekKayit =
+    tazelenecekler.length > 0
+      ? mevcutYazilar.find(
+          (y) =>
+            y.slug === tazelenecekler[0]?.slug &&
+            y.published_at &&
+            y.updated_at &&
+            Date.parse(y.published_at) === Date.parse(y.updated_at),
+        )
+      : undefined;
+
+  let hedefSlug: string;
+  let islem: "eklendi" | "tazelendi";
+
+  if (tazelenecekKayit) {
+    const { error: guncelleHatasi } = await admin
+      .from("store_articles")
+      .update({
+        title: taslak.baslik,
+        summary: taslak.ozet,
+        content: taslak.icerik,
+        cover_image_url: kapakGorseli,
+        article_type: taslak.tur,
+        target_topic: taslak.hedefKonu,
+        target_city: taslak.hedefSehir,
+        seo_score: analiz.score,
+        seo_errors: engeller,
+        status: "published",
+        published_at: nowIso,
+        updated_at: nowIso,
+      })
+      .eq("id", tazelenecekKayit.id)
+      .eq("store_slug", storeSlug);
+
+    if (guncelleHatasi) {
+      await rehberKotaIade(admin, storeId);
+      return null;
+    }
+    hedefSlug = tazelenecekKayit.slug;
+    islem = "tazelendi";
+  } else {
+    let adaySlug = `rehber-${blogSlugUret(taslak.baslik)}`
+      .slice(0, 80)
+      .replace(/-+$/g, "");
+    if (mevcutYazilar.some((y) => y.slug === adaySlug)) {
+      adaySlug = `${adaySlug.slice(0, 68)}-${simdiMs.toString(36)}`;
+    }
+    const { error: ekleHatasi } = await admin.from("store_articles").insert({
+      store_slug: storeSlug,
+      slug: adaySlug,
+      title: taslak.baslik,
+      summary: taslak.ozet,
+      content: taslak.icerik,
+      cover_image_url: kapakGorseli,
+      article_type: taslak.tur,
+      target_topic: taslak.hedefKonu,
+      target_city: taslak.hedefSehir,
+      seo_score: analiz.score,
+      seo_errors: engeller,
+      status: "published",
+      published_at: nowIso,
+      updated_at: nowIso,
+    });
+
+    if (ekleHatasi) {
+      await rehberKotaIade(admin, storeId);
+      return null;
+    }
+    hedefSlug = adaySlug;
+    islem = "eklendi";
+  }
+
+  try {
+    revalidatePath(`/v/${storeSlug}`);
+    revalidatePath(`/v/${storeSlug}/yazilar`);
+    revalidatePath(`/v/${storeSlug}/yazilar/${hedefSlug}`);
+    revalidatePath("/sitemap.xml");
+  } catch {}
+  try {
+    await notifyIndexNowUrls([
+      `/v/${storeSlug}`,
+      `/v/${storeSlug}/yazilar`,
+      `/v/${storeSlug}/yazilar/${hedefSlug}`,
+    ]);
+  } catch {}
+
+  return { slug: hedefSlug, islem, seoScore: analiz.score };
 }

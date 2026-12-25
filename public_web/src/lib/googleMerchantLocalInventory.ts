@@ -1,15 +1,17 @@
-import { createHash, createSign } from "node:crypto";
+﻿import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildSiteUrl } from "./siteUrl";
 import { cozMagazaPaketDurumu, type MagazaPaketGirdisi } from "./magazaPaketDurumu";
 import { normalizeProductMetadata, normalizeProductVariants } from "./productRichData";
 import { normalizeGoogleGtin, parseProductPriceAmount } from "./productStructuredData";
+import {
+  parseGoogleServiceAccountJson as parseGoogleServiceAccountJsonShared,
+  resetGoogleAuthCacheForTests,
+  resolveGoogleAccessTokenFromEnv as resolveGoogleAccessTokenFromEnvShared,
+} from "./googleAuthPriz";
 
 const CANONICAL_STORE_CODE_RE = /^VIXREX-[0-9A-F]{8}$/;
 const MERCHANT_API_TIMEOUT_MS = 10_000;
-const MERCHANT_OAUTH_SCOPE = "https://www.googleapis.com/auth/content";
-const DEFAULT_GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token";
-const TOKEN_REFRESH_SAFETY_MS = 5 * 60 * 1_000;
 
 export type MerchantRestAvailability = "IN_STOCK" | "OUT_OF_STOCK";
 
@@ -100,12 +102,11 @@ export type MerchantLocalSyncOutcome =
       status?: number;
     };
 
-let cachedOAuthToken: { cacheKey: string; accessToken: string; expiresAtMs: number } | null = null;
 const cachedPrimaryDataSources = new Map<string, string>();
 const registeredGcpAccounts = new Set<string>();
 
 export function resetMerchantAuthCacheForTests(): void {
-  cachedOAuthToken = null;
+  resetGoogleAuthCacheForTests();
   cachedPrimaryDataSources.clear();
   registeredGcpAccounts.clear();
 }
@@ -200,33 +201,7 @@ export function extractMerchantProductModelCode(row: {
 }
 
 export function parseMerchantServiceAccountJson(raw: string): MerchantServiceAccountKey | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  try {
-    const decoded = trimmed.startsWith("{")
-      ? trimmed
-      : Buffer.from(trimmed, "base64").toString("utf8");
-    const parsed = JSON.parse(decoded) as Record<string, unknown>;
-    const clientEmail = typeof parsed.client_email === "string" ? parsed.client_email.trim() : "";
-    const privateKey =
-      typeof parsed.private_key === "string"
-        ? parsed.private_key.replace(/\\n/g, "\n").trim()
-        : "";
-    const tokenUri =
-      typeof parsed.token_uri === "string" && /^https:\/\//i.test(parsed.token_uri.trim())
-        ? parsed.token_uri.trim()
-        : DEFAULT_GOOGLE_TOKEN_URI;
-    if (!clientEmail || !privateKey.includes("PRIVATE KEY")) {
-      return null;
-    }
-    return {
-      client_email: clientEmail,
-      private_key: privateKey,
-      token_uri: tokenUri,
-    };
-  } catch {
-    return null;
-  }
+  return parseGoogleServiceAccountJsonShared(raw) as MerchantServiceAccountKey | null;
 }
 
 export function hasGoogleMerchantCredentialsFromEnv(
@@ -249,146 +224,27 @@ export function hasGoogleMerchantCredentialsFromEnv(
   return Boolean((env.GOOGLE_MERCHANT_ACCESS_TOKEN ?? "").trim());
 }
 
-function buildServiceAccountJwtAssertion(
-  sa: MerchantServiceAccountKey,
-  nowSec = Math.floor(Date.now() / 1000),
-): string {
-  const tokenUri = sa.token_uri || DEFAULT_GOOGLE_TOKEN_URI;
-  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" }), "utf8").toString(
-    "base64url",
-  );
-  const claimSet = Buffer.from(
-    JSON.stringify({
-      iss: sa.client_email,
-      scope: MERCHANT_OAUTH_SCOPE,
-      aud: tokenUri,
-      iat: nowSec,
-      exp: nowSec + 3600,
-    }),
-    "utf8",
-  ).toString("base64url");
-  const unsigned = `${header}.${claimSet}`;
-  const signer = createSign("RSA-SHA256");
-  signer.update(unsigned);
-  signer.end();
-  const signature = signer.sign(sa.private_key).toString("base64url");
-  return `${unsigned}.${signature}`;
-}
-
 export async function resolveGoogleMerchantAccessTokenFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ accessToken: string; developerEmail?: string } | null> {
-  const saRaw = (
-    env.GOOGLE_MERCHANT_SERVICE_ACCOUNT_JSON ??
-    env.GOOGLE_SERVICE_ACCOUNT_JSON ??
-    ""
-  ).trim();
-  const sa = saRaw ? parseMerchantServiceAccountJson(saRaw) : null;
-  if (sa) {
-    const cacheKey = `sa:${sa.client_email}`;
-    if (
-      cachedOAuthToken &&
-      cachedOAuthToken.cacheKey === cacheKey &&
-      Date.now() + TOKEN_REFRESH_SAFETY_MS < cachedOAuthToken.expiresAtMs
-    ) {
-      return {
-        accessToken: cachedOAuthToken.accessToken,
-        developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || sa.client_email,
-      };
-    }
-    try {
-      const assertion = buildServiceAccountJwtAssertion(sa);
-      const tokenUri = sa.token_uri || DEFAULT_GOOGLE_TOKEN_URI;
-      const body = new URLSearchParams({
-        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        assertion,
-      });
-      const res = await fetch(tokenUri, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { access_token?: unknown; expires_in?: unknown };
-      const token = typeof data.access_token === "string" ? data.access_token.trim() : "";
-      if (!token) return null;
-      const ttlSec =
-        typeof data.expires_in === "number" && Number.isFinite(data.expires_in) && data.expires_in > 60
-          ? data.expires_in
-          : 3600;
-      cachedOAuthToken = {
-        cacheKey,
-        accessToken: token,
-        expiresAtMs: Date.now() + ttlSec * 1000,
-      };
-      return {
-        accessToken: token,
-        developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || sa.client_email,
-      };
-    } catch {
-      return null;
-    }
-  }
+  return resolveGoogleAccessTokenFromEnvShared(env, {
+    scope: "https://www.googleapis.com/auth/content",
+    serviceAccountJsonEnvNames: ["GOOGLE_MERCHANT_SERVICE_ACCOUNT_JSON", "GOOGLE_SERVICE_ACCOUNT_JSON"],
+    refreshTokenEnvName: "GOOGLE_MERCHANT_REFRESH_TOKEN",
+    clientIdEnvName: "GOOGLE_MERCHANT_CLIENT_ID",
+    clientSecretEnvName: "GOOGLE_MERCHANT_CLIENT_SECRET",
+    directTokenEnvName: "GOOGLE_MERCHANT_ACCESS_TOKEN",
+    developerEmailEnvName: "GOOGLE_MERCHANT_DEVELOPER_EMAIL",
+    timeoutMs: MERCHANT_API_TIMEOUT_MS,
+  });
+}
 
-  const refreshToken = (env.GOOGLE_MERCHANT_REFRESH_TOKEN ?? "").trim();
-  const clientId = (env.GOOGLE_MERCHANT_CLIENT_ID ?? "").trim();
-  const clientSecret = (env.GOOGLE_MERCHANT_CLIENT_SECRET ?? "").trim();
-  if (refreshToken && clientId && clientSecret) {
-    const cacheKey = `rt:${clientId}:${refreshToken.slice(0, 12)}`;
-    if (
-      cachedOAuthToken &&
-      cachedOAuthToken.cacheKey === cacheKey &&
-      Date.now() + TOKEN_REFRESH_SAFETY_MS < cachedOAuthToken.expiresAtMs
-    ) {
-      return {
-        accessToken: cachedOAuthToken.accessToken,
-        developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || undefined,
-      };
-    }
-    try {
-      const body = new URLSearchParams({
-        grant_type: "refresh_token",
-        refresh_token: refreshToken,
-        client_id: clientId,
-        client_secret: clientSecret,
-      });
-      const res = await fetch(DEFAULT_GOOGLE_TOKEN_URI, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-        signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { access_token?: unknown; expires_in?: unknown };
-      const token = typeof data.access_token === "string" ? data.access_token.trim() : "";
-      if (!token) return null;
-      const ttlSec =
-        typeof data.expires_in === "number" && Number.isFinite(data.expires_in) && data.expires_in > 60
-          ? data.expires_in
-          : 3600;
-      cachedOAuthToken = {
-        cacheKey,
-        accessToken: token,
-        expiresAtMs: Date.now() + ttlSec * 1000,
-      };
-      return {
-        accessToken: token,
-        developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || undefined,
-      };
-    } catch {
-      return null;
-    }
-  }
-
-  const directToken = (env.GOOGLE_MERCHANT_ACCESS_TOKEN ?? "").trim();
-  if (directToken) {
-    return {
-      accessToken: directToken,
-      developerEmail: (env.GOOGLE_MERCHANT_DEVELOPER_EMAIL ?? "").trim() || undefined,
-    };
-  }
-  return null;
+async function merchantFetch(url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<Response> {
+  const { timeoutMs, ...requestInit } = init;
+  return fetch(url, {
+    ...requestInit,
+    signal: requestInit.signal ?? AbortSignal.timeout(timeoutMs ?? MERCHANT_API_TIMEOUT_MS),
+  });
 }
 
 export async function registerMerchantGcpDeveloperV1(args: {
@@ -406,7 +262,7 @@ export async function registerMerchantGcpDeveloperV1(args: {
     return { ok: true, status: 200 };
   }
   try {
-    const res = await fetch(
+    const res = await merchantFetch(
       `https://merchantapi.googleapis.com/accounts/v1/accounts/${accountId}/developerRegistration:registerGcp`,
       {
         method: "POST",
@@ -423,7 +279,8 @@ export async function registerMerchantGcpDeveloperV1(args: {
       return { ok: true, status: res.status };
     }
     return { ok: false, status: res.status };
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return { ok: false, status: 0 };
   }
 }
@@ -440,7 +297,7 @@ export async function ensureMerchantPrimaryDataSourceV1(args: {
   if (cached) return cached;
 
   try {
-    const listRes = await fetch(
+    const listRes = await merchantFetch(
       `https://merchantapi.googleapis.com/datasources/v1/accounts/${accountId}/dataSources?pageSize=50`,
       {
         method: "GET",
@@ -476,7 +333,7 @@ export async function ensureMerchantPrimaryDataSourceV1(args: {
       }
     }
 
-    const createRes = await fetch(
+    const createRes = await merchantFetch(
       `https://merchantapi.googleapis.com/datasources/v1/accounts/${accountId}/dataSources`,
       {
         method: "POST",
@@ -505,7 +362,8 @@ export async function ensureMerchantPrimaryDataSourceV1(args: {
     if (!createdName) return null;
     cachedPrimaryDataSources.set(accountId, createdName);
     return createdName;
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return null;
   }
 }
@@ -719,7 +577,7 @@ export async function listGoogleMerchantAccountsV1(
   const token = accessToken.trim();
   if (!token) return { ok: false, status: 401 };
   try {
-    const res = await fetch(
+    const res = await merchantFetch(
       "https://merchantapi.googleapis.com/accounts/v1/accounts?pageSize=20",
       {
         method: "GET",
@@ -751,7 +609,8 @@ export async function listGoogleMerchantAccountsV1(
       });
     }
     return { ok: true, accounts };
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return { ok: false, status: 0 };
   }
 }
@@ -789,7 +648,7 @@ export async function syncLocalProductToGoogleMerchantV1(
 
   let productRes: Response;
   try {
-    productRes = await fetch(
+    productRes = await merchantFetch(
       `https://merchantapi.googleapis.com/products/v1/accounts/${accountId}/productInputs:insert?dataSource=${encodeURIComponent(dataSource)}`,
       {
         method: "POST",
@@ -801,7 +660,8 @@ export async function syncLocalProductToGoogleMerchantV1(
         signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
       },
     );
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return { ok: false, reason: "MERCHANT_PRODUCT_INSERT_FAILED", status: 0 };
   }
 
@@ -817,7 +677,7 @@ export async function syncLocalProductToGoogleMerchantV1(
   const encodedProductId = encodeMerchantProductIdBase64Url(productKey);
   let invRes: Response;
   try {
-    invRes = await fetch(
+    invRes = await merchantFetch(
       `https://merchantapi.googleapis.com/inventories/v1/accounts/${accountId}/products/${encodedProductId}/localInventories:insert`,
       {
         method: "POST",
@@ -829,7 +689,8 @@ export async function syncLocalProductToGoogleMerchantV1(
         signal: AbortSignal.timeout(MERCHANT_API_TIMEOUT_MS),
       },
     );
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return { ok: false, reason: "MERCHANT_INVENTORY_INSERT_FAILED", status: 0 };
   }
 
@@ -1031,7 +892,7 @@ export async function deleteProductsFromGoogleMerchantFromEnv(args: {
     attempted += 1;
     const encoded = encodeMerchantProductIdBase64Url(`tr~TR~${offerId}`);
     try {
-      const res = await fetch(
+      const res = await merchantFetch(
         `https://merchantapi.googleapis.com/products/v1/accounts/${accountId}/productInputs/${encoded}?dataSource=${dataSourceParam}`,
         {
           method: "DELETE",
@@ -1044,7 +905,8 @@ export async function deleteProductsFromGoogleMerchantFromEnv(args: {
       if (res.ok || res.status === 404) {
         deleted += 1;
       }
-    } catch {
+    } catch (hata) {
+      console.error("merchant_urun_silme_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     }
   }
   return { skipped: false, attempted, deleted };
@@ -1192,7 +1054,7 @@ export async function listGoogleMerchantSubaccountsV1(
     return { ok: false, status: 400 };
   }
   try {
-    const res = await fetch(
+    const res = await merchantFetch(
       `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanProvider}:listSubaccounts?pageSize=250`,
       {
         method: "GET",
@@ -1224,7 +1086,8 @@ export async function listGoogleMerchantSubaccountsV1(
       });
     }
     return { ok: true, accounts };
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return { ok: false, status: 0 };
   }
 }
@@ -1275,7 +1138,7 @@ export async function createAndConfigureMerchantSubaccountV1(args: {
   };
 
   try {
-    const res = await fetch(
+    const res = await merchantFetch(
       "https://merchantapi.googleapis.com/accounts/v1/accounts:createAndConfigure",
       {
         method: "POST",
@@ -1314,7 +1177,8 @@ export async function createAndConfigureMerchantSubaccountV1(args: {
             : safeName,
       },
     };
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return { ok: false, status: 0 };
   }
 }
@@ -1333,7 +1197,7 @@ export async function enableMerchantFreeProgramsV1(args: {
   let sawFreeListings = false;
 
   try {
-    const listRes = await fetch(
+    const listRes = await merchantFetch(
       `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/programs`,
       {
         method: "GET",
@@ -1363,7 +1227,8 @@ export async function enableMerchantFreeProgramsV1(args: {
         }
       }
     }
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
   }
 
   if (!sawFreeListings && !enabled.has("free-listings")) {
@@ -1372,7 +1237,7 @@ export async function enableMerchantFreeProgramsV1(args: {
 
   for (const slug of toEnable) {
     try {
-      const enableRes = await fetch(
+      const enableRes = await merchantFetch(
         `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/programs/${slug}:enable`,
         {
           method: "POST",
@@ -1387,7 +1252,8 @@ export async function enableMerchantFreeProgramsV1(args: {
       if (enableRes.ok) {
         enabled.add(slug);
       }
-    } catch {
+    } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     }
   }
 
@@ -1409,7 +1275,7 @@ export async function ensureMerchantGbpAndOmnichannelV1(args: {
   const cleanEmail = String(args.gbpEmail ?? "").trim().toLowerCase();
   if (SIMPLE_EMAIL_RE.test(cleanEmail)) {
     try {
-      const gbpListRes = await fetch(
+      const gbpListRes = await merchantFetch(
         `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/gbpAccounts`,
         {
           method: "GET",
@@ -1429,12 +1295,13 @@ export async function ensureMerchantGbpAndOmnichannelV1(args: {
           return email === cleanEmail || Boolean(item.name);
         });
       }
-    } catch {
+    } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     }
 
     if (!gbpLinked) {
       try {
-        const linkRes = await fetch(
+        const linkRes = await merchantFetch(
           `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/gbpAccounts:linkGbpAccount`,
           {
             method: "POST",
@@ -1449,14 +1316,15 @@ export async function ensureMerchantGbpAndOmnichannelV1(args: {
         if (linkRes.ok || linkRes.status === 409) {
           gbpLinked = true;
         }
-      } catch {
+      } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
       }
     }
   }
 
   let omnichannelConfigured = false;
   try {
-    const omniListRes = await fetch(
+    const omniListRes = await merchantFetch(
       `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/omnichannelSettings?pageSize=50`,
       {
         method: "GET",
@@ -1475,12 +1343,13 @@ export async function ensureMerchantGbpAndOmnichannelV1(args: {
         (row) => typeof row.regionCode === "string" && row.regionCode.trim().toUpperCase() === "TR",
       );
     }
-  } catch {
+  } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
   }
 
   if (!omnichannelConfigured) {
     try {
-      const omniCreateRes = await fetch(
+      const omniCreateRes = await merchantFetch(
         `https://merchantapi.googleapis.com/accounts/v1/accounts/${cleanId}/omnichannelSettings`,
         {
           method: "POST",
@@ -1499,7 +1368,8 @@ export async function ensureMerchantGbpAndOmnichannelV1(args: {
       if (omniCreateRes.ok || omniCreateRes.status === 409) {
         omnichannelConfigured = true;
       }
-    } catch {
+    } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     }
   }
 
@@ -1548,7 +1418,8 @@ async function magazaPaketAlanlariniOku(
         .maybeSingle();
       if (error || !data || typeof data !== "object") return null;
       return paketAlanlariniEsle(data as Record<string, unknown>);
-    } catch {
+    } catch (hata) {
+    console.error("merchant_api_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
       return null;
     }
   };
@@ -1758,3 +1629,4 @@ export async function onboardAndSyncMerchantOnGoogleConnect(args: {
     synced,
   };
 }
+

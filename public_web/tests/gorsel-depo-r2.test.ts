@@ -1,19 +1,66 @@
-import { createHash, createHmac } from "node:crypto";
 import nextConfig from "../next.config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const supabaseMocks = vi.hoisted(() => ({
   getSupabaseAdmin: vi.fn(),
 }));
+const s3SendMock = vi.hoisted(() => vi.fn());
+const s3ClientCtorMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/supabaseAdmin", () => ({
   getSupabaseAdmin: supabaseMocks.getSupabaseAdmin,
 }));
 
+vi.mock("@aws-sdk/client-s3", () => {
+  class S3Client {
+    constructor(config: unknown) {
+      s3ClientCtorMock(config);
+    }
+    send = s3SendMock;
+  }
+  class HeadObjectCommand {
+    input: unknown;
+    constructor(input: unknown) {
+      this.input = input;
+    }
+  }
+  class PutObjectCommand {
+    input: unknown;
+    constructor(input: unknown) {
+      this.input = input;
+    }
+  }
+  class DeleteObjectCommand {
+    input: unknown;
+    constructor(input: unknown) {
+      this.input = input;
+    }
+  }
+  class ListObjectsV2Command {
+    input: unknown;
+    constructor(input: unknown) {
+      this.input = input;
+    }
+  }
+  class DeleteObjectsCommand {
+    input: unknown;
+    constructor(input: unknown) {
+      this.input = input;
+    }
+  }
+  return {
+    S3Client,
+    HeadObjectCommand,
+    PutObjectCommand,
+    DeleteObjectCommand,
+    ListObjectsV2Command,
+    DeleteObjectsCommand,
+  };
+});
+
 import {
   gorselDepodaVarMi,
   gorselDepoyaYukle,
-  imzaliR2Istek,
   PAYLASIMLI_R2_ONEK,
   r2Yapilandirmasi,
   vitrinR2GorselleriniSil,
@@ -99,69 +146,13 @@ describe("r2Yapilandirmasi ve fail-closed davranışı", () => {
   });
 });
 
-describe("R2 SigV4 imzalama ve PutObject", () => {
-  it("AWS4-HMAC-SHA256 imzası sabit zaman damgasıyla deterministik ve doğru üretilir", () => {
-    r2EnvKur();
-    const r2 = r2Yapilandirmasi();
-    expect(r2).not.toBeNull();
-    const bayt = new Uint8Array([1, 2, 3, 4]);
-    const tarih = new Date("2026-11-25T10:00:00.000Z");
-
-    const imzali = imzaliR2Istek({
-      r2: r2!,
-      method: "PUT",
-      canonicalUri: "/vixrex-images/magaza-1/products/test.webp",
-      headers: {
-        "content-type": "image/webp",
-        "cache-control": "public, max-age=31536000, immutable",
-      },
-      body: bayt,
-      tarih,
-    });
-
-    expect(imzali.url).toBe(
-      "https://acct123456.r2.cloudflarestorage.com/vixrex-images/magaza-1/products/test.webp",
-    );
-    expect(imzali.headers["x-amz-date"]).toBe("20261125T100000Z");
-    expect(imzali.headers["x-amz-content-sha256"]).toBe(
-      createHash("sha256").update(bayt).digest("hex"),
-    );
-
-    const auth = imzali.headers.authorization;
-    expect(auth).toMatch(
-      /^AWS4-HMAC-SHA256 Credential=AKIAEXAMPLEKEY\/20261125\/auto\/s3\/aws4_request, SignedHeaders=cache-control;content-type;host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/,
-    );
-
-    const kDate = createHmac("sha256", "AWS4secret-example-key-value").update("20261125").digest();
-    const kRegion = createHmac("sha256", kDate).update("auto").digest();
-    const kService = createHmac("sha256", kRegion).update("s3").digest();
-    const kSigning = createHmac("sha256", kService).update("aws4_request").digest();
-    const beklenenCanonical = [
-      "PUT",
-      "/vixrex-images/magaza-1/products/test.webp",
-      "",
-      "cache-control:public, max-age=31536000, immutable\n" +
-        "content-type:image/webp\n" +
-        "host:acct123456.r2.cloudflarestorage.com\n" +
-        `x-amz-content-sha256:${imzali.headers["x-amz-content-sha256"]}\n` +
-        "x-amz-date:20261125T100000Z\n",
-      "cache-control;content-type;host;x-amz-content-sha256;x-amz-date",
-      imzali.headers["x-amz-content-sha256"],
-    ].join("\n");
-    const beklenenStringToSign = [
-      "AWS4-HMAC-SHA256",
-      "20261125T100000Z",
-      "20261125/auto/s3/aws4_request",
-      createHash("sha256").update(beklenenCanonical).digest("hex"),
-    ].join("\n");
-    const beklenenImza = createHmac("sha256", kSigning).update(beklenenStringToSign).digest("hex");
-    expect(auth.endsWith(`Signature=${beklenenImza}`)).toBe(true);
-  });
-
-  it("R2 aktifken PUT atar, Supabase admin çağırmaz ve public URL döner", async () => {
+describe("R2 resmi S3 SDK yukleme sozlesmesi", () => {
+  it("R2 aktifken PutObjectCommand ile dogru alanlari gonderir, Supabase'i cagirmadan public URL doner", async () => {
     r2EnvKur({ R2_PUBLIC_URL: "https://cdn.vixrex.com/" });
     const adminUpload = vi.fn();
-    const fetcher = vi.fn(async () => new Response(null, { status: 200 }));
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    s3SendMock.mockResolvedValueOnce({});
 
     const url = await gorselDepoyaYukle({
       admin: {
@@ -177,64 +168,57 @@ describe("R2 SigV4 imzalama ve PutObject", () => {
       contentType: "image/webp",
       cacheControl: "31536000",
       upsert: false,
-      fetcher: fetcher as never,
+      metadata: { width: "1200", height: "900" },
     });
 
     expect(url).toBe("https://cdn.vixrex.com/magaza-1/products/p1/foto.webp");
     expect(adminUpload).not.toHaveBeenCalled();
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    const [istekUrl, istekInit] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
-    expect(istekUrl).toBe(
-      "https://acct123456.r2.cloudflarestorage.com/vixrex-images/magaza-1/products/p1/foto.webp",
-    );
-    expect(istekInit.method).toBe("PUT");
-    const basliklar = istekInit.headers as Record<string, string>;
-    expect(basliklar["content-type"]).toBe("image/webp");
-    expect(basliklar["cache-control"]).toBe("public, max-age=31536000, immutable");
-    expect(basliklar.authorization).toContain("AWS4-HMAC-SHA256");
+    expect(s3ClientCtorMock).toHaveBeenCalledWith({
+      region: "auto",
+      endpoint: "https://acct123456.r2.cloudflarestorage.com",
+      credentials: {
+        accessKeyId: "AKIAEXAMPLEKEY",
+        secretAccessKey: "secret-example-key-value",
+      },
+      forcePathStyle: true,
+    });
+    expect(s3SendMock).toHaveBeenCalledTimes(1);
+    const komut = s3SendMock.mock.calls[0][0] as { input: Record<string, unknown> };
+    expect(komut.constructor.name).toBe("PutObjectCommand");
+    expect(komut.input.Bucket).toBe("vixrex-images");
+    expect(komut.input.Key).toBe("magaza-1/products/p1/foto.webp");
+    expect(Buffer.isBuffer(komut.input.Body)).toBe(true);
+    expect(komut.input.ContentType).toBe("image/webp");
+    expect(komut.input.CacheControl).toBe("public, max-age=31536000, immutable");
+    expect(komut.input.Metadata).toEqual({ width: "1200", height: "900" });
   });
 
-  it("boşluk, Türkçe karakter, # ve ? içeren yollarda PUT yolu ile dönen URL birebir kodlanmış eşleşir", async () => {
+  it("bosluk ve Turkce karakter iceren yolda SDK'ya ham Key gider ama donen public URL encode edilir", async () => {
     r2EnvKur({ R2_PUBLIC_URL: "https://cdn.vixrex.com" });
-    const fetcher = vi.fn(async () => new Response(null, { status: 200 }));
-    const hamYol = "magaza-1/products/ürün #1?v=2.webp";
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    s3SendMock.mockResolvedValueOnce({});
+    const hamYol = "magaza-1/products/urun #1?v=2.webp";
 
     const donenUrl = await gorselDepoyaYukle({
       yol: hamYol,
       bayt: new Uint8Array([1, 2, 3]),
       contentType: "image/webp",
       cacheControl: "31536000",
-      fetcher: fetcher as never,
     });
 
-    const [putUrl] = fetcher.mock.calls[0] as unknown as [string];
-    const kodlanmisYol = "magaza-1/products/%C3%BCr%C3%BCn%20%231%3Fv%3D2.webp";
-    expect(putUrl).toBe(
-      `https://acct123456.r2.cloudflarestorage.com/vixrex-images/${kodlanmisYol}`,
-    );
+    const komut = s3SendMock.mock.calls[0][0] as { input: Record<string, unknown> };
+    expect(komut.input.Key).toBe(hamYol);
+    const kodlanmisYol = "magaza-1/products/urun%20%231%3Fv%3D2.webp";
     expect(donenUrl).toBe(`https://cdn.vixrex.com/${kodlanmisYol}`);
   });
 
-  it("SigV4 canonical query string sıralaması URI-encode sonrası değerlere göre yapılır", () => {
+  it("R2 PutObject hatasinda Error firlatir ve gizli anahtar sizdirmaz", async () => {
     r2EnvKur();
-    const r2 = r2Yapilandirmasi();
-    const imzali = imzaliR2Istek({
-      r2: r2!,
-      method: "GET",
-      canonicalUri: "/vixrex-images",
-      queryParams: [
-        ["a-", "1"],
-        ["a:", "2"],
-      ],
-      tarih: new Date("2026-11-25T10:00:00.000Z"),
-    });
-
-    expect(new URL(imzali.url).search).toBe("?a%3A=2&a-=1");
-  });
-
-  it("R2 PUT hata yanıtında Error fırlatır ve gizli anahtar sızdırmaz", async () => {
-    r2EnvKur();
-    const fetcher = vi.fn(async () => new Response("AccessDenied", { status: 403 }));
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    const hata = Object.assign(new Error("AccessDenied"), { $metadata: { httpStatusCode: 403 } });
+    s3SendMock.mockRejectedValueOnce(hata);
 
     await expect(
       gorselDepoyaYukle({
@@ -242,18 +226,18 @@ describe("R2 SigV4 imzalama ve PutObject", () => {
         bayt: new Uint8Array([1, 2, 3]),
         contentType: "image/webp",
         cacheControl: "31536000",
-        fetcher: fetcher as never,
       }),
     ).rejects.toThrow("R2 yukleme hatasi: HTTP 403");
   });
 
-  it("R2 env boşken Supabase Storage fallback çalışır", async () => {
+  it("R2 env bosken Supabase Storage fallback calisir", async () => {
     r2EnvTemizle();
     const upload = vi.fn(async () => ({ error: null }));
     const getPublicUrl = vi.fn((yol: string) => ({
       data: { publicUrl: `https://ornek.supabase.co/storage/v1/object/public/shelf-images/${yol}` },
     }));
-    const fetcher = vi.fn();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
 
     const url = await gorselDepoyaYukle({
       admin: {
@@ -266,10 +250,9 @@ describe("R2 SigV4 imzalama ve PutObject", () => {
       contentType: "image/webp",
       cacheControl: "31536000",
       upsert: false,
-      fetcher: fetcher as never,
     });
 
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(s3SendMock).not.toHaveBeenCalled();
     expect(upload).toHaveBeenCalledWith("magaza-1/owner/logo/a.webp", expect.any(Uint8Array), {
       contentType: "image/webp",
       cacheControl: "31536000",
@@ -280,8 +263,10 @@ describe("R2 SigV4 imzalama ve PutObject", () => {
     );
   });
 
-  it("Supabase fallback upload hatasında Error fırlatır", async () => {
+  it("Supabase fallback upload hatasinda Error firlatir", async () => {
     r2EnvTemizle();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
     await expect(
       gorselDepoyaYukle({
         admin: {
@@ -301,79 +286,85 @@ describe("R2 SigV4 imzalama ve PutObject", () => {
   });
 });
 
-describe("R2 ListObjectsV2 ve DeleteObjects", () => {
+describe("R2 resmi S3 SDK listeleme ve silme sozlesmesi", () => {
   it("sayfalama + 1000'erli batch ile nesneleri siler", async () => {
     r2EnvKur();
-    const ilkSayfaAnahtarlar = Array.from(
-      { length: 1000 },
-      (_, i) => `<Contents><Key>magaza-1/products/f${i}.webp</Key></Contents>`,
-    ).join("");
-    const ikinciSayfaAnahtarlar = Array.from(
-      { length: 5 },
-      (_, i) => `<Contents><Key>magaza-1/owner/g${i}.webp</Key></Contents>`,
-    ).join("");
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    const ilkSayfaAnahtarlar = Array.from({ length: 1000 }, (_, i) => ({ Key: `magaza-1/products/f${i}.webp` }));
+    const ikinciSayfaAnahtarlar = Array.from({ length: 5 }, (_, i) => ({ Key: `magaza-1/owner/g${i}.webp` }));
 
-    const silinenAnahtarlar: string[] = [];
-    const fetcher = vi.fn(async (istekUrl: string, init?: RequestInit) => {
-      if (init?.method === "GET") {
-        const parsed = new URL(istekUrl);
-        expect(parsed.searchParams.get("list-type")).toBe("2");
-        expect(parsed.searchParams.get("prefix")).toBe("magaza-1/");
-        const token = parsed.searchParams.get("continuation-token");
-        if (!token) {
-          return new Response(
-            `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>sayfa-2</NextContinuationToken>${ilkSayfaAnahtarlar}</ListBucketResult>`,
-            { status: 200 },
-          );
+    s3SendMock.mockImplementation(async (komut: { constructor: { name: string }; input: Record<string, unknown> }) => {
+      if (komut.constructor.name === "ListObjectsV2Command") {
+        if (!komut.input.ContinuationToken) {
+          return {
+            IsTruncated: true,
+            NextContinuationToken: "sayfa-2",
+            Contents: ilkSayfaAnahtarlar,
+          };
         }
-        expect(token).toBe("sayfa-2");
-        return new Response(
-          `<ListBucketResult><IsTruncated>false</IsTruncated>${ikinciSayfaAnahtarlar}</ListBucketResult>`,
-          { status: 200 },
-        );
+        return {
+          IsTruncated: false,
+          Contents: ikinciSayfaAnahtarlar,
+        };
       }
-
-      expect(init?.method).toBe("POST");
-      const parsed = new URL(istekUrl);
-      expect(parsed.searchParams.has("delete")).toBe(true);
-      const basliklar = init?.headers as Record<string, string>;
-      const govde = String(init?.body ?? "");
-      expect(basliklar["content-md5"]).toBe(
-        createHash("md5").update(govde, "utf8").digest("base64"),
-      );
-      const eslesmeler = [...govde.matchAll(/<Key>(.*?)<\/Key>/g)].map((m) => m[1]);
-      silinenAnahtarlar.push(...eslesmeler);
-      const deletedXml = eslesmeler.map((k) => `<Deleted><Key>${k}</Key></Deleted>`).join("");
-      return new Response(`<DeleteResult>${deletedXml}</DeleteResult>`, { status: 200 });
+      if (komut.constructor.name === "DeleteObjectsCommand") {
+        const deleteInput = komut.input.Delete as { Objects: Array<{ Key: string }> };
+        return {
+          Deleted: deleteInput.Objects.map((o) => ({ Key: o.Key })),
+          Errors: [],
+        };
+      }
+      throw new Error("beklenmeyen komut");
     });
 
-    const toplam = await vitrinR2GorselleriniSil("magaza-1", fetcher as never);
+    const toplam = await vitrinR2GorselleriniSil("magaza-1");
     expect(toplam).toBe(1005);
-    expect(silinenAnahtarlar).toHaveLength(1005);
-    expect(fetcher).toHaveBeenCalledTimes(4);
+    const listCalls = s3SendMock.mock.calls
+      .map((c) => c[0] as { constructor: { name: string }; input: Record<string, unknown> })
+      .filter((k) => k.constructor.name === "ListObjectsV2Command");
+    const deleteCalls = s3SendMock.mock.calls
+      .map((c) => c[0] as { constructor: { name: string }; input: Record<string, unknown> })
+      .filter((k) => k.constructor.name === "DeleteObjectsCommand");
+    expect(listCalls).toHaveLength(2);
+    expect(deleteCalls).toHaveLength(2);
+    expect(listCalls[0].input).toMatchObject({
+      Bucket: "vixrex-images",
+      Prefix: "magaza-1/",
+      MaxKeys: 1000,
+    });
+    expect(listCalls[1].input.ContinuationToken).toBe("sayfa-2");
+    const ilkBatch = (deleteCalls[0].input.Delete as { Objects: unknown[] }).Objects;
+    const ikinciBatch = (deleteCalls[1].input.Delete as { Objects: unknown[] }).Objects;
+    expect(ilkBatch).toHaveLength(1000);
+    expect(ikinciBatch).toHaveLength(5);
   });
 
-  it("boş veya yalnız geçersiz karakterli slug için listeleme yapmaz ve 0 döner", async () => {
+  it("bos veya yalniz gecersiz karakterli slug icin listeleme yapmaz ve 0 doner", async () => {
     r2EnvKur();
-    const fetcher = vi.fn();
-    expect(await vitrinR2GorselleriniSil("", fetcher as never)).toBe(0);
-    expect(await vitrinR2GorselleriniSil("../..", fetcher as never)).toBe(0);
-    expect(await vitrinR2GorselleriniSil("///", fetcher as never)).toBe(0);
-    expect(fetcher).not.toHaveBeenCalled();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    expect(await vitrinR2GorselleriniSil("")).toBe(0);
+    expect(await vitrinR2GorselleriniSil("../..")).toBe(0);
+    expect(await vitrinR2GorselleriniSil("///")).toBe(0);
+    expect(s3SendMock).not.toHaveBeenCalled();
   });
 
-  it("R2 ağ/HTTP hatasında fırlatmaz, console.error basıp 0 döner", async () => {
+  it("R2 hata verirse firlatmaz, console.error basip 0 doner", async () => {
     r2EnvKur();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    s3SendMock.mockRejectedValueOnce(new Error("boom"));
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const fetcher = vi.fn(async () => new Response("error", { status: 500 }));
-    const sonuc = await vitrinR2GorselleriniSil("magaza-1", fetcher as never);
+    const sonuc = await vitrinR2GorselleriniSil("magaza-1");
     expect(sonuc).toBe(0);
     expect(errSpy).toHaveBeenCalled();
   });
 
-  it("vitrinR2OnekSil güvenli önek ile Instagram klasörünü siler ve tehlikeli önekleri reddeder", async () => {
+  it("vitrinR2OnekSil guvenli onek ile Instagram klasorunu siler ve tehlikeli onekleri reddeder", async () => {
     r2EnvKur();
-    const tehlikeliFetcher = vi.fn();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
     for (const kotu of [
       "",
       "   ",
@@ -383,43 +374,37 @@ describe("R2 ListObjectsV2 ve DeleteObjects", () => {
       "magaza-1/%2e%2e/instagram",
       "magaza-1/instagram?x=1",
     ]) {
-      expect(await vitrinR2OnekSil(kotu, tehlikeliFetcher as never)).toBe(0);
+      expect(await vitrinR2OnekSil(kotu)).toBe(0);
     }
-    expect(tehlikeliFetcher).not.toHaveBeenCalled();
+    expect(s3SendMock).not.toHaveBeenCalled();
 
-    const fetcher = vi.fn(async (istekUrl: string, init?: RequestInit) => {
-      if (init?.method === "GET") {
-        expect(new URL(istekUrl).searchParams.get("prefix")).toBe("magaza-1/instagram/");
-        return new Response(
-          "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>magaza-1/instagram/m1.webp</Key></Contents></ListBucketResult>",
-          { status: 200 },
-        );
+    s3SendMock.mockImplementation(async (komut: { constructor: { name: string }; input: Record<string, unknown> }) => {
+      if (komut.constructor.name === "ListObjectsV2Command") {
+        expect(komut.input.Prefix).toBe("magaza-1/instagram/");
+        return {
+          IsTruncated: false,
+          Contents: [{ Key: "magaza-1/instagram/m1.webp" }],
+        };
       }
-      return new Response(
-        "<DeleteResult><Deleted><Key>magaza-1/instagram/m1.webp</Key></Deleted></DeleteResult>",
-        { status: 200 },
-      );
+      if (komut.constructor.name === "DeleteObjectsCommand") {
+        return { Deleted: [{ Key: "magaza-1/instagram/m1.webp" }], Errors: [] };
+      }
+      throw new Error("beklenmeyen komut");
     });
-    expect(await vitrinR2OnekSil("magaza-1/instagram/", fetcher as never)).toBe(1);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(await vitrinR2OnekSil("magaza-1/instagram/")).toBe(1);
+    expect(s3SendMock).toHaveBeenCalledTimes(2);
   });
 
-  it("gorselDepodaVarMi HEAD 200 ile metadata boyutlarını ve public URL'i, 404/hata durumunda var:false döner", async () => {
+  it("gorselDepodaVarMi HeadObject metadata boyutlarini ve public URL'i doner; yoksa var:false doner", async () => {
     r2EnvKur({ R2_PUBLIC_URL: "https://cdn.vixrex.com" });
-    const head200 = vi.fn(async (url: string, init?: RequestInit) => {
-      expect(init?.method).toBe("HEAD");
-      expect(url).toBe("https://acct123456.r2.cloudflarestorage.com/vixrex-images/_shared/products/fatura/u-abc.webp");
-      const headers = init?.headers as Record<string, string>;
-      expect(headers.authorization).toContain("AWS4-HMAC-SHA256");
-      return new Response(null, {
-        status: 200,
-        headers: { "x-amz-meta-width": "1200", "x-amz-meta-height": "900" },
-      });
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    s3SendMock.mockResolvedValueOnce({
+      Metadata: { width: "1200", height: "900" },
     });
 
     const bulunan = await gorselDepodaVarMi({
       yol: `${PAYLASIMLI_R2_ONEK}products/fatura/u-abc.webp`,
-      fetcher: head200 as never,
     });
     expect(bulunan).toEqual({
       var: true,
@@ -427,54 +412,56 @@ describe("R2 ListObjectsV2 ve DeleteObjects", () => {
       genislik: 1200,
       yukseklik: 900,
     });
+    const headKomut = s3SendMock.mock.calls[0][0] as { constructor: { name: string }; input: Record<string, unknown> };
+    expect(headKomut.constructor.name).toBe("HeadObjectCommand");
+    expect(headKomut.input).toEqual({
+      Bucket: "vixrex-images",
+      Key: "_shared/products/fatura/u-abc.webp",
+    });
 
-    const head404 = vi.fn(async () => new Response(null, { status: 404 }));
+    s3SendMock.mockReset();
+    s3SendMock.mockRejectedValueOnce(Object.assign(new Error("not found"), { $metadata: { httpStatusCode: 404 } }));
     expect(
       await gorselDepodaVarMi({
         yol: `${PAYLASIMLI_R2_ONEK}products/fatura/u-yok.webp`,
-        fetcher: head404 as never,
       }),
     ).toEqual({ var: false });
 
-    const headHata = vi.fn(async () => {
-      throw new Error("network down");
-    });
+    s3SendMock.mockReset();
+    s3SendMock.mockRejectedValueOnce(new Error("network down"));
     expect(
       await gorselDepodaVarMi({
         yol: `${PAYLASIMLI_R2_ONEK}products/fatura/u-err.webp`,
-        fetcher: headHata as never,
       }),
     ).toEqual({ var: false });
   });
 
-  it("gorselDepoyaYukle metadata başlıklarını imzalı x-amz-meta-* olarak gönderir", async () => {
+  it("gorselDepoyaYukle metadata alanlarini SDK Metadata objesi olarak gonderir", async () => {
     r2EnvKur({ R2_PUBLIC_URL: "https://cdn.vixrex.com" });
-    const fetcher = vi.fn(async () => new Response(null, { status: 200 }));
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    s3SendMock.mockResolvedValueOnce({});
     await gorselDepoyaYukle({
       yol: "_shared/products/fatura/u-meta.webp",
       bayt: new Uint8Array([1, 2, 3]),
       contentType: "image/webp",
       cacheControl: "31536000",
       metadata: { width: "1600", height: "1200", "gecersiz anahtar": "x" },
-      fetcher: fetcher as never,
     });
-    const [, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
-    const headers = init.headers as Record<string, string>;
-    expect(headers["x-amz-meta-width"]).toBe("1600");
-    expect(headers["x-amz-meta-height"]).toBe("1200");
-    expect(headers.authorization).toContain("x-amz-meta-height");
-    expect(headers.authorization).toContain("x-amz-meta-width");
+    const komut = s3SendMock.mock.calls[0][0] as { input: Record<string, unknown> };
+    expect(komut.input.Metadata).toEqual({ width: "1600", height: "1200" });
   });
 
-  it("paylaşımlı _shared/ öneki silme kalkanıyla fail-closed korunur ve 0 R2 isteği atılır", async () => {
+  it("paylasimli _shared/ oneki silme kalkanıyla fail-closed korunur ve 0 S3 istegi atilir", async () => {
     r2EnvKur();
-    const fetcher = vi.fn();
-    expect(await vitrinR2OnekSil("_shared/", fetcher as never)).toBe(0);
-    expect(await vitrinR2OnekSil("_shared", fetcher as never)).toBe(0);
-    expect(await vitrinR2OnekSil("/_shared/products/fatura/", fetcher as never)).toBe(0);
-    expect(await vitrinR2GorselleriniSil("_shared", fetcher as never)).toBe(0);
-    expect(await vitrinR2GorselleriniSil("_shared/", fetcher as never)).toBe(0);
-    expect(fetcher).not.toHaveBeenCalled();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
+    expect(await vitrinR2OnekSil("_shared/")).toBe(0);
+    expect(await vitrinR2OnekSil("_shared")).toBe(0);
+    expect(await vitrinR2OnekSil("/_shared/products/fatura/")).toBe(0);
+    expect(await vitrinR2GorselleriniSil("_shared")).toBe(0);
+    expect(await vitrinR2GorselleriniSil("_shared/")).toBe(0);
+    expect(s3SendMock).not.toHaveBeenCalled();
   });
 });
 
@@ -526,9 +513,11 @@ describe("productImagePolicy eski Supabase + yeni R2 + negatif güvenlik testler
   });
 });
 
-describe("depoTemizle çift depo ve hata izolasyonu", () => {
-  it("hem Supabase hem R2 silinen toplam dosya sayısını döndürür", async () => {
+describe("depoTemizle cift depo ve hata izolasyonu", () => {
+  it("hem Supabase hem R2 silinen toplam dosya sayisini dondurur", async () => {
     r2EnvKur();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
     supabaseMocks.getSupabaseAdmin.mockReturnValue({
       storage: {
         from: () => ({
@@ -543,17 +532,18 @@ describe("depoTemizle çift depo ve hata izolasyonu", () => {
         }),
       },
     });
-    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
-      if (init?.method === "GET") {
-        return new Response(
-          "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>magaza-1/products/c.webp</Key></Contents></ListBucketResult>",
-          { status: 200 },
-        );
+    s3SendMock.mockImplementation(async (komut: { constructor: { name: string } }) => {
+      if (komut.constructor.name === "ListObjectsV2Command") {
+        return {
+          IsTruncated: false,
+          Contents: [{ Key: "magaza-1/products/c.webp" }],
+        };
       }
-      return new Response("<DeleteResult><Deleted><Key>magaza-1/products/c.webp</Key></Deleted></DeleteResult>", {
-        status: 200,
-      });
-    }) as never;
+      if (komut.constructor.name === "DeleteObjectsCommand") {
+        return { Deleted: [{ Key: "magaza-1/products/c.webp" }], Errors: [] };
+      }
+      throw new Error("beklenmeyen komut");
+    });
 
     const toplam = await vitrinGorsellerinisil("magaza-1");
     expect(toplam).toBe(3);
@@ -561,34 +551,39 @@ describe("depoTemizle çift depo ve hata izolasyonu", () => {
 
   it("Supabase hata verirse R2 silmeyi engellemez", async () => {
     r2EnvKur();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
     vi.spyOn(console, "error").mockImplementation(() => {});
     supabaseMocks.getSupabaseAdmin.mockImplementation(() => {
       throw new Error("supabase down");
     });
-    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
-      if (init?.method === "GET") {
-        return new Response(
-          "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>magaza-1/products/c.webp</Key></Contents></ListBucketResult>",
-          { status: 200 },
-        );
+    s3SendMock.mockImplementation(async (komut: { constructor: { name: string } }) => {
+      if (komut.constructor.name === "ListObjectsV2Command") {
+        return {
+          IsTruncated: false,
+          Contents: [{ Key: "magaza-1/products/c.webp" }],
+        };
       }
-      return new Response("<DeleteResult><Deleted><Key>magaza-1/products/c.webp</Key></Deleted></DeleteResult>", {
-        status: 200,
-      });
-    }) as never;
+      if (komut.constructor.name === "DeleteObjectsCommand") {
+        return { Deleted: [{ Key: "magaza-1/products/c.webp" }], Errors: [] };
+      }
+      throw new Error("beklenmeyen komut");
+    });
 
     const toplam = await vitrinGorsellerinisil("magaza-1");
     expect(toplam).toBe(1);
   });
 
-  it("boş veya traversal slug (../..) için 0 döner ve hiçbir depoyu çağırmaz", async () => {
+  it("bos veya traversal slug (../..) icin 0 doner ve hicbir depoyu cagirmiyorsa", async () => {
     r2EnvKur();
+    s3SendMock.mockReset();
+    s3ClientCtorMock.mockReset();
     const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy as never;
     const toplam = await vitrinGorsellerinisil("../..");
     expect(toplam).toBe(0);
     expect(supabaseMocks.getSupabaseAdmin).not.toHaveBeenCalled();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(s3SendMock).not.toHaveBeenCalled();
   });
 });
 

@@ -251,7 +251,7 @@ export default function VitrinCartDock({
           ref={triggerRef}
           type="button"
           onClick={() => {
-            hazirla();
+            hazirla?.();
             setHoldError("");
             setCompletedHolds([]);
             setOpen(true);
@@ -304,7 +304,7 @@ export default function VitrinCartDock({
                   {items.map((item) => (
                     <article
                       key={`${item.productSlug}-${item.variantKey}`}
-                      className="rounded-2xl border border-white/10 bg-white/[0.03] p-3"
+                      className="rounded-2xl border border-white/10 bg-[#08132D]/80 p-3"
                     >
                       <div className="flex gap-3">
                         {item.imageUrl ? (
@@ -319,7 +319,7 @@ export default function VitrinCartDock({
                               alt=""
                               width={56}
                               height={56}
-                              className="h-14 w-14 rounded-xl border border-white/10 bg-white object-contain"
+                              className="h-14 w-14 rounded-xl border border-white/10 bg-[#08132D] object-contain"
                             />
                           </Link>
                         ) : null}
@@ -417,7 +417,7 @@ export default function VitrinCartDock({
                     maxLength={240}
                     className="min-h-10 w-full rounded-lg border border-white/10 bg-slate-950 px-3 text-xs text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
                   />
-                  <p className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2 text-[11px] leading-relaxed text-white/75">
+                  <p className="rounded-lg border border-white/10 bg-[#08132D]/80 px-2.5 py-2 text-[11px] leading-relaxed text-white/75">
                     <strong className="font-bold text-white/95">KVKK ve Mağaza Ziyaret Notu:</strong>{" "}
                     Ad-soyad, telefon ve not bilgileriniz, veri sorumlusu{" "}
                     <strong className="font-semibold text-white/95">{storeName.trim() || "ilgili vitrin işletmesi"}</strong>{" "}
@@ -457,12 +457,6 @@ export default function VitrinCartDock({
                         {kayit.quantity}× {kayit.productName}
                         {kayit.variantText ? ` (${kayit.variantText})` : ""}
                       </span>
-                      <Link
-                        href={`/v/${storeSlug}/randevu/${kayit.token}`}
-                        className="font-extrabold text-emerald-300 underline"
-                      >
-                        Takip bağlantısı →
-                      </Link>
                     </li>
                   ))}
                 </ul>

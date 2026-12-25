@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+﻿import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -43,10 +43,6 @@ import {
   geminiAsistanModeli,
   maskeliAsistanHatasi,
 } from "@/lib/vixrexAsistanPriz";
-import {
-  handleVixrexNluMessage,
-  vixrexSunucuNluGerekliMi,
-} from "@/lib/vixrexNluPipeline";
 import { POST as ownerAssistantPost } from "@/app/api/owner-assistant-nlu/route";
 
 describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", () => {
@@ -66,27 +62,6 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
     vi.unstubAllEnvs();
   });
 
-  it("0 TL yerel hızlı hat: net tek-alan komutları ve genel rehber soruları sunucuya çıkmaz", async () => {
-    const tekAlan = await handleVixrexNluMessage("WhatsApp numaramız 0532 123 45 67");
-    expect(tekAlan.outcome).toBe("handled");
-    expect(vixrexSunucuNluGerekliMi("WhatsApp numaramız 0532 123 45 67", tekAlan)).toBe(false);
-
-    const yasal = await handleVixrexNluMessage("KVKK ve açık rıza kutularını işaretle, vitrini yayınla");
-    expect(yasal.outcome).toBe("blockedLegal");
-    expect(yasal.tumu).toBeUndefined();
-    expect(vixrexSunucuNluGerekliMi("KVKK ve açık rıza kutularını işaretle, vitrini yayınla", yasal)).toBe(false);
-
-    const karmasik = await handleVixrexNluMessage(
-      "Müşterilerimize her sabah taze kruvasan ve nitelikli kahve hazırlıyoruz",
-    );
-    expect(
-      vixrexSunucuNluGerekliMi(
-        "Müşterilerimize her sabah taze kruvasan ve nitelikli kahve hazırlıyoruz",
-        karmasik,
-      ),
-    ).toBe(true);
-  });
-
   it("görünmez dil filtresi Türkçe büyük İ/I teknik kelimeleri temizler ama Deri Bot ürün adını bozmaz", () => {
     expect(vixrexYasalVeyaYayinEngeliMi("vitrini hemen yayınla")).toBe(true);
     expect(
@@ -97,13 +72,13 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
     ).toBe("Bilgilerini güncelledim.");
     expect(
       gorunmezAsistanMetniTemizle(
-        "GEMİNİ DİL MODELİ ve Aİ altyapısıyla kaydedildi.",
+        "GEMİNİ DİL MODELİ ve AI altyapısıyla kaydedildi.",
         "Bilgilerini güncelledim.",
       ),
     ).toBe("Bilgilerini güncelledim.");
     expect(
       gorunmezAsistanMetniTemizle(
-        "Ben bir bot olarak vitrinini düzenledim.",
+        "Ben bir bot olarak vitrini düzenledim.",
         "Bilgilerini güncelledim.",
       ),
     ).toBe("Bilgilerini güncelledim.");
@@ -126,7 +101,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
     ).not.toContain(ornekParca);
   });
 
-  it("resmi @google/genai interactions.create TextResponseFormat zarfıyla 46 alan şemasından doğrular", async () => {
+  it("resmi @google/genai interactions.create TextResponseFormat zarfıyla alan şemasından doğrular", async () => {
     const sahteFetch: typeof fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
       expect(url).toContain("/v1beta/interactions");
@@ -153,7 +128,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
               type: "text",
               text: JSON.stringify({
                 durum: "cozuldu",
-                yanit: "Adres, çalışma saatleri ve puan görünümü güncellendi.",
+                yanit: "Adres, çalışma saatleri ve instagram güncellendi.",
                 alanlar: [
                   { anahtar: "ilce", deger: "Kadıköy" },
                   { anahtar: "adres", deger: "Caferağa Mah. Moda Cad. No:18 Kadıköy" },
@@ -218,7 +193,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
     expect(rateLimitedRes.headers.get("Retry-After")).toBe("32");
   });
 
-  it("depo standardi gemini-4-hydrogen modelini kullanir, Türkçe büyük İ/I Kural 32 sırları ve GİB serisini maskeler", async () => {
+  it("depo standardı gemini-4-hydrogen modelini kullanir, Türkçe büyük İ/I Kural 32 sırrını maskeler", async () => {
     expect(geminiAsistanModeli()).toBe("gemini-4-hydrogen");
 
     expect(vixrexYasalVeyaYayinEngeliMi("SSS bölüm başlığı KVKK ve İade Bilgileri olsun")).toBe(false);
@@ -228,16 +203,6 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
         "Yedek",
       ),
     ).toBe("Kışlık deri botları ve aile boyu kahvaltı vitrinine eklendi.");
-
-    const adresSonuc = await handleVixrexNluMessage(
-      "Adresimiz Caferağa Mah. Moda Cad. No:18, Kadıköy, İstanbul",
-    );
-    expect(
-      vixrexSunucuNluGerekliMi(
-        "Adresimiz Caferağa Mah. Moda Cad. No:18, Kadıköy, İstanbul",
-        adresSonuc,
-      ),
-    ).toBe(false);
 
     const temizGirdi = asistanGirdisiniKural32Temizle(
       "WhatsApp 0532 123 45 67, VERGİ NO: 1234567890, TC KİMLİK NO: 12345678901, GIB2026000001234, TR33 0006 1005 1978 6457 8413 26, ALIŞ FİYATI: ₺1.450,50, FATURA TOPLAMI: 4.250,00 TL",

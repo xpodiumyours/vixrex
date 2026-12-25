@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { verifyRecaptchaToken } from "@/lib/recaptchaServer";
+import { verifyBotToken } from "@/lib/recaptchaServer";
 import { fingerprintClient, fingerprintSharedNetworkClient, getClientIp } from "@/lib/rentDemoSecurity";
 import { GUEST_DEVICE_COOKIE, GUEST_DEVICE_MAX_AGE_SECONDS, signGuestDeviceBinding } from "@/lib/ownerSession";
 
@@ -212,7 +212,7 @@ export async function POST(request: Request) {
   // katmanlı oran sınırıdır (3/10 dk, 10/gün, 100/saat global).
   let recaptchaVerified = false;
   if (recaptchaToken && recaptchaToken !== "recaptcha-unavailable") {
-    const recaptchaResult = await verifyRecaptchaToken(
+    const recaptchaResult = await verifyBotToken(
       recaptchaToken,
       "rent_demo",
       { minScore: 0.5 }

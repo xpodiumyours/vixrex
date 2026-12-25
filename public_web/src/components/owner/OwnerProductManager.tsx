@@ -1308,7 +1308,6 @@ export function OwnerProductManager({
           stockQuantity: urun.stock_quantity ?? null,
           oldPriceAmount: urun.old_price_amount ?? null,
           badgeTag: urun.badge_tag ?? null,
-          fulfillmentRegion: urun.fulfillment_region ?? null,
           brand: urun.brand ?? null,
           barcode: urun.barcode ?? null,
           ...(urun.metadata ? { metadata: urun.metadata } : {}),
@@ -1441,7 +1440,6 @@ export function OwnerProductManager({
       stockQuantity: Number.isInteger(stockQuantity) && (stockQuantity ?? -1) >= 0 ? stockQuantity : null,
       oldPriceAmount: form.oldPriceAmount,
       badgeTag: form.badgeTag,
-      fulfillmentRegion: form.fulfillmentRegion,
       brand: form.rich.brand.trim() || null,
       barcode: form.rich.barcode.trim() || null,
       metadata: form.rich.metadata,
@@ -2086,7 +2084,6 @@ interface ProductFormValue {
   stockStatus: string;
   oldPriceAmount: number | null;
   badgeTag: string | null;
-  fulfillmentRegion: string | null;
   rich: RichProductDraft;
 }
 
@@ -2118,7 +2115,6 @@ function ProductForm({ product, categories, busy, storeSlug, storeName, baslangi
   const [priceText, setPriceText] = useState(product?.price_text || baslangic?.fiyat || "");
   const [oldPriceText, setOldPriceText] = useState(product?.old_price_amount != null ? String(product.old_price_amount) : "");
   const [badgeTag, setBadgeTag] = useState(product?.badge_tag || "");
-  const [fulfillmentRegion, setFulfillmentRegion] = useState(product?.fulfillment_region || "");
   const [description, setDescription] = useState(product?.description || baslangic?.aciklama || "");
   const [imageUrls, setImageUrls] = useState<string[]>(() => initialImageUrls);
   const [rich, setRich] = useState<RichProductDraft>(() => createRichProductDraft(product?.source_type === "invoice"
@@ -2226,7 +2222,6 @@ function ProductForm({ product, categories, busy, storeSlug, storeName, baslangi
       stockStatus: isService ? "" : stockStatus,
       oldPriceAmount,
       badgeTag: badgeTag.trim() || null,
-      fulfillmentRegion: fulfillmentRegion.trim() || null,
       rich,
     });
   }
@@ -2303,7 +2298,6 @@ function ProductForm({ product, categories, busy, storeSlug, storeName, baslangi
           ) : null}
         </label>
         <label className="space-y-2"><span className="owner-label">Rozet</span><input className="owner-input" value={badgeTag} onChange={(e) => setBadgeTag(e.target.value)} maxLength={20} placeholder="Örn. Yeni, -31%" disabled={busy} /></label>
-        <label className="space-y-2"><span className="owner-label">Teslim bölgesi</span><input className="owner-input" value={fulfillmentRegion} onChange={(e) => setFulfillmentRegion(e.target.value)} maxLength={80} placeholder="Örn. İstanbul içi" disabled={busy} /></label>
         {!isService ? (
           <label className="space-y-2"><span className="owner-label">Stok durumu</span><select className="owner-input" value={stockStatus} onChange={(e) => setStockStatus(e.target.value)} disabled={busy}>{STOCK_OPTIONS.map((s) => <option key={s}>{s}</option>)}</select></label>
         ) : null}

@@ -7,6 +7,7 @@ interface Props {
   alanSec: (anahtar: string) => void;
   /** Bir alanı sıradan çıkarır (mevcut "sonra" akışı). */
   alanAtla?: (anahtar: string) => void;
+  sadeceZorunlu?: boolean;
 }
 
 // "SIRADA" — sonraki eksik alanlar.
@@ -18,13 +19,16 @@ export function UpNextList({
   atlanmisAlanlar,
   alanSec,
   alanAtla,
+  sadeceZorunlu = false,
 }: Props) {
   const sonrakiler = sonrakiRehberAlanlar(
     yerelTaslak,
     suankiAnahtar,
     atlanmisAlanlar,
     3,
-  ).filter((alan) => alanOnemi(alan) !== "istege-bagli");
+  ).filter((alan) =>
+    sadeceZorunlu ? alan.zorunlu === true : alanOnemi(alan) !== "istege-bagli",
+  );
 
   if (sonrakiler.length === 0) return null;
 

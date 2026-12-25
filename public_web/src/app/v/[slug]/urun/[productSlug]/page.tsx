@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   getProductImages,
   normalizeExternalUrl,
@@ -22,16 +23,16 @@ import {
   type SellerLocation,
 } from "@/lib/productStructuredData";
 import { resolveWeekMap, toOpeningHoursLines } from "@/lib/workingHours";
-import {
-  deterministikUrunSeoAciklamasi,
-  deterministikUrunSeoBasligi,
-  urunSeoJenerikMi,
-  urunVaryantOzeti,
-} from "@/lib/kurumsalDeterministicSeoGeo";
+import { urunSeoJenerikMi } from "@/lib/kurumsalDeterministicSeoGeo";
+import { urunSayfasiRobots } from "@/lib/sayfaKaliteKapisi";
 import type { RichProductItem } from "@/lib/richProductItem";
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { safeJsonLdHtml } from "@/lib/jsonLd";
 import { normalizeDemoTemplateProductImages } from "@/lib/vitrinStorefrontBundle";
+import {
+  cozMagazaPaketDurumu,
+  okuMagazaPaketDurumu,
+} from "@/lib/magazaPaketDurumu";
 import ProductDetailExperience from "@/components/ProductDetailExperience";
 import VitrinCartDock from "@/components/VitrinCartDock";
 
@@ -64,6 +65,10 @@ interface StoreRow {
   is_published?: boolean;
   is_demo?: boolean | null;
   product_storage_version?: number;
+  created_at?: string | null;
+  trial_started_at?: string | null;
+  premium_expires_at?: string | null;
+  plan_tier?: string | null;
 }
 
 interface ProductRow {
@@ -101,7 +106,7 @@ async function _getProductData(slug: string, productSlug: string) {
   const { data: store, error } = await supabase
     .from("stores")
     .select(
-      "id,slug,name,description,corporate_bio,whatsapp,phone,email,instagram,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,working_hours,is_published,is_demo,product_storage_version",
+      "id,slug,name,description,corporate_bio,whatsapp,phone,email,instagram,address,district_name,neighborhood_name,province_name,latitude,longitude,google_business_link,logo_url,shelf_image_url,working_hours,is_published,is_demo,product_storage_version,created_at",
     )
     .eq("slug", slug)
     .eq("is_published", true)
@@ -199,7 +204,6 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
   const { store, product, productSlug } = data;
 
-  const varyantOzeti = urunVaryantOzeti(product.variants);
   const seoTitleJenerik = urunSeoJenerikMi({
     seoTitle: product.seoTitle,
     seoDescription: product.seoDescription || "__dolu__",
@@ -216,13 +220,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   });
   const title = !seoTitleJenerik && product.seoTitle
     ? product.seoTitle
-    : deterministikUrunSeoBasligi({
-        urunAdi: product.name,
-        marka: product.brand,
-        magazaAdi: store.name,
-        ilceAdi: store.district_name,
-        varyantOzeti,
-      });
+    : product.name;
   const description = !seoDescriptionJenerik && product.seoDescription
     ? product.seoDescription
     : product.description && !urunSeoJenerikMi({
@@ -233,16 +231,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
         ilceAdi: store.district_name || "",
       })
       ? product.description
-      : deterministikUrunSeoAciklamasi({
-          urunAdi: product.name,
-          marka: product.brand,
-          magazaAdi: store.name,
-          ilceAdi: store.district_name,
-          mahalleAdi: store.neighborhood_name,
-          varyantOzeti,
-          stokDurumu: product.stockStatus,
-          stokAdedi: product.stockQuantity,
-        });
+      : "";
   const canonicalPath = `/v/${store.slug}/urun/${productSlug}`;
   const canonicalUrl = buildSiteUrl(canonicalPath);
   const ogCardUrl = buildSiteUrl(`${canonicalPath}/opengraph-image`);
@@ -269,13 +258,16 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     },
   };
 
-  if (store.is_demo) {
-    return { ...sharedMeta, robots: { index: false, follow: true } };
-  }
-
   return {
     ...sharedMeta,
-    robots: { index: true, follow: true },
+    robots: urunSayfasiRobots({
+      imageUrls: getProductImages(product),
+      storeAddress: store.address,
+      storeDistrictName: store.district_name,
+      storeNeighborhoodName: store.neighborhood_name,
+      storeProvinceName: store.province_name,
+      isDemo: store.is_demo,
+    }),
   };
 }
 
@@ -318,7 +310,7 @@ export default async function ProductDetailPage(props: PageProps) {
   );
   const storeTelephone = phoneDigits ? `+${phoneDigits}` : null;
   const storeOpeningHours = (() => {
-    const hafta = resolveWeekMap(null, store.working_hours);
+    const hafta = resolveWeekMap(store.working_hours);
     return hafta ? toOpeningHoursLines(hafta) : [];
   })();
   const storeLocation: SellerLocation = {
@@ -344,7 +336,6 @@ export default async function ProductDetailPage(props: PageProps) {
       : fallbackImage
         ? [fallbackImage]
         : [];
-  const bodyVaryantOzeti = urunVaryantOzeti(product.variants);
   const bodyDescriptionJenerik = urunSeoJenerikMi({
     seoTitle: product.seoTitle || "__dolu__",
     seoDescription: product.seoDescription,
@@ -363,16 +354,7 @@ export default async function ProductDetailPage(props: PageProps) {
           ilceAdi: store.district_name || "",
         })
         ? product.description
-        : deterministikUrunSeoAciklamasi({
-            urunAdi: product.name,
-            marka: product.brand,
-            magazaAdi: store.name,
-            ilceAdi: store.district_name,
-            mahalleAdi: store.neighborhood_name,
-            varyantOzeti: bodyVaryantOzeti,
-            stokDurumu: product.stockStatus,
-            stokAdedi: product.stockQuantity,
-          });
+        : "";
   const structuredPrice =
     product.priceAmount != null
       ? String(product.priceAmount)
@@ -391,7 +373,6 @@ export default async function ProductDetailPage(props: PageProps) {
         description: productDescription,
         image: images.length > 0 ? images : undefined,
         serviceType: metadata.service?.serviceType || product.category || undefined,
-        areaServed: product.fulfillmentRegion || undefined,
         url: publicUrl,
         provider: buildLocalBusinessSeller(store.name, storeLocation),
         offers: structuredPrice
@@ -427,7 +408,7 @@ export default async function ProductDetailPage(props: PageProps) {
     store.address || store.district_name || store.province_name
       ? {
           "@context": "https://schema.org",
-          "@type": "LocalBusiness",
+          "@type": "Store",
           "@id": `${buildSiteUrl(storeUrl)}#store`,
           name: store.name,
           branchCode: storeLocation.branchCode || undefined,
@@ -488,6 +469,15 @@ export default async function ProductDetailPage(props: PageProps) {
     calismaSaatleri: storeOpeningHours,
   };
 
+  let paketDurumu = cozMagazaPaketDurumu(store);
+  try {
+    paketDurumu = await okuMagazaPaketDurumu(getSupabaseAdmin(), {
+      storeId: store.id,
+    });
+  } catch {
+    console.error("[urun-detay] paket durumu okunamadi");
+  }
+
   return (
     <>
       {structuredData ? (
@@ -547,6 +537,7 @@ export default async function ProductDetailPage(props: PageProps) {
         storeNeighborhoodName={store.neighborhood_name || null}
         storeProvinceName={store.province_name || null}
         storeMapsUrl={resolvedStoreMapsUrl}
+        cartEnabled={paketDurumu.kotalar.raftaAyirt}
       />
 
       {videoJsonLd ? (
@@ -568,6 +559,7 @@ export default async function ProductDetailPage(props: PageProps) {
         storeSlug={store.slug}
         storeName={store.name}
         whatsappBaseUrl={whatsappUrl}
+        trackingEnabled={paketDurumu.kotalar.raftaAyirt}
       />
     </>
   );

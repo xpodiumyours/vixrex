@@ -108,7 +108,6 @@ function createVitrinProps(
     instagramUrl: null,
     mapsUrl: "https://maps.google.com/?q=istanbul",
     mapsEmbedUrl: null,
-    isBookingEnabled: false,
     profile: resolveVitrinProfile("giyim"),
     collections: [],
     productCount: 0,

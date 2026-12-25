@@ -69,7 +69,6 @@ function attributeValue(metadata: ProductMetadata, key: string): string | number
   if (key === "priceMode") return metadata.service?.priceMode;
   if (key === "durationMinutes") return metadata.service?.durationMinutes;
   if (key === "serviceLocation") return metadata.service?.serviceLocation;
-  if (key === "appointmentRequired") return metadata.service?.appointmentRequired;
   if (key === "included") return metadata.service?.included;
   return metadata.attributes?.find((item) => item.key === key)?.value;
 }
@@ -98,7 +97,6 @@ function withAttributeValue(
     if (key === "priceMode") service.priceMode = rawValue === "fixed" || rawValue === "starting_from" || rawValue === "ask" ? rawValue : undefined;
     if (key === "durationMinutes") service.durationMinutes = typeof rawValue === "number" && Number.isFinite(rawValue) && rawValue >= 0 ? rawValue : undefined;
     if (key === "serviceLocation") service.serviceLocation = rawValue === "business" || rawValue === "customer" || rawValue === "remote" ? rawValue : undefined;
-    if (key === "appointmentRequired") service.appointmentRequired = typeof rawValue === "boolean" ? rawValue : undefined;
     if (key === "included") service.included = Array.isArray(rawValue) ? rawValue : undefined;
     return { ...metadata, service };
   }
@@ -537,7 +535,7 @@ export function OwnerRichProductFields({
                               type="button"
                               onClick={() => toggleVariantImage(index, imageUrl)}
                               disabled={disabled}
-                              className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition ${
+                              className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 bg-[#08132D] transition ${
                                 selected
                                   ? "border-blue-500 ring-2 ring-blue-500/15"
                                   : "border-[var(--owner-border)] opacity-65 hover:opacity-100"

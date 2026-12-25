@@ -261,7 +261,6 @@ function createVitrinProps(
     instagramUrl: null,
     mapsUrl: null,
     mapsEmbedUrl: null,
-    isBookingEnabled: false,
     profile: resolveVitrinProfile("giyim"),
     collections: [],
     productCount: 0,

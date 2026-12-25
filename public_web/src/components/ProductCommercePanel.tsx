@@ -118,7 +118,7 @@ export default function ProductCommercePanel({
   const [holdNotes, setHoldNotes] = useState("");
   const [holdBusy, setHoldBusy] = useState(false);
   const [holdError, setHoldError] = useState("");
-  const [holdSuccess, setHoldSuccess] = useState<{ token: string; expiresAt: string } | null>(null);
+  const [holdSuccess, setHoldSuccess] = useState<{ expiresAt: string } | null>(null);
   const [variantPromptShown, setVariantPromptShown] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const variantSyncKey = `${selectedVariantId ?? ""}:${stockQuantity ?? ""}`;
@@ -269,7 +269,7 @@ export default function ProductCommercePanel({
 
   function startHoldFlow() {
     if (!ensureVariantSelected()) return;
-    hazirla();
+    hazirla?.();
     setSepetTeyidi("");
     setHoldError("");
     setHoldFormOpen(true);
@@ -332,10 +332,7 @@ export default function ProductCommercePanel({
         selectedVariantId?.trim() || selectedVariantText.trim() || "standart",
       );
       setSepetTeyidi("");
-      setHoldSuccess({
-        token: payload.data.token,
-        expiresAt: payload.data.expires_at || "",
-      });
+      setHoldSuccess({ expiresAt: payload.data.expires_at || "" });
       setHoldFormOpen(false);
     } catch {
       setHoldError("Bağlantı kurulamadı. Lütfen tekrar dene.");
@@ -483,13 +480,20 @@ export default function ProductCommercePanel({
               role="status"
               className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200"
             >
-              <p className="font-bold">Ürün mağaza rafında adına ayrıldı. Ayırma süresi ve teslim detayını WhatsApp üzerinden işletmeyle netleştirebilirsin.</p>
-              <Link
-                href={`/v/${storeSlug}/randevu/${holdSuccess.token}`}
-                className="mt-1 inline-flex font-extrabold text-emerald-300 underline"
-              >
-                Rezervasyon takip bağlantısını aç
-              </Link>
+              <p className="font-bold">Ürün 2 saat boyunca mağazanın rafında senin için ayrıldı. Güncel stok ve teslim detayını WhatsApp üzerinden teyit et.</p>
+              {whatsappUrl ? (
+                <TrackedWhatsAppLink
+                  href={whatsappUrl}
+                  storeSlug={storeSlug}
+                  productSlug={productSlug}
+                  clickLocation="product_detail"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex font-extrabold text-emerald-300 underline"
+                >
+                  WhatsApp’tan stok teyidi iste →
+                </TrackedWhatsAppLink>
+              ) : null}
             </div>
           ) : null}
         </div>

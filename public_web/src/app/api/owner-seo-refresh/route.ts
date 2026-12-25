@@ -159,7 +159,11 @@ export async function POST(request: NextRequest) {
     premium_expires_at: magazaKaydi.premium_expires_at as string | null | undefined,
     plan_tier: magazaKaydi.plan_tier as string | null | undefined,
   });
-  if (!paket.ucretliAktif) {
+  if (
+    paket.pasifKartvizit ||
+    (!paket.ucretliAktif && !paket.denemeAktif) ||
+    paket.kotalar.seoYenileme <= 0
+  ) {
     return NextResponse.json(
       { hata: "Vitrin yenileme yalnızca aktif üyelikte kullanılabilir. Devam etmek için üyeliğini aktifleştirebilirsin." },
       { status: 403 },

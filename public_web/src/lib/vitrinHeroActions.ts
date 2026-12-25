@@ -11,7 +11,6 @@ export interface HeroActionVeri {
   phoneUrl: string | null;
   whatsappNumarasi: string | null;
   mapsUrl: string | null;
-  bookingUrl?: string | null;
 }
 
 function waLinki(numara: string, mesaj?: string): string {

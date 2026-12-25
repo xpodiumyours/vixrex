@@ -9,7 +9,7 @@ import {
 } from "./businessCategories";
 
 export type VitrinFamily = "product" | "service" | "venue";
-export type PrimaryActionId = "whatsapp" | "maps" | "booking" | "website";
+export type PrimaryActionId = "whatsapp" | "maps" | "website";
 
 export interface VitrinCategoryProfile {
   id: string;

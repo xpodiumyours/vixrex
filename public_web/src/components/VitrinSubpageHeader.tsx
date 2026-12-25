@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
 
 export function yaziTuruEtiketi(
   articleType?: string | null,
@@ -73,16 +74,25 @@ export function VitrinSubpageHeader({
         </span>
       </Link>
 
-      {ikincilVar ? (
-        <nav aria-label="Mağaza gezinme" className="flex shrink-0 items-center">
-          <Link
-            href={secondaryHref!}
-            className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[#294D88]/75 bg-[#112448]/70 px-3 py-1.5 text-xs font-bold text-[#D9E7FF] transition hover:border-[#147DFF] hover:text-white"
-          >
-            {secondaryLabel}
-          </Link>
-        </nav>
-      ) : null}
+      <div className="flex shrink-0 items-center gap-2">
+        {ikincilVar ? (
+          <nav aria-label="Mağaza gezinme" className="flex shrink-0 items-center">
+            <Link
+              href={secondaryHref!}
+              className="inline-flex min-h-9 items-center justify-center rounded-xl border border-[#294D88]/75 bg-[#112448]/70 px-3 py-1.5 text-xs font-bold text-[#D9E7FF] transition hover:border-[#147DFF] hover:text-white"
+            >
+              {secondaryLabel}
+            </Link>
+          </nav>
+        ) : null}
+        <Link
+          href="/"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#294D88]/55 bg-[#112448]/60 px-2.5 py-1 text-xs font-extrabold tracking-tight text-[#F7FBFF] transition hover:border-[#147DFF]"
+        >
+          <VixrexAvatar size={20} decorative />
+          <span>Vixrex</span>
+        </Link>
+      </div>
     </header>
   );
 }

@@ -22,6 +22,7 @@ interface ProductQuickViewProps {
   storeMapsUrl?: string | null;
   trackingEnabled?: boolean;
   isOwner?: boolean;
+  cartEnabled?: boolean;
   onClose: () => void;
 }
 
@@ -76,6 +77,7 @@ function ProductQuickViewSession({
   storeMapsUrl = null,
   trackingEnabled = true,
   isOwner = false,
+  cartEnabled = true,
   onClose,
 }: ProductQuickViewProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -166,6 +168,7 @@ function ProductQuickViewSession({
         storeSlug={storeSlug}
         productSlug={productSlug}
         commerceEnabled={trackingEnabled}
+        cartEnabled={cartEnabled}
         whatsappBaseUrl={whatsappBaseUrl}
         storeLocationText={storeLocationText}
         storeDistrictName={storeDistrictName}

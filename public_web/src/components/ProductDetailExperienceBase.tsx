@@ -10,7 +10,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import ManufacturerProductSource from "@/components/ManufacturerProductSource";
 import ProductCommercePanel from "@/components/ProductCommercePanel";
+import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
 import {
   ProductInfoBody,
   productImageAlt,
@@ -52,6 +54,7 @@ interface ProductDetailExperienceProps {
   storeProvinceName?: string | null;
   storeMapsUrl?: string | null;
   isOwner?: boolean;
+  cartEnabled?: boolean;
   initialVariantId?: string | null;
 }
 
@@ -90,11 +93,12 @@ export default function ProductDetailExperience({
   storeProvinceName = null,
   storeMapsUrl = null,
   isOwner = false,
+  cartEnabled = true,
   initialVariantId = null,
 }: ProductDetailExperienceProps) {
   void isOwner;
   const metadata = useMemo(() => normalizeProductMetadata(product.metadata), [product.metadata]);
-  const isService = metadata.itemKind === "service";
+  const isService = false;
   const variants = useMemo(
     () => productVariantsForTemplate(product.variants, metadata.templateKey, metadata.lunaInvoice),
     [product.variants, metadata.templateKey, metadata.lunaInvoice],
@@ -222,7 +226,6 @@ export default function ProductDetailExperience({
         String(stockStatus || "")
           .toLocaleLowerCase("tr-TR")
           .includes("tükendi"));
-  const fulfillmentRegion = String(product.fulfillmentRegion || "").trim();
   const storeLocationLabel = productLocationLabel({
     neighborhoodName: storeNeighborhoodName,
     districtName: storeDistrictName,
@@ -250,7 +253,7 @@ export default function ProductDetailExperience({
   const markaTemiz = String(product.brand || "").trim();
   const hakSahibiHref = `/telif-bildirimi?kapsam=single_image&hedef=${encodeURIComponent(urunTamAdresi)}${markaTemiz ? `&marka=${encodeURIComponent(markaTemiz)}` : ""}`;
 
-  const kategoriEtiketi = String(product.category || (isService ? "Hizmet" : "Ürün")).trim() || (isService ? "Hizmet" : "Ürün");
+  const kategoriEtiketi = String(product.category || "Ürün").trim() || "Ürün";
 
   return (
     <main className="vixrex-koyu-yuzey min-h-screen bg-[#050B1A] bg-[radial-gradient(circle_at_50%_-10%,rgba(20,125,255,0.14),transparent_36rem)] px-3 pb-16 pt-2.5 text-[#F7FBFF] sm:px-6 sm:pb-8 sm:pt-8">
@@ -269,13 +272,22 @@ export default function ProductDetailExperience({
                   {storeName}
                 </span>
                 <span className="block truncate text-[10px] font-semibold text-[#A9BBDA] sm:text-[11px]">
-                  {storeLocationLabel || "Mağaza Vitrini"}
+                  {String(storeAddress || "").trim() || storeLocationLabel || "Mağaza Vitrini"}
                 </span>
               </span>
             </Link>
-            <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold text-[#A9BBDA]">
-              {kategoriEtiketi}
-            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold text-[#A9BBDA]">
+                {kategoriEtiketi}
+              </span>
+              <Link
+                href="/"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#294D88]/55 bg-[#112448]/60 px-2 py-1 text-[11px] font-extrabold tracking-tight text-[#F7FBFF] transition hover:border-[#147DFF]"
+              >
+                <VixrexAvatar size={18} decorative />
+                <span>Vixrex</span>
+              </Link>
+            </div>
           </div>
         </header>
 
@@ -330,7 +342,7 @@ export default function ProductDetailExperience({
                   </div>
                 ) : (
                   <div className="flex h-full items-center justify-center text-sm font-bold text-white/40">
-                    {isService ? "Hizmet görseli bekleniyor" : "Ürün görseli bekleniyor"}
+                    Ürün görseli bekleniyor
                   </div>
                 )}
                 {gallery.length > 1 ? (
@@ -389,7 +401,6 @@ export default function ProductDetailExperience({
               stockQuantity={stockQuantity}
               facts={visibleDetailFacts}
               manufacturerSource={metadata.manufacturerSource}
-              fulfillmentRegion={fulfillmentRegion}
               storeLocationLabel={storeLocationLabel}
               storeAddress={storeAddress}
               storeMapUrl={storeMapUrl}
@@ -411,19 +422,22 @@ export default function ProductDetailExperience({
                   requiresVariantSelection={requiresVariantSelection}
                   variantSelectionPrompt={variantPromptText}
                   onRequireVariantSelection={triggerVariantSelectionWarning}
-                  cartEnabled={!isService && !tukendi}
+                  cartEnabled={!tukendi && cartEnabled}
                   cartDisabledReason={
-                    isService
-                      ? "Hizmetler rafta ayırtma sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
-                      : tukendi
-                        ? "Bu ürün şu anda tükendi."
+                    tukendi
+                      ? "Bu ürün şu anda tükendi."
+                      : !cartEnabled
+                        ? "Bu mağaza şu anda rafta ayırtmaya kapalı."
                         : ""
                   }
                   whatsappUrl={selectedWhatsappUrl}
-                  whatsappLabel={isService ? "Mağazaya WhatsApp ile sor" : "Mağazaya WhatsApp ile sor"}
+                  whatsappLabel="Mağazaya WhatsApp ile sor"
                   bare
                 />
               </div>
+              {!isService ? (
+                <ManufacturerProductSource source={metadata.manufacturerSource} />
+              ) : null}
               {instagramUrl || sourceUrl ? (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] font-semibold text-white/45">
                   {instagramUrl ? (

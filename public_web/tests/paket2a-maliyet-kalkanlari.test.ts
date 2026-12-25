@@ -43,6 +43,7 @@ vi.mock("@/lib/rentDemoSecurity", () => ({
   fingerprintClient: m.fingerprint,
 }));
 vi.mock("@/lib/recaptchaServer", () => ({
+  verifyBotToken: m.recaptcha,
   verifyRecaptchaToken: m.recaptcha,
 }));
 vi.mock("@/lib/faturaArkaPlanIslemi", async (original) => ({

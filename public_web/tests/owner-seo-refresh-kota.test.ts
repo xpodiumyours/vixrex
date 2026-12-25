@@ -64,7 +64,13 @@ vi.mock("@/lib/vitrinYayinDogrula", () => ({
 
 import { POST } from "@/app/api/owner-seo-refresh/route";
 
-function adminKur(opts: { premium_expires_at?: string | null; rpcIzinleri?: boolean[] }) {
+function adminKur(opts: {
+  created_at?: string | null;
+  trial_started_at?: string | null;
+  premium_expires_at?: string | null;
+  plan_tier?: string | null;
+  rpcIzinleri?: boolean[];
+}) {
   let rpcSayac = 0;
   const rpc = vi.fn(async () => {
     const izin = (opts.rpcIzinleri ?? [true, true])[rpcSayac] ?? true;
@@ -91,6 +97,9 @@ function adminKur(opts: { premium_expires_at?: string | null; rpcIzinleri?: bool
               district_name: "Kadikoy",
               address: "Moda",
               is_demo: false,
+              created_at: opts.created_at ?? null,
+              trial_started_at: opts.trial_started_at ?? null,
+              plan_tier: opts.plan_tier ?? null,
               premium_expires_at: Object.prototype.hasOwnProperty.call(opts, "premium_expires_at") ? opts.premium_expires_at : "2099-01-01T00:00:00.000Z",
             },
             error: null,
@@ -164,6 +173,23 @@ describe("owner-seo-refresh kota vanasi", () => {
     expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
       p_client_key: "vitrin_seo_manuel_30gun:store-1",
       p_max_requests: 6,
+      p_window_seconds: 2_592_000,
+    }));
+  });
+
+  it("aktif tanisma vitrininde 403 donmeden yenileme yapar ve 2/30 gun kotasi uygular", async () => {
+    const { rpc } = adminKur({
+      created_at: new Date().toISOString(),
+      trial_started_at: new Date().toISOString(),
+      premium_expires_at: null,
+      rpcIzinleri: [true, true],
+    });
+    const cevap = await POST(istek());
+    expect(cevap.status).toBe(200);
+    expect(mocks.vitrinGoogleSeoPriziniCalistir).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("consume_assistant_request", expect.objectContaining({
+      p_client_key: "vitrin_seo_manuel_30gun:store-1",
+      p_max_requests: 2,
       p_window_seconds: 2_592_000,
     }));
   });

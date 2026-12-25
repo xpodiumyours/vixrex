@@ -61,8 +61,10 @@ export function productAttributesForTemplate(templateKey: string | null | undefi
     template.itemKind === "service"
       ? PRODUCT_ATTRIBUTE_SCHEMA.commonServiceAttributes
       : PRODUCT_ATTRIBUTE_SCHEMA.commonPhysicalAttributes
-  ).filter((attribute) => !dislanan.has(attribute.key));
-  return [...common, ...template.attributes];
+  ).filter((attribute) => !dislanan.has(attribute.key) && attribute.key !== "appointmentRequired");
+  return [...common, ...template.attributes].filter(
+    (attribute) => attribute.key !== "appointmentRequired",
+  );
 }
 
 export function productAttributesForSurface(

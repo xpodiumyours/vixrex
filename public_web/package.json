@@ -15,10 +15,12 @@
     "e2e:ui": "playwright test --ui"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
     "@google/genai": "^3.6.1",
     "@sentry/nextjs": "^10.70.0",
     "@supabase/supabase-js": "^2.108.2",
     "@types/qrcode": "^1.5.6",
+    "google-auth-library": "^11.4.1",
     "next": "16.3.6",
     "qrcode": "^1.5.4",
     "react": "19.2.4",

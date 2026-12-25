@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+﻿import { GoogleGenAI } from "@google/genai";
 import {
   GEMINI_INTERACTIONS_REVIZYON,
   geminiPrizAnahtari,
@@ -9,12 +9,9 @@ import {
   type VitrinField,
 } from "@/lib/vitrinFieldSchema";
 import { validateField, type FieldValue } from "@/lib/vitrinFieldValidation";
-import { serbestMetindenAlanlariCikar } from "@/lib/serbestMetinCikarim";
 import { VIXREX_DOGAL_GENEL_SORU } from "@/lib/vixrexConversationContext";
 import { turkeyProvinces } from "@/lib/turkeyCities";
-import { ilIlceCikar, resolveIlce } from "@/lib/turkeyPlaceMatcher";
 import { normalizeBusinessCategoryTerm } from "@/lib/businessCategories";
-import type { VixrexPipelineResult } from "@/lib/vixrexNluPipeline";
 import {
   VIXREX_YASAL_YAYIN_KILIT_MESAJI,
   gorunmezAsistanMetniTemizle,
@@ -26,7 +23,24 @@ const KANONIK_IL_HARITASI = new Map(
   turkeyProvinces.map((il) => [normalizeBusinessCategoryTerm(il.name), il.name]),
 );
 
-export const VITRIN_IZINLI_ANAHTARLAR = VITRIN_FIELDS.map((alan) => alan.anahtar);
+export type VixrexPipelineOutcome =
+  | "handled"
+  | "needsClarification"
+  | "notUnderstood"
+  | "needsSpecialFlow"
+  | "blockedLegal";
+
+export interface VixrexPipelineResult {
+  outcome: VixrexPipelineOutcome;
+  message: string;
+  anahtar?: string;
+  deger?: unknown;
+  tumu?: Array<{ anahtar: string; kolon: string; deger: unknown }>;
+}
+
+export const VITRIN_IZINLI_ANAHTARLAR = VITRIN_FIELDS.filter(
+  (alan) => alan.anahtar !== "kategori" && alan.anahtar !== "isletmeTuru",
+).map((alan) => alan.anahtar);
 
 export const VIXREX_ASISTAN_NLU_SEMASI = {
   type: "object",
@@ -60,23 +74,55 @@ export const VIXREX_ASISTAN_NLU_SEMASI = {
   },
 } as const;
 
-const ALAN_REHBER_METNI = VITRIN_FIELDS.map((alan) => {
-  const secenekBilgisi =
-    alan.secenekler && alan.secenekler.length > 0
-      ? ` [seçenekler: ${alan.secenekler.join(" | ")}]`
-      : "";
-  return `- ${alan.anahtar} (${alan.etiket}, tip=${alan.tip})${secenekBilgisi}`;
-}).join("\n");
+function alanRehberMetni(izinliAnahtarlar: readonly string[]): string {
+  const izinli = new Set(izinliAnahtarlar);
+  return VITRIN_FIELDS.filter((alan) => izinli.has(alan.anahtar))
+    .map((alan) => {
+      const secenekBilgisi =
+        alan.secenekler && alan.secenekler.length > 0
+          ? ` [seçenekler: ${alan.secenekler.join(" | ")}]`
+          : "";
+      return `- ${alan.anahtar} (${alan.etiket}, tip=${alan.tip})${secenekBilgisi}`;
+    })
+    .join("\n");
+}
 
-const VIXREX_ASISTAN_SISTEM_TALIMATI = [
-  "Esnafın dijital vitrin düzenleme mesajından yalnızca açıkça belirtilen vitrin alanlarını çıkar ve Türkçe kısa, doğal esnaf diliyle yanıt üret.",
-  `Yalnız şemadaki ${VITRIN_FIELDS.length} vitrin alan anahtarını kullan; mesajda açıkça söylenmeyen hiçbir alanı tahmin etme veya uydurma.`,
-  "Yasal onay kutularını (KVKK, aydınlatma metni, açık rıza, kullanım şartları) işaretleme veya vitrini yayınlama isteği gelirse alanlar dizisini boş bırak ve durum alanını yasal_engel yap.",
-  "Yanıt metninde teknik terim, sağlayıcı adı, model adı veya yazılım kimliği ifadeleri kesinlikle kullanma; doğrudan sade Türkçe konuş.",
-  "Sayı alanlarında number, alan temizleme isteğinde null döndür.",
-  `İzinli ${VITRIN_FIELDS.length} alan listesi:`,
-  ALAN_REHBER_METNI,
-].join("\n");
+function vixrexAsistanSistemTalimati(izinliAnahtarlar: readonly string[]): string {
+  return [
+    "Esnafın dijital vitrin düzenleme mesajından yalnızca açıkça belirtilen vitrin alanlarını çıkar ve Türkçe kısa, doğal esnaf diliyle yanıt üret.",
+    `Yalnız izinli ${izinliAnahtarlar.length} vitrin alan anahtarını kullan; mesajda açıkça söylenmeyen hiçbir alanı tahmin etme veya uydurma.`,
+    "Yasal onay kutularını (KVKK, aydınlatma metni, açık rıza, kullanım şartları) işaretleme veya vitrini yayınlama isteği gelirse alanlar dizisini boş bırak ve durum alanını yasal_engel yap.",
+    "Kullanıcı değişiklikten vazgeçer veya iptal isterse alanlar dizisini boş bırak, durum alanını netlestir yap ve değişiklik yapılmadığını sade Türkçe ile belirt.",
+    "Yanıt metninde teknik terim, sağlayıcı adı, model adı veya yazılım kimliği ifadeleri kesinlikle kullanma; doğrudan sade Türkçe konuş.",
+    "Sayı alanlarında number, alan temizleme isteğinde null döndür.",
+    `İzinli ${izinliAnahtarlar.length} alan listesi:`,
+    alanRehberMetni(izinliAnahtarlar),
+  ].join("\n");
+}
+
+export function vixrexAsistanNluSemasi(
+  izinliAnahtarlar: readonly string[] = VITRIN_IZINLI_ANAHTARLAR,
+) {
+  return {
+    ...VIXREX_ASISTAN_NLU_SEMASI,
+    properties: {
+      ...VIXREX_ASISTAN_NLU_SEMASI.properties,
+      alanlar: {
+        ...VIXREX_ASISTAN_NLU_SEMASI.properties.alanlar,
+        items: {
+          ...VIXREX_ASISTAN_NLU_SEMASI.properties.alanlar.items,
+          properties: {
+            ...VIXREX_ASISTAN_NLU_SEMASI.properties.alanlar.items.properties,
+            anahtar: {
+              type: "string",
+              enum: [...izinliAnahtarlar],
+            },
+          },
+        },
+      },
+    },
+  };
+}
 
 export function geminiAsistanModeli(): string {
   return (process.env.GEMINI_ASISTAN_MODEL || "").trim() || "gemini-4-hydrogen";
@@ -94,11 +140,11 @@ export function asistanGirdisiniKural32Temizle(girdi: string): string {
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "[ETTN]")
     .replace(/\b[A-Z]{3}20\d{2}\d{9}\b/gi, "[FATURA_NO]")
     .replace(
-      /(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])(?:vkn|tckn|verg[iıIİ]\s*(?:no|numaras[iıIİ])|t\.?c\.?\s*k[iıIİ]ml[iıIİ]k(?:\s*(?:no|numaras[iıIİ]))?)\s*[:=]?\s*\d{10,11}\b/gi,
+      /(?<![a-zA-Z0-9ığüşöçİĞÜŞÖÇ])(?:vkn|tckn|verg[iıIİ]\s*(?:no|numaras[iıIİ])|t\.?c\.?\s*k[iıIİ]ml[iıIİ]k(?:\s*(?:no|numaras[iıIİ]))?)\s*[:=]?\s*\d{10,11}\b/gi,
       "[VERGI_NO]",
     )
     .replace(
-      /(?<![a-zA-Z0-9çğıöşüÇĞİÖŞÜ])(?:al[iıIİ][şŞsS]\s*f[iıIİ]yat[iıIİ]?|b[iıIİ]r[iıIİ]m\s*maliyet[iıIİ]?|toptan\s*(?:f[iıIİ]yat[iıIİ]?|maliyet[iıIİ]?)|fatura\s*(?:tutar[iıIİ]?|toplam[iıIİ]?))\s*[:=]?\s*(?:₺\s*)?\d[\d.,]*\s*(?:tl|₺|try)?/gi,
+      /(?<![a-zA-Z0-9ığüşöçİĞÜŞÖÇ])(?:al[iıIİ][şsS]\s*f[iıIİ]yat[iıIİ]?|b[iıIİ]r[iıIİ]m\s*maliyet[iıIİ]?|toptan\s*(?:f[iıIİ]yat[iıIİ]?|maliyet[iıIİ]?)|fatura\s*(?:tutar[iıIİ]?|toplam[iıIİ]?))\s*[:=]?\s*(?:₺\s*)?\d[\d.,]*\s*(?:tl|₺|try)?/gi,
       "[TICARI_SIR]",
     )
     .replace(/\s+/g, " ")
@@ -198,9 +244,7 @@ function hamDegeriTipeUyarla(alan: VitrinField, deger: unknown): unknown {
 }
 
 function kanonikIlBul(deger: string): string | null {
-  const dogrudan = KANONIK_IL_HARITASI.get(normalizeBusinessCategoryTerm(deger));
-  if (dogrudan) return dogrudan;
-  return ilIlceCikar(deger)?.il ?? null;
+  return KANONIK_IL_HARITASI.get(normalizeBusinessCategoryTerm(deger)) ?? null;
 }
 
 interface DogrulananAlanKaydi {
@@ -212,10 +256,9 @@ interface DogrulananAlanKaydi {
 
 export function adayAlanlariDogrula(
   adaylar: ReadonlyArray<{ anahtar?: unknown; deger?: unknown }>,
-  mevcutIl?: string,
-):
-  | { ok: true; kayitlar: DogrulananAlanKaydi[] }
-  | { ok: false; hata: string; anahtar?: string } {
+  izinliAnahtarlar?: readonly string[],
+): { ok: true; kayitlar: DogrulananAlanKaydi[] } | { ok: false; hata: string; anahtar?: string } {
+  const izinli = izinliAnahtarlar ? new Set(izinliAnahtarlar) : null;
   if (adaylar.length === 0 || adaylar.length > MAKS_COKLU_ALAN) {
     return {
       ok: false,
@@ -224,21 +267,6 @@ export function adayAlanlariDogrula(
           ? "Tek mesajda çok fazla değişiklik var; birkaç parça hâlinde yazar mısın?"
           : VIXREX_DOGAL_GENEL_SORU,
     };
-  }
-
-  let etkinIl = (mevcutIl ?? "").trim();
-  for (const ham of adaylar) {
-    if (ham?.anahtar === "il" && typeof ham.deger === "string" && ham.deger.trim()) {
-      const bulunanIl = kanonikIlBul(ham.deger.trim());
-      if (!bulunanIl) {
-        return {
-          ok: false,
-          anahtar: "il",
-          hata: "Geçerli bir Türkiye il adı yazın. Örnek: İstanbul",
-        };
-      }
-      etkinIl = bulunanIl;
-    }
   }
 
   const gorulen = new Set<string>();
@@ -252,6 +280,13 @@ export function adayAlanlariDogrula(
     const semadakiAlan = FIELD_BY_KEY.get(anahtar);
     if (!semadakiAlan) {
       return { ok: false, hata: "Bu alan vitrin ayarlarından düzenlenemez." };
+    }
+    if (izinli && !izinli.has(anahtar)) {
+      return {
+        ok: false,
+        anahtar,
+        hata: "Yayın kurulumu sırasında yalnız zorunlu bilgileri düzenleyebilirsin.",
+      };
     }
     if (gorulen.has(anahtar)) {
       return {
@@ -275,44 +310,6 @@ export function adayAlanlariDogrula(
       islenecekDeger = kanonikIl;
     }
 
-    if (anahtar === "ilce" && typeof islenecekDeger === "string" && islenecekDeger.trim()) {
-      const girilenIlce = islenecekDeger.trim();
-      if (etkinIl) {
-        const kanonikIlce = resolveIlce(etkinIl, girilenIlce);
-        if (!kanonikIlce) {
-          return {
-            ok: false,
-            anahtar: "ilce",
-            hata: `"${girilenIlce}" ${etkinIl} iline bağlı geçerli bir ilçe değil.`,
-          };
-        }
-        islenecekDeger = kanonikIlce;
-      } else {
-        const cikarilanYer = ilIlceCikar(girilenIlce);
-        if (!cikarilanYer?.il || !cikarilanYer.ilce) {
-          return {
-            ok: false,
-            anahtar: "il",
-            hata: "İlçeyi kaydedebilmem için önce hangi ilde olduğunu yazar mısın?",
-          };
-        }
-        if (!gorulen.has("il")) {
-          const ilAlan = FIELD_BY_KEY.get("il");
-          if (ilAlan) {
-            gorulen.add("il");
-            kayitlar.push({
-              anahtar: "il",
-              kolon: ilAlan.kolon,
-              etiket: ilAlan.etiket,
-              deger: cikarilanYer.il,
-            });
-            etkinIl = cikarilanYer.il;
-          }
-        }
-        islenecekDeger = cikarilanYer.ilce;
-      }
-    }
-
     const dogrulama = validateField(anahtar, islenecekDeger);
     if (!dogrulama.ok) {
       return {
@@ -334,65 +331,15 @@ export function adayAlanlariDogrula(
   return { ok: true, kayitlar };
 }
 
-export function deterministikCokluYedekCikar(
-  metin: string,
-  mevcutIl?: string,
-): VixrexPipelineResult {
-  const cikarilan = serbestMetindenAlanlariCikar(metin);
-  const adaylar: Array<{ anahtar: string; deger: unknown }> = [];
-  if (cikarilan.ilAdi) adaylar.push({ anahtar: "il", deger: cikarilan.ilAdi });
-  if (cikarilan.ilceAdi) adaylar.push({ anahtar: "ilce", deger: cikarilan.ilceAdi });
-  if (cikarilan.adres) adaylar.push({ anahtar: "adres", deger: cikarilan.adres });
-  if (cikarilan.whatsapp) adaylar.push({ anahtar: "whatsapp", deger: cikarilan.whatsapp });
-  if (cikarilan.kategoriEtiketi) {
-    adaylar.push({ anahtar: "kategori", deger: cikarilan.kategoriEtiketi });
-  }
-  if (cikarilan.calismaSaatleriMetni) {
-    adaylar.push({ anahtar: "calismaSaatleri", deger: cikarilan.calismaSaatleriMetni });
-  }
-
-  if (adaylar.length === 0) {
-    const yer = ilIlceCikar(metin);
-    if (yer?.il) adaylar.push({ anahtar: "il", deger: yer.il });
-    if (yer?.ilce) adaylar.push({ anahtar: "ilce", deger: yer.ilce });
-  }
-
-  if (adaylar.length === 0) {
-    return { outcome: "notUnderstood", message: VIXREX_DOGAL_GENEL_SORU };
-  }
-
-  const dogrulanan = adayAlanlariDogrula(adaylar, mevcutIl);
-  if (!dogrulanan.ok) {
-    return {
-      outcome: "needsClarification",
-      message: dogrulanan.hata,
-      ...(dogrulanan.anahtar ? { anahtar: dogrulanan.anahtar } : {}),
-    };
-  }
-
-  const satirlar = dogrulanan.kayitlar.map(
-    (k) => `Kaydettim: ${k.etiket} → ${String(k.deger ?? "")}`,
-  );
-  return {
-    outcome: "handled",
-    message: satirlar.join("\n"),
-    anahtar: dogrulanan.kayitlar[0]!.anahtar,
-    deger: dogrulanan.kayitlar[0]!.deger,
-    tumu: dogrulanan.kayitlar.map(({ anahtar, kolon, deger }) => ({
-      anahtar,
-      kolon,
-      deger,
-    })),
-  };
-}
-
 export async function cozVixrexAsistanMesaji(args: {
   metin: string;
   mevcutIl?: string;
   apiKey?: string;
   fetcher?: typeof fetch;
+  izinliAnahtarlar?: readonly string[];
 }): Promise<VixrexPipelineResult> {
   const temizMetin = args.metin.trim();
+  const izinliAnahtarlar = args.izinliAnahtarlar ?? VITRIN_IZINLI_ANAHTARLAR;
   if (!temizMetin) {
     return { outcome: "notUnderstood", message: VIXREX_DOGAL_GENEL_SORU };
   }
@@ -406,7 +353,7 @@ export async function cozVixrexAsistanMesaji(args: {
 
   const anahtar = (args.apiKey ?? geminiPrizAnahtari()).trim();
   if (!anahtar) {
-    return deterministikCokluYedekCikar(temizMetin, args.mevcutIl);
+    return { outcome: "notUnderstood", message: VIXREX_DOGAL_GENEL_SORU };
   }
 
   try {
@@ -419,12 +366,12 @@ export async function cozVixrexAsistanMesaji(args: {
     const yanit = await istemci.interactions.create(
       {
         model: geminiAsistanModeli(),
-        system_instruction: VIXREX_ASISTAN_SISTEM_TALIMATI,
+        system_instruction: vixrexAsistanSistemTalimati(izinliAnahtarlar),
         input: baglamBilgisi,
         response_format: {
           type: "text",
           mime_type: "application/json",
-          schema: VIXREX_ASISTAN_NLU_SEMASI,
+          schema: vixrexAsistanNluSemasi(izinliAnahtarlar),
         },
         store: false,
         background: false,
@@ -439,7 +386,7 @@ export async function cozVixrexAsistanMesaji(args: {
     );
     const json = jsonCiktisiniCoz(hamMetin);
     if (!json) {
-      return deterministikCokluYedekCikar(temizMetin, args.mevcutIl);
+      return { outcome: "notUnderstood", message: VIXREX_DOGAL_GENEL_SORU };
     }
 
     const durum = typeof json.durum === "string" ? json.durum : "";
@@ -462,7 +409,7 @@ export async function cozVixrexAsistanMesaji(args: {
     ];
 
     if (durum === "cozuldu" && hamAlanlar.length > 0) {
-      const dogrulanan = adayAlanlariDogrula(hamAlanlar, args.mevcutIl);
+      const dogrulanan = adayAlanlariDogrula(hamAlanlar, izinliAnahtarlar);
       if (!dogrulanan.ok) {
         return {
           outcome: "needsClarification",
@@ -491,20 +438,19 @@ export async function cozVixrexAsistanMesaji(args: {
     }
 
     if (durum === "netlestir") {
-      const temizYanit = gorunmezAsistanMetniTemizle(
-        json.yanit,
-        VIXREX_DOGAL_GENEL_SORU,
-        izinliKelimeler,
-      );
       return {
         outcome: "needsClarification",
-        message: temizYanit,
+        message: gorunmezAsistanMetniTemizle(
+          json.yanit,
+          VIXREX_DOGAL_GENEL_SORU,
+          izinliKelimeler,
+        ),
       };
     }
 
-    return deterministikCokluYedekCikar(temizMetin, args.mevcutIl);
+    return { outcome: "notUnderstood", message: VIXREX_DOGAL_GENEL_SORU };
   } catch (hata) {
     console.error("[vixrexAsistanPriz] model hatasi:", maskeliAsistanHatasi(hata));
-    return deterministikCokluYedekCikar(temizMetin, args.mevcutIl);
+    return { outcome: "notUnderstood", message: VIXREX_DOGAL_GENEL_SORU };
   }
 }

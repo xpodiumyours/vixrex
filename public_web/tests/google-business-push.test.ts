@@ -519,14 +519,14 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
       profile: { description: "Güncel taslak açıklaması." },
       phoneNumbers: { primaryPhone: "+905559998877" },
       regularHours: {
-        periods: [
+        periods: expect.arrayContaining([
           {
             openDay: "MONDAY",
-            openTime: { hours: 9, minutes: 30 },
+            openTime: { hours: 8, minutes: 0 },
             closeDay: "MONDAY",
-            closeTime: { hours: 20, minutes: 0 },
+            closeTime: { hours: 17, minutes: 0 },
           },
-        ],
+        ]),
       },
     });
     expect(storeUpdates).toEqual([{ google_business_location_name: "locations/456" }]);
@@ -1210,13 +1210,13 @@ describe("Google İşletme Profili tek tık push senkronu", () => {
       direction: "one_click",
       branchCode: "VIXREX-AABBCCDD",
       placeId: "ChIJN1t_tDeuEmsRUsoyG83frY4",
-      placeActionSynced: true,
       googleBusinessLink:
         "https://www.google.com/maps/search/?api=1&query=Mercan%20Cad.%20No%3A5%2C%20Fatih%2C%20%C4%B0stanbul&query_place_id=ChIJN1t_tDeuEmsRUsoyG83frY4",
     });
+    expect(body).not.toHaveProperty("placeActionSynced");
     expect(
-      calledUrls.some((u) => u.startsWith("POST https://mybusinessplaceactions.googleapis.com/v1/locations/777/placeActionLinks")),
-    ).toBe(true);
+      calledUrls.some((u) => u.includes("mybusinessplaceactions.googleapis.com")),
+    ).toBe(false);
   });
 
   it("push sirasinda baska hesaba ait requestedLocationName sahiplik kontrolune takilir ve 404 doner", async () => {

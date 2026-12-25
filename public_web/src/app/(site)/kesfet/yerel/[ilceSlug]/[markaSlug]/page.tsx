@@ -346,6 +346,9 @@ export default async function YerelMarkaPage({ params }: Props) {
           const temizIlce = guvenliKural32Konum(oge.vitrin.district_name, veri.ilceAdi);
           const temizIl = guvenliKural32Konum(oge.vitrin.province_name, veri.ilAdi);
           const temizVitrinAdi = guvenliKural32Metin(oge.vitrin.name, "Mağaza");
+          const magazaUrl = buildSiteUrl(`/v/${oge.vitrin.slug}`);
+          const magazaId = `${magazaUrl}#store`;
+          const stokta = urunStoktaMi(oge.urun);
 
           return {
             "@type": "ListItem",
@@ -366,15 +369,18 @@ export default async function YerelMarkaPage({ params }: Props) {
                 ? {
                     offers: {
                       "@type": "Offer",
+                      url: urunUrl,
                       priceCurrency: oge.urun.currency?.trim() || "TRY",
                       price: String(fiyat),
-                      availability: urunStoktaMi(oge.urun)
-                        ? "https://schema.org/InStock"
+                      availability: stokta
+                        ? "https://schema.org/InStoreOnly"
                         : "https://schema.org/OutOfStock",
+                      seller: { "@id": magazaId },
                       availableAtOrFrom: {
                         "@type": "Store",
+                        "@id": magazaId,
                         name: temizVitrinAdi,
-                        url: buildSiteUrl(`/v/${oge.vitrin.slug}`),
+                        url: magazaUrl,
                         ...(temizAdres
                           ? {
                               address: {

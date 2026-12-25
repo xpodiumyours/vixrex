@@ -22,7 +22,6 @@ export interface ProductServiceMetadata {
   priceMode?: ProductPriceMode;
   durationMinutes?: number;
   serviceLocation?: ProductServiceLocation;
-  appointmentRequired?: boolean;
   included?: string[];
 }
 
@@ -147,9 +146,6 @@ export function normalizeProductMetadata(value: unknown): ProductMetadata {
     }
     if (service.serviceLocation === "business" || service.serviceLocation === "customer" || service.serviceLocation === "remote") {
       normalized.serviceLocation = service.serviceLocation;
-    }
-    if (typeof service.appointmentRequired === "boolean") {
-      normalized.appointmentRequired = service.appointmentRequired;
     }
     normalized.included = cleanStringArray(service.included);
     if (Object.values(normalized).some((entry) => entry !== undefined)) result.service = normalized;

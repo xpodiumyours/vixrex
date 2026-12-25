@@ -16,6 +16,7 @@ const PUBLIC_STORE_SYSTEM_COLUMNS = [
   "review_count",
   "latitude",
   "longitude",
+  "created_at",
 ] as const;
 
 export const PUBLIC_STORE_SELECT = [

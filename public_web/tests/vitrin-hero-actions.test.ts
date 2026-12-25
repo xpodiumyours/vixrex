@@ -20,23 +20,6 @@ describe("heroActions - perakende mağaza aksiyonları", () => {
     expect(whatsapp?.href).not.toContain("randevu");
   });
 
-  it("bookingUrl verilse bile Randevu Al butonu üretilmez", () => {
-    const butonlar = heroActions(kuafor, {
-      ...doluVeri,
-      bookingUrl: "/v/kuafor-ayse/randevu",
-    });
-    expect(butonlar.some((b) => b.anahtar === "randevu")).toBe(false);
-    expect(butonlar.some((b) => b.etiket === "Randevu Al")).toBe(false);
-  });
-
-  it("ürün kategorisinde de bookingUrl buton üretmez", () => {
-    const butonlar = heroActions(giyim, {
-      ...doluVeri,
-      bookingUrl: "/v/edefter-butik/randevu",
-    });
-    expect(butonlar.some((b) => b.anahtar === "randevu")).toBe(false);
-  });
-
   it("giyim profilinde WhatsApp ve Yol Tarifi çıkar, Web Sitesi çıkmaz", () => {
     const butonlar = heroActions(giyim, doluVeri);
     const whatsapp = butonlar.find((b) => b.anahtar === "whatsapp");
@@ -79,7 +62,7 @@ describe("heroActions - perakende mağaza aksiyonları", () => {
 
   it("19 kategorinin hiçbirinde randevu butonu üretilmez", () => {
     for (const p of PROFILES) {
-      const butonlar = heroActions(p, { ...doluVeri, bookingUrl: `/v/test-${p.id}/randevu` });
+      const butonlar = heroActions(p, doluVeri);
       expect(butonlar.some((b) => b.anahtar === "randevu"), p.id).toBe(false);
       expect(butonlar.some((b) => b.etiket.toLowerCase().includes("randevu")), p.id).toBe(false);
     }

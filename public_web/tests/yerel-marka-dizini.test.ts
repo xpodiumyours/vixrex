@@ -25,16 +25,44 @@ type QueryBuilder = {
   select: ReturnType<typeof vi.fn>;
   eq: ReturnType<typeof vi.fn>;
   in: ReturnType<typeof vi.fn>;
+  range: ReturnType<typeof vi.fn>;
   then: PromiseLike<QueryResult>["then"];
 };
 
 function createQueryBuilder(result: QueryResult): QueryBuilder {
+  let sliceRange: [number, number] | null = null;
+  let inFilter: { column: string; values: unknown[] } | null = null;
   const builder = {} as QueryBuilder;
-  builder.select = vi.fn(() => builder);
+  builder.select = vi.fn(() => {
+    sliceRange = null;
+    inFilter = null;
+    return builder;
+  });
   builder.eq = vi.fn(() => builder);
-  builder.in = vi.fn(() => builder);
-  builder.then = (onFulfilled, onRejected) =>
-    Promise.resolve(result).then(onFulfilled, onRejected);
+  builder.in = vi.fn((column: string, values: unknown[]) => {
+    inFilter = { column, values };
+    return builder;
+  });
+  builder.range = vi.fn((from: number, to: number) => {
+    sliceRange = [from, to];
+    return builder;
+  });
+  builder.then = (onFulfilled, onRejected) => {
+    let rows = Array.isArray(result.data) ? result.data : [];
+    if (inFilter) {
+      const { column, values } = inFilter;
+      rows = rows.filter((row) =>
+        values.includes((row as Record<string, unknown>)[column]),
+      );
+    }
+    const pagedData = sliceRange
+      ? rows.slice(sliceRange[0], sliceRange[1] + 1)
+      : rows;
+    return Promise.resolve({ ...result, data: pagedData }).then(
+      onFulfilled,
+      onRejected,
+    );
+  };
   return builder;
 }
 
@@ -208,5 +236,46 @@ describe("yerel marka dizini", () => {
     const sonuc = await getAktifYerelMarkaBaglantilari();
 
     expect(sonuc).toEqual([]);
+  });
+
+  it("1000+ ürün ve 200+ mağaza olduğunda sayfaliOku ile parçalayarak tüm markaları toplar", async () => {
+    const stores = Array.from({ length: 205 }, (_, i) => ({
+      id: `store-${i + 1}`,
+      slug: `magaza-${i + 1}`,
+      name: `Mağaza ${i + 1}`,
+      district_name: "Kadıköy",
+      is_demo: false,
+    }));
+    const products = Array.from({ length: 1005 }, (_, i) => ({
+      id: `p-${i + 1}`,
+      store_id: `store-${(i % 205) + 1}`,
+      slug: `bosch-urun-${i + 1}`,
+      name: `Bosch Ürün ${i + 1}`,
+      brand: "Bosch",
+      source_type: "invoice",
+      fatura_kanit: { ok: true },
+    }));
+
+    const storeBuilder = createQueryBuilder({ data: stores, error: null });
+    const productBuilder = createQueryBuilder({ data: products, error: null });
+
+    mocks.from.mockImplementation((table: string) =>
+      table === "stores" ? storeBuilder : productBuilder,
+    );
+
+    const sonuc = await getAktifYerelMarkaBaglantilari();
+
+    expect(productBuilder.in).toHaveBeenCalledTimes(2);
+    expect(productBuilder.range).toHaveBeenCalledWith(0, 999);
+    expect(sonuc).toEqual([
+      {
+        ilceAdi: "Kadıköy",
+        ilceSlug: "kadikoy",
+        markaAdi: "Bosch",
+        markaSlug: "bosch",
+        href: "/kesfet/yerel/kadikoy/bosch",
+        urunSayisi: 1005,
+      },
+    ]);
   });
 });

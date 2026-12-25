@@ -45,6 +45,7 @@ interface ProductQuickViewProps {
   storeSlug: string;
   productSlug: string;
   commerceEnabled?: boolean;
+  cartEnabled?: boolean;
   whatsappBaseUrl?: string | null;
   storeLocationText?: string | null;
   storeDistrictName?: string | null;
@@ -86,6 +87,7 @@ export default function ProductQuickView({
   storeSlug,
   productSlug,
   commerceEnabled = true,
+  cartEnabled = true,
   whatsappBaseUrl = null,
   storeLocationText = null,
   storeDistrictName = null,
@@ -263,7 +265,6 @@ export default function ProductQuickView({
       : null;
   const miktarBilgisi = isService ? null : birimFiyatBilgisi(product.metadata, fiyatTutar);
   const rozet = String(product.badgeTag || "").trim() || null;
-  const fulfillmentRegion = String(product.fulfillmentRegion || "").trim();
   const storeLocationLabelText =
     productLocationLabel({
       neighborhoodName: storeNeighborhoodName,
@@ -454,7 +455,6 @@ export default function ProductQuickView({
               stockQuantity={selectedStockQuantity}
               facts={quickFacts}
               manufacturerSource={metadata.manufacturerSource}
-              fulfillmentRegion={fulfillmentRegion}
               storeLocationLabel={storeLocationLabelText}
               storeAddress={storeLocationText}
               storeMapUrl={storeDirectionsUrl}
@@ -480,14 +480,16 @@ export default function ProductQuickView({
             requiresVariantSelection={requiresVariantSelection}
             variantSelectionPrompt={variantPromptText}
             onRequireVariantSelection={triggerVariantSelectionWarning}
-            cartEnabled={!isService && !tukendi}
+            cartEnabled={!isService && !tukendi && cartEnabled}
             enabled={commerceEnabled}
             cartDisabledReason={
               isService
                 ? "Hizmetler rafta ayırtma sepetine eklenmez; WhatsApp üzerinden bilgi alabilirsin."
-                : tukendi
-                  ? "Bu seçenek şu anda stokta görünmüyor."
-                  : ""
+                : !cartEnabled
+                  ? "Bu mağaza şu anda rafta ayırtmaya kapalı."
+                  : tukendi
+                    ? "Bu seçenek şu anda stokta görünmüyor."
+                    : ""
             }
             whatsappUrl={whatsappUrl}
             whatsappLabel="Mağazaya WhatsApp ile sor"

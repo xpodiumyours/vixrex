@@ -246,7 +246,7 @@ export default async function OwnerStorePage(props: PageProps) {
       ? await loadOwnerFlowStateForStore(params.slug, ownerSession?.storeId ?? null)
       : null;
 
-  const { store, bookingSettings, categories } = data;
+  const { store, categories } = data;
   const isOwner = Boolean(ownerSession && draft?.store_id === ownerSession.storeId);
   let visibleProducts = data.visibleProducts;
 
@@ -296,11 +296,11 @@ export default async function OwnerStorePage(props: PageProps) {
 
   const model = await buildVitrinRenderModel({
     store,
-    bookingSettings: bookingSettings as Record<string, unknown> | null,
     articles: data.articles,
     visibleProducts,
     categories,
     ownerTemplatePreview,
+    pasifKartvizit: data.pasifKartvizit,
   });
 
   return (
@@ -342,7 +342,6 @@ export default async function OwnerStorePage(props: PageProps) {
       {isOwnerMode ? (
         <OwnerWorkspaceShell
           {...model.sharedStoreProps}
-          bookingSettings={bookingSettings as Record<string, unknown> | null}
           isPublished={storeIsPublished}
           taslakUrunSayisi={taslakUrunSayisi}
           faturaKurulumModu={faturaKurulumModu}

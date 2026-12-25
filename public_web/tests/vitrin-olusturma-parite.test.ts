@@ -27,6 +27,7 @@ import { POST } from "@/app/api/create-store/route";
 const TAM_YUK = {
   name: "Test Market",
   kategori: "MARKET",
+  shelf_image_url: "https://cdn.example.com/kapak.jpg",
   whatsapp: "905551234567",
   address: "Test Sokak No:1",
   province_name: "İstanbul",

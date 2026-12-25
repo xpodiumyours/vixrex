@@ -17,9 +17,6 @@ import {
 } from "@/lib/landingAsistanAkisi";
 import { vixRexMesajlari, hizliSecenekEtiketi } from "@/lib/vixrexMesajlari";
 import { validateField } from "@/lib/vitrinFieldValidation";
-import { PROFILES } from "@/lib/vitrinProfile";
-import { AKTIF_BUSINESS_CATEGORIES } from "@/lib/businessCategories";
-import { resolveBusinessCategory, kategoriUrlParcasi } from "@/lib/businessCategories";
 import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
 
 /**
@@ -35,68 +32,17 @@ const HATA_TEKRAR_DENE = "Bir hata oluştu. Lütfen tekrar dene.";
 const HATA_GPS_DESTEKLEMIYOR = "Bu tarayıcı GPS konumunu desteklemiyor; adresi elle yazabilirsin.";
 const HATA_KONUM_IZNI = "Konum izni alınamadı; il, ilçe ve adresi elle yazabilirsin.";
 const HATA_YASAL_ONAY = "Yayın için yasal onayları işaretlemeniz gerekiyor.";
-/**
- * "Hazır vitrin bul" niyet sorusu — Tek Asistan planı Faz C1 (2026-09-02).
- * Akış 1 paritesi (2026-09-03) ile katalogda: shared/vixrex_mesajlar.json
- * `niyet_*` anahtarları. Flutter aynı anahtarları okuyor
- * (lib/config/vixrex_mesajlar.g.dart) — iki yüzey tek kaynaktan konuşur.
- * Sabit adları korunur (tek-konusma-koprusu bekçisi NIYET_KATEGORI_SORUSU
- * adını arar).
- */
-const NIYET_KATEGORI_SORUSU = vixRexMesajlari.niyet_kategori_baslik;
-const NIYET_KATEGORI_ACIKLAMA = vixRexMesajlari.niyet_kategori_aciklama;
 import { addressHataMesaji } from "@/lib/addressValidator";
 import { gpsAdresiniCoz } from "@/lib/konumCozumleme";
 import { supabase } from "@/lib/supabase";
 import { GOOGLE_ONE_CLICK_MERCHANT_SCOPES } from "@/lib/googleBusinessProfileSync";
-import {
-  appendRawSharedAssistantMessage,
-  ensureAnonymousSession,
-  ensureSharedAssistantConversation,
-} from "@/lib/assistantConversation";
-
-/**
- * Tek konuşma köprüsü (UI/UX cilası devamı, 2026-09-02) — landing'deki
- * niyet sorusu artık `assistant_conversations`'a da yazılıyor. Kullanıcı
- * salt "Sıfırdan Oluştur"/"Bakınıyorum" derse (ya da hiçbir şeye
- * dokunmazsa) oturum açılmaz — yalnız "Hazır Vitrin Seç" akışı (Keşfet'e
- * yönlendiren, gerçek bir niyet taşıyan tek dal) köprüyü kurar. Hata
- * sessizce yutulur: DB yazımı başarısız olsa da yönlendirme engellenmez.
- */
-async function niyetSohbetiKaydet(
-  mesajlar: Array<{ role: "assistant" | "user"; text: string; messageKey?: string }>,
-) {
-  try {
-    const oturumVar = await ensureAnonymousSession();
-    if (!oturumVar) return;
-    const conversationId = await ensureSharedAssistantConversation();
-    if (!conversationId) return;
-    for (const mesaj of mesajlar) {
-      await appendRawSharedAssistantMessage(
-        conversationId,
-        mesaj.role,
-        mesaj.text,
-        mesaj.messageKey ?? null,
-      );
-    }
-  } catch {
-    // Konuşma köprüsü opsiyonel bir zenginleştirme — akışı hiç bloklamaz.
-  }
-}
-
-/**
- * Panelin (OwnerAssistantPanel) landing'de yazılan bu mesajı bulup serbest
- * metin çıkarımını (serbestMetinCikarim.ts) üstünde çalıştırabilmesi için
- * sabit bir işaret — bkz. OwnerAssistantPanel.tsx'teki
- * "landingNiyetSerbestMetniIsle" efekti.
- */
-const NIYET_SERBEST_METIN_ANAHTARI = "niyet_serbest_metin";
+import { ensureAnonymousSession } from "@/lib/assistantConversation";
 
 /**
  * Ana sayfadaki Vixrex Asistan — telefon mockup'ının içinde çalışır.
  *
  * Flutter'daki VixRexOnboardingChatScreen ile birebir aynı akış:
- *   welcome → name → category → whatsapp → location → legal → publish → done
+ *   welcome → name → whatsapp → location → legal → publish → done
  *
  * Legal ve publish adımları demo kipinden çıkar —真正 hesap oluşturma ve
  * vitrin publish işlemi yapılır.
@@ -117,15 +63,6 @@ export function LandingAsistanSohbeti({
   const router = useRouter();
   const tasinanIsletmeAdi = initialName.trim();
   const [adim, setAdim] = useState(tasinanIsletmeAdi ? 1 : taslakSlug ? 0 : -1); // -1: karşılama
-  // Faz C1 (Tek Asistan planı): "Hazır Vitrin Seç" artık direkt /kesfet'e
-  // atlamıyor, önce hangi işe uygun vitrin aradığını soruyor.
-  const [niyetKategoriSoruluyor, setNiyetKategoriSoruluyor] = useState(false);
-  // Serbest niyet anlatımı (2026-09-02) — "esnaf sohbetten aldığımız
-  // bilgiyle vitrini doldursun" isteği: kategori kutucuklarına ek,
-  // opsiyonel bir serbest metin. Yazılırsa NIYET_SERBEST_METIN_ANAHTARI
-  // ile konuşmaya işaretlenir; panel (OwnerAssistantPanel) vitrin
-  // kiralanınca bunu bulup serbestMetinCikarim.ts ile otomatik dolduruyor.
-  const [niyetSerbestMetin, setNiyetSerbestMetin] = useState("");
   const [girdi, setGirdi] = useState("");
   const [cevaplar, setCevaplar] = useState<AsistanCevaplari>(() => {
     if (!tasinanIsletmeAdi) return {};
@@ -374,7 +311,6 @@ export function LandingAsistanSohbeti({
       if (taslakSlug) {
         const alanlar: Array<[string, unknown]> = [
           ["isletmeAdi", yayinCevaplari.name],
-          ["kategori", yayinCevaplari.kategori],
           ["whatsapp", yayinCevaplari.whatsapp],
           ["adres", yayinCevaplari.address],
           ["il", yayinCevaplari.province_name],
@@ -525,13 +461,11 @@ export function LandingAsistanSohbeti({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {(adim !== -1 || niyetKategoriSoruluyor) ? (
+          {adim !== -1 ? (
             <button
               type="button"
               onClick={() => {
                 setAdim(-1);
-                setNiyetKategoriSoruluyor(false);
-                setNiyetSerbestMetin("");
                 setGirdi("");
                 setHata("");
                 setCevaplar({});
@@ -607,7 +541,7 @@ export function LandingAsistanSohbeti({
             </div>
           </div>
         ) : null}
-        {adim === -1 && !niyetKategoriSoruluyor ? (
+        {adim === -1 ? (
           <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center py-4 text-center">
             <p className="sr-only">Hızlı Seçenekler</p>
             <div className="mb-3">
@@ -620,30 +554,6 @@ export function LandingAsistanSohbeti({
               {ASISTAN_SAHNE_METINLERI.sahneAciklama}
             </p>
             <div className="mt-5 w-full space-y-2.5 text-left">
-              <button
-                type="button"
-                onClick={() => {
-                  setNiyetKategoriSoruluyor(true);
-                  void niyetSohbetiKaydet([
-                    {
-                      role: "user",
-                      text: hizliSecenekEtiketi("hazir_vitrin_sec"),
-                    },
-                    { role: "assistant", text: `${NIYET_KATEGORI_SORUSU} ${NIYET_KATEGORI_ACIKLAMA}` },
-                  ]);
-                }}
-                className="flex w-full items-center justify-between gap-3 rounded-xl border border-sky-400/30 bg-white/[0.04] px-3.5 py-3 text-left shadow-sm backdrop-blur-sm transition hover:border-sky-400/60 hover:bg-white/[0.08]"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-white">
-                    {hizliSecenekEtiketi("hazir_vitrin_sec")}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    {ASISTAN_SAHNE_METINLERI.hazirVitrinAciklama}
-                  </p>
-                </div>
-                <span className="shrink-0 text-sm font-bold text-sky-400" aria-hidden="true">→</span>
-              </button>
               <button
                 type="button"
                 onClick={() => { void ensureAnonymousSession(); setGirdi(""); setAdim(0); }}
@@ -699,13 +609,6 @@ export function LandingAsistanSohbeti({
               <p className="mt-1 text-lp-text-alt">{ASISTAN_KARSILAMA.aciklama}</p>
             </Balon>
 
-            {niyetKategoriSoruluyor ? (
-              <Balon genis={genisEkran}>
-                <p className="font-bold">{NIYET_KATEGORI_SORUSU}</p>
-                <p className="mt-1 text-lp-text-alt">{NIYET_KATEGORI_ACIKLAMA}</p>
-              </Balon>
-            ) : null}
-
             {ASISTAN_ADIMLARI.slice(0, Math.max(adim, 0)).map((gecmis) => (
               <div key={gecmis.alan} className="space-y-3 opacity-60">
                 <Balon gecmis genis={genisEkran}>
@@ -747,71 +650,7 @@ export function LandingAsistanSohbeti({
       <div className="w-full border-t border-white/10 bg-gradient-to-b from-[#0b1324]/95 to-[#060b16]/98 p-3 backdrop-blur-md">
         <div className={genisEkran ? "mx-auto w-full max-w-2xl" : ""}>
         {/* Karşılama — hızlı seçenekler tek katalogdan (PR2-C6) */}
-        {adim === -1 && niyetKategoriSoruluyor ? (
-          /* Faz C1 (Tek Asistan planı): "Hazır Vitrin Seç" niyet sorusu —
-           * kategori seçilince doğrudan filtreli Keşfet'e gider (Faz B'nin
-           * ?kategori= kablosunu kullanır). Burada henüz hesap/kiralama
-           * yok. Tek konuşma köprüsü (2026-09-02, bkz. niyetSohbetiKaydet)
-           * seçimi/anlatılanı assistant_conversations'a da yazıyor —
-           * serbest metin alanı yazılırsa (NIYET_SERBEST_METIN_ANAHTARI
-           * ile işaretli) panel kiralama sonrası bunu bulup
-           * serbestMetinCikarim.ts ile otomatik dolduruyor. */
-          <div className="space-y-2">
-            <KategoriGrid
-              secenekler={PROFILES.filter((p) => AKTIF_BUSINESS_CATEGORIES.some((a) => a.id === p.id)).map((p) => p.label)}
-              secilen=""
-              onSelect={(deger) => {
-                const kategori = resolveBusinessCategory(deger);
-                const hedef = kategori
-                  ? `/kesfet?kategori=${encodeURIComponent(kategoriUrlParcasi(kategori.id))}`
-                  : "/kesfet";
-                void niyetSohbetiKaydet([
-                  { role: "user", text: deger },
-                  { role: "assistant", text: `${deger} işletmesine uygun hazır vitrinleri buldum.` },
-                ]);
-                router.push(hedef);
-              }}
-            />
-            <p className="text-center text-[10px] font-bold text-lp-muted">veya</p>
-            <textarea
-              value={niyetSerbestMetin}
-              onChange={(e) => setNiyetSerbestMetin(e.target.value)}
-              placeholder={vixRexMesajlari.niyet_serbest_yertutucu}
-              rows={2}
-              className="w-full rounded-xl border border-lp-border bg-lp-surface px-3 py-2.5 text-[12px] font-medium text-lp-text outline-none placeholder:text-lp-muted"
-            />
-            {niyetSerbestMetin.trim().length > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const metin = niyetSerbestMetin.trim();
-                  const kategori = resolveBusinessCategory(metin);
-                  const hedef = kategori
-                    ? `/kesfet?kategori=${encodeURIComponent(kategoriUrlParcasi(kategori.id))}`
-                    : "/kesfet";
-                  void niyetSohbetiKaydet([
-                    { role: "user", text: metin, messageKey: NIYET_SERBEST_METIN_ANAHTARI },
-                    {
-                      role: "assistant",
-                      text: vixRexMesajlari.niyet_ack,
-                    },
-                  ]);
-                  router.push(hedef);
-                }}
-                className="w-full rounded-xl bg-lp-primary px-3 py-2.5 text-[12px] font-black text-lp-on-primary"
-              >
-                {vixRexMesajlari.niyet_anlat_buton}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setNiyetKategoriSoruluyor(false)}
-              className="w-full text-center text-[11px] font-bold text-lp-muted hover:text-lp-text"
-            >
-              {vixRexMesajlari.niyet_geri_buton}
-            </button>
-          </div>
-        ) : adim === -1 ? (
+        {adim === -1 ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -980,36 +819,27 @@ export function LandingAsistanSohbeti({
             </button>
           </div>
         ) : aktif ? (
-          /* Metin/Seçim girdisi */
           <form
             onSubmit={(e) => {
               e.preventDefault();
               ilerle(girdi);
             }}
-            className={aktif.girdi === "secim" ? "flex flex-col gap-2" : "flex gap-2"}
+            className="flex gap-2"
           >
             <label className="sr-only" htmlFor={`asistan-${aktif.alan}`}>
               {aktif.baslik}
             </label>
-            {aktif.girdi === "secim" ? (
-              <KategoriGrid secenekler={aktif.secenekler} secilen={girdi} onSelect={(v) => { setGirdi(v); ilerle(v); }} />
-            ) : (
-              <input
-                id={`asistan-${aktif.alan}`}
-                ref={inputRef}
-                value={girdi}
-                onChange={(e) => setGirdi(e.target.value)}
-                placeholder={aktif.yerTutucu}
-                className="flex h-11 min-w-0 flex-1 rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 text-xs font-medium text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.4)] outline-none backdrop-blur-md transition placeholder:text-slate-400/70 focus:border-sky-400/50 focus:ring-2 focus:ring-sky-400/20"
-              />
-            )}
+            <input
+              id={`asistan-${aktif.alan}`}
+              ref={inputRef}
+              value={girdi}
+              onChange={(e) => setGirdi(e.target.value)}
+              placeholder={aktif.yerTutucu}
+              className="flex h-11 min-w-0 flex-1 rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 text-xs font-medium text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.06),0_4px_16px_rgba(0,0,0,0.4)] outline-none backdrop-blur-md transition placeholder:text-slate-400/70 focus:border-sky-400/50 focus:ring-2 focus:ring-sky-400/20"
+            />
             <button
               type="submit"
-              className={
-                aktif.girdi === "secim"
-                  ? "flex h-[46px] w-full items-center justify-center rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 px-3.5 text-[11px] font-black text-white shadow-[0_0_12px_rgba(56,189,248,0.35)] transition-all hover:scale-105 active:scale-95 disabled:scale-100 disabled:opacity-30 disabled:shadow-none"
-                  : "flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 px-3.5 text-[11px] font-black text-white shadow-[0_0_12px_rgba(56,189,248,0.35)] transition-all hover:scale-105 active:scale-95 disabled:scale-100 disabled:opacity-30 disabled:shadow-none"
-              }
+              className="flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 px-3.5 text-[11px] font-black text-white shadow-[0_0_12px_rgba(56,189,248,0.35)] transition-all hover:scale-105 active:scale-95 disabled:scale-100 disabled:opacity-30 disabled:shadow-none"
               disabled={!girdi.trim()}
             >
               {aktif.dugme}
@@ -1080,97 +910,6 @@ function Balon({ children, gecmis = false, genis = false }: { children: React.Re
       <div className={`rounded-2xl rounded-tl-xs border px-3.5 py-2.5 text-xs leading-relaxed text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_4px_16px_rgba(0,0,0,0.3)] ${genis ? "max-w-[88%] sm:max-w-[540px] lg:max-w-[620px]" : "max-w-[260px]"} ${gecmis ? "border-white/10 bg-[#0C1426]/70" : "border-sky-400/20 bg-[linear-gradient(180deg,rgba(15,31,54,0.92)_0%,rgba(10,21,38,0.96)_100%)]"}`}>
         {children}
       </div>
-    </div>
-  );
-}
-
-/**
- * Kategori ızgarası — Flutter'daki KategoriSecici widget'ının birebir karşılığı.
- * 2 sütunlu grid, her hücrede ikon + label.
- *
- * Presentation label tercümanı: shared JSON kısa label kullanır
- * ("Danışmanlık"), Flutter Web uzun label kullanır ("Hizmet & Danışmanlık").
- * Kullanıcıya gösterilen metin Flutter Web ile aynı olmalı.
- * Veri olarak kısa label (shared JSON) gönderilir — canonical key korunur.
- */
-const FLUTTER_WEB_LABEL: Record<string, string> = {
-  "Danışmanlık": "Hizmet & Danışmanlık",
-  "Eğitim": "Eğitim & Ders",
-  "Ev Temizlik": "Ev & Temizlik",
-  "Spor / Fitness": "Spor & Fitness",
-  "Pet / Veteriner": "Pet Shop & Veteriner",
-  "Sağlık / Yaşam": "Sağlık & Yaşam",
-  "Oto / Araç": "Oto & Araç Hizmetleri",
-};
-
-/** Shared JSON label → Flutter Web presentation label */
-function gosterimLabeli(sharedLabel: string): string {
-  return FLUTTER_WEB_LABEL[sharedLabel] ?? sharedLabel;
-}
-
-/** Flutter Web presentation label → shared JSON label (seçim sonrası veri için) */
-function veriLabeli(gosterim: string): string {
-  for (const [kisa, uzun] of Object.entries(FLUTTER_WEB_LABEL)) {
-    if (uzun === gosterim) return kisa;
-  }
-  return gosterim;
-}
-
-const KATEGORI_SIMGELERI: Record<string, string> = {
-  "Giyim": "👕",
-  "Butik": "🛍️",
-  "Gıda": "🍎",
-  "Fırın": "🍞",
-  "Kozmetik": "💄",
-  "Dekorasyon": "🪴",
-  "Elektronik": "📱",
-  "Kırtasiye": "📚",
-  "Kafe / Lokanta": "☕",
-  "Teknik Servis": "🔧",
-  "Hizmet & Danışmanlık": "💼",
-  "Eğitim & Ders": "🎓",
-  "Ev & Temizlik": "🧹",
-  "Spor & Fitness": "🏋️",
-  "Pet Shop & Veteriner": "🐾",
-  "Sağlık & Yaşam": "🏥",
-  "Oto & Araç Hizmetleri": "🚗",
-  "Diğer": "🏪",
-};
-
-function KategoriGrid({
-  secenekler,
-  secilen,
-  onSelect,
-}: {
-  secenekler: readonly string[];
-  secilen: string;
-  onSelect: (deger: string) => void;
-}) {
-  return (
-    <div className="relative max-h-[272px] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <p className="mb-2 text-center text-[11px] font-bold text-lp-muted">İşini seç</p>
-      <div className="grid grid-cols-2 gap-2">
-        {secenekler.map((secenek) => {
-          const gorunen = gosterimLabeli(secenek);
-          return (
-            <button
-              key={secenek}
-              type="button"
-              onClick={() => onSelect(veriLabeli(gorunen))}
-              className={`flex aspect-[2.35] flex-col items-center justify-center gap-1 rounded-xl border px-2 text-[12px] font-bold transition-all ${
-                secilen === veriLabeli(gorunen)
-                  ? "border-lp-primary bg-lp-primary/10 text-lp-text"
-                  : "border-lp-border bg-lp-surface text-lp-text hover:border-lp-primary/50"
-              }`}
-            >
-              <span className="text-[18px]">{KATEGORI_SIMGELERI[gorunen] ?? "🏪"}</span>
-              <span className="text-center text-[11px] leading-tight">{gorunen}</span>
-            </button>
-          );
-        })}
-      </div>
-      {/* Solma efekti — Flutter'daki ShaderMask ile aynı */}
-      <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-lp-bg-editor to-transparent" />
     </div>
   );
 }

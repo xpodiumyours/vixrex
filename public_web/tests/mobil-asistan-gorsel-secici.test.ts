@@ -213,7 +213,7 @@ describe("mobil asistan hazır görsel seçici davranışı", () => {
   it("ImagePickerPanel ve FieldInputArea kapalı, 2 sütun yatay ve 3 sütun kare galeri düzenlerini doğru çizer", () => {
     const baseFieldProps = {
       compact: true,
-      isPublished: false,
+      isPublished: true,
       giris: "",
       girisRef: { current: null },
       kaydediliyor: false,
@@ -238,6 +238,17 @@ describe("mobil asistan hazır görsel seçici davranışı", () => {
     );
     expect(kapaliHtml).toContain("Hazır görsellerden seç");
     expect(kapaliHtml).not.toContain("data-vixrex-image-picker-card");
+
+    const taslakHtml = renderToStaticMarkup(
+      createElement(FieldInputArea, {
+        ...baseFieldProps,
+        isPublished: false,
+        seciliAlan: FIELD_BY_KEY.get("kapakGorseli") ?? null,
+        hazirGorseller: [],
+      }),
+    );
+    expect(taslakHtml).not.toContain("Hazır görsellerden seç");
+    expect(taslakHtml).toContain("Cihazından Fotoğraf Yükle");
 
     for (const anahtar of ["kapakGorseli", "hakkindaGorsel"] as const) {
       const acikHtml = renderToStaticMarkup(
@@ -270,6 +281,27 @@ describe("mobil asistan hazır görsel seçici davranışı", () => {
     expect(logoHtml).toContain('data-vixrex-gallery-grid="3-col"');
     expect(logoHtml).toContain("aspect-square");
     expect(logoHtml).not.toContain("aspect-[16/10]");
+  });
+
+  it("yayınlanmamış kurulumda kategori görseli getirmez ve kendi fotoğraf yüklemesini korur", async () => {
+    const fetcher = vi.fn();
+    const mesajEkle = vi.fn();
+    await hazirGorselleriYukle({
+      durum: { istekNo: 0, abortController: null },
+      seciliAlan: FIELD_BY_KEY.get("kapakGorseli") ?? null,
+      mevcutHazirGorseller: [],
+      yerelTaslak: { kategori: "Giyim" },
+      mesajEkle,
+      setHazirGorselPaketi: vi.fn(),
+      setHazirYuklenenAlan: vi.fn(),
+      fetcher: fetcher as unknown as typeof fetch,
+      isPublished: false,
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(mesajEkle).toHaveBeenCalledWith(
+      "asistan",
+      "Yayın kurulumu sırasında yalnız cihazından kendi kapak fotoğrafını yükleyebilirsin.",
+    );
   });
 
   it("istek yoldayken hazirGorselleriIptalEt çağrılırsa gecikmeli fetch çözülse bile galeri tekrar açılmaz", async () => {
@@ -478,7 +510,7 @@ describe("mobil asistan hazır görsel seçici davranışı", () => {
 
     const tree = FieldInputArea({
       compact: true,
-      isPublished: false,
+      isPublished: true,
       seciliAlan: FIELD_BY_KEY.get("kapakGorseli") ?? null,
       giris: "",
       girisRef: { current: null },

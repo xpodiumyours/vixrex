@@ -214,15 +214,17 @@ export function FieldInputArea({
             </label>
             {trailing}
           </div>
-          <ImagePickerPanel
-            hazirGorseller={hazirGorseller}
-            hazirYukleniyor={hazirYukleniyor}
-            kaydediliyor={kaydediliyor}
-            hazirGorselleriAc={hazirGorselleriAc}
-            hazirGorselSec={hazirGorselSec}
-            alanAnahtari={seciliAlan?.anahtar}
-            hazirGorselleriKapat={hazirGorselleriKapat}
-          />
+          {isPublished ? (
+            <ImagePickerPanel
+              hazirGorseller={hazirGorseller}
+              hazirYukleniyor={hazirYukleniyor}
+              kaydediliyor={kaydediliyor}
+              hazirGorselleriAc={hazirGorselleriAc}
+              hazirGorselSec={hazirGorselSec}
+              alanAnahtari={seciliAlan?.anahtar}
+              hazirGorselleriKapat={hazirGorselleriKapat}
+            />
+          ) : null}
         </div>
       ) : (
         <div className="flex min-w-0 items-center gap-2">

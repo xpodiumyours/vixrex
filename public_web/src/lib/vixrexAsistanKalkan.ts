@@ -24,6 +24,9 @@ const BIRLESIK_ONAY_YAYIN_RE =
 const YASAK_ASISTAN_TERIM_RE =
   /\b(?:yapay\s*zeka[a-z0-9'’]*|ai|sohbet\s*bot[a-z0-9'’]*|chatbot[a-z0-9'’]*|bot['’]?(?:uyum|um|umuz|unuz)\b|(?:ben\s+)?bir\s+bot(?:\s+olarak)?\b|otomatik\s+bot[a-z0-9'’]*|gemini[a-z0-9'’]*|chatgpt[a-z0-9'’]*|openai|claude|anthropic|deepseek|mistral|llm|dil\s*model[a-z0-9'’]*)\b/;
 
+const ABARTI_SISME_RE =
+  /(?:\bturkiye(?:'?nin)?\s+(?:lider(?:i)?|en\s+iyi|en\s+buyuk|bir\s+numarali|1\s+numarali)\b|\b(?:pazar|sektor(?:un)?)\s+(?:lideri|oncusu)\b|\b(?:essiz|mukemmel|ustun\s+kalite(?:li)?|rakipsiz|benzersiz|kusursuz|olaganustu|muhtesem|efsanevi|dunyaca\s+unlu|devrim\s+niteliginde)\b|\b(?:19|20)\d{2}\s*(?:yilindan|['’]?(?:dan|den|tan|ten))\s*beri\b|\b\d+\s*yillik\s*(?:tecrube|deneyim|gecmis|miras)\b|\b(?:kuruldugu\s+gunden\s+beri|nesilden\s+nesile|koklu\s+gecmis|yillarin\s+deneyimi)\b)/;
+
 function asistanKalkanKatla(deger: string): string {
   return deger
     .replace(/İ/g, "i")
@@ -73,6 +76,20 @@ export function yasakAsistanTerimiVarMi(
     }
   }
   return YASAK_ASISTAN_TERIM_RE.test(kontrolMetni);
+}
+
+export function abartiVeyaSismeIhlaliVarMi(
+  metin: string,
+  izinliIfadeler: readonly string[] = [],
+): boolean {
+  let kontrolMetni = asistanKalkanKatla(metin);
+  for (const ifade of izinliIfadeler) {
+    const temizIfade = asistanKalkanKatla(ifade.trim());
+    if (temizIfade.length >= 2) {
+      kontrolMetni = kontrolMetni.replaceAll(temizIfade, " ");
+    }
+  }
+  return ABARTI_SISME_RE.test(kontrolMetni);
 }
 
 export function gorunmezAsistanMetniTemizle(

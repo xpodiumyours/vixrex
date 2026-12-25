@@ -127,7 +127,6 @@ function temelVitrin(
     instagramUrl: null,
     mapsUrl: null,
     mapsEmbedUrl: null,
-    isBookingEnabled: false,
     profile: {
       id: "giyim",
       label: "Giyim",

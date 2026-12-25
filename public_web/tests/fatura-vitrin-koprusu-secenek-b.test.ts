@@ -763,7 +763,7 @@ describe("Seçenek B — 5) Asistan açılışı, sadeceZorunlu freni, taslak ba
     const eksikRapor = hazirlikRaporu({});
     const eksikMesajlar = ownerChatInitialMessages(eksikRapor, null, null, 50);
     expect(eksikMesajlar[0]?.metin).toBe(
-      "50 ürün kartın vitrininde hazır! Vitrini yayına almak için sadece zorunlu ilk bilgiler (İşletme Adı, Kategori, WhatsApp, İl, İlçe, Adres) ve yasal onay kaldı.",
+      "50 ürün kartın vitrininde hazır! Vitrini yayına almak için sadece zorunlu bilgiler (İşletme Adı, Kapak Görseli, WhatsApp, Açık Adres, İl, İlçe) ve yasal onay kaldı.",
     );
     expect(eksikMesajlar[1]?.metin).toBe(eksikRapor.sonrakiAdim);
 
