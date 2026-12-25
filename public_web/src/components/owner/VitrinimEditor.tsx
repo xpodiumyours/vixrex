@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { OnayIkonu, StorefrontIkonu } from "@/components/site/icons";
 import { useAppShell } from "@/components/app/AppShellContext";
-import { useCanliVitrinSenkron } from "@/lib/canliVitrinSenkron";
+import { taslakClientId, useCanliVitrinSenkron } from "@/lib/canliVitrinSenkron";
 import { sahipFetch } from "@/lib/sahipIstegi";
 import { VitrinPaylasimKarti } from "@/components/owner/VitrinPaylasimKarti";
 import { OwnerDashboardMetrics } from "@/components/owner/OwnerDashboardMetrics";
@@ -145,11 +145,43 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
   const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
   const vitrinYenilemeKilidiRef = useRef(false);
   const [activeEditor, setActiveEditor] = useState<"about" | "faq" | "gallery" | null>(null);
+  const draftRef = useRef<Draft>({ name: store.name, ...initialDraft });
+  const sonSunucuTaslagiRef = useRef<Draft>({ name: store.name, ...initialDraft });
+  const oncekiInitialDraftRef = useRef(initialDraft);
+  const oncekiStoreNameRef = useRef(store.name);
+  const bekleyenKayitlarRef = useRef<Set<Promise<boolean>>>(new Set());
+  const istemciKimligiRef = useRef<string | null>(null);
+
+  function aktifIstemciKimligi(): string | null {
+    if (!istemciKimligiRef.current && typeof taslakClientId === "function") {
+      istemciKimligiRef.current = taslakClientId();
+    }
+    return istemciKimligiRef.current;
+  }
+
   useEffect(() => {
+    if (oncekiInitialDraftRef.current === initialDraft && oncekiStoreNameRef.current === store.name) {
+      return;
+    }
+    oncekiInitialDraftRef.current = initialDraft;
+    oncekiStoreNameRef.current = store.name;
     let active = true;
     async function syncDraft() {
       await Promise.resolve();
-      if (active) setDraft({ name: store.name, ...initialDraft });
+      if (!active) return;
+      const gelen: Draft = { name: store.name, ...initialDraft };
+      const birlesik: Draft = { ...gelen };
+      for (const field of SECTIONS.flatMap((s) => s.fields)) {
+        const column = (FIELD_BY_KEY.get(field.key) ?? SYSTEM_FIELD_BY_KEY.get(field.key))?.kolon ?? field.key;
+        const yerel = valueFor(draftRef.current, field.key);
+        const sunucu = valueFor(sonSunucuTaslagiRef.current, field.key);
+        if (yerel !== sunucu) {
+          birlesik[column] = draftRef.current[column] ?? yerel;
+        }
+      }
+      draftRef.current = birlesik;
+      sonSunucuTaslagiRef.current = gelen;
+      setDraft(birlesik);
     }
     void syncDraft();
     return () => { active = false; };
@@ -206,30 +238,69 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
 
   function updateLocal(key: string, value: string) {
     const column = (FIELD_BY_KEY.get(key) ?? SYSTEM_FIELD_BY_KEY.get(key))?.kolon ?? key;
+    draftRef.current = { ...draftRef.current, [column]: value };
     setDraft((current) => ({ ...current, [column]: value }));
   }
 
-  async function save(key: string, deger?: string) {
+  function kayitTakipEt(islem: Promise<boolean>): Promise<boolean> {
+    bekleyenKayitlarRef.current.add(islem);
+    void islem.finally(() => {
+      bekleyenKayitlarRef.current.delete(islem);
+    });
+    return islem;
+  }
+
+  function save(key: string, deger?: string): Promise<boolean> {
     if (isCreationMode) {
       setMessage("Taslak güncellendi — yayınlayınca kaydedilecek.");
-      return;
+      return Promise.resolve(true);
     }
-    setSavingKey(key);
-    setMessage("");
-    try {
-      const response = await fetch("/api/owner-draft", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: store.slug, anahtar: key, deger: (deger !== undefined ? deger : valueFor(draft, key)) || null, clientId: null }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body?.hata ?? "Kaydedilemedi.");
-      setMessage("Değişiklik kaydedildi.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Değişiklik kaydedilemedi.");
-    } finally {
-      setSavingKey(null);
+    const column = (FIELD_BY_KEY.get(key) ?? SYSTEM_FIELD_BY_KEY.get(key))?.kolon ?? key;
+    const gonderilecekDeger = deger !== undefined ? deger : valueFor(draftRef.current, key);
+    const istek = (async (): Promise<boolean> => {
+      setSavingKey(key);
+      setMessage("");
+      try {
+        const response = await fetch("/api/owner-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            slug: store.slug,
+            anahtar: key,
+            deger: gonderilecekDeger || null,
+            clientId: aktifIstemciKimligi(),
+          }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body?.hata ?? "Kaydedilemedi.");
+        sonSunucuTaslagiRef.current = { ...sonSunucuTaslagiRef.current, [column]: gonderilecekDeger };
+        setMessage("Değişiklik kaydedildi.");
+        return true;
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Değişiklik kaydedilemedi.");
+        return false;
+      } finally {
+        setSavingKey((aktif) => (aktif === key ? null : aktif));
+      }
+    })();
+    return kayitTakipEt(istek);
+  }
+
+  async function bekleyenTaslaklariSenkronizeEt(): Promise<boolean> {
+    if (isCreationMode) return true;
+    while (bekleyenKayitlarRef.current.size > 0) {
+      await Promise.allSettled([...bekleyenKayitlarRef.current]);
     }
+    const alanlar = SECTIONS.flatMap((section) => section.fields).filter((field) => field.kind !== "hidden");
+    for (const field of alanlar) {
+      const guncelDeger = valueFor(draftRef.current, field.key);
+      const sunucuDeger = valueFor(sonSunucuTaslagiRef.current, field.key);
+      if (guncelDeger !== sunucuDeger) {
+        const kaydedildi = await save(field.key, guncelDeger);
+        if (!kaydedildi) return false;
+      }
+    }
+    return true;
   }
 
   async function publish() {
@@ -259,6 +330,8 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     setPublishing(true);
     setMessage("");
     try {
+      const senkronOk = await bekleyenTaslaklariSenkronizeEt();
+      if (!senkronOk) return;
       const response = await fetch("/api/owner-publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -283,6 +356,8 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     setPublishing(true);
     setMessage("");
     try {
+      const senkronOk = await bekleyenTaslaklariSenkronizeEt();
+      if (!senkronOk) return;
       const response = await fetch("/api/owner-accept-legal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -354,10 +429,12 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
       const saveResponse = await fetch("/api/owner-draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: store.slug, anahtar, deger: uploadBody.url, clientId: null }),
+        body: JSON.stringify({ slug: store.slug, anahtar, deger: uploadBody.url, clientId: aktifIstemciKimligi() }),
       });
       const saveBody = await saveResponse.json();
       if (!saveResponse.ok) throw new Error(saveBody?.hata ?? "Görsel kaydedilemedi.");
+      const column = (FIELD_BY_KEY.get(anahtar) ?? SYSTEM_FIELD_BY_KEY.get(anahtar))?.kolon ?? anahtar;
+      sonSunucuTaslagiRef.current = { ...sonSunucuTaslagiRef.current, [column]: uploadBody.url };
       setMessage(`${FIELD_BY_KEY.get(anahtar)?.etiket ?? "Görsel"} kaydedildi.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Görsel yüklenemedi.");
@@ -538,7 +615,44 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                             ) : field.kind === "textarea" ? (
                               <textarea id={id} value={value} placeholder={field.placeholder} onChange={(event) => updateLocal(field.key, event.target.value)} onBlur={() => save(field.key)} className={`${common} min-h-24 resize-y py-3`} />
                             ) : field.kind === "select" ? (
-                              <select id={id} value={value} onChange={(event) => { const yeni = event.target.value; updateLocal(field.key, yeni); if (field.key === "il") { const mevcutIlce = valueFor(draft, "ilce"); if (mevcutIlce && !getDistrictsForProvince(yeni).includes(mevcutIlce)) updateLocal("ilce", ""); } }} onBlur={() => save(field.key)} className={common}><option value="">Seç</option>{(field.key === "ilce" ? getDistrictsForProvince(valueFor(draft, "il")) : field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}</select>
+                              <select
+                                id={id}
+                                value={value}
+                                onChange={(event) => {
+                                  const yeni = event.target.value;
+                                  if (field.key === "il") {
+                                    const oncekiIl = valueFor(draftRef.current, "il");
+                                    const mevcutIlce = valueFor(draftRef.current, "ilce");
+                                    updateLocal("il", yeni);
+                                    if (oncekiIl !== yeni && (mevcutIlce || valueFor(sonSunucuTaslagiRef.current, "ilce"))) {
+                                      updateLocal("ilce", "");
+                                      void kayitTakipEt((async () => {
+                                        const ilKaydedildi = await save("il", yeni);
+                                        if (!ilKaydedildi) return false;
+                                        if (valueFor(draftRef.current, "ilce") === "") {
+                                          return save("ilce", "");
+                                        }
+                                        return true;
+                                      })());
+                                    } else {
+                                      if (oncekiIl !== yeni) updateLocal("ilce", "");
+                                      void save("il", yeni);
+                                    }
+                                    return;
+                                  }
+                                  updateLocal(field.key, yeni);
+                                  void save(field.key, yeni);
+                                }}
+                                onBlur={() => {
+                                  if (valueFor(draftRef.current, field.key) !== valueFor(sonSunucuTaslagiRef.current, field.key)) {
+                                    void save(field.key);
+                                  }
+                                }}
+                                className={common}
+                              >
+                                <option value="">Seç</option>
+                                {(field.key === "ilce" ? getDistrictsForProvince(valueFor(draft, "il")) : field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}
+                              </select>
                             ) : (
                               <input id={id} type={field.kind ?? "text"} value={value} placeholder={field.placeholder} onChange={(event) => updateLocal(field.key, event.target.value)} onBlur={() => save(field.key)} className={common} />
                             )}

@@ -453,6 +453,7 @@ describe("otomatikMagazaRehberiSenkronizeEt", () => {
     rpcAllowed?: boolean;
   }) {
     const inserted: Array<Record<string, unknown>> = [];
+    const auditLogs: Array<Record<string, unknown>> = [];
     const updated: Array<Record<string, unknown>> = [];
     const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
     const store = Object.prototype.hasOwnProperty.call(opts, "store")
@@ -517,7 +518,8 @@ describe("otomatikMagazaRehberiSenkronizeEt", () => {
             error: null,
           }),
           insert: async (satir: Record<string, unknown>) => {
-            inserted.push(satir);
+            if (tablo === "audit_logs") auditLogs.push(satir);
+            else inserted.push(satir);
             return { error: null };
           },
           update: (yama: Record<string, unknown>) => ({
@@ -548,7 +550,7 @@ describe("otomatikMagazaRehberiSenkronizeEt", () => {
         return z;
       },
     };
-    return { admin, inserted, updated, rpcCalls };
+    return { admin, inserted, auditLogs, updated, rpcCalls };
   }
 
   it("API anahtarı yokken fail-closed null döner ve store_articles tablosuna yazmaz", async () => {
@@ -763,5 +765,180 @@ describe("otomatikMagazaRehberiSenkronizeEt", () => {
     );
     expect(updated).toHaveLength(1);
     expect(updated[0]?.status).toBe("published");
+  });
+
+  it("otomatikMagazaRehberiSenkronizeEt ve blogTaslagiUret gerçek usage token maliyetini hesaplayıp audit_logs içine kaydeder; usage yoksa null maliyette kalır", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const { admin, auditLogs } = sahteAdmin({ articles: [] });
+    const basariliFetch: typeof fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_blog_maliyet_1",
+          status: "completed",
+          model: "gemini-4-hydrogen",
+          usage: {
+            input_tokens: 4_000,
+            output_tokens: 1_000,
+            thought_tokens: 500,
+            total_tokens: 5_500,
+          },
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                baslik: "Kadıköy Alize Puffy İplik Seçimi ve Battaniye Rehberi",
+                ozet: "Kadıköy Moda mağazamızda Alize Puffy iplik renklerini yerinde inceleyin, yumak dokusunu karşılaştırıp aynı parti serisinden hemen teslim alın.",
+                icerik_html: ornekUzmanRehberHtml(),
+                hedef_konu: "Alize Puffy iplik",
+                hedef_sehir: "Kadıköy",
+                notlar: [],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await otomatikMagazaRehberiSenkronizeEt({
+      admin: admin as never,
+      storeId: "store-1",
+      fetcher: basariliFetch,
+    });
+
+    expect(sonuc?.kullanimOzeti).toMatchObject({
+      model: "gemini-4-hydrogen",
+      girdiToken: 4_000,
+      ciktiToken: 1_000,
+      akilToken: 500,
+      toplamToken: 5_500,
+      aramaSorguSayisi: 0,
+      tokenMaliyetiUsd: 0.01725,
+      toplamMaliyetUsd: 0.01725,
+      maliyetUsd: 0.01725,
+    });
+    expect(auditLogs).toHaveLength(1);
+    expect(auditLogs[0]).toMatchObject({
+      action: "ai_blog_rehber_kullanim",
+      target_type: "store",
+      target_id: "store-1",
+      metadata: expect.objectContaining({
+        basarili: true,
+        girdiToken: 4_000,
+        ciktiToken: 1_000,
+        akilToken: 500,
+        maliyetUsd: 0.01725,
+      }),
+    });
+
+    const usagesizFetch: typeof fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_blog_usagesiz",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                baslik: "Kadıköy Alize Puffy İplik Seçimi ve Battaniye Rehberi",
+                ozet: "Kadıköy Moda mağazamızda Alize Puffy iplik renklerini yerinde inceleyin, yumak dokusunu karşılaştırıp aynı parti serisinden hemen teslim alın.",
+                icerik_html: ornekUzmanRehberHtml(),
+                hedef_konu: "Alize Puffy iplik",
+                hedef_sehir: "Kadıköy",
+                notlar: [],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const usagesizTaslak = await blogTaslagiUret(ornekVitrin, "Alize Puffy iplik", {
+      fetcher: usagesizFetch,
+    });
+    expect(usagesizTaslak?.kullanimOzeti?.toplamToken).toBe(0);
+    expect(usagesizTaslak?.kullanimOzeti?.tokenMaliyetiUsd).toBeNull();
+    expect(usagesizTaslak?.kullanimOzeti?.maliyetUsd).toBeNull();
+    expect(typeof usagesizTaslak?.kullanimOzeti?.sureMs).toBe("number");
+  });
+
+  it("blogTaslagiUret 1. tur usage olustuktan sonra 2. tur gecersiz JSON donup null uretse bile harcanan 1. ve 2. tur maliyetini basarili false ile audit_logs icine tekil yazar", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const { admin, auditLogs } = sahteAdmin({ articles: [] });
+    let tur = 0;
+    const ikincisiBozukFetch: typeof fetch = vi.fn(async (_input, init) => {
+      const method = (init?.method ?? "POST").toUpperCase();
+      if (method === "DELETE") {
+        return new Response("{}", { status: 200 });
+      }
+      tur += 1;
+      if (tur === 1) {
+        return new Response(
+          JSON.stringify({
+            id: "int_blog_tur1",
+            status: "completed",
+            model: "gemini-4-hydrogen",
+            usage: {
+              input_tokens: 2_000,
+              output_tokens: 500,
+              thought_tokens: 250,
+              total_tokens: 2_750,
+            },
+            outputs: [
+              {
+                type: "text",
+                text: JSON.stringify({
+                  baslik: "Kısa",
+                  ozet: "Kısa özet",
+                  icerik_html: "<p>Çok kısa</p>",
+                  hedef_konu: "Alize Puffy",
+                  hedef_sehir: "Kadıköy",
+                  notlar: [],
+                }),
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          id: "int_blog_tur2",
+          status: "completed",
+          model: "gemini-4-hydrogen",
+          usage: {
+            input_tokens: 2_000,
+            output_tokens: 500,
+            thought_tokens: 250,
+            total_tokens: 2_750,
+          },
+          outputs: [{ type: "text", text: "gecersiz ikinci tur json" }],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const sonuc = await otomatikMagazaRehberiSenkronizeEt({
+      admin: admin as never,
+      storeId: "store-1",
+      fetcher: ikincisiBozukFetch,
+    });
+
+    expect(sonuc).toBeNull();
+    expect(auditLogs).toHaveLength(1);
+    expect(auditLogs[0]).toMatchObject({
+      action: "ai_blog_rehber_kullanim",
+      target_type: "store",
+      target_id: "store-1",
+      metadata: expect.objectContaining({
+        basarili: false,
+        girdiToken: 4_000,
+        ciktiToken: 1_000,
+        akilToken: 500,
+        toplamToken: 5_500,
+        maliyetUsd: 0.01725,
+      }),
+    });
   });
 });

@@ -102,6 +102,7 @@ interface BellekVeritabani {
   draft: BellekTaslak | null;
   articles: BellekMakale[];
   products: BellekUrun[];
+  auditLogs?: Array<Record<string, unknown>>;
 }
 
 function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
@@ -439,6 +440,15 @@ function sahteAdminOlustur(db: BellekVeritabani): SupabaseClient {
             },
           }),
         }),
+      };
+    }
+
+    if (tablo === "audit_logs") {
+      return {
+        insert: async (satir: Record<string, unknown>) => {
+          db.auditLogs?.push(satir);
+          return { error: null };
+        },
       };
     }
 
@@ -2514,5 +2524,143 @@ describe("vitrinGoogleSeoPriziniCalistir — 6 adım kapısı ve Google Interact
     expect(db.articles).toHaveLength(1);
     expect(db.articles[0]!.content).toContain("<h2>Kadıköy Rehber</h2>");
     expect(db.articles[0]!.content).not.toContain("<h1>");
+  });
+
+  it("vitrinGoogleSeoPriziniCalistir gerçek usage token ve google_search sayısından kuruşu kuruşuna USD maliyet hesaplar ve audit_logs içine kaydeder", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      draft: null,
+      articles: [],
+      products: ornekUrunlerOlustur(),
+      auditLogs: [],
+    };
+    const cikti = ornekGoogleSeoCiktisi();
+    const sahteFetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST") {
+          return new Response(
+            JSON.stringify({
+              id: "int_maliyet_1",
+              status: "completed",
+              model: "gemini-4-hydrogen",
+              usage: {
+                input_tokens: 10_000,
+                cached_tokens: 2_000,
+                output_tokens: 2_000,
+                thought_tokens: 1_000,
+                total_tokens: 15_000,
+                grounding_tool_count: [{ type: "google_search", count: 2 }],
+              },
+              outputs: [{ type: "text", text: JSON.stringify(cikti) }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") return new Response("{}", { status: 200 });
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc?.kullanimOzeti).toMatchObject({
+      model: "gemini-4-hydrogen",
+      girdiToken: 10_000,
+      onbellekGirdiToken: 2_000,
+      ciktiToken: 2_000,
+      akilToken: 1_000,
+      toplamToken: 15_000,
+      aramaSorguSayisi: 2,
+      tokenMaliyetiUsd: 0.03465,
+      aramaMaliyetiUsd: 0.028,
+      toplamMaliyetUsd: 0.06265,
+      maliyetUsd: 0.06265,
+    });
+    expect(typeof sonuc?.kullanimOzeti?.sureMs).toBe("number");
+    expect(Number.isFinite(Date.parse(sonuc?.kullanimOzeti?.kaydedildiAt ?? ""))).toBe(true);
+    expect(db.auditLogs).toHaveLength(1);
+    expect(db.auditLogs?.[0]).toMatchObject({
+      action: "ai_seo_priz_kullanim",
+      target_type: "store",
+      target_id: "store-kadikoy-1",
+      metadata: expect.objectContaining({
+        basarili: true,
+        model: "gemini-4-hydrogen",
+        girdiToken: 10_000,
+        ciktiToken: 2_000,
+        akilToken: 1_000,
+        toplamToken: 15_000,
+        aramaSorguSayisi: 2,
+        maliyetUsd: 0.06265,
+      }),
+    });
+  });
+
+  it("vitrinGoogleSeoPriziniCalistir 1. tur usage olustuktan sonra JSON gecersiz gelip null donse bile harcanan maliyeti basarili false ile audit_logs icine yazar", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const db: BellekVeritabani = {
+      store: tamMagazaOlustur(),
+      draft: null,
+      articles: [],
+      products: ornekUrunlerOlustur(),
+      auditLogs: [],
+    };
+    const sahteFetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (
+          input instanceof Request ? input.method : (init?.method ?? "GET")
+        ).toUpperCase();
+        if (method === "POST") {
+          return new Response(
+            JSON.stringify({
+              id: "int_gecersiz_json_1",
+              status: "completed",
+              model: "gemini-4-hydrogen",
+              usage: {
+                input_tokens: 4_000,
+                output_tokens: 1_000,
+                thought_tokens: 500,
+                total_tokens: 5_500,
+              },
+              outputs: [{ type: "text", text: "gecersiz json cikti" }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (method === "DELETE") return new Response("{}", { status: 200 });
+        return new Response("Not Found", { status: 404 });
+      },
+    ) as unknown as typeof fetch;
+
+    const sonuc = await vitrinGoogleSeoPriziniCalistir(
+      sahteAdminOlustur(db),
+      "store-kadikoy-1",
+      { fetcher: sahteFetch, beklemeMs: 0 },
+    );
+
+    expect(sonuc).toBeNull();
+    expect(db.auditLogs).toHaveLength(1);
+    expect(db.auditLogs?.[0]).toMatchObject({
+      action: "ai_seo_priz_kullanim",
+      target_type: "store",
+      target_id: "store-kadikoy-1",
+      metadata: expect.objectContaining({
+        basarili: false,
+        model: "gemini-4-hydrogen",
+        girdiToken: 4_000,
+        ciktiToken: 1_000,
+        akilToken: 500,
+        toplamToken: 5_500,
+        maliyetUsd: 0.01725,
+      }),
+    });
   });
 });

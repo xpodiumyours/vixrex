@@ -14,6 +14,10 @@ import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 import { otomatikMagazaRehberiSenkronizeEt } from "@/lib/blogAsistan";
+import {
+  aiOzetListesiniBirlestir,
+  type AiKullanimOzeti,
+} from "@/lib/aiKullanimTelemetri";
 
 type AdminClient = ReturnType<typeof getSupabaseAdmin>;
 
@@ -76,6 +80,7 @@ export interface EsnafYayinOtomasyonSonucu {
   indexNowPaths: string[];
   demoMu: boolean;
   yayindaMi: boolean;
+  kullanimOzeti?: AiKullanimOzeti | null;
 }
 
 function temizMetin(deger: unknown): string {
@@ -359,13 +364,16 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
     }
 
     if (triggerAiSeoPriz) {
+      let seoKullanim: AiKullanimOzeti | undefined;
+      let rehberKullanim: AiKullanimOzeti | undefined;
       try {
-        await vitrinYayinSonrasiSeoVeMerchantTetikle({
+        const seoSonuc = await vitrinYayinSonrasiSeoVeMerchantTetikle({
           admin,
           storeId,
           slug: hedefSlug,
           syncFullMerchantCatalog: false,
         });
+        seoKullanim = seoSonuc?.kullanimOzeti;
       } catch (err) {
         console.error(
           "[esnafYayinOtomasyonu] seo priz hatasi",
@@ -374,16 +382,22 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
       }
 
       try {
-        await otomatikMagazaRehberiSenkronizeEt({
+        const rehberSonuc = await otomatikMagazaRehberiSenkronizeEt({
           admin,
           storeId,
           slug: hedefSlug,
         });
+        rehberKullanim = rehberSonuc?.kullanimOzeti;
       } catch (err) {
         console.error(
           "[esnafYayinOtomasyonu] otomatik rehber hatasi",
           err instanceof Error ? err.message : String(err),
         );
+      }
+
+      const birlesikKullanim = aiOzetListesiniBirlestir([seoKullanim, rehberKullanim]);
+      if (birlesikKullanim) {
+        sonuc.kullanimOzeti = birlesikKullanim;
       }
     }
   });

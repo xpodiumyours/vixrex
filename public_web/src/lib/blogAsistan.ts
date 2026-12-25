@@ -24,6 +24,13 @@ import {
   jsonCiktisiniCoz,
   maskeliAsistanHatasi,
 } from "@/lib/vixrexAsistanPriz";
+import {
+  aiKullanimOzetleriniBirlestir,
+  aiKullanimTelemetrisiniKaydet,
+  interactionKullanimParcasiniCoz,
+  type AiKullanimOzeti,
+  type AiKullanimParcasi,
+} from "@/lib/aiKullanimTelemetri";
 
 export interface VitrinUrunBaglantisi {
   ad: string;
@@ -59,6 +66,7 @@ export interface BlogTaslagi {
   hedefSehir: string;
   tur: string;
   notlar: string[];
+  kullanimOzeti?: AiKullanimOzeti;
 }
 
 export const BLOG_TAZELEME_GUN = 120;
@@ -406,7 +414,7 @@ function taslakYanitiniDegerlendir(params: {
 
 export async function blogKonulariUret(
   vitrin: VitrinOzeti,
-  opsiyonlar?: { fetcher?: typeof fetch },
+  opsiyonlar?: { fetcher?: typeof fetch; admin?: SupabaseClient; storeId?: string },
 ): Promise<BlogKonusu[]> {
   const anahtar = geminiPrizAnahtari();
   if (!anahtar) return [];
@@ -426,11 +434,15 @@ export async function blogKonulariUret(
     "3 veya 4 adet yerel arama niyeti yüksek, mağazada yerinde inceleme ve ürün seçimi odaklı blog konusu öner; her baslik kesinlikle 32 ile 58 karakter arasında olmalıdır.",
   ].join("\n");
 
+  const baslangicMs = Date.now();
+  const model = blogAsistanModeli();
+  let parca: AiKullanimParcasi | null = null;
+  let basarili = false;
   try {
     const istemci = googleAsistanIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
     const yanit = await istemci.interactions.create(
       {
-        model: blogAsistanModeli(),
+        model,
         system_instruction: sistemTalimati,
         input: JSON.stringify({
           magaza: {
@@ -455,9 +467,10 @@ export async function blogKonulariUret(
       { timeout_ms: KONU_ZAMAN_SINIRI_MS },
     );
 
-    const hamMetin = googleAsistanInteractionMetniniCikar(
-      yanit as unknown as Record<string, unknown>,
-    );
+    const veri = yanit as unknown as Record<string, unknown>;
+    parca = interactionKullanimParcasiniCoz(veri, model);
+
+    const hamMetin = googleAsistanInteractionMetniniCikar(veri);
     const cozulen = jsonCiktisiniCoz(hamMetin);
     if (!cozulen || !Array.isArray(cozulen.konular)) return [];
 
@@ -478,17 +491,33 @@ export async function blogKonulariUret(
       }
       sonuc.push({ konu, baslik, gerekce });
     }
+    basarili = sonuc.length > 0;
     return sonuc;
   } catch (hata) {
     console.error("[blogAsistan] konu uretim hatasi:", maskeliAsistanHatasi(hata));
     return [];
+  } finally {
+    if (parca && opsiyonlar?.admin && opsiyonlar.storeId) {
+      const ozet = aiKullanimOzetleriniBirlestir([parca], baslangicMs, model);
+      await aiKullanimTelemetrisiniKaydet(opsiyonlar.admin, {
+        storeId: opsiyonlar.storeId,
+        action: "ai_blog_konu_kullanim",
+        ozet,
+        detay: { slug: baglam.slug, basarili },
+      });
+    }
   }
 }
 
 export async function blogTaslagiUret(
   vitrin: VitrinOzeti,
   konu: string,
-  opsiyonlar?: { fetcher?: typeof fetch },
+  opsiyonlar?: {
+    fetcher?: typeof fetch;
+    admin?: SupabaseClient;
+    storeId?: string;
+    telemetriAksiyonu?: string;
+  },
 ): Promise<BlogTaslagi | null> {
   const anahtar = geminiPrizAnahtari();
   if (!anahtar) return null;
@@ -522,6 +551,11 @@ export async function blogTaslagiUret(
   );
   const istemci = googleAsistanIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
   const silinecekIdler: string[] = [];
+  const kullanimParcalari: AiKullanimParcasi[] = [];
+  const baslangicMs = Date.now();
+  const telemetriAksiyonu =
+    opsiyonlar?.telemetriAksiyonu?.trim() || "ai_blog_taslak_kullanim";
+  let telemetriKaydedildi = false;
 
   try {
     const yanit = await istemci.interactions.create(
@@ -556,6 +590,8 @@ export async function blogTaslagiUret(
       { timeout_ms: TASLAK_ZAMAN_SINIRI_MS },
     );
 
+    const ilkVeri = yanit as unknown as Record<string, unknown>;
+    kullanimParcalari.push(interactionKullanimParcasiniCoz(ilkVeri, model));
     const ilkId =
       typeof (yanit as { id?: unknown })?.id === "string"
         ? (yanit as { id: string }).id.trim()
@@ -564,9 +600,7 @@ export async function blogTaslagiUret(
       silinecekIdler.push(ilkId);
     }
 
-    const hamMetin = googleAsistanInteractionMetniniCikar(
-      yanit as unknown as Record<string, unknown>,
-    );
+    const hamMetin = googleAsistanInteractionMetniniCikar(ilkVeri);
     const ilkCozulen = jsonCiktisiniCoz(hamMetin);
     if (!ilkCozulen) return null;
 
@@ -612,9 +646,9 @@ export async function blogTaslagiUret(
         { timeout_ms: TASLAK_ZAMAN_SINIRI_MS },
       );
 
-      const ikinciMetin = googleAsistanInteractionMetniniCikar(
-        duzeltmeYaniti as unknown as Record<string, unknown>,
-      );
+      const ikinciVeri = duzeltmeYaniti as unknown as Record<string, unknown>;
+      kullanimParcalari.push(interactionKullanimParcasiniCoz(ikinciVeri, model));
+      const ikinciMetin = googleAsistanInteractionMetniniCikar(ikinciVeri);
       const ikinciCozulen = jsonCiktisiniCoz(ikinciMetin);
       if (!ikinciCozulen) return null;
 
@@ -637,6 +671,21 @@ export async function blogTaslagiUret(
       return null;
     }
 
+    const kullanimOzeti = aiKullanimOzetleriniBirlestir(
+      kullanimParcalari,
+      baslangicMs,
+      model,
+    );
+    if (opsiyonlar?.admin && opsiyonlar.storeId && !telemetriKaydedildi) {
+      telemetriKaydedildi = true;
+      await aiKullanimTelemetrisiniKaydet(opsiyonlar.admin, {
+        storeId: opsiyonlar.storeId,
+        action: telemetriAksiyonu,
+        ozet: kullanimOzeti,
+        detay: { slug: baglam.slug, basarili: true },
+      });
+    }
+
     return {
       baslik: degerlendirme.baslik,
       ozet: degerlendirme.ozet,
@@ -645,6 +694,7 @@ export async function blogTaslagiUret(
       hedefSehir: degerlendirme.hedefSehir,
       tur: "standard",
       notlar: degerlendirme.notlar,
+      kullanimOzeti,
     };
   } catch (hata) {
     console.error("[blogAsistan] taslak uretim hatasi:", maskeliAsistanHatasi(hata));
@@ -657,6 +707,25 @@ export async function blogTaslagiUret(
           retries: { strategy: "none" },
         });
       } catch {}
+    }
+    if (
+      !telemetriKaydedildi &&
+      opsiyonlar?.admin &&
+      opsiyonlar.storeId &&
+      kullanimParcalari.length > 0
+    ) {
+      telemetriKaydedildi = true;
+      const basarisizOzet = aiKullanimOzetleriniBirlestir(
+        kullanimParcalari,
+        baslangicMs,
+        model,
+      );
+      await aiKullanimTelemetrisiniKaydet(opsiyonlar.admin, {
+        storeId: opsiyonlar.storeId,
+        action: telemetriAksiyonu,
+        ozet: basarisizOzet,
+        detay: { slug: baglam.slug, basarili: false },
+      });
     }
   }
 }
@@ -731,6 +800,7 @@ export interface OtomatikMagazaRehberiSonucu {
   slug: string;
   islem: "eklendi" | "tazelendi";
   seoScore: number;
+  kullanimOzeti?: AiKullanimOzeti;
 }
 
 function zorunluMagazaBilgileriTamMi(magaza: OtomatikRehberMagazaSatiri): boolean {
@@ -936,7 +1006,12 @@ export async function otomatikMagazaRehberiSenkronizeEt(args: {
 
   let taslak: BlogTaslagi | null = null;
   try {
-    taslak = await blogTaslagiUret(vitrinOzeti, konu, { fetcher: args.fetcher });
+    taslak = await blogTaslagiUret(vitrinOzeti, konu, {
+      fetcher: args.fetcher,
+      admin,
+      storeId,
+      telemetriAksiyonu: "ai_blog_rehber_kullanim",
+    });
   } catch {
     taslak = null;
   }
@@ -1049,5 +1124,10 @@ export async function otomatikMagazaRehberiSenkronizeEt(args: {
     ]);
   } catch {}
 
-  return { slug: hedefSlug, islem, seoScore: analiz.score };
+  return {
+    slug: hedefSlug,
+    islem,
+    seoScore: analiz.score,
+    ...(taslak.kullanimOzeti ? { kullanimOzeti: taslak.kullanimOzeti } : {}),
+  };
 }
