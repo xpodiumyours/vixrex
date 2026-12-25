@@ -20,34 +20,6 @@ export function productMapsUrl(
   return buildOfficialGoogleMapsSearchUrl({ query: value, placeId });
 }
 
-const COGRAFI_OLMAYAN_BOLGE_DESENLERI = [
-  "magaza stogu",
-  "magazada",
-  "stokta",
-  "rafta",
-  "isletmede",
-  "isletme stogu",
-  "depoda",
-  "depo stogu",
-].map((ifade) => new RegExp(`(?:^|\\s)${ifade}(?:$|\\s)`));
-
-export function bolgeHaritadaAranabilirMi(region: string): boolean {
-  const temiz = String(region || "").trim();
-  if (!temiz) return false;
-  const katlanmis = temiz
-    .toLocaleLowerCase("tr-TR")
-    .replace(/ı/g, "i")
-    .replace(/ğ/g, "g")
-    .replace(/ü/g, "u")
-    .replace(/ş/g, "s")
-    .replace(/ö/g, "o")
-    .replace(/ç/g, "c")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-  if (!katlanmis) return false;
-  return !COGRAFI_OLMAYAN_BOLGE_DESENLERI.some((desen) => desen.test(katlanmis));
-}
-
 export function productImageAlt(parts: {
   name?: string | null;
   storeName?: string | null;
@@ -92,7 +64,6 @@ export function formatVariantPrice(amount: number, currency?: string): string {
 
 interface ProductLocationPanelProps {
   isService: boolean;
-  fulfillmentRegion?: string | null;
   storeLocationLabel?: string | null;
   storeAddress?: string | null;
   storeMapUrl?: string | null;
@@ -100,19 +71,16 @@ interface ProductLocationPanelProps {
 }
 
 export function ProductLocationPanel({
-  isService,
-  fulfillmentRegion,
+  isService: _isService,
   storeLocationLabel,
   storeAddress,
   storeMapUrl,
   storePlaceId,
 }: ProductLocationPanelProps) {
-  const rawRegion = String(fulfillmentRegion || "").trim();
-  const region = bolgeHaritadaAranabilirMi(rawRegion) ? rawRegion : "";
   const label = String(storeLocationLabel || "").trim();
   const address = String(storeAddress || "").trim();
-  const addressFarkli = Boolean(address) && address !== label;
-  const regionMapUrl = productMapsUrl(region);
+  const konumMetni = address || label;
+  const addressFarkli = Boolean(address) && Boolean(label) && address !== label;
   const directionsUrl =
     storeMapUrl ||
     buildOfficialGoogleMapsDirectionsUrl({
@@ -127,38 +95,16 @@ export function ProductLocationPanel({
           <MapPinIcon className="h-4 w-4 text-blue-300" aria-hidden="true" />
         </div>
         <div className="min-w-0 flex-1">
-          {region ? (
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-blue-300">
-                  {isService ? "Hizmet bölgesi" : "Ürün konumu / teslim bölgesi"}
-                </p>
-                <p className="mt-0.5 truncate text-xs font-semibold leading-5 text-slate-200">{region}</p>
-              </div>
-              {regionMapUrl ? (
-                <a
-                  href={regionMapUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-8 shrink-0 items-center text-xs font-extrabold text-blue-400 hover:text-blue-300"
-                >
-                  Haritada ara →
-                </a>
-              ) : null}
-            </div>
-          ) : null}
-          {label || address ? (
-            <div className={region ? "mt-2 border-t border-white/10 pt-2" : ""}>
+          {konumMetni ? (
+            <div>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                     İşletme konumu
                   </p>
-                  {label ? (
-                    <p className="mt-0.5 truncate text-xs font-semibold leading-5 text-slate-200">{label}</p>
-                  ) : null}
+                  <p className="mt-0.5 text-xs font-semibold leading-5 text-slate-200">{konumMetni}</p>
                   {addressFarkli ? (
-                    <p className="mt-0.5 truncate text-xs font-semibold leading-5 text-slate-300">{address}</p>
+                    <p className="mt-0.5 text-xs font-semibold leading-5 text-slate-300">{label}</p>
                   ) : null}
                 </div>
                 {directionsUrl ? (
@@ -174,9 +120,9 @@ export function ProductLocationPanel({
               </div>
             </div>
           ) : null}
-          {!region && !label && !address ? (
+          {!label && !address ? (
             <p className="text-xs font-semibold leading-5 text-slate-300">
-              Bu {isService ? "hizmet" : "ürün"} için konum bilgisi eklenmemiş.
+              Bu ürün için konum bilgisi eklenmemiş.
             </p>
           ) : null}
         </div>
@@ -208,7 +154,6 @@ export interface ProductInfoBodyProps {
   stockQuantity?: number | null;
   facts: ProductQuickFact[];
   manufacturerSource?: ProductManufacturerSource;
-  fulfillmentRegion?: string | null;
   storeLocationLabel?: string | null;
   storeAddress?: string | null;
   storeMapUrl?: string | null;
@@ -240,7 +185,6 @@ export function ProductInfoBody({
   stockStatus,
   stockQuantity,
   facts,
-  fulfillmentRegion,
   storeLocationLabel,
   storeAddress,
   storeMapUrl,
@@ -412,18 +356,20 @@ export function ProductInfoBody({
 
       {locationVariant === "strip" ? (
         (() => {
-          const konumMetni = String(storeLocationLabel || storeAddress || "").trim();
+          const acikAdres = String(storeAddress || "").trim();
+          const konumEtiketi = String(storeLocationLabel || "").trim();
+          const konumMetni = String(acikAdres || konumEtiketi || "").trim();
           const yolTarifiUrl =
             storeMapUrl ||
             buildOfficialGoogleMapsDirectionsUrl({
-              destination: String(storeAddress || storeLocationLabel || "").trim(),
+              destination: String(acikAdres || konumEtiketi || "").trim(),
             });
           if (!konumMetni && !yolTarifiUrl) return null;
           return (
             <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-              <p className="min-w-0 truncate text-xs font-semibold text-slate-300">
-                <span className="mr-1.5 text-blue-300">📍</span>
-                {konumMetni || (isService ? "Hizmet konumu" : "Mağaza konumu")}
+              <p className="flex min-w-0 items-center gap-1.5 text-xs font-semibold leading-5 text-slate-300">
+                <MapPinIcon className="h-3.5 w-3.5 shrink-0 text-[#57B7FF]" aria-hidden="true" />
+                <span className="truncate">{konumMetni || "Mağaza konumu"}</span>
               </p>
               {yolTarifiUrl ? (
                 <a
@@ -441,7 +387,6 @@ export function ProductInfoBody({
       ) : (
         <ProductLocationPanel
           isService={isService}
-          fulfillmentRegion={fulfillmentRegion}
           storeLocationLabel={storeLocationLabel}
           storeAddress={storeAddress}
           storeMapUrl={storeMapUrl}

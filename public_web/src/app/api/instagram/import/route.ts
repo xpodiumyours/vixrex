@@ -24,6 +24,7 @@ import {
 import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 interface ImportBody {
   storeSlug?: string;

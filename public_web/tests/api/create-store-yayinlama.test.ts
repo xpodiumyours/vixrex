@@ -46,6 +46,7 @@ function govde(ekstra: Record<string, unknown> = {}) {
     body: JSON.stringify({
       name: "Levent Kahve",
       kategori: "Kafe & Lokanta",
+      shelf_image_url: "https://cdn.example.com/kapak.jpg",
       whatsapp: "05551234567",
       address: "Bağdat Caddesi 1",
       province_name: "İstanbul",

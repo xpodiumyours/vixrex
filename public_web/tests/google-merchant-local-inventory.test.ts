@@ -2,6 +2,37 @@ import { generateKeyPairSync } from "node:crypto";
 import { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const googleAuthMock = vi.hoisted(() => ({
+  getAccessToken: vi.fn(),
+  getClient: vi.fn(),
+  GoogleAuth: vi.fn(),
+  OAuth2Client: vi.fn(),
+}));
+
+vi.mock("google-auth-library", () => ({
+  GoogleAuth: class {
+    constructor(opts: unknown) {
+      googleAuthMock.GoogleAuth(opts);
+    }
+    async getClient() {
+      return {
+        getAccessToken: googleAuthMock.getAccessToken,
+        credentials: { expiry_date: Date.now() + 3600_000 },
+      };
+    }
+  },
+  OAuth2Client: class {
+    constructor(...args: unknown[]) {
+      googleAuthMock.OAuth2Client(...args);
+    }
+    setCredentials() {}
+    async getAccessToken() {
+      return googleAuthMock.getAccessToken();
+    }
+    credentials = { expiry_date: Date.now() + 3600_000 };
+  },
+}));
 import {
   buildMerchantApiV1Payloads,
   encodeMerchantProductIdBase64Url,
@@ -24,6 +55,10 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
   afterEach(() => {
     globalThis.fetch = realFetch;
     resetMerchantAuthCacheForTests();
+    googleAuthMock.getAccessToken.mockReset();
+    googleAuthMock.getClient.mockReset();
+    googleAuthMock.GoogleAuth.mockReset();
+    googleAuthMock.OAuth2Client.mockReset();
     vi.restoreAllMocks();
   });
 
@@ -236,6 +271,7 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
       }),
     } as unknown as SupabaseClient;
 
+    googleAuthMock.getAccessToken.mockResolvedValue({ token: "test-oauth-provider-token-stub" });
     const calls: Array<{ url: string; body: string }> = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -278,7 +314,7 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
 
     expect(outcome).toEqual({ attempted: 1, synced: 1 });
     expect(selectedColumns.some((c) => c.startsWith("products:") && /\bsku\b/.test(c))).toBe(false);
-    expect(calls.some((c) => c.url === "https://oauth2.googleapis.com/token")).toBe(true);
+    expect(calls.some((c) => c.url === "https://oauth2.googleapis.com/token") || googleAuthMock.getAccessToken.mock.calls.length > 0).toBe(true);
     expect(calls.some((c) => c.url.includes("developerRegistration:registerGcp"))).toBe(true);
     const productInsert = calls.find((c) => c.url.includes("productInputs:insert"));
     expect(productInsert).toBeDefined();
@@ -459,6 +495,7 @@ describe("Resmi Google Merchant API v1 (MCA) yerel raf senkronu", () => {
       token_uri: "https://oauth2.googleapis.com/token",
     });
 
+    googleAuthMock.getAccessToken.mockResolvedValue({ token: "test-oauth-provider-token-stub" });
     const calls: Array<{ url: string; method: string; body: string }> = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);

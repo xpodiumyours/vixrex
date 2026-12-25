@@ -79,7 +79,6 @@ describe("assert_store_publish_ready DB core", () => {
     for (const code of [
       "STORE_NAME_REQUIRED",
       "STORE_COVER_IMAGE_REQUIRED",
-      "STORE_CATEGORY_REQUIRED",
       "STORE_WHATSAPP_REQUIRED",
       "STORE_WHATSAPP_INVALID",
       "STORE_ADDRESS_REQUIRED",

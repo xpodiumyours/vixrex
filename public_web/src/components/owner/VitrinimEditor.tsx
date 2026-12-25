@@ -18,7 +18,6 @@ import type { OwnerProduct, OwnerProductCategory } from "./OwnerProductManager";
 import { AboutEditor } from "@/app/v/[slug]/components/AboutEditor";
 import { FaqEditor } from "@/app/v/[slug]/components/FaqEditor";
 import { GalleryEditor } from "@/app/v/[slug]/components/GalleryEditor";
-import { MarketplaceEditor } from "@/app/v/[slug]/components/MarketplaceEditor";
 
 type Draft = Record<string, unknown>;
 
@@ -33,7 +32,7 @@ interface Props {
   initialDraft: Draft;
   onRefresh: () => Promise<void>;
   isCreationMode?: boolean;
-  onCreate?: (draft: Draft) => Promise<void>;
+  onCreate?: (draft: Draft, coverFile?: File | null) => Promise<void>;
 }
 
 function alanEtiketi(field: { key: string; label?: string }): string {
@@ -57,12 +56,6 @@ const SECTIONS: Array<{ title: string; required?: boolean; fields: FieldSpec[] }
     required: true,
     fields: [
       { key: "isletmeAdi", placeholder: "Örn: Aymira Butik", required: true },
-      {
-        key: "kategori",
-        kind: "select",
-        options: FIELD_BY_KEY.get("kategori")?.secenekler ?? [],
-      },
-      { key: "isletmeTuru", placeholder: "Örn: Butik" },
       { key: "kisaTanitim", placeholder: "Bugün vitrinde ne var? Kısa bir tanıtım yaz.", kind: "textarea" },
       { key: "heroRozet", placeholder: "Örn: Atölye / Mağaza" },
       { key: "logo", placeholder: "Logo görsel bağlantısı", kind: "url" },
@@ -109,7 +102,7 @@ const SECTIONS: Array<{ title: string; required?: boolean; fields: FieldSpec[] }
 
 function valueFor(draft: Draft, key: string): string {
   const column = (FIELD_BY_KEY.get(key) ?? SYSTEM_FIELD_BY_KEY.get(key))?.kolon ?? key;
-  const value = draft[column];
+  const value = draft[column] ?? draft[key];
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
@@ -133,6 +126,8 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [creationCoverFile, setCreationCoverFile] = useState<File | null>(null);
+  const [creationCoverPreview, setCreationCoverPreview] = useState("");
   const [locating, setLocating] = useState(false);
   const [privacyAcknowledged, setPrivacyAcknowledged] = useState(() =>
     initialDraft.privacy_notice_acknowledged === true || initialDraft.aydinlatma_onay === true);
@@ -149,7 +144,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
   const [message, setMessage] = useState("");
   const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
   const vitrinYenilemeKilidiRef = useRef(false);
-  const [activeEditor, setActiveEditor] = useState<"about" | "faq" | "gallery" | "marketplace" | null>(null);
+  const [activeEditor, setActiveEditor] = useState<"about" | "faq" | "gallery" | null>(null);
   useEffect(() => {
     let active = true;
     async function syncDraft() {
@@ -160,27 +155,49 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     return () => { active = false; };
   }, [initialDraft, store.name]);
 
+  useEffect(() => {
+    return () => {
+      if (creationCoverPreview) URL.revokeObjectURL(creationCoverPreview);
+    };
+  }, [creationCoverPreview]);
+
+  const setupModu = isCreationMode || !store.is_published;
+  const sections = useMemo(() => {
+    if (!setupModu) return SECTIONS;
+    return SECTIONS
+      .map((section) => ({
+        ...section,
+        fields: section.fields.filter((field) => field.required === true),
+      }))
+      .filter((section) => section.fields.length > 0);
+  }, [setupModu]);
+
   const progress = useMemo(() => {
     const count = (keys: string[]) => keys.filter((key) => {
       const column = (FIELD_BY_KEY.get(key) ?? SYSTEM_FIELD_BY_KEY.get(key))?.kolon ?? key;
-      return filled(draft[column]);
+      return filled(draft[column] ?? draft[key]);
     }).length;
-    const counts = [
-      { done: count(["isletmeAdi", "kategori", "isletmeTuru", "kisaTanitim", "heroRozet", "logo"]), total: 6 },
-      { done: count(["whatsapp", "telefon", "eposta", "instagram"]), total: 4 },
-      { done: count(["adres", "il", "ilce", "mahalle", "calismaSaatleri"]), total: 5 },
-      { done: count(["kapakGorseli", "gallery_items"]), total: 2 },
-      {
-        done:
-          count(["hakkindaUstBaslik", "hakkindaBaslik", "hakkindaMetin", "hakkindaGorsel", "faq_items", "haritaLinki", "marketplace_links"])
-          + (store.products?.length ? 1 : 0),
-        total: 8,
-      },
-    ];
+    const counts = setupModu
+      ? sections.map((section) => ({
+          done: count(section.fields.map((field) => field.key)),
+          total: section.fields.length,
+        }))
+      : [
+          { done: count(["isletmeAdi", "kisaTanitim", "heroRozet", "logo"]), total: 4 },
+          { done: count(["whatsapp", "telefon", "eposta", "instagram"]), total: 4 },
+          { done: count(["adres", "il", "ilce", "mahalle", "calismaSaatleri"]), total: 5 },
+          { done: count(["kapakGorseli", "gallery_items"]), total: 2 },
+          {
+            done:
+              count(["hakkindaUstBaslik", "hakkindaBaslik", "hakkindaMetin", "hakkindaGorsel", "faq_items", "haritaLinki"])
+              + (store.products?.length ? 1 : 0),
+            total: 7,
+          },
+        ];
     const done = counts.reduce((sum, item) => sum + item.done, 0);
     const total = counts.reduce((sum, item) => sum + item.total, 0);
     return { counts, done, total, percent: total ? Math.round((done / total) * 100) : 0 };
-  }, [draft, store.products]);
+  }, [draft, store.products, setupModu, sections]);
 
   // Zorunlu alan adları da şemadan gelir: iki istemci aynı ismi söylesin.
   const missing = ["isletmeAdi", "kapakGorseli", "whatsapp", "adres", "il", "ilce"]
@@ -229,6 +246,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                 privacy_notice_acknowledged: true, terms_accepted: true,
                 publication_consent_accepted: publicationConsent }
             : draft,
+          creationCoverFile,
         );
         refreshShellStatus();
       } catch (error) {
@@ -311,7 +329,15 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
 
   async function uploadGorsel(file: File, anahtar: string) {
     if (isCreationMode) {
-      setMessage("Görsel önizlemesi eklendi — vitrin oluşturulunca yüklenecek.");
+      if (anahtar !== "kapakGorseli") {
+        setMessage("Bu aşamada yalnız kapak görseli seçilebilir.");
+        return;
+      }
+      const preview = URL.createObjectURL(file);
+      setCreationCoverFile(file);
+      setCreationCoverPreview(preview);
+      updateLocal(anahtar, preview);
+      setMessage("Kapak görseli seçildi — yayınlarken yüklenecek.");
       return;
     }
     setUploading(true);
@@ -382,7 +408,6 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
 
   const galleryItems = safeParseJson<{ id?: string; imageUrl: string; title?: string }>(draft.gallery_items);
   const faqItems = safeParseJson<{ id?: string; question?: string; answer?: string }>(draft.faq_items).map((item, index) => ({ id: String(item.id || `faq-${index + 1}`), question: String(item.question || ""), answer: String(item.answer || "") }));
-  const marketplaceLinks = safeParseJson<{ id?: string; platform?: string; url?: string; subtitle?: string }>(draft.marketplace_links).map((item, index) => ({ id: String(item.id || `marketplace-${index + 1}`), platform: String(item.platform || ""), url: String(item.url || ""), subtitle: String(item.subtitle || "") }));
   const aboutValues = safeParseJson<{ id?: string; title?: string; description?: string }>(draft.about_values).map((item, index) => ({ id: String(item.id || `about-${index + 1}`), title: String(item.title || ""), description: String(item.description || "") }));
 
   const editorButtonClass = "min-h-11 rounded-xl border border-lp-border bg-lp-surface px-4 text-[13px] font-black text-lp-text hover:border-lp-primary hover:text-lp-secondary";
@@ -469,7 +494,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
           {message ? <p className="mx-6 mt-4 rounded-xl border border-lp-border bg-lp-bg-light px-4 py-3 text-[12px] text-lp-text" role="status">{message}</p> : null}
 
           <div className="grid gap-4 p-4 min-[901px]:grid-cols-2">
-            {SECTIONS.map((section, index) => {
+            {sections.map((section, index) => {
               const count = progress.counts[index];
               const isOpen = openSection === index;
               return (
@@ -526,7 +551,6 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                         <div className="space-y-6 pt-2">
                           <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Hakkımızda</h3><AboutEditor inline slug={store.slug} mevcut={{ kicker: String(draft.about_kicker || ""), title: String(draft.about_title || ""), body: String(draft.corporate_bio || ""), imageUrl: String(draft.about_image_url || ""), values: aboutValues }} onSaved={(d) => { setDraft((current) => ({ ...current, about_kicker: d.kicker, about_title: d.title, corporate_bio: d.body, about_image_url: d.imageUrl, about_values: d.values })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
                           <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Sık sorulanlar</h3><FaqEditor inline slug={store.slug} items={faqItems} onSaved={(items) => { setDraft((current) => ({ ...current, faq_items: items })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
-                          <div className="space-y-4"><h3 className="text-[13px] font-black text-lp-text">Pazar yeri bağlantıları</h3><MarketplaceEditor inline slug={store.slug} links={marketplaceLinks} onSaved={(links) => { setDraft((current) => ({ ...current, marketplace_links: links })); void onRefresh(); }} onClose={() => { void onRefresh(); }} /></div>
                           <Link href={`/v/${store.slug}/blog-yonetim`} className={`${editorButtonClass} flex items-center justify-center`}>Blog yönetimi</Link>
                         </div>
                       ) : null}
@@ -583,7 +607,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                 ) : null}
               </div>
             </div>
-            <button type="button" onClick={publish} disabled={publishing || !legalReady} className="mt-4 min-h-[54px] w-full rounded-2xl bg-lp-primary px-5 text-[15px] font-black text-lp-on-primary disabled:bg-lp-surface-soft disabled:text-lp-muted disabled:opacity-70">{publishing ? "Yayına alınıyor…" : store.is_published ? "Değişiklikleri Kaydet & Yayına Al" : "Vitrinimi Yayına Al"}</button>
+            <button type="button" onClick={publish} disabled={publishing || !legalReady || missing.length > 0} className="mt-4 min-h-[54px] w-full rounded-2xl bg-lp-primary px-5 text-[15px] font-black text-lp-on-primary disabled:bg-lp-surface-soft disabled:text-lp-muted disabled:opacity-70">{publishing ? "Yayına alınıyor…" : store.is_published ? "Değişiklikleri Kaydet & Yayına Al" : "Vitrinimi Yayına Al"}</button>
             <p className="mt-2 text-center text-[12px] font-semibold text-lp-muted">{store.is_published ? "Mevcut linkin korunur, Keşfet görünümün güncellenir." : "Linkin oluşur, Keşfet'te görünürsün."}</p>
           </div>
         </section>
@@ -591,7 +615,6 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
 
       {activeEditor === "gallery" ? <GalleryEditor slug={store.slug} items={galleryItems} onClose={() => { void closeStructuredEditor(); }} /> : null}
       {activeEditor === "faq" ? <FaqEditor slug={store.slug} items={faqItems} onClose={() => { void closeStructuredEditor(); }} /> : null}
-      {activeEditor === "marketplace" ? <MarketplaceEditor slug={store.slug} links={marketplaceLinks} onClose={() => { void closeStructuredEditor(); }} /> : null}
       {activeEditor === "about" ? <AboutEditor slug={store.slug} mevcut={{ kicker: String(draft.about_kicker || ""), title: String(draft.about_title || ""), body: String(draft.corporate_bio || ""), imageUrl: String(draft.about_image_url || ""), values: aboutValues }} onClose={() => { void closeStructuredEditor(); }} /> : null}
     </main>
   );

@@ -20,6 +20,7 @@ const EXTERNAL_GOOGLE_BUSINESS_API_HOSTS = [
   "businessprofileperformance.googleapis.com",
   "mybusinessplaceactions.googleapis.com",
   "merchantapi.googleapis.com",
+  "searchconsole.googleapis.com",
 ];
 const ZOMBIE_RE = /\b(?:openrouter|OPENROUTER_[A-Z0-9_]*|invoice_provider_ready|faturaKumeleri|kumelereBol|faturaAlisveris|siteAdayiniKoru|useResmiGorselZemini|urunGorselZemini|kosePiksellerindenZeminRengiCoz|gorselZeminRenginiOku|kucultmeParametresizTamBoyUrl|mevcutUrunCorsFallbackZemini|image_surface_color|imageSurfaceColor|gorselZeminRengi|siteGorselZeminRengi)\b/i;
 const IMAGE_PIXEL_OR_CORS_PATCH_RE = /\bgetImageData\s*\(|\bcrossorigin\s*[:=]\s*["'`]anonymous["'`]|\bsetAttribute\s*\(\s*["'`]crossorigin["'`]\s*,\s*["'`]anonymous["'`]\s*\)/i;
@@ -35,7 +36,6 @@ const GUARD_SELF_TEST_ALLOWLIST = new Set([
   "tests/baslangic-kontrol.test.ts",
 ]);
 const LEGACY_WEB_TEXT_READ_ALLOWLIST = new Set([
-  "tests/composio-kalan-aciklar.test.ts",
   "tests/create-store-anonim-sahiplik.test.ts",
   "tests/depo-temizleme.test.ts",
   "tests/fatura-izin-koprusu-ui.test.ts",
@@ -60,7 +60,6 @@ const LEGACY_WEB_TEXT_READ_ALLOWLIST = new Set([
   "tests/product-core-slug-contract.test.ts",
   "tests/rent-demo-hesap-contract.test.ts",
   "tests/rent-demo-internal-test-bypass-contract.test.ts",
-  "tests/serbest-metin-cikarim.test.ts",
   "tests/store-publish-readiness-contract.test.ts",
   "tests/taslak-cakismasi-soft-contract.test.ts",
   "tests/taslak-tazeleme.test.ts",
@@ -69,10 +68,6 @@ const LEGACY_WEB_TEXT_READ_ALLOWLIST = new Set([
   "tests/urun-gorsel-yayin-kapisi-contract.test.ts",
   "tests/vitrin-field-schema.test.ts",
   "tests/vitrin-gorunum-kartela.test.ts",
-  "tests/vitrin-siparis-ozet.test.ts",
-  "tests/vixrex-46-alan-yayin-yasal-kapi.test.ts",
-  "tests/vixrex-esnaf-dili-kabul.test.ts",
-  "tests/vixrex-general-fallback-parity.test.ts",
   "tests/vixrex-validation-parity.test.ts",
   "tests/working-draft-isolation.test.ts",
   "tests/yol1-kalici-vitrin-ve-hiz.test.ts",

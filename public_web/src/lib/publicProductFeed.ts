@@ -8,6 +8,7 @@ import { asistanGirdisiniKural32Temizle } from "@/lib/vixrexAsistanPriz";
 import { getProductImages, isLikelyUiScreenshotUrl } from "@/lib/products";
 import { normalizeProductMetadata, normalizeProductVariants } from "@/lib/productRichData";
 import { normalizeGoogleGtin } from "@/lib/productStructuredData";
+import { extractGooglePlaceIdFromMapsUrl, normalizeGooglePlaceId } from "@/lib/googleMapsUrls";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
 
 export const PUBLIC_PRODUCT_FEED_REVALIDATE = 3600;
@@ -23,6 +24,10 @@ interface FeedStoreRow {
   district_name: string | null;
   neighborhood_name: string | null;
   address: string | null;
+  google_business_link?: string | null;
+  google_place_id?: string | null;
+  place_id?: string | null;
+  google_store_code?: string | null;
   is_demo: boolean | null;
 }
 
@@ -65,12 +70,13 @@ export interface PublicFeedItem {
   identifierExists: boolean;
   color: string | null;
   size: string | null;
-  pickupMethod: "reserve";
-  pickupSla: "same day";
+  pickupMethod: "reserve" | "not supported";
+  pickupSla: "same day" | null;
   sellerName: string;
   storeSlug: string;
   storeUrl: string;
   storeCode: string;
+  placeId: string | null;
   storeCity: string | null;
   storeDistrict: string | null;
   storeAddress: string | null;
@@ -150,8 +156,27 @@ function stokDurumu(stockStatus: string | null | undefined, stockQuantity: numbe
   return "in_stock";
 }
 
-function storeCodeFor(id: string): string {
-  return `VIXREX-${String(id || "").replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+function storeCodeFor(store: FeedStoreRow): string {
+  const explicit = String(store.google_store_code || "").trim().toUpperCase();
+  if (/^VIXREX-[0-9A-F]{8}$/.test(explicit)) return explicit;
+  return `VIXREX-${String(store.id || "").replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+}
+
+function storePlaceIdFor(store: FeedStoreRow): string | null {
+  return (
+    normalizeGooglePlaceId(store.place_id ?? store.google_place_id) ??
+    extractGooglePlaceIdFromMapsUrl(store.google_business_link)
+  );
+}
+
+function pickupSignalsFor(availability: "in_stock" | "out_of_stock"): {
+  pickupMethod: "reserve" | "not supported";
+  pickupSla: "same day" | null;
+} {
+  if (availability === "in_stock") {
+    return { pickupMethod: "reserve", pickupSla: "same day" };
+  }
+  return { pickupMethod: "not supported", pickupSla: null };
 }
 
 function temizSecenekDegeri(key: string, value: unknown): string | null {
@@ -223,7 +248,8 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
     const storeAddress = acikAdresSatiri(store);
     const storeUrl = buildSiteUrl(`/v/${encodeURIComponent(storeSlug)}`);
     const baseUrl = buildSiteUrl(`/v/${encodeURIComponent(storeSlug)}/urun/${encodeURIComponent(productSlug)}`);
-    const productCode = storeCodeFor(store.id);
+    const productCode = storeCodeFor(store);
+    const placeId = storePlaceIdFor(store);
 
     const variants = normalizeProductVariants(product.variants, metadata.lunaInvoice);
     if (variants.length > 1) {
@@ -238,6 +264,7 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
         const variantMpn = temizMetin(variant.sku) || mpn;
         const secenek = varyantSecenekleri(variant.options);
         const availability = stokDurumu(variant.stockStatus ?? product.stock_status, variant.stockQuantity ?? product.stock_quantity);
+        const pickup = pickupSignalsFor(availability);
         items.push({
           id: `${product.id}:${variantId}`,
           itemGroupId: product.id,
@@ -258,12 +285,13 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
           identifierExists: Boolean(gtin || (brand && variantMpn)),
           color: secenek.color,
           size: secenek.size,
-          pickupMethod: "reserve",
-          pickupSla: "same day",
+          pickupMethod: pickup.pickupMethod,
+          pickupSla: pickup.pickupSla,
           sellerName,
           storeSlug,
           storeUrl,
           storeCode: productCode,
+          placeId,
           storeCity,
           storeDistrict,
           storeAddress,
@@ -274,6 +302,8 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
 
     if (baseImages.length === 0 || basePrice === null) continue;
     const gtin = normalizeGoogleGtin(product.barcode) ?? null;
+    const singleAvailability = stokDurumu(product.stock_status, product.stock_quantity);
+    const singlePickup = pickupSignalsFor(singleAvailability);
     items.push({
       id: product.id,
       itemGroupId: null,
@@ -287,19 +317,20 @@ export function buildPublicFeedItems(stores: FeedStoreRow[], products: FeedProdu
       priceAmount: basePrice,
       currency: "TRY",
       formattedPrice: formatTry(basePrice),
-      availability: stokDurumu(product.stock_status, product.stock_quantity),
+      availability: singleAvailability,
       condition: "new",
       gtin,
       mpn,
       identifierExists: Boolean(gtin || (brand && mpn)),
       color: null,
       size: null,
-      pickupMethod: "reserve",
-      pickupSla: "same day",
+      pickupMethod: singlePickup.pickupMethod,
+      pickupSla: singlePickup.pickupSla,
       sellerName,
       storeSlug,
       storeUrl,
       storeCode: productCode,
+      placeId,
       storeCity,
       storeDistrict,
       storeAddress,
@@ -322,7 +353,7 @@ async function _loadPublicProductFeedData(): Promise<{ stores: FeedStoreRow[]; p
     (from, to) =>
       supabase
         .from("stores")
-        .select("id, slug, name, province_name, district_name, neighborhood_name, address, is_demo")
+        .select("id, slug, name, province_name, district_name, neighborhood_name, address, google_business_link, google_store_code, is_demo")
         .eq("is_published", true)
         .eq("is_demo", false)
         .range(from, to),
@@ -421,7 +452,7 @@ export function renderMerchantRssXml(items: PublicFeedItem[]): string {
       if (item.color) lines.push(xmlTag("g:color", item.color));
       if (item.size) lines.push(xmlTag("g:size", item.size));
       lines.push(xmlTag("g:pickup_method", item.pickupMethod));
-      lines.push(xmlTag("g:pickup_sla", item.pickupSla));
+      if (item.pickupSla) lines.push(xmlTag("g:pickup_sla", item.pickupSla));
       lines.push(xmlTag("g:store_code", item.storeCode));
       lines.push("</item>");
       return lines.filter(Boolean).join("");
@@ -538,6 +569,7 @@ export function renderAiProductCatalogJson(
       store_slug: item.storeSlug,
       store_url: item.storeUrl,
       store_code: item.storeCode,
+      store_place_id: item.placeId,
       store_city: item.storeCity,
       store_district: item.storeDistrict,
       store_address: item.storeAddress,

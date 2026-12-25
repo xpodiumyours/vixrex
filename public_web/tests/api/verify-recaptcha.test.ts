@@ -17,7 +17,10 @@ describe("POST /api/verify-recaptcha", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     delete process.env.RECAPTCHA_SECRET_KEY;
+    delete process.env.TURNSTILE_SECRET_KEY;
+    delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   });
 
   it("accepts a matching action at the minimum score", async () => {
@@ -125,6 +128,49 @@ describe("POST /api/verify-recaptcha", () => {
     expect(response.status).toBe(204);
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe(
       "https://app.vixrex.app",
+    );
+  });
+
+  it("TURNSTILE_SECRET_KEY tanimliyken NEXT_PUBLIC_TURNSTILE_SITE_KEY yoksa Google reCAPTCHA v3 tokenini dogrular", async () => {
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "turnstile-secret-only-report-abuse");
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
+    vi.stubEnv("RECAPTCHA_SECRET_KEY", "recaptcha-secret");
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ success: true, score: 0.85, action: "booking_create" }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(createRequest("recaptcha-v3-token", "booking_create"));
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://www.google.com/recaptcha/api/siteverify",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("NEXT_PUBLIC_TURNSTILE_SITE_KEY ve TURNSTILE_SECRET_KEY aktifken yalniz Turnstile kabul edilir ve gecersiz tokenda fail-closed 403 doner", async () => {
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "turnstile-secret");
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "0x4AAAAAAA_test_sitekey");
+    vi.stubEnv("RECAPTCHA_SECRET_KEY", "recaptcha-secret");
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ success: false, "error-codes": ["invalid-input-response"] }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const response = await POST(createRequest("gecersiz-turnstile-token", "booking_create"));
+    expect(response.status).toBe(403);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      expect.objectContaining({ method: "POST" }),
     );
   });
 });

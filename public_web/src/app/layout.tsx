@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import * as Sentry from "@sentry/nextjs";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { CookieConsentRoot } from "@/components/cookie-consent/CookieConsentRoot";
+import { WebVitalsReporter } from "@/components/analytics/WebVitalsReporter";
 import { RecaptchaProvider } from "@/components/recaptcha/RecaptchaProvider";
 import { AppShellBoundary } from "@/components/app/AppShellBoundary";
 import { OneSignalWebInit } from "@/components/notifications/OneSignalWebInit";
@@ -127,6 +128,7 @@ export default function RootLayout({
           </RecaptchaProvider>
         </Sentry.ErrorBoundary>
         <CookieConsentRoot />
+        <WebVitalsReporter />
         <OneSignalWebInit />
       </body>
     </html>

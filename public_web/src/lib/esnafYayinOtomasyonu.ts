@@ -13,6 +13,7 @@ import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
+import { otomatikMagazaRehberiSenkronizeEt } from "@/lib/blogAsistan";
 
 type AdminClient = ReturnType<typeof getSupabaseAdmin>;
 
@@ -88,15 +89,43 @@ function benzersiz<T>(liste: T[]): T[] {
 function guvenliRevalidate(yol: string): void {
   try {
     revalidatePath(yol);
-  } catch {}
+  } catch (hata) {
+    console.error("yayin_revalidate_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
+  }
 }
 
 function arkaPlanaBirak(is: () => Promise<void>): void {
   try {
     after(is);
-  } catch {
-    void is().catch(() => {});
+  } catch (hata) {
+    console.error("yayin_arkaplan_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
+    void is().catch((icHata) => {
+      console.error("yayin_arkaplan_is_hatasi", icHata instanceof Error ? icHata.message : "bilinmeyen");
+    });
   }
+}
+
+function yayinMarkaRaflari(
+  urunler: Array<{
+    name?: string | null;
+    slug?: string | null;
+    brand?: string | null;
+    source_type?: string | null;
+    fatura_kanit?: unknown;
+  }>,
+) {
+  return vitrinMarkaRafiniCikar(
+    urunler
+      .map((urun) => ({
+        id: temizMetin((urun as { id?: unknown }).id) || temizMetin(urun.slug) || temizMetin(urun.name),
+        slug: temizMetin(urun.slug),
+        name: temizMetin(urun.name),
+        brand: temizMetin(urun.brand) || null,
+        source_type: temizMetin(urun.source_type) || null,
+        fatura_kanit: urun.fatura_kanit ?? null,
+      }))
+      .filter((urun) => urun.slug.length > 0 && urun.name.length > 0),
+  );
 }
 
 export function etkilenenYerelSayfaYollariniCikar(
@@ -111,19 +140,20 @@ export function etkilenenYerelSayfaYollariniCikar(
 ): string[] {
   const ilceSlug = turkceSeoSlug(temizMetin(districtName));
   if (!ilceSlug) return [];
-  const raflar = vitrinMarkaRafiniCikar(
-    urunler
-      .map((urun) => ({
-        id: temizMetin((urun as { id?: unknown }).id) || temizMetin(urun.slug) || temizMetin(urun.name),
-        slug: temizMetin(urun.slug),
-        name: temizMetin(urun.name),
-        brand: temizMetin(urun.brand) || null,
-        source_type: temizMetin(urun.source_type) || null,
-        fatura_kanit: urun.fatura_kanit ?? null,
-      }))
-      .filter((urun) => urun.slug.length > 0 && urun.name.length > 0),
-  );
+  const raflar = yayinMarkaRaflari(urunler);
   return raflar.map((raf) => `/kesfet/yerel/${ilceSlug}/${raf.markaSlug}`);
+}
+
+export function etkilenenUreticiMarkaSayfaYollariniCikar(
+  urunler: Array<{
+    name?: string | null;
+    slug?: string | null;
+    brand?: string | null;
+    source_type?: string | null;
+    fatura_kanit?: unknown;
+  }>,
+): string[] {
+  return benzersiz(yayinMarkaRaflari(urunler).map((raf) => `/marka/${raf.markaSlug}`));
 }
 
 const MAGAZA_TAM_KOLONLAR =
@@ -231,7 +261,8 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   let admin: AdminClient;
   try {
     admin = input.admin ?? getSupabaseAdmin();
-  } catch {
+  } catch (hata) {
+    console.error("yayin_admin_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return bosSonuc;
   }
 
@@ -243,6 +274,7 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
   const hedefSlug = temizMetin(magaza.slug) || slug;
   const urunler = yayindaMi && !demoMu ? await yayinliUrunleriOku(admin, storeId) : [];
   const localPaths = yayindaMi && !demoMu ? etkilenenYerelSayfaYollariniCikar(magaza.district_name, urunler) : [];
+  const markaPaths = yayindaMi && !demoMu ? etkilenenUreticiMarkaSayfaYollariniCikar(urunler) : [];
   const yerelMerkezPaths =
     localPaths.length > 0
       ? benzersiz([
@@ -250,7 +282,8 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
           ...localPaths.map((yol) => yol.split("/").slice(0, 4).join("/")),
         ])
       : [];
-  for (const yol of [...localPaths, ...yerelMerkezPaths]) guvenliRevalidate(yol);
+  const yerlesikMarkaYollari = markaPaths.length > 0 ? ["/marka", ...markaPaths] : [];
+  for (const yol of [...localPaths, ...yerelMerkezPaths, ...yerlesikMarkaYollari]) guvenliRevalidate(yol);
 
   const secilenUrunSluglari = benzersiz(
     urunler
@@ -274,6 +307,7 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
         ...indexNowUrunSluglari.map((urunSlug) => `/v/${hedefSlug}/urun/${urunSlug}`),
         ...localPaths,
         ...yerelMerkezPaths,
+        ...yerlesikMarkaYollari,
         "/kesfet",
         "/sitemap.xml",
         "/sitemap-yerel.xml",
@@ -311,14 +345,18 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
             });
           }
         }
-      } catch {}
+      } catch (hata) {
+        console.error("merchant_senkron_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
+      }
     }
 
     try {
       if (indexNowPaths.length > 0) {
         await notifyIndexNowUrls(indexNowPaths);
       }
-    } catch {}
+    } catch (hata) {
+      console.error("indexnow_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
+    }
 
     if (triggerAiSeoPriz) {
       try {
@@ -331,6 +369,19 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
       } catch (err) {
         console.error(
           "[esnafYayinOtomasyonu] seo priz hatasi",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+
+      try {
+        await otomatikMagazaRehberiSenkronizeEt({
+          admin,
+          storeId,
+          slug: hedefSlug,
+        });
+      } catch (err) {
+        console.error(
+          "[esnafYayinOtomasyonu] otomatik rehber hatasi",
           err instanceof Error ? err.message : String(err),
         );
       }

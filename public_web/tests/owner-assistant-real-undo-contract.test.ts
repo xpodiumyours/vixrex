@@ -69,9 +69,11 @@ describe("Vixrex Assistant command-bazlı gerçek undo sözleşmesi", () => {
   });
 
   it("Assistant serbest mesajı tek alan olsa bile command batch yolundan geçer", () => {
-    const baslangic = ownerActions.indexOf("if (!seciliAlan || motorCozdu) {");
-    const bitis = ownerActions.indexOf("const alan = seciliAlan;", baslangic);
+    const baslangic = ownerActions.indexOf("if (!seciliAlan) {");
+    const bitis = ownerActions.indexOf("await kaydetSeciliAlana(metin);", baslangic);
     const blok = ownerActions.slice(baslangic, bitis);
+    expect(baslangic).toBeGreaterThan(-1);
+    expect(bitis).toBeGreaterThan(baslangic);
     expect(blok).toContain('fetch("/api/owner-draft-batch"');
     expect(blok).toContain("const commandId = crypto.randomUUID()");
     expect(blok).toContain('payload: `geri_al:${commandId}`');

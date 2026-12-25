@@ -120,7 +120,6 @@ function createVitrinProps(
     instagramUrl: null,
     mapsUrl: null,
     mapsEmbedUrl: null,
-    isBookingEnabled: false,
     profile: {
       id: "giyim",
       label: "Giyim",
@@ -608,7 +607,6 @@ describe("Yön tarif linki ve kök Instagram URL'i", () => {
         faq_section_description: null,
         section_visibility: null,
       } as never,
-      bookingSettings: null,
       articles: [],
       visibleProducts: [],
       categories: [],

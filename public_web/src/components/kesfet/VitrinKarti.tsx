@@ -131,7 +131,7 @@ function VitrinKartiIci({
 
           {vitrin.kiralikMi ? (
             <span className="kesfet-glass absolute left-2.5 top-2.5 rounded-[6px] border-sky-400/35! px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
-              HAZIR ŞABLON
+              ÖRNEK VİTRİN
             </span>
           ) : (
             <span className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[9px] font-black tracking-[0.5px]">
@@ -193,7 +193,7 @@ function VitrinKartiIci({
             {vitrin.kiralikMi ? (
               <p className="flex min-w-0 items-baseline gap-1.5 text-xs">
                 <span className="shrink-0 font-extrabold text-amber-400">Ücretsiz dene</span>
-                <span className="truncate text-[11px] text-slate-300">· Sektöre özel hazır şablon</span>
+                <span className="truncate text-[11px] text-slate-300">· Fiziksel mağaza vitrini</span>
               </p>
             ) : null}
 

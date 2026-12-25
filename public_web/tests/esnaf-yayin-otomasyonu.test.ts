@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   syncStorePublishedCatalogToMerchant: vi.fn(async () => undefined),
   syncPublishedProductsToMerchantFromEnv: vi.fn(async () => undefined),
   vitrinYayinSonrasiSeoVeMerchantTetikle: vi.fn(async () => null),
+  otomatikMagazaRehberiSenkronizeEt: vi.fn(async () => null),
   getSupabaseAdmin: vi.fn(),
 }));
 
@@ -42,6 +43,10 @@ vi.mock("@/lib/googleMerchantLocalInventory", () => ({
 
 vi.mock("@/lib/vitrinSeoPriz", () => ({
   vitrinYayinSonrasiSeoVeMerchantTetikle: mocks.vitrinYayinSonrasiSeoVeMerchantTetikle,
+}));
+
+vi.mock("@/lib/blogAsistan", () => ({
+  otomatikMagazaRehberiSenkronizeEt: mocks.otomatikMagazaRehberiSenkronizeEt,
 }));
 
 vi.mock("@/lib/supabaseAdmin", () => ({
@@ -160,6 +165,10 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/llms.txt");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/feeds/merchant.xml");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/kesfet/yerel/umraniye/penti");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/marka");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/marka/penti");
+    expect(sonuc.indexNowPaths).toContain("/marka");
+    expect(sonuc.indexNowPaths).toContain("/marka/penti");
     expect(mocks.syncStorePublishedCatalogToMerchant).toHaveBeenCalledTimes(1);
     expect(mocks.notifyIndexNowUrls).toHaveBeenCalledTimes(1);
     expect(mocks.vitrinYayinSonrasiSeoVeMerchantTetikle).toHaveBeenCalledWith({
@@ -167,6 +176,11 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
       storeId: "store-1",
       slug: "aksakal-giyim",
       syncFullMerchantCatalog: false,
+    });
+    expect(mocks.otomatikMagazaRehberiSenkronizeEt).toHaveBeenCalledWith({
+      admin,
+      storeId: "store-1",
+      slug: "aksakal-giyim",
     });
   });
 
@@ -297,6 +311,7 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
     await bekle();
 
     expect(mocks.vitrinYayinSonrasiSeoVeMerchantTetikle).not.toHaveBeenCalled();
+    expect(mocks.otomatikMagazaRehberiSenkronizeEt).not.toHaveBeenCalled();
     expect(mocks.notifyIndexNowUrls).toHaveBeenCalledTimes(1);
   });
 });

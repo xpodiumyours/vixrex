@@ -191,7 +191,11 @@ export async function GET(request: NextRequest) {
   const vitrin = vitrinSonucu.vitrin;
   const paket = paketDurumu(vitrin);
 
-  if (!paket.ucretliAktif || paket.kotalar.blogYazisi <= 0) {
+  if (
+    paket.pasifKartvizit ||
+    (!paket.ucretliAktif && !paket.denemeAktif) ||
+    paket.kotalar.blogYazisi <= 0
+  ) {
     return NextResponse.json(
       { hata: "Yazı asistanı yalnızca aktif üyelikte kullanılabilir. Devam etmek için üyeliğini aktifleştirebilirsin." },
       { status: 403 },
@@ -323,7 +327,11 @@ export async function POST(request: NextRequest) {
   const vitrin = vitrinSonucu.vitrin;
   const paket = paketDurumu(vitrin);
 
-  if (!paket.ucretliAktif || paket.kotalar.blogYazisi <= 0) {
+  if (
+    paket.pasifKartvizit ||
+    (!paket.ucretliAktif && !paket.denemeAktif) ||
+    paket.kotalar.blogYazisi <= 0
+  ) {
     return NextResponse.json(
       { hata: "Yazı asistanı yalnızca aktif üyelikte kullanılabilir. Devam etmek için üyeliğini aktifleştirebilirsin." },
       { status: 403 },

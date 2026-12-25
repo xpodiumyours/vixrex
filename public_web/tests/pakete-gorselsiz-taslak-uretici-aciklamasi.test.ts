@@ -231,7 +231,6 @@ describe("görselsiz taslak ürünler marka rafını kirletmez", () => {
     ];
     const model = await buildVitrinRenderModel({
       store: store as never,
-      bookingSettings: null,
       articles: [],
       visibleProducts: visibleProducts as never,
       categories: categories as never,

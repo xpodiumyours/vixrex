@@ -69,25 +69,25 @@ export default async function SiparisOzetPage(props: PageProps) {
   });
 
   return (
-    <main className="min-h-screen bg-[#F4F5F8] px-4 py-8 text-[#182028] sm:px-6">
+    <main className="min-h-screen bg-[#050B1A] px-4 py-8 text-white sm:px-6">
       <div className="mx-auto max-w-2xl space-y-5">
-        <header className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <header className="rounded-3xl border border-[#294D88]/45 bg-[#0B1730] p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-extrabold tracking-widest text-[#147DFF] uppercase">
                 Rafta Ayırtma Özeti
               </p>
-              <h1 className="mt-1 text-2xl font-black text-slate-900">
+              <h1 className="mt-1 text-2xl font-black text-white">
                 {order.store.name}
               </h1>
             </div>
-            <div className="rounded-2xl bg-slate-100 px-4 py-2 text-right">
-              <p className="text-xs font-bold text-slate-500">Ayırtma Kodu</p>
-              <p className="text-base font-black text-slate-900">#{order.shortCode}</p>
+            <div className="rounded-2xl bg-[#112448] px-4 py-2 text-right">
+              <p className="text-xs font-bold text-[#A9BBDA]">Ayırtma Kodu</p>
+              <p className="text-base font-black text-white">#{order.shortCode}</p>
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 pt-4 text-sm font-semibold text-slate-600">
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 pt-4 text-sm font-semibold text-slate-300">
             <span>Tarih: {tarihMetni}</span>
             <span>Toplam adet: {order.totalQuantity}</span>
             {order.totalAmount != null ? (
@@ -109,11 +109,11 @@ export default async function SiparisOzetPage(props: PageProps) {
             return (
               <article
                 key={`${item.product_slug || item.name}-${idx}`}
-                className="flex gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="flex gap-4 rounded-3xl border border-[#294D88]/45 bg-[#0B1730] p-4 shadow-sm"
               >
                 <Link
                   href={productHref}
-                  className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-1"
+                  className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#08132D] p-1"
                 >
                   {item.image_url ? (
                     <Image
@@ -132,34 +132,34 @@ export default async function SiparisOzetPage(props: PageProps) {
                   <div className="flex items-start justify-between gap-2">
                     <Link
                       href={productHref}
-                      className="text-base font-extrabold text-slate-900 hover:text-[#147DFF]"
+                      className="text-base font-extrabold text-white hover:text-[#57B7FF]"
                     >
                       {item.name}
                     </Link>
-                    <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-black text-[#147DFF]">
+                    <span className="shrink-0 rounded-full bg-[#147DFF]/15 px-2.5 py-1 text-xs font-black text-[#57B7FF]">
                       {item.quantity} adet
                     </span>
                   </div>
 
                   {item.variant ? (
-                    <p className="mt-1 text-xs font-semibold text-slate-500">
+                    <p className="mt-1 text-xs font-semibold text-[#A9BBDA]">
                       Seçenek: {item.variant}
                     </p>
                   ) : null}
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm font-bold text-slate-700">
+                    <div className="text-sm font-bold text-slate-200">
                       {item.unit_price != null ? (
                         <>
                           Birim: {tutarYazisi(item.unit_price)}
                           {lineTotal != null && item.quantity > 1 ? (
-                            <span className="ml-2 font-black text-slate-900">
+                            <span className="ml-2 font-black text-white">
                               (Toplam: {tutarYazisi(lineTotal)})
                             </span>
                           ) : null}
                         </>
                       ) : (
-                        <span className="text-slate-500">Fiyat işletmeden teyit edilecek</span>
+                        <span className="text-[#A9BBDA]">Fiyat işletmeden teyit edilecek</span>
                       )}
                     </div>
                     <Link
@@ -175,7 +175,7 @@ export default async function SiparisOzetPage(props: PageProps) {
           })}
         </section>
 
-        <footer className="space-y-3 rounded-3xl border border-slate-200 bg-white p-5 text-xs text-slate-600 shadow-sm">
+        <footer className="space-y-3 rounded-3xl border border-[#294D88]/45 bg-[#0B1730] p-5 text-xs text-slate-300 shadow-sm">
           <p className="font-semibold">
             Bu özet yalnızca mağazada yerinde incelemek üzere ayrılan ürünlerin bilgilendirme kaydıdır; internetten mesafeli satış sözleşmesi veya online sipariş değildir. Satın alma ve ödeme yalnızca mağazada yüz yüze gerçekleşir.
           </p>

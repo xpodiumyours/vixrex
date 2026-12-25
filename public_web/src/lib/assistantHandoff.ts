@@ -178,7 +178,7 @@ function readinessMessages(
       return [
         {
           kimden: "asistan",
-          metin: `${faturaHazirUrunSayisi} ürün kartın vitrininde hazır! Vitrini yayına almak için sadece zorunlu ilk bilgiler (İşletme Adı, Kategori, WhatsApp, İl, İlçe, Adres) ve yasal onay kaldı.`,
+          metin: `${faturaHazirUrunSayisi} ürün kartın vitrininde hazır! Vitrini yayına almak için sadece zorunlu bilgiler (İşletme Adı, Kapak Görseli, WhatsApp, Açık Adres, İl, İlçe) ve yasal onay kaldı.`,
         },
         ...(rapor.sonrakiAdim
           ? [{ kimden: "asistan" as const, metin: rapor.sonrakiAdim }]

@@ -410,7 +410,7 @@ export default function HesapPage() {
           <section className="owner-card border-[var(--owner-error)] p-5" aria-labelledby="delete-store-title">
             <h2 id="delete-store-title" className="text-lg font-extrabold text-[var(--owner-error)]">Vitrini Kalıcı Sil</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--owner-muted)]">
-              Vitrininiz, ürünleriniz, blog yazılarınız ve randevularınız kalıcı olarak silinir. Hesabınız açık kalır. Bu işlem geri alınamaz.
+              Vitrininiz, ürünleriniz ve blog yazılarınız kalıcı olarak silinir. Hesabınız açık kalır. Bu işlem geri alınamaz.
             </p>
             <label className="owner-label mt-4 block" htmlFor="vitrin-sil-onay">Onaylamak için SİL yazın</label>
             <input id="vitrin-sil-onay" className="owner-input mt-2" placeholder="SİL" value={vitrinOnayi} onChange={(event) => setVitrinOnayi(event.target.value)} />

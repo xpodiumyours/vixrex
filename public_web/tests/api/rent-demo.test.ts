@@ -8,6 +8,7 @@ vi.mock("@/lib/supabaseAdmin", () => ({
 
 const mockVerifyRecaptchaToken = vi.fn();
 vi.mock("@/lib/recaptchaServer", () => ({
+  verifyBotToken: (...args: unknown[]) => mockVerifyRecaptchaToken(...args),
   verifyRecaptchaToken: (...args: unknown[]) => mockVerifyRecaptchaToken(...args),
 }));
 

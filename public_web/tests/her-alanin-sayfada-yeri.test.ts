@@ -33,7 +33,6 @@ const BOS_VITRIN: VitrinProfileViewProps = {
   instagramUrl: null,
   mapsUrl: null,
   mapsEmbedUrl: null,
-  isBookingEnabled: false,
   profile: {
     id: "giyim",
     label: "Giyim",
@@ -137,12 +136,15 @@ describe("dolu vitrin — alanlar dolduktan sonra da düzeltilebilir", () => {
     const html = ciz({ ...DOLU_EKSTRA, ownerMode: true });
 
     const ulasilamayan = VITRIN_FIELDS.filter(
-      (alan) => !["il", "ilce", "mahalle"].includes(alan.anahtar),
+      (alan) =>
+        !["il", "ilce", "mahalle", "kategori", "isletmeTuru"].includes(alan.anahtar),
     )
       .filter((alan) => !html.includes(`data-vixrex-editable="${alan.anahtar}"`))
       .map((alan) => alan.anahtar);
 
     expect(ulasilamayan, "dolduktan sonra erişilemez hâle gelen alanlar").toEqual([]);
+    expect(html).not.toContain('data-vixrex-editable="kategori"');
+    expect(html).not.toContain('data-vixrex-editable="isletmeTuru"');
   });
 
   it("dolu vitrinde de müşteri görünümüne sahip işareti sızmaz", () => {
@@ -176,17 +178,19 @@ describe("Aymira Tuhafiye — işletme türü varken kategori dayatılmaz", () =
     kategori: "",
   };
 
-  it("zorunlu 6 alan ve işletme türü doluyken sıradaki alan kategori olmaz", () => {
+  it("zorunlu 6 alan ve işletme türü doluyken sıradaki alan kategori veya işletme türü olmaz", () => {
     const sonraki = sonrakiRehberAlan(TASLAK, null, new Set());
     expect(sonraki?.anahtar).not.toBe("kategori");
+    expect(sonraki?.anahtar).not.toBe("isletmeTuru");
   });
 
-  it("işletme türü vitrinde görünür ve sahip modunda düzenlenebilir", () => {
+  it("işletme türü vitrinde görünür ama sahip modunda düzenlenemez", () => {
     const html = ciz({
       businessType: "Tuhafiye ve Örgü Malzemeleri",
       ownerMode: true,
     });
     expect(html).toContain("Tuhafiye ve Örgü Malzemeleri");
-    expect(html).toContain('data-vixrex-editable="isletmeTuru"');
+    expect(html).not.toContain('data-vixrex-editable="isletmeTuru"');
+    expect(html).not.toContain('data-vixrex-editable="kategori"');
   });
 });

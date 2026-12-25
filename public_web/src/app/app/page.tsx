@@ -349,12 +349,11 @@ export default function AppPage() {
             store={{ slug: "taslak", name: yeniAd, is_published: false, products: [], product_categories: [] }}
             initialDraft={{ ...asistanTaslagi, ...workingDraft, name: yeniAd }}
             isCreationMode
-            onCreate={async (draft) => {
-              const ad = String((draft as Record<string, unknown>).name || yeniAd || "").trim();
-              if (!ad) {
-                setHata("İşletme adı zorunludur.");
-                return;
-              }
+            onCreate={async (draft, coverFile) => {
+              const readValue = (column: string, key: string) =>
+                draft[column] ?? draft[key];
+              const ad = String(readValue("name", "isletmeAdi") || yeniAd || "").trim();
+              if (!ad) throw new Error("İşletme adı zorunludur.");
               setOlusturuyor(true);
               setHata("");
               try {
@@ -367,39 +366,99 @@ export default function AppPage() {
                     session = null;
                   }
                 }
-                if (!session) {
-                  setHata("Oturum kurulamadı. Lütfen sayfayı yenileyip tekrar dene.");
-                  return;
-                }
-                const payload: Record<string, unknown> = { name: ad, ...asistanTaslagi };
-                // VitrinimEditor draft'ı kolon isimleriyle gelir — direkt ekle
-                for (const [k, v] of Object.entries(draft as Record<string, unknown>)) {
-                  if (v != null && String(v).trim() !== "") payload[k] = v;
-                }
-                const res = await fetch("/api/create-store", {
+                if (!session) throw new Error("Oturum kurulamadı. Lütfen sayfayı yenileyip tekrar dene.");
+
+                const authHeaders = { Authorization: `Bearer ${session.access_token}` };
+                const draftRes = await fetch("/api/create-draft-store", {
                   method: "POST",
                   credentials: "same-origin",
-                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-                  body: JSON.stringify(payload),
+                  headers: authHeaders,
                 });
-                const sonuc = await res.json();
-                if (!res.ok) {
-                  setHata(sonuc.hata || "Vitrin oluşturulamadı.");
-                  return;
+                const draftBody = await draftRes.json().catch(() => ({})) as {
+                  slug?: string;
+                  is_published?: boolean;
+                  hata?: string;
+                };
+                if (!draftRes.ok || !draftBody.slug) {
+                  throw new Error(draftBody.hata || "Taslak vitrin hazırlanamadı.");
                 }
+                if (draftBody.is_published) {
+                  throw new Error("Bu hesapta zaten yayında bir vitrin var.");
+                }
+                const slug = draftBody.slug;
+
+                const existingCover = readValue("shelf_image_url", "kapakGorseli");
+                let coverUrl = typeof existingCover === "string" && !existingCover.startsWith("blob:")
+                  ? existingCover.trim()
+                  : "";
+                if (coverFile) {
+                  const form = new FormData();
+                  form.append("slug", slug);
+                  form.append("anahtar", "kapakGorseli");
+                  form.append("dosya", coverFile);
+                  const uploadRes = await fetch("/api/owner-upload", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    body: form,
+                  });
+                  const uploadBody = await uploadRes.json().catch(() => ({})) as { url?: string; hata?: string };
+                  if (!uploadRes.ok || !uploadBody.url) {
+                    throw new Error(uploadBody.hata || "Kapak görseli yüklenemedi.");
+                  }
+                  coverUrl = uploadBody.url;
+                }
+                if (!coverUrl) throw new Error("Yayınlamak için kapak görseli seç.");
+
+                const fields: Array<[string, unknown, string]> = [
+                  ["isletmeAdi", ad, "İşletme adı"],
+                  ["whatsapp", readValue("whatsapp", "whatsapp"), "WhatsApp"],
+                  ["adres", readValue("address", "adres"), "Açık adres"],
+                  ["il", readValue("province_name", "il"), "İl"],
+                  ["ilce", readValue("district_name", "ilce"), "İlçe"],
+                  ["kapakGorseli", coverUrl, "Kapak görseli"],
+                ];
+                for (const [key, value, label] of fields) {
+                  if (value == null || String(value).trim() === "") {
+                    throw new Error(`Yayınlamak için ${label} gerekli.`);
+                  }
+                  const saveRes = await fetch("/api/owner-draft", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ slug, anahtar: key, deger: value, clientId: null }),
+                  });
+                  const saveBody = await saveRes.json().catch(() => ({})) as { hata?: string };
+                  if (!saveRes.ok) throw new Error(saveBody.hata || `${label} kaydedilemedi.`);
+                }
+
+                const legalRes = await fetch("/api/owner-accept-legal", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    slug,
+                    privacyAcknowledged: draft.privacy_notice_acknowledged === true || draft.legal_consent === true,
+                    termsAccepted: draft.terms_accepted === true || draft.legal_consent === true,
+                    publicationConsent: draft.publication_consent_accepted === true,
+                  }),
+                });
+                const legalBody = await legalRes.json().catch(() => ({})) as { hata?: string };
+                if (!legalRes.ok) throw new Error(legalBody.hata || "Yasal onay kaydedilemedi.");
+
+                const publishRes = await fetch("/api/owner-publish", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ slug }),
+                });
+                const publishBody = await publishRes.json().catch(() => ({})) as { slug?: string; hata?: string };
+                if (!publishRes.ok) throw new Error(publishBody.hata || "Vitrin yayınlanamadı.");
+                const finalSlug = publishBody.slug || slug;
                 taslagiTemizle();
                 setAsistanTaslagi({});
-                if (sonuc.slug) {
-                  if (!sonuc.oturumKuruldu) {
-                    if (sonuc.yonlendir) await fetch(sonuc.yonlendir, { redirect: "manual", credentials: "same-origin" });
-                    else await sahipOturumuAc();
-                  }
-                  refreshShellStatus();
-                  await magazalariGetir(false);
-                  router.push(`/v/${encodeURIComponent(sonuc.slug)}?editor=1`);
-                } else {
-                  await magazalariGetir();
-                }
+                refreshShellStatus();
+                await magazalariGetir(false);
+                router.push(`/v/${encodeURIComponent(finalSlug)}?editor=1`);
               } finally {
                 setOlusturuyor(false);
               }

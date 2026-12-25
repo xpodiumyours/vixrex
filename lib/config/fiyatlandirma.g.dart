@@ -38,7 +38,7 @@ class Fiyatlandirma {
     faturaAdet: 2,
     faturaSatir: 25,
     gorunurUrun: 25,
-    blogYazisi: 0,
+    blogYazisi: 2,
     asistanMesaj: 30,
     raftaAyirt: true,
   );

@@ -162,7 +162,7 @@ export function useFieldSelection({
       secenekler?: { otomatikOdakla?: boolean; otomatikGecis?: boolean },
     ) => {
       const alan = FIELD_BY_KEY.get(anahtar);
-      if (!alan) return;
+      if (!alan || (sadeceZorunlu && !alan.zorunlu)) return;
 
       const onay = onayRef.current;
       if (onay) {
@@ -193,7 +193,7 @@ export function useFieldSelection({
       // Kayıtlı değer artık yalnız kutunun üst şeridinde özet olarak görünür.
       setGiris("");
     },
-    [vurguyuTemizle, onAlanSecildi, hedefeGit]
+    [vurguyuTemizle, onAlanSecildi, hedefeGit, sadeceZorunlu]
   );
 
   const kayitOnayiniGoster = useCallback((anahtar: string) => {

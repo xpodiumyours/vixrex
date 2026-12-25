@@ -1,60 +1,38 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import {
-  ProductInfoBody,
-  ProductLocationPanel,
-  bolgeHaritadaAranabilirMi,
-} from "../src/components/ProductSurfaceShared";
-
-describe("bolgeHaritadaAranabilirMi", () => {
-  it("stok metinlerini haritada aranamaz sayar", () => {
-    expect(bolgeHaritadaAranabilirMi("Mağaza stoğu")).toBe(false);
-    expect(bolgeHaritadaAranabilirMi("mağaza stoğu")).toBe(false);
-    expect(bolgeHaritadaAranabilirMi("MAĞAZA STOĞU")).toBe(false);
-    expect(bolgeHaritadaAranabilirMi("Magaza stogu")).toBe(false);
-    expect(bolgeHaritadaAranabilirMi("Rafta")).toBe(false);
-    expect(bolgeHaritadaAranabilirMi("Rafta hazır")).toBe(false);
-    expect(bolgeHaritadaAranabilirMi("İşletmede")).toBe(false);
-  });
-
-  it("gerçek bölgeyi aranabilir sayar", () => {
-    expect(bolgeHaritadaAranabilirMi("Kadıköy, İstanbul")).toBe(true);
-    expect(bolgeHaritadaAranabilirMi("Kadıköy, Üsküdar")).toBe(true);
-    expect(bolgeHaritadaAranabilirMi("Taraftar Sk., Beşiktaş")).toBe(true);
-  });
-
-  it("boş değeri aranamaz sayar", () => {
-    expect(bolgeHaritadaAranabilirMi("")).toBe(false);
-    expect(bolgeHaritadaAranabilirMi("   ")).toBe(false);
-  });
-});
+import { ProductInfoBody, ProductLocationPanel } from "../src/components/ProductSurfaceShared";
 
 describe("ProductLocationPanel çıktısı", () => {
   const ortak = {
     isService: false,
     storeLocationLabel: "Kadıköy, İstanbul",
-    storeAddress: "Moda Cd. 1",
+    storeAddress: "Moda Cd. No: 1, Kadıköy",
     storeMapUrl: "https://maps.example/x",
   };
 
-  it("stok metninde harita linki ve teslim bölgesi bloğu üretmez", () => {
+  it("tam adresi metin olarak ve yalnız tek yol tarifi bağlantısıyla gösterir", () => {
+    const html = renderToStaticMarkup(createElement(ProductLocationPanel, ortak));
+    expect(html).toContain("Moda Cd. No: 1, Kadıköy");
+    expect(html).toContain("Kadıköy, İstanbul");
+    expect(html.match(/Yol Tarifi/g) ?? []).toHaveLength(1);
+    expect(html).not.toContain("Haritada ara");
+    expect(html).not.toContain("teslim bölgesi");
+    expect(html.match(/href="https:\/\/maps.example\/x"/g) ?? []).toHaveLength(1);
+  });
+
+  it("eski teslim bölgesi verisini harita veya teslim bloğu olarak üretmez", () => {
     const html = renderToStaticMarkup(
-      createElement(ProductLocationPanel, { ...ortak, fulfillmentRegion: "Mağaza stoğu" }),
+      createElement(ProductLocationPanel, {
+        ...ortak,
+        storeAddress: null,
+        storeLocationLabel: null,
+        storeMapUrl: null,
+      }),
     );
     expect(html).not.toContain("Haritada ara");
     expect(html).not.toContain("teslim bölgesi");
-    expect(html).not.toContain("query=Ma");
-    expect(html).toContain("İşletme konumu");
-    expect(html).toContain("Yol Tarifi");
-  });
-
-  it("gerçek bölgede harita linkini korur", () => {
-    const html = renderToStaticMarkup(
-      createElement(ProductLocationPanel, { ...ortak, fulfillmentRegion: "Kadıköy, Üsküdar" }),
-    );
-    expect(html).toContain("Haritada ara");
-    expect(html).toContain("teslim bölgesi");
+    expect(html).toContain("konum bilgisi eklenmemiş");
   });
 });
 

@@ -14,66 +14,11 @@ import {
 import { MAX_PRODUCT_IMAGES } from "@/lib/productImagePolicy";
 import { getProductImages } from "@/lib/products";
 import { sayfaliOku } from "@/lib/sayfaliSupabaseOkuma";
+import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
 
 export const revalidate = 3600;
 
 const SITEMAP_SAYFA_BOYUTU = 50000;
-
-const SITEMAP_DISI_SLUGLAR = new Set([
-  "moda-sofra-ve-ev-gerecleri-mxipfmvb",
-  "aasd-mwj3ln80",
-  "sssss-mwpepeiq",
-  "dename-mwjm5i7b",
-  "drbrme-mwjho6k1",
-  "deneri-m-mvlf57cg",
-  "mwehba-mx0tkky1",
-  "afasf-mx1m9ic2",
-  "sanane-mx20loru",
-  "sananr-mx26rxyy",
-  "sananr-mx26suq0",
-  "banane-mx27m1t4",
-  "denersm-mx28ehwv",
-]);
-
-function isTestOrDenemeStore(store: {
-  slug?: string | null;
-  name?: string | null;
-}): boolean {
-  const slug = (store.slug || "").trim().toLowerCase();
-  const name = (store.name || "").trim().toLowerCase();
-
-  if (SITEMAP_DISI_SLUGLAR.has(slug)) {
-    return true;
-  }
-
-  if (slug.startsWith("taslak-")) {
-    return true;
-  }
-
-  const baseSlug = slug.replace(/-(mw[a-z0-9]+|[a-z0-9]{6,10})$/, "");
-
-  const yasakliKelimeler = ["test", "deneme", "debug", "demo", "dename"];
-  const hedefler = [slug, baseSlug, name];
-  for (const hedef of hedefler) {
-    for (const kelime of yasakliKelimeler) {
-      if (hedef.includes(kelime)) {
-        return true;
-      }
-    }
-  }
-
-  const junkSluglar = ["asdf", "asdfg", "qwerty", "qwert", "zxcv", "1234", "12345", "aasd", "sssss", "mwehba", "afasf", "sanane", "sananr", "banane", "denersm", "denerşm"];
-  for (const hedef of hedefler) {
-    if (/^(.)\1{2,}$/.test(hedef)) {
-      return true;
-    }
-    if (junkSluglar.some((j) => hedef === j || hedef.startsWith(`${j}-`))) {
-      return true;
-    }
-  }
-
-  return false;
-}
 
 async function _getSitemapData() {
   const stores = await sayfaliOku(
@@ -126,11 +71,27 @@ function escapeXml(value: string) {
     .replaceAll("'", "&apos;");
 }
 
-function gecerliIsoTarih(deger: string | null | undefined, yedek: string): string {
+function gecerliIsoTarih(
+  deger: string | null | undefined,
+  yedek: string | null = null,
+): string | null {
   if (!deger) return yedek;
   const zaman = new Date(deger).getTime();
   if (!Number.isFinite(zaman)) return yedek;
   return new Date(zaman).toISOString();
+}
+
+function dahaYeniIsoTarih(
+  mevcut: string | null,
+  aday: string | null,
+): string | null {
+  if (!aday) return mevcut;
+  if (!mevcut) return aday;
+  return aday > mevcut ? aday : mevcut;
+}
+
+function lastmodTag(tarih: string | null): string {
+  return tarih ? `\n    <lastmod>${escapeXml(tarih)}</lastmod>` : "";
 }
 
 function istenenSiteHaritasiSayfasi(request?: Request): number | null {
@@ -149,9 +110,11 @@ export async function GET(request: Request) {
   try {
     const { stores, products, articles } = await getSitemapData();
     const filteredStores = (stores || []).filter((s) => !isTestOrDenemeStore(s));
+    const filteredStoreIds = new Set(filteredStores.map((s) => s.id));
+    const filteredStoreSlugs = new Set(
+      filteredStores.map((s) => String(s.slug || "").trim()).filter(Boolean),
+    );
     const baseUrl = getSiteUrl();
-    const statikSayfaLastMod = "2026-09-15";
-    const statikSayfaLastModIso = `${statikSayfaLastMod}T00:00:00.000Z`;
     const articleLastModByStore = new Map<string, string>();
     const productsByStoreId = new Map<
       string,
@@ -164,10 +127,23 @@ export async function GET(request: Request) {
       }>
     >();
 
+    let enSonKatalogGuncellemesi: string | null = null;
+    for (const store of filteredStores) {
+      enSonKatalogGuncellemesi = dahaYeniIsoTarih(
+        enSonKatalogGuncellemesi,
+        gecerliIsoTarih(store.updated_at, null),
+      );
+    }
+
     for (const product of products) {
       const storeId = String(product.store_id || "").trim();
       const productSlug = String(product.slug || "").trim();
       if (!storeId || !productSlug) continue;
+
+      const productIso = gecerliIsoTarih(product.updated_at, null);
+      if (filteredStoreIds.has(storeId)) {
+        enSonKatalogGuncellemesi = dahaYeniIsoTarih(enSonKatalogGuncellemesi, productIso);
+      }
 
       const storeProducts = productsByStoreId.get(storeId) || [];
       storeProducts.push({
@@ -183,18 +159,25 @@ export async function GET(request: Request) {
 
     if (articles) {
       for (const article of articles) {
-        const lastMod = gecerliIsoTarih(article.updated_at, statikSayfaLastModIso);
-        const currentLastMod = articleLastModByStore.get(article.store_slug);
-        if (!currentLastMod || lastMod > currentLastMod) {
-          articleLastModByStore.set(article.store_slug, lastMod);
+        const lastMod = gecerliIsoTarih(article.updated_at, null);
+        if (lastMod && filteredStoreSlugs.has(String(article.store_slug || "").trim())) {
+          enSonKatalogGuncellemesi = dahaYeniIsoTarih(enSonKatalogGuncellemesi, lastMod);
+        }
+        if (lastMod) {
+          const currentLastMod = articleLastModByStore.get(article.store_slug);
+          if (!currentLastMod || lastMod > currentLastMod) {
+            articleLastModByStore.set(article.store_slug, lastMod);
+          }
         }
       }
     }
 
-    // 2026-08-26 (#344): kök artık Flutter'a yönlenmiyor, gerçek bir sayfa.
-    // Platform yüzeyleri de site haritasına girer — daha önce yalnız
-    // /v/ içerik URL'leri vardı, platformun kendisi hiç yoktu.
     const blogLastMod = blogSonAnlamliDegisiklikTarihi();
+    const blogLastModIso = gecerliIsoTarih(
+      blogLastMod ? `${blogLastMod}T00:00:00Z` : null,
+      null,
+    );
+    const dinamikMerkezLastMod = dahaYeniIsoTarih(enSonKatalogGuncellemesi, blogLastModIso);
     const urlBloklari: string[] = [];
     const xmlBasligi = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">`;
@@ -203,73 +186,61 @@ export async function GET(request: Request) {
       yol: string;
       oncelik: string;
       siklik: string;
-      lastmod: string;
+      lastmod: string | null;
     }> = [
-      { yol: "/", oncelik: "1.0", siklik: "weekly", lastmod: statikSayfaLastMod },
-      { yol: "/kesfet", oncelik: "0.9", siklik: "daily", lastmod: statikSayfaLastMod },
-      { yol: "/kesfet/yerel", oncelik: "0.8", siklik: "daily", lastmod: statikSayfaLastMod },
+      { yol: "/", oncelik: "1.0", siklik: "weekly", lastmod: dinamikMerkezLastMod },
+      { yol: "/kesfet", oncelik: "0.9", siklik: "daily", lastmod: enSonKatalogGuncellemesi ?? blogLastModIso },
+      { yol: "/kesfet/yerel", oncelik: "0.8", siklik: "daily", lastmod: enSonKatalogGuncellemesi ?? blogLastModIso },
       ...AKTIF_BUSINESS_CATEGORIES.map((kategori) => ({
         yol: `/kesfet/${kategoriUrlParcasi(kategori.id)}`,
         oncelik: "0.7",
         siklik: "weekly",
-        lastmod: statikSayfaLastMod,
+        lastmod: enSonKatalogGuncellemesi ?? blogLastModIso,
       })),
-      // Yardım sayfası aramadan gelen esnaf için giriş kapısı: "vitrin nasıl
-      // kurulur", "QR menü" gibi sorulara cevap veriyor. Yasal metinlerden
-      // yüksek öncelikli, Keşfet'ten düşük.
-      { yol: "/yardim", oncelik: "0.6", siklik: "monthly", lastmod: statikSayfaLastMod },
-      { yol: "/fiyatlandirma", oncelik: "0.7", siklik: "weekly", lastmod: statikSayfaLastMod },
-      { yol: "/islem-rehberi", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },
-      { yol: "/telif-bildirimi", oncelik: "0.3", siklik: "yearly", lastmod: statikSayfaLastMod },
-      // Kimlik sayfalari: hem ziyaretcinin "bu kim" sorusu hem de
-      // affiliate programlarinin publisher dogrulamasi buradan geciyor.
-      { yol: "/hakkimizda", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },
-      { yol: "/iletisim", oncelik: "0.5", siklik: "monthly", lastmod: statikSayfaLastMod },
-      // Blog YAYIN ANAHTARINA bağlı: hiç yayında yazı yokken `/blog` 404
-      // veriyor, o yüzden site haritasına da hiçbir şey eklenmez. Var
-      // olmayan adres bildirmek arama motoruna yanlış sinyal verir.
+      { yol: "/yardim", oncelik: "0.6", siklik: "monthly", lastmod: blogLastModIso },
+      { yol: "/fiyatlandirma", oncelik: "0.7", siklik: "weekly", lastmod: blogLastModIso },
+      { yol: "/islem-rehberi", oncelik: "0.5", siklik: "monthly", lastmod: blogLastModIso },
+      { yol: "/telif-bildirimi", oncelik: "0.3", siklik: "yearly", lastmod: blogLastModIso },
+      { yol: "/hakkimizda", oncelik: "0.5", siklik: "monthly", lastmod: blogLastModIso },
+      { yol: "/iletisim", oncelik: "0.5", siklik: "monthly", lastmod: blogLastModIso },
       ...(blogYayindaMi()
         ? [
             {
               yol: "/blog",
               oncelik: "0.6",
               siklik: "weekly",
-              lastmod: blogLastMod || statikSayfaLastMod,
+              lastmod: blogLastModIso,
             },
-            ...yayindakiYazilar().map((yazi) => ({
-              yol: `/blog/${yazi.slug}`,
-              oncelik: "0.5",
-              siklik: "monthly",
-              lastmod: yazi.guncellemeTarihi || yazi.yayinTarihi,
-            })),
+            ...yayindakiYazilar().map((yazi) => {
+              const hamTarih = yazi.guncellemeTarihi || yazi.yayinTarihi;
+              return {
+                yol: `/blog/${yazi.slug}`,
+                oncelik: "0.5",
+                siklik: "monthly",
+                lastmod: gecerliIsoTarih(hamTarih ? `${hamTarih}T00:00:00Z` : null, null),
+              };
+            }),
           ]
         : []),
-      { yol: "/privacy", oncelik: "0.3", siklik: "yearly", lastmod: "2026-01-01" },
-      { yol: "/legal/terms", oncelik: "0.3", siklik: "yearly", lastmod: "2026-01-01" },
+      { yol: "/privacy", oncelik: "0.3", siklik: "yearly", lastmod: "2026-01-01T00:00:00.000Z" },
+      { yol: "/legal/terms", oncelik: "0.3", siklik: "yearly", lastmod: "2026-01-01T00:00:00.000Z" },
     ];
 
     for (const platform of platformUrlleri) {
-      const platformLastMod = gecerliIsoTarih(
-        `${platform.lastmod}T00:00:00Z`,
-        statikSayfaLastModIso,
-      );
       urlBloklari.push(`
   <url>
-    <loc>${escapeXml(`${baseUrl}${platform.yol}`)}</loc>
-    <lastmod>${platformLastMod}</lastmod>
+    <loc>${escapeXml(`${baseUrl}${platform.yol}`)}</loc>${lastmodTag(platform.lastmod)}
     <changefreq>${platform.siklik}</changefreq>
     <priority>${platform.oncelik}</priority>
   </url>`);
     }
-    // Add stores + blog list pages only when they have published articles
     if (filteredStores) {
       for (const store of filteredStores) {
-        const lastMod = gecerliIsoTarih(store.updated_at, statikSayfaLastModIso);
-        const blogLastMod = articleLastModByStore.get(store.slug);
+        const lastMod = gecerliIsoTarih(store.updated_at, null);
+        const blogStoreLastMod = articleLastModByStore.get(store.slug) ?? lastMod;
         urlBloklari.push(`
   <url>
-    <loc>${escapeXml(`${baseUrl}/v/${store.slug}`)}</loc>
-    <lastmod>${lastMod}</lastmod>
+    <loc>${escapeXml(`${baseUrl}/v/${store.slug}`)}</loc>${lastmodTag(lastMod)}
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`);
@@ -310,26 +281,22 @@ export async function GET(request: Request) {
 
           urlBloklari.push(`
   <url>
-    <loc>${escapeXml(`${baseUrl}/v/${store.slug}/urun/${product.slug}`)}</loc>
-    <lastmod>${productLastMod}</lastmod>
+    <loc>${escapeXml(`${baseUrl}/v/${store.slug}/urun/${product.slug}`)}</loc>${lastmodTag(productLastMod)}
     <changefreq>weekly</changefreq>
     <priority>0.65</priority>${imageTags}
   </url>`);
         }
 
-        if (blogLastMod) {
+        if (articleLastModByStore.has(store.slug)) {
           urlBloklari.push(`
   <url>
-    <loc>${escapeXml(`${baseUrl}/v/${store.slug}/yazilar`)}</loc>
-    <lastmod>${blogLastMod}</lastmod>
+    <loc>${escapeXml(`${baseUrl}/v/${store.slug}/yazilar`)}</loc>${lastmodTag(blogStoreLastMod)}
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>`);
         }
       }
     }
-    // Demo vitrinlerin yazıları da çıkar (#345): makale sorgusu store_slug
-    // üzerinden geliyor, yukarıdaki demo süzgecinden habersiz.
     const yayindakiSluglar = new Set(
       filteredStores.map((store) => String(store.slug || "").trim())
     );
@@ -339,11 +306,10 @@ export async function GET(request: Request) {
         if (!yayindakiSluglar.has(String(article.store_slug || "").trim())) {
           continue;
         }
-        const lastMod = gecerliIsoTarih(article.updated_at, statikSayfaLastModIso);
+        const lastMod = gecerliIsoTarih(article.updated_at, null);
         urlBloklari.push(`
   <url>
-    <loc>${escapeXml(`${baseUrl}/v/${article.store_slug}/yazilar/${article.slug}`)}</loc>
-    <lastmod>${lastMod}</lastmod>
+    <loc>${escapeXml(`${baseUrl}/v/${article.store_slug}/yazilar/${article.slug}`)}</loc>${lastmodTag(lastMod)}
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>`);

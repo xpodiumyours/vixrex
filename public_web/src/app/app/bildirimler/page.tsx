@@ -77,10 +77,6 @@ export default function BildirimlerPage() {
         .update({ read_at: new Date().toISOString() })
         .eq("id", bildirim.id);
     }
-    if (bildirim.store_slug && bildirim.type === "booking") {
-      router.push(`/v/${bildirim.store_slug}/randevu-yonetim`);
-      return;
-    }
     await bildirimleriGetir();
   }
 
@@ -100,7 +96,7 @@ export default function BildirimlerPage() {
 
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-[var(--owner-muted)]">Randevu talepleri ve durum güncellemeleri burada görünür.</p>
+          <p className="text-sm text-[var(--owner-muted)]">Ayırtma ve durum güncellemeleri burada görünür.</p>
           {okunmamisVar ? (
             <button type="button" onClick={tumunuOkunduYap} disabled={isleniyor} className="owner-button-secondary min-h-11 px-4 py-2 text-sm">
               {isleniyor ? "İşleniyor…" : "Tümünü okundu yap"}
@@ -113,7 +109,7 @@ export default function BildirimlerPage() {
           <div className="owner-card p-5 text-sm text-[var(--owner-muted)]" role="status">Bildirimler yükleniyor…</div>
         ) : bildirimler.length === 0 ? (
           <div className="owner-card p-8 text-center text-sm leading-6 text-[var(--owner-muted)]">
-            <p>Henüz bildirim yok. Yeni randevu talepleri ve durum güncellemeleri burada görünür.</p>
+            <p>Henüz bildirim yok. Yeni ayırtma ve durum güncellemeleri burada görünür.</p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               <Link href="/app/urunler?fatura=1" className="owner-button-primary inline-flex px-4 py-2 text-xs">Faturadan ürün ekle</Link>
               <Link href="/app" className="owner-button-secondary inline-flex px-4 py-2 text-xs">Vitrinime dön</Link>

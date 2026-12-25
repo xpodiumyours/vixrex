@@ -23,7 +23,6 @@ import {
   formatCanonicalGbpStoreCode,
   mapGbpWriteErrorToShopkeeperMessage,
   normalizeGbpLocationResourceName,
-  syncGbpPlaceActionLink,
   type GbpLocation,
   type GbpLocationCandidate,
 } from "@/lib/googleBusinessProfileSync";
@@ -451,28 +450,15 @@ async function handleGbpPush(args: {
     );
   }
 
-  const bookingQuery = admin.from("booking_settings");
-  const hasBookingSelect =
-    Boolean(bookingQuery) &&
-    typeof (bookingQuery as unknown as { select?: unknown }).select === "function";
-
-  const [draftRes, bookingRes] = await Promise.all([
-    admin
-      .from("store_working_drafts")
-      .select("draft_data")
-      .eq("store_id", store.id)
-      .maybeSingle<{ draft_data?: Record<string, unknown> | null }>(),
-    hasBookingSelect
-      ? bookingQuery
-          .select("is_enabled, working_hours")
-          .eq("store_id", store.id)
-          .maybeSingle<{ is_enabled?: boolean; working_hours?: unknown }>()
-      : Promise.resolve({ data: null }),
-  ]);
+  const { data: draftRes } = await admin
+    .from("store_working_drafts")
+    .select("draft_data")
+    .eq("store_id", store.id)
+    .maybeSingle<{ draft_data?: Record<string, unknown> | null }>();
 
   const draftData =
-    draftRes.data?.draft_data && typeof draftRes.data.draft_data === "object"
-      ? draftRes.data.draft_data
+    draftRes && typeof draftRes.draft_data === "object"
+      ? draftRes.draft_data
       : null;
 
   const { patchBody, updateMask, updatedLabels, websiteSkippedDraft } =
@@ -487,7 +473,6 @@ async function handleGbpPush(args: {
       phone: pickDraftOrStoreText(draftData?.phone, store.phone),
       whatsapp: pickDraftOrStoreText(draftData?.whatsapp, store.whatsapp),
       storeWorkingHours: draftData?.working_hours ?? store.working_hours ?? null,
-      bookingWorkingHours: bookingRes.data?.working_hours ?? null,
     });
 
   if (updateMask.length === 0) {
@@ -594,15 +579,6 @@ async function handleGbpPush(args: {
       .eq("id", store.id);
   }
 
-  const placeActionSynced = await syncGbpPlaceActionLink({
-    providerToken,
-    locationName: normalizedLocation,
-    slug: store.slug,
-    isPublished: store.is_published === true,
-    isDemo: store.is_demo === true,
-    bookingEnabled: bookingRes.data?.is_enabled === true,
-  });
-
   const baseMesaj = `Google Haritalar kaydın güncellendi (${updatedLabels.join(", ")}).`;
   const mesaj = websiteSkippedDraft
     ? `${baseMesaj} Vitrin yayınlandığında web sitesi adresin de otomatik eklenecek.`
@@ -614,7 +590,6 @@ async function handleGbpPush(args: {
     updatedFields: updateMask,
     updatedLabels,
     websiteSkippedDraft,
-    placeActionSynced,
     locationName: normalizedLocation,
     mesaj,
   });
@@ -958,19 +933,7 @@ export async function POST(request: NextRequest) {
   }
 
   let oneClickUpdatedLabels: string[] = [];
-  let placeActionSynced = false;
   if (direction === "one_click") {
-    const bookingQuery = admin.from("booking_settings");
-    const hasBookingSelect =
-      Boolean(bookingQuery) &&
-      typeof (bookingQuery as unknown as { select?: unknown }).select === "function";
-    const bookingRes = hasBookingSelect
-      ? await bookingQuery
-          .select("is_enabled, working_hours")
-          .eq("store_id", store.id)
-          .maybeSingle<{ is_enabled?: boolean; working_hours?: unknown }>()
-      : { data: null };
-
     const pushPayload = buildGbpLocationPatchPayload({
       storeId: store.id,
       googleStoreCode: canonicalStoreCode,
@@ -982,7 +945,6 @@ export async function POST(request: NextRequest) {
       phone: pickDraftOrStoreText(mergedDraft?.phone, store.phone),
       whatsapp: pickDraftOrStoreText(mergedDraft?.whatsapp, store.whatsapp),
       storeWorkingHours: mergedDraft?.working_hours ?? store.working_hours ?? null,
-      bookingWorkingHours: bookingRes.data?.working_hours ?? null,
     });
 
     if (pushPayload.updateMask.length > 0) {
@@ -1006,14 +968,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    placeActionSynced = await syncGbpPlaceActionLink({
-      providerToken,
-      locationName: selectedLocationName,
-      slug: store.slug,
-      isPublished: store.is_published === true,
-      isDemo: Boolean(store.is_demo),
-      bookingEnabled: bookingRes.data?.is_enabled === true,
-    });
   }
 
   try {
@@ -1051,9 +1005,7 @@ export async function POST(request: NextRequest) {
       mapsUrl: guncelMapsLink,
       storeName: guncelAd,
       updatedLabels: oneClickUpdatedLabels,
-      placeActionSynced,
-      push: {
-        placeActionCreated: placeActionSynced,
+        push: {
         updatedLabels: oneClickUpdatedLabels,
       },
       mesaj: `Google İşletme Profilin tek tıkla bağlandı ve vitrin adresin eşleştirildi.${detay}`,

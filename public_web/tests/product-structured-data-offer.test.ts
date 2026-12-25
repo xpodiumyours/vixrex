@@ -51,16 +51,23 @@ describe("buildPhysicalProductStructuredData offer", () => {
     expect(offer.availableDeliveryMethod).toBe("http://purl.org/goodrelations/v1#OnSitePickup");
     expect(offer.potentialAction).toEqual({
       "@type": "ReserveAction",
-      target: "https://vixrex.com/v/ornek-magaza/urun/ornek-urun",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://vixrex.com/v/ornek-magaza/urun/ornek-urun",
+        actionPlatform: [
+          "http://schema.org/DesktopWebPlatform",
+          "http://schema.org/MobileWebPlatform",
+        ],
+      },
     });
-    expect(offer.seller).toMatchObject({
-      "@type": "LocalBusiness",
-      name: "Ornek Magaza",
-      branchCode: "VIXREX-ABC12345",
+    expect(offer.seller).toEqual({
+      "@id": "https://vixrex.com/v/ornek-magaza#store",
     });
     expect(offer.availableAtOrFrom).toMatchObject({
       "@type": "Store",
+      "@id": "https://vixrex.com/v/ornek-magaza#store",
       name: "Ornek Magaza",
+      branchCode: "VIXREX-ABC12345",
       hasMap: "https://www.google.com/maps/search/?api=1&query=Moda",
     });
   });
@@ -85,8 +92,11 @@ describe("buildPhysicalProductStructuredData offer", () => {
     expect("potentialAction" in offer).toBe(false);
     expect("availableDeliveryMethod" in offer).toBe(false);
     expect(offer.price).toBe("1250");
-    expect(offer.seller).toMatchObject({
-      "@type": "LocalBusiness",
+    expect(offer.seller).toEqual({
+      "@id": "https://vixrex.com/v/ornek-magaza#store",
+    });
+    expect(offer.availableAtOrFrom).toMatchObject({
+      "@type": "Store",
       name: "Ornek Magaza",
     });
   });
@@ -132,7 +142,14 @@ describe("buildPhysicalProductStructuredData offer", () => {
     expect(inStockOffer.availableDeliveryMethod).toBe("http://purl.org/goodrelations/v1#OnSitePickup");
     expect(inStockOffer.potentialAction).toEqual({
       "@type": "ReserveAction",
-      target: "https://vixrex.com/v/ornek-magaza/urun/ornek-urun?variant=v1",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://vixrex.com/v/ornek-magaza/urun/ornek-urun?variant=v1",
+        actionPlatform: [
+          "http://schema.org/DesktopWebPlatform",
+          "http://schema.org/MobileWebPlatform",
+        ],
+      },
     });
 
     const outOfStockOffer = variants[1].offers;

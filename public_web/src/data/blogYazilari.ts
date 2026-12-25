@@ -194,8 +194,8 @@ Vitrin bir kez hazırlanıp unutulacak bir afiş değildir. Telefon, çalışma 
   },
   {
     slug: "musteri-mesajlari-icin-yanit-ornekleri",
-    baslik: "Müşteri mesajlarına açık yanıtlar: 5 örnek",
-    ozet: "Fiyat, çalışma saati, konum ve randevu soruları için işletmene uyarlayabileceğin kısa yanıt örnekleri.",
+    baslik: "Müşteri mesajlarına açık yanıtlar: 4 örnek",
+    ozet: "Fiyat, çalışma saati ve konum soruları için işletmene uyarlayabileceğin kısa yanıt örnekleri.",
     govde: `Müşteriye yanıt verirken uzun bir tanıtım metni göndermek yerine önce sorusunu cevapla. Ardından gerekiyorsa bir sonraki adımı söyle. Aşağıdaki metinler örnektir; köşeli parantez içindeki alanları kendi doğruladığın bilgilerinle değiştir.
 
 ## Fiyat sorulduğunda
@@ -215,14 +215,6 @@ Müşteri “Bugün açık mısınız?” diyorsa bütün haftanın saatleri yer
 “Adresimiz: [açık adres]. [Varsa kısa tarif]. Konum bağlantımız: [kontrol edilmiş bağlantı].”
 
 Tarifi yalnız yerel bir lakaba veya herkesin bilmediği bir binaya bağlama. Harita bağlantısını göndermeden açıp doğru noktaya gittiğini kontrol et. Bina girişi farklı bir sokaktaysa bunu ayrıca belirt.
-
-## Randevu talebi geldiğinde
-
-“[Hizmet] için [tarih] günü [saat] uygun. Bu saati senin için ayıralım mı?”
-
-Bu mesaj bir teklif metnidir. Müşteri kabul ettikten ve sen kayıtlarını kontrol ettikten sonra ayrı bir onay gönder: “Randevun onaylandı: [tarih], [saat], [hizmet]. Adresimiz [adres]. Değişiklik gerekirse bu numaradan bize yazabilirsin.”
-
-Tarih, saat veya hizmet belli değilken “Tamamdır” demek yerine eksik bilgiyi sor. Bu örnek herhangi bir otomatik randevu özelliği vaat etmez; kullandığın kayıt yöntemiyle birlikte uygulanacak bir iletişim düzenidir.
 
 ## Hemen cevap veremediğinde
 

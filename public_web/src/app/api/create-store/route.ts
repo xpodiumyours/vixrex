@@ -5,7 +5,6 @@ import { kesfetOnbelleginiYenile } from "@/lib/explore";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { slugifyTR } from "@/lib/products";
 import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
-import { sektorelPaketUret, type SektorelVitrinPaketi } from "@/lib/sektorelSablonlar";
 import {
   GUEST_DEVICE_COOKIE,
   GUEST_DEVICE_MAX_AGE_SECONDS,
@@ -37,6 +36,7 @@ import {
  */
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 function generateSlug(name: string): string {
   const base = slugifyTR(name).slice(0, 40).replace(/-+$/g, "");
@@ -89,32 +89,8 @@ function aktifYasalBelgeleriHaritala(
   };
 }
 
-const GERCEK_SEKTOREL_ALANLAR = [
-  "hero_badge",
-  "description",
-  "about_kicker",
-  "about_title",
-  "corporate_bio",
-  "about_values",
-  "faq_items",
-] as const satisfies readonly (keyof SektorelVitrinPaketi)[];
-
-function gercekSektorelAlanlar(
-  paket?: SektorelVitrinPaketi,
-): Record<string, unknown> {
-  if (!paket) return {};
-  const sonuc: Record<string, unknown> = {};
-  for (const alan of GERCEK_SEKTOREL_ALANLAR) {
-    if (paket[alan] !== undefined) {
-      sonuc[alan] = paket[alan];
-    }
-  }
-  return sonuc;
-}
-
 async function taslakYasalOnayiEsitle(
   slug: string,
-  sektorelPaket?: SektorelVitrinPaketi,
   acikRizaVerildi = false,
 ): Promise<void> {
   const admin = getSupabaseAdmin();
@@ -136,7 +112,6 @@ async function taslakYasalOnayiEsitle(
     .from("store_working_drafts")
     .update({
       draft_data: {
-        ...gercekSektorelAlanlar(sektorelPaket),
         ...veri,
         privacy_notice_acknowledged: true,
         terms_accepted: true,
@@ -160,8 +135,6 @@ async function taslakYasalOnayiEsitle(
  */
 const RPC_HATA_METNI: Record<string, string> = {
   STORE_NAME_REQUIRED: "İşletme adı zorunludur.",
-  STORE_CATEGORY_REQUIRED:
-    "Yayına çıkmak için geçerli bir kategori seçmen gerekiyor.",
   STORE_WHATSAPP_REQUIRED: "Yayına çıkmak için WhatsApp numarası gerekli.",
   STORE_WHATSAPP_INVALID:
     "WhatsApp numarası geçerli görünmüyor. 05XX XXX XX XX biçiminde yaz.",
@@ -251,8 +224,6 @@ export async function POST(request: NextRequest) {
 
   // Store data hazırla
   const kategoriGirdi = typeof govde.kategori === "string" ? govde.kategori.trim() : "";
-  const aciklamaGirdi = typeof govde.description === "string" ? govde.description.trim() : "";
-  const sektorelPaket = sektorelPaketUret(kategoriGirdi, aciklamaGirdi);
 
   const storeData: Record<string, unknown> = {
     name,
@@ -268,9 +239,15 @@ export async function POST(request: NextRequest) {
       typeof govde.business_type === "string"
         ? govde.business_type.trim()
         : "",
+    description: typeof govde.description === "string" ? govde.description.trim() : "",
+    shelf_image_url:
+      typeof govde.shelf_image_url === "string"
+        ? govde.shelf_image_url.trim()
+        : typeof govde.kapakGorseli === "string"
+          ? govde.kapakGorseli.trim()
+          : "",
     status: "Açık",
     is_published: true,
-    ...gercekSektorelAlanlar(sektorelPaket),
   };
   const taslakOlarakKur = govde.is_published === false;
   if (taslakOlarakKur) {
@@ -323,14 +300,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // ADIM 0.5 — "Yayınla" demeye yetecek kadar bilgi var mı?
-  //
-  // NEDEN BURADA: vitrin taslakta bırakılmıyor, yayına alınıyor. Yayın
-  // kapısı veritabanında şunları zorunlu tutuyor: ad, kategori, WhatsApp,
-  // adres, il, ilçe. Bunları eksik yakalarsak kullanıcı "Vitrin
-  // oluşturulamadı" gibi muğlak bir yerde kalmasın — NEYİN eksik olduğunu
-  // baştan söyleyelim ki kapayıp tamamlasın, tekrar bastığında vitrin
-  // anında yayında olsun. Taslak üretip sessizce bırakmak yok.
   const eksik: string[] = [];
 
   const whatsapp = String(storeData.whatsapp ?? "");
@@ -346,6 +315,9 @@ export async function POST(request: NextRequest) {
   if (!String(storeData.address ?? "")) eksik.push("açık adres");
   if (!String(storeData.province_name ?? "")) eksik.push("il");
   if (!String(storeData.district_name ?? "")) eksik.push("ilçe");
+  if (!taslakOlarakKur && !String(storeData.shelf_image_url ?? "")) {
+    eksik.push("kapak görseli");
+  }
 
   if (eksik.length > 0) {
     return NextResponse.json(
@@ -631,7 +603,7 @@ export async function POST(request: NextRequest) {
             await triggerEsnafKurumsalYayinOtomasyonu({
               storeId,
               slug,
-              triggerAiSeoPriz: false,
+              triggerAiSeoPriz: true,
               syncFullMerchantCatalog: true,
               admin,
             });
@@ -712,7 +684,7 @@ export async function POST(request: NextRequest) {
 
   if (yasalOnay) {
     try {
-      await taslakYasalOnayiEsitle(slug, sektorelPaket, acikRizaVerildi);
+      await taslakYasalOnayiEsitle(slug, acikRizaVerildi);
     } catch (esitlemeHatasi) {
       console.error("[create-store] taslak onay eşitlenemedi:", esitlemeHatasi);
     }

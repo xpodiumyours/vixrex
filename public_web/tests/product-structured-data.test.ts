@@ -171,7 +171,7 @@ describe("product structured data", () => {
     });
   });
 
-  it("mağaza konumunu satıcı LocalBusiness verisine taşır (yerel arama)", () => {
+  it("mağaza konumunu tekil Store düğümüne ve seller @id referansına taşır (yerel arama)", () => {
     const result = buildPhysicalProductStructuredData({
       product: baseProduct,
       productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
@@ -189,7 +189,11 @@ describe("product structured data", () => {
     expect(result).toMatchObject({
       offers: {
         seller: {
-          "@type": "LocalBusiness",
+          "@id": "https://vixrex.com/v/elif-market#store",
+        },
+        availableAtOrFrom: {
+          "@type": "Store",
+          "@id": "https://vixrex.com/v/elif-market#store",
           name: "Elif Market",
           url: "https://vixrex.com/v/elif-market",
           address: {
@@ -207,7 +211,7 @@ describe("product structured data", () => {
     });
   });
 
-  it("konum yoksa satıcı yalnız adıyla kalır, uydurma konum üretilmez", () => {
+  it("konum yoksa satıcı yalnız Store adıyla kalır, uydurma konum üretilmez", () => {
     const result = buildPhysicalProductStructuredData({
       product: baseProduct,
       productUrl: "https://vixrex.com/v/magaza/urun/keten-gomlek",
@@ -223,7 +227,7 @@ describe("product structured data", () => {
     });
 
     const offers = (result as { offers?: { seller?: unknown } }).offers;
-    expect(offers?.seller).toEqual({ "@type": "LocalBusiness", name: "Örnek Mağaza" });
+    expect(offers?.seller).toEqual({ "@type": "Store", name: "Örnek Mağaza" });
   });
 
   it("Kural 32: alış fiyatı, VKN, IBAN, iskonto ve fatura sırları JSON-LD özelliklerine sızmaz", () => {
@@ -306,9 +310,10 @@ describe("product structured data", () => {
     expect(result.offers?.hasMerchantReturnPolicy).toEqual({
       "@type": "MerchantReturnPolicy",
       applicableCountry: "TR",
+      returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+      merchantReturnDays: 14,
       returnMethod: "https://schema.org/ReturnInStore",
     });
-    expect(JSON.stringify(result)).not.toContain("merchantReturnDays");
   });
 
   it("fiyatlı tekil ürün geçerli Product ve Offer şeması üretmeye devam eder", () => {

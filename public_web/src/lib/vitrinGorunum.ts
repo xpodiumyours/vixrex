@@ -9,11 +9,11 @@ export const vitrinGorunum = {
     birimDeger: "text-slate-300",
   },
   rozet: {
-    gorsel: "rounded-lg bg-red-600 text-white",
+    gorsel: "rounded-lg bg-[#147DFF] text-white",
     indirim: "rounded-md bg-red-500/15 text-red-400",
   },
   buton: {
-    ana: "bg-blue-600 text-white transition hover:bg-blue-500 active:scale-[0.98]",
+    ana: "bg-[#147DFF] text-white transition hover:brightness-110 active:scale-[0.98]",
     ikincil:
       "border border-white/10 bg-white/[0.03] text-white/70 transition hover:border-white/20 hover:text-white",
     whatsapp:

@@ -60,7 +60,6 @@ const temelVitrin: VitrinProfileViewProps = {
   instagramUrl: null,
   mapsUrl: null,
   mapsEmbedUrl: null,
-  isBookingEnabled: false,
   profile: {
     id: "giyim",
     label: "Giyim",

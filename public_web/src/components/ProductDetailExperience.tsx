@@ -24,6 +24,7 @@ interface ProductDetailExperienceProps {
   storeProvinceName?: string | null;
   storeMapsUrl?: string | null;
   isOwner?: boolean;
+  cartEnabled?: boolean;
 }
 
 function isMapsUrl(href: string): boolean {

@@ -92,18 +92,6 @@ export interface VitrinField {
    * (kategoriye bağlı hiçbir şey çalışmaz). `doluMu()` bunu okur.
    */
   bosDegerler?: readonly string[];
-  /**
-   * Faz D (Tek Asistan planı, 2026-09-02): bu alan asistan tarafından
-   * kategoriye göre otomatik doldurulabilir mi — kiralanan bir şablonu
-   * işletmeye uyarlarken "8'ini ben hazırladım" dediği alanlar bunlar.
-   *
-   * Kural seti (kullanıcı onayıyla): yalnız YAPISAL/kozmetik alanlar
-   * otomatik — gerçek işletme kimliği (ad, iletişim, adres, saatler,
-   * logo, ürünler), sahte olamayacak "hikaye" metni (hakkındaMetin) ve
-   * yanlışsa utandırıcı olan ince ayrımlar (işletmeTuru) HİÇBİR ZAMAN
-   * otomatik doldurulmaz — bkz. otomatikVitrinIcerik.ts başındaki not.
-   */
-  otomatikDoldurulabilir?: boolean;
 }
 
 export const VITRIN_FIELDS: readonly VitrinField[] = [
@@ -129,7 +117,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     kalite: true,
     maxUzunluk: 60,
     ipucu: "Örn: Aymira Giyim & Tuhafiye / Çekmeköy",
-    otomatikDoldurulabilir: true,
   },
   {
     anahtar: "kisaTanitim",
@@ -139,7 +126,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     kolon: "description",
     bolum: "hero",
     maxUzunluk: 300,
-    otomatikDoldurulabilir: true,
   },
   {
     anahtar: "kategori",
@@ -183,9 +169,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     kolon: "shelf_image_url",
     bolum: "hero",
     zorunlu: true,
-    // Mevcut hazirGorseller/kategori görsel önerisi mekanizmasından
-    // doldurulur — gerçek fotoğraf yüklenene kadar makul bir yer tutucu.
-    otomatikDoldurulabilir: true,
   },
 
   // ── İletişim ──────────────────────────────────────────────────────────
@@ -309,7 +292,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     bolum: "about",
     maxUzunluk: 90,
     kalite: true,
-    otomatikDoldurulabilir: true,
   },
   {
     anahtar: "hakkindaMetin",
@@ -330,6 +312,10 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     bolum: "about",
   },
 ] as const;
+
+export const YAYIN_ZORUNLU_ANAHTARLARI: readonly string[] = VITRIN_FIELDS.filter(
+  (alan) => alan.zorunlu === true,
+).map((alan) => alan.anahtar);
 
 export const SYSTEM_COORDINATE_FIELDS: readonly VitrinField[] = [
   {

@@ -147,20 +147,18 @@ describe("yan editörler mobil kurumsal", () => {
     expect(dugme(cubuk, "Kaydet")).toBeDefined();
   });
 
-  it("MarketplaceEditor hata mesajını sabit alt aksiyon çubuğunun içinde uyarı olarak çizer", async () => {
-    const links = [{ id: "ml-1", platform: "Trendyol", url: "bozuk-adres" }];
-    resetHarness("manual");
-    const agac = MarketplaceEditor({ slug, links, onClose: kapat });
-    const kaydet = dugme(agac, "Kaydet");
-    await (kaydet?.props.onClick as () => Promise<void>)();
-    resetHarness("manual", { ...reactHarness.values });
-    const hataliAgac = MarketplaceEditor({ slug, links, onClose: kapat });
-    const { cubuk, uyari } = uyariCubugu(hataliAgac);
-    expect(uyari?.props.children).toBe(
-      '"Trendyol" bağlantısı http:// veya https:// ile başlamalı.',
+  it("MarketplaceEditor fiziksel mağaza sıcak satış kuralı gereği dış pazaryeri kutusu çizmez", () => {
+    resetHarness("passthrough");
+    const html = renderToStaticMarkup(
+      createElement(MarketplaceEditor, {
+        slug,
+        links: [{ id: "ml-1", platform: "Trendyol", url: "https://trendyol.com/x" }],
+        onClose: kapat,
+      }),
     );
-    expect(dugme(cubuk, "İptal")).toBeDefined();
-    expect(dugme(cubuk, "Kaydet")).toBeDefined();
+    expect(html).toBe("");
+    expect(html).not.toContain("Trendyol");
+    expect(html).not.toContain("Pazaryeri");
   });
 
   it("AboutEditor cihazdan dosya yükleyiciyi ve dolu görselde canlı önizlemeyi çizer", () => {
@@ -336,11 +334,10 @@ describe("yan editörler mobil kurumsal", () => {
     expect(kaldir?.props.type).toBe("button");
   });
 
-  it("dört yan editör İptal ve Kaydet düğmelerini sabit alt çubukta korur", () => {
+  it("üç yan editör İptal ve Kaydet düğmelerini sabit alt çubukta korur, MarketplaceEditor boş döner", () => {
     const editorler = [
       createElement(GalleryEditor, { slug, items: [], onClose: kapat }),
       createElement(FaqEditor, { slug, items: [], onClose: kapat }),
-      createElement(MarketplaceEditor, { slug, links: [], onClose: kapat }),
       createElement(AboutEditor, aboutProps),
     ];
     for (const editor of editorler) {
@@ -350,5 +347,9 @@ describe("yan editörler mobil kurumsal", () => {
       expect(html).toContain("İptal");
       expect(html).toContain("Kaydet");
     }
+    resetHarness("passthrough");
+    expect(
+      renderToStaticMarkup(createElement(MarketplaceEditor, { slug, links: [], onClose: kapat })),
+    ).toBe("");
   });
 });

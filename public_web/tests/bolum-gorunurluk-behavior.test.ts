@@ -34,7 +34,6 @@ const doluVitrin: VitrinProfileViewProps = {
   instagramUrl: null,
   mapsUrl: null,
   mapsEmbedUrl: null,
-  isBookingEnabled: false,
   profile: {
     id: "giyim",
     label: "Giyim",
@@ -132,7 +131,7 @@ describe("vitrin bölüm görünürlüğü", () => {
       "Yazılar",
       "SSS",
       "Sıkça sorulan sorular",
-      "Sipariş, stok ve mağaza ziyareti hakkında merak edilenler.",
+      "2 saat rafta ayırtma, stok durumu ve mağaza ziyareti hakkında merak edilenler.",
     ]) {
       expect(html).toContain(metin);
     }

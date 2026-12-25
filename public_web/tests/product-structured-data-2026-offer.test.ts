@@ -60,6 +60,8 @@ describe("2026 mağazadan teslim Offer şeması", () => {
     expect(offer.hasMerchantReturnPolicy).toEqual({
       "@type": "MerchantReturnPolicy",
       applicableCountry: "TR",
+      returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+      merchantReturnDays: 14,
       returnMethod: "https://schema.org/ReturnInStore",
     });
     expect(offer.availableDeliveryMethod).toBe(
@@ -67,7 +69,14 @@ describe("2026 mağazadan teslim Offer şeması", () => {
     );
     expect(offer.potentialAction).toEqual({
       "@type": "ReserveAction",
-      target: "https://vixrex.com/v/ornek-magaza/urun/ornek-urun",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: "https://vixrex.com/v/ornek-magaza/urun/ornek-urun",
+        actionPlatform: [
+          "http://schema.org/DesktopWebPlatform",
+          "http://schema.org/MobileWebPlatform",
+        ],
+      },
     });
   });
 
@@ -80,12 +89,15 @@ describe("2026 mağazadan teslim Offer şeması", () => {
     expect("potentialAction" in offer).toBe(false);
   });
 
-  it("dolu çalışma saatini openingHours olarak satıcı ve mağaza düğümüne taşır", () => {
+  it("dolu çalışma saatini openingHours olarak tekil mağaza düğümüne taşır", () => {
     const offer = offerOf({}, "09:00 - 20:00");
     const seller = offer.seller as Record<string, unknown>;
     const availableAtOrFrom = offer.availableAtOrFrom as Record<string, unknown>;
 
-    expect(seller.openingHours).toEqual([
+    expect(seller).toEqual({
+      "@id": "https://vixrex.com/v/ornek-magaza#store",
+    });
+    expect(availableAtOrFrom.openingHours).toEqual([
       "Mo 09:00-20:00",
       "Tu 09:00-20:00",
       "We 09:00-20:00",
@@ -93,7 +105,6 @@ describe("2026 mağazadan teslim Offer şeması", () => {
       "Fr 09:00-20:00",
       "Sa 09:00-20:00",
     ]);
-    expect(availableAtOrFrom.openingHours).toEqual(seller.openingHours);
   });
 
   it("boş veya saatsiz çalışma saatinde openingHours üretmez", () => {

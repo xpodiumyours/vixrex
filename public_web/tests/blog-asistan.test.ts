@@ -3,9 +3,20 @@ import {
   BLOG_TAZELEME_GUN,
   blogKonulariUret,
   blogTaslagiUret,
+  otomatikMagazaRehberiSenkronizeEt,
   tazelemeGerektirenler,
   type VitrinOzeti,
 } from "@/lib/blogAsistan";
+
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
+}));
+
+vi.mock("@/lib/indexNow", () => ({
+  notifyIndexNowUrls: vi.fn(async () => ({ sent: false, urlCount: 0 })),
+}));
 import {
   BLOG_BASLIK_EN_AZ,
   BLOG_BASLIK_EN_FAZLA,
@@ -431,5 +442,326 @@ describe("içerik tazeleme sinyali", () => {
       simdi,
     );
     expect(sonuc).toEqual([]);
+  });
+});
+
+describe("otomatikMagazaRehberiSenkronizeEt", () => {
+  function sahteAdmin(opts: {
+    store?: Record<string, unknown> | null;
+    articles?: Array<Record<string, unknown>>;
+    products?: Array<Record<string, unknown>>;
+    rpcAllowed?: boolean;
+  }) {
+    const inserted: Array<Record<string, unknown>> = [];
+    const updated: Array<Record<string, unknown>> = [];
+    const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+    const store = Object.prototype.hasOwnProperty.call(opts, "store")
+      ? opts.store
+      : {
+          id: "store-1",
+          slug: "moda-orgu-evi",
+          name: "Moda Örgü ve Tuhafiye",
+          shelf_image_url: "https://cdn.vixrex.com/kapak.webp",
+          whatsapp: "905321234567",
+          province_name: "İstanbul",
+          district_name: "Kadıköy",
+          address: "Caferağa Mah. Moda Cad. No:24 Kadıköy",
+          working_hours: "09:30 - 19:30",
+          kategori: "Butik",
+          business_type: "Tuhafiye ve Örgü",
+          is_published: true,
+          is_demo: false,
+          created_at: new Date().toISOString(),
+          trial_started_at: new Date().toISOString(),
+          premium_expires_at: null,
+          plan_tier: "tanisma",
+        };
+    const articles = opts.articles ?? [];
+    const products = opts.products ?? [
+      {
+        id: "p1",
+        slug: "alize-puffy-el-orgu-ipligi",
+        name: "Alize Puffy El Örgü İpliği",
+        brand: "Alize",
+        image_urls: ["https://cdn.vixrex.com/alize.webp"],
+      },
+      {
+        id: "p2",
+        slug: "nako-pirlanta-el-orgu-ipligi",
+        name: "Nako Pırlanta El Örgü İpliği",
+        brand: "Nako",
+        image_urls: ["https://cdn.vixrex.com/nako.webp"],
+      },
+    ];
+    const admin = {
+      rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
+        rpcCalls.push({ fn, args });
+        return { data: [{ allowed: opts.rpcAllowed !== false }], error: null };
+      }),
+      from: (tablo: string) => {
+        const filtreler: Array<{ alan: string; deger: unknown; op: string }> = [];
+        const z: Record<string, unknown> = {
+          select: () => z,
+          eq: (alan: string, deger: unknown) => {
+            filtreler.push({ alan, deger, op: "eq" });
+            return z;
+          },
+          neq: (alan: string, deger: unknown) => {
+            filtreler.push({ alan, deger, op: "neq" });
+            return z;
+          },
+          in: () => z,
+          limit: () => z,
+          maybeSingle: async () => ({
+            data: tablo === "stores" ? store : null,
+            error: null,
+          }),
+          insert: async (satir: Record<string, unknown>) => {
+            inserted.push(satir);
+            return { error: null };
+          },
+          update: (yama: Record<string, unknown>) => ({
+            eq: () => ({
+              eq: async () => {
+                updated.push(yama);
+                return { error: null };
+              },
+            }),
+          }),
+          then: (basari: (v: unknown) => unknown, hata: (e: unknown) => unknown) => {
+            const isDigerMagaza = filtreler.some((f) => f.op === "neq");
+            const data =
+              tablo === "stores"
+                ? isDigerMagaza
+                  ? []
+                  : store
+                    ? [store]
+                    : []
+                : tablo === "store_articles"
+                  ? isDigerMagaza
+                    ? []
+                    : articles
+                  : products;
+            return Promise.resolve({ data, error: null }).then(basari, hata);
+          },
+        };
+        return z;
+      },
+    };
+    return { admin, inserted, updated, rpcCalls };
+  }
+
+  it("API anahtarı yokken fail-closed null döner ve store_articles tablosuna yazmaz", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GOOGLE_API_KEY", "");
+    const { admin, inserted } = sahteAdmin({});
+    const sonuc = await otomatikMagazaRehberiSenkronizeEt({
+      admin: admin as never,
+      storeId: "store-1",
+      slug: "moda-orgu-evi",
+    });
+    expect(sonuc).toBeNull();
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("pasif_kartvizit veya 6 fiziksel bilgisi eksik mağazada rehber üretmez", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const pasif = sahteAdmin({
+      store: {
+        id: "store-1",
+        slug: "moda-orgu-evi",
+        name: "Moda Örgü",
+        shelf_image_url: "https://cdn.vixrex.com/kapak.webp",
+        whatsapp: "905321234567",
+        province_name: "İstanbul",
+        district_name: "Kadıköy",
+        address: "Caferağa Mah. Moda Cad. No:24",
+        is_published: true,
+        is_demo: false,
+        created_at: "2024-01-01T00:00:00.000Z",
+        trial_started_at: "2024-01-01T00:00:00.000Z",
+        premium_expires_at: null,
+        plan_tier: "pasif_kartvizit",
+      },
+    });
+    expect(
+      await otomatikMagazaRehberiSenkronizeEt({
+        admin: pasif.admin as never,
+        storeId: "store-1",
+      }),
+    ).toBeNull();
+
+    const eksik = sahteAdmin({
+      store: {
+        id: "store-1",
+        slug: "moda-orgu-evi",
+        name: "Moda Örgü",
+        shelf_image_url: "",
+        whatsapp: "905321234567",
+        province_name: "İstanbul",
+        district_name: "Kadıköy",
+        address: "Caferağa Mah.",
+        is_published: true,
+        is_demo: false,
+        created_at: new Date().toISOString(),
+        trial_started_at: new Date().toISOString(),
+        premium_expires_at: null,
+      },
+    });
+    expect(
+      await otomatikMagazaRehberiSenkronizeEt({
+        admin: eksik.admin as never,
+        storeId: "store-1",
+      }),
+    ).toBeNull();
+  });
+
+  it("abartı veya yapay zekâ şişirmesi içeren çıktı gelirse kaydetmez ve kotayı iade eder", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const { admin, inserted, rpcCalls } = sahteAdmin({});
+    const sismeFetch: typeof fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_sisme_1",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                baslik: "Kadıköy Alize Puffy İplik Seçimi ve Battaniye Rehberi",
+                ozet: "Kadıköy Moda mağazamızda eşsiz ve mükemmel Alize Puffy iplik renklerini yerinde inceleyin, hemen teslim alın.",
+                icerik_html: ornekUzmanRehberHtml(),
+                hedef_konu: "Alize Puffy iplik",
+                hedef_sehir: "Kadıköy",
+                notlar: [],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await otomatikMagazaRehberiSenkronizeEt({
+      admin: admin as never,
+      storeId: "store-1",
+      fetcher: sismeFetch,
+    });
+    expect(sonuc).toBeNull();
+    expect(inserted).toHaveLength(0);
+    expect(rpcCalls.some((c) => c.fn === "refund_assistant_request")).toBe(true);
+  });
+
+  it("aktif tanisma mağazasında yayınlı rehber yoksa otomatik yayınlı rehber üretip kaydeder, taze rehber varken tekrar çağrıda atlar", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const { admin, inserted } = sahteAdmin({ articles: [] });
+    const basariliFetch: typeof fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_oto_rehber_1",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                baslik: "Kadıköy Alize Puffy İplik Seçimi ve Battaniye Rehberi",
+                ozet: "Kadıköy Moda mağazamızda Alize Puffy iplik renklerini yerinde inceleyin, yumak dokusunu karşılaştırıp aynı parti serisinden hemen teslim alın.",
+                icerik_html: ornekUzmanRehberHtml(),
+                hedef_konu: "Alize Puffy iplik",
+                hedef_sehir: "Kadıköy",
+                notlar: [],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await otomatikMagazaRehberiSenkronizeEt({
+      admin: admin as never,
+      storeId: "store-1",
+      fetcher: basariliFetch,
+    });
+    expect(sonuc?.islem).toBe("eklendi");
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]?.status).toBe("published");
+    expect(inserted[0]?.cover_image_url).toBe("https://cdn.vixrex.com/alize.webp");
+
+    const tazeMevcut = sahteAdmin({
+      articles: [
+        {
+          id: "art-1",
+          slug: sonuc!.slug,
+          title: "Taze Rehber",
+          status: "published",
+          published_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+      ],
+    });
+    const fetchTekrar = vi.fn() as unknown as typeof fetch;
+    const tekrarSonuc = await otomatikMagazaRehberiSenkronizeEt({
+      admin: tazeMevcut.admin as never,
+      storeId: "store-1",
+      fetcher: fetchTekrar,
+    });
+    expect(tekrarSonuc).toBeNull();
+    expect(fetchTekrar).not.toHaveBeenCalled();
+  });
+
+  it("bayat otomatik rehber (BLOG_TAZELEME_GUN) varsa mevcut otomatik yazıyı tazeler", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-anahtar-123");
+    const simdi = Date.parse("2026-12-25T00:00:00.000Z");
+    const eskiTarih = new Date(simdi - (BLOG_TAZELEME_GUN + 5) * 86_400_000).toISOString();
+    const { admin, updated } = sahteAdmin({
+      articles: [
+        {
+          id: "art-eski",
+          slug: "rehber-eski-alize",
+          title: "Eski Rehber",
+          status: "published",
+          published_at: eskiTarih,
+          updated_at: eskiTarih,
+        },
+      ],
+    });
+    const tazeFetch: typeof fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          id: "int_taze_rehber",
+          status: "completed",
+          outputs: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                baslik: "Kadıköy Alize Puffy İplik Seçimi ve Battaniye Rehberi",
+                ozet: "Kadıköy Moda mağazamızda Alize Puffy iplik renklerini yerinde inceleyin, yumak dokusunu karşılaştırıp aynı parti serisinden hemen teslim alın.",
+                icerik_html: ornekUzmanRehberHtml(),
+                hedef_konu: "Alize Puffy iplik",
+                hedef_sehir: "Kadıköy",
+                notlar: [],
+              }),
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    ) as unknown as typeof fetch;
+
+    const sonuc = await otomatikMagazaRehberiSenkronizeEt({
+      admin: admin as never,
+      storeId: "store-1",
+      fetcher: tazeFetch,
+      simdiMs: simdi,
+    });
+    expect(sonuc).toEqual(
+      expect.objectContaining({
+        slug: "rehber-eski-alize",
+        islem: "tazelendi",
+      }),
+    );
+    expect(updated).toHaveLength(1);
+    expect(updated[0]?.status).toBe("published");
   });
 });

@@ -14,8 +14,6 @@ const DISALLOWED_PATH_PREFIXES = [
   "/rent-demo",
   "/sahip-vitrin",
   "/blog-yonetim",
-  "/randevu-yonetim",
-  "/randevu",
 ] as const;
 
 type IndexNowSkipReason = "SKIPPED_ENV" | "NO_ELIGIBLE_URLS" | "NETWORK_ERROR";

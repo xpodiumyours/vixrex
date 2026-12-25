@@ -1,4 +1,4 @@
-import { after, NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
 import { renewOwnerSessionFromBearer, renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
@@ -29,8 +29,8 @@ import {
   gecerliBedenMi,
   kokModelKoduCoz,
 } from "@/lib/faturaKokModel";
-import { tuketicideGorunenler, vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
-import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
+import { tuketicideGorunenler } from "@/lib/vitrinYayinDogrula";
+import { triggerEsnafKurumsalYayinOtomasyonu } from "@/lib/esnafYayinOtomasyonu";
 import { cozMagazaPaketDurumu, gorunurUrunSayisi } from "@/lib/magazaPaketDurumu";
 
 /**
@@ -743,15 +743,18 @@ export async function POST(request: NextRequest) {
     }
   }
   if (yayinda > 0) {
-    vitrinOnbelleginiYenile(slug);
+    const yayinlananUrunIdleri = sonuclar
+      .filter((satir) => satir.durum === "yayinda" && satir.id)
+      .map((satir) => satir.id as string);
     try {
-      after(() =>
-        vitrinYayinSonrasiSeoVeMerchantTetikle({
-          storeId: aktifStore.id,
-          slug,
-          syncFullMerchantCatalog: true,
-        }),
-      );
+      await triggerEsnafKurumsalYayinOtomasyonu({
+        storeId: aktifStore.id,
+        slug,
+        publishedProductIds: yayinlananUrunIdleri,
+        triggerAiSeoPriz: true,
+        syncFullMerchantCatalog: true,
+        admin,
+      });
     } catch {}
   }
 

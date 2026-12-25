@@ -1,13 +1,14 @@
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { slugifyTR } from "@/lib/products";
 
-const SLUG_FK_TABLOLARI = [
-  "appointments",
-  "booking_blocks",
-  "booking_settings",
-  "store_articles",
+const ENGELLEYICI_TABLOLAR = [
   "store_instagram_connections",
   "store_instagram_imports",
+] as const;
+
+const SLUG_FK_TABLOLARI = [
+  "appointments",
+  "store_articles",
 ] as const;
 
 export function slugUret(ad: string): string {
@@ -41,7 +42,7 @@ export async function taslakSluginiYenileVeGorselEsitle(
     const gercekAd = String(magaza.name ?? "").trim();
     if (!gercekAd) return null;
 
-    for (const tablo of SLUG_FK_TABLOLARI) {
+    for (const tablo of ENGELLEYICI_TABLOLAR) {
       const { count } = await admin
         .from(tablo)
         .select("store_slug", { count: "exact", head: true })
@@ -97,6 +98,19 @@ export async function taslakSluginiYenileVeGorselEsitle(
       .eq("id", storeId)
       .eq("slug", eskiSlug);
     if (guncellemeHatasi) return null;
+
+    for (const tablo of SLUG_FK_TABLOLARI) {
+      const { error: fkHatasi } = await admin
+        .from(tablo)
+        .update({ store_slug: yeniSlug })
+        .eq("store_slug", eskiSlug);
+      if (fkHatasi) {
+        console.error(
+          `[taslakSlugYenile] ${tablo} store_slug guncellenemedi:`,
+          fkHatasi.message,
+        );
+      }
+    }
 
     const { data: urunler } = await admin
       .from("products")

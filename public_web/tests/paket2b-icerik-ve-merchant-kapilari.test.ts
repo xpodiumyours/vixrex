@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   blogKonulariUret: vi.fn(),
   blogTaslagiUret: vi.fn(),
   tazelemeGerektirenler: vi.fn(),
+  otomatikMagazaRehberiSenkronizeEt: vi.fn(async () => null),
   cookiesGet: vi.fn(),
   verifyOwnerSession: vi.fn(),
   vitrinPrizCalistir: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock("@/lib/blogAsistan", () => ({
   blogKonulariUret: mocks.blogKonulariUret,
   blogTaslagiUret: mocks.blogTaslagiUret,
   tazelemeGerektirenler: mocks.tazelemeGerektirenler,
+  otomatikMagazaRehberiSenkronizeEt: mocks.otomatikMagazaRehberiSenkronizeEt,
 }));
 
 vi.mock("next/headers", () => ({
@@ -264,17 +266,20 @@ describe("articles/assistant paket kapisi", () => {
     mocks.blogSlugUret.mockReturnValue("baslik");
   });
 
-  it("tanisma katmaninda konu onerisi ve taslak uretimi 403 ile engellenir", async () => {
-    const { rpc } = makaleAdminKur({
+  it("tanisma katmaninda konu onerisi ve taslak uretimi 200 ile aciktir, 2/gun ve 2/30 gun kotasi uygular", async () => {
+    const { rpcCagrilari } = makaleAdminKur({
       paket: { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
     });
     const konu = await articlesGet(
       new NextRequest("http://localhost/api/articles/assistant?slug=dukkan"),
     );
-    expect(konu.status).toBe(403);
+    expect(konu.status).toBe(200);
+    expect(rpcCagrilari[0]).toMatchObject({ p_max_requests: 2 });
+
+    rpcCagrilari.length = 0;
     const taslak = await articlesPost(makaleIstegi());
-    expect(taslak.status).toBe(403);
-    expect(rpc).not.toHaveBeenCalled();
+    expect(taslak.status).toBe(200);
+    expect(rpcCagrilari[1]).toMatchObject({ p_max_requests: 2 });
   });
 
   it("pasif kartvizit katmaninda 403 ile engellenir", async () => {
@@ -593,7 +598,6 @@ describe("Google Merchant yerel envanter paket kapisi", () => {
 
   it.each([
     ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
-    ["tanisma", { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null }],
     ["pasif_kartvizit", { premium_expires_at: null, plan_tier: "pasif_kartvizit" }],
   ])("%s magazasi senkron disinda birakilir", async (_ad, paket) => {
     const { admin } = merchantAdminKur({ paket });
@@ -607,6 +611,7 @@ describe("Google Merchant yerel envanter paket kapisi", () => {
   });
 
   it.each([
+    ["tanisma", { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null }],
     ["buyuyen_magaza", { premium_expires_at: GELECEK, plan_tier: "buyuyen_magaza" }],
     ["pro_magaza", { premium_expires_at: GELECEK, plan_tier: "pro_magaza" }],
   ])("%s magazasi tam olarak senkron edilir", async (_ad, paket) => {
@@ -761,7 +766,7 @@ describe("llms-full.txt paket kapisi", () => {
     expect(govde).not.toContain("urun-esnaf-vitrin");
 
     expect(govde).toContain("Tanisma Vitrin");
-    expect(govde).not.toContain("Urun Tanisma Vitrin");
+    expect(govde).toContain("Urun Tanisma Vitrin");
 
     expect(govde).toContain("Buyuyen Vitrin");
     expect(govde).toContain("Urun Buyuyen Vitrin");
@@ -805,14 +810,14 @@ async function bekle() {
 
 const PAKET_ORNEKLERI: Array<[string, PaketSatiri]> = [
   ["esnaf_vitrin", { premium_expires_at: GELECEK, plan_tier: "esnaf_vitrin" }],
-  [
-    "tanisma",
-    { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
-  ],
   ["pasif_kartvizit", { premium_expires_at: null, plan_tier: "pasif_kartvizit" }],
 ];
 
 const ACIK_PAKET_ORNEKLERI: Array<[string, PaketSatiri]> = [
+  [
+    "tanisma",
+    { created_at: new Date().toISOString(), premium_expires_at: null, plan_tier: null },
+  ],
   ["buyuyen_magaza", { premium_expires_at: GELECEK, plan_tier: "buyuyen_magaza" }],
   ["pro_magaza", { premium_expires_at: GELECEK, plan_tier: "pro_magaza" }],
 ];

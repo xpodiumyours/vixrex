@@ -45,7 +45,7 @@ export interface KesfetKiralaState {
  * Reçete değişirse İKİSİ de güncellenmeli; bu bilinçli bir ödünleşim.
  */
 export function useKesfetKirala(slug: string): KesfetKiralaState {
-  const { executeRecaptcha, isReady } = useRecaptcha();
+  const { executeRecaptcha, hazirla } = useRecaptcha();
   const [durum, setDurum] = useState<KesfetKiralaDurum>("kapali");
   const [token, setToken] = useState<string | null>(null);
   const [hataMesaji, setHataMesaji] = useState("");
@@ -56,6 +56,7 @@ export function useKesfetKirala(slug: string): KesfetKiralaState {
   function baslat() {
     if (!slug || durum !== "kapali") return;
     denendiRef.current = false;
+    hazirla?.();
     setDurum("kontrolEdiliyor");
   }
 
@@ -72,6 +73,7 @@ export function useKesfetKirala(slug: string): KesfetKiralaState {
     let iptalEdildi = false;
 
     async function kiralamayiBaslat() {
+      hazirla?.();
       const { data, error } = await supabase.auth.getSession();
       if (iptalEdildi || denendiRef.current) return;
 
@@ -126,20 +128,17 @@ export function useKesfetKirala(slug: string): KesfetKiralaState {
         return;
       }
 
-      // Misafir yolu: reCAPTCHA ek korumadır, Google betiği yüklenmezse
-      // sonsuza kadar bekletilmez — sunucudaki HMAC + oran sınırı zaten var.
-      if (!isReady) {
-        await new Promise((resolve) => window.setTimeout(resolve, RECAPTCHA_BEKLEME_MS));
-        if (iptalEdildi || denendiRef.current) return;
-        denendiRef.current = true;
-        setToken(RECAPTCHA_FALLBACK_TOKEN);
-        setDurum("gonderiliyor");
-        return;
-      }
+      let zamanAsimi: number | undefined;
+      const recaptchaToken = await Promise.race<string | null>([
+        executeRecaptcha("rent_demo").catch(() => null),
+        new Promise<null>((resolve) => {
+          zamanAsimi = window.setTimeout(() => resolve(null), RECAPTCHA_BEKLEME_MS);
+        }),
+      ]);
+      if (zamanAsimi !== undefined) window.clearTimeout(zamanAsimi);
+      if (iptalEdildi || denendiRef.current) return;
 
       denendiRef.current = true;
-      const recaptchaToken = await executeRecaptcha("rent_demo");
-      if (iptalEdildi) return;
       setToken(recaptchaToken || RECAPTCHA_FALLBACK_TOKEN);
       setDurum("gonderiliyor");
     }
@@ -154,7 +153,7 @@ export function useKesfetKirala(slug: string): KesfetKiralaState {
     return () => {
       iptalEdildi = true;
     };
-  }, [durum, slug, isReady, executeRecaptcha]);
+  }, [durum, slug, executeRecaptcha, hazirla]);
 
   // Misafir yolu: token gelince gerçek <form> POST edilir (bkz. çağıran
   // bileşendeki gizli form) — fetch/JS ile yönlendirme takip edilmez,

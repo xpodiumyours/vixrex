@@ -12,7 +12,11 @@ import {
   VIXREX_YASAL_YAYIN_KILIT_MESAJI,
   vixrexYasalVeyaYayinEngeliMi,
 } from "@/lib/vixrexAsistanKalkan";
-import { cozVixrexAsistanMesaji } from "@/lib/vixrexAsistanPriz";
+import {
+  VITRIN_IZINLI_ANAHTARLAR,
+  cozVixrexAsistanMesaji,
+} from "@/lib/vixrexAsistanPriz";
+import { YAYIN_ZORUNLU_ANAHTARLARI } from "@/lib/vitrinFieldSchema";
 import { okuMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 
 export const dynamic = "force-dynamic";
@@ -112,6 +116,23 @@ async function dogrulaSahipStoreId(
   }
 
   return null;
+}
+
+async function yayinDurumunuOku(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  storeId: string,
+): Promise<boolean> {
+  if (typeof (admin as { from?: unknown }).from !== "function") return false;
+  try {
+    const { data, error } = await admin
+      .from("stores")
+      .select("is_published")
+      .eq("id", storeId)
+      .maybeSingle<{ is_published?: boolean | null }>();
+    return !error && data?.is_published === true;
+  } catch {
+    return false;
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -283,9 +304,13 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const yayindaMi = await yayinDurumunuOku(admin, yetki.storeId);
   const sonuc = await cozVixrexAsistanMesaji({
     metin,
     mevcutIl,
+    izinliAnahtarlar: yayindaMi
+      ? VITRIN_IZINLI_ANAHTARLAR
+      : YAYIN_ZORUNLU_ANAHTARLARI,
   });
 
   return yanitSarmala(

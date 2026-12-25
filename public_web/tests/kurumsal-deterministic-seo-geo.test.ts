@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  deterministikUrunSeoAciklamasi,
-  deterministikUrunSeoBasligi,
-  deterministikUrunSeoUret,
   jenerikUrunSeoDegeriMi,
   magazaJsonLdMarkaRafiniZenginlestir,
-  storeDescriptionFallback,
   urunSeoJenerikMi,
+  urunVaryantOzeti,
 } from "@/lib/kurumsalDeterministicSeoGeo";
 
 describe("kurumsalDeterministicSeoGeo", () => {
@@ -48,132 +45,16 @@ describe("kurumsalDeterministicSeoGeo", () => {
     ).toBe(false);
   });
 
-  it("deterministik urun seo basligi konum marka varyant sinyali tasir ve Kural 32 kirli girdiyi sizdirmaz", () => {
-    const baslik = deterministikUrunSeoBasligi({
-      urunAdi: "Matkap Seti",
-      marka: "Bosch",
-      magazaAdi: "Usta Nalbur",
-      ilceAdi: "Kadikoy",
-      varyantOzeti: "18V",
-    });
-    const kucuk = baslik.toLocaleLowerCase("tr-TR");
-    expect(kucuk).toContain("bosch");
-    expect(kucuk).toContain("matkap");
-    expect(kucuk).toContain("kadikoy");
-    expect(baslik.length).toBeGreaterThanOrEqual(20);
-    expect(baslik.length).toBeLessThanOrEqual(70);
-
-    const kirli = deterministikUrunSeoBasligi({
-      urunAdi: "Matkap Seti VKN 1234567890",
-      marka: "Bosch",
-      magazaAdi: "Usta Nalbur",
-      ilceAdi: "Kadikoy",
-    });
-    expect(kirli).not.toContain("1234567890");
-    expect(kirli.toLocaleLowerCase("tr-TR")).not.toContain("vkn");
-    expect(kirli).not.toContain("TR12");
-  });
-
-  it("deterministik urun seo aciklamasi yerel inceleme ve WhatsApp teyidi tasir kargo online odeme uydurmaz", () => {
-    const aciklama = deterministikUrunSeoAciklamasi({
-      urunAdi: "Matkap Seti",
-      marka: "Bosch",
-      magazaAdi: "Usta Nalbur",
-      ilceAdi: "Kadikoy",
-      mahalleAdi: "Caferaga",
-      varyantOzeti: "18V",
-      stokDurumu: "in_stock",
-      stokAdedi: 3,
-    });
-    const kucuk = aciklama.toLocaleLowerCase("tr-TR");
-    expect(kucuk).toContain("kadikoy");
-    expect(kucuk).toContain("caferaga");
-    expect(kucuk).toMatch(/yerinde|incele/);
-    expect(kucuk).toMatch(/whatsapp|stok/);
-    expect(kucuk).not.toContain("kargo");
-    expect(kucuk).not.toContain("online ödeme");
-    expect(kucuk).not.toContain("online odeme");
-    expect(kucuk).not.toContain("kredi kart");
-    expect(aciklama.length).toBeGreaterThanOrEqual(80);
-    expect(aciklama.length).toBeLessThanOrEqual(170);
-
-    const kirli = deterministikUrunSeoAciklamasi({
-      urunAdi: "Matkap Seti IBAN TR120006200000000123456789",
-      marka: "Bosch",
-      magazaAdi: "Usta Nalbur",
-      ilceAdi: "Kadikoy",
-      mahalleAdi: "Caferaga",
-    });
-    expect(kirli).not.toContain("TR120006200000000123456789");
-    expect(kirli).not.toContain("[TICARI_SIR]");
-  });
-
-  it("deterministik urun seo uretimi konum marka varyant ve stok sinyali tasir", () => {
-    const sonuc = deterministikUrunSeoUret({
-      urunAdi: "Elysia Su Bardagi",
-      marka: "Pasabahce",
-      magazaAdi: "Anadolu Zuccaciye",
-      ilce: "Kadikoy",
-      il: "Istanbul",
-      bedenEtiketleri: ["6'li", "355 cc"],
-      stokDurumu: "in_stock",
-    });
-    expect(sonuc.seoTitle.length).toBeGreaterThanOrEqual(20);
-    expect(sonuc.seoTitle.length).toBeLessThanOrEqual(70);
-    expect(sonuc.seoTitle.toLocaleLowerCase("tr-TR")).toContain("pasabahce");
-    expect(sonuc.seoTitle.toLocaleLowerCase("tr-TR")).toContain("kadikoy");
-    expect(sonuc.seoDescription.length).toBeGreaterThanOrEqual(70);
-    expect(sonuc.seoDescription.length).toBeLessThanOrEqual(160);
-    expect(sonuc.seoDescription.toLocaleLowerCase("tr-TR")).toContain("whatsapp");
-    expect(sonuc.seoDescription.toLocaleLowerCase("tr-TR")).toContain("kadikoy");
-    expect(sonuc.seoDescription).not.toContain("\n");
-  });
-
-  it("deterministik magaza aciklamasi Kural 32 alanlarini sizdirmaz", () => {
-    const aciklama = storeDescriptionFallback(
-      {
-        name: "Anadolu Zuccaciye",
-        business_type: "Zuccaciye ve Mutfak",
-        kategori: "diger",
-        neighborhood_name: "Caferaga",
-        district_name: "Kadikoy",
-        province_name: "Istanbul",
-        address: "Moda Cd. No:1",
-        working_hours: "09:00-20:00",
-      },
-      [
-        { marka: "Pasabahce", urunSayisi: 3 },
-        { marka: "Karaca", urunSayisi: 2 },
-      ],
-    );
-    const kucuk = aciklama.toLocaleLowerCase("tr-TR");
-    expect(kucuk).toContain("kadikoy");
-    expect(kucuk).toContain("pasabahce");
-    expect(kucuk).toContain("whatsapp");
-    expect(kucuk).not.toContain("vkn");
-    expect(kucuk).not.toContain("tckn");
-    expect(kucuk).not.toContain("iban");
-    expect(kucuk).not.toContain("ettn");
-    expect(kucuk).not.toContain("iskonto");
-    expect(kucuk).not.toContain("vade");
-    expect(kucuk).not.toContain("alis");
-    expect(kucuk).not.toContain("toptanci");
-    expect(kucuk).not.toContain("tedarikci");
-    expect(aciklama).not.toMatch(/\d{10,11}/);
-
-    const kirli = storeDescriptionFallback(
-      {
-        name: "Usta Nalbur VKN 1234567890",
-        district_name: "Kadikoy",
-        neighborhood_name: "Caferaga",
-        province_name: "Istanbul",
-        business_type: "Hirdavat IBAN TR120006200000000123456789",
-        kategori: "diger",
-      },
-      [{ marka: "Bosch" }],
-    );
-    expect(kirli).not.toContain("1234567890");
-    expect(kirli).not.toContain("TR120006200000000123456789");
+  it("varyant ozeti gerçek seçeneklerden en fazla üç farklı çift üretir", () => {
+    expect(
+      urunVaryantOzeti([
+        { id: "m-siyah", options: { Beden: "M", Renk: "Siyah" } },
+        { id: "m-siyah-kopya", options: { Beden: "M", Renk: "Siyah" } },
+        { id: "l-beyaz", options: { Beden: "L", Renk: "Beyaz" } },
+        { id: "xl-kirmizi", options: { Beden: "XL", Renk: "Kırmızı" } },
+      ]),
+    ).toBe("Beden: M, Renk: Siyah, Beden: L");
+    expect(urunVaryantOzeti([])).toBeNull();
   });
 
   it("jsonld marka rafini uydurma puan yorum veya fiyat icermeden zenginlestirir", () => {
@@ -199,7 +80,31 @@ describe("kurumsalDeterministicSeoGeo", () => {
   });
 
   it("marka rafi bosken jsonld zenginlestirme null doner", () => {
-    const sonuc = magazaJsonLdMarkaRafiniZenginlestir([], "https://vixrex.com/v/ornek");
-    expect(sonuc).toBeNull();
+    expect(magazaJsonLdMarkaRafiniZenginlestir([], "https://vixrex.com/v/ornek")).toBeNull();
+  });
+
+  it("yer tutucu karakterleri reddeder, Turkce marka tekrari ve Kural 32 maskelemesi yapar", () => {
+    expect(jenerikUrunSeoDegeriMi("{{urun_adi}} firsat urunu", "Pamuklu Corap")).toBe(true);
+    expect(jenerikUrunSeoDegeriMi("<script>alert(1)</script>", "Pamuklu Corap")).toBe(true);
+    expect(jenerikUrunSeoDegeriMi("Pamuklu Çorap - Vixrex", "pamuklu corap")).toBe(true);
+
+    const sonuc = magazaJsonLdMarkaRafiniZenginlestir(
+      [
+        { marka: "İnci", urunSayisi: 3 },
+        { marka: "inci", urunSayisi: 1 },
+        { marka: "   ", urunSayisi: 2 },
+      ],
+      "https://vixrex.com/v/ornek-magaza",
+    );
+    expect(sonuc?.knowsAbout).toEqual(["İnci"]);
+
+    const ozet = urunVaryantOzeti([
+      {
+        id: "v1",
+        options: { Renk: "Siyah", IBAN: "TR33 0006 1005 1978 6457 8413 26" },
+      },
+    ]);
+    expect(ozet).toContain("Renk: Siyah");
+    expect(ozet).not.toContain("1978 6457");
   });
 });

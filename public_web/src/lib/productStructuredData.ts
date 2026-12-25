@@ -2,6 +2,8 @@ import type { RichProductItem } from "./richProductItem";
 import { productAttributesForTemplate } from "./productAttributeSchema";
 import {
   guvenliMapsUrl,
+  kural32GizliMetinMi,
+  kural32GuvenliMetin,
   kural32HassasAlanMi,
   kural32TemizKonumMetni,
 } from "./productCardPresentation";
@@ -171,7 +173,7 @@ function productIsInStock(stockStatus?: string | null, stockQuantity?: number | 
 export { productIsInStock as productStoktaMi };
 
 function openingHoursSatirlari(value: unknown): string[] {
-  const weekMap = resolveWeekMap(null, value);
+  const weekMap = resolveWeekMap(value);
   if (!weekMap) return [];
   return toOpeningHoursLines(weekMap);
 }
@@ -232,12 +234,71 @@ export interface SellerLocation {
   workingHours?: string | null;
 }
 
-export function buildLocalBusinessSeller(storeName: string, storeLocation?: SellerLocation) {
+function cleanBrandName(brand: string | null | undefined): string | undefined {
+  const cleaned = kural32GuvenliMetin(brand);
+  if (!cleaned) return undefined;
+  const folded = cleaned
+    .replace(/İ/g, "i")
+    .replace(/I/g, "i")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c");
+  if (/\b(?:toptanci|tedarikci|fatura|vkn|tckn|iban|ettn)\b/.test(folded)) {
+    return undefined;
+  }
+  return cleaned;
+}
+
+function manufacturerRootUrl(
+  metadata: ReturnType<typeof normalizeProductMetadata>,
+): string | undefined {
+  const rawUrl = metadata.manufacturerSource?.url;
+  if (!rawUrl || kural32GizliMetinMi(rawUrl)) return undefined;
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return undefined;
+    }
+    if (kural32GizliMetinMi(parsed.origin)) return undefined;
+    return parsed.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+function buildManufacturerOrganization(
+  brand: string | null | undefined,
+  metadata: ReturnType<typeof normalizeProductMetadata>,
+) {
+  const name = cleanBrandName(brand);
+  if (!name) return undefined;
+  const rootUrl = manufacturerRootUrl(metadata);
+  return {
+    "@type": "Organization" as const,
+    name,
+    ...(rootUrl ? { url: rootUrl, sameAs: [rootUrl] } : {}),
+  };
+}
+
+function buildStoreNode(
+  storeName: string,
+  storeLocation: SellerLocation | undefined,
+  options: { includeHasMap: boolean; includeId: boolean },
+) {
   const url = typeof storeLocation?.url === "string" ? storeLocation.url.trim() : "";
   const address = kural32TemizKonumMetni(storeLocation?.address) ?? "";
   const locality = kural32TemizKonumMetni(storeLocation?.locality) ?? "";
   const region = kural32TemizKonumMetni(storeLocation?.region) ?? "";
   const branchCode = kural32TemizKonumMetni(storeLocation?.branchCode) ?? "";
+  const hasMap = options.includeHasMap ? (guvenliMapsUrl(storeLocation?.mapsUrl) ?? "") : "";
   const email = typeof storeLocation?.email === "string" ? storeLocation.email.trim() : "";
   const telephone = typeof storeLocation?.telephone === "string" ? storeLocation.telephone.trim() : "";
   const openingHours = openingHoursSatirlari(storeLocation?.workingHours);
@@ -246,30 +307,36 @@ export function buildLocalBusinessSeller(storeName: string, storeLocation?: Sell
     : [];
   const latitude = storeLocation?.latitude;
   const longitude = storeLocation?.longitude;
+  const hasCoords = typeof latitude === "number" && typeof longitude === "number";
   return {
-    "@type": "LocalBusiness",
-    ...(url ? { "@id": `${url}#store`, url } : {}),
+    "@type": "Store" as const,
+    ...(url ? { ...(options.includeId ? { "@id": `${url}#store` } : {}), url } : {}),
     name: storeName,
     ...(branchCode ? { branchCode } : {}),
     ...(telephone ? { telephone } : {}),
     ...(email && email.includes("@") ? { email } : {}),
     ...(openingHours.length > 0 ? { openingHours } : {}),
     ...(sameAs.length > 0 ? { sameAs } : {}),
+    ...(hasMap ? { hasMap } : {}),
     ...(address || locality || region
       ? {
           address: {
-            "@type": "PostalAddress",
+            "@type": "PostalAddress" as const,
             ...(address ? { streetAddress: address } : {}),
             ...(locality ? { addressLocality: locality } : {}),
             ...(region ? { addressRegion: region } : {}),
-            addressCountry: "TR",
+            addressCountry: "TR" as const,
           },
         }
       : {}),
-    ...(typeof latitude === "number" && typeof longitude === "number"
-      ? { geo: { "@type": "GeoCoordinates", latitude, longitude } }
+    ...(hasCoords
+      ? { geo: { "@type": "GeoCoordinates" as const, latitude, longitude } }
       : {}),
   };
+}
+
+export function buildLocalBusinessSeller(storeName: string, storeLocation?: SellerLocation) {
+  return buildStoreNode(storeName, storeLocation, { includeHasMap: false, includeId: true });
 }
 
 export function buildAvailableAtOrFrom(storeName: string, storeLocation?: SellerLocation) {
@@ -283,40 +350,7 @@ export function buildAvailableAtOrFrom(storeName: string, storeLocation?: Seller
   if (!address && !locality && !region && !hasCoords) {
     return undefined;
   }
-  const url = typeof storeLocation.url === "string" ? storeLocation.url.trim() : "";
-  const branchCode = kural32TemizKonumMetni(storeLocation.branchCode) ?? "";
-  const hasMap = guvenliMapsUrl(storeLocation.mapsUrl) ?? "";
-  const email = typeof storeLocation.email === "string" ? storeLocation.email.trim() : "";
-  const telephone = typeof storeLocation.telephone === "string" ? storeLocation.telephone.trim() : "";
-  const openingHours = openingHoursSatirlari(storeLocation.workingHours);
-  const sameAs = Array.isArray(storeLocation.sameAs)
-    ? storeLocation.sameAs.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value))
-    : [];
-  return {
-    "@type": "Store",
-    ...(url ? { "@id": `${url}#store`, url } : {}),
-    name: storeName,
-    ...(branchCode ? { branchCode } : {}),
-    ...(telephone ? { telephone } : {}),
-    ...(email && email.includes("@") ? { email } : {}),
-    ...(openingHours.length > 0 ? { openingHours } : {}),
-    ...(sameAs.length > 0 ? { sameAs } : {}),
-    ...(hasMap ? { hasMap } : {}),
-    ...(address || locality || region
-      ? {
-          address: {
-            "@type": "PostalAddress",
-            ...(address ? { streetAddress: address } : {}),
-            ...(locality ? { addressLocality: locality } : {}),
-            ...(region ? { addressRegion: region } : {}),
-            addressCountry: "TR",
-          },
-        }
-      : {}),
-    ...(hasCoords
-      ? { geo: { "@type": "GeoCoordinates", latitude, longitude } }
-      : {}),
-  };
+  return buildStoreNode(storeName, storeLocation, { includeHasMap: true, includeId: true });
 }
 
 function offer(args: {
@@ -331,6 +365,10 @@ function offer(args: {
 }) {
   if (args.price == null || String(args.price).trim() === "") return undefined;
   const availableAtOrFrom = buildAvailableAtOrFrom(args.storeName, args.storeLocation);
+  const storeId = availableAtOrFrom && "@id" in availableAtOrFrom ? availableAtOrFrom["@id"] : undefined;
+  const seller = storeId
+    ? { "@id": storeId }
+    : buildLocalBusinessSeller(args.storeName, args.storeLocation);
   const inStock = productIsInStock(args.stockStatus, args.stockQuantity);
   return {
     "@type": "Offer",
@@ -341,7 +379,7 @@ function offer(args: {
       ? "https://schema.org/InStoreOnly"
       : "https://schema.org/OutOfStock",
     itemCondition: args.itemCondition,
-    seller: buildLocalBusinessSeller(args.storeName, args.storeLocation),
+    seller,
     ...(availableAtOrFrom ? { availableAtOrFrom } : {}),
     ...(inStock
       ? {
@@ -354,11 +392,20 @@ function offer(args: {
           hasMerchantReturnPolicy: {
             "@type": "MerchantReturnPolicy",
             applicableCountry: "TR",
+            returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+            merchantReturnDays: 14,
             returnMethod: "https://schema.org/ReturnInStore",
           },
           potentialAction: {
             "@type": "ReserveAction",
-            target: args.url,
+            target: {
+              "@type": "EntryPoint",
+              urlTemplate: args.url,
+              actionPlatform: [
+                "http://schema.org/DesktopWebPlatform",
+                "http://schema.org/MobileWebPlatform",
+              ],
+            },
           },
         }
       : {}),
@@ -380,6 +427,8 @@ export function buildPhysicalProductStructuredData(args: {
   const currency = product.currency || "TRY";
   const parentPrice = structuredPrice(product);
   const itemCondition = productCondition(metadata);
+  const cleanBrand = cleanBrandName(product.brand);
+  const manufacturer = buildManufacturerOrganization(product.brand, metadata);
 
   if (variants.length <= 1) {
     if (cleanImages.length === 0) return null;
@@ -400,7 +449,8 @@ export function buildPhysicalProductStructuredData(args: {
       name: product.name,
       description,
       image: cleanImages,
-      brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+      brand: cleanBrand ? { "@type": "Brand", name: cleanBrand } : undefined,
+      manufacturer,
       category: product.category || undefined,
       url: productUrl,
       "@type": "Product",
@@ -491,7 +541,8 @@ export function buildPhysicalProductStructuredData(args: {
     name: product.name,
     description,
     image: groupImages,
-    brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+    brand: cleanBrand ? { "@type": "Brand", name: cleanBrand } : undefined,
+    manufacturer,
     category: product.category || undefined,
     url: productUrl,
     "@type": "ProductGroup",

@@ -49,10 +49,10 @@ export default function OwnerEditorBar({
   return (
     <header
       data-vixrex-editor-bar
-      className="fixed inset-x-0 top-0 z-[80] hidden h-[var(--owner-bar-h)] items-center gap-4 border-b border-white/10 bg-[#0B1120] px-5 lg:flex"
+      className="fixed inset-x-0 top-0 z-[80] hidden h-[var(--owner-bar-h)] items-center gap-4 border-b border-white/10 bg-[#050B1A] px-5 lg:flex"
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#147DFF]/15 text-[#57B7FF]">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M20.2 5.6 19 3.4a1 1 0 0 0-.9-.5H5.9a1 1 0 0 0-.9.5L3.8 5.6A3.4 3.4 0 0 0 3.4 7v.6A2.9 2.9 0 0 0 4.6 10v9a1.5 1.5 0 0 0 1.5 1.5h11.8A1.5 1.5 0 0 0 19.4 19v-9a2.9 2.9 0 0 0 1.2-2.4V7a3.4 3.4 0 0 0-.4-1.4Zm-2.8 12.9H6.6V10.4h10.8Z" />
           </svg>
@@ -90,7 +90,7 @@ export default function OwnerEditorBar({
             type="button"
             onClick={yasalOnayli ? onYayinla : onYasalOnayGerek}
             disabled={yayinlaniyor}
-            className="rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-black text-white transition-colors hover:bg-blue-500 disabled:opacity-60"
+            className="rounded-xl bg-[#147DFF] px-4 py-2 text-[12px] font-black text-white transition-colors hover:brightness-110 disabled:opacity-60"
           >
             {yayinlaniyor ? "Yayınlanıyor…" : "Yayınla"}
           </button>

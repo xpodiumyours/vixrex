@@ -61,6 +61,7 @@ export function vitrinOnbelleginiYenile(slug: string): void {
     `store-${slug}`,
     `products-${slug}`,
     "kesfet",
+    "marka-dizini",
     "sitemap",
     "sitemap-yerel",
     "yerel-marka",

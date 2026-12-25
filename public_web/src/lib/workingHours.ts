@@ -1,6 +1,6 @@
 /**
- * Public vitrin çalışma saatleri — booking_settings map + stores string.
- * Gün anahtarları: "1"=Pazartesi … "7"=Pazar (Flutter booking ile aynı).
+ * Public vitrin çalışma saatleri — stores string veya gün haritası.
+ * Gün anahtarları: "1"=Pazartesi … "7"=Pazar.
  */
 
 export type DayHours = {
@@ -52,7 +52,6 @@ function parseDay(raw: unknown): DayHours | null {
   return { start, end, active };
 }
 
-/** booking_settings.working_hours benzeri map */
 export function normalizeWeekMap(raw: unknown): WeekMap | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const src = raw as Record<string, unknown>;
@@ -69,10 +68,6 @@ export function normalizeWeekMap(raw: unknown): WeekMap | null {
   return count > 0 ? out : null;
 }
 
-/** "09:00 - 20:00" biçimindeki saat aralığı deseni — çalışma saatleri
- * serbest metinden çıkarımının da kullandığı TEK DOĞRU KAYNAK (bkz.
- * serbestMetinCikarim.ts). Anchor YOK: bir cümlenin/paragrafın ortasında
- * geçen bir aralığı da bulur, yalnız tam eşleşen bir string'i değil. */
 export const TIME_RANGE_REGEX = /(\d{1,2}[:.,]\d{2})\s*[-–—]\s*(\d{1,2}[:.,]\d{2})/;
 
 /** Bir metindeki ilk "HH:MM - HH:MM" aralığını bulur. */
@@ -103,14 +98,10 @@ export function weekMapFromPlainString(value: string | null | undefined): WeekMa
   return out;
 }
 
-export function resolveWeekMap(
-  bookingHours: unknown,
-  storeHours: unknown,
-): WeekMap | null {
-  return (
-    normalizeWeekMap(bookingHours) ||
-    (typeof storeHours === "string" ? weekMapFromPlainString(storeHours) : normalizeWeekMap(storeHours))
-  );
+export function resolveWeekMap(storeHours: unknown): WeekMap | null {
+  return typeof storeHours === "string"
+    ? weekMapFromPlainString(storeHours)
+    : normalizeWeekMap(storeHours);
 }
 
 function istanbulParts(now: Date) {

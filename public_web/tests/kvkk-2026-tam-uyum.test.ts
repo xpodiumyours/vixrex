@@ -250,6 +250,7 @@ describe("2026 KVKK ve ETK tam uyum davranis testleri", () => {
         body: JSON.stringify({
           name: "Ümraniye Züccaciye",
           kategori: "Dekorasyon",
+          shelf_image_url: "https://cdn.example.com/kapak.jpg",
           whatsapp: "05421802573",
           address: "Esenevler Mah. Lokman Hekim Cad. No:18",
           province_name: "İstanbul",

@@ -108,7 +108,6 @@ export interface BuildGbpLocationPatchInput {
   phone?: string | null;
   whatsapp?: string | null;
   storeWorkingHours?: unknown;
-  bookingWorkingHours?: unknown;
 }
 
 export interface BuildGbpLocationPatchResult {
@@ -354,7 +353,8 @@ export async function fetchPaginatedGbpAccounts(
           signal: AbortSignal.timeout(timeoutMs),
         },
       );
-    } catch {
+    } catch (hata) {
+      console.error("gbp_hesap_listeleme_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
       if (accounts.length === 0) {
         return { ok: false, status: 0 };
       }
@@ -444,7 +444,8 @@ export async function fetchPaginatedGbpLocations(
           headers: { Authorization: `Bearer ${providerToken}` },
           signal: AbortSignal.timeout(timeoutMs),
         });
-      } catch {
+      } catch (hata) {
+        console.error("gbp_lokasyon_listeleme_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
         failedStatus = failedStatus ?? 0;
         break;
       }
@@ -495,87 +496,6 @@ export async function fetchPaginatedGbpLocations(
   return { ok: true, locations, partialErrorStatus: failedStatus };
 }
 
-export async function syncGbpPlaceActionLink(args: {
-  providerToken: string;
-  locationName: string;
-  slug: string;
-  isPublished: boolean;
-  isDemo: boolean;
-  bookingEnabled?: boolean;
-}): Promise<boolean> {
-  if (!args.providerToken || !args.isPublished || args.isDemo) return false;
-  const normalizedLocation = normalizeGbpLocationResourceName(args.locationName);
-  const cleanSlug = args.slug.trim();
-  if (!normalizedLocation || !cleanSlug) return false;
-
-  const targetUri = buildSiteUrl(`/v/${encodeURIComponent(cleanSlug)}`);
-  const placeActionType = args.bookingEnabled ? "APPOINTMENT" : "SHOP_ONLINE";
-
-  try {
-    const listRes = await fetch(
-      `https://mybusinessplaceactions.googleapis.com/v1/${normalizedLocation}/placeActionLinks?pageSize=20`,
-      {
-        method: "GET",
-        headers: { Authorization: `Bearer ${args.providerToken}` },
-        signal: AbortSignal.timeout(4000),
-      },
-    );
-    if (listRes.ok) {
-      const listPayload = (await listRes.json().catch(() => ({}))) as {
-        placeActionLinks?: Array<{
-          name?: string;
-          uri?: string;
-          placeActionType?: string;
-          isEditable?: boolean;
-        }>;
-      };
-      const existing = (listPayload.placeActionLinks ?? []).find(
-        (item) =>
-          item.uri === targetUri ||
-          (item.isEditable !== false && item.placeActionType === placeActionType),
-      );
-      if (existing?.uri === targetUri) {
-        return true;
-      }
-      if (existing?.name && existing.isEditable !== false) {
-        const patchRes = await fetch(
-          `https://mybusinessplaceactions.googleapis.com/v1/${existing.name}?updateMask=uri`,
-          {
-            method: "PATCH",
-            headers: {
-              Authorization: `Bearer ${args.providerToken}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ uri: targetUri, placeActionType }),
-            signal: AbortSignal.timeout(4000),
-          },
-        );
-        return patchRes.ok;
-      }
-    }
-
-    const createRes = await fetch(
-      `https://mybusinessplaceactions.googleapis.com/v1/${normalizedLocation}/placeActionLinks`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${args.providerToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          placeActionType,
-          uri: targetUri,
-          isPreferred: true,
-        }),
-        signal: AbortSignal.timeout(4000),
-      },
-    );
-    return createRes.ok;
-  } catch {
-    return false;
-  }
-}
-
 export async function fetchGbpPerformanceMetrics(args: {
   providerToken: string;
   locationName: string;
@@ -624,7 +544,8 @@ export async function fetchGbpPerformanceMetrics(args: {
         signal: AbortSignal.timeout(5000),
       },
     );
-  } catch {
+  } catch (hata) {
+    console.error("gbp_performans_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
     return { ok: false, status: 0 };
   }
 
@@ -750,7 +671,7 @@ export function buildGbpLocationPatchPayload(
     updatedLabels.push("telefon numarası");
   }
 
-  const weekMap = resolveWeekMap(input.bookingWorkingHours, input.storeWorkingHours);
+  const weekMap = resolveWeekMap(input.storeWorkingHours);
   const regularHours = weekMapToGbpRegularHours(weekMap);
   if (regularHours) {
     patchBody.regularHours = regularHours;

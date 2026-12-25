@@ -1729,7 +1729,6 @@ describe("telif kalkani", () => {
         instagramUrl: null,
         mapsUrl: null,
         mapsEmbedUrl: null,
-        isBookingEnabled: false,
         profile: { id: "butik", label: "Butik", family: "product", sectionTitle: "Koleksiyon", heroTitle: "", heroSubtitle: "", ctaLabel: "Urun Sor", primaryActions: ["whatsapp", "maps", "website"], faq: [] },
         collections: [],
         productCount: 0,

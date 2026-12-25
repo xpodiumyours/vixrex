@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   deriveCollections,
   getProductUrlSlug,
@@ -13,7 +14,7 @@ import {
 import { buildSiteUrl, getSiteUrl } from "@/lib/siteUrl";
 import { qrSvgDataUriUret } from "@/lib/qrCode";
 import { buildOfficialGoogleMapsSearchUrl } from "@/lib/googleMapsUrls";
-import { getVitrinCopy, normalizeAddressDisplay } from "@/lib/vitrinCopy";
+import { normalizeAddressDisplay } from "@/lib/vitrinCopy";
 import {
   formatTodayLine,
   formatWeekLines,
@@ -25,9 +26,9 @@ import { resolveVitrinProfile } from "@/lib/vitrinProfile";
 import { normalizeProductMetadata } from "@/lib/productRichData";
 import { vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
-import { magazaJsonLdMarkaRafiniZenginlestir, storeDescriptionFallback } from "@/lib/kurumsalDeterministicSeoGeo";
-import { sektorelPaketUret } from "@/lib/sektorelSablonlar";
-import { AKTIF_BUSINESS_CATEGORIES, resolveBusinessCategory } from "@/lib/businessCategories";
+import { magazaJsonLdMarkaRafiniZenginlestir } from "@/lib/kurumsalDeterministicSeoGeo";
+import { resolveBusinessCategory } from "@/lib/businessCategories";
+import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import {
   PUBLIC_STORE_SELECT,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
@@ -97,6 +98,10 @@ export interface PublicStoreRow {
   district_name: string | null;
   neighborhood_name: string | null;
   section_visibility: Record<string, boolean> | null;
+  created_at?: string | null;
+  trial_started_at?: string | null;
+  premium_expires_at?: string | null;
+  plan_tier?: string | null;
 }
 
 export interface CategoryRow {
@@ -118,25 +123,15 @@ export const LEGACY_STORE_SLUGS: Record<string, string> = {
 
 export async function fetchStoreMetaAndContent(slug: string, storeId: string) {
   void storeId;
-  const [bookingResult, articlesResult] = await Promise.all([
-    supabase
-      .from("booking_settings")
-      .select("is_enabled, capacity, working_hours, lunch_break")
-      .eq("store_slug", slug)
-      .maybeSingle(),
-    supabase
-      .from("store_articles")
-      .select("id, slug, title, summary, content")
-      .eq("store_slug", slug)
-      .eq("status", "published")
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .limit(3),
-  ]);
-  return {
-    bookingSettings: bookingResult.data,
-    articles: articlesResult.data || [],
-  };
+  const { data: articles } = await supabase
+    .from("store_articles")
+    .select("id, slug, title, summary, content")
+    .eq("store_slug", slug)
+    .eq("status", "published")
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(3);
+  return { articles: articles || [] };
 }
 
 export async function fetchPublicCatalogRows(storeId: string) {
@@ -290,13 +285,48 @@ export function mapStoreProducts(
     );
 }
 
+export async function pasifKartvizitSiniriUygula(
+  store: PublicStoreRow,
+  urunler: StorefrontProductItem[],
+): Promise<{ urunler: StorefrontProductItem[]; pasifKartvizit: boolean }> {
+  if (store.created_at === undefined) return { urunler, pasifKartvizit: false };
+  let trialStartedAt = store.trial_started_at;
+  let premiumExpiresAt = store.premium_expires_at;
+  let planTier: string | null | undefined = store.plan_tier;
+  try {
+    const { data: paketSatiri } = await getSupabaseAdmin()
+      .from("stores")
+      .select("trial_started_at, premium_expires_at, plan_tier")
+      .eq("id", store.id)
+      .maybeSingle();
+    if (paketSatiri) {
+      trialStartedAt = paketSatiri.trial_started_at;
+      premiumExpiresAt = paketSatiri.premium_expires_at;
+      planTier = paketSatiri.plan_tier;
+    }
+  } catch {
+    console.error("[vitrinStorefrontBundle] paket alanlari okunamadi");
+  }
+  const paketDurumu = cozMagazaPaketDurumu({
+    created_at: store.created_at,
+    trial_started_at: trialStartedAt,
+    premium_expires_at: premiumExpiresAt,
+    plan_tier: planTier,
+  });
+  if (!paketDurumu.pasifKartvizit) return { urunler, pasifKartvizit: false };
+  return {
+    urunler: urunler.slice(0, paketDurumu.kotalar.aktifUrun),
+    pasifKartvizit: true,
+  };
+}
+
 export async function buildStoreDataBundleFromRow(
   store: PublicStoreRow,
   ownerCatalog: OwnerCatalogData | null = null,
 ) {
   const slug = store.slug;
   try {
-    const { bookingSettings, articles } = await fetchStoreMetaAndContent(slug, store.id);
+    const { articles } = await fetchStoreMetaAndContent(slug, store.id);
     let categories: CategoryRow[];
     let productRows: Array<Record<string, unknown>>;
 
@@ -309,17 +339,24 @@ export async function buildStoreDataBundleFromRow(
       productRows = publicCatalog.productRows;
     }
 
-    const visibleProducts = mapStoreProducts(productRows, categories, Boolean(ownerCatalog), {
+    let visibleProducts = mapStoreProducts(productRows, categories, Boolean(ownerCatalog), {
       isDemo: store.is_demo,
       storeSlug: store.slug,
     });
 
+    let pasifKartvizit = false;
+    if (!ownerCatalog) {
+      const sinir = await pasifKartvizitSiniriUygula(store, visibleProducts);
+      visibleProducts = sinir.urunler;
+      pasifKartvizit = sinir.pasifKartvizit;
+    }
+
     return {
       store,
-      bookingSettings,
       articles,
       visibleProducts,
       categories,
+      pasifKartvizit,
     };
   } catch (err) {
     console.error(`Store data fetch error for slug=${slug}:`, err);
@@ -338,12 +375,6 @@ export const getCachedPublicStoreData = (slug: string) =>
     { tags: [`store-${slug}`, `products-${slug}`], revalidate: 300 },
   )();
 
-const SEKTOREL_SABLON_ACIKLAMALARI = new Set(
-  [...AKTIF_BUSINESS_CATEGORIES.map((kategori) => kategori.label), ""].map(
-    (etiket) => sektorelPaketUret(etiket).description.trim().replace(/\s+/g, " "),
-  ),
-);
-
 export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
   const ilceAdi = (store.district_name || "").trim();
   const uzmanlik = (store.business_type || store.kategori || "").trim();
@@ -360,20 +391,11 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
           .includes(uzmanlik.toLocaleLowerCase("tr-TR"))
       ? `${magazaAdi} | ${ilceAdi} ${uzmanlik} - Vixrex`
       : `${magazaAdi} | ${ilceAdi} Mağazası - Vixrex`;
-  const sektorelSablonAciklamasiMi =
-    typeof store.description === "string" &&
-    SEKTOREL_SABLON_ACIKLAMALARI.has(
-      store.description.trim().replace(/\s+/g, " "),
-    );
-  const description =
-    literalKacislariMetneDonustur(
-      (sektorelSablonAciklamasiMi ? null : store.description) ||
-        storeDescriptionFallback(store, []) ||
-        store.corporate_bio ||
-        `${store.name} Dijital Vitrini`,
-    )
-      .replace(/\s+/g, " ")
-      .trim();
+  const description = literalKacislariMetneDonustur(
+    store.description || store.corporate_bio || "",
+  )
+    .replace(/\s+/g, " ")
+    .trim();
   const image = store.shelf_image_url || store.logo_url || "";
   const canonicalPath = `/v/${store.slug}`;
   const canonicalUrl = buildSiteUrl(canonicalPath);
@@ -408,13 +430,13 @@ export function buildPublicStoreMetadata(store: PublicStoreRow): Metadata {
 
 export async function buildVitrinRenderModel(args: {
   store: PublicStoreRow;
-  bookingSettings: Record<string, unknown> | null;
   articles: Array<{ id: string; slug: string; title: string; summary?: string | null; content: string }>;
   visibleProducts: StorefrontProductItem[];
   categories: CategoryRow[];
   ownerTemplatePreview: boolean;
+  pasifKartvizit?: boolean;
 }) {
-  const { store, bookingSettings, articles, visibleProducts, categories, ownerTemplatePreview } = args;
+  const { store, articles, visibleProducts, categories, ownerTemplatePreview, pasifKartvizit } = args;
   const galleryItems = safeParseJson<GalleryItem>(store.gallery_items);
   const marketplaceLinks = safeParseJson<MarketplaceLinkItem>(store.marketplace_links);
   const faqItems = safeParseJson<{ id?: string; question?: string; answer?: string }>(
@@ -471,7 +493,6 @@ export async function buildVitrinRenderModel(args: {
   const heroImage = store.shelf_image_url || "";
   const hasPhysicalLocation =
     store.address && store.latitude != null && store.longitude != null;
-  const isBookingEnabled = false;
   const whatsappDigits = normalizeWhatsappDigits(store.whatsapp);
   const waBaseUrl = whatsappDigits ? `https://wa.me/${whatsappDigits}` : null;
   const whatsappActionUrl = waBaseUrl
@@ -534,7 +555,6 @@ export async function buildVitrinRenderModel(args: {
     return { ...col, imageUrl };
   });
   const vitrinProfile = resolveVitrinProfile(store.kategori, store.business_type);
-  const vitrinCopy = getVitrinCopy(vitrinProfile.id);
   const markaRafi = vitrinMarkaRafiniCikar(
     visibleProducts.map((p) => ({
       id: String(p.id ?? ""),
@@ -547,10 +567,7 @@ export async function buildVitrinRenderModel(args: {
     })),
   );
   const displayDescription = literalKacislariMetneDonustur(
-    store.description ||
-      storeDescriptionFallback(store, markaRafi) ||
-      store.corporate_bio ||
-      vitrinCopy.defaultBio(store.name),
+    store.description || store.corporate_bio || "",
   )
     .replace(/\s+/g, " ")
     .trim();
@@ -579,10 +596,7 @@ export async function buildVitrinRenderModel(args: {
     businessType = "BeautySalon";
   }
 
-  const weekMap = resolveWeekMap(
-    (bookingSettings as { working_hours?: unknown } | null)?.working_hours,
-    store.working_hours,
-  );
+  const weekMap = resolveWeekMap(store.working_hours);
   const workingHoursToday = weekMap ? formatTodayLine(weekMap) : null;
   const workingHoursWeek = weekMap ? formatWeekLines(weekMap) : [];
   const openState = resolveOpenState(weekMap, store.status);
@@ -763,7 +777,6 @@ export async function buildVitrinRenderModel(args: {
     instagramUrl,
     mapsUrl,
     mapsEmbedUrl,
-    isBookingEnabled,
     profile: vitrinProfile,
     collections,
     productCount: visibleProducts.length,
@@ -797,6 +810,7 @@ export async function buildVitrinRenderModel(args: {
     categoryMap: (categories || []).map((c) => ({ id: c.id, name: c.name })),
     fallbackImage: store.logo_url || "/images/vixrex_v_crystal_mascot.webp",
     storeInitial: store.name?.trim()?.[0]?.toUpperCase() || "V",
+    cartEnabled: pasifKartvizit !== true,
   };
 
   return {

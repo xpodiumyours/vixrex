@@ -78,6 +78,7 @@ function govde() {
     body: JSON.stringify({
       name: "Ege Tost Evi",
       kategori: "Gıda",
+      shelf_image_url: "https://cdn.example.com/kapak.jpg",
       whatsapp: "05551234567",
       address: "Mimar Sinan Mah. No: 5",
       province_name: "İstanbul",

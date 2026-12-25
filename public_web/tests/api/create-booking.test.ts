@@ -10,6 +10,7 @@ vi.mock("@/lib/supabase", () => ({
 }));
 
 vi.mock("@/lib/recaptchaServer", () => ({
+  verifyBotToken: (...args: unknown[]) => mockVerifyRecaptchaToken(...args),
   verifyRecaptchaToken: (...args: unknown[]) => mockVerifyRecaptchaToken(...args),
 }));
 

@@ -536,8 +536,9 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       ]) {
         expect(text).toContain(`User-agent: ${bot}\nAllow: /`);
       }
+      expect(text).not.toContain("/ayirtma/");
       expect(text).toContain("Disallow: /v/*/blog-yonetim");
-      expect(text).toContain("Disallow: /v/*/randevu-yonetim");
+      expect(text).not.toContain("randevu-yonetim");
       expect(text).toContain("Disallow: /app");
       expect(text).toContain("Sitemap: https://vixrex.test/sitemap.xml");
       expect(text).toContain("Sitemap: https://vixrex.test/sitemap-yerel.xml");
@@ -898,11 +899,12 @@ describe("GEO ve SEO Paket 3 & 4 sözleşmesi", () => {
       expect(html).toContain("Mağaza");
       expect(meta.robots).toEqual({ index: true, follow: true });
       expect(html).toContain('"@type":"CollectionPage"');
-      expect(html).toContain('"availability":"https://schema.org/InStock"');
+      expect(html).toContain('"availability":"https://schema.org/InStoreOnly"');
       expect(html).toContain(
         '"availability":"https://schema.org/OutOfStock"',
       );
-      expect(html).not.toContain("https://schema.org/InStoreOnly");
+      expect(html).not.toContain("https://schema.org/InStock");
+      expect(html).toContain('"seller":{"@id":"https://vixrex.test/v/kadikoy-nalbur#store"}');
       expect(html).toContain('"@type":"PostalAddress"');
       expect(html).toContain("Mühürdar Cad. No: 42");
       expect(html).not.toContain("1234567890");

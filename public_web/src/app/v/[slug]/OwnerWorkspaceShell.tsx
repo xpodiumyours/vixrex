@@ -65,7 +65,6 @@ export interface OwnerWorkspaceShellProps {
   instagramUrl: string | null;
   mapsUrl: string | null;
   mapsEmbedUrl: string | null;
-  isBookingEnabled: boolean;
   profile: VitrinCategoryProfile;
   collections: VitrinCollection[];
   productCount: number;
@@ -90,7 +89,6 @@ export interface OwnerWorkspaceShellProps {
   }> | null;
   /** Sunucuda okunan konuşmanın kimliği — istemci poll'u yalnız bunu tazeler. */
   initialAssistantConversationId?: string | null;
-  bookingSettings?: Record<string, unknown> | null;
   /** Kiralık ŞABLONUN kendisi mi (stores.is_demo) — yalnız ek güvenlik
    * kemeri: müşteri klonları her zaman false doğar, "hesabına bağla"
    * bandı asıl kararı draft.has_account'tan alır (bkz. Faz 0). */
@@ -110,7 +108,6 @@ export default function OwnerWorkspaceShell({
   flowState,
   initialAssistantMessages,
   initialAssistantConversationId,
-  bookingSettings,
   isDemo,
   guestSessionRenewed = false,
   isPublished = true,
@@ -292,7 +289,6 @@ export default function OwnerWorkspaceShell({
         oturumSaniye={sessionSecondsLeft}
         yayinlanmamisDegisiklik={(draft?.draft_version ?? 1) > (draft?.live_version ?? 1)}
         draftData={(draft?.draft_data ?? {}) as Record<string, unknown>}
-        draftYeniOlusturuldu={Boolean(draft?.created)}
         urunFiyatsizSayisi={vitrinProps.urunFiyatsizSayisi ?? 0}
         urunAciklamasizSayisi={vitrinProps.urunAciklamasizSayisi ?? 0}
         assistantHandoff={assistantHandoff}
@@ -303,7 +299,6 @@ export default function OwnerWorkspaceShell({
           Array.isArray(draft?.atlanan_alanlar) ? draft.atlanan_alanlar : []
         }
         premiumAktifMi={Boolean(draft?.is_premium_active)}
-        bookingSettings={bookingSettings ?? null}
         aboutSection={vitrinProps.aboutSection ? { kicker: vitrinProps.aboutSection.kicker ?? '', title: vitrinProps.aboutSection.title ?? '', body: vitrinProps.aboutSection.body ?? '', imageUrl: vitrinProps.aboutSection.imageUrl ?? '', values: (vitrinProps.aboutSection.values ?? []).map(v => ({ id: v.id ?? '', title: v.title ?? '', description: v.description ?? '' })) } : null}
         faqItems={(vitrinProps.faqItems ?? []).map(f => ({ id: f.id ?? '', question: f.question ?? '', answer: f.answer ?? '' }))}
         marketplaceLinks={(vitrinProps.marketplaceLinks ?? []).map((m) => ({ id: m.id ?? '', platform: m.platform ?? '', url: m.url ?? '', subtitle: m.subtitle ?? '' }))}

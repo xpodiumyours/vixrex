@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyRecaptchaToken } from "@/lib/recaptchaServer";
+import { verifyBotToken } from "@/lib/recaptchaServer";
 
 // Eski vercel.app adresi listede KALIYOR: alan adı geçişinden sonra da
 // bir süre erişilebilir olacak (yüklü APK'lar ve paylaşılmış eski
@@ -87,10 +87,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const result = await verifyRecaptchaToken(token, action);
+  const result = await verifyBotToken(token, action);
 
   if (!result.success) {
-    const status = result.error === "reCAPTCHA secret key not configured"
+    const status = result.error === "reCAPTCHA secret key not configured" || result.error === "Turnstile secret key not configured"
       ? 500
       : result.error === "Internal server error"
         ? 500
