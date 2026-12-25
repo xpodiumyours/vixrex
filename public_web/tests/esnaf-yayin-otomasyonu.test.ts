@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   vitrinYayinSonrasiSeoVeMerchantTetikle: vi.fn(async () => null),
   otomatikMagazaRehberiSenkronizeEt: vi.fn(async () => null),
   getSupabaseAdmin: vi.fn(),
+  revalidateTag: vi.fn(),
+  ureticiKurumsalItibarArkaPlandaSenkronla: vi.fn(async () => ({ guncellendi: false })),
 }));
 
 vi.mock("next/server", () => ({
@@ -21,6 +23,8 @@ vi.mock("next/server", () => ({
 
 vi.mock("next/cache", () => ({
   revalidatePath: mocks.revalidatePath,
+  revalidateTag: mocks.revalidateTag,
+  unstable_cache: (yukleyici: () => unknown) => yukleyici,
 }));
 
 vi.mock("@/lib/explore", () => ({
@@ -51,6 +55,10 @@ vi.mock("@/lib/blogAsistan", () => ({
 
 vi.mock("@/lib/supabaseAdmin", () => ({
   getSupabaseAdmin: mocks.getSupabaseAdmin,
+}));
+
+vi.mock("@/lib/ureticiKurumsalItibarPriz", () => ({
+  ureticiKurumsalItibarArkaPlandaSenkronla: mocks.ureticiKurumsalItibarArkaPlandaSenkronla,
 }));
 
 import {
@@ -409,5 +417,74 @@ describe("triggerEsnafKurumsalYayinOtomasyonu", () => {
       sureMs: 730,
     });
     expect(auditLogs).toHaveLength(0);
+  });
+
+  it("gerçek yayındaki mağazada en fazla 3 tekil fatura markası için arka plan itibar senkronu çalıştırır ve güncellenince revalidatePath + revalidateTag çağırır", async () => {
+    mocks.ureticiKurumsalItibarArkaPlandaSenkronla.mockResolvedValue({ guncellendi: true });
+    const admin = adminKur({
+      store: {
+        id: "store-6",
+        slug: "magaza-6",
+        name: "Mağaza 6",
+        is_published: true,
+        is_demo: false,
+        district_name: "Kadıköy",
+        province_name: "İstanbul",
+      },
+      products: [
+        { id: "p1", slug: "u1", name: "Ürün 1", brand: "Bosch", source_type: "invoice", fatura_kanit: { ok: true }, image_urls: ["x"] },
+        { id: "p2", slug: "u2", name: "Ürün 2", brand: "Makita", source_type: "invoice", fatura_kanit: { ok: true }, image_urls: ["x"] },
+        { id: "p3", slug: "u3", name: "Ürün 3", brand: "DeWalt", source_type: "invoice", fatura_kanit: { ok: true }, image_urls: ["x"] },
+        { id: "p4", slug: "u4", name: "Ürün 4", brand: "İzeltaş", source_type: "invoice", fatura_kanit: { ok: true }, image_urls: ["x"] },
+        { id: "p5", slug: "u5", name: "Ürün 5", brand: "ManuelMarka", source_type: "manual", fatura_kanit: null, image_urls: ["x"] },
+      ],
+    });
+
+    await triggerEsnafKurumsalYayinOtomasyonu({
+      storeId: "store-6",
+      slug: "magaza-6",
+      triggerAiSeoPriz: false,
+      syncFullMerchantCatalog: false,
+      admin: admin as never,
+    });
+    await bekle();
+
+    expect(mocks.ureticiKurumsalItibarArkaPlandaSenkronla).toHaveBeenCalledTimes(3);
+    const islenenMarkalar = (mocks.ureticiKurumsalItibarArkaPlandaSenkronla.mock.calls as unknown[][]).map(
+      (c) => (c[0] as { markaSlug: string }).markaSlug,
+    );
+    expect(islenenMarkalar).not.toContain("manuelmarka");
+    for (const markaSlug of islenenMarkalar) {
+      expect(mocks.revalidatePath).toHaveBeenCalledWith(`/marka/${markaSlug}`);
+    }
+    expect(mocks.revalidateTag).toHaveBeenCalledWith("marka-dizini", { expire: 0 });
+  });
+
+  it("negatif: test/deneme mağazasında arka plan üretici marka itibar senkronu çalıştırılmaz", async () => {
+    const admin = adminKur({
+      store: {
+        id: "store-test-1",
+        slug: "test-magaza-1",
+        name: "Test Mağaza",
+        is_published: true,
+        is_demo: false,
+        district_name: "Kadıköy",
+        province_name: "İstanbul",
+      },
+      products: [
+        { id: "p1", slug: "u1", name: "Ürün 1", brand: "Bosch", source_type: "invoice", fatura_kanit: { ok: true }, image_urls: ["x"] },
+      ],
+    });
+
+    await triggerEsnafKurumsalYayinOtomasyonu({
+      storeId: "store-test-1",
+      slug: "test-magaza-1",
+      triggerAiSeoPriz: false,
+      syncFullMerchantCatalog: false,
+      admin: admin as never,
+    });
+    await bekle();
+
+    expect(mocks.ureticiKurumsalItibarArkaPlandaSenkronla).not.toHaveBeenCalled();
   });
 });

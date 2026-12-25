@@ -301,6 +301,7 @@ export default async function OwnerStorePage(props: PageProps) {
     categories,
     ownerTemplatePreview,
     pasifKartvizit: data.pasifKartvizit,
+    markaRafiAcik: data.markaRafiAcik,
   });
 
   return (

@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   verifyOwner: vi.fn(),
   sessionActive: vi.fn(),
   adminRpc: vi.fn(),
+  adminFrom: vi.fn(),
+  adminGetUser: vi.fn(),
   anonRpc: vi.fn(async () => ({ data: null, error: null })),
   renewGuest: vi.fn(async () => null),
 }));
@@ -30,7 +32,11 @@ vi.mock("@/lib/supabase", () => ({
   },
 }));
 vi.mock("@/lib/supabaseAdmin", () => ({
-  getSupabaseAdmin: () => ({ rpc: mocks.adminRpc }),
+  getSupabaseAdmin: () => ({
+    rpc: mocks.adminRpc,
+    from: mocks.adminFrom,
+    auth: { getUser: mocks.adminGetUser },
+  }),
 }));
 
 import {
@@ -56,6 +62,29 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
       sessionToken: "tok-42",
     });
     mocks.sessionActive.mockResolvedValue(true);
+    mocks.adminGetUser.mockResolvedValue({
+      data: { user: { id: "user-42", is_anonymous: false } },
+      error: null,
+    });
+    mocks.adminFrom.mockImplementation(() => {
+      const z: Record<string, unknown> = {};
+      z.select = vi.fn(() => z);
+      z.eq = vi.fn(() => z);
+      z.limit = vi.fn(() => z);
+      z.maybeSingle = vi.fn(async () => ({
+        data: {
+          id: "store-42",
+          slug: "ada-butik",
+          user_id: "user-42",
+          is_published: true,
+          created_at: new Date().toISOString(),
+          premium_expires_at: null,
+          plan_tier: null,
+        },
+        error: null,
+      }));
+      return z;
+    });
   });
 
   afterEach(() => {
@@ -173,6 +202,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
     const failClosedRes = await ownerAssistantPost(
       new NextRequest("http://localhost/api/owner-assistant-nlu", {
         method: "POST",
+        headers: { Authorization: "Bearer test-token" },
         body: JSON.stringify({ slug: "ada-butik", metin: "Sabah 9 akşam 7 açığız" }),
       }),
     );
@@ -186,6 +216,7 @@ describe("Vixrex Asistan resmi @google/genai geçişi ve güvenlik kilitleri", (
     const rateLimitedRes = await ownerAssistantPost(
       new NextRequest("http://localhost/api/owner-assistant-nlu", {
         method: "POST",
+        headers: { Authorization: "Bearer test-token" },
         body: JSON.stringify({ slug: "ada-butik", metin: "Sabah 9 akşam 7 açığız" }),
       }),
     );

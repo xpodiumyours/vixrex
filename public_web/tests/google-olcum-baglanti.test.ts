@@ -162,7 +162,7 @@ describe("google-olcum rotası Merchant Reports ve Search Console bağlantısı"
 });
 
 describe("süresi dolmuş esnafta 10 ürün vitrin görünürlük koruması", () => {
-  it("pasif_kartvizit mağaza kamusal vitrininde en fazla 10 ürün görünür kalır, aktif tanisma mağazasında 25 ürün görünür", async () => {
+  it("pasif_kartvizit mağaza kamusal vitrininde en fazla 10 ürün görünür kalır, aktif tanisma mağazasında 150 ürün sözleşmesine kadar görünür", async () => {
     const urunler = Array.from({ length: 18 }, (_, i) => ({
       id: `p-${i + 1}`,
       name: `Ürün ${i + 1}`,

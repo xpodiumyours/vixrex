@@ -469,9 +469,19 @@ export async function basarisizYarimIslemBul(
   return run?.state === "failed" ? String(yarim.id) : null;
 }
 
+function kirpmaBelgeUyarisiMi(belgeUyarisi: string, aramaDurumu: unknown): boolean {
+  const durum = aramaDurumu as { kirpilanSatirSayisi?: unknown } | undefined;
+  if (typeof durum?.kirpilanSatirSayisi === "number" && durum.kirpilanSatirSayisi > 0) {
+    return true;
+  }
+  return /satır hakkı kapsamında/.test(belgeUyarisi) && /satır için paket yükseltebilir/.test(belgeUyarisi);
+}
+
 export function oncekiIslemSaglikliMi(onceki: KayitliIslem): boolean {
   if (!onceki.satirlar.length) return false;
-  if (onceki.belgeUyarisi?.trim()) return false;
+  if (onceki.belgeUyarisi?.trim()) {
+    if (!kirpmaBelgeUyarisiMi(onceki.belgeUyarisi, onceki.aramaDurumu)) return false;
+  }
   if (typeof onceki.belgeAdedi === "number" && onceki.belgeAdedi > 0) {
     const toplamAdet = onceki.satirlar.reduce((toplam, satir) => toplam + (satir.adet ?? 0), 0);
     if (toplamAdet !== onceki.belgeAdedi) return false;

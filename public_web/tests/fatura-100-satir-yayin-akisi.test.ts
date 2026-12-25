@@ -215,7 +215,7 @@ describe("fiyatiGirilenKartlariYayinlaAkisi 150 satır", () => {
     expect(cagrilar.filter((c) => c.url !== "/api/fatura-islem")).toHaveLength(0);
   });
 
-  it("tanışma kapasitesi 25 iken 150 ürünün tamamını taslak kaydeder, ilk 25 ürünü yayınlayıp kalanları taslak bırakarak vitrine yönlendirir", async () => {
+  it("tanışma görünür kapasitesi doluyken 150 ürünün tamamını taslak kaydeder, kapasiteye sığan ilk ürünleri yayınlayıp kalanları taslak bırakarak vitrine yönlendirir", async () => {
     const cagrilar: Cagri[] = [];
     const satirlar = Array.from({ length: 150 }, (_, i) => kart(i));
     const degerlendirmeler = satirlar.map((satir) =>

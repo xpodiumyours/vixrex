@@ -41,3 +41,5 @@ export function faturaPrizZamanSiniri(): number {
 }
 export function faturaSiteHaritasiAktifMi(): boolean { return process.env.GEMINI_FATURA_SITEMAP_AKTIF?.trim() !== "0"; }
 export function faturaYedekAramaAktifMi(): boolean { return process.env.GEMINI_FATURA_YEDEK_ARAMA_AKTIF?.trim() === "1"; }
+export function faturaSatirTavaniKesmeAktifMi(): boolean { return process.env.GEMINI_FATURA_SATIR_TAVANI_AKTIF?.trim() !== "0"; }
+export function misafirYapayZekaAktifMi(): boolean { return process.env.NEXT_PUBLIC_MISAFIR_AI_AKTIF?.trim() === "1"; }

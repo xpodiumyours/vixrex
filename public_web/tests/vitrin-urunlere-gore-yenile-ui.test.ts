@@ -320,7 +320,8 @@ describe("OwnerProductManager vitrin yenile etkileşimi", () => {
     expect(seoIstekleri).toHaveLength(1);
     const [, init] = seoIstekleri[0]!;
     expect(init?.method).toBe("POST");
-    expect(init?.headers).toEqual({ "Content-Type": "application/json" });
+    const headers = new Headers(init?.headers as HeadersInit | undefined);
+    expect(headers.get("Content-Type")).toBe("application/json");
     expect(JSON.parse(String(init?.body))).toEqual({ slug: "test-vitrin" });
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
@@ -366,6 +367,7 @@ describe("OwnerProductManager vitrin yenile etkileşimi", () => {
     const isleyici = handler.onVitrinYenile ?? (async () => {});
     const ilk = isleyici();
     const ikinci = isleyici();
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(
       fetchMock.mock.calls.filter(([url]) => String(url) === "/api/owner-seo-refresh"),

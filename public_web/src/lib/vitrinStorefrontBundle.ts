@@ -288,8 +288,8 @@ export function mapStoreProducts(
 export async function pasifKartvizitSiniriUygula(
   store: PublicStoreRow,
   urunler: StorefrontProductItem[],
-): Promise<{ urunler: StorefrontProductItem[]; pasifKartvizit: boolean }> {
-  if (store.created_at === undefined) return { urunler, pasifKartvizit: false };
+): Promise<{ urunler: StorefrontProductItem[]; pasifKartvizit: boolean; markaRafiAcik: boolean }> {
+  if (store.created_at === undefined) return { urunler, pasifKartvizit: false, markaRafiAcik: true };
   let trialStartedAt = store.trial_started_at;
   let premiumExpiresAt = store.premium_expires_at;
   let planTier: string | null | undefined = store.plan_tier;
@@ -313,10 +313,17 @@ export async function pasifKartvizitSiniriUygula(
     premium_expires_at: premiumExpiresAt,
     plan_tier: planTier,
   });
-  if (!paketDurumu.pasifKartvizit) return { urunler, pasifKartvizit: false };
+  if (!paketDurumu.pasifKartvizit) {
+    return {
+      urunler,
+      pasifKartvizit: false,
+      markaRafiAcik: paketDurumu.kotalar.markaRafi,
+    };
+  }
   return {
     urunler: urunler.slice(0, paketDurumu.kotalar.aktifUrun),
     pasifKartvizit: true,
+    markaRafiAcik: paketDurumu.kotalar.markaRafi,
   };
 }
 
@@ -345,10 +352,12 @@ export async function buildStoreDataBundleFromRow(
     });
 
     let pasifKartvizit = false;
+    let markaRafiAcik = true;
     if (!ownerCatalog) {
       const sinir = await pasifKartvizitSiniriUygula(store, visibleProducts);
       visibleProducts = sinir.urunler;
       pasifKartvizit = sinir.pasifKartvizit;
+      markaRafiAcik = sinir.markaRafiAcik;
     }
 
     return {
@@ -357,6 +366,7 @@ export async function buildStoreDataBundleFromRow(
       visibleProducts,
       categories,
       pasifKartvizit,
+      markaRafiAcik,
     };
   } catch (err) {
     console.error(`Store data fetch error for slug=${slug}:`, err);
@@ -435,8 +445,9 @@ export async function buildVitrinRenderModel(args: {
   categories: CategoryRow[];
   ownerTemplatePreview: boolean;
   pasifKartvizit?: boolean;
+  markaRafiAcik?: boolean;
 }) {
-  const { store, articles, visibleProducts, categories, ownerTemplatePreview, pasifKartvizit } = args;
+  const { store, articles, visibleProducts, categories, ownerTemplatePreview, pasifKartvizit, markaRafiAcik } = args;
   const galleryItems = safeParseJson<GalleryItem>(store.gallery_items);
   const marketplaceLinks = safeParseJson<MarketplaceLinkItem>(store.marketplace_links);
   const faqItems = safeParseJson<{ id?: string; question?: string; answer?: string }>(
@@ -555,17 +566,27 @@ export async function buildVitrinRenderModel(args: {
     return { ...col, imageUrl };
   });
   const vitrinProfile = resolveVitrinProfile(store.kategori, store.business_type);
-  const markaRafi = vitrinMarkaRafiniCikar(
-    visibleProducts.map((p) => ({
-      id: String(p.id ?? ""),
-      slug: String(p.slug ?? ""),
-      name: p.name,
-      brand: p.brand ?? null,
-      source_type: p.source ?? null,
-      isVisible: p.isVisible,
-      imageUrls: p.imageUrls,
-    })),
-  );
+  const markaRafiIzinli =
+    markaRafiAcik !== undefined
+      ? markaRafiAcik
+      : pasifKartvizit === true
+        ? false
+        : store.created_at !== undefined
+          ? cozMagazaPaketDurumu(store).kotalar.markaRafi
+          : true;
+  const markaRafi = markaRafiIzinli
+    ? vitrinMarkaRafiniCikar(
+        visibleProducts.map((p) => ({
+          id: String(p.id ?? ""),
+          slug: String(p.slug ?? ""),
+          name: p.name,
+          brand: p.brand ?? null,
+          source_type: p.source ?? null,
+          isVisible: p.isVisible,
+          imageUrls: p.imageUrls,
+        })),
+      )
+    : [];
   const displayDescription = literalKacislariMetneDonustur(
     store.description || store.corporate_bio || "",
   )

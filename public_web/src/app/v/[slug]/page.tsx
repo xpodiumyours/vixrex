@@ -96,6 +96,7 @@ async function _buildStoreDataBundle(store: PublicStoreRow) {
       visibleProducts: sinir.urunler,
       categories,
       pasifKartvizit: sinir.pasifKartvizit,
+      markaRafiAcik: sinir.markaRafiAcik,
     };
   } catch (err) {
     console.error(`Store data fetch error for slug=${slug}:`, err);
@@ -150,6 +151,7 @@ export default async function StorePage(props: PageProps) {
     categories: data.categories,
     ownerTemplatePreview: false,
     pasifKartvizit: data.pasifKartvizit,
+    markaRafiAcik: data.markaRafiAcik,
   });
 
   return (

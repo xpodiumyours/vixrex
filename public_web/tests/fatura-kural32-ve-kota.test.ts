@@ -525,6 +525,12 @@ describe("fatura-oku PDF sayfa sınırı (B1)", () => {
     mocks.rpc.mockResolvedValue({ data: [{ allowed: true, retry_after_seconds: 0 }], error: null });
     mocks.admin.mockReturnValue({
       rpc: mocks.rpc,
+      auth: {
+        getUser: vi.fn(async () => ({
+          data: { user: { id: "u1", is_anonymous: false } },
+          error: null,
+        })),
+      },
       from: (tablo: string) => {
         const z: Record<string, unknown> = {};
         z.select = () => z;
@@ -547,6 +553,7 @@ describe("fatura-oku PDF sayfa sınırı (B1)", () => {
     });
     return new NextRequest("http://localhost/api/fatura-oku", {
       method: "POST",
+      headers: { Authorization: "Bearer test-token" },
       body: form,
     });
   }
@@ -586,13 +593,23 @@ describe("fatura-oku kota vanasi", () => {
     const form = new FormData();
     form.set("slug", "ornek-vitrin");
     form.append("dosya", new File([Buffer.from(sahtePdf(1))], "fatura.pdf", { type: "application/pdf" }));
-    return new NextRequest("http://localhost/api/fatura-oku", { method: "POST", body: form });
+    return new NextRequest("http://localhost/api/fatura-oku", {
+      method: "POST",
+      headers: { Authorization: "Bearer test-token" },
+      body: form,
+    });
   }
 
   function adminKur(opts: { premium_expires_at?: string | null; is_published?: boolean; user_id?: string | null; count?: number; rpcSonuc?: unknown }) {
     const rpc = vi.fn(async () => ({ data: opts.rpcSonuc ?? [{ allowed: true, retry_after_seconds: 0 }], error: null }));
     const admin = {
       rpc,
+      auth: {
+        getUser: vi.fn(async () => ({
+          data: { user: { id: opts.user_id ?? "u1", is_anonymous: false } },
+          error: null,
+        })),
+      },
       from: (tablo: string) => {
         const z: Record<string, unknown> = {};
         z.select = () => z;
@@ -670,6 +687,12 @@ describe("fatura-oku kota vanasi", () => {
     });
     mocks.admin.mockReturnValue({
       rpc,
+      auth: {
+        getUser: vi.fn(async () => ({
+          data: { user: { id: "u1", is_anonymous: false } },
+          error: null,
+        })),
+      },
       from: (tablo: string) => {
         const z: Record<string, unknown> = {};
         z.select = () => z;

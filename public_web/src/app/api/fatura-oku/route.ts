@@ -164,6 +164,41 @@ interface DonemSatirDurumu {
   sonIsMahsubu: number;
 }
 
+const AKTIF_IS_ZAMAN_ASIMI_MS = 720_000;
+
+function aktifIsRezerveSatiri(kayit: unknown, haricTutulacakId?: string | null): number {
+  if (!kayit || typeof kayit !== "object") return 0;
+  const satir = kayit as { id?: unknown; discovery_state?: unknown };
+  if (typeof satir.id === "string" && haricTutulacakId && satir.id === haricTutulacakId) return 0;
+  const ds = satir.discovery_state;
+  if (!ds || typeof ds !== "object" || Array.isArray(ds)) return 0;
+  const durum = ds as Record<string, unknown>;
+  const googleDurum = typeof durum.googleInteractionStatus === "string" ? durum.googleInteractionStatus : "";
+  if (googleDurum === "failed" || googleDurum === "completed") return 0;
+  const baslangicMs = Date.parse(String(durum.googleInteractionBaslangic ?? ""));
+  if (Number.isFinite(baslangicMs) && Date.now() - baslangicMs > AKTIF_IS_ZAMAN_ASIMI_MS) return 0;
+  if (Array.isArray(durum.araSatirlar) && durum.araSatirlar.length > 0) return durum.araSatirlar.length;
+  if (typeof durum.maksSatirHakki === "number" && Number.isFinite(durum.maksSatirHakki) && durum.maksSatirHakki > 0) {
+    return Math.trunc(durum.maksSatirHakki);
+  }
+  return 0;
+}
+
+async function aktifIsRezerveSatirSayisi(
+  admin: ReturnType<typeof getSupabaseAdmin>,
+  storeId: string,
+  haricTutulacakId?: string | null,
+): Promise<number> {
+  const { data, error } = await admin
+    .from("invoice_jobs")
+    .select("id, discovery_state")
+    .eq("store_id", storeId)
+    .eq("ingest_complete", false);
+  if (error) throw new Error("FATURA_KOTA_SAYACI_OKUNAMADI");
+  if (!Array.isArray(data)) return 0;
+  return data.reduce((toplam, kayit) => toplam + aktifIsRezerveSatiri(kayit, haricTutulacakId), 0);
+}
+
 async function donemSatirDurumunuAl(
   admin: ReturnType<typeof getSupabaseAdmin>,
   storeId: string,
@@ -276,22 +311,31 @@ async function tuketilenleriIadeEt(
   iade.satirIsi = null;
 }
 
+type SatirKotasiSonucu =
+  | { engel: NextResponse }
+  | { engel: null; maksSatirHakki: number; bazKalanSatir: number; kalanEkSatir: number };
+
 async function satirKotasiEngeliniCoz(
   admin: ReturnType<typeof getSupabaseAdmin>,
   storeId: string,
   paketDurumu: MagazaPaketDurumu,
   iade: IadeDurumu,
   baslangicMs?: number,
-): Promise<NextResponse | null> {
+  haricTutulacakId?: string | null,
+): Promise<SatirKotasiSonucu> {
   let satirDurumu: DonemSatirDurumu;
+  let aktifRezerve: number;
   try {
-    satirDurumu = await donemSatirDurumunuAl(admin, storeId, baslangicMs);
+    [satirDurumu, aktifRezerve] = await Promise.all([
+      donemSatirDurumunuAl(admin, storeId, baslangicMs),
+      aktifIsRezerveSatirSayisi(admin, storeId, haricTutulacakId),
+    ]);
   } catch {
-    return kotaSayaciDogrulanamadiYaniti();
+    return { engel: kotaSayaciDogrulanamadiYaniti() };
   }
   const toplamAsim = Math.max(0, satirDurumu.toplamSatir - paketDurumu.bazFaturaSatirTavani);
   const yeniDusulecekSatir = Math.max(0, toplamAsim - satirDurumu.oncedenMahsupEdilen);
-  let kalanEkSatir = paketDurumu.ekFaturaSatir;
+  let mahsupEdilen = 0;
   if (yeniDusulecekSatir > 0) {
     const dusulecek = Math.min(paketDurumu.ekFaturaSatir, yeniDusulecekSatir);
     if (dusulecek > 0) {
@@ -302,14 +346,15 @@ async function satirKotasiEngeliniCoz(
       });
       if (krediHatasi) {
         if (String(krediHatasi.message ?? "").includes("INSUFFICIENT_EXTRA_CREDITS")) {
-          return ekKrediYetersizYaniti();
+          return { engel: ekKrediYetersizYaniti() };
         }
         console.error("[fatura-oku] ek satır kredisi düşülemedi", {
           code: krediHatasi.code ?? "EXTRA_LINE_CREDIT_CONSUME_FAILED",
         });
-        return kotaSayaciDogrulanamadiYaniti();
+        return { engel: kotaSayaciDogrulanamadiYaniti() };
       }
       iade.ekSatir += dusulecek;
+      mahsupEdilen = dusulecek;
       if (satirDurumu.sonIsKimligi) {
         const { error: guncellemeHatasi } = await admin
           .from("invoice_jobs")
@@ -320,17 +365,26 @@ async function satirKotasiEngeliniCoz(
             code: guncellemeHatasi.code ?? "EXTRA_LINE_CHARGE_UPDATE_FAILED",
           });
           await tuketilenleriIadeEt(admin, storeId, iade);
-          return kotaSayaciDogrulanamadiYaniti();
+          return { engel: kotaSayaciDogrulanamadiYaniti() };
         }
         iade.satirIsi = { id: satirDurumu.sonIsKimligi, onceki: satirDurumu.sonIsMahsubu };
       }
     }
-    kalanEkSatir = paketDurumu.ekFaturaSatir - dusulecek;
   }
-  if (satirDurumu.toplamSatir < paketDurumu.bazFaturaSatirTavani) return null;
-  if (yeniDusulecekSatir > paketDurumu.ekFaturaSatir) return satirKotasiDolduYaniti();
-  if (kalanEkSatir <= 0) return satirKotasiDolduYaniti();
-  return null;
+  const bazOncesiKalan = Math.max(0, paketDurumu.bazFaturaSatirTavani - satirDurumu.toplamSatir);
+  const aktifEkRezerve = Math.max(0, aktifRezerve - bazOncesiKalan);
+  const bazKalanSatir = Math.max(0, bazOncesiKalan - aktifRezerve);
+  const kalanEkSatir = Math.max(0, paketDurumu.ekFaturaSatir - mahsupEdilen - aktifEkRezerve);
+  const maksSatirHakki = bazKalanSatir + kalanEkSatir;
+  if (satirDurumu.toplamSatir >= paketDurumu.bazFaturaSatirTavani) {
+    if (yeniDusulecekSatir > paketDurumu.ekFaturaSatir || kalanEkSatir <= 0) {
+      return { engel: satirKotasiDolduYaniti() };
+    }
+  }
+  if (maksSatirHakki <= 0) {
+    return { engel: satirKotasiDolduYaniti() };
+  }
+  return { engel: null, maksSatirHakki, bazKalanSatir, kalanEkSatir };
 }
 
 function tanismaFaturaKotasiYaniti(toplamTavan: number): NextResponse {
@@ -362,9 +416,14 @@ export async function POST(request: NextRequest) {
   }
   const secilen = dosyalar as File[];
 
-  const yetki = await sahipYetkisi(slug, editToken, request.headers.get("authorization"));
+  const yetki = await sahipYetkisi(slug, editToken, request.headers.get("authorization"), {
+    kaliciHesapZorunlu: true,
+  });
   if (!yetki.tamam) {
-    return NextResponse.json({ hata: yetki.hata }, { status: yetki.durum });
+    return NextResponse.json(
+      yetki.kod ? { hata: yetki.hata, kod: yetki.kod } : { hata: yetki.hata },
+      { status: yetki.durum },
+    );
   }
   const ownerSlug = yetki.slug;
   const yeniOturumCerez = yetki.yeniOturumCerez;
@@ -463,9 +522,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let satirHakki: { maksSatirHakki: number; bazKalanSatir: number; kalanEkSatir: number };
   if (paketDurumu.katman === "tanisma") {
-    const satirEngel = await satirKotasiEngeliniCoz(admin, storeId, paketDurumu, iade);
-    if (satirEngel) return oturumCereziniEkle(satirEngel, yeniOturumCerez);
+    const satirSonuc = await satirKotasiEngeliniCoz(admin, storeId, paketDurumu, iade, undefined, haricTutulacakId);
+    if (satirSonuc.engel) return oturumCereziniEkle(satirSonuc.engel, yeniOturumCerez);
+    satirHakki = { maksSatirHakki: satirSonuc.maksSatirHakki, bazKalanSatir: satirSonuc.bazKalanSatir, kalanEkSatir: satirSonuc.kalanEkSatir };
 
     const faturaSayisiSorgusu = admin
       .from("invoice_jobs")
@@ -540,14 +601,16 @@ export async function POST(request: NextRequest) {
       return oturumCereziniEkle(genelEngel, yeniOturumCerez);
     }
   } else {
-    const satirEngel = await satirKotasiEngeliniCoz(
+    const satirSonuc = await satirKotasiEngeliniCoz(
       admin,
       storeId,
       paketDurumu,
       iade,
       Date.now() - 30 * 24 * 60 * 60 * 1000,
+      haricTutulacakId,
     );
-    if (satirEngel) return oturumCereziniEkle(satirEngel, yeniOturumCerez);
+    if (satirSonuc.engel) return oturumCereziniEkle(satirSonuc.engel, yeniOturumCerez);
+    satirHakki = { maksSatirHakki: satirSonuc.maksSatirHakki, bazKalanSatir: satirSonuc.bazKalanSatir, kalanEkSatir: satirSonuc.kalanEkSatir };
 
     const kotaAnahtari = storeId || ownerSlug;
     const gunlukTavan = paketDurumu.kotalar.faturaGunlukTavan;
@@ -633,7 +696,7 @@ export async function POST(request: NextRequest) {
   }
   const fotograflar = baytlar.map((b, i) => `data:${turler[i]};base64,${Buffer.from(b).toString("base64")}`);
   try {
-    const id = await faturayiArkaPlanaGonder(admin, storeId, parmakIzi, fotograflar);
+    const id = await faturayiArkaPlanaGonder(admin, storeId, parmakIzi, fotograflar, satirHakki);
     return oturumCereziniEkle(
       NextResponse.json(bekleyenFaturaYaniti(id), {
         status: 202,

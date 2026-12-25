@@ -480,4 +480,23 @@ describe("Üretici Dijital İz ve SXO Core Web Vitals", () => {
     ).toBe(false);
     expect(gtagSpy).toHaveBeenCalledTimes(5);
   });
+
+  it("0 TL kuralı: GEMINI_API_KEY varken bile getUreticiMarkaDetayi canlı Gemini isteği atmaz", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "t".repeat(24));
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const storeQuery = createQueryBuilder({ data: STORES, error: null });
+    const productQuery = createQueryBuilder({ data: PRODUCTS, error: null });
+    mocks.from.mockImplementation((table: string) =>
+      table === "stores" ? storeQuery : productQuery,
+    );
+
+    const detay = await getUreticiMarkaDetayi("bosch");
+
+    expect(detay).not.toBeNull();
+    expect(detay?.kurumsalItibar?.kaynak).toBe("sayisal_gercek");
+    expect(detay?.kurumsalItibar?.sayisalGercekler.magazaSayisi).toBe(2);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

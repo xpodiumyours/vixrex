@@ -1,8 +1,16 @@
 import { createHash } from "node:crypto";
+import { unstable_cache } from "next/cache";
+import {
+  aiKullanimOzetleriniBirlestir,
+  aiKullanimTelemetrisiniKaydet,
+  interactionKullanimParcasiniCoz,
+  type AiKullanimParcasi,
+} from "@/lib/aiKullanimTelemetri";
 import { geminiPrizAnahtari } from "@/lib/faturaPrizAyarlari";
 import { kural32GizliMetinMi } from "@/lib/productCardPresentation";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import { buildSiteUrl } from "@/lib/siteUrl";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   abartiVeyaSismeIhlaliVarMi,
   yasakAsistanTerimiVarMi,
@@ -14,6 +22,19 @@ import {
   jsonCiktisiniCoz,
   maskeliAsistanHatasi,
 } from "@/lib/vixrexAsistanPriz";
+
+type AdminClient = ReturnType<typeof getSupabaseAdmin>;
+
+export interface UreticiItibarOpsiyonlari {
+  fetcher?: typeof fetch;
+  admin?: AdminClient;
+  storeId?: string;
+}
+
+export interface UreticiItibarSenkronSonucu {
+  guncellendi: boolean;
+  sonuc: UreticiKurumsalItibarSonucu;
+}
 
 export interface UreticiItibarGirdisi {
   markaAdi: string;
@@ -116,8 +137,21 @@ export const URETICI_KURUMSAL_ITIBAR_SEMASI = {
 const ITIBAR_TTL_MS = 15 * 60 * 1000;
 const ITIBAR_ZAMAN_SINIRI_MS = 25_000;
 const SILME_ZAMAN_SINIRI_MS = 8_000;
+const GENEL_SAATLIK_LIMIT = 30;
+const AUDIT_ACTION = "brand_reputation_summary";
+const AUDIT_TARGET_TYPE = "brand_reputation";
+const TELEMETRY_ACTION = "ai_marka_itibar_kullanim";
 const E_TICARET_IDDIA_RE =
   /\b(?:kargo\s+ile|ucretsiz\s+kargo|kapida\s+odeme|online\s+odeme|sepete\s+ekle|kredi\s+kartina\s+taksit)\b/i;
+
+export function markaItibarAktifMi(): boolean {
+  return process.env.VIXREX_MARKA_ITIBAR_AKTIF?.trim() !== "0";
+}
+
+export function markaItibarGunlukLimiti(): number {
+  const ham = Number((process.env.VIXREX_MARKA_ITIBAR_GUNLUK_LIMIT ?? "").trim());
+  return Number.isFinite(ham) && ham >= 1 ? Math.trunc(ham) : 2;
+}
 
 const itibarOnbellegi = new Map<
   string,
@@ -126,6 +160,15 @@ const itibarOnbellegi = new Map<
 
 export function ureticiItibarOnbelleginiTemizle(): void {
   itibarOnbellegi.clear();
+}
+
+function guvenliSupabaseAdmin(admin?: AdminClient): AdminClient | null {
+  if (admin) return admin;
+  try {
+    return getSupabaseAdmin();
+  } catch {
+    return null;
+  }
 }
 
 function modelSec(): string {
@@ -259,17 +302,13 @@ function sistemTalimatiOlustur(): string {
   ].join("\n");
 }
 
-export async function ureticiKurumsalItibarUret(
-  girdi: UreticiItibarGirdisi,
-  opsiyonlar?: { fetcher?: typeof fetch },
-): Promise<UreticiKurumsalItibarSonucu> {
+function girdiTemizle(girdi: UreticiItibarGirdisi): UreticiItibarGirdisi | null {
   const markaAdi = guvenliIfade(girdi.markaAdi);
   const markaSlug = temizMetin(girdi.markaSlug);
   if (!markaAdi || !markaSlug || girdi.urunSayisi <= 0 || girdi.magazaSayisi <= 0) {
-    return fallbackSonuc(girdi);
+    return null;
   }
-
-  const temizGirdi: UreticiItibarGirdisi = {
+  return {
     ...girdi,
     markaAdi,
     markaSlug,
@@ -282,42 +321,372 @@ export async function ureticiKurumsalItibarUret(
       urunSayisi: s.urunSayisi,
     })),
   };
+}
+
+function izinliIfadelerListesi(
+  girdi: UreticiItibarGirdisi,
+  sayisalGercekler: UreticiSayisalGercekler,
+): string[] {
+  return [
+    girdi.markaAdi,
+    ...sayisalGercekler.ornekUrunler,
+    ...girdi.satisNoktalari.map((s) => s.magazaAdi).filter(Boolean),
+  ];
+}
+
+function gecerliOzetCoz(deger: unknown, izinliIfadeler: readonly string[]): string | null {
+  const adayOzet = temizMetin(deger);
+  if (
+    adayOzet.length >= 60 &&
+    adayOzet.length <= 500 &&
+    !yapayZekaVeSismeIhlaliVarMi(adayOzet, izinliIfadeler)
+  ) {
+    return adayOzet;
+  }
+  return null;
+}
+
+function gecerliSssListesiCoz(
+  deger: unknown,
+  izinliIfadeler: readonly string[],
+): UreticiItibarSssMaddesi[] {
+  const sssMaddeleri: UreticiItibarSssMaddesi[] = [];
+  if (!Array.isArray(deger)) return sssMaddeleri;
+  for (const hamSss of deger.slice(0, 4)) {
+    if (!hamSss || typeof hamSss !== "object") continue;
+    const kayit = hamSss as Record<string, unknown>;
+    const question = temizMetin(kayit.question);
+    const answer = temizMetin(kayit.answer);
+    if (
+      question.length < 15 ||
+      question.length > 150 ||
+      answer.length < 40 ||
+      answer.length > 400
+    ) {
+      continue;
+    }
+    if (
+      yapayZekaVeSismeIhlaliVarMi(question, izinliIfadeler) ||
+      yapayZekaVeSismeIhlaliVarMi(answer, izinliIfadeler)
+    ) {
+      continue;
+    }
+    sssMaddeleri.push({ question, answer });
+  }
+  return sssMaddeleri;
+}
+
+function tazeSonucOlustur(
+  girdi: UreticiItibarGirdisi,
+  sayisalGercekler: UreticiSayisalGercekler,
+  kurumsalOzet: string | null,
+  sssMaddeleri: UreticiItibarSssMaddesi[],
+): UreticiKurumsalItibarSonucu {
+  return {
+    kaynak: "ai_dogrulanmis",
+    kurumsalOzet,
+    sayisalGercekler,
+    sssMaddeleri,
+    schemaAlanlari: schemaAlanlariniOlustur(girdi, sayisalGercekler, kurumsalOzet),
+  };
+}
+
+interface KayitliAuditOzeti {
+  id: string | null;
+  parmakIzi: string | null;
+  kurumsalOzet: string | null;
+  sssMaddeleri: UreticiItibarSssMaddesi[];
+}
+
+async function auditLogsKaydiniOku(
+  admin: AdminClient,
+  markaSlug: string,
+  izinliIfadeler: readonly string[],
+): Promise<KayitliAuditOzeti | null> {
+  try {
+    let sorgu = admin
+      .from("audit_logs")
+      .select("id, new_value, created_at")
+      .eq("action", AUDIT_ACTION)
+      .eq("target_type", AUDIT_TARGET_TYPE)
+      .eq("target_id", markaSlug) as unknown as {
+      order?: (col: string, opts: { ascending: boolean }) => unknown;
+      limit?: (n: number) => unknown;
+      maybeSingle?: () => Promise<{ data?: unknown; error?: unknown }>;
+    };
+    if (typeof sorgu.order === "function") {
+      sorgu = sorgu.order("created_at", { ascending: false }) as typeof sorgu;
+    }
+    if (typeof sorgu.limit === "function") {
+      sorgu = sorgu.limit(1) as typeof sorgu;
+    }
+    if (typeof sorgu.maybeSingle !== "function") return null;
+    const { data, error } = await sorgu.maybeSingle();
+    if (error || !data || typeof data !== "object") return null;
+    const kayit = data as { id?: unknown; new_value?: unknown };
+    const newValue =
+      kayit.new_value && typeof kayit.new_value === "object" && !Array.isArray(kayit.new_value)
+        ? (kayit.new_value as Record<string, unknown>)
+        : null;
+    if (!newValue) return null;
+    const kurumsalOzet = gecerliOzetCoz(newValue.kurumsalOzet, izinliIfadeler);
+    const sssMaddeleri = gecerliSssListesiCoz(newValue.sssMaddeleri, izinliIfadeler);
+    if (!kurumsalOzet && sssMaddeleri.length === 0) return null;
+    return {
+      id: typeof kayit.id === "string" && kayit.id.trim() ? kayit.id.trim() : null,
+      parmakIzi: typeof newValue.parmakIzi === "string" ? newValue.parmakIzi.trim() || null : null,
+      kurumsalOzet,
+      sssMaddeleri,
+    };
+  } catch (hata) {
+    console.error("[ureticiKurumsalItibarPriz] audit_logs okuma hatasi:", maskeliAsistanHatasi(hata));
+    return null;
+  }
+}
+
+async function auditLogsKaydiniYaz(
+  admin: AdminClient,
+  params: {
+    mevcutId: string | null;
+    markaSlug: string;
+    parmakIzi: string;
+    kurumsalOzet: string | null;
+    sssMaddeleri: UreticiItibarSssMaddesi[];
+  },
+): Promise<boolean> {
+  try {
+    const newValue = {
+      parmakIzi: params.parmakIzi,
+      kurumsalOzet: params.kurumsalOzet,
+      sssMaddeleri: params.sssMaddeleri,
+      uretilmeZamani: new Date().toISOString(),
+    };
+    if (params.mevcutId) {
+      const { error } = await admin
+        .from("audit_logs")
+        .update({ new_value: newValue, user_id: null })
+        .eq("id", params.mevcutId);
+      if (error) {
+        console.error("[ureticiKurumsalItibarPriz] audit_logs guncellenemedi:", maskeliAsistanHatasi(error));
+        return false;
+      }
+      return true;
+    }
+    const { error } = await admin.from("audit_logs").insert({
+      action: AUDIT_ACTION,
+      target_type: AUDIT_TARGET_TYPE,
+      target_id: params.markaSlug,
+      user_id: null,
+      new_value: newValue,
+    });
+    if (error) {
+      console.error("[ureticiKurumsalItibarPriz] audit_logs eklenemedi:", maskeliAsistanHatasi(error));
+      return false;
+    }
+    return true;
+  } catch (hata) {
+    console.error("[ureticiKurumsalItibarPriz] audit_logs yazma hatasi:", maskeliAsistanHatasi(hata));
+    return false;
+  }
+}
+
+async function kotaTuket(
+  admin: AdminClient,
+  clientKey: string,
+  maks: number,
+  pencereSaniye: number,
+): Promise<boolean> {
+  try {
+    const { data, error } = await admin.rpc("consume_assistant_request", {
+      p_client_key: clientKey,
+      p_max_requests: maks,
+      p_window_seconds: pencereSaniye,
+    });
+    if (error) {
+      console.error("[ureticiKurumsalItibarPriz] kota tuketilemedi:", maskeliAsistanHatasi(error));
+      return false;
+    }
+    const satir = Array.isArray(data) ? data[0] : data;
+    return Boolean(satir && typeof satir === "object" && (satir as { allowed?: unknown }).allowed === true);
+  } catch (hata) {
+    console.error("[ureticiKurumsalItibarPriz] kota tuketim hatasi:", maskeliAsistanHatasi(hata));
+    return false;
+  }
+}
+
+async function kotaIadeEt(
+  admin: AdminClient,
+  scope: string,
+  pencereSaniye: number,
+): Promise<void> {
+  try {
+    const { error } = await admin.rpc("refund_assistant_request", {
+      p_scope: scope,
+      p_key: "",
+      p_window_seconds: pencereSaniye,
+    });
+    if (error) {
+      console.error("[ureticiKurumsalItibarPriz] kota iade edilemedi:", maskeliAsistanHatasi(error));
+    }
+  } catch (hata) {
+    console.error("[ureticiKurumsalItibarPriz] kota iade hatasi:", maskeliAsistanHatasi(hata));
+  }
+}
+
+async function kayitliAuditOzetiniOkuCached(
+  markaSlug: string,
+  izinliIfadeler: readonly string[],
+): Promise<KayitliAuditOzeti | null> {
+  const oku = unstable_cache(
+    async () => {
+      const admin = guvenliSupabaseAdmin();
+      if (!admin) return null;
+      return auditLogsKaydiniOku(admin, markaSlug, izinliIfadeler);
+    },
+    ["marka-itibar-kayit", markaSlug],
+    { tags: ["marka-dizini", `marka-itibar-${markaSlug}`], revalidate: 900 },
+  );
+  return oku();
+}
+
+export async function ureticiKurumsalItibarKayitliOku(
+  girdi: UreticiItibarGirdisi,
+  opsiyonlar?: { admin?: AdminClient },
+): Promise<UreticiKurumsalItibarSonucu> {
+  const temizGirdi = girdiTemizle(girdi);
+  if (!temizGirdi) return fallbackSonuc(girdi);
+
+  const sayisalGercekler = sayisalGercekleriOlustur(temizGirdi);
+  const onbellek = itibarOnbellegi.get(temizGirdi.markaSlug);
+  if (
+    onbellek &&
+    onbellek.sonuc.kaynak === "ai_dogrulanmis" &&
+    Date.now() - onbellek.zamanMs < ITIBAR_TTL_MS
+  ) {
+    return tazeSonucOlustur(
+      temizGirdi,
+      sayisalGercekler,
+      onbellek.sonuc.kurumsalOzet,
+      onbellek.sonuc.sssMaddeleri,
+    );
+  }
+
+  const izinliIfadeler = izinliIfadelerListesi(temizGirdi, sayisalGercekler);
+  const dbKayit = opsiyonlar?.admin
+    ? await auditLogsKaydiniOku(opsiyonlar.admin, temizGirdi.markaSlug, izinliIfadeler)
+    : await kayitliAuditOzetiniOkuCached(temizGirdi.markaSlug, izinliIfadeler);
+  if (dbKayit) {
+    const sonuc = tazeSonucOlustur(
+      temizGirdi,
+      sayisalGercekler,
+      dbKayit.kurumsalOzet,
+      dbKayit.sssMaddeleri,
+    );
+    itibarOnbellegi.set(temizGirdi.markaSlug, {
+      parmakIzi: dbKayit.parmakIzi ?? parmakIziHesapla(temizGirdi),
+      zamanMs: Date.now(),
+      sonuc,
+    });
+    return sonuc;
+  }
+
+  return fallbackSonuc(temizGirdi);
+}
+
+async function ureticiKurumsalItibarCalistir(
+  girdi: UreticiItibarGirdisi,
+  opsiyonlar?: UreticiItibarOpsiyonlari,
+): Promise<UreticiItibarSenkronSonucu> {
+  if (!markaItibarAktifMi()) {
+    return { guncellendi: false, sonuc: fallbackSonuc(girdi) };
+  }
+
+  const temizGirdi = girdiTemizle(girdi);
+  if (!temizGirdi) {
+    return { guncellendi: false, sonuc: fallbackSonuc(girdi) };
+  }
 
   const parmakIzi = parmakIziHesapla(temizGirdi);
+  const sayisalGercekler = sayisalGercekleriOlustur(temizGirdi);
+  const izinliIfadeler = izinliIfadelerListesi(temizGirdi, sayisalGercekler);
   const hariciFetcherVar = Boolean(opsiyonlar?.fetcher);
+
   if (!hariciFetcherVar) {
-    const onbellek = itibarOnbellegi.get(markaSlug);
+    const onbellek = itibarOnbellegi.get(temizGirdi.markaSlug);
     if (
       onbellek &&
       onbellek.parmakIzi === parmakIzi &&
       Date.now() - onbellek.zamanMs < ITIBAR_TTL_MS
     ) {
-      return onbellek.sonuc;
+      return { guncellendi: false, sonuc: onbellek.sonuc };
+    }
+  }
+
+  const admin = guvenliSupabaseAdmin(opsiyonlar?.admin);
+  let mevcutDbKaydi: KayitliAuditOzeti | null = null;
+  if (admin) {
+    mevcutDbKaydi = await auditLogsKaydiniOku(admin, temizGirdi.markaSlug, izinliIfadeler);
+    if (mevcutDbKaydi && mevcutDbKaydi.parmakIzi === parmakIzi) {
+      const sonuc = tazeSonucOlustur(
+        temizGirdi,
+        sayisalGercekler,
+        mevcutDbKaydi.kurumsalOzet,
+        mevcutDbKaydi.sssMaddeleri,
+      );
+      if (!hariciFetcherVar) {
+        itibarOnbellegi.set(temizGirdi.markaSlug, {
+          parmakIzi,
+          zamanMs: Date.now(),
+          sonuc,
+        });
+      }
+      return { guncellendi: false, sonuc };
     }
   }
 
   const anahtar = geminiPrizAnahtari();
   if (!anahtar) {
-    return fallbackSonuc(temizGirdi);
+    return { guncellendi: false, sonuc: fallbackSonuc(temizGirdi) };
   }
 
-  const sayisalGercekler = sayisalGercekleriOlustur(temizGirdi);
-  const izinliIfadeler = [
-    markaAdi,
-    ...sayisalGercekler.ornekUrunler,
-    ...temizGirdi.satisNoktalari.map((s) => s.magazaAdi).filter(Boolean),
-  ];
+  const gunlukAnahtar = `marka_itibar_gunluk:${temizGirdi.markaSlug}`;
+  const genelAnahtar = "marka_itibar_genel_1h";
+  let gunlukTuketildi = false;
+  let genelTuketildi = false;
+
+  if (admin && typeof (admin as { rpc?: unknown }).rpc === "function") {
+    gunlukTuketildi = await kotaTuket(
+      admin,
+      gunlukAnahtar,
+      markaItibarGunlukLimiti(),
+      86_400,
+    );
+    if (!gunlukTuketildi) {
+      return { guncellendi: false, sonuc: fallbackSonuc(temizGirdi) };
+    }
+    genelTuketildi = await kotaTuket(admin, genelAnahtar, GENEL_SAATLIK_LIMIT, 3_600);
+    if (!genelTuketildi) {
+      await kotaIadeEt(admin, gunlukAnahtar, 86_400);
+      return { guncellendi: false, sonuc: fallbackSonuc(temizGirdi) };
+    }
+  }
 
   const istemci = googleAsistanIstemcisiOlustur(anahtar, opsiyonlar?.fetcher);
   const silinecekIdler: string[] = [];
+  const baslangicMs = Date.now();
+  const model = modelSec();
+  let kullanimParcasi: AiKullanimParcasi | null = null;
+  let uretimBasarili = false;
+  let geminiDenendi = false;
 
   try {
+    geminiDenendi = true;
     const yanit = await istemci.interactions.create(
       {
-        model: modelSec(),
+        model,
         system_instruction: sistemTalimatiOlustur(),
         input: JSON.stringify({
-          marka: markaAdi,
+          marka: temizGirdi.markaAdi,
           resmi_site: temizGirdi.resmiSiteUrl,
           magaza_sayisi: sayisalGercekler.magazaSayisi,
           ilce_sayisi: sayisalGercekler.ilceSayisi,
@@ -343,75 +712,61 @@ export async function ureticiKurumsalItibarUret(
         : "";
     if (interactionId) silinecekIdler.push(interactionId);
 
+    kullanimParcasi = interactionKullanimParcasiniCoz(
+      yanit as unknown as Record<string, unknown>,
+      model,
+    );
+
     const hamMetin = googleAsistanInteractionMetniniCikar(
       yanit as unknown as Record<string, unknown>,
     );
     const cozulen = jsonCiktisiniCoz(hamMetin);
-    if (!cozulen) return fallbackSonuc(temizGirdi);
+    if (!cozulen) return { guncellendi: false, sonuc: fallbackSonuc(temizGirdi) };
 
-    const adayOzet = temizMetin(cozulen.kurumsal_ozet);
-    const gecerliOzet =
-      adayOzet.length >= 60 &&
-      adayOzet.length <= 500 &&
-      !yapayZekaVeSismeIhlaliVarMi(adayOzet, izinliIfadeler)
-        ? adayOzet
-        : null;
-
-    const sssMaddeleri: UreticiItibarSssMaddesi[] = [];
-    if (Array.isArray(cozulen.sss_maddeleri)) {
-      for (const hamSss of cozulen.sss_maddeleri.slice(0, 4)) {
-        if (!hamSss || typeof hamSss !== "object") continue;
-        const kayit = hamSss as Record<string, unknown>;
-        const question = temizMetin(kayit.question);
-        const answer = temizMetin(kayit.answer);
-        if (
-          question.length < 15 ||
-          question.length > 150 ||
-          answer.length < 40 ||
-          answer.length > 400
-        ) {
-          continue;
-        }
-        if (
-          yapayZekaVeSismeIhlaliVarMi(question, izinliIfadeler) ||
-          yapayZekaVeSismeIhlaliVarMi(answer, izinliIfadeler)
-        ) {
-          continue;
-        }
-        sssMaddeleri.push({ question, answer });
-      }
-    }
+    const gecerliOzet = gecerliOzetCoz(cozulen.kurumsal_ozet, izinliIfadeler);
+    const sssMaddeleri = gecerliSssListesiCoz(cozulen.sss_maddeleri, izinliIfadeler);
 
     if (!gecerliOzet && sssMaddeleri.length === 0) {
-      return fallbackSonuc(temizGirdi);
+      return { guncellendi: false, sonuc: fallbackSonuc(temizGirdi) };
     }
 
-    const sonuc: UreticiKurumsalItibarSonucu = {
-      kaynak: "ai_dogrulanmis",
-      kurumsalOzet: gecerliOzet,
+    uretimBasarili = true;
+    const sonuc = tazeSonucOlustur(
+      temizGirdi,
       sayisalGercekler,
+      gecerliOzet,
       sssMaddeleri,
-      schemaAlanlari: schemaAlanlariniOlustur(
-        temizGirdi,
-        sayisalGercekler,
-        gecerliOzet,
-      ),
-    };
+    );
+
+    const kayitBasarili = admin
+      ? await auditLogsKaydiniYaz(admin, {
+          mevcutId: mevcutDbKaydi?.id ?? null,
+          markaSlug: temizGirdi.markaSlug,
+          parmakIzi,
+          kurumsalOzet: gecerliOzet,
+          sssMaddeleri,
+        })
+      : true;
+
+    if (!kayitBasarili) {
+      uretimBasarili = false;
+      return { guncellendi: false, sonuc };
+    }
 
     if (!hariciFetcherVar) {
-      itibarOnbellegi.set(markaSlug, {
+      itibarOnbellegi.set(temizGirdi.markaSlug, {
         parmakIzi,
         zamanMs: Date.now(),
         sonuc,
       });
     }
-    return sonuc;
+    return { guncellendi: true, sonuc };
   } catch (hata) {
     console.error(
       "[ureticiKurumsalItibarPriz] Google Interactions hatasi:",
       maskeliAsistanHatasi(hata),
     );
-    return fallbackSonuc(temizGirdi);
+    return { guncellendi: false, sonuc: fallbackSonuc(temizGirdi) };
   } finally {
     for (const id of silinecekIdler) {
       try {
@@ -419,7 +774,47 @@ export async function ureticiKurumsalItibarUret(
           timeout_ms: SILME_ZAMAN_SINIRI_MS,
           retries: { strategy: "none" },
         });
-      } catch {}
+      } catch (hata) {
+        console.error(
+          "[ureticiKurumsalItibarPriz] interaction silinemedi:",
+          maskeliAsistanHatasi(hata),
+        );
+      }
+    }
+    if (!uretimBasarili && admin) {
+      if (genelTuketildi) await kotaIadeEt(admin, genelAnahtar, 3_600);
+      if (gunlukTuketildi) await kotaIadeEt(admin, gunlukAnahtar, 86_400);
+    }
+    if (admin && geminiDenendi) {
+      const ozet = aiKullanimOzetleriniBirlestir(
+        kullanimParcasi ? [kullanimParcasi] : [],
+        baslangicMs,
+        model,
+      );
+      await aiKullanimTelemetrisiniKaydet(admin, {
+        storeId: opsiyonlar?.storeId || temizGirdi.markaSlug,
+        action: TELEMETRY_ACTION,
+        ozet,
+        detay: {
+          markaSlug: temizGirdi.markaSlug,
+          basarili: uretimBasarili,
+        },
+      });
     }
   }
+}
+
+export async function ureticiKurumsalItibarUret(
+  girdi: UreticiItibarGirdisi,
+  opsiyonlar?: UreticiItibarOpsiyonlari,
+): Promise<UreticiKurumsalItibarSonucu> {
+  const { sonuc } = await ureticiKurumsalItibarCalistir(girdi, opsiyonlar);
+  return sonuc;
+}
+
+export async function ureticiKurumsalItibarArkaPlandaSenkronla(
+  girdi: UreticiItibarGirdisi,
+  opsiyonlar?: UreticiItibarOpsiyonlari,
+): Promise<UreticiItibarSenkronSonucu> {
+  return ureticiKurumsalItibarCalistir(girdi, opsiyonlar);
 }

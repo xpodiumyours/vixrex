@@ -101,11 +101,11 @@ void main() {
       }
     });
 
-    test('Tanışma katmanı 14 gün, 2 fatura, 25 satır, 25 ürün', () {
+    test('Tanışma katmanı 14 gün, 2 fatura, 150 satır, 150 ürün', () {
       expect(Fiyatlandirma.tanisma.denemeGun, 14);
       expect(Fiyatlandirma.tanisma.faturaAdet, 2);
-      expect(Fiyatlandirma.tanisma.faturaSatir, 25);
-      expect(Fiyatlandirma.tanisma.gorunurUrun, 25);
+      expect(Fiyatlandirma.tanisma.faturaSatir, 150);
+      expect(Fiyatlandirma.tanisma.gorunurUrun, 150);
     });
 
     test('Ücretli 3 paketin adları ve kotaları doğrudur', () {
@@ -155,7 +155,7 @@ void main() {
     });
 
     test('productLimitForTier katman ürün hakkını çözer', () {
-      expect(PremiumConfig.productLimitForTier('tanisma'), 25);
+      expect(PremiumConfig.productLimitForTier('tanisma'), 150);
       expect(PremiumConfig.productLimitForTier('esnaf_vitrin'), 150);
       expect(PremiumConfig.productLimitForTier('buyuyen_magaza'), 750);
       expect(PremiumConfig.productLimitForTier('pro_magaza'), 3000);
@@ -164,7 +164,7 @@ void main() {
     });
 
     test('satır, blog, asistan ve raf kotaları katmana bağlıdır', () {
-      expect(PremiumConfig.invoiceLineLimitForTier('tanisma'), 25);
+      expect(PremiumConfig.invoiceLineLimitForTier('tanisma'), 150);
       expect(PremiumConfig.invoiceLineLimitForTier('pro_magaza'), 900);
       expect(PremiumConfig.blogArticleLimitForTier('esnaf_vitrin'), 2);
       expect(PremiumConfig.assistantMessageLimitForTier('buyuyen_magaza'), 400);

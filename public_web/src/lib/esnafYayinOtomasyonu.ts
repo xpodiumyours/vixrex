@@ -1,6 +1,7 @@
 import { after } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { kesfetOnbelleginiYenile } from "@/lib/explore";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
   hasGoogleMerchantCredentialsFromEnv,
@@ -10,7 +11,12 @@ import {
 } from "@/lib/googleMerchantLocalInventory";
 import { notifyIndexNowUrls } from "@/lib/indexNow";
 import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
-import { turkceSeoSlug, vitrinMarkaRafiniCikar } from "@/lib/otomatikYerelSeo";
+import { isTestOrDenemeStore } from "@/lib/testStoreFilter";
+import { turkceSeoSlug, vitrinMarkaRafiniCikar, type MarkaRafiOgesi } from "@/lib/otomatikYerelSeo";
+import {
+  ureticiKurumsalItibarArkaPlandaSenkronla,
+  type UreticiItibarGirdisi,
+} from "@/lib/ureticiKurumsalItibarPriz";
 import { vitrinOnbelleginiYenile } from "@/lib/vitrinYayinDogrula";
 import { vitrinYayinSonrasiSeoVeMerchantTetikle } from "@/lib/vitrinSeoPriz";
 import { otomatikMagazaRehberiSenkronizeEt } from "@/lib/blogAsistan";
@@ -35,9 +41,12 @@ export interface EsnafKurumsalYayinOtomasyonInput {
 interface StoreRow {
   id: string;
   slug: string;
+  name?: string | null;
   is_published?: boolean | null;
   is_demo?: boolean | null;
   district_name?: string | null;
+  province_name?: string | null;
+  address?: string | null;
   google_store_code?: string | null;
   created_at?: string | null;
   trial_started_at?: string | null;
@@ -97,6 +106,51 @@ function guvenliRevalidate(yol: string): void {
   } catch (hata) {
     console.error("yayin_revalidate_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
   }
+}
+
+function guvenliRevalidateTag(etiket: string): void {
+  try {
+    revalidateTag(etiket, { expire: 0 });
+  } catch (hata) {
+    console.error("yayin_revalidate_tag_hatasi", hata instanceof Error ? hata.message : "bilinmeyen");
+  }
+}
+
+function yerelUreticiItibarGirdisiOlustur(
+  magaza: StoreRow,
+  raf: MarkaRafiOgesi,
+  faturaUrunleri: ProductRow[],
+): UreticiItibarGirdisi {
+  const markaUrunleri = faturaUrunleri.filter(
+    (u) => turkceSeoSlug(temizMetin(u.brand)) === raf.markaSlug,
+  );
+  const ilceAdi = temizMetin(magaza.district_name) || null;
+  const ilAdi = temizMetin(magaza.province_name) || null;
+  const acikAdres = temizMetin(magaza.address) || null;
+  const urunSayisi = markaUrunleri.length || raf.urunSayisi;
+  return {
+    markaAdi: raf.marka,
+    markaSlug: raf.markaSlug,
+    resmiSiteUrl: null,
+    magazaSayisi: 1,
+    ilceSayisi: ilceAdi ? 1 : 0,
+    urunSayisi,
+    ilceDagilimi: ilceAdi
+      ? [{ ilceAdi, ilAdi, magazaSayisi: 1, urunSayisi }]
+      : [],
+    satisNoktalari: [
+      {
+        magazaAdi: temizMetin(magaza.name) || magaza.slug,
+        ilceAdi,
+        ilAdi,
+        acikAdres,
+        urunSayisi,
+      },
+    ],
+    urunAdlari: markaUrunleri
+      .map((u) => temizMetin(u.name))
+      .filter(Boolean),
+  };
 }
 
 function arkaPlanaBirak(is: () => Promise<void>): void {
@@ -162,7 +216,7 @@ export function etkilenenUreticiMarkaSayfaYollariniCikar(
 }
 
 const MAGAZA_TAM_KOLONLAR =
-  "id, slug, is_published, is_demo, district_name, google_store_code, created_at, trial_started_at, premium_expires_at, plan_tier";
+  "id, slug, name, is_published, is_demo, district_name, province_name, address, google_store_code, created_at, trial_started_at, premium_expires_at, plan_tier";
 const MAGAZA_TEMEL_KOLONLAR =
   "id, slug, is_published, is_demo, district_name, google_store_code";
 
@@ -192,9 +246,12 @@ async function magazayiOku(
   return {
     id,
     slug,
+    name: temizMetin(satir.name) || null,
     is_published: satir.is_published === true,
     is_demo: satir.is_demo === true,
     district_name: temizMetin(satir.district_name) || null,
+    province_name: temizMetin(satir.province_name) || null,
+    address: temizMetin(satir.address) || null,
     google_store_code: temizMetin(satir.google_store_code) || null,
     created_at: paketAlani(satir.created_at),
     trial_started_at: paketAlani(satir.trial_started_at),
@@ -399,6 +456,50 @@ export async function triggerEsnafKurumsalYayinOtomasyonu(
       if (birlesikKullanim) {
         sonuc.kullanimOzeti = birlesikKullanim;
       }
+    }
+
+    const faturaUrunleri = urunler.filter(
+      (urun) => urun.source_type === "invoice" || Boolean(urun.fatura_kanit),
+    );
+    const itibarMarkaRaflari = isTestOrDenemeStore({
+      name: magaza.name,
+      slug: hedefSlug,
+      is_demo: demoMu,
+    })
+      ? []
+      : yayinMarkaRaflari(faturaUrunleri).slice(0, 3);
+    let markaItibarGuncellendi = false;
+    for (const raf of itibarMarkaRaflari) {
+      try {
+        let girdi: UreticiItibarGirdisi | null = null;
+        if (isSupabaseConfigured()) {
+          try {
+            const { ureticiMarkaItibarGirdisiGetir } = await import("@/lib/ureticiDijitalIzDizini");
+            girdi = await ureticiMarkaItibarGirdisiGetir(raf.markaSlug);
+          } catch (hata) {
+            console.error('[esnafYayinOtomasyonu] marka itibar girdisi okunamadi:', hata);
+            girdi = null;
+          }
+        }
+        girdi ??= yerelUreticiItibarGirdisiOlustur(magaza, raf, faturaUrunleri);
+        const itibarSonuc = await ureticiKurumsalItibarArkaPlandaSenkronla(girdi, {
+          admin,
+          storeId,
+        });
+        if (itibarSonuc.guncellendi) {
+          guvenliRevalidate(`/marka/${raf.markaSlug}`);
+          guvenliRevalidateTag(`marka-itibar-${raf.markaSlug}`);
+          markaItibarGuncellendi = true;
+        }
+      } catch (err) {
+        console.error(
+          "[esnafYayinOtomasyonu] marka itibar senkron hatasi",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    }
+    if (markaItibarGuncellendi) {
+      guvenliRevalidateTag("marka-dizini");
     }
   });
 

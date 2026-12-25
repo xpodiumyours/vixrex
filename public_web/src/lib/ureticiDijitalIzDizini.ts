@@ -14,7 +14,8 @@ import {
 } from "@/lib/productCardPresentation";
 import { normalizeProductMetadata } from "@/lib/productRichData";
 import {
-  ureticiKurumsalItibarUret,
+  ureticiKurumsalItibarKayitliOku,
+  type UreticiItibarGirdisi,
   type UreticiKurumsalItibarSonucu,
 } from "@/lib/ureticiKurumsalItibarPriz";
 
@@ -669,16 +670,10 @@ export async function getAktifUreticiMarkaOzetleri(): Promise<UreticiMarkaOzeti[
   return depo.ozetler;
 }
 
-export async function getUreticiMarkaDetayi(
-  markaSlug: string,
-): Promise<UreticiMarkaDetayi | null> {
-  const temizSlug = turkceSeoSlug(markaSlug);
-  if (!temizSlug) return null;
-  const depo = await ureticiDijitalIzOnbellegi();
-  const detay = depo.detaylar[temizSlug] ?? null;
-  if (!detay) return null;
-
-  const kurumsalItibar = await ureticiKurumsalItibarUret({
+export function ureticiMarkaDetayindanItibarGirdisi(
+  detay: UreticiMarkaDetayi,
+): UreticiItibarGirdisi {
+  return {
     markaAdi: detay.markaAdi,
     markaSlug: detay.markaSlug,
     resmiSiteUrl: detay.resmiSiteUrl,
@@ -688,7 +683,31 @@ export async function getUreticiMarkaDetayi(
     ilceDagilimi: detay.ilceDagilimi,
     satisNoktalari: detay.satisNoktalari,
     urunAdlari: detay.urunGruplari.map((grup) => grup.urunAdi),
-  });
+  };
+}
+
+export async function ureticiMarkaItibarGirdisiGetir(
+  markaSlug: string,
+): Promise<UreticiItibarGirdisi | null> {
+  const temizSlug = turkceSeoSlug(markaSlug);
+  if (!temizSlug) return null;
+  const depo = await ureticiDijitalIzVerisiniOlustur();
+  const detay = depo.detaylar[temizSlug] ?? null;
+  return detay ? ureticiMarkaDetayindanItibarGirdisi(detay) : null;
+}
+
+export async function getUreticiMarkaDetayi(
+  markaSlug: string,
+): Promise<UreticiMarkaDetayi | null> {
+  const temizSlug = turkceSeoSlug(markaSlug);
+  if (!temizSlug) return null;
+  const depo = await ureticiDijitalIzOnbellegi();
+  const detay = depo.detaylar[temizSlug] ?? null;
+  if (!detay) return null;
+
+  const kurumsalItibar = await ureticiKurumsalItibarKayitliOku(
+    ureticiMarkaDetayindanItibarGirdisi(detay),
+  );
 
   return {
     ...detay,
