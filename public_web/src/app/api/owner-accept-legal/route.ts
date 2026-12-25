@@ -20,11 +20,6 @@ import { trafikIzKaydet } from "@/lib/trafikIzKaydet";
 //   → accept_store_legal_consent RPC'si çağrılır
 //   → RPC aktif legal_documents sürümünü SUNUCUDA okuyup stores'a yazar
 //   → başarıda owner-publish artık PRIVACY/TERMS/CONSENT hatası vermez
-//
-// Bu uç genel taslak alan düzenleme yolundan (owner-draft) AYRIDIR —
-// yasal alanlar owner_forbidden_draft_keys()'te kalmaya devam eder
-// (docs/vitrin-alan-semasi.md §7). Buradan yalnız TEK, dar bir eylem
-// yapılır: aktif sürümü kabul et.
 
 export const dynamic = "force-dynamic";
 

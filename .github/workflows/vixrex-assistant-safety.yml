@@ -3,8 +3,6 @@ name: Vixrex Assistant Safety
 # Assistant doğrulaması artık HER push/PR'da otomatik çalışmaz.
 # Furkan'ın GitHub Actions kotasını gereksiz tüketmemek için yalnız
 # kilometre taşlarında Actions > Run workflow ile elle çalıştırılır.
-# Günlük geliştirme döngüsü `tool/vixrex_assistant_local_check.ps1` ile
-# yerelde yapılır. Bu workflow son doğrulama kapısıdır; geliştirme döngüsü değil.
 
 on:
   workflow_dispatch:

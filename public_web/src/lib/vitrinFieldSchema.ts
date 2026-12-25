@@ -1,6 +1,5 @@
 // Vitrin alan şeması — sahibin düzenleyebileceği her alanın tek kaynağı.
 //
-// İnsan tarafı: docs/vitrin-alan-semasi.md
 // Plan: implementation_plan.md Commit 8
 //
 // NEDEN BU DOSYA VAR
@@ -228,11 +227,6 @@ export const VITRIN_FIELDS: readonly VitrinField[] = [
     maxUzunluk: 200,
     dogrulama: "adres",
   },
-  // Faz F (Tek Asistan planı) eklendi: Flutter'ın addressCompleted'ı ve
-  // asıl yayın kapısı store_publish_validator.dart adresle BİRLİKTE il/ilçe
-  // de zorunlu tutuyordu, ama şemada hiç alan olarak yoktu — Next.js
-  // tarafı bunu hiç bilmiyordu (bkz. docs/alan-eslemesi.md). Kolonlar
-  // (province_name/district_name) DB'de zaten var, migration gerekmedi.
   {
     anahtar: "il",
     tip: "metin",

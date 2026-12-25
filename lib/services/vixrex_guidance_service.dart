@@ -355,8 +355,6 @@ class VixRexGuidanceService {
     }
 
     // ── Faz F takibi: şemadaki 7 kalite alanının, kapak dışında kalan 6'sı.
-    // Önceden bu 6'sı Flutter'ın öneri motorunda hiç yoktu — yalnız
-    // Next.js'in hazırlık raporu biliyordu (bkz. docs/alan-eslemesi.md).
     // Ayrı ayrı eklendi, birleştirilmedi — her biri şemada nasılsa öyle.
     if (!snapshot.heroBadgeCompleted) {
       items.add(
