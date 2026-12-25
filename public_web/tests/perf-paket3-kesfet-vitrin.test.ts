@@ -478,8 +478,10 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
     expect(hero).toBeDefined();
     expect(hero?.fill).toBe(true);
     expect(hero?.priority).toBe(true);
-    expect(hero?.sizes).toBe("100vw");
+    expect(hero?.sizes).toBe("(max-width: 1023px) 100vw, 40vw");
     expect(String(hero?.className ?? "")).toContain("object-cover");
+    const heroTum = gorselCagrilari.liste.filter((kayit) => kayit.src === heroUrl);
+    expect(heroTum.map((kayit) => kayit.sizes)).toContain("(min-width: 1024px) 40vw, 100vw");
 
 
     const hakkinda = yakala(hakkindaUrl);
@@ -491,8 +493,8 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
     expect(galeri?.fill).toBe(true);
 
     expect(html).not.toContain("background-image");
-    expect(html).toContain("vitrin-hero-scrim");
-    expect(html).toContain("ÖRNEK MAĞAZA");
+    expect(html).not.toContain("vitrin-hero-scrim");
+    expect(html).toContain("Örnek Mağaza");
     expect(html).toContain("w=1600&amp;q=80");
   });
 
@@ -526,7 +528,7 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
     expect(yakala(bozukHero)).toBeUndefined();
     expect(gorselCagrilari.liste).toHaveLength(0);
     expect(html).toContain("background-image:url(bozuk:::hero?w=1200");
-    expect(html).toContain("ÖRNEK MAĞAZA");
+    expect(html).toContain("Örnek Mağaza");
     expect(html).toContain("vitrin-hero-scrim");
   });
 
@@ -652,8 +654,8 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
       expect(yakala(kirpilmis)).toBeDefined();
       if (giris !== kirpilmis) expect(yakala(giris)).toBeUndefined();
       expect(html).not.toContain(`background-image:url(${kirpilmis})`);
-      expect(html).toContain("vitrin-hero-scrim");
-      expect(html).toContain("ÖRNEK MAĞAZA");
+      expect(html).not.toContain("vitrin-hero-scrim");
+      expect(html).toContain("Örnek Mağaza");
     }
 
     for (const giris of [
@@ -671,23 +673,25 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
       expect(html).toContain(`background-image:url(${kirpilmis})`);
       expect(html).not.toContain("background-image:url(  ");
       expect(html).toContain("vitrin-hero-scrim");
-      expect(html).toContain("ÖRNEK MAĞAZA");
+      expect(html).toContain("Örnek Mağaza");
     }
   });
 
-  it("VitrinProfileView sahip modunda kapak düzenleme işaretini, hero görselini ve karartma perdesini korur", () => {
+  it("VitrinProfileView sahip modunda kapak düzenleme işaretini, hero görselini ve kapak sahnesini korur", () => {
     const heroUrl = "https://cdn.example.com/sahip-hero.jpg?w=1600&q=80";
     const html = ciz({ heroImage: heroUrl, ownerMode: true });
 
     expect(html).toContain('data-vixrex-editable="kapakGorseli"');
     expect(yakala(heroUrl)).toBeDefined();
-    expect(html).toContain("vitrin-hero-scrim");
-    expect(html).toContain("ÖRNEK MAĞAZA");
+    expect(html).not.toContain("vitrin-hero-scrim");
+    expect(html).toContain("vitrin-ambient-glow");
+    expect(html).toContain("Örnek Mağaza");
 
     gorselCagrilari.liste.length = 0;
     const musteri = ciz({ heroImage: heroUrl, ownerMode: false });
     expect(musteri).not.toContain('data-vixrex-editable="kapakGorseli"');
     expect(yakala(heroUrl)).toBeDefined();
-    expect(musteri).toContain("vitrin-hero-scrim");
+    expect(musteri).not.toContain("vitrin-hero-scrim");
+    expect(musteri).toContain("vitrin-ambient-glow");
   });
 });

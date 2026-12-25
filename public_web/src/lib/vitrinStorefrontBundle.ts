@@ -501,7 +501,8 @@ export async function buildVitrinRenderModel(args: {
   const siteUrl = getSiteUrl();
   const publicUrl = buildSiteUrl(`/v/${store.slug}`);
   const qrCodeSrc = await qrSvgDataUriUret(publicUrl);
-  const heroImage = store.shelf_image_url || "";
+  const shelfImageRaw = store.shelf_image_url || "";
+  const heroImage = shelfImageRaw.includes("/category-templates/") ? "" : shelfImageRaw;
   const hasPhysicalLocation =
     store.address && store.latitude != null && store.longitude != null;
   const whatsappDigits = normalizeWhatsappDigits(store.whatsapp);
@@ -778,6 +779,7 @@ export async function buildVitrinRenderModel(args: {
     businessType: store.business_type,
     status: displayStatus,
     isClosed: !openState.isOpen,
+    openStateSource: openState.source,
     logoUrl: store.logo_url,
     heroImage,
     heroBadge: displayHeroBadge || null,

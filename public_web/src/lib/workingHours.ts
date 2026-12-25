@@ -155,12 +155,26 @@ export function formatWeekLines(map: WeekMap): Array<{ day: string; hours: strin
  * Kural A: status === "Kapalı" her zaman kazanır;
  * değilse saatten hesapla; saat yoksa status / Açık.
  */
+const SISTEM_DURUMLARI = new Set([
+  "",
+  "draft",
+  "published",
+  "active",
+  "taslak",
+  "yayinda",
+  "yayında",
+  "pending",
+  "inactive",
+  "pasif",
+]);
+
 export function resolveOpenState(
   map: WeekMap | null,
   manualStatus: string | null | undefined,
   now = new Date(),
 ): OpenState {
   const status = String(manualStatus || "").trim();
+  const statusKey = status.toLocaleLowerCase("tr-TR");
   if (status === "Kapalı") {
     return { isOpen: false, label: "Kapalı", source: "manual" };
   }
@@ -190,8 +204,8 @@ export function resolveOpenState(
     };
   }
 
-  if (status === "Açık" || status === "") {
-    return { isOpen: true, label: "Açık", source: status ? "manual" : "fallback" };
+  if (status === "Açık" || SISTEM_DURUMLARI.has(statusKey)) {
+    return { isOpen: true, label: "Açık", source: status === "Açık" ? "manual" : "fallback" };
   }
 
   return { isOpen: false, label: status || "Kapalı", source: "manual" };

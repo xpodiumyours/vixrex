@@ -762,7 +762,7 @@ function sistemTalimatiniOlustur(storeSlug: string, ilce: string): string {
     "ÜRÜN BAZLI SEO/GEO TAMLIĞI: seo_eksik alanı true olan ürünler için üretim yap; bu ürünler boş ya da jenerik/sablon kalmış olabilir. Her ürün için seo_title 32-58 karakter, seo_description 85-155 karakter olsun; ürün adı, marka, model/ölçü/varyant ve ilçedeki fiziksel mağaza stoğu ile yerinde inceleme/WhatsApp teyidi sinyali doğal biçimde geçsin.",
     "ZORUNLU UZUNLUK VE ŞEMA KURALLARI (Google şema motoru minLength/maxLength anahtarlarını yok saydığı için bu sınırlara harfiyen uy):",
     "1) hero_badge: 2-5 kelimelik yerel uzmanlık rozeti, en fazla 55 karakter.",
-    "2) description: Kesinlikle 90 ile 160 karakter arası; mağaza ilçesi/mahallesi, raftaki gerçek markalar ve mağazadan yerinde teslim bilgisini içeren Google vitrin meta özeti.",
+    "2) description: Kesinlikle 90 ile 160 karakter arası; mağaza ilçesi/mahallesi, raftaki gerçek markalar ve mağazadan yerinde teslim bilgisini içeren Google vitrin meta özeti. Kısa tanıtım cümlesine mağaza adını, mahalle adını ve ilçe adını tekrar ederek başlama; doğrudan raftaki ürün ve mağaza deneyimini yaz.",
     "3) about_kicker: İlçe veya uzmanlık üst başlığı, en fazla 35 karakter.",
     "4) about_title: Doğal Türkçe Hakkımızda başlığı, en fazla 80 karakter, kesinlikle boş bırakılamaz.",
     "5) corporate_bio: \\n\\n ile ayrılmış 2 doğal paragraf, toplam 250 ile 700 karakter arası; yalnızca gerçek mahalle/ilçe/adres, raftaki gerçek markalar/ürünler, mağazada yerinde inceleyip teslim alma, rafta ayırtma ve WhatsApp stok teyidi.",

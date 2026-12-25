@@ -34,7 +34,6 @@ import {
   WhatsAppIcon,
 } from "@/lib/vitrinBrandIcons";
 import { editableProps } from "@/lib/vitrinEditableProps";
-import { heroActions } from "@/lib/vitrinHeroActions";
 import { literalKacislariMetneDonustur } from "@/lib/sanitize";
 import {
   TrackedWhatsAppLink,
@@ -120,6 +119,7 @@ export interface VitrinProfileViewProps {
   businessType: string | null;
   status: string | null;
   isClosed?: boolean;
+  openStateSource?: "hours" | "manual" | "fallback";
   logoUrl: string | null;
   heroImage: string;
   heroBadge?: string | null;
@@ -255,10 +255,12 @@ export default function VitrinProfileView({
   storeSlug,
   kategori,
   businessType,
+  status: _status,
   isClosed,
+  openStateSource,
   logoUrl,
   heroImage,
-  heroBadge,
+  heroBadge: _heroBadge,
   isBusinessVerified = false,
   description,
   address,
@@ -296,16 +298,96 @@ export default function VitrinProfileView({
 }: VitrinProfileViewProps) {
   const [copied, setCopied] = useState(false);
 
-  const displayAddress = normalizeAddressDisplay(address);
-  const displayDescription = literalKacislariMetneDonustur(String(description || ""))
+  const hamAdres = normalizeAddressDisplay(address) || "";
+  const ilceAdiDuz = (districtName || "").trim();
+  const ilIlce = [districtName, provinceName].filter((v) => (v || "").trim()).join(", ").trim();
+  const adresIlceIceriyor = ilceAdiDuz
+    ? hamAdres.toLocaleLowerCase("tr-TR").includes(ilceAdiDuz.toLocaleLowerCase("tr-TR"))
+    : false;
+  const displayAddress = hamAdres
+    ? (adresIlceIceriyor ? hamAdres : (ilIlce ? hamAdres + ", " + ilIlce : hamAdres))
+    : ilIlce;
+  const rawDescription = literalKacislariMetneDonustur(String(description || ""))
     .replace(/\s+/g, " ")
     .trim();
+  const aciklamaTemiz = (metin: string) => {
+    const ham = (metin || "").trim();
+    if (ham.length < 30) return ham;
+    const kalip = /^(.{0,180}?)(?:ma(?:g|\u011f)azas(?:i|\u0131)nda|ma(?:g|\u011f)azam(?:i|\u0131)zda|d(?:u|\u00fc)kk(?:a|\u00e2)n(?:i|\u0131)nda|d(?:u|\u00fc)kk(?:a|\u00e2)n(?:i|\u0131)m(?:i|\u0131)zda|(?:s|\u015f)ubesinde|(?:s|\u015f)ubemizde|vitrininde)\s+(.+)$/i;
+    const eslesme = ham.match(kalip);
+    if (eslesme) {
+      const bas = (eslesme[1] || "").toLocaleLowerCase("tr-TR");
+      const adKucuk = (storeName || "").toLocaleLowerCase("tr-TR");
+      const yerParcalari = [districtName, neighborhoodName, provinceName, adKucuk, "mahallesi", "mahallesi'ndeki", "mahallesindeki"]
+        .map((v) => (v || "").toLocaleLowerCase("tr-TR").trim())
+        .filter((v) => v.length >= 3);
+      const yerGeciyor = yerParcalari.some((v) => bas.includes(v));
+      if (yerGeciyor) {
+        const kalan = (eslesme[2] || "").trim();
+        if (kalan.length >= 30) return kalan.charAt(0).toLocaleUpperCase("tr-TR") + kalan.slice(1);
+      }
+    }
+    const yerTemiz = (deger: string) =>
+      (deger || "")
+        .toLocaleLowerCase("tr-TR")
+        .replace(/[’'`]/g, "")
+        .replace(/ı/g, "i")
+        .replace(/ğ/g, "g")
+        .replace(/ü/g, "u")
+        .replace(/ş/g, "s")
+        .replace(/ö/g, "o")
+        .replace(/ç/g, "c")
+        .replace(/[^a-z0-9\s-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    const yerAdlari = [districtName, neighborhoodName]
+      .map((v) => yerTemiz(v || ""))
+      .filter((v) => v.length >= 3);
+    if (yerAdlari.length > 0) {
+      const kelimeler = ham.split(/\s+/);
+      let kes = 0;
+      let yerBulundu = false;
+      for (let i = 0; i < Math.min(3, kelimeler.length); i++) {
+        const kHam = kelimeler[i] || "";
+        const k = yerTemiz(kHam);
+        if (!k) break;
+        const locatif = /(nda|nde|da|de|ta|te)$/.test(k);
+        const kKok = k.replace(/(nda|nde|da|de|ta|te)$/, "");
+        const yerEslesiyor = yerAdlari.some((ad) => {
+          if (k === ad || k.startsWith(ad) || ad.startsWith(k)) return true;
+          if (!locatif) return false;
+          return kKok.length >= 3 && (ad.startsWith(kKok) || kKok.startsWith(ad) || ad.includes(kKok) || kKok.includes(ad));
+        });
+        if (!yerEslesiyor) break;
+        kes = i + 1;
+        if (locatif) yerBulundu = true;
+      }
+      if (yerBulundu && kes > 0) {
+        const kalan = kelimeler.slice(kes).join(" ").trim();
+        if (kalan.length >= 35) return kalan.charAt(0).toLocaleUpperCase("tr-TR") + kalan.slice(1);
+      }
+    }
+    return ham;
+  };
+  const displayDescription = aciklamaTemiz(rawDescription);
   const yerelIlceSlug = districtName?.trim() ? turkceSeoSlug(districtName) : "";
-  const districtProvinceLabel = (neighborhoodName || districtName || provinceName)
-      ? [neighborhoodName, districtName, provinceName].filter(Boolean).join(", ")
-      : null;
+  const uzmanlikEtiketi = (kategori?.trim() || businessType?.trim() || "").trim();
+  const kucukBaglaclar = new Set(["ve", "ile", "veya", "icin"]);
+  const storeNameGorunen = storeName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((kelime, index) => {
+      const kucuk = kelime.toLocaleLowerCase("tr-TR");
+      if (index > 0 && kucukBaglaclar.has(kucuk)) return kucuk;
+      return kucuk.charAt(0).toLocaleUpperCase("tr-TR") + kucuk.slice(1);
+    })
+    .join(" ");
+  const calismaSaatiVar = workingHoursWeek.length > 0 || Boolean(workingHoursToday);
+  const manuelDurumSecili = openStateSource === "manual";
   const showOpenBadge =
-    typeof isClosed === "boolean" && (Boolean(workingHoursToday) || isClosed);
+    typeof isClosed === "boolean" &&
+    (calismaSaatiVar || manuelDurumSecili || (openStateSource === undefined && isClosed));
   const displayPhone = String(phone || "").trim();
   const displayEmail = String(email || "").trim();
   const bolumGorunur = (anahtar: string, varsayilan: boolean) =>
@@ -383,11 +465,6 @@ export default function VitrinProfileView({
   const vcardContent = `${vcardLines.join("\r\n")}\r\n`;
   const vcardHref = `data:text/vcard;charset=utf-8,${encodeURIComponent(vcardContent)}`;
 
-  const heroButonlari = heroActions(profile, {
-    phoneUrl: phoneUrl ?? null,
-    whatsappNumarasi: whatsappUrl?.match(/wa\.me\/([0-9]+)/)?.[1] ?? null,
-    mapsUrl: mapsUrl ?? null,
-  });
 
   const handleCopyUrl = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -455,7 +532,7 @@ export default function VitrinProfileView({
             </span>
           )}
           <span className="truncate text-[17px] font-extrabold leading-none tracking-tight text-white">
-            {storeName}
+            {storeNameGorunen}
           </span>
         </a>
 
@@ -489,87 +566,78 @@ export default function VitrinProfileView({
         id="ust-bolum"
         className={`relative w-full min-h-[380px] sm:min-h-[440px] flex flex-col justify-end overflow-hidden ${isPreviewMode ? "pt-[112px]" : "pt-[76px]"} ${ownerMode ? "lg:pt-[88px]" : "lg:pt-0"} lg:min-h-[420px] xl:min-h-[440px]`}
       >
-        {/* Kapak yoksa SAHTE FOTOĞRAF BASILMAZ.
-            Eskiden burada sabit bir Unsplash adresi vardı: kapak
-            koymamış her işletme — butikçi de, kuaför de — aynı yabancı
-            fotoğrafla açılıyordu. Esnaf "ben bunu koymadım" diyordu ve
-            haklıydı; kendi vitrini gibi hissettirmiyordu.
-            Yerine kendi renk dilimizde sade bir zemin: boş görünmüyor,
-            ama sahip olmadığı bir şeyi de sahiplenmiyor. */}
-        <div
-          {...editableProps("kapakGorseli", ownerMode)}
-          className={
-            heroImageKirpilmis
-              ? heroIzinliMi
-                ? "absolute inset-0 overflow-hidden"
-                : "absolute inset-0 bg-cover bg-center"
-              : "absolute inset-0 bg-gradient-to-br from-[#0B1730] via-[#050B1A] to-[#112448]"
-          }
-          style={
-            heroImageKirpilmis && !heroIzinliMi
-              ? { backgroundImage: `url(${heroImageKirpilmis})` }
-              : undefined
-          }
-        >
-          {heroImageKirpilmis && heroIzinliMi ? (
-            <Image
-              src={heroImageKirpilmis}
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-center"
+        {heroImageKirpilmis && heroIzinliMi ? (
+          <>
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(20,125,255,0.16),_transparent_48%),linear-gradient(180deg,#0B1730_0%,#050B1A_52%,#050B1A_100%)]" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-ambient-glow" />
+          </>
+        ) : (
+          <>
+            <div
+              {...editableProps("kapakGorseli", ownerMode)}
+              className={
+                heroImageKirpilmis
+                  ? "absolute inset-0 bg-cover bg-center"
+                  : "absolute inset-0 bg-gradient-to-br from-[#0B1730] via-[#050B1A] to-[#112448]"
+              }
+              style={
+                heroImageKirpilmis && !heroIzinliMi
+                  ? { backgroundImage: `url(${heroImageKirpilmis})` }
+                  : undefined
+              }
             />
-          ) : null}
-          {/* Yazının okunması için alt tarafta güçlü karartma. Eskiden üst
-              kısım neredeyse şeffaftı, başlık fotoğrafın detayına karışıyor
-              ve hiçbiri net görünmüyordu (Casper, 28 Ağustos). */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#050B1A]/95 via-[#050B1A]/70 to-[#050B1A]/35 lg:hidden" />
-          {/* Masaüstünde kapak net kalsın diye karartma tam ekrana değil,
-              yalnız metnin durduğu sol-alt bölgeye uygulanır. Mobildeki
-              28 Ağustos okunurluk koruması yukarıda aynen sürüyor. */}
-          <div
-            className="absolute inset-0 hidden lg:block"
-            style={{
-              background:
-                "linear-gradient(to top, rgba(5,11,26,0.94) 0%, rgba(5,11,26,0.38) 44%, rgba(5,11,26,0) 72%), linear-gradient(to right, rgba(5,11,26,0.93) 0%, rgba(5,11,26,0.68) 34%, rgba(5,11,26,0.12) 62%, rgba(5,11,26,0) 78%)",
-            }}
-          />
-        </div>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-hero-scrim" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-ambient-glow" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-hero-scrim" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 vitrin-ambient-glow" />
+          </>
+        )}
 
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 grid md:grid-cols-[1fr_auto] gap-6 items-end lg:block lg:px-8 lg:py-7">
-          <div className="max-w-2xl lg:w-[min(720px,62vw)] lg:max-w-[720px]">
-            {/* Rozet şeridi artık yalnız DURUM taşıyor (açık/kapalı,
-                doğrulanmış). Kategori buradan kimlik satırına taşındı:
-                aynı kelime hem rozette hem altında yazınca sayfa
-                "her bilgi iki kez" görünüyordu (Casper, 28 Ağustos).
-                Hiçbir bilgi silinmedi — yeri değişti. */}
-            {(heroBadge?.trim() || showOpenBadge || isBusinessVerified) && (
-              <div className="flex flex-wrap items-center gap-2 mb-3">
-                {heroBadge && heroBadge.trim() && (
-                  <div
-                    {...editableProps("heroRozet", ownerMode)}
-                    className="inline-flex items-center gap-2 bg-blue-500/12 border border-blue-500/25 text-blue-400 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_10px_#3B82F6]" />
-                    {heroBadge.trim()}
+        <div className="relative z-10 mx-auto grid w-full max-w-7xl gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-12 lg:items-end lg:gap-8 lg:px-8 lg:py-8">
+          <div className={heroImageKirpilmis && heroIzinliMi ? "relative z-10 order-2 min-w-0 lg:order-1 lg:col-span-7" : "relative z-10 min-w-0 max-w-2xl lg:w-[min(720px,62vw)] lg:max-w-[720px]"}>
+            {heroImageKirpilmis && heroIzinliMi ? (
+              <div className="mb-4 lg:hidden">
+                <div
+                  {...editableProps("kapakGorseli", ownerMode)}
+                  className="vitrin-kapak-gir relative aspect-[16/10] overflow-hidden rounded-2xl border border-white/10 bg-[#0B1730] shadow-2xl ring-1 ring-white/15"
+                >
+                  <Image
+                    src={heroImageKirpilmis}
+                    alt={storeName}
+                    fill
+                    priority
+                    sizes="(max-width: 1023px) 100vw, 40vw"
+                    className="object-cover object-center"
+                  />
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-white/5" />
+                </div>
+              </div>
+            ) : null}
+            <div className={heroImageKirpilmis && heroIzinliMi ? "vitrin-glass rounded-3xl border border-white/10 p-5 shadow-[0_20px_60px_rgba(0,0,0,0.28)] sm:p-6 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:backdrop-blur-0" : ""}>
+{(uzmanlikEtiketi || showOpenBadge || isBusinessVerified || (ownerMode && !uzmanlikEtiketi)) && (
+              <div className="mb-4 flex flex-wrap items-center gap-2.5">
+                {uzmanlikEtiketi ? (
+                  <div {...editableProps("heroRozet", ownerMode)} className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200/90 sm:text-xs">
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="vitrin-canli-nokta absolute inline-flex h-full w-full rounded-full bg-[#57B7FF]/70" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#57B7FF] shadow-[0_0_10px_rgba(87,183,255,0.9)]" />
+                    </span>
+                    <span>{uzmanlikEtiketi}</span>
                   </div>
-                )}
+                ) : ownerMode ? (
+                  <span {...editableProps("heroRozet", ownerMode)} className="hidden" />
+                ) : null}
                 {showOpenBadge && (
                   <div
-                    className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider backdrop-blur-md ${
+                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wide backdrop-blur-md ${
                       isClosed
-                        ? "bg-red-500/12 border border-red-500/25 text-red-300"
-                        : "bg-green-500/12 border border-green-500/25 text-green-300"
+                        ? "border-red-500/25 bg-red-500/10 text-red-200"
+                        : "border-emerald-500/25 bg-emerald-500/10 text-emerald-200"
                     }`}
                   >
                     <span
-                      className={`w-2 h-2 rounded-full ${
+                      className={`h-1.5 w-1.5 rounded-full ${
                         isClosed
-                          ? "bg-red-500 shadow-[0_0_10px_#EF4444]"
-                          : "vitrin-pulse-dot bg-green-500 shadow-[0_0_10px_#22C55E]"
+                          ? "bg-red-400 shadow-[0_0_10px_#EF4444]"
+                          : "vitrin-pulse-dot bg-emerald-400 shadow-[0_0_10px_#22C55E]"
                       }`}
                     />
                     {isClosed ? "Şu an kapalı" : "Şu an açık"}
@@ -577,7 +645,7 @@ export default function VitrinProfileView({
                 )}
                 {isBusinessVerified && (
                   <div
-                    className="inline-flex items-center gap-2 rounded-full border border-green-500/30 bg-green-500/12 px-3.5 py-1 text-xs font-bold text-green-300 backdrop-blur-md"
+                    className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-200 backdrop-blur-md"
                     title="Google İşletme Profili ile sahiplik doğrulandı"
                     aria-label="Google İşletme Profili ile sahiplik doğrulandı"
                   >
@@ -588,64 +656,38 @@ export default function VitrinProfileView({
               </div>
             )}
 
-            <div className="flex items-center gap-3 sm:gap-4 mb-2">
-              <div
-                {...editableProps("logo", ownerMode)}
-                className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-blue-500/20 bg-blue-500/10 flex items-center justify-center shrink-0"
-              >
-                {logoUrl ? (
+            <div className="mb-3 flex items-center gap-3 sm:gap-4">
+              {logoUrl ? (
+                <div
+                  {...editableProps("logo", ownerMode)}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-blue-500/20 bg-blue-500/10 sm:h-14 sm:w-14"
+                >
                   <Image
                     src={logoUrl}
                     alt={storeName}
                     width={56}
                     height={56}
-                    className="w-full h-full object-cover"
+                    className="h-full w-full object-cover"
                   />
-                ) : (
-                  <span className="text-blue-400 font-extrabold text-xl sm:text-2xl">
-                    {(storeName.trim().charAt(0) || "V").toLocaleUpperCase("tr-TR")}
-                  </span>
-                )}
-              </div>
+                </div>
+              ) : ownerMode ? (
+                <span {...editableProps("logo", ownerMode)} className="hidden" />
+              ) : null}
 
               <div className="min-w-0">
                 <h1
                   {...editableProps("isletmeAdi", ownerMode)}
-                  className="text-3xl sm:text-5xl lg:text-[40px] lg:leading-[1.05] font-extrabold tracking-tight bg-gradient-to-r from-white to-blue-200 bg-clip-text text-transparent"
+                  className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[44px] lg:leading-[1.05]"
                 >
-                  {storeName.toLocaleUpperCase("tr-TR")}
+                  {storeNameGorunen}
                 </h1>
-
-                {/* Kategori ve kısa konum TEK satırda. Eskiden ikisi ayrı
-                    satırdaydı ve konum aşağıdaki tam adresle üst üste
-                    biniyordu ("Bağcılar" üç kez okunuyordu). Bilgi aynı,
-                    satır sayısı yarıya indi. */}
-                {(kategori?.trim() || businessType?.trim() || districtProvinceLabel) && (
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold uppercase tracking-widest text-blue-400/90">
-                    {kategori && kategori.trim() && (
-                      <span>{kategori.trim()}</span>
-                    )}
-                    {kategori?.trim() && businessType?.trim() ? (
-                      <span aria-hidden="true" className="text-blue-400/40">·</span>
-                    ) : null}
-                    {businessType && businessType.trim() && (
-                      <span>{businessType.trim()}</span>
-                    )}
-                    {((kategori?.trim() || businessType?.trim()) && districtProvinceLabel) ? (
-                      <span aria-hidden="true" className="text-blue-400/40">·</span>
-                    ) : null}
-                    {districtProvinceLabel ? (
-                      <span>{districtProvinceLabel}</span>
-                    ) : null}
-                  </p>
-                )}
               </div>
             </div>
 
             {displayDescription && (
               <p
                 {...editableProps("kisaTanitim", ownerMode)}
-                className="text-slate-300 text-sm sm:text-base lg:text-[15px] max-w-xl mb-4 leading-relaxed line-clamp-2 lg:line-clamp-4 lg:max-w-2xl"
+                className="mb-5 max-w-xl text-sm leading-7 text-slate-200/88 sm:text-[15px] sm:leading-7 lg:max-w-2xl lg:text-[15px] vitrin-fade-up vitrin-fade-up-2"
               >
                 {displayDescription}
               </p>
@@ -673,46 +715,92 @@ export default function VitrinProfileView({
               </div>
             )}
 
-            {heroButonlari.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
-                  {heroButonlari.map((buton) => (
-                    <a
-                      key={buton.anahtar}
-                      href={buton.href}
-                      onClick={
-                        buton.anahtar === "whatsapp" &&
-                        !ownerMode &&
-                        !isPreviewMode
-                          ? () =>
-                              trackWhatsAppClick(window.gtag, {
-                                storeSlug,
-                                clickLocation: "storefront_hero",
-                              })
-                          : undefined
-                      }
-                      {...(buton.disKapi
-                        ? { target: "_blank", rel: "noopener noreferrer" }
-                        : {})}
-                      {...editableProps(EYLEM_ALANI[buton.anahtar] ?? "", ownerMode)}
-                      className="inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-black/20 px-3 py-1.5 text-[13px] font-semibold text-slate-100 backdrop-blur-md transition sm:w-auto hover:border-white/25 hover:bg-white/10"
-                    >
-                      {buton.anahtar === "telefon" && (
-                        <svg className="h-4 w-4 shrink-0 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                        </svg>
-                      )}
-                      {buton.anahtar === "whatsapp" && (
-                        <WhatsAppIcon size={16} className="shrink-0 text-[#25D366]" />
-                      )}
-                      {buton.anahtar === "maps" && <MapPinIcon size={16} />}
-                      <span className="min-w-0 truncate">{buton.etiket}</span>
-                    </a>
-                  ))}
+            {(() => {
+              const topBarWhatsappGorunur = !ownerMode && Boolean(whatsappUrl);
+              const urunButonu = showProducts
+                ? { anahtar: "urunler", href: "#urunler", etiket: "Ürünleri İncele", disKapi: false }
+                : null;
+              const yolButonu = mapsUrl ? { anahtar: "maps", href: mapsUrl, etiket: "Yol Tarifi", disKapi: true } : null;
+              const telButonu = hasPhone ? { anahtar: "telefon", href: phoneUrl as string, etiket: "Ara", disKapi: false } : null;
+              const whatsappButonu = whatsappUrl && !topBarWhatsappGorunur
+                ? { anahtar: "whatsapp", href: whatsappUrl, etiket: "WhatsApp", disKapi: true }
+                : null;
+              const butonlar = [urunButonu, yolButonu, telButonu, whatsappButonu].filter(Boolean) as Array<{ anahtar: string; href: string; etiket: string; disKapi: boolean }>;
+              if (butonlar.length === 0) return null;
+              return (
+                <div className="mt-5 flex flex-wrap items-center gap-2 vitrin-fade-up vitrin-fade-up-4">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
+                    {butonlar.map((buton) => {
+                      const birincil = buton.anahtar === "urunler";
+                      return (
+                        <a
+                          key={buton.anahtar}
+                          href={buton.href}
+                          onClick={
+                            buton.anahtar === "whatsapp" &&
+                            !ownerMode &&
+                            !isPreviewMode
+                              ? () =>
+                                  trackWhatsAppClick(window.gtag, {
+                                    storeSlug,
+                                    clickLocation: "storefront_hero",
+                                  })
+                              : undefined
+                          }
+                          {...(buton.disKapi
+                            ? { target: "_blank", rel: "noopener noreferrer" }
+                            : {})}
+                          {...editableProps(EYLEM_ALANI[buton.anahtar] ?? "", ownerMode)}
+                          className={
+                            birincil
+                              ? "vitrin-birincil-cta inline-flex w-full min-w-0 items-center justify-center gap-2 rounded-xl border border-[#57B7FF]/40 bg-[#147DFF] px-4 py-2.5 text-[13px] font-bold text-white shadow-[0_10px_30px_rgba(20,125,255,0.28)] sm:w-auto"
+                              : "inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-black/20 px-3 py-2.5 text-[13px] font-semibold text-slate-100 backdrop-blur-md transition sm:w-auto hover:border-white/25 hover:bg-white/10"
+                          }
+                        >
+                          {buton.anahtar === "urunler" && (
+                            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M5 12h14" />
+                              <path d="m12 5 7 7-7 7" />
+                            </svg>
+                          )}
+                          {buton.anahtar === "telefon" && (
+                            <svg className="h-4 w-4 shrink-0 text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                            </svg>
+                          )}
+                          {buton.anahtar === "whatsapp" && (
+                            <WhatsAppIcon size={16} className="shrink-0 text-[#25D366]" />
+                          )}
+                          {buton.anahtar === "maps" && <MapPinIcon size={16} />}
+                          <span className="min-w-0 truncate">{buton.etiket}</span>
+                        </a>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
+            </div>
           </div>
+          {heroImageKirpilmis && heroIzinliMi ? (
+            <div className="relative order-1 hidden min-w-0 lg:order-2 lg:col-span-5 lg:block">
+              <div
+                {...editableProps("kapakGorseli", ownerMode)}
+                className="vitrin-kapak-gir relative w-full aspect-[4/3] overflow-hidden rounded-3xl border border-white/10 bg-[#0B1730] shadow-[0_24px_80px_rgba(0,0,0,0.42)] ring-1 ring-white/15"
+              >
+                <Image
+                  src={heroImageKirpilmis}
+                  alt={storeName}
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 40vw, 100vw"
+                  className="object-cover object-center"
+                />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/18 via-transparent to-white/5" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#050B1A]/35 to-transparent" />
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
 
