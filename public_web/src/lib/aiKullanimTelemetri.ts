@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   GOOGLE_ARAMA_SORGU_BIRIM_USD,
   geminiTahminiTokenMaliyeti,
-} from "@/lib/faturaPriz";
+} from "@/lib/faturaPrizAyarlari";
 
 export interface AiKullanimParcasi {
   model: string;
