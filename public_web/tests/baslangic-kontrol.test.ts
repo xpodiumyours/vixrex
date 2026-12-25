@@ -10,10 +10,8 @@ const SCRIPT_PATH = path.join(REPO_ROOT, "tool", "baslangic-kontrol.mjs");
 const tempDirs: string[] = [];
 
 const REQUIRED_REPO_FILES = [
-  "tool/ajan-baslangic.ps1",
   "tool/baglanti-olcum.mjs",
   "tool/baslangic-kontrol.mjs",
-  "docs/AJAN-BASLANGIC.md",
   "AGENTS.md",
   "README.md",
   ".cursorrules",

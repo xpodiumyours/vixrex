@@ -204,7 +204,6 @@ class VixRexProfileSnapshot {
       case 'whatsapp':
         return whatsappCompleted;
       // Faz F (Tek Asistan planı): il/ilçe artık şemada AYRI zorunlu alan
-      // (Next.js tarafı bunları hiç bilmiyordu — bkz. docs/alan-eslemesi.md).
       // 'adres' burada BİLEREK yalnız ham adres metnine bakar —
       // addressCompleted (public getter, geriye dönük uyum için hâlâ
       // üçünü birlikte sayıyor) DEĞİL. Aksi hâlde zorunluAlanlar sırasında

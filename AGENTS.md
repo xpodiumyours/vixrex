@@ -66,54 +66,27 @@ yerleşik retry motoru `strategy: "none"` ile kapatılıp 50 ürünlük fatura e
 bölündüğü için Google arama sayısı 23'ten 172–207'ye fırladı ve üretici fotoğrafı bulunan
 kartlar el yapımı adres süzgeci yüzünden "eksik" damgalandı.
 
-## Z.0 — Oturum açılışı (2026-10-31, Güncellendi: 2026-12-09)
+## Z.0 — Oturum açılışı (2026-10-31, Güncellendi: 2026-12-24)
 
 Her oturumun ilk üç adımı, istisnasız:
 
-1. **Depo dışı çalışma defterleri (yalnız mevcutsa).** Depo dışındaki yerel `CALISMA-DEFTERI.md`
-   ve kişisel `DEFTER.md` yalnız kurucunun kendi yerel ortamında bulunur (`.gitignore` kapsamındadır).
-   Linux, macOS, CI veya izole bulut terminallerinde bu dosyalar yoksa arama yapılmaz ve depoda
-   ikinci bir defter dosyası açılmaz.
-2. **Canlı ölçüm yap.** Defter veya eski rapor bir fotoğraftır: uzaktaki `main`, canlı commit
-   (`deploy-info.json`) ve açık PR'lar yeniden ölçülür. Ölçmeden "durum şu" denmez.
-3. **Sonra cevap ver.** Başka ajanın raporu kanıt değildir; "düzeldi/tamamlandı" ancak komut
-   çıktısı, dosya:satır veya canlı ölçümle kabul edilir.
+1. **Tek kaynak canlıdır; depoda ikinci defter açılmaz.** Eski not veya rapor yerine canlı kod ve canlı ölçüm esas alınır; depoda çalışma defteri veya geçici not dosyası açılmaz.
+2. **Canlı ölçüm yap.** Uzaktaki `origin/main` (veya GitHub `main`), canlı commit (`deploy-info.json`) ve açık PR'lar doğrudan ölçülür. Ölçmeden "durum şu" denmez.
+3. **Sonra cevap ver.** Başka ajanın raporu kanıt değildir; "düzeldi/tamamlandı" ancak komut çıktısı, dosya:satır veya canlı ölçümle kabul edilir.
 
-Neden: 2026-10-31'de bir oturum defterin yolunu bilmediği için depoda **ikinci bir defter (`TAKİP.md`) açtı**
-ve içeriği ayrıştı. Kopya defter, kopya gerçek üretir.
+Neden: 2026-10-31'de bir oturum depoda **ikinci bir defter (`TAKİP.md`) açtı** ve içeriği ayrıştı. Kopya defter, kopya gerçek üretir.
 
-### Z.0.1 — Açılış kapısı, çoklu ortam uyumu ve harita (2026-11-03, Güncellendi: 2026-12-09)
+### Z.0.1 — Açılış kapısı ve çoklu ortam uyumu (2026-11-03, Güncellendi: 2026-12-24)
 
 Oturum açılışında ölçümler ortamdan bağımsız yürütülür:
 
-1. **Kapıyı koş.** PowerShell kuruluysa `pwsh -NoProfile -File tool/ajan-baslangic.ps1`, değilse
-   Linux/macOS/bulut terminalinde `node tool/baslangic-kontrol.mjs` ile birlikte GitHub `main` SHA,
-   canlı `deploy-info.json` ve açık PR listesini doğrudan ölç. Çıktısı olmadan "durum şu",
-   "düzeldi", "canlıda" denmez. Çıkış kodu 2 veya 4 ise dur, sebebi yaz, tahmin yürütme;
-   1 ise "ölçülmedi" yaz; 3 ise "canlı geride" yaz.
-2. **Haritayı oku.** `docs/AJAN-BASLANGIC.md` — hangi bilgi hangi platformdan okunur,
-   anahtarlar nerede yaşar, hangi belge tarihseldir.
-3. **Anahtar, platform, defter yolu veya dosya adı Casper'a sorulmaz.** Haritaya bakılır;
-   ölçülemiyorsa "ölçemedim" denir. Anahtar sohbete istenmez, yapıştırılmaz.
-4. **Defter yoksa icat etme.** Yerel defter dosyaları ortamda yoksa "defter yok" deyip
-   canlı ölçüm + harita ile devam et.
-5. **Graphify + bağlantı kanıtı.** Kapı çıktısındaki Graphify ve platform satırları tek
-   kanıttır. Kod değişikliğinden önce `graphify affected "X"` (MCP varsa
-   `graphify_impact`) ile etkiyi çıkar ve `graph_stats` ile indeksin commit'ini/yaşını al;
-   harita yoksa ya da BAYAT ise `graphify update .` koş, koşamıyorsan dosya:satır ile devam
-   et ve "harita yok" de. Platform durumu yalnız ölçümle yazılır: BAĞLI, YETKİSİZ,
-   ERİŞİLEMEDİ. Varsayım yürütme. Erişim salt okunurdur; değişiklik, deploy ve migration
-   yalnız açık onayla.
-6. **Etki kanıtı PR'da.** Kod değişikliği PR'ının gövdesinde `Graphify etki: <Sembol> →
-   <dosya:satır...>` satırı zorunludur. CI'daki **Ajan başlangıç haritası** işi
-   (`.github/workflows/ci.yml` → `tool/baslangic-kontrol.mjs --pr`) bu satırı denetler;
-   satır yoksa PR kırmızı olur. Etkiyi `graphify affected "Sembol"` veya MCP
-   `graphify_impact` (yoksa doğrudan kod bağımlılık taraması ve `dosya:satır`) ile üret.
-   Satır en az bir gerçek `dosya:satır` göstermek zorunda; depoda bulunmayan dosya kanıt sayılmaz, "bulunamadı" tek başına geçmez.
-   **Gövde push'tan önce güncellenir.** CI gövdeyi push anındaki hâliyle okur; sonradan düzeltilen gövde koşumu değiştirmez, kanıt kancası kırmızı kalır.
+1. **Kapıyı ve canlı ölçümü koş.** Her ortamda `node tool/baslangic-kontrol.mjs` ile birlikte uzaktaki `origin/main` SHA, canlı `deploy-info.json` ve açık PR listesini doğrudan ölç. Çıktısı olmadan "durum şu", "düzeldi", "canlıda" denmez; ölçülemiyorsa "ölçülmedi" yaz.
+2. **Anahtar, platform veya dosya adı Casper'a sorulmaz.** Koddan ve `tool/baglanti-olcum.mjs` üzerinden ölçülür; ölçülemiyorsa "ölçemedim" denir. Anahtar sohbete istenmez, yapıştırılmaz.
+3. **Graphify + bağlantı kanıtı.** Kod değişikliğinden önce `graphify affected "X"` (MCP varsa `graphify_impact`) ile etkiyi çıkar ve `graph_stats` ile indeksin commit'ini/yaşını al; harita yoksa ya da BAYAT ise `graphify update .` koş, koşamıyorsan dosya:satır ile devam et ve "harita yok" de. Platform durumu yalnız ölçümle yazılır: BAĞLI, YETKİSİZ, ERİŞİLEMEDİ. Varsayım yürütme. Erişim salt okunurdur; değişiklik, deploy ve migration yalnız açık onayla.
+4. **Etki kanıtı PR'da.** Kod değişikliği PR'ının gövdesinde `Graphify etki: <Sembol> → <dosya:satır...>` satırı zorunludur. CI'daki **Ajan başlangıç haritası** işi (`.github/workflows/ci.yml` → `tool/baslangic-kontrol.mjs --pr`) bu satırı denetler; satır yoksa PR kırmızı olur. Etkiyi `graphify affected "Sembol"` veya MCP `graphify_impact` (yoksa doğrudan kod bağımlılık taraması ve `dosya:satır`) ile üret. Satır en az bir gerçek `dosya:satır` göstermek zorunda; depoda bulunmayan dosya kanıt sayılmaz, "bulunamadı" tek başına geçmez. **Gövde push'tan önce güncellenir.** CI gövdeyi push anındaki hâliyle okur; sonradan düzeltilen gövde koşumu değiştirmez, kanıt kancası kırmızı kalır.
 
    Neden (2026-11-07): #747'de gövde push'tan sonra düzeltildi; CI eski gövdeyi okudu ve "Ajan başlangıç haritası" kırmızı düştü. Aynı içerikle tetiklenen yeni koşum geçti.
-7. **Çoklu ortam uyumlu tek temiz klon disiplini** (2026-12-09). Sabit işletim sistemi yolu dayatılmaz;
+5. **Çoklu ortam uyumlu tek temiz klon disiplini** (2026-12-09). Sabit işletim sistemi yolu dayatılmaz;
    Windows, Linux, macOS veya yetkili bulut terminalinde çalışma her zaman `origin` uzak deposuna bağlı,
    güncel `origin/main` tabanından açılmış tek ve temiz bir çalışma kopyasında yürütülür. İş ve PR
    birleştirmesi tamamlandığında geçici klon/önbellek dizinleri temizlenir; sahipsiz kirli kopyalar biriktirilmez.

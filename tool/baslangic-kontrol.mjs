@@ -54,10 +54,8 @@ function must(ok, message) {
 }
 
 const requiredFiles = [
-  "tool/ajan-baslangic.ps1",
   "tool/baglanti-olcum.mjs",
   "tool/baslangic-kontrol.mjs",
-  "docs/AJAN-BASLANGIC.md",
   "AGENTS.md",
   "README.md",
   ".cursorrules",
@@ -67,7 +65,6 @@ const requiredFiles = [
 for (const file of requiredFiles) must(fs.existsSync(file), "eksik dosya: " + file);
 
 const agents = read("AGENTS.md");
-must(/tool\/ajan-baslangic\.ps1/.test(agents), "AGENTS.md açılış kapısı satırını içermiyor");
 must(/Graphify etki/i.test(agents), "AGENTS.md 'Graphify etki' kanıt kuralını içermiyor");
 must(
   /ÜST ANAYASA/.test(agents) && /Eski Test Kırıldı Diye Silinen Kodu Geri Yazma Yasağı/.test(agents),
@@ -116,9 +113,6 @@ if (faturaArkaPlan.length > 0) {
   must(arkaSatirSayisi <= 890, faturaArkaPlanYolu + " satır tavanı aşıldı (" + arkaSatirSayisi + " > 890)");
 }
 
-const readme = read("README.md");
-must(/docs\/AJAN-BASLANGIC\.md/.test(readme), "README.md başlangıç haritasına bağlantı vermiyor");
-
 const design = read("DESIGN.md");
 must(/Durum:\*\*\s*Kilitli/.test(design), "DESIGN.md kurucu kararıyla kilitli değil ('Durum: Kilitli' satırı yok)");
 must(/Tek Marka Mavisi/.test(design) && /#147DFF/.test(design), "DESIGN.md tek marka mavisi kararını (#147DFF) içermiyor");
@@ -150,16 +144,6 @@ const logoDosyalari = [
   "assets/images/vixrex_v_crystal_mascot.png",
 ];
 for (const file of logoDosyalari) must(fs.existsSync(file), "eksik resmi logo dosyası: " + file);
-
-const doc = read("docs/AJAN-BASLANGIC.md");
-const docDate = doc.match(/Son doğrulama:\s*(\d{4}-\d{2}-\d{2})/);
-if (!docDate) {
-  errors.push("docs/AJAN-BASLANGIC.md 'Son doğrulama: YYYY-MM-DD' satırını içermiyor");
-} else {
-  const ageDays = Math.floor((Date.now() - new Date(docDate[1] + "T00:00:00Z").getTime()) / 86400000);
-  if (ageDays > 60) errors.push("docs/AJAN-BASLANGIC.md " + ageDays + " gündür doğrulanmamış (60 gün sınırı)");
-  else if (ageDays > 30) warnings.push("docs/AJAN-BASLANGIC.md " + ageDays + " gündür doğrulanmamış (30 gün uyarısı)");
-}
 
 try {
   const mcp = JSON.parse(read(".mcp.json"));

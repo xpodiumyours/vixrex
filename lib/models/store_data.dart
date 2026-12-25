@@ -45,7 +45,6 @@ class StoreData {
   String gallerySectionTitle;
 
   /// Sahibin düzenleyebildiği vitrin bölümü alanları (Aşama 1).
-  /// Kolon sözleşmesi: docs/vitrin-alan-semasi.md
   String heroLocationText;
   String mapLabel;
   String categorySectionTitle;
