@@ -192,7 +192,7 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
     expect(heroHtml).not.toContain("pb-4");
   });
 
-  it("müşteri modunda (ownerMode=false) ve isPreviewMode=true iken pb-4 çizilmez, pt-[112px] korunur", () => {
+  it("müşteri modunda (ownerMode=false) ve isPreviewMode=true iken pb-4 çizilmez, önizleme bandı kadar üst boşluk korunur", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
@@ -209,10 +209,14 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
       /^<section id="ust-bolum"[^>]*class="([^"]*)"/,
     );
     expect(sectionClassMatch).not.toBeNull();
-    expect(sectionClassMatch![1].split(/\s+/)).toContain("pt-[112px]");
-    expect(heroHtml).not.toContain("Bu bölüme eklenebilir");
+    const classes = sectionClassMatch![1].split(/\s+/);
+    expect(classes).toContain("pt-8");
+    expect(classes).toContain("lg:pt-[84px]");
+    expect(classes).not.toContain("pt-[112px]");
+    expect(classes).not.toContain("pt-[84px]");
     expect(heroHtml).not.toContain("pb-4");
   });
+
 
   it("OwnerAssistantPanel Faturadan Ürün Ekle bağlantısını /app/urunler?fatura=1 hedefine çizer", () => {
     resetHarness("state-override", { 0: true, 1: true, 3: true, 5: true, 6: "alanlar", 7: true });

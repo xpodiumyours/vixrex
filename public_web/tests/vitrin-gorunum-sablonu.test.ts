@@ -359,6 +359,38 @@ describe("ürün kartı boyutu ızgara ve kart davranışı", () => {
     );
     expect(kucukHtml).toContain("col-span-2");
     expect(kucukHtml).not.toContain("col-span-full");
+    expect(kucukHtml).toContain("grid-cols-1");
+    expect(kucukHtml).toContain("@min-[700px]/katalog:grid-cols-11");
+    expect(kucukHtml).toContain("aspect-[4/3]");
+    expect(kucukHtml).toContain("max-h-[290px]");
+    expect(kucukHtml).toContain("Sayfa ↗");
+    expect(kucukHtml).toContain("Ürün Sayfası ↗");
+    expect(kucukHtml).toContain("✕");
+    expect(kucukHtml).toContain("2 Saat Rafta Ayırt");
+    expect(kucukHtml).toContain("+ Çoklu Liste");
+    expect(kucukHtml).not.toContain("grid-cols-2 gap-1.5 p-1.5 @min-[700px]/katalog:grid-cols-11");
+
+    const tukenmisHtml = renderToStaticMarkup(
+      createElement(VitrinUrunKarti, {
+        product: { ...URUN, stockQuantity: 0, stockStatus: "Tükendi" },
+        kartIndex: 0,
+        globalIndex: 0,
+        storeSlug: "test-magaza",
+        storeName: "Test Mağaza",
+        trackingEnabled: false,
+        isOwnerSession: false,
+        isOwnerMode: false,
+        totalProductCartQty: 0,
+        variantKey: "standart",
+        onQuickViewOpen: vi.fn(),
+        onCartItemsChange: vi.fn(),
+        isExpanded: true,
+      }),
+    );
+    expect(tukenmisHtml).toContain("Tükendi");
+    expect(tukenmisHtml).toContain("disabled");
+    expect(tukenmisHtml).not.toContain("2 Saat Rafta Ayırt");
+    expect(tukenmisHtml).not.toContain("+ Çoklu Liste");
   });
 
   it("yerinde ızgara listesi sütun sayısına göre satır hesabını korur, tek sütunda sıralamaz", () => {

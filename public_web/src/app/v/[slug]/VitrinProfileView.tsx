@@ -343,6 +343,7 @@ export default function VitrinProfileView({
     gozlemci.observe(node);
     return () => gozlemci.disconnect();
   }, []);
+  const navSeffaf = !ownerMode && heroGorunur;
 
   const displayAddress = normalizeAddressDisplay(address);
   const displayDescription = literalKacislariMetneDonustur(String(description || ""))
@@ -499,7 +500,7 @@ export default function VitrinProfileView({
     );
   }
 
-  function heroMetni(merkez: boolean) {
+  function heroMetni(merkez: boolean, kompakt: "mobil" | "tam" | false = false) {
     return (
       <div
         className={
@@ -509,7 +510,7 @@ export default function VitrinProfileView({
         }
       >
         {(ownerMode || showOpenBadge || isBusinessVerified || heroRozetGoster) && (
-          <div className={`mb-3 flex flex-wrap items-center gap-2 ${merkez ? "justify-center" : ""}`}>
+          <div className={`${kompakt === "tam" ? "mb-2" : kompakt === "mobil" ? "mb-2 lg:mb-3" : "mb-3"} flex flex-wrap items-center gap-2 ${merkez ? "justify-center" : ""}`}>
             {heroRozetGorun ? (
               <div
                 {...editableProps("heroRozet", ownerMode)}
@@ -548,7 +549,7 @@ export default function VitrinProfileView({
           </div>
         )}
 
-        <div className={`flex items-center gap-3 sm:gap-4 mb-2 ${merkez ? "flex-col justify-center" : ""}`}>
+        <div className={`flex items-center gap-3 sm:gap-4 ${kompakt === "tam" ? "mb-1.5" : kompakt === "mobil" ? "mb-1.5 lg:mb-2" : "mb-2"} ${merkez ? "flex-col justify-center" : ""}`}>
           {logoUrl ? (
             <div
               {...editableProps("logo", ownerMode)}
@@ -578,7 +579,7 @@ export default function VitrinProfileView({
               {storeName.toLocaleUpperCase("tr-TR")}
             </h1>
             {kickerSatiri && (
-              <p className="mt-1 text-[11px] sm:text-xs font-bold uppercase tracking-widest text-blue-400/90">
+              <p className={`${kompakt ? "mt-0.5" : "mt-1"} text-[11px] sm:text-xs font-bold uppercase tracking-widest text-blue-400/90`}>
                 {kickerSatiri}
               </p>
             )}
@@ -588,7 +589,7 @@ export default function VitrinProfileView({
         {displayDescription && (
           <p
             {...editableProps("kisaTanitim", ownerMode)}
-            className={`text-slate-300 text-sm sm:text-base lg:text-[15px] mb-4 leading-relaxed ${merkez ? "mx-auto max-w-2xl" : "max-w-xl lg:max-w-2xl"}`}
+            className={`text-slate-300 text-sm sm:text-base lg:text-[15px] ${kompakt === "tam" ? "mb-2.5" : kompakt === "mobil" ? "mb-2.5 lg:mb-4" : "mb-4"} leading-relaxed ${merkez ? "mx-auto max-w-2xl" : "max-w-xl lg:max-w-2xl"}`}
           >
             {displayDescription}
           </p>
@@ -610,7 +611,7 @@ export default function VitrinProfileView({
         )}
 
         {heroButonlari.length > 0 && (
-          <div className={`mt-4 flex flex-wrap items-center gap-2 ${merkez ? "justify-center" : ""}`}>
+          <div className={`${kompakt === "tam" ? "mt-3" : kompakt === "mobil" ? "mt-3 lg:mt-4" : "mt-4"} flex flex-wrap items-center gap-2 ${merkez ? "justify-center" : ""}`}>
             <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
               {heroButonlari.map((buton) => (
                 <a
@@ -686,8 +687,12 @@ export default function VitrinProfileView({
       )}
       {/* ===== NAVBAR ===== */}
       <nav
-        style={{ borderTop: 0, borderLeft: 0, borderRight: 0, ...camStil }}
-        className={`fixed left-0 right-0 z-50 h-[68px] vitrin-glass px-5 sm:px-8 flex items-center justify-between transition-all duration-300 translate-y-0 opacity-100 ${
+        style={{ borderTop: 0, borderLeft: 0, borderRight: 0, ...(navSeffaf ? {} : camStil) }}
+        className={`fixed left-0 right-0 z-50 h-[68px] px-5 sm:px-8 flex items-center justify-between transition-all duration-300 translate-y-0 opacity-100 ${
+          navSeffaf
+            ? "bg-transparent border-transparent backdrop-blur-none shadow-none pointer-events-none"
+            : "vitrin-glass"
+        } ${
           ownerMode ? "lg:right-[var(--owner-rail-w)] lg:top-[var(--owner-bar-h)]" : ""
         } ${
           isPreviewMode ? "top-9" : "top-0"
@@ -718,7 +723,11 @@ export default function VitrinProfileView({
         <div className="ml-3 flex shrink-0 items-center gap-2">
           <Link
             href="/"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#294D88]/55 bg-[#0B1730]/80 px-2.5 py-1.5 text-xs font-extrabold tracking-tight text-[#F7FBFF] transition hover:border-[#147DFF]"
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold tracking-tight text-[#F7FBFF] transition hover:border-[#147DFF] ${
+              navSeffaf
+                ? "pointer-events-auto border-white/10 bg-[#050B1A]/65 backdrop-blur-sm shadow-[0_8px_20px_rgba(0,0,0,0.22)]"
+                : "border-[#294D88]/55 bg-[#0B1730]/80"
+            }`}
           >
             <VixrexAvatar size={20} decorative />
             <span>Vixrex</span>
@@ -767,29 +776,41 @@ export default function VitrinProfileView({
           ownerMode
             ? "lg:pt-0"
             : isPreviewMode
-              ? "pt-[112px] lg:pt-0"
-              : canliTemplate === "3" || canliTemplate === "4"
+              ? canliTemplate === "3"
                 ? "pt-[96px] lg:pt-[112px]"
-                : "pt-[84px] lg:pt-[96px]"
+                : canliTemplate === "4"
+                  ? "pt-8 lg:pt-8"
+                  : canliTemplate === "1"
+                    ? "pt-8 lg:pt-[84px]"
+                    : "pt-8 lg:pt-[84px]"
+              : canliTemplate === "3"
+                ? "pt-[96px] lg:pt-[112px]"
+                : canliTemplate === "4"
+                  ? "pt-0 mt-0"
+                  : canliTemplate === "1"
+                    ? "pt-0 mt-0 lg:pt-[84px]"
+                    : "pt-3 lg:pt-[84px]"
         } ${canliTemplate === "3" ? "flex min-h-[420px] flex-col justify-end lg:min-h-[480px]" : ""}`}
       >
         {canliTemplate === "1" ? (
           <div className="grid lg:grid-cols-2 lg:items-center lg:gap-6 lg:px-8 lg:py-8">
             {kapakDiv(
-              "relative order-1 aspect-[16/10] w-full overflow-hidden lg:order-2 lg:rounded-2xl",
+              ownerMode
+                ? "relative order-1 aspect-[16/10] w-full overflow-hidden lg:order-2 lg:rounded-2xl"
+                : "relative order-1 h-[200px] w-full overflow-hidden sm:h-[240px] lg:order-2 lg:aspect-[16/10] lg:h-auto lg:rounded-2xl",
               <>
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[15%] bg-gradient-to-t from-[#050B1A]/70 to-transparent lg:hidden" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[20%] bg-gradient-to-t from-[#050B1A]/80 to-transparent lg:hidden" />
               </>,
             )}
-            <div className="order-2 px-4 py-6 sm:px-6 lg:order-1 lg:px-0 lg:py-0">
-              <span aria-hidden="true" className="mb-3 block h-[3px] w-12 bg-[#147DFF]" />
-              {heroMetni(false)}
+            <div className={ownerMode ? "order-2 px-4 py-6 sm:px-6 lg:order-1 lg:px-0 lg:py-0" : "order-2 px-4 pt-2.5 pb-3.5 sm:px-6 lg:order-1 lg:px-0 lg:py-0"}>
+              <span aria-hidden="true" className={`block h-[3px] w-12 bg-[#147DFF] ${ownerMode ? "mb-3" : "mb-2 lg:mb-3"}`} />
+              {heroMetni(false, ownerMode ? false : "mobil")}
             </div>
           </div>
         ) : canliTemplate === "2" ? (
-          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-            {kapakDiv("relative aspect-[16/9] w-full overflow-hidden rounded-2xl")}
-            <div className="pt-6">{heroMetni(true)}</div>
+          <div className={ownerMode ? "mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10" : "mx-auto w-full max-w-6xl px-4 pt-0 pb-3.5 sm:px-6 lg:px-8 lg:py-10"}>
+            {kapakDiv(ownerMode ? "relative aspect-[16/9] w-full overflow-hidden rounded-2xl" : "relative h-[185px] w-full overflow-hidden rounded-2xl lg:aspect-[16/9] lg:h-auto")}
+            <div className={ownerMode ? "pt-6" : "pt-3 lg:pt-6"}>{heroMetni(true, ownerMode ? false : "mobil")}</div>
           </div>
         ) : canliTemplate === "3" ? (
           <>
@@ -803,15 +824,15 @@ export default function VitrinProfileView({
           </>
         ) : canliTemplate === "4" ? (
           <div className="w-full">
-            {kapakDiv("relative h-[185px] w-full overflow-hidden lg:h-[250px]")}
-            <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
-              {heroMetni(false)}
+            {kapakDiv(ownerMode ? "relative h-[185px] w-full overflow-hidden lg:h-[250px]" : "relative h-[156px] w-full overflow-hidden lg:h-[230px]")}
+            <div className={ownerMode ? "mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8" : "mx-auto w-full max-w-7xl px-4 pt-3 pb-3.5 sm:px-6 lg:px-8"}>
+              {heroMetni(false, ownerMode ? false : "tam")}
             </div>
           </div>
         ) : (
-          <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:px-8 lg:py-10">
-            {kapakDiv("relative aspect-[4/3] max-h-[250px] w-full overflow-hidden rounded-2xl lg:aspect-auto lg:max-h-none lg:min-h-[380px]")}
-            <div>{heroMetni(false)}</div>
+          <div className={ownerMode ? "mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:px-8 lg:py-10" : "mx-auto grid w-full max-w-7xl gap-4 px-4 pt-0 pb-3.5 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-6 lg:px-8 lg:py-10"}>
+            {kapakDiv(ownerMode ? "relative aspect-[4/3] max-h-[250px] w-full overflow-hidden rounded-2xl lg:aspect-auto lg:max-h-none lg:min-h-[380px]" : "relative h-[195px] w-full overflow-hidden rounded-2xl lg:aspect-auto lg:h-auto lg:max-h-none lg:min-h-[380px]")}
+            <div>{heroMetni(false, ownerMode ? false : "mobil")}</div>
           </div>
         )}
       </section>

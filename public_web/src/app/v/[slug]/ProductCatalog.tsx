@@ -458,15 +458,15 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
     <article
       data-expanded={isExpanded ? "true" : "false"}
       data-kart-index={kartIndex}
-      className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]${isExpanded ? (buyukKart ? " z-20 col-span-full @min-[640px]/katalog:col-span-2 ring-1 ring-blue-400/30" : " z-20 col-span-2 ring-1 ring-blue-400/30") : ""}`}
+      className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]${isExpanded ? (buyukKart ? " z-20 col-span-full @min-[640px]/katalog:col-span-2 ring-1 ring-blue-400/30 @min-[700px]/katalog:h-[var(--kapali-boy)]" : " z-20 col-span-2 ring-1 ring-blue-400/30 @min-[700px]/katalog:h-[var(--kapali-boy)]") : ""}`}
       style={{
         minHeight: "140px",
-        height: isExpanded && kapaliBoy ? `${kapaliBoy}px` : undefined,
+        ...(isExpanded && kapaliBoy ? ({ "--kapali-boy": `${kapaliBoy}px` } as React.CSSProperties) : {}),
       }}
     >
       {isExpanded ? (
-        <div className="grid h-full min-h-0 w-full flex-1 grid-cols-2 gap-1.5 p-1.5 @min-[700px]/katalog:grid-cols-11 @min-[700px]/katalog:gap-2 @min-[700px]/katalog:p-2">
-          <div className="relative col-span-1 min-h-0 overflow-hidden rounded-xl @min-[700px]/katalog:col-span-5">
+        <div className="grid min-h-0 w-full flex-1 grid-cols-1 gap-1.5 p-1.5 @min-[700px]/katalog:h-full @min-[700px]/katalog:grid-cols-11 @min-[700px]/katalog:gap-2 @min-[700px]/katalog:p-2">
+          <div className="relative col-span-1 aspect-[4/3] max-h-[290px] w-full overflow-hidden rounded-xl @min-[700px]/katalog:col-span-5 @min-[700px]/katalog:aspect-auto @min-[700px]/katalog:h-full @min-[700px]/katalog:max-h-none @min-[700px]/katalog:min-h-0">
             <CatalogProductImage
               src={aktifGorselUrl}
               alt={gorselAlt}
@@ -512,6 +512,27 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
                 ))}
               </div>
             ) : null}
+            <div className="absolute right-1.5 top-1.5 z-20 flex items-center gap-1.5 @min-[700px]/katalog:hidden">
+              <Link
+                href={productUrl}
+                className="shrink-0 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm"
+                title="Ürün sayfası"
+              >
+                Sayfa ↗
+              </Link>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onCollapse?.();
+                }}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/55 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-black/75"
+                aria-label="Kapat"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <div className="col-span-1 flex min-h-0 flex-col @min-[700px]/katalog:col-span-6">
@@ -528,11 +549,10 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
               ) : null}
               <Link
                 href={productUrl}
-                className="ml-auto shrink-0 text-[10px] font-bold text-[#147DFF] hover:underline"
+                className="ml-auto hidden shrink-0 text-[10px] font-bold text-[#147DFF] hover:underline @min-[700px]/katalog:inline-flex"
                 title="Ürün sayfası"
               >
-                <span className="hidden @min-[700px]/katalog:inline">Ürün Sayfası</span>
-                <span className="@min-[700px]/katalog:hidden">Sayfa</span> ↗
+                Ürün Sayfası ↗
               </Link>
               <button
                 type="button"
@@ -541,14 +561,14 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
                   event.stopPropagation();
                   onCollapse?.();
                 }}
-                className="shrink-0 rounded p-0.5 text-slate-400 transition hover:text-white"
+                className="hidden shrink-0 rounded p-0.5 text-slate-400 transition hover:text-white @min-[700px]/katalog:inline-flex"
                 aria-label="Kapat"
               >
                 ✕
               </button>
             </div>
 
-            <div className="vitrin-no-scrollbar min-h-0 flex-1 overflow-y-auto pr-0.5">
+            <div className="vitrin-no-scrollbar pr-0.5 @min-[700px]/katalog:min-h-0 @min-[700px]/katalog:flex-1 @min-[700px]/katalog:overflow-y-auto">
               <h3 className="line-clamp-2 text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-sm">
                 {kartBasligi}
               </h3>

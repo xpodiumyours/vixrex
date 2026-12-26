@@ -193,11 +193,11 @@ describe("beş vitrin şablonu hazır kapak ile çizilir", () => {
 
   it("her şablonun yerleşim sınıfı birbirinden ayrı durur", () => {
     const beklenen: Record<string, string[]> = {
-      "1": ["aspect-[16/10]", "lg:grid-cols-2", "bg-[#147DFF]"],
-      "2": ["aspect-[16/9]", "rounded-2xl", "items-center", "text-center"],
+      "1": ["h-[200px]", "lg:grid-cols-2", "bg-[#147DFF]"],
+      "2": ["h-[185px]", "rounded-2xl", "items-center", "text-center"],
       "3": ["min-h-[420px]", "lg:min-h-[480px]"],
-      "4": ["h-[185px]", "lg:h-[250px]"],
-      "5": ["aspect-[4/3]", "max-h-[250px]", "rounded-2xl"],
+      "4": ["h-[156px]", "lg:h-[230px]"],
+      "5": ["h-[195px]", "lg:min-h-[380px]", "rounded-2xl"],
     };
     for (const [sablon, siniflar] of Object.entries(beklenen)) {
       const html = renderToStaticMarkup(
@@ -457,15 +457,23 @@ describe("Hemen Seç Kullan paneli iki sahip noktasında da durur", () => {
     ]) {
       expect(html).toContain(etiket);
     }
+    for (const kisaEtiket of ["Sol", "Merkez", "Tam", "Şerit", "Butik"]) {
+      expect(html).toContain(kisaEtiket);
+    }
+    expect(html).toContain('viewBox="0 0 52 54"');
+    expect(html).toContain('viewBox="0 0 120 76"');
     expect(html).toContain("Kapak Görseli");
     expect(html).toContain("Tüm Sektörler");
     expect(html).toContain("Kendi Fotoğrafımı Yükle");
+    expect(html).toContain("Yükle");
     expect(html).toContain("li Küçük Raf");
+    expect(html).toContain("Yan yana kompakt");
     expect(html).toContain("Büyük Vitrin Kartı");
+    expect(html).toContain("Tam genişlik odak");
     expect(kacKez(html, 'aria-pressed="true"')).toBe(2);
   });
 
-  it("kompakt modda bes sablon tasi flex-wrap ile ayni anda gorunur", () => {
+  it("kompakt modda bes sablon tasi grid-cols-5 ile ayni anda gorunur", () => {
     const html = renderToStaticMarkup(
       createElement(VitrinGorunumSecici, {
         slug: "test-magaza",
@@ -477,13 +485,48 @@ describe("Hemen Seç Kullan paneli iki sahip noktasında da durur", () => {
         compact: true,
       }),
     );
+    expect(html).toContain('aria-label="Vitrin Görünümü — Hemen Seç Kullan"');
     expect(html).toContain("1. Sol Sahne");
     expect(html).toContain("2. Merkezi Vitrin");
     expect(html).toContain("3. Sinematik Tam Kapak");
     expect(html).toContain("4. Mimari");
     expect(html).toContain("5. Geni");
-    expect(html).toContain("flex-wrap");
+    expect(html).toContain('viewBox="0 0 48 34"');
+    expect(html).toContain("grid-cols-5");
+    expect(html).toContain("Kapak Seç");
+    expect(html).toContain("2&#x27;li");
+    expect(html).toContain("Büyük");
     expect(html).not.toContain("overflow-x-auto");
+  });
+
+  it("secili kapak varken panel tik rozeti basar, gecersiz degerlerde varsayilanlara doner", () => {
+    const seciliKapakHtml = renderToStaticMarkup(
+      createElement(VitrinGorunumSecici, {
+        slug: "test-magaza",
+        kategori: "Giyim",
+        vitrinTemplate: "99",
+        productCardSize: "devasa",
+        heroImage: HAZIR_KAPAK_URL,
+      }),
+    );
+    expect(seciliKapakHtml).toContain(HAZIR_KAPAK_URL);
+    expect(seciliKapakHtml).toContain("✓");
+    expect(seciliKapakHtml).toContain('aria-pressed="true" aria-label="1. Sol Sahne"');
+    expect(kacKez(seciliKapakHtml, 'aria-pressed="true"')).toBe(3);
+
+    const bosKapakKompaktHtml = renderToStaticMarkup(
+      createElement(VitrinGorunumSecici, {
+        slug: "test-magaza",
+        kategori: "Giyim",
+        vitrinTemplate: "",
+        productCardSize: null,
+        heroImage: "",
+        compact: true,
+      }),
+    );
+    expect(bosKapakKompaktHtml).toContain("Kapak Seç");
+    expect(bosKapakKompaktHtml).toContain('aria-pressed="true" aria-label="1. Sol Sahne"');
+    expect(kacKez(bosKapakKompaktHtml, 'aria-pressed="true"')).toBe(2);
   });
 
   it("sahip vitrin modunda panel en üstte durur", () => {
