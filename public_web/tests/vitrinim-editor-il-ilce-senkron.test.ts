@@ -133,6 +133,10 @@ function createEditorDriver<P extends Record<string, unknown>>(
         useLayoutEffect() {
           hookIndex++;
         },
+        useContext<T>(context: { _currentValue?: T; _currentValue2?: T }): T | null {
+          hookIndex++;
+          return (context._currentValue ?? context._currentValue2 ?? null) as T | null;
+        },
       };
 
       const prevH = internals.H;

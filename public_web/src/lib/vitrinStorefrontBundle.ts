@@ -31,8 +31,10 @@ import { resolveBusinessCategory } from "@/lib/businessCategories";
 import { cozMagazaPaketDurumu } from "@/lib/magazaPaketDurumu";
 import {
   PUBLIC_STORE_SELECT,
+  PUBLIC_STORE_SELECT_WITH_APPEARANCE,
   PUBLIC_STORE_SELECT_WITH_VERIFICATION,
 } from "@/lib/publicStoreSelect";
+import { readStoreAppearance } from "@/lib/vitrinGorunumSablonu";
 
 export interface StorefrontProductItem extends ProductItem {
   id: string;
@@ -90,6 +92,8 @@ export interface PublicStoreRow {
   longitude: number | null;
   google_business_link: string | null;
   business_verified_at?: string | null;
+  vitrin_template?: string | null;
+  product_card_size?: string | null;
   product_storage_version: number | null;
   theme_preset?: string | null;
   rating_score?: number | null;
@@ -162,10 +166,24 @@ export async function fetchPublicCatalogRows(storeId: string) {
 export async function fetchPublicStoreRow(slug: string): Promise<PublicStoreRow | null> {
   let result = await supabase
     .from("stores")
-    .select(PUBLIC_STORE_SELECT_WITH_VERIFICATION)
+    .select(PUBLIC_STORE_SELECT_WITH_APPEARANCE)
     .eq("slug", slug)
     .eq("is_published", true)
     .maybeSingle();
+
+  if (
+    result.error &&
+    (result.error.code === "42703" ||
+      result.error.message.includes("vitrin_template") ||
+      result.error.message.includes("product_card_size"))
+  ) {
+    result = await supabase
+      .from("stores")
+      .select(PUBLIC_STORE_SELECT_WITH_VERIFICATION)
+      .eq("slug", slug)
+      .eq("is_published", true)
+      .maybeSingle();
+  }
 
   if (
     result.error &&
@@ -501,7 +519,8 @@ export async function buildVitrinRenderModel(args: {
   const siteUrl = getSiteUrl();
   const publicUrl = buildSiteUrl(`/v/${store.slug}`);
   const qrCodeSrc = await qrSvgDataUriUret(publicUrl);
-  const heroImage = store.shelf_image_url || "";
+  const heroImage = String(store.shelf_image_url ?? "").trim();
+  const storeAppearance = readStoreAppearance(store);
   const hasPhysicalLocation =
     store.address && store.latitude != null && store.longitude != null;
   const whatsappDigits = normalizeWhatsappDigits(store.whatsapp);
@@ -778,8 +797,11 @@ export async function buildVitrinRenderModel(args: {
     businessType: store.business_type,
     status: displayStatus,
     isClosed: !openState.isOpen,
+    openStateSource: openState.source,
     logoUrl: store.logo_url,
     heroImage,
+    vitrinTemplate: storeAppearance.vitrinTemplate,
+    productCardSize: storeAppearance.productCardSize,
     heroBadge: displayHeroBadge || null,
     description: displayDescription,
     corporateBio: store.corporate_bio,
@@ -832,6 +854,7 @@ export async function buildVitrinRenderModel(args: {
     fallbackImage: store.logo_url || "/images/vixrex_v_crystal_mascot.webp",
     storeInitial: store.name?.trim()?.[0]?.toUpperCase() || "V",
     cartEnabled: pasifKartvizit !== true,
+    productCardSize: storeAppearance.productCardSize,
   };
 
   return {
@@ -839,5 +862,9 @@ export async function buildVitrinRenderModel(args: {
     sharedStoreProps,
     profileViewProps,
     catalogProps,
+    vitrinTemplate: storeAppearance.vitrinTemplate,
+    productCardSize: storeAppearance.productCardSize,
   };
 }
+
+export type VitrinRenderModel = Awaited<ReturnType<typeof buildVitrinRenderModel>>;

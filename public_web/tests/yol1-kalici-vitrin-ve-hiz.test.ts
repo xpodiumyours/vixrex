@@ -47,14 +47,42 @@ vi.mock("react", async (importOriginal) => {
       if (m.mode !== "manual") return actual.useEffect(effect, []);
       m.effects.push(effect);
     },
+    useSyncExternalStore<T>(
+      _subscribe: (onStoreChange: () => void) => () => void,
+      getSnapshot: () => T,
+    ) {
+      return getSnapshot();
+    },
   };
 });
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/v/ornek-magaza",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}));
+vi.mock("next/image", () => ({
+  default: (props: Record<string, unknown>) =>
+    createElement("img", {
+      src: String(props.src ?? ""),
+      alt: String(props.alt ?? ""),
+      className: typeof props.className === "string" ? props.className : undefined,
+    }),
 }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: "owner-cookie" }) }),
+}));
+vi.mock("next/link", () => ({
+  default: (props: { href: string; children?: ReactNode; className?: string }) =>
+    createElement("a", { href: props.href, className: props.className }, props.children),
+}));
+vi.mock("@/lib/cookieConsent", () => ({
+  parseConsentSnapshot: () => ({ analytics: true, marketing: false }),
+  readConsent: () => ({ analytics: true, marketing: false }),
+  readConsentSnapshot: () => JSON.stringify({ analytics: true, marketing: false }),
+  subscribeToConsent: () => () => undefined,
+  subscribeToCookiePreferencesOpen: () => () => undefined,
+  writeConsent: vi.fn(),
 }));
 vi.mock("@/lib/ownerSession", () => ({
   OWNER_SESSION_COOKIE: "vixrex_owner_session",
@@ -694,25 +722,56 @@ describe("Yol 1 — 4) FaturaKartGorseli SSR, 2x retry, unmount cleanup ve Tekra
   });
 });
 
-describe("Yol 1 — 5) VitrinProfileView boş ad 'V' ve CookieBanner left-3 konumu", () => {
-  it("VitrinProfileView boş storeName için 'V' baş harfi üretir", () => {
-    const kaynak = readFileSync(
-      resolve(__dirname, "../src/app/v/[slug]/VitrinProfileView.tsx"),
-      "utf-8",
+describe("Yol 1 - 5) VitrinProfileView sahte bas harf dairesi basmaz ve CookieBanner left-3 konumu", () => {
+  it("VitrinProfileView bos storeName icin bas harf dairesi uretmez", async () => {
+    const { default: VitrinProfileView } = await import("@/app/v/[slug]/VitrinProfileView");
+    const html = renderToStaticMarkup(
+      createElement(VitrinProfileView, {
+        storeName: "",
+        storeSlug: "ornek-magaza",
+        kategori: "Giyim",
+        businessType: "Butik",
+        status: "Açık",
+        logoUrl: null,
+        heroImage: "",
+        description: "",
+        corporateBio: null,
+        address: null,
+        workingHoursToday: null,
+        workingHoursWeek: [],
+        googleBusinessLink: null,
+        publicUrl: "https://example.com/v/ornek-magaza",
+        whatsappUrl: null,
+        instagramUrl: null,
+        mapsUrl: null,
+        mapsEmbedUrl: null,
+        profile: {
+          id: "giyim",
+          label: "Giyim",
+          family: "product",
+          sectionTitle: "Ürünler",
+          ctaLabel: "Ürün Sor",
+          primaryActions: [],
+        },
+        collections: [],
+        productCount: 0,
+        sectionVisibility: null,
+        provinceName: null,
+        districtName: null,
+        neighborhoodName: null,
+        galleryItems: [],
+        marketplaceLinks: [],
+        articles: [],
+        catalog: createElement("div", null, "Katalog"),
+      }),
     );
-    expect(kaynak).toContain('(storeName.trim().charAt(0) || "V").toUpperCase()');
-    const uret = (ad: string) => (ad.trim().charAt(0) || "V").toUpperCase();
-    expect(uret("")).toBe("V");
-    expect(uret("   ")).toBe("V");
-    expect(uret("yün evi")).toBe("Y");
+    expect(html).not.toMatch(/>\s*V\s*<\/span>/);
   });
 
-  it("CookieBanner yeniden düzenleme düğmesi sol altta (bottom-2 left-3) durur, ortaya taşmaz", () => {
-    const kaynak = readFileSync(
-      resolve(__dirname, "../src/components/cookie-consent/CookieBanner.tsx"),
-      "utf-8",
-    );
-    expect(kaynak).toContain("fixed bottom-2 left-3 z-30");
-    expect(kaynak).not.toContain("fixed bottom-1.5 left-1/2 -translate-x-1/2");
+  it("CookieBanner yeniden duzenleme dugmesi sol altta durur", async () => {
+    const { CookieBanner } = await import("@/components/cookie-consent/CookieBanner");
+    const html = renderToStaticMarkup(createElement(CookieBanner));
+    expect(html).toContain("fixed bottom-2 left-3");
+    expect(html).not.toContain("left-1/2 -translate-x-1/2");
   });
 });

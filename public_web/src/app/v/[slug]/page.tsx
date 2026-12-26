@@ -17,6 +17,7 @@ import {
 } from "@/lib/vitrinStorefrontBundle";
 import ProductCatalog from "./ProductCatalog";
 import VitrinProfileView from "./VitrinProfileView";
+import { VitrinGorunumProvider } from "@/components/vitrin/VitrinGorunumProvider";
 
 export const revalidate = 300;
 
@@ -160,21 +161,30 @@ export default async function StorePage(props: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(model.jsonLd) }}
       />
-      <VitrinProfileView
-        {...model.profileViewProps}
-        catalog={
-          <ProductCatalog
-            {...model.catalogProps}
-            trackingEnabled={true}
-            isOwner={false}
-            isOwnerMode={false}
-          />
-        }
-        isPreviewMode={false}
-        isPublished={data.store.is_published}
-        ownerMode={false}
-        isDemo={Boolean(data.store.is_demo)}
-      />
+      <VitrinGorunumProvider
+        vitrinTemplate={model.vitrinTemplate}
+        productCardSize={model.productCardSize}
+        heroImage={String(model.profileViewProps.heroImage ?? "")}
+      >
+        <VitrinProfileView
+          {...model.profileViewProps}
+          vitrinTemplate={model.vitrinTemplate}
+          productCardSize={model.productCardSize}
+          catalog={
+            <ProductCatalog
+              {...model.catalogProps}
+              productCardSize={model.productCardSize}
+              trackingEnabled={true}
+              isOwner={false}
+              isOwnerMode={false}
+            />
+          }
+          isPreviewMode={false}
+          isPublished={data.store.is_published}
+          ownerMode={false}
+          isDemo={Boolean(data.store.is_demo)}
+        />
+      </VitrinGorunumProvider>
     </>
   );
 }

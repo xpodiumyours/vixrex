@@ -533,7 +533,7 @@ describe("Paket 2 geçiş iskeletleri ve vitrin sayfalama", () => {
     const acikKart = kartBul("izolasyon-1");
     expect(acikKart.props.isExpanded).toBe(true);
     expect(elementText(acikKart)).toContain("2 Saat Rafta Ayırt");
-    expect(surucu.findAll((el) => el.props["aria-label"] === "Kapat")).toHaveLength(1);
+    expect(surucu.findAll((el) => el.props["aria-label"] === "Kapat")).toHaveLength(2);
     expect(surucu.findAll((el) => el.type === ProductQuickView)).toHaveLength(0);
     expect(surucu.cardRenderCount("izolasyon-1")).toBe(2);
     expect(surucu.cardRenderCount("izolasyon-2")).toBe(1);

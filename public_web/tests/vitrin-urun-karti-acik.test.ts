@@ -77,9 +77,10 @@ describe("vitrin ürün kartı yerinde açılma görünümü", () => {
   it("kapalı kart boyuna kilitlenir ve iki sütun genişliğinde açılır", () => {
     const html = kart();
 
-    expect(html).toContain("height:420px");
+    expect(html).toContain("--kapali-boy:420px");
+    expect(html).toContain("@min-[700px]/katalog:h-[var(--kapali-boy)]");
     expect(html).toContain("col-span-2");
-    expect(html).toContain("grid-cols-2");
+    expect(html).toContain("grid-cols-1");
     expect(html).toContain("@min-[700px]/katalog:grid-cols-11");
     expect(html).toContain("@min-[700px]/katalog:col-span-5");
     expect(html).toContain("@min-[700px]/katalog:col-span-6");
@@ -91,8 +92,8 @@ describe("vitrin ürün kartı yerinde açılma görünümü", () => {
     expect(html).toContain("Vix Marka");
     expect(html).toContain("Giyim");
     expect(html).toContain('href="/v/ornek-magaza/urun/mavi-mont"');
-    expect(html).toContain("Ürün Sayfası</span>");
-    expect(html).toContain("Sayfa</span>");
+    expect(html).toContain("Ürün Sayfası ↗");
+    expect(html).toContain("Sayfa ↗");
     expect(html).toContain('aria-label="Kapat"');
   });
 

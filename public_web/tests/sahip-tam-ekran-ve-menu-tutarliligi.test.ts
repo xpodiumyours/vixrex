@@ -363,7 +363,7 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     vi.unstubAllGlobals();
   });
 
-  it("VitrinProfileView müşteri modunda pt-[76px] lg:pt-0 üretir, lg:pt-[88px] ve sahip şeridi sızdırmaz, adres kutusu kompakt kalır", () => {
+  it("VitrinProfileView müşteri modunda varsayılan şablonda mobilde ölü pt-[84px] tavanı kaldırır, üst nav şeffaf başlar ve masaüstü boşluğu korur", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
@@ -372,20 +372,50 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       ),
     );
 
-    const heroSectionMatch = html.match(/<section id="ust-bolum" class="([^"]*)"/);
+    const heroSectionMatch = html.match(/<section id="ust-bolum"[^>]*class="([^"]*)"/);
     expect(heroSectionMatch).not.toBeNull();
     const classes = heroSectionMatch![1].split(/\s+/);
-    expect(classes).toContain("pt-[76px]");
-    expect(classes).toContain("lg:pt-0");
+    expect(classes).not.toContain("pt-[84px]");
+    expect(classes).not.toContain("pt-[96px]");
     expect(classes).not.toContain("pt-[112px]");
-    expect(classes).not.toContain("lg:pt-[88px]");
+    expect(classes).not.toContain("pt-3");
+    expect(classes).toContain("pt-0");
+    expect(classes).toContain("mt-0");
+    expect(classes).toContain("lg:pt-[84px]");
+
+    expect(html).toContain("bg-transparent");
+    expect(html).toContain("pointer-events-none");
+    expect(html).not.toContain("vitrin-glass px-5 sm:px-8 flex items-center justify-between");
 
     expect(html).not.toContain("data-vixrex-sahip-serit");
     expect(html).not.toContain("data-vixrex-editable");
-    expect(html).toContain("vitrin-glass inline-flex w-fit max-w-full flex-wrap");
+    expect(html).not.toContain("vitrin-glass inline-flex w-fit max-w-full flex-wrap");
   });
 
-  it("VitrinProfileView gerçek sahip oturumu modunda (ownerMode=true, isPreviewMode=true) mobil pt-[112px], masaüstü lg:pt-[88px], sahip şeridi yok ve 21 alanı basar", () => {
+  it("müşteri modunda şablon 1-2-4-5 mobilde ölü pt-[84px] tavan bırakmaz, şablon 4 masaüstünde de tepeden başlar", () => {
+    resetHarness("passthrough");
+    const beklenen: Record<string, { olmali: string[]; olmamali: string[] }> = {
+      "1": { olmali: ["pt-0", "mt-0", "lg:pt-[84px]"], olmamali: ["pt-[84px]", "pt-[96px]", "pt-3"] },
+      "2": { olmali: ["pt-0", "mt-0", "lg:pt-[84px]"], olmamali: ["pt-[84px]", "pt-[96px]", "pt-3"] },
+      "4": { olmali: ["pt-0", "mt-0"], olmamali: ["pt-[84px]", "pt-[96px]", "pt-3", "lg:pt-[84px]", "lg:pt-[112px]"] },
+      "5": { olmali: ["pt-0", "mt-0", "lg:pt-[84px]"], olmamali: ["pt-[84px]", "pt-[96px]", "pt-3"] },
+    };
+    for (const [template, kural] of Object.entries(beklenen)) {
+      const html = renderToStaticMarkup(
+        createElement(
+          VitrinProfileView,
+          createVitrinProps({ ownerMode: false, isPreviewMode: false, vitrinTemplate: template as "1" | "2" | "4" | "5" }),
+        ),
+      );
+      const heroSectionMatch = html.match(/<section id="ust-bolum"[^>]*class="([^"]*)"/);
+      expect(heroSectionMatch, template).not.toBeNull();
+      const classes = heroSectionMatch![1].split(/\s+/);
+      for (const ad of kural.olmali) expect(classes, template).toContain(ad);
+      for (const ad of kural.olmamali) expect(classes, template).not.toContain(ad);
+    }
+  });
+
+    it("VitrinProfileView gerçek sahip oturumu modunda (ownerMode=true, isPreviewMode=true) Hemen Seç Kullan paneli mobil pt-[116px] sarıcısıyla durur, hero bölümü lg:pt-0 üretir, sahip şeridi yok ve 21 alanı basar", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
@@ -397,12 +427,15 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       ),
     );
 
-    const heroSectionMatch = html.match(/<section id="ust-bolum" class="([^"]*)"/);
+    const heroSectionMatch = html.match(/<section id="ust-bolum"[^>]*class="([^"]*)"/);
     expect(heroSectionMatch).not.toBeNull();
     const classes = heroSectionMatch![1].split(/\s+/);
-    expect(classes).toContain("pt-[112px]");
-    expect(classes).toContain("lg:pt-[88px]");
-    expect(classes).not.toContain("lg:pt-0");
+    expect(classes).not.toContain("pt-[112px]");
+    expect(classes).toContain("lg:pt-0");
+    expect(classes).not.toContain("lg:pt-[88px]");
+    expect(html).toContain("pt-[108px]");
+    expect(html).toContain("lg:pt-[144px]");
+    expect(html).toContain("Vitrin Görünümü — Hemen Seç Kullan");
 
     expect(html).not.toContain("data-vixrex-sahip-serit");
 

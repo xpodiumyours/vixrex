@@ -133,7 +133,7 @@ function extractHeroSection(html: string): string {
 }
 
 describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
-  it("normal sahip modunda #ust-bolum dikey flex, eylem butonları ve tam genişlik hero şeridi çizer", () => {
+  it("normal sahip modunda #ust-bolum varsayılan şablon 1 yerleşimini, eylem butonları ve tam genişlik hero şeridini çizer", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
@@ -146,13 +146,13 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
 
     const heroHtml = extractHeroSection(html);
     const sectionClassMatch = heroHtml.match(
-      /^<section id="ust-bolum" class="([^"]*)"/,
+      /^<section id="ust-bolum"[^>]*class="([^"]*)"/,
     );
     expect(sectionClassMatch).not.toBeNull();
+    expect(heroHtml).toContain('data-vitrin-template="1"');
     const sectionClasses = sectionClassMatch![1].split(/\s+/);
-    expect(sectionClasses).toContain("flex");
-    expect(sectionClasses).toContain("flex-col");
-    expect(sectionClasses).toContain("justify-end");
+    expect(sectionClasses).toContain("overflow-hidden");
+    expect(sectionClasses).toContain("bg-[#050B1A]");
     expect(sectionClasses).not.toContain("items-end");
 
     expect(heroHtml).toContain("WhatsApp");
@@ -192,7 +192,7 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
     expect(heroHtml).not.toContain("pb-4");
   });
 
-  it("müşteri modunda (ownerMode=false) ve isPreviewMode=true iken pb-4 çizilmez, pt-[112px] korunur", () => {
+  it("müşteri modunda (ownerMode=false) ve isPreviewMode=true iken pb-4 çizilmez, önizleme bandı kadar üst boşluk korunur", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
@@ -206,12 +206,44 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
 
     const heroHtml = extractHeroSection(html);
     const sectionClassMatch = heroHtml.match(
-      /^<section id="ust-bolum" class="([^"]*)"/,
+      /^<section id="ust-bolum"[^>]*class="([^"]*)"/,
     );
     expect(sectionClassMatch).not.toBeNull();
-    expect(sectionClassMatch![1].split(/\s+/)).toContain("pt-[112px]");
-    expect(heroHtml).not.toContain("Bu bölüme eklenebilir");
+    const classes = sectionClassMatch![1].split(/\s+/);
+    expect(classes).toContain("pt-8");
+    expect(classes).toContain("lg:pt-[84px]");
+    expect(classes).not.toContain("pt-[112px]");
+    expect(classes).not.toContain("pt-[84px]");
     expect(heroHtml).not.toContain("pb-4");
+  });
+
+
+  it("müşteri modunda (ownerMode=false, isPreviewMode=false) şablon 1, 2, 4 ve 5 mobilde pt-0 mt-0 ile başlar", () => {
+    resetHarness("passthrough");
+    for (const template of ["1", "2", "4", "5"] as const) {
+      const html = renderToStaticMarkup(
+        createElement(
+          VitrinProfileView,
+          createVitrinProps({
+            ownerMode: false,
+            isPreviewMode: false,
+            vitrinTemplate: template,
+          }),
+        ),
+      );
+      const heroHtml = extractHeroSection(html);
+      const sectionClassMatch = heroHtml.match(
+        /^<section id="ust-bolum"[^>]*class="([^"]*)"/,
+      );
+      expect(sectionClassMatch, template).not.toBeNull();
+      const classes = sectionClassMatch![1].split(/\s+/);
+      expect(classes, template).toContain("pt-0");
+      expect(classes, template).toContain("mt-0");
+      expect(classes, template).not.toContain("pt-3");
+      if (template !== "4") {
+        expect(classes, template).toContain("lg:pt-[84px]");
+      }
+    }
   });
 
   it("OwnerAssistantPanel Faturadan Ürün Ekle bağlantısını /app/urunler?fatura=1 hedefine çizer", () => {

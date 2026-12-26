@@ -26,6 +26,9 @@ export const PUBLIC_STORE_SELECT = [
 export const PUBLIC_STORE_SELECT_WITH_VERIFICATION =
   `${PUBLIC_STORE_SELECT},business_verified_at`;
 
+export const PUBLIC_STORE_SELECT_WITH_APPEARANCE =
+  `${PUBLIC_STORE_SELECT_WITH_VERIFICATION},vitrin_template,product_card_size`;
+
 /**
  * Keşfet listesi için DAR seçim listesi.
  *

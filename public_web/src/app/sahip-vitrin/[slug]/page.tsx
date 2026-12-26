@@ -22,6 +22,7 @@ import {
 import ProductCatalog from "@/app/v/[slug]/ProductCatalog";
 import VitrinProfileView from "@/app/v/[slug]/VitrinProfileView";
 import OwnerWorkspaceShell, { WorkingDraftData } from "@/app/v/[slug]/OwnerWorkspaceShell";
+import { VitrinGorunumProvider } from "@/components/vitrin/VitrinGorunumProvider";
 import { VixrexAvatar } from "@/app/v/[slug]/components/VixrexAvatar";
 
 export const dynamic = "force-dynamic";
@@ -310,21 +311,30 @@ export default async function OwnerStorePage(props: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLdHtml(model.jsonLd) }}
       />
-      <VitrinProfileView
-        {...model.profileViewProps}
-        catalog={
-          <ProductCatalog
-            {...model.catalogProps}
-            trackingEnabled={!isOwnerMode}
-            isOwner={isOwner}
-            isOwnerMode={isOwnerMode}
-          />
-        }
-        isPreviewMode={isOwnerMode}
-        isPublished={store.is_published}
-        ownerMode={isOwnerMode}
-        isDemo={Boolean(store.is_demo)}
-      />
+      <VitrinGorunumProvider
+        vitrinTemplate={model.vitrinTemplate}
+        productCardSize={model.productCardSize}
+        heroImage={String(model.profileViewProps.heroImage ?? "")}
+      >
+        <VitrinProfileView
+          {...model.profileViewProps}
+          vitrinTemplate={model.vitrinTemplate}
+          productCardSize={model.productCardSize}
+          catalog={
+            <ProductCatalog
+              {...model.catalogProps}
+              productCardSize={model.productCardSize}
+              trackingEnabled={!isOwnerMode}
+              isOwner={isOwner}
+              isOwnerMode={isOwnerMode}
+            />
+          }
+          isPreviewMode={isOwnerMode}
+          isPublished={store.is_published}
+          ownerMode={isOwnerMode}
+          isDemo={Boolean(store.is_demo)}
+        />
+      </VitrinGorunumProvider>
       {!isOwnerMode &&
       !editorNiyeti &&
       ownerSession &&

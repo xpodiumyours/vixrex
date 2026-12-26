@@ -34,6 +34,7 @@ interface Props {
   setGiris: (v: string) => void;
   gorselYukle: (dosya: File) => Promise<void>;
   hazirGorselleriAc: () => Promise<void>;
+  tumSektorKapaklariniAc?: () => Promise<void>;
   hazirGorselSec: (url: string) => Promise<void>;
   hazirGorselleriKapat?: () => void;
   gonder: () => Promise<void>;
@@ -65,6 +66,7 @@ export function FieldInputArea({
   setGiris,
   gorselYukle,
   hazirGorselleriAc,
+  tumSektorKapaklariniAc,
   hazirGorselSec,
   hazirGorselleriKapat,
   gonder,
@@ -214,17 +216,16 @@ export function FieldInputArea({
             </label>
             {trailing}
           </div>
-          {isPublished ? (
-            <ImagePickerPanel
-              hazirGorseller={hazirGorseller}
-              hazirYukleniyor={hazirYukleniyor}
-              kaydediliyor={kaydediliyor}
-              hazirGorselleriAc={hazirGorselleriAc}
-              hazirGorselSec={hazirGorselSec}
-              alanAnahtari={seciliAlan?.anahtar}
-              hazirGorselleriKapat={hazirGorselleriKapat}
-            />
-          ) : null}
+          <ImagePickerPanel
+            hazirGorseller={hazirGorseller}
+            hazirYukleniyor={hazirYukleniyor}
+            kaydediliyor={kaydediliyor}
+            hazirGorselleriAc={hazirGorselleriAc}
+            tumSektorKapaklariniAc={tumSektorKapaklariniAc}
+            hazirGorselSec={hazirGorselSec}
+            alanAnahtari={seciliAlan?.anahtar}
+            hazirGorselleriKapat={hazirGorselleriKapat}
+          />
         </div>
       ) : (
         <div className="flex min-w-0 items-center gap-2">

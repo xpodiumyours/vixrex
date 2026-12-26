@@ -491,7 +491,7 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
     expect(galeri?.fill).toBe(true);
 
     expect(html).not.toContain("background-image");
-    expect(html).toContain("vitrin-hero-scrim");
+    expect(html).toContain("bg-gradient-to-t");
     expect(html).toContain("ÖRNEK MAĞAZA");
     expect(html).toContain("w=1600&amp;q=80");
   });
@@ -527,7 +527,7 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
     expect(gorselCagrilari.liste).toHaveLength(0);
     expect(html).toContain("background-image:url(bozuk:::hero?w=1200");
     expect(html).toContain("ÖRNEK MAĞAZA");
-    expect(html).toContain("vitrin-hero-scrim");
+    expect(html).toContain("bg-gradient-to-t");
   });
 
   it("VitrinKarti ve KesfetIcerik üzerinde favori veya kalp düğmesi yer almaz", () => {
@@ -652,7 +652,7 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
       expect(yakala(kirpilmis)).toBeDefined();
       if (giris !== kirpilmis) expect(yakala(giris)).toBeUndefined();
       expect(html).not.toContain(`background-image:url(${kirpilmis})`);
-      expect(html).toContain("vitrin-hero-scrim");
+      expect(html).toContain("bg-gradient-to-t");
       expect(html).toContain("ÖRNEK MAĞAZA");
     }
 
@@ -670,7 +670,7 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
       expect(gorselCagrilari.liste).toHaveLength(0);
       expect(html).toContain(`background-image:url(${kirpilmis})`);
       expect(html).not.toContain("background-image:url(  ");
-      expect(html).toContain("vitrin-hero-scrim");
+      expect(html).toContain("bg-gradient-to-t");
       expect(html).toContain("ÖRNEK MAĞAZA");
     }
   });
@@ -681,13 +681,13 @@ describe("Paket 3 keşfet ve vitrin görsel performansı", () => {
 
     expect(html).toContain('data-vixrex-editable="kapakGorseli"');
     expect(yakala(heroUrl)).toBeDefined();
-    expect(html).toContain("vitrin-hero-scrim");
+    expect(html).toContain("bg-gradient-to-t");
     expect(html).toContain("ÖRNEK MAĞAZA");
 
     gorselCagrilari.liste.length = 0;
     const musteri = ciz({ heroImage: heroUrl, ownerMode: false });
     expect(musteri).not.toContain('data-vixrex-editable="kapakGorseli"');
     expect(yakala(heroUrl)).toBeDefined();
-    expect(musteri).toContain("vitrin-hero-scrim");
+    expect(musteri).toContain("bg-gradient-to-t");
   });
 });

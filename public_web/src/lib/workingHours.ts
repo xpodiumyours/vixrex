@@ -161,7 +161,8 @@ export function resolveOpenState(
   now = new Date(),
 ): OpenState {
   const status = String(manualStatus || "").trim();
-  if (status === "Kapalı") {
+  const statusKucuk = status.toLocaleLowerCase("tr-TR");
+  if (statusKucuk === "kapalı" || statusKucuk === "kapali") {
     return { isOpen: false, label: "Kapalı", source: "manual" };
   }
 
@@ -190,11 +191,7 @@ export function resolveOpenState(
     };
   }
 
-  if (status === "Açık" || status === "") {
-    return { isOpen: true, label: "Açık", source: status ? "manual" : "fallback" };
-  }
-
-  return { isOpen: false, label: status || "Kapalı", source: "manual" };
+  return { isOpen: true, label: "Açık", source: "fallback" };
 }
 
 export function toOpeningHoursSpecification(map: WeekMap) {

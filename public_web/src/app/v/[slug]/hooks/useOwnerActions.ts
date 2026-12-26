@@ -95,6 +95,7 @@ export async function hazirGorselleriYukle(girdi: {
   setHazirYuklenenAlan: (alan: string | null) => void;
   fetcher?: typeof fetch;
   isPublished?: boolean;
+  tumSektorKapaklari?: boolean;
 }) {
   const {
     durum,
@@ -106,16 +107,12 @@ export async function hazirGorselleriYukle(girdi: {
     setHazirGorselPaketi,
     setHazirYuklenenAlan,
     fetcher = fetch,
-    isPublished = true,
+    tumSektorKapaklari = false,
   } = girdi;
 
   if (!seciliAlan || seciliAlan.tip !== "gorsel") return;
-  if (!isPublished) {
-    mesajEkle("asistan", "Yayın kurulumu sırasında yalnız cihazından kendi kapak fotoğrafını yükleyebilirsin.");
-    return;
-  }
 
-  if (mevcutHazirGorseller.length > 0) {
+  if (mevcutHazirGorseller.length > 0 && !tumSektorKapaklari) {
     setHazirGorselPaketi(null);
     return;
   }
@@ -136,7 +133,7 @@ export async function hazirGorselleriYukle(girdi: {
     const profilId = hazirKapakProfilId(yerelTaslak, urunler);
     const secilenProfil = profilId === profil.id ? profil : resolveVitrinProfile(profilId, profilId);
     const yanit = await fetcher(
-      `/api/category-images?category=${encodeURIComponent(secilenProfil.id)}`,
+      `/api/category-images?category=${encodeURIComponent(tumSektorKapaklari ? "diger" : secilenProfil.id)}`,
       { signal: controller.signal }
     );
     if (!yanit.ok) throw new Error("category_images_http_error");
@@ -150,7 +147,9 @@ export async function hazirGorselleriYukle(girdi: {
     if (liste.length === 0) {
       mesajEkle(
         "asistan",
-        `${secilenProfil.label} kategorisi için hazır görsel bulunamadı. Kendi fotoğrafını yükleyebilirsin.`
+        tumSektorKapaklari
+          ? "Tüm sektör kapakları için hazır görsel bulunamadı. Kendi fotoğrafını yükleyebilirsin."
+          : `${secilenProfil.label} kategorisi için hazır görsel bulunamadı. Kendi fotoğrafını yükleyebilirsin.`
       );
       return;
     }
@@ -182,6 +181,7 @@ export interface OwnerActionsHook {
   hazirYukleniyor: boolean;
   gorselYukle: (dosya: File) => Promise<void>;
   hazirGorselleriAc: () => Promise<void>;
+  tumSektorKapaklariniAc: () => Promise<void>;
   hazirGorselSec: (url: string) => Promise<void>;
   hazirGorselleriKapat: () => void;
   gonder: () => Promise<void>;
@@ -412,6 +412,21 @@ export function useOwnerActions({
       isPublished,
     });
   }, [seciliAlan, hazirGorseller, yerelTaslak, urunler, mesajEkle, isPublished]);
+
+  const tumSektorKapaklariniAc = useCallback(async () => {
+    await hazirGorselleriYukle({
+      durum: hazirGorselIstekRef.current,
+      seciliAlan,
+      mevcutHazirGorseller: [],
+      yerelTaslak,
+      urunler,
+      mesajEkle,
+      setHazirGorselPaketi,
+      setHazirYuklenenAlan,
+      isPublished,
+      tumSektorKapaklari: true,
+    });
+  }, [seciliAlan, yerelTaslak, urunler, mesajEkle, isPublished]);
 
   // Seçilen hazır görsel NORMAL alan kayıt yolundan geçer — yükleme
   // yolundan değil. Doğrulama ve yetki tek yerde kalır.
@@ -879,6 +894,7 @@ export function useOwnerActions({
     hazirYukleniyor,
     gorselYukle,
     hazirGorselleriAc,
+    tumSektorKapaklariniAc,
     hazirGorselSec,
     hazirGorselleriKapat,
     gonder,
