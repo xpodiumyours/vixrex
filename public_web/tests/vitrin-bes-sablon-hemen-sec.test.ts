@@ -1,6 +1,66 @@
-import { createElement } from "react";
+import {
+  createElement,
+  isValidElement,
+  type ReactElement,
+} from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const reactHarness = vi.hoisted(() => ({
+  mode: "passthrough" as "passthrough" | "interactive",
+  stateIndex: 0,
+  refIndex: 0,
+  values: {} as Record<number, unknown>,
+  refs: {} as Record<number, { current: unknown }>,
+}));
+
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>();
+  return {
+    ...actual,
+    useState(initial: unknown) {
+      if (reactHarness.mode === "passthrough") {
+        return actual.useState(initial);
+      }
+      const idx = reactHarness.stateIndex++;
+      if (!Object.hasOwn(reactHarness.values, idx)) {
+        reactHarness.values[idx] =
+          typeof initial === "function"
+            ? (initial as () => unknown)()
+            : initial;
+      }
+      const current = reactHarness.values[idx];
+      const setter = (next: unknown) => {
+        reactHarness.values[idx] =
+          typeof next === "function"
+            ? (next as (prev: unknown) => unknown)(reactHarness.values[idx])
+            : next;
+      };
+      return [current, setter];
+    },
+    useRef(initial: unknown) {
+      if (reactHarness.mode === "passthrough") {
+        return actual.useRef(initial);
+      }
+      const idx = reactHarness.refIndex++;
+      if (!Object.hasOwn(reactHarness.refs, idx)) {
+        reactHarness.refs[idx] = { current: initial };
+      }
+      return reactHarness.refs[idx];
+    },
+    useEffect(effect: () => void | (() => void), deps?: readonly unknown[]) {
+      if (reactHarness.mode === "passthrough") {
+        actual.useEffect(effect, deps);
+      }
+    },
+    useContext<T>(context: import("react").Context<T>) {
+      if (reactHarness.mode === "passthrough") {
+        return actual.useContext(context);
+      }
+      return (context as unknown as { _currentValue?: T })._currentValue ?? null;
+    },
+  };
+});
 
 const gorselCagrilari = vi.hoisted(() => ({
   liste: [] as Array<Record<string, unknown>>,
@@ -60,6 +120,7 @@ import {
 import {
   acikKapaliRozetiHesapla,
   kategoriKapaklariniCikar,
+  readStoreAppearance,
   vitrinGorunumGuncellemeYayinla,
   vitrinGorunumGuncellemesiniDinle,
 } from "@/lib/vitrinGorunumSablonu";
@@ -170,6 +231,11 @@ function magazaSatiri(ek?: Partial<PublicStoreRow>): PublicStoreRow {
 afterEach(() => {
   vi.unstubAllGlobals();
   gorselCagrilari.liste.length = 0;
+  reactHarness.mode = "passthrough";
+  reactHarness.stateIndex = 0;
+  reactHarness.refIndex = 0;
+  reactHarness.values = {};
+  reactHarness.refs = {};
 });
 
 describe("beş vitrin şablonu hazır kapak ile çizilir", () => {
@@ -712,5 +778,199 @@ describe("kategori satiri tekillestirme ve hero rozeti", () => {
     );
     expect(sahipHtml).toContain("25 Yıllık Usta");
     expect(sahipHtml).toContain('data-vixrex-editable="heroRozet"');
+  });
+});
+
+function elemanlariBul(
+  node: unknown,
+  kosul: (el: ReactElement<Record<string, unknown>>) => boolean,
+  sonuc: Array<ReactElement<Record<string, unknown>>> = [],
+): Array<ReactElement<Record<string, unknown>>> {
+  if (!node || typeof node !== "object") return sonuc;
+  if (Array.isArray(node)) {
+    for (const oge of node) elemanlariBul(oge, kosul, sonuc);
+    return sonuc;
+  }
+  if (isValidElement<Record<string, unknown>>(node)) {
+    if (kosul(node)) sonuc.push(node);
+    if (node.props && "children" in node.props) {
+      elemanlariBul(node.props.children, kosul, sonuc);
+    }
+  }
+  return sonuc;
+}
+
+function dugumMetni(node: unknown): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (!node || typeof node !== "object") return "";
+  if (Array.isArray(node)) return node.map(dugumMetni).join(" ");
+  if (isValidElement<Record<string, unknown>>(node)) {
+    return dugumMetni(node.props?.children);
+  }
+  return "";
+}
+
+function seciciCiz(props: Parameters<typeof VitrinGorunumSecici>[0]) {
+  reactHarness.stateIndex = 0;
+  reactHarness.refIndex = 0;
+  return VitrinGorunumSecici(props);
+}
+
+describe("VitrinGorunumSecici gerçek bileşen hata ve rollback davranışları", () => {
+  it("fetch HTTP 500 döndüğünde şablon ve kart boyutu seçimi önceki değere geri döner ve hata mesajı gösterilir", async () => {
+    reactHarness.mode = "interactive";
+    const fetchMock = vi.fn(async () => ({
+      ok: false,
+      status: 500,
+      json: async () => ({ hata: "Sunucu hatası (500)" }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onGorunumDegisti = vi.fn();
+    const seciciProps = {
+      slug: "test-magaza",
+      kategori: "Giyim",
+      businessType: "Butik",
+      vitrinTemplate: "2",
+      productCardSize: "kucuk",
+      heroImage: HAZIR_KAPAK_URL,
+      onGorunumDegisti,
+    };
+
+    const ilkAgac = seciciCiz(seciciProps);
+    const ucuncuSablonBtn = elemanlariBul(
+      ilkAgac,
+      (el) => el.type === "button" && el.props["aria-label"] === "3. Sinematik Tam Kapak",
+    )[0];
+    expect(ucuncuSablonBtn).toBeDefined();
+    (ucuncuSablonBtn.props.onClick as () => void)();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const sablonSonrasiAgac = seciciCiz(seciciProps);
+    const ikinciSablonBtn = elemanlariBul(
+      sablonSonrasiAgac,
+      (el) => el.type === "button" && el.props["aria-label"] === "2. Merkezi Vitrin",
+    )[0];
+    const ucuncuSablonSonraBtn = elemanlariBul(
+      sablonSonrasiAgac,
+      (el) => el.type === "button" && el.props["aria-label"] === "3. Sinematik Tam Kapak",
+    )[0];
+    const sablonDurum = elemanlariBul(
+      sablonSonrasiAgac,
+      (el) => el.type === "p" && el.props.role === "status",
+    )[0];
+    expect(ikinciSablonBtn.props["aria-pressed"]).toBe(true);
+    expect(ucuncuSablonSonraBtn.props["aria-pressed"]).toBe(false);
+    expect(dugumMetni(sablonDurum)).toContain("Kaydedilemedi: Sunucu hatası (500)");
+    expect(onGorunumDegisti).toHaveBeenLastCalledWith({
+      vitrinTemplate: "2",
+      productCardSize: "kucuk",
+      heroImage: HAZIR_KAPAK_URL,
+    });
+
+    const buyukKartBtn = elemanlariBul(
+      sablonSonrasiAgac,
+      (el) => el.type === "button" && dugumMetni(el).includes("Büyük Vitrin Kartı"),
+    )[0];
+    expect(buyukKartBtn).toBeDefined();
+    (buyukKartBtn.props.onClick as () => void)();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const kartSonrasiAgac = seciciCiz(seciciProps);
+    const kucukKartBtn = elemanlariBul(
+      kartSonrasiAgac,
+      (el) => el.type === "button" && dugumMetni(el).includes("Küçük Raf"),
+    )[0];
+    const buyukKartSonraBtn = elemanlariBul(
+      kartSonrasiAgac,
+      (el) => el.type === "button" && dugumMetni(el).includes("Büyük Vitrin Kartı"),
+    )[0];
+    const kartDurum = elemanlariBul(
+      kartSonrasiAgac,
+      (el) => el.type === "p" && el.props.role === "status",
+    )[0];
+    expect(kucukKartBtn.props["aria-pressed"]).toBe(true);
+    expect(buyukKartSonraBtn.props["aria-pressed"]).toBe(false);
+    expect(dugumMetni(kartDurum)).toContain("Kaydedilemedi: Sunucu hatası (500)");
+    expect(onGorunumDegisti).toHaveBeenLastCalledWith({
+      vitrinTemplate: "2",
+      productCardSize: "kucuk",
+      heroImage: HAZIR_KAPAK_URL,
+    });
+  });
+
+  it("onKendiFotografiSecildi Promise.resolve(false) döndüğünde veya hata attığında Fotoğrafın seçildi mesajı basılmaz", async () => {
+    reactHarness.mode = "interactive";
+    const onKendiFotografiSecildi = vi.fn(async () => false);
+    const props = {
+      slug: "test-magaza",
+      kategori: "Giyim",
+      vitrinTemplate: "1",
+      productCardSize: "kucuk",
+      heroImage: HAZIR_KAPAK_URL,
+      onKendiFotografiSecildi,
+    };
+
+    const agac = seciciCiz(props);
+    const fileInput = elemanlariBul(
+      agac,
+      (el) => el.type === "input" && el.props.type === "file",
+    )[0];
+    expect(fileInput).toBeDefined();
+    const dosya = new File(["img"], "kapak.webp", { type: "image/webp" });
+    (fileInput.props.onChange as (ev: { target: { files: File[]; value: string } }) => void)({
+      target: { files: [dosya], value: "kapak.webp" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const sonrakiAgac = seciciCiz(props);
+    const durum = elemanlariBul(
+      sonrakiAgac,
+      (el) => el.type === "p" && el.props.role === "status",
+    );
+    expect(onKendiFotografiSecildi).toHaveBeenCalledWith(dosya);
+    expect(durum).toHaveLength(0);
+
+    onKendiFotografiSecildi.mockRejectedValueOnce(new Error("Yükleme sunucusu hatası"));
+    const hataInput = elemanlariBul(
+      sonrakiAgac,
+      (el) => el.type === "input" && el.props.type === "file",
+    )[0];
+    (hataInput.props.onChange as (ev: { target: { files: File[]; value: string } }) => void)({
+      target: { files: [dosya], value: "kapak.webp" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const hataAgaci = seciciCiz(props);
+    const hataDurum = elemanlariBul(
+      hataAgaci,
+      (el) => el.type === "p" && el.props.role === "status",
+    )[0];
+    expect(dugumMetni(hataDurum)).toBe("Yükleme sunucusu hatası");
+    expect(dugumMetni(hataDurum)).not.toContain("Fotoğrafın seçildi.");
+  });
+
+  it("tam modda Kapak Görseli başlık satırı 390px mobilde sarma sınıflarına sahiptir ve readStoreAppearance gerçek kolona güvenir", () => {
+    const html = renderToStaticMarkup(
+      createElement(VitrinGorunumSecici, {
+        slug: "test-magaza",
+        kategori: "Giyim",
+        vitrinTemplate: "1",
+        productCardSize: "kucuk",
+        heroImage: HAZIR_KAPAK_URL,
+      }),
+    );
+    expect(html).toContain('class="flex flex-wrap items-center justify-between gap-2"');
+    expect(
+      readStoreAppearance({
+        vitrin_template: "1",
+        section_visibility: { __vitrin_template: "4" },
+      }).vitrinTemplate,
+    ).toBe("1");
+    expect(
+      readStoreAppearance({
+        product_card_size: "kucuk",
+        section_visibility: { __product_card_size: "buyuk" },
+      }).productCardSize,
+    ).toBe("kucuk");
   });
 });

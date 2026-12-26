@@ -218,6 +218,34 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
   });
 
 
+  it("müşteri modunda (ownerMode=false, isPreviewMode=false) şablon 1, 2, 4 ve 5 mobilde pt-0 mt-0 ile başlar", () => {
+    resetHarness("passthrough");
+    for (const template of ["1", "2", "4", "5"] as const) {
+      const html = renderToStaticMarkup(
+        createElement(
+          VitrinProfileView,
+          createVitrinProps({
+            ownerMode: false,
+            isPreviewMode: false,
+            vitrinTemplate: template,
+          }),
+        ),
+      );
+      const heroHtml = extractHeroSection(html);
+      const sectionClassMatch = heroHtml.match(
+        /^<section id="ust-bolum"[^>]*class="([^"]*)"/,
+      );
+      expect(sectionClassMatch, template).not.toBeNull();
+      const classes = sectionClassMatch![1].split(/\s+/);
+      expect(classes, template).toContain("pt-0");
+      expect(classes, template).toContain("mt-0");
+      expect(classes, template).not.toContain("pt-3");
+      if (template !== "4") {
+        expect(classes, template).toContain("lg:pt-[84px]");
+      }
+    }
+  });
+
   it("OwnerAssistantPanel Faturadan Ürün Ekle bağlantısını /app/urunler?fatura=1 hedefine çizer", () => {
     resetHarness("state-override", { 0: true, 1: true, 3: true, 5: true, 6: "alanlar", 7: true });
     const html = renderToStaticMarkup(

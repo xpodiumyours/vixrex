@@ -118,6 +118,14 @@ function filled(value: unknown): boolean {
   return typeof value === "string" ? value.trim().length > 0 : Boolean(value);
 }
 
+function taslaktanGorunumOku(taslak: Draft) {
+  return readStoreAppearance({
+    vitrin_template: taslak.vitrin_template ?? taslak.vitrinSablonu,
+    product_card_size: taslak.product_card_size ?? taslak.urunKartiBoyutu,
+    section_visibility: taslak.section_visibility,
+  });
+}
+
 export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode = false, onCreate }: Props) {
   const router = useRouter();
   const { refreshShellStatus } = useAppShell();
@@ -151,13 +159,20 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
   const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
   const vitrinYenilemeKilidiRef = useRef(false);
   const [activeEditor, setActiveEditor] = useState<"about" | "faq" | "gallery" | null>(null);
-  const baslangicGorunumu = readStoreAppearance(initialDraft);
+  const baslangicGorunumu = taslaktanGorunumOku(initialDraft);
   const [canliSablon, setCanliSablon] = useState<VitrinTemplateId>(baslangicGorunumu.vitrinTemplate);
   const [canliKartBoyutu, setCanliKartBoyutu] = useState<ProductCardSize>(baslangicGorunumu.productCardSize);
   const draftRef = useRef<Draft>({ name: store.name, ...initialDraft });
   const sonSunucuTaslagiRef = useRef<Draft>({ name: store.name, ...initialDraft });
   const oncekiInitialDraftRef = useRef(initialDraft);
   const oncekiStoreNameRef = useRef(store.name);
+  const oncekiGorunumAlanlariRef = useRef({
+    vitrinSablonu: initialDraft.vitrinSablonu,
+    urunKartiBoyutu: initialDraft.urunKartiBoyutu,
+    vitrinTemplate: initialDraft.vitrin_template,
+    productCardSize: initialDraft.product_card_size,
+    sectionVisibility: initialDraft.section_visibility,
+  });
   const bekleyenKayitlarRef = useRef<Set<Promise<boolean>>>(new Set());
   const istemciKimligiRef = useRef<string | null>(null);
 
@@ -167,6 +182,43 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     }
     return istemciKimligiRef.current;
   }
+
+  useEffect(() => {
+    const onceki = oncekiGorunumAlanlariRef.current;
+    if (
+      onceki.vitrinSablonu === initialDraft.vitrinSablonu &&
+      onceki.urunKartiBoyutu === initialDraft.urunKartiBoyutu &&
+      onceki.vitrinTemplate === initialDraft.vitrin_template &&
+      onceki.productCardSize === initialDraft.product_card_size &&
+      onceki.sectionVisibility === initialDraft.section_visibility
+    ) {
+      return;
+    }
+    oncekiGorunumAlanlariRef.current = {
+      vitrinSablonu: initialDraft.vitrinSablonu,
+      urunKartiBoyutu: initialDraft.urunKartiBoyutu,
+      vitrinTemplate: initialDraft.vitrin_template,
+      productCardSize: initialDraft.product_card_size,
+      sectionVisibility: initialDraft.section_visibility,
+    };
+    let active = true;
+    async function syncGorunum() {
+      await Promise.resolve();
+      if (!active) return;
+      const guncelGorunum = taslaktanGorunumOku(initialDraft);
+      setCanliSablon(guncelGorunum.vitrinTemplate);
+      setCanliKartBoyutu(guncelGorunum.productCardSize);
+    }
+    void syncGorunum();
+    return () => { active = false; };
+  }, [
+    initialDraft,
+    initialDraft.vitrinSablonu,
+    initialDraft.urunKartiBoyutu,
+    initialDraft.vitrin_template,
+    initialDraft.product_card_size,
+    initialDraft.section_visibility,
+  ]);
 
   useEffect(() => {
     if (oncekiInitialDraftRef.current === initialDraft && oncekiStoreNameRef.current === store.name) {
@@ -411,18 +463,18 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
     }
   }
 
-  async function uploadGorsel(file: File, anahtar: string) {
+  async function uploadGorsel(file: File, anahtar: string): Promise<boolean> {
     if (isCreationMode) {
       if (anahtar !== "kapakGorseli") {
         setMessage("Bu aşamada yalnız kapak görseli seçilebilir.");
-        return;
+        return false;
       }
       const preview = URL.createObjectURL(file);
       setCreationCoverFile(file);
       setCreationCoverPreview(preview);
       updateLocal(anahtar, preview);
       setMessage("Kapak görseli seçildi — yayınlarken yüklenecek.");
-      return;
+      return true;
     }
     setUploading(true);
     setMessage("");
@@ -433,7 +485,9 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
       form.append("dosya", file);
       const uploadResponse = await fetch("/api/owner-upload", { method: "POST", body: form });
       const uploadBody = await uploadResponse.json();
-      if (!uploadResponse.ok) throw new Error(uploadBody?.hata ?? "Görsel yüklenemedi.");
+      if (!uploadResponse.ok || !uploadBody?.url) {
+        throw new Error(uploadBody?.hata ?? "Görsel yüklenemedi.");
+      }
       updateLocal(anahtar, uploadBody.url);
       const saveResponse = await fetch("/api/owner-draft", {
         method: "POST",
@@ -445,8 +499,10 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
       const column = (FIELD_BY_KEY.get(anahtar) ?? SYSTEM_FIELD_BY_KEY.get(anahtar))?.kolon ?? anahtar;
       sonSunucuTaslagiRef.current = { ...sonSunucuTaslagiRef.current, [column]: uploadBody.url };
       setMessage(`${FIELD_BY_KEY.get(anahtar)?.etiket ?? "Görsel"} kaydedildi.`);
+      return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Görsel yüklenemedi.");
+      return false;
     } finally {
       setUploading(false);
     }
@@ -593,9 +649,7 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
                 setCreationCoverPreview("");
                 updateLocal("kapakGorseli", url);
               }}
-              onKendiFotografiSecildi={(dosya) => {
-                void uploadGorsel(dosya, "kapakGorseli");
-              }}
+              onKendiFotografiSecildi={(dosya) => uploadGorsel(dosya, "kapakGorseli")}
               onGorunumDegisti={(detail) => {
                 setCanliSablon(detail.vitrinTemplate);
                 setCanliKartBoyutu(detail.productCardSize);

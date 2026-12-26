@@ -787,9 +787,7 @@ export default function VitrinProfileView({
                 ? "pt-[96px] lg:pt-[112px]"
                 : canliTemplate === "4"
                   ? "pt-0 mt-0"
-                  : canliTemplate === "1"
-                    ? "pt-0 mt-0 lg:pt-[84px]"
-                    : "pt-3 lg:pt-[84px]"
+                  : "pt-0 mt-0 lg:pt-[84px]"
         } ${canliTemplate === "3" ? "flex min-h-[420px] flex-col justify-end lg:min-h-[480px]" : ""}`}
       >
         {canliTemplate === "1" ? (

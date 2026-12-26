@@ -154,9 +154,16 @@ describe("vitrin görünüm şablonu ve ürün kartı boyutu normalizasyonu", ()
         section_visibility: { __vitrin_template: "2", __product_card_size: "kucuk" },
       }),
     ).toEqual({ vitrinTemplate: "4", productCardSize: "buyuk" });
+    expect(
+      readStoreAppearance({
+        vitrin_template: "1",
+        product_card_size: "kucuk",
+        section_visibility: { __vitrin_template: "4", __product_card_size: "buyuk" },
+      }),
+    ).toEqual({ vitrinTemplate: "1", productCardSize: "kucuk" });
   });
 
-  it("readStoreAppearance kolon yokken bölüm yedeğindeki değerleri okur", () => {
+  it("readStoreAppearance kolon yokken veya geçersizken bölüm yedeğindeki değerleri okur", () => {
     expect(
       readStoreAppearance({
         section_visibility: { __vitrin_template: "5", __product_card_size: "buyuk" },
@@ -168,6 +175,13 @@ describe("vitrin görünüm şablonu ve ürün kartı boyutu normalizasyonu", ()
         section_visibility: JSON.stringify({ __vitrin_template: "2" }),
       }),
     ).toEqual({ vitrinTemplate: "2", productCardSize: "kucuk" });
+    expect(
+      readStoreAppearance({
+        vitrin_template: "9",
+        product_card_size: "orta",
+        section_visibility: { __vitrin_template: "3", __product_card_size: "buyuk" },
+      }),
+    ).toEqual({ vitrinTemplate: "3", productCardSize: "buyuk" });
   });
 
   it("readStoreAppearance boş ve geçersiz satırda varsayılanlara döner", () => {
@@ -183,7 +197,7 @@ describe("vitrin görünüm şablonu ve ürün kartı boyutu normalizasyonu", ()
       readStoreAppearance({
         vitrin_template: "9",
         product_card_size: "orta",
-        section_visibility: { __vitrin_template: "3" },
+        section_visibility: { __vitrin_template: "8", __product_card_size: "dev" },
       }),
     ).toEqual({ vitrinTemplate: "1", productCardSize: "kucuk" });
   });

@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   normalizeProductCardSize,
   normalizeVitrinTemplate,
+  vitrinGorunumGuncellemesiniDinle,
   type ProductCardSize,
   type VitrinTemplateId,
 } from "@/lib/vitrinGorunumSablonu";
@@ -60,6 +61,8 @@ export function VitrinGorunumProvider({
   const guncelle = useCallback((detail: Partial<VitrinGorunumDegerleri>) => {
     setOverride((onceki) => ({ ...onceki, ...detail }));
   }, []);
+
+  useEffect(() => vitrinGorunumGuncellemesiniDinle(guncelle), [guncelle]);
 
   const value = useMemo(
     () => ({ ...degerler, guncelle }),

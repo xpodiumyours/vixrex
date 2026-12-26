@@ -9,6 +9,8 @@ import {
   kategoriKapaklariniCikar,
   normalizeProductCardSize,
   normalizeVitrinTemplate,
+  secimiKaydetVeyaGeriAl,
+  vitrinGorunumGuncellemeYayinla,
   type HazirKapak,
   type ProductCardSize,
   type VitrinTemplateId,
@@ -34,7 +36,7 @@ export interface VitrinGorunumSeciciProps {
   compact?: boolean;
   onGorunumDegisti?: (detail: VitrinGorunumDegisimi) => void;
   onKapakSecildi?: (url: string) => void;
-  onKendiFotografiSecildi?: (dosya: File) => void | Promise<void>;
+  onKendiFotografiSecildi?: (dosya: File) => Promise<boolean | void> | boolean | void;
 }
 
 const KOMPAKT_SABLON_ETIKETI: Record<VitrinTemplateId, string> = {
@@ -284,80 +286,77 @@ export default function VitrinGorunumSecici({
       : "Bağlantı kurulamadı. Tekrar dene.";
   }
 
-  async function sablonSec(id: VitrinTemplateId): Promise<void> {
-    const oncekiSablon = sablon;
-    setSablon(id);
-    gorunumContext?.guncelle({ vitrinTemplate: id });
+  function sablonUygula(hedefSablon: VitrinTemplateId): void {
+    setSablon(hedefSablon);
+    gorunumContext?.guncelle({ vitrinTemplate: hedefSablon });
+    vitrinGorunumGuncellemeYayinla({ vitrinTemplate: hedefSablon });
     onGorunumDegisti?.({
-      vitrinTemplate: id,
+      vitrinTemplate: hedefSablon,
       productCardSize: kartBoyutu,
       heroImage: seciliKapak,
     });
+  }
+
+  async function sablonSec(id: VitrinTemplateId): Promise<void> {
+    const oncekiSablon = sablon;
+    sablonUygula(id);
     if (olusturmaModu) {
       setDurumMesaji("Şablon seçildi, vitrin oluşurken uygulanacak.");
       return;
     }
     setKaydediliyor(true);
     setDurumMesaji("Kaydediliyor…");
-    try {
-      await gorunumuKaydet("vitrin_template", id);
-      setDurumMesaji("Kaydedildi.");
-    } catch (error) {
-      setSablon(oncekiSablon);
-      gorunumContext?.guncelle({ vitrinTemplate: oncekiSablon });
-      onGorunumDegisti?.({
-        vitrinTemplate: oncekiSablon,
-        productCardSize: kartBoyutu,
-        heroImage: seciliKapak,
-      });
-      setDurumMesaji(`Kaydedilemedi: ${hataMetni(error)}`);
-    } finally {
-      setKaydediliyor(false);
-    }
+    const sonuc = await secimiKaydetVeyaGeriAl(
+      () => gorunumuKaydet("vitrin_template", id),
+      () => sablonUygula(oncekiSablon),
+    );
+    setKaydediliyor(false);
+    setDurumMesaji(sonuc.kaydedildi ? "Kaydedildi." : `Kaydedilemedi: ${sonuc.hata}`);
+  }
+
+  function kartBoyutuUygula(hedefBoyut: ProductCardSize): void {
+    setKartBoyutu(hedefBoyut);
+    gorunumContext?.guncelle({ productCardSize: hedefBoyut });
+    vitrinGorunumGuncellemeYayinla({ productCardSize: hedefBoyut });
+    onGorunumDegisti?.({
+      vitrinTemplate: sablon,
+      productCardSize: hedefBoyut,
+      heroImage: seciliKapak,
+    });
   }
 
   async function kartBoyutuSec(id: ProductCardSize): Promise<void> {
     const oncekiKartBoyutu = kartBoyutu;
-    setKartBoyutu(id);
-    gorunumContext?.guncelle({ productCardSize: id });
-    onGorunumDegisti?.({
-      vitrinTemplate: sablon,
-      productCardSize: id,
-      heroImage: seciliKapak,
-    });
+    kartBoyutuUygula(id);
     if (olusturmaModu) {
       setDurumMesaji("Kart boyutu seçildi, vitrin oluşurken uygulanacak.");
       return;
     }
     setKaydediliyor(true);
     setDurumMesaji("Kaydediliyor…");
-    try {
-      await gorunumuKaydet("product_card_size", id);
-      setDurumMesaji("Kaydedildi.");
-    } catch (error) {
-      setKartBoyutu(oncekiKartBoyutu);
-      gorunumContext?.guncelle({ productCardSize: oncekiKartBoyutu });
-      onGorunumDegisti?.({
-        vitrinTemplate: sablon,
-        productCardSize: oncekiKartBoyutu,
-        heroImage: seciliKapak,
-      });
-      setDurumMesaji(`Kaydedilemedi: ${hataMetni(error)}`);
-    } finally {
-      setKaydediliyor(false);
-    }
+    const sonuc = await secimiKaydetVeyaGeriAl(
+      () => gorunumuKaydet("product_card_size", id),
+      () => kartBoyutuUygula(oncekiKartBoyutu),
+    );
+    setKaydediliyor(false);
+    setDurumMesaji(sonuc.kaydedildi ? "Kaydedildi." : `Kaydedilemedi: ${sonuc.hata}`);
+  }
+
+  function kapakUygula(hedefKapak: string): void {
+    setSeciliKapak(hedefKapak);
+    gorunumContext?.guncelle({ heroImage: hedefKapak });
+    vitrinGorunumGuncellemeYayinla({ heroImage: hedefKapak });
+    onKapakSecildi?.(hedefKapak);
+    onGorunumDegisti?.({
+      vitrinTemplate: sablon,
+      productCardSize: kartBoyutu,
+      heroImage: hedefKapak,
+    });
   }
 
   async function kapakSec(url: string): Promise<void> {
     const oncekiKapak = seciliKapak;
-    setSeciliKapak(url);
-    gorunumContext?.guncelle({ heroImage: url });
-    onKapakSecildi?.(url);
-    onGorunumDegisti?.({
-      vitrinTemplate: sablon,
-      productCardSize: kartBoyutu,
-      heroImage: url,
-    });
+    kapakUygula(url);
     if (olusturmaModu) {
       setDurumMesaji("Kapak seçildi.");
       if (compact) setKapakAcik(false);
@@ -365,29 +364,31 @@ export default function VitrinGorunumSecici({
     }
     setKaydediliyor(true);
     setDurumMesaji("Kaydediliyor…");
-    try {
-      await kapagiKaydet(url);
+    const sonuc = await secimiKaydetVeyaGeriAl(
+      () => kapagiKaydet(url),
+      () => kapakUygula(oncekiKapak),
+    );
+    setKaydediliyor(false);
+    if (sonuc.kaydedildi) {
       setDurumMesaji("Kaydedildi.");
       if (compact) setKapakAcik(false);
-    } catch (error) {
-      setSeciliKapak(oncekiKapak);
-      gorunumContext?.guncelle({ heroImage: oncekiKapak });
-      onKapakSecildi?.(oncekiKapak);
-      onGorunumDegisti?.({
-        vitrinTemplate: sablon,
-        productCardSize: kartBoyutu,
-        heroImage: oncekiKapak,
-      });
-      setDurumMesaji(`Kaydedilemedi: ${hataMetni(error)}`);
-    } finally {
-      setKaydediliyor(false);
+    } else {
+      setDurumMesaji(`Kaydedilemedi: ${sonuc.hata}`);
     }
   }
 
   async function fotografSec(dosya: File): Promise<void> {
     if (onKendiFotografiSecildi) {
-      await onKendiFotografiSecildi(dosya);
-      setDurumMesaji("Fotoğrafın seçildi.");
+      try {
+        const sonuc = await onKendiFotografiSecildi(dosya);
+        if (sonuc === false) {
+          setDurumMesaji("");
+          return;
+        }
+        setDurumMesaji("Fotoğrafın seçildi.");
+      } catch (error) {
+        setDurumMesaji(hataMetni(error));
+      }
       return;
     }
     setKaydediliyor(true);
@@ -688,9 +689,9 @@ export default function VitrinGorunumSecici({
       </div>
 
       <div className="mt-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold">Kapak Görseli</h3>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               aria-expanded={kapakAcik}

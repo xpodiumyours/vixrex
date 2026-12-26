@@ -396,9 +396,9 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     resetHarness("passthrough");
     const beklenen: Record<string, { olmali: string[]; olmamali: string[] }> = {
       "1": { olmali: ["pt-0", "mt-0", "lg:pt-[84px]"], olmamali: ["pt-[84px]", "pt-[96px]", "pt-3"] },
-      "2": { olmali: ["pt-3", "lg:pt-[84px]"], olmamali: ["pt-[84px]", "pt-[96px]"] },
+      "2": { olmali: ["pt-0", "mt-0", "lg:pt-[84px]"], olmamali: ["pt-[84px]", "pt-[96px]", "pt-3"] },
       "4": { olmali: ["pt-0", "mt-0"], olmamali: ["pt-[84px]", "pt-[96px]", "pt-3", "lg:pt-[84px]", "lg:pt-[112px]"] },
-      "5": { olmali: ["pt-3", "lg:pt-[84px]"], olmamali: ["pt-[84px]", "pt-[96px]"] },
+      "5": { olmali: ["pt-0", "mt-0", "lg:pt-[84px]"], olmamali: ["pt-[84px]", "pt-[96px]", "pt-3"] },
     };
     for (const [template, kural] of Object.entries(beklenen)) {
       const html = renderToStaticMarkup(

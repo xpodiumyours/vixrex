@@ -102,10 +102,6 @@ function bolumGorunumNesnesi(
   return null;
 }
 
-function degerVarMi(ham: unknown): boolean {
-  return ham !== null && ham !== undefined && !(typeof ham === "string" && ham.trim() === "");
-}
-
 function gecerliSablon(ham: unknown): VitrinTemplateId | null {
   const metin =
     typeof ham === "number"
@@ -126,36 +122,14 @@ export function readStoreAppearance(
   row: StoreAppearanceRow | null | undefined,
 ): StoreAppearance {
   const bolum = bolumGorunumNesnesi(row);
-  const hamSablon = row?.vitrin_template;
-  const yedekSablon = gecerliSablon(bolum?.__vitrin_template);
-  let vitrinTemplate: VitrinTemplateId;
-  if (degerVarMi(hamSablon)) {
-    const gecerli = gecerliSablon(hamSablon);
-    if (!gecerli) {
-      vitrinTemplate = "1";
-    } else if (gecerli !== "1") {
-      vitrinTemplate = gecerli;
-    } else {
-      vitrinTemplate = yedekSablon && yedekSablon !== "1" ? yedekSablon : "1";
-    }
-  } else {
-    vitrinTemplate = yedekSablon ?? "1";
-  }
-  const hamBoyut = row?.product_card_size;
-  const yedekBoyut = gecerliKartBoyutu(bolum?.__product_card_size);
-  let productCardSize: ProductCardSize;
-  if (degerVarMi(hamBoyut)) {
-    const gecerli = gecerliKartBoyutu(hamBoyut);
-    if (!gecerli) {
-      productCardSize = "kucuk";
-    } else if (gecerli !== "kucuk") {
-      productCardSize = gecerli;
-    } else {
-      productCardSize = yedekBoyut && yedekBoyut !== "kucuk" ? yedekBoyut : "kucuk";
-    }
-  } else {
-    productCardSize = yedekBoyut ?? "kucuk";
-  }
+  const vitrinTemplate =
+    gecerliSablon(row?.vitrin_template) ??
+    gecerliSablon(bolum?.__vitrin_template) ??
+    "1";
+  const productCardSize =
+    gecerliKartBoyutu(row?.product_card_size) ??
+    gecerliKartBoyutu(bolum?.__product_card_size) ??
+    "kucuk";
   return { vitrinTemplate, productCardSize };
 }
 
