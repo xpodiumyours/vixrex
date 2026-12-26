@@ -498,9 +498,9 @@ export default function VitrinProfileView({
             : "w-full max-w-2xl"
         }
       >
-        {(heroBadge?.trim() || showOpenBadge || isBusinessVerified || ownerMode) && (
+        {(ownerMode || showOpenBadge || isBusinessVerified) && (
           <div className={`mb-3 flex flex-wrap items-center gap-2 ${merkez ? "justify-center" : ""}`}>
-            {heroBadge?.trim() ? (
+            {ownerMode && heroBadge?.trim() ? (
               <div
                 {...editableProps("heroRozet", ownerMode)}
                 className="inline-flex items-center gap-2 bg-blue-500/12 border border-blue-500/25 text-blue-400 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider"
