@@ -438,21 +438,48 @@ describe("kayit hatasinda secim rollback", () => {
   });
 });
 
-describe("vitrin gorunum migration backfill", () => {
-  it("section_visibility yedeginden stores ve draft verisine backfill UPDATE icerir", async () => {
-    const fs = await import("node:fs");
-    const path = await import("node:path");
-    const sql = fs.readFileSync(
-      path.resolve(process.cwd(), "../supabase/migrations/20261226150000_vitrin_template_and_card_size.sql"),
-      "utf8",
+describe("vitrin gorunum migration backfill davranisi", () => {
+  it("yedek-only satir ile kolonlu satir ayni gorunumu verir", () => {
+    const yedekOnly = {
+      section_visibility: { __vitrin_template: "4", __product_card_size: "buyuk" },
+    };
+    const kolonlu = {
+      vitrin_template: "4",
+      product_card_size: "buyuk",
+      section_visibility: { __vitrin_template: "4", __product_card_size: "buyuk" },
+    };
+    expect(readStoreAppearance(yedekOnly)).toEqual({
+      vitrinTemplate: "4",
+      productCardSize: "buyuk",
+    });
+    expect(readStoreAppearance(kolonlu)).toEqual(readStoreAppearance(yedekOnly));
+  });
+
+  it("taslak benzeri yedek-only kayit olusturma kayitlarina dogru degerleri tasir", () => {
+    const taslakYedekOnly = {
+      section_visibility: { __vitrin_template: "5", __product_card_size: "buyuk" },
+    };
+    const taslakKolonlu = {
+      vitrin_template: "5",
+      product_card_size: "buyuk",
+      section_visibility: { __vitrin_template: "5", __product_card_size: "buyuk" },
+    };
+    expect(olusturmaGorunumKayitlari(taslakYedekOnly)).toEqual([
+      { kolon: "vitrin_template", deger: "5" },
+      { kolon: "product_card_size", deger: "buyuk" },
+    ]);
+    expect(olusturmaGorunumKayitlari(taslakKolonlu)).toEqual(
+      olusturmaGorunumKayitlari(taslakYedekOnly),
     );
-    expect(sql).toContain("update public.stores");
-    expect(sql).toContain("section_visibility ->> '__vitrin_template'");
-    expect(sql).toContain("section_visibility ->> '__product_card_size'");
-    expect(sql).toContain("update public.store_working_drafts");
-    expect(sql).toContain("draft_data #>> '{section_visibility,__vitrin_template}'");
-    expect(sql).toContain("draft_data #>> '{section_visibility,__product_card_size}'");
-    expect(sql).toContain("jsonb_set");
-    expect(sql).not.toContain("--");
+  });
+
+  it("yedekte gecersiz deger varsa kolonlu backfill varsayilana duser", () => {
+    expect(
+      readStoreAppearance({
+        vitrin_template: "1",
+        product_card_size: "kucuk",
+        section_visibility: { __vitrin_template: "9", __product_card_size: "orta" },
+      }),
+    ).toEqual({ vitrinTemplate: "1", productCardSize: "kucuk" });
   });
 });

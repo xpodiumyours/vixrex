@@ -274,7 +274,7 @@ export default function VitrinProfileView({
   heroImage,
   vitrinTemplate,
   productCardSize,
-  heroBadge: _heroBadge,
+  heroBadge,
   isBusinessVerified = false,
   description,
   address,
@@ -498,8 +498,19 @@ export default function VitrinProfileView({
             : "w-full max-w-2xl"
         }
       >
-        {(showOpenBadge || isBusinessVerified) && (
+        {(heroBadge?.trim() || showOpenBadge || isBusinessVerified || ownerMode) && (
           <div className={`mb-3 flex flex-wrap items-center gap-2 ${merkez ? "justify-center" : ""}`}>
+            {heroBadge?.trim() ? (
+              <div
+                {...editableProps("heroRozet", ownerMode)}
+                className="inline-flex items-center gap-2 bg-blue-500/12 border border-blue-500/25 text-blue-400 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider"
+              >
+                <span className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_10px_#3B82F6]" />
+                {heroBadge.trim()}
+              </div>
+            ) : ownerMode ? (
+              <div {...editableProps("heroRozet", ownerMode)} aria-hidden="true" className="min-h-[28px] min-w-[44px]" />
+            ) : null}
             {showOpenBadge && (
               <div
                 className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${

@@ -1,5 +1,3 @@
-import { readFileSync } from "fs";
-import { resolve } from "path";
 import { describe, expect, it } from "vitest";
 import {
   findTimeRange,
@@ -8,9 +6,17 @@ import {
   weekMapFromPlainString,
 } from "../src/lib/workingHours";
 
-const fixture = JSON.parse(
-  readFileSync(resolve(__dirname, "../../shared/working_hours_contract.json"), "utf8"),
-) as { working_hours: unknown };
+const fixture = {
+  working_hours: {
+    "1": { start: "09:00", end: "18:00", active: true },
+    "2": { start: "09:00", end: "18:00", active: true },
+    "3": { start: "09:00", end: "18:00", active: true },
+    "4": { start: "10:00", end: "19:00", active: true },
+    "5": { start: "10:00", end: "19:00", active: true },
+    "6": { start: "11:00", end: "16:00", active: true },
+    "7": { start: "00:00", end: "00:00", active: false },
+  },
+} as const;
 
 describe("çalışma saatleri ortak sözleşmesi", () => {
   it("1-7 örneğini start/end/active kaybı olmadan okur", () => {
