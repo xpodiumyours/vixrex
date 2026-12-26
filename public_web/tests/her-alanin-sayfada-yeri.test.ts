@@ -194,3 +194,15 @@ describe("Aymira Tuhafiye — işletme türü varken kategori dayatılmaz", () =
     expect(html).not.toContain('data-vixrex-editable="kategori"');
   });
 });
+
+describe("hero rozeti — ilce tekrari gizlenir, ozel rozet gosterilir", () => {
+  it("ilce iceren heroBadge musteri gorunumunde gizlenir", () => {
+    const html = ciz({ heroBadge: "Kadıköy'ün butiği", districtName: "Kadıköy" });
+    expect(html).not.toContain("Kadıköy'ün butiği");
+  });
+
+  it("ozel heroBadge musteri gorunumunde gosterilir", () => {
+    const html = ciz({ heroBadge: "25 Yillik Usta", districtName: "Kadıköy" });
+    expect(html).toContain("25 Yillik Usta");
+  });
+});

@@ -622,15 +622,52 @@ describe("kategori satiri tekillestirme ve hero rozeti", () => {
     expect(html).not.toContain("Kozmetik ve Ki?isel Bak?m ? Kozmetik");
   });
 
-  it("hero rozeti musteride gosterilmez", () => {
-    const html = heroHtml(
+  it("ilce iceren heroBadge musteri gorunumunde gizlenir, sahip gorunumunde erisilebilir kalir", () => {
+    const musteriHtml = heroHtml(
       renderToStaticMarkup(
         createElement(
           VitrinProfileView,
-          temelProps({ heroBadge: "SARIYER MERKEZ CILT BAKIM MAGAZASI" }),
+          temelProps({ heroBadge: "ÇEKMEKÖY YEREL TUHAFİYE VİTRİNİ" }),
         ),
       ),
     );
-    expect(html).not.toContain("SARIYER MERKEZ CILT BAKIM MAGAZASI");
+    expect(musteriHtml).not.toContain("ÇEKMEKÖY YEREL TUHAFİYE VİTRİNİ");
+
+    const sahipHtml = heroHtml(
+      renderToStaticMarkup(
+        createElement(
+          VitrinProfileView,
+          temelProps({
+            heroBadge: "ÇEKMEKÖY YEREL TUHAFİYE VİTRİNİ",
+            ownerMode: true,
+          }),
+        ),
+      ),
+    );
+    expect(sahipHtml).toContain("ÇEKMEKÖY YEREL TUHAFİYE VİTRİNİ");
+    expect(sahipHtml).toContain('data-vixrex-editable="heroRozet"');
+  });
+
+  it("ozel heroBadge hem musteri hem sahip gorunumunde gosterilir", () => {
+    const musteriHtml = heroHtml(
+      renderToStaticMarkup(
+        createElement(
+          VitrinProfileView,
+          temelProps({ heroBadge: "25 Yıllık Usta" }),
+        ),
+      ),
+    );
+    expect(musteriHtml).toContain("25 Yıllık Usta");
+
+    const sahipHtml = heroHtml(
+      renderToStaticMarkup(
+        createElement(
+          VitrinProfileView,
+          temelProps({ heroBadge: "25 Yıllık Usta", ownerMode: true }),
+        ),
+      ),
+    );
+    expect(sahipHtml).toContain("25 Yıllık Usta");
+    expect(sahipHtml).toContain('data-vixrex-editable="heroRozet"');
   });
 });

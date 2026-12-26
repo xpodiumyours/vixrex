@@ -349,6 +349,16 @@ export default function VitrinProfileView({
     .replace(/\s+/g, " ")
     .trim();
   const yerelIlceSlug = districtName?.trim() ? turkceSeoSlug(districtName) : "";
+  const heroRozetMetni = String(heroBadge || "").trim();
+  const ilceDegeri = String(districtName || "").trim();
+  const heroRozetTekrar =
+    Boolean(heroRozetMetni) &&
+    ilceDegeri.length >= 2 &&
+    heroRozetMetni.toLocaleLowerCase("tr-TR").includes(
+      ilceDegeri.toLocaleLowerCase("tr-TR"),
+    );
+  const heroRozetGoster = Boolean(heroRozetMetni) && !heroRozetTekrar;
+  const heroRozetGorun = Boolean(heroRozetMetni) && (ownerMode || heroRozetGoster);
   const kategoriMetni = String(kategori || "").trim();
   const businessTypeMetni = String(businessType || "").trim();
   const kategoriNorm = kategoriMetni.toLocaleLowerCase("tr-TR");
@@ -498,15 +508,15 @@ export default function VitrinProfileView({
             : "w-full max-w-2xl"
         }
       >
-        {(ownerMode || showOpenBadge || isBusinessVerified) && (
+        {(ownerMode || showOpenBadge || isBusinessVerified || heroRozetGoster) && (
           <div className={`mb-3 flex flex-wrap items-center gap-2 ${merkez ? "justify-center" : ""}`}>
-            {ownerMode && heroBadge?.trim() ? (
+            {heroRozetGorun ? (
               <div
                 {...editableProps("heroRozet", ownerMode)}
                 className="inline-flex items-center gap-2 bg-blue-500/12 border border-blue-500/25 text-blue-400 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider"
               >
                 <span className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_10px_#3B82F6]" />
-                {heroBadge.trim()}
+                {heroRozetMetni}
               </div>
             ) : ownerMode ? (
               <div {...editableProps("heroRozet", ownerMode)} aria-hidden="true" className="min-h-[28px] min-w-[44px]" />
