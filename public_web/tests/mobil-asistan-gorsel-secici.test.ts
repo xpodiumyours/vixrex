@@ -247,7 +247,7 @@ describe("mobil asistan hazır görsel seçici davranışı", () => {
         hazirGorseller: [],
       }),
     );
-    expect(taslakHtml).not.toContain("Hazır görsellerden seç");
+    expect(taslakHtml).toContain("Hazır görsellerden seç");
     expect(taslakHtml).toContain("Cihazından Fotoğraf Yükle");
 
     for (const anahtar of ["kapakGorseli", "hakkindaGorsel"] as const) {
@@ -283,25 +283,69 @@ describe("mobil asistan hazır görsel seçici davranışı", () => {
     expect(logoHtml).not.toContain("aspect-[16/10]");
   });
 
-  it("yayınlanmamış kurulumda kategori görseli getirmez ve kendi fotoğraf yüklemesini korur", async () => {
-    const fetcher = vi.fn();
+  it("yayınlanmamış kurulumda da kategori görseli getirir", async () => {
+    const fetcher = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ images: { cover: ORNEK_GORSELLER } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    ) as unknown as typeof fetch;
     const mesajEkle = vi.fn();
+    let paket: { alanAnahtari: string; liste: HazirGorsel[] } | null = null;
     await hazirGorselleriYukle({
       durum: { istekNo: 0, abortController: null },
       seciliAlan: FIELD_BY_KEY.get("kapakGorseli") ?? null,
       mevcutHazirGorseller: [],
       yerelTaslak: { kategori: "Giyim" },
       mesajEkle,
-      setHazirGorselPaketi: vi.fn(),
+      setHazirGorselPaketi: (yeni) => {
+        paket = yeni;
+      },
       setHazirYuklenenAlan: vi.fn(),
-      fetcher: fetcher as unknown as typeof fetch,
+      fetcher,
       isPublished: false,
     });
-    expect(fetcher).not.toHaveBeenCalled();
-    expect(mesajEkle).toHaveBeenCalledWith(
-      "asistan",
-      "Yayın kurulumu sırasında yalnız cihazından kendi kapak fotoğrafını yükleyebilirsin.",
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const istenenUrl = String(
+      (fetcher as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[0] ?? "",
     );
+    expect(istenenUrl).toContain("category=");
+    expect(istenenUrl).not.toContain("category=diger");
+    expect(paket).toEqual({ alanAnahtari: "kapakGorseli", liste: ORNEK_GORSELLER });
+    expect(mesajEkle).not.toHaveBeenCalled();
+  });
+
+  it("tüm sektör kapakları istendiğinde açık galeri kapanmaz, category=diger istenir", async () => {
+    const digerListe: HazirGorsel[] = [
+      { image_url: "https://cdn.vixrex.com/diger-1.webp", title: "Diğer Sektör" },
+    ];
+    const fetcher = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ images: { cover: digerListe } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    ) as unknown as typeof fetch;
+    let paket: { alanAnahtari: string; liste: HazirGorsel[] } | null = null;
+    await hazirGorselleriYukle({
+      durum: { istekNo: 0, abortController: null },
+      seciliAlan: FIELD_BY_KEY.get("kapakGorseli") ?? null,
+      mevcutHazirGorseller: ORNEK_GORSELLER,
+      yerelTaslak: { kategori: "Giyim" },
+      mesajEkle: vi.fn(),
+      setHazirGorselPaketi: (yeni) => {
+        paket = yeni;
+      },
+      setHazirYuklenenAlan: vi.fn(),
+      fetcher,
+      tumSektorKapaklari: true,
+    });
+    const istenenUrl = String(
+      (fetcher as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[0] ?? "",
+    );
+    expect(istenenUrl).toContain("category=diger");
+    expect(paket).toEqual({ alanAnahtari: "kapakGorseli", liste: digerListe });
   });
 
   it("istek yoldayken hazirGorselleriIptalEt çağrılırsa gecikmeli fetch çözülse bile galeri tekrar açılmaz", async () => {

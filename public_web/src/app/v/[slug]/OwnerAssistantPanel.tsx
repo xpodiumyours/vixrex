@@ -1419,6 +1419,7 @@ export default function OwnerAssistantPanel({
                 setGiris={setGiris}
                 gorselYukle={actions.gorselYukle}
                 hazirGorselleriAc={actions.hazirGorselleriAc}
+                tumSektorKapaklariniAc={actions.tumSektorKapaklariniAc}
                 hazirGorselSec={actions.hazirGorselSec}
                 hazirGorselleriKapat={actions.hazirGorselleriKapat}
                 gonder={async () => {

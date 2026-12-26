@@ -5,6 +5,7 @@ interface Props {
   hazirYukleniyor: boolean;
   kaydediliyor: boolean;
   hazirGorselleriAc: () => Promise<void>;
+  tumSektorKapaklariniAc?: () => Promise<void>;
   hazirGorselSec: (url: string) => Promise<void>;
   alanAnahtari?: string;
   hazirGorselleriKapat?: () => void;
@@ -15,6 +16,7 @@ export function ImagePickerPanel({
   hazirYukleniyor,
   kaydediliyor,
   hazirGorselleriAc,
+  tumSektorKapaklariniAc,
   hazirGorselSec,
   alanAnahtari,
   hazirGorselleriKapat,
@@ -41,6 +43,16 @@ export function ImagePickerPanel({
             <span className="text-xs font-semibold text-[#D9E7FF]">
               🖼️ Hazır görsellerden seç ({hazirGorseller.length})
             </span>
+            {tumSektorKapaklariniAc ? (
+              <button
+                type="button"
+                onClick={() => void tumSektorKapaklariniAc()}
+                disabled={kaydediliyor || hazirYukleniyor}
+                className="rounded-md border border-[#294D88]/60 bg-[#0B1730] px-2 py-0.5 text-[11px] font-semibold text-[#A9BBDA] transition hover:border-[#147DFF] hover:text-[#F7FBFF] disabled:opacity-50"
+              >
+                Tüm sektör kapakları
+              </button>
+            ) : null}
             <button
               type="button"
               aria-label="Hazır görselleri kapat"

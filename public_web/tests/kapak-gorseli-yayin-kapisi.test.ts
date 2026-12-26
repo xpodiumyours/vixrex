@@ -236,7 +236,7 @@ describe("kapak görseli yayın kapısı ve ortak şema davranışı", () => {
     expect(body.hata).toBe("Yayınlamak için vitrine bir kapak görseli ekle.");
   });
 
-  it("FieldInputArea kapakGorseli seçiliyken yalnız gerçek fotoğraf yüklemesini gösterir", () => {
+  it("FieldInputArea kapakGorseli seçiliyken yayınlanmamış mağazada da gerçek fotoğraf yüklemesi ve hazır görselleri gösterir", () => {
     const gorselYukle = vi.fn(async () => {});
     const hazirGorselleriAc = vi.fn(async () => {});
     const baseProps = {
@@ -264,7 +264,7 @@ describe("kapak görseli yayın kapısı ve ortak şema davranışı", () => {
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain('aria-label="Gönder"');
     expect(html).toContain("📷 Cihazından Fotoğraf Yükle");
-    expect(html).not.toContain("Hazır görsellerden seç");
+    expect(html).toContain("Hazır görsellerden seç");
     expect(html).toContain('data-testid="ek-eleman"');
 
     const yukleniyorHtml = renderToStaticMarkup(

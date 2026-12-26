@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { OWNER_SESSION_COOKIE, verifyOwnerSession } from "@/lib/ownerSession";
+import { renewOwnerSessionFromGuestDevice, setOwnerSessionCookie } from "@/lib/guestDeviceSession";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { broadcastTaslakGuncellendi } from "@/lib/workingDraftBroadcast";
 /**
@@ -27,7 +28,20 @@ const ALLOWED_COLUMNS = new Set([
   "gallery_items",
   "marketplace_links",
   "section_visibility",
+  "vitrin_template",
+  "product_card_size",
 ]);
+
+const VITRIN_TEMPLATE_VALUES = new Set(["1", "2", "3", "4", "5"]);
+const PRODUCT_CARD_SIZE_VALUES = new Set(["kucuk", "buyuk"]);
+
+function isUnknownFieldError(error: { code?: string; message: string }): boolean {
+  return (
+    error.code === "42703" ||
+    error.message.includes("UNKNOWN_FIELD") ||
+    error.message.includes("42703")
+  );
+}
 
 export async function POST(request: NextRequest) {
   let govde: Record<string, unknown>;
@@ -55,10 +69,35 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Oturum doğrulaması
+  if (kolon === "vitrin_template" && !(typeof deger === "string" && VITRIN_TEMPLATE_VALUES.has(deger))) {
+    return NextResponse.json(
+      { hata: "Geçersiz vitrin şablonu." },
+      { status: 400 }
+    );
+  }
+
+  if (
+    kolon === "product_card_size" &&
+    !(typeof deger === "string" && PRODUCT_CARD_SIZE_VALUES.has(deger))
+  ) {
+    return NextResponse.json(
+      { hata: "Geçersiz ürün kartı boyutu." },
+      { status: 400 }
+    );
+  }
+
   const cookieStore = await cookies();
   const ownerSessionCookie = cookieStore.get(OWNER_SESSION_COOKIE)?.value;
-  const ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
+  let ownerSession = verifyOwnerSession(ownerSessionCookie, slug);
+  let yeniOturumCerez: string | undefined;
+
+  if (!ownerSession) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+    }
+  }
 
   if (!ownerSession) {
     return NextResponse.json(
@@ -68,7 +107,12 @@ export async function POST(request: NextRequest) {
   }
 
   // Değer JSONB olmalı
-  if (deger !== null && typeof deger !== "object") {
+  if (
+    kolon !== "vitrin_template" &&
+    kolon !== "product_card_size" &&
+    deger !== null &&
+    typeof deger !== "object"
+  ) {
     return NextResponse.json(
       { hata: "Geçersiz veri formatı." },
       { status: 400 }
@@ -77,11 +121,66 @@ export async function POST(request: NextRequest) {
 
   const admin = getSupabaseAdmin();
 
-  const { error } = await admin.rpc("update_working_draft_field", {
+  let { error } = await admin.rpc("update_working_draft_field", {
     p_session_token: ownerSession.sessionToken,
     p_key: kolon,
     p_value: deger ?? null,
   });
+
+  if (error?.message === "INVALID_SESSION_TOKEN" && !yeniOturumCerez) {
+    const yenilenen = await renewOwnerSessionFromGuestDevice(cookieStore, slug);
+    if (yenilenen) {
+      ownerSession = yenilenen.session;
+      yeniOturumCerez = yenilenen.yeniCerez;
+      const yeniden = await admin.rpc("update_working_draft_field", {
+        p_session_token: ownerSession.sessionToken,
+        p_key: kolon,
+        p_value: deger ?? null,
+      });
+      error = yeniden.error;
+    }
+  }
+
+  if (error?.message === "WORKING_DRAFT_NOT_FOUND") {
+    await admin.rpc("get_working_draft_for_session", {
+      p_session_token: ownerSession.sessionToken,
+    });
+    const yeniden = await admin.rpc("update_working_draft_field", {
+      p_session_token: ownerSession.sessionToken,
+      p_key: kolon,
+      p_value: deger ?? null,
+    });
+    error = yeniden.error;
+  }
+
+  let yedekYazildi = false;
+  const gorunumKolonuMu = kolon === "vitrin_template" || kolon === "product_card_size";
+  if (error && gorunumKolonuMu && isUnknownFieldError(error)) {
+    const { data: taslakData, error: taslakHatasi } = await admin.rpc(
+      "get_working_draft_for_session",
+      { p_session_token: ownerSession.sessionToken }
+    );
+    if (!taslakHatasi && taslakData) {
+      const taslakSatiri = (Array.isArray(taslakData) ? taslakData[0] : taslakData) as {
+        draft_data?: Record<string, unknown>;
+      };
+      const mevcutGorunum =
+        taslakSatiri?.draft_data?.section_visibility &&
+        typeof taslakSatiri.draft_data.section_visibility === "object" &&
+        !Array.isArray(taslakSatiri.draft_data.section_visibility)
+          ? { ...(taslakSatiri.draft_data.section_visibility as Record<string, unknown>) }
+          : {};
+      mevcutGorunum[kolon === "vitrin_template" ? "__vitrin_template" : "__product_card_size"] =
+        deger;
+      const { error: yedekHata } = await admin.rpc("update_working_draft_field", {
+        p_session_token: ownerSession.sessionToken,
+        p_key: "section_visibility",
+        p_value: mevcutGorunum,
+      });
+      error = yedekHata;
+      if (!yedekHata) yedekYazildi = true;
+    }
+  }
 
   if (error) {
     console.error("[owner-structured-field] update failed:", error.message);
@@ -93,7 +192,36 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ hata: metin }, { status: durum });
   }
 
+  if (gorunumKolonuMu && !error && !yedekYazildi) {
+    const { data: taslakData } = await admin.rpc("get_working_draft_for_session", {
+      p_session_token: ownerSession.sessionToken,
+    });
+    if (taslakData) {
+      const taslakSatiri = (Array.isArray(taslakData) ? taslakData[0] : taslakData) as {
+        draft_data?: Record<string, unknown>;
+      };
+      const mevcutGorunum =
+        taslakSatiri?.draft_data?.section_visibility &&
+        typeof taslakSatiri.draft_data.section_visibility === "object" &&
+        !Array.isArray(taslakSatiri.draft_data.section_visibility)
+          ? { ...(taslakSatiri.draft_data.section_visibility as Record<string, unknown>) }
+          : {};
+      const yedekAnahtar = kolon === "vitrin_template" ? "__vitrin_template" : "__product_card_size";
+      const mevcutYedek = mevcutGorunum[yedekAnahtar];
+      if (mevcutYedek !== deger) {
+        mevcutGorunum[yedekAnahtar] = deger;
+        await admin.rpc("update_working_draft_field", {
+          p_session_token: ownerSession.sessionToken,
+          p_key: "section_visibility",
+          p_value: mevcutGorunum,
+        });
+      }
+    }
+  }
+
   broadcastTaslakGuncellendi(slug, clientId);
 
-  return NextResponse.json({ tamam: true, kolon });
+  const response = NextResponse.json({ tamam: true, kolon });
+  if (yeniOturumCerez) setOwnerSessionCookie(response, yeniOturumCerez);
+  return response;
 }

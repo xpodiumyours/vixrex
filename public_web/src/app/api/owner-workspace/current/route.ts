@@ -128,12 +128,23 @@ export async function GET() {
 
   let store: Record<string, unknown>;
   try {
-    const { data, error } = await getSupabaseAdmin()
+    let storeResult = await getSupabaseAdmin()
       .from("stores")
-      .select("id, slug, name, is_published, kategori, business_type, updated_at, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, fatura_kanit, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
+      .select("id, slug, name, is_published, kategori, business_type, updated_at, section_visibility, shelf_image_url, vitrin_template, product_card_size, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, fatura_kanit, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
       .eq("id", storeId)
       .eq("slug", slug)
       .maybeSingle();
+
+    if (storeResult.error?.code === "42703") {
+      storeResult = await getSupabaseAdmin()
+        .from("stores")
+        .select("id, slug, name, is_published, kategori, business_type, updated_at, section_visibility, shelf_image_url, products(id, slug, name, description, price_text, price_amount, currency, image_urls, category_id, stock_status, stock_quantity, brand, barcode, metadata, variants, old_price_amount, badge_tag, fulfillment_region, is_visible, source_type, fatura_kanit, product_categories(name, product_template_key)), product_categories(id, name, product_template_key)")
+        .eq("id", storeId)
+        .eq("slug", slug)
+        .maybeSingle();
+    }
+
+    const { data, error } = storeResult;
 
     if (error) throw new Error("WORKSPACE_UNAVAILABLE");
     if (!data) {
@@ -168,6 +179,16 @@ export async function GET() {
           typeof store.business_type === "string" ? store.business_type : null,
         updated_at:
           typeof store.updated_at === "string" ? store.updated_at : null,
+        section_visibility:
+          store.section_visibility && typeof store.section_visibility === "object"
+            ? store.section_visibility
+            : null,
+        shelf_image_url:
+          typeof store.shelf_image_url === "string" ? store.shelf_image_url : null,
+        vitrin_template:
+          typeof store.vitrin_template === "string" ? store.vitrin_template : null,
+        product_card_size:
+          typeof store.product_card_size === "string" ? store.product_card_size : null,
         products,
         product_categories: categories,
       },

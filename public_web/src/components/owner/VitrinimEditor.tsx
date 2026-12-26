@@ -18,6 +18,12 @@ import type { OwnerProduct, OwnerProductCategory } from "./OwnerProductManager";
 import { AboutEditor } from "@/app/v/[slug]/components/AboutEditor";
 import { FaqEditor } from "@/app/v/[slug]/components/FaqEditor";
 import { GalleryEditor } from "@/app/v/[slug]/components/GalleryEditor";
+import VitrinGorunumSecici from "@/components/owner/VitrinGorunumSecici";
+import {
+  readStoreAppearance,
+  type ProductCardSize,
+  type VitrinTemplateId,
+} from "@/lib/vitrinGorunumSablonu";
 
 type Draft = Record<string, unknown>;
 
@@ -145,6 +151,9 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
   const [vitrinYenileniyor, setVitrinYenileniyor] = useState(false);
   const vitrinYenilemeKilidiRef = useRef(false);
   const [activeEditor, setActiveEditor] = useState<"about" | "faq" | "gallery" | null>(null);
+  const baslangicGorunumu = readStoreAppearance(initialDraft);
+  const [canliSablon, setCanliSablon] = useState<VitrinTemplateId>(baslangicGorunumu.vitrinTemplate);
+  const [canliKartBoyutu, setCanliKartBoyutu] = useState<ProductCardSize>(baslangicGorunumu.productCardSize);
   const draftRef = useRef<Draft>({ name: store.name, ...initialDraft });
   const sonSunucuTaslagiRef = useRef<Draft>({ name: store.name, ...initialDraft });
   const oncekiInitialDraftRef = useRef(initialDraft);
@@ -569,6 +578,40 @@ export function VitrinimEditor({ store, initialDraft, onRefresh, isCreationMode 
           </div>
 
           {message ? <p className="mx-6 mt-4 rounded-xl border border-lp-border bg-lp-bg-light px-4 py-3 text-[12px] text-lp-text" role="status">{message}</p> : null}
+
+          <div className="px-4 pt-4">
+            <VitrinGorunumSecici
+              slug={store.slug}
+              kategori={valueFor(draft, "kategori") || null}
+              businessType={valueFor(draft, "isletmeTuru") || null}
+              vitrinTemplate={canliSablon}
+              productCardSize={canliKartBoyutu}
+              heroImage={valueFor(draft, "kapakGorseli")}
+              olusturmaModu={isCreationMode}
+              onKapakSecildi={(url) => {
+                setCreationCoverFile(null);
+                setCreationCoverPreview("");
+                updateLocal("kapakGorseli", url);
+              }}
+              onKendiFotografiSecildi={(dosya) => {
+                void uploadGorsel(dosya, "kapakGorseli");
+              }}
+              onGorunumDegisti={(detail) => {
+                setCanliSablon(detail.vitrinTemplate);
+                setCanliKartBoyutu(detail.productCardSize);
+                draftRef.current = {
+                  ...draftRef.current,
+                  vitrin_template: detail.vitrinTemplate,
+                  product_card_size: detail.productCardSize,
+                };
+                setDraft((current) => ({
+                  ...current,
+                  vitrin_template: detail.vitrinTemplate,
+                  product_card_size: detail.productCardSize,
+                }));
+              }}
+            />
+          </div>
 
           <div className="grid gap-4 p-4 min-[901px]:grid-cols-2">
             {sections.map((section, index) => {

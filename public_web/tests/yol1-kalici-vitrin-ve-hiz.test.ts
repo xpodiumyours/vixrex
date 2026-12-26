@@ -694,17 +694,14 @@ describe("Yol 1 — 4) FaturaKartGorseli SSR, 2x retry, unmount cleanup ve Tekra
   });
 });
 
-describe("Yol 1 — 5) VitrinProfileView boş ad 'V' ve CookieBanner left-3 konumu", () => {
-  it("VitrinProfileView boş storeName için 'V' baş harfi üretir", () => {
+describe("Yol 1 — 5) VitrinProfileView sahte baş harf dairesi basmaz ve CookieBanner left-3 konumu", () => {
+  it("VitrinProfileView boş storeName için baş harf dairesi üretmez", () => {
     const kaynak = readFileSync(
       resolve(__dirname, "../src/app/v/[slug]/VitrinProfileView.tsx"),
       "utf-8",
     );
-    expect(kaynak).toContain('(storeName.trim().charAt(0) || "V").toUpperCase()');
-    const uret = (ad: string) => (ad.trim().charAt(0) || "V").toUpperCase();
-    expect(uret("")).toBe("V");
-    expect(uret("   ")).toBe("V");
-    expect(uret("yün evi")).toBe("Y");
+    expect(kaynak).not.toContain('(storeName.trim().charAt(0) || "V").toUpperCase()');
+    expect(kaynak).not.toContain("charAt(0)");
   });
 
   it("CookieBanner yeniden düzenleme düğmesi sol altta (bottom-2 left-3) durur, ortaya taşmaz", () => {

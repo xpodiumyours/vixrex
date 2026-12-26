@@ -17,7 +17,14 @@ import type {
 } from "@/components/owner/OwnerProductManager";
 import { VitrinimEditor } from "@/components/owner/VitrinimEditor";
 import { useAppShell } from "@/components/app/AppShellContext";
-import { PUBLIC_STORE_SELECT } from "@/lib/publicStoreSelect";
+import {
+  olusturmaGorunumKayitlari,
+} from "@/lib/vitrinGorunumSablonu";
+import {
+  PUBLIC_STORE_SELECT,
+  PUBLIC_STORE_SELECT_WITH_APPEARANCE,
+  PUBLIC_STORE_SELECT_WITH_VERIFICATION,
+} from "@/lib/publicStoreSelect";
 
 interface Store {
   id: string;
@@ -26,6 +33,10 @@ interface Store {
   is_published: boolean;
   kategori: string | null;
   updated_at: string | null;
+  shelf_image_url?: string | null;
+  section_visibility?: Record<string, unknown> | null;
+  vitrin_template?: string | null;
+  product_card_size?: string | null;
   products: OwnerProduct[];
   product_categories: OwnerProductCategory[];
 }
@@ -59,11 +70,29 @@ export default function AppPage() {
     slug: string,
     draftOverride?: Record<string, unknown> | null
   ): Promise<boolean> {
-    const { data: storeData, error: storeError } = await supabase
+    let storeResult = await supabase
       .from("stores")
-      .select(`${PUBLIC_STORE_SELECT},updated_at`)
+      .select(`${PUBLIC_STORE_SELECT_WITH_APPEARANCE},updated_at`)
       .eq("slug", slug)
       .maybeSingle();
+
+    if (storeResult.error?.code === "42703") {
+      storeResult = await supabase
+        .from("stores")
+        .select(`${PUBLIC_STORE_SELECT_WITH_VERIFICATION},updated_at`)
+        .eq("slug", slug)
+        .maybeSingle();
+    }
+
+    if (storeResult.error?.code === "42703") {
+      storeResult = await supabase
+        .from("stores")
+        .select(`${PUBLIC_STORE_SELECT},updated_at`)
+        .eq("slug", slug)
+        .maybeSingle();
+    }
+
+    const { data: storeData, error: storeError } = storeResult;
 
     if (storeError || !storeData) {
       console.error(
@@ -429,6 +458,22 @@ export default function AppPage() {
                   });
                   const saveBody = await saveRes.json().catch(() => ({})) as { hata?: string };
                   if (!saveRes.ok) throw new Error(saveBody.hata || `${label} kaydedilemedi.`);
+                }
+
+                const gorunumKayitlari = olusturmaGorunumKayitlari({
+                  vitrin_template: (draft as Record<string, unknown>).vitrin_template ?? (draft as Record<string, unknown>).vitrinTemplate,
+                  product_card_size: (draft as Record<string, unknown>).product_card_size ?? (draft as Record<string, unknown>).productCardSize,
+                  section_visibility: (draft as Record<string, unknown>).section_visibility,
+                });
+                for (const kayit of gorunumKayitlari) {
+                  const gorunumRes = await fetch("/api/owner-structured-field", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ slug, kolon: kayit.kolon, deger: kayit.deger, clientId: null }),
+                  });
+                  const gorunumBody = await gorunumRes.json().catch(() => ({})) as { hata?: string };
+                  if (!gorunumRes.ok) throw new Error(gorunumBody.hata || "Vitrin görünümü kaydedilemedi.");
                 }
 
                 const legalRes = await fetch("/api/owner-accept-legal", {

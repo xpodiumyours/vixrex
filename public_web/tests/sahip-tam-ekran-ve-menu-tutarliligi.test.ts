@@ -363,7 +363,7 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
     vi.unstubAllGlobals();
   });
 
-  it("VitrinProfileView müşteri modunda pt-[76px] lg:pt-0 üretir, lg:pt-[88px] ve sahip şeridi sızdırmaz, adres kutusu kompakt kalır", () => {
+  it("VitrinProfileView müşteri modunda pt-[76px] lg:pt-0 üretir, lg:pt-[88px] ve sahip şeridi sızdırmaz, hero adresi kutusuz tek satır durur", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
@@ -372,20 +372,22 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       ),
     );
 
-    const heroSectionMatch = html.match(/<section id="ust-bolum" class="([^"]*)"/);
+    const heroSectionMatch = html.match(/<section id="ust-bolum"[^>]*class="([^"]*)"/);
     expect(heroSectionMatch).not.toBeNull();
     const classes = heroSectionMatch![1].split(/\s+/);
-    expect(classes).toContain("pt-[76px]");
-    expect(classes).toContain("lg:pt-0");
+    expect(classes).toContain("pt-[84px]");
+    expect(classes).toContain("lg:pt-[96px]");
+    expect(classes).not.toContain("lg:pt-0");
+    expect(classes).not.toContain("pt-[76px]");
     expect(classes).not.toContain("pt-[112px]");
     expect(classes).not.toContain("lg:pt-[88px]");
 
     expect(html).not.toContain("data-vixrex-sahip-serit");
     expect(html).not.toContain("data-vixrex-editable");
-    expect(html).toContain("vitrin-glass inline-flex w-fit max-w-full flex-wrap");
+    expect(html).not.toContain("vitrin-glass inline-flex w-fit max-w-full flex-wrap");
   });
 
-  it("VitrinProfileView gerçek sahip oturumu modunda (ownerMode=true, isPreviewMode=true) mobil pt-[112px], masaüstü lg:pt-[88px], sahip şeridi yok ve 21 alanı basar", () => {
+  it("VitrinProfileView gerçek sahip oturumu modunda (ownerMode=true, isPreviewMode=true) Hemen Seç Kullan paneli mobil pt-[116px] sarıcısıyla durur, hero bölümü lg:pt-0 üretir, sahip şeridi yok ve 21 alanı basar", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
@@ -397,12 +399,15 @@ describe("sahip tam ekran yayılım, hero üst boşluk ve menü tutarlılığı"
       ),
     );
 
-    const heroSectionMatch = html.match(/<section id="ust-bolum" class="([^"]*)"/);
+    const heroSectionMatch = html.match(/<section id="ust-bolum"[^>]*class="([^"]*)"/);
     expect(heroSectionMatch).not.toBeNull();
     const classes = heroSectionMatch![1].split(/\s+/);
-    expect(classes).toContain("pt-[112px]");
-    expect(classes).toContain("lg:pt-[88px]");
-    expect(classes).not.toContain("lg:pt-0");
+    expect(classes).not.toContain("pt-[112px]");
+    expect(classes).toContain("lg:pt-0");
+    expect(classes).not.toContain("lg:pt-[88px]");
+    expect(html).toContain("pt-[108px]");
+    expect(html).toContain("lg:pt-[144px]");
+    expect(html).toContain("Vitrin Görünümü — Hemen Seç Kullan");
 
     expect(html).not.toContain("data-vixrex-sahip-serit");
 

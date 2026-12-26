@@ -61,6 +61,11 @@ import { normalizeProductMetadata } from "@/lib/productRichData";
 import { faturaUrunBasliginiZenginlestir } from "@/lib/faturaUrunIcerigi";
 import { kategoriBirlestir } from "@/lib/kategoriBirlesim";
 import { vitrinGorunum } from "@/lib/vitrinGorunum";
+import {
+  normalizeProductCardSize,
+  type ProductCardSize,
+} from "@/lib/vitrinGorunumSablonu";
+import { useVitrinGorunum } from "@/components/vitrin/VitrinGorunumProvider";
 import { prototipKartlari, PrototipAnahtar } from "./prototip/prototipOrtak";
 import PrototipVaryantA from "./prototip/VaryantA";
 import PrototipVaryantB from "./prototip/VaryantB";
@@ -94,6 +99,7 @@ interface ProductCatalogProps {
   fallbackImage?: string | null;
   /** Mevcut çağrı sözleşmesini kırmamak için korunur. */
   storeInitial?: string;
+  productCardSize?: ProductCardSize;
 }
 
 const PAGE_SIZE = 24;
@@ -235,6 +241,7 @@ interface VitrinUrunKartiProps {
   isExpanded?: boolean;
   onCollapse?: () => void;
   kapaliBoy?: number | null;
+  buyukKart?: boolean;
 }
 
 export const VitrinUrunKarti = memo(function VitrinUrunKarti({
@@ -261,6 +268,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
   isExpanded = false,
   onCollapse,
   kapaliBoy = null,
+  buyukKart = false,
 }: VitrinUrunKartiProps) {
   const [aktifGorselIndex, setAktifGorselIndex] = useState(0);
   const productSlug = getProductUrlSlug(product, globalIndex);
@@ -450,7 +458,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
     <article
       data-expanded={isExpanded ? "true" : "false"}
       data-kart-index={kartIndex}
-      className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]${isExpanded ? " z-20 col-span-2 ring-1 ring-blue-400/30" : ""}`}
+      className={`vitrin-card urun-karti group relative flex min-w-0 flex-col overflow-hidden rounded-2xl ${vitrinGorunum.yuzey.panel} shadow-sm transition duration-300 hover:border-blue-400/35 hover:shadow-[0_14px_32px_rgba(2,6,23,0.42)]${isExpanded ? (buyukKart ? " z-20 col-span-full @min-[640px]/katalog:col-span-2 ring-1 ring-blue-400/30" : " z-20 col-span-2 ring-1 ring-blue-400/30") : ""}`}
       style={{
         minHeight: "140px",
         height: isExpanded && kapaliBoy ? `${kapaliBoy}px` : undefined,
@@ -732,7 +740,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
             className="block min-w-0 flex-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
             aria-label={`${kartBasligi} ${isService ? "hizmetini" : "ürününü"} hızlı incele`}
           >
-            <div className="urun-karti-gorsel relative aspect-[4/5] w-full shrink-0 overflow-hidden">
+            <div className={`urun-karti-gorsel relative w-full shrink-0 overflow-hidden ${buyukKart ? "aspect-[4/3] @min-[640px]/katalog:aspect-[4/5]" : "aspect-[4/5]"}`}>
               <CatalogProductImage
                 src={image}
                 alt={gorselAlt}
@@ -757,7 +765,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
               ) : null}
             </div>
 
-            <div className="urun-karti-info flex flex-col gap-1.5 px-2.5 pb-1 pt-1.5 sm:gap-2.5">
+            <div className={`urun-karti-info flex flex-col ${buyukKart ? "gap-2.5 px-3 pb-2 pt-2" : "gap-1.5 px-2.5 pb-1 pt-1.5 sm:gap-2.5"}`}>
               <div className="space-y-1">
                 <div className="flex h-5 min-h-[20px] items-center overflow-hidden">
                   {ustSatirMetni ? (
@@ -770,7 +778,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
                     </p>
                   ) : null}
                 </div>
-                <h3 className="line-clamp-2 min-h-[2rem] text-xs font-extrabold leading-tight text-[#F7FBFF] sm:text-sm">
+                <h3 className={`line-clamp-2 min-h-[2rem] font-extrabold leading-tight text-[#F7FBFF] ${buyukKart ? "text-sm sm:text-base" : "text-xs sm:text-sm"}`}>
                   {kartBasligi}
                 </h3>
                 <p className="line-clamp-1 text-[10px] font-semibold leading-tight text-slate-400 sm:text-[11px]">
@@ -783,7 +791,7 @@ export const VitrinUrunKarti = memo(function VitrinUrunKarti({
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <div className="flex min-w-0 items-baseline gap-2 tabular-nums">
                     <p
-                      className={`truncate text-xs font-extrabold sm:text-sm ${vitrinGorunum.fiyat.ana}`}
+                      className={`truncate font-extrabold ${buyukKart ? "text-sm sm:text-base" : "text-xs sm:text-sm"} ${vitrinGorunum.fiyat.ana}`}
                     >
                       {fiyatTutar != null ? tutarYazisi(fiyatTutar) : product.price || "Fiyat sorun"}
                     </p>
@@ -1053,14 +1061,26 @@ export default function ProductCatalog({
   cartEnabled = true,
   isOwner = false,
   isOwnerMode = false,
+  productCardSize = "kucuk",
 }: ProductCatalogProps) {
+  const gorunumContext = useVitrinGorunum();
+  const [yerelKartBoyutu, setYerelKartBoyutu] = useState<ProductCardSize>(
+    normalizeProductCardSize(productCardSize),
+  );
+  const [oncekiProductCardSize, setOncekiProductCardSize] = useState(productCardSize);
+  if (oncekiProductCardSize !== productCardSize) {
+    setOncekiProductCardSize(productCardSize);
+    setYerelKartBoyutu(normalizeProductCardSize(productCardSize));
+  }
+  const canliKartBoyutu = gorunumContext?.productCardSize ?? yerelKartBoyutu;
+  const buyukKart = canliKartBoyutu === "buyuk";
   const searchParams = useSearchParams();
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
-  const [sutunSayisi, setSutunSayisi] = useState(2);
+  const [sutunSayisi, setSutunSayisi] = useState(buyukKart ? 1 : 2);
   const [kapaliBoy, setKapaliBoy] = useState<number | null>(null);
   const [cartItems, setCartItems] = useState<VitrinCartItem[]>([]);
   const gridRef = useRef<HTMLDivElement>(null);
-  const sutunSayisiRef = useRef(2);
+  const sutunSayisiRef = useRef(buyukKart ? 1 : 2);
 
   const isOwnerSession = Boolean(isOwner);
 
@@ -1069,7 +1089,9 @@ export default function ProductCatalog({
     if (!grid) return;
     const kartlar = Array.from(grid.querySelectorAll<HTMLElement>(".urun-karti"));
     const genisKart = kartlar.find((kart) => kart.dataset.expanded === "true") ?? null;
-    const sutun = Math.max(2, sutunSayisiRef.current);
+    const sutun = buyukKart
+      ? Math.max(1, sutunSayisiRef.current)
+      : Math.max(2, sutunSayisiRef.current);
     const oncekiYukseklik = genisKart?.style.height ?? "";
     if (genisKart) genisKart.style.height = "0px";
     const genisSira = genisKart ? kartlar.indexOf(genisKart) : -1;
@@ -1093,7 +1115,7 @@ export default function ProductCatalog({
     const boy = aday ? Math.round(aday.getBoundingClientRect().height) : null;
     if (genisKart) genisKart.style.height = oncekiYukseklik;
     setKapaliBoy(boy && boy > 0 ? boy : null);
-  }, []);
+  }, [buyukKart]);
 
 
   useEffect(() => {
@@ -1119,7 +1141,21 @@ export default function ProductCatalog({
       const sablon = window.getComputedStyle(grid).gridTemplateColumns;
       const sayi = sablon ? sablon.split(" ").filter(Boolean).length : 0;
       const genislik = grid.getBoundingClientRect().width;
-      const sutun = sayi >= 2 && sayi <= 4 ? sayi : genislik >= 1000 ? 4 : genislik >= 700 ? 3 : 2;
+      const sutun = buyukKart
+        ? sayi >= 1 && sayi <= 3
+          ? sayi
+          : genislik >= 1000
+            ? 3
+            : genislik >= 640
+              ? 2
+              : 1
+        : sayi >= 2 && sayi <= 4
+          ? sayi
+          : genislik >= 1000
+            ? 4
+            : genislik >= 700
+              ? 3
+              : 2;
       sutunSayisiRef.current = sutun;
       setSutunSayisi(sutun);
       kapaliBoyOlc();
@@ -1128,7 +1164,7 @@ export default function ProductCatalog({
     const observer = new ResizeObserver(olc);
     observer.observe(grid);
     return () => observer.disconnect();
-  }, [kapaliBoyOlc]);
+  }, [kapaliBoyOlc, buyukKart]);
 
   useLayoutEffect(() => {
     if (expandedIndex === null) return;
@@ -1304,7 +1340,7 @@ export default function ProductCatalog({
         </div>
       )}
 
-      <div ref={gridRef} className="grid grid-cols-2 @min-[700px]/katalog:grid-cols-3 @min-[1000px]/katalog:grid-cols-4" style={{ gap: "var(--v-card-gap, 0.75rem)" }}>
+      <div ref={gridRef} className={buyukKart ? "grid grid-cols-1 @min-[640px]/katalog:grid-cols-2 @min-[1000px]/katalog:grid-cols-3" : "grid grid-cols-2 @min-[700px]/katalog:grid-cols-3 @min-[1000px]/katalog:grid-cols-4"} style={{ gap: "var(--v-card-gap, 0.75rem)" }}>
         {yerlesimListesi.map(({ urun: product, orijinalIndeks: index }) => {
           const globalIndex = from + index;
           const productSlug = getProductUrlSlug(product, globalIndex);
@@ -1338,6 +1374,7 @@ export default function ProductCatalog({
               isExpanded={isExpandedCard}
               onCollapse={handleCollapse}
               kapaliBoy={isExpandedCard ? kapaliBoy : null}
+              buyukKart={buyukKart}
             />
           );
         })}

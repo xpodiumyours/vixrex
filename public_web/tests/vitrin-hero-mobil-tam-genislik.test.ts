@@ -133,7 +133,7 @@ function extractHeroSection(html: string): string {
 }
 
 describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
-  it("normal sahip modunda #ust-bolum dikey flex, eylem butonları ve tam genişlik hero şeridi çizer", () => {
+  it("normal sahip modunda #ust-bolum varsayılan şablon 1 yerleşimini, eylem butonları ve tam genişlik hero şeridini çizer", () => {
     resetHarness("passthrough");
     const html = renderToStaticMarkup(
       createElement(
@@ -146,13 +146,13 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
 
     const heroHtml = extractHeroSection(html);
     const sectionClassMatch = heroHtml.match(
-      /^<section id="ust-bolum" class="([^"]*)"/,
+      /^<section id="ust-bolum"[^>]*class="([^"]*)"/,
     );
     expect(sectionClassMatch).not.toBeNull();
+    expect(heroHtml).toContain('data-vitrin-template="1"');
     const sectionClasses = sectionClassMatch![1].split(/\s+/);
-    expect(sectionClasses).toContain("flex");
-    expect(sectionClasses).toContain("flex-col");
-    expect(sectionClasses).toContain("justify-end");
+    expect(sectionClasses).toContain("overflow-hidden");
+    expect(sectionClasses).toContain("bg-[#050B1A]");
     expect(sectionClasses).not.toContain("items-end");
 
     expect(heroHtml).toContain("WhatsApp");
@@ -206,7 +206,7 @@ describe("vitrin hero mobil tam genişlik ve fatura bağlantısı", () => {
 
     const heroHtml = extractHeroSection(html);
     const sectionClassMatch = heroHtml.match(
-      /^<section id="ust-bolum" class="([^"]*)"/,
+      /^<section id="ust-bolum"[^>]*class="([^"]*)"/,
     );
     expect(sectionClassMatch).not.toBeNull();
     expect(sectionClassMatch![1].split(/\s+/)).toContain("pt-[112px]");
